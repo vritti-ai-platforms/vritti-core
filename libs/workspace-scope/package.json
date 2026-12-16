@@ -23,8 +23,8 @@
     "@vritti/platform": "*"
   },
   "devDependencies": {
-    "@vritti/api-sdk": "0.7.6",
-    "@vritti/platform": "0.1.0",
+    "@vritti/api-sdk": "0.7.7",
+    "@vritti/platform": "0.1.2",
     "typescript": "^6.0.3"
   }
 }

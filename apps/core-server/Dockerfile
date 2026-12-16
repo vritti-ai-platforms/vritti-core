@@ -7,11 +7,14 @@
 # ============================================================================
 FROM node:20-alpine AS builder
 WORKDIR /repo
-RUN npm install -g pnpm@10.28.0
-# Toolchain for native module builds (argon2). Lives ONLY in the builder — the
-# compiled binary is carried into the prod bundle, so the final image never
-# needs a compiler or a second install.
+RUN npm install -g pnpm@12.29.0
+# Toolchain for native modules (argon2). Lives ONLY in the builder — the compiled
+# binary is carried into the prod bundle, so the final image never has a compiler.
 RUN apk add --no-cache python3 make g++
+# Native modules always compile from source against this image's musl and its bundled
+# Node headers (no download), never from a prebuilt binary: argon2 0.45's prebuilt musl
+# build segfaults node:20-alpine. Only scripts allowed in pnpm-workspace.yaml run.
+ENV npm_config_build_from_source=true npm_config_nodedir=/usr/local
 
 # Dependency layer keyed ONLY on the lockfile: `pnpm fetch` populates the store
 # straight from pnpm-lock.yaml (no source needed), so this heavy download is a
@@ -21,7 +24,8 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN pnpm fetch
 
-# Now the source. `--offline` links from the already-fetched store (no network).
+# Now the source. `--offline` links from the already-fetched store (no network), and
+# argon2 compiles once here into the pnpm store.
 COPY . .
 RUN pnpm install --frozen-lockfile --offline
 
@@ -31,14 +35,12 @@ RUN pnpm install --frozen-lockfile --offline
 RUN pnpm --filter @vritti/commerce-permissions --filter @vritti/communications-permissions --filter @vritti/gitea-permissions build
 RUN pnpm exec nx build vritti-core-server
 
-# Self-contained prod deployment: prod-only, flat node_modules — including the
-# @vritti/commerce-permissions workspace lib (pnpm resolves `workspace:*`, so no
-# hand-copy is needed) — in /prod. Then compile argon2 once here: it's not in the
-# build-script allowlist, and alpine/musl has no prebuilt, so pnpm ships it unbuilt.
+# Self-contained prod deployment: prod-only, flat node_modules — with the compiled
+# argon2 from the store and the @vritti/commerce-permissions workspace lib (pnpm
+# resolves `workspace:*`, so no hand-copy is needed) — in /prod.
 # allowUnusedPatches: the workspace patches RN packages (bottom-sheet/zeego/…) that a
 # core-server-only deploy doesn't include, which is otherwise a hard error.
-RUN pnpm --filter vritti-core-server deploy --prod --legacy --config.allowUnusedPatches=true /prod \
- && npm rebuild --prefix /prod argon2
+RUN pnpm --filter vritti-core-server deploy --prod --legacy --config.allowUnusedPatches=true /prod
 
 # ============================================================================
 # Production — prod bundle + compiled output, non-root. No install, no compiler.

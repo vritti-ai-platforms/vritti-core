@@ -1,7 +1,6 @@
-import { randomBytes } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { generateEd25519KeyPair, randomToken } from '@vritti/api-sdk/crypto';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
-import { generateSigningKeyPair } from '@vritti/api-sdk/signing';
 import type { FeatureUnlocks, PlatformBucket } from '@vritti/platform/licensing';
 import { PLATFORMS } from '@vritti/platform/licensing';
 import type { App, AppSmsOtpConfig, AppType, AppWhatsappOtpConfig } from '@/db/schema';
@@ -30,11 +29,11 @@ export class AppDomainService {
     permissions?: FeatureUnlocks;
     allowedOrigins?: string[];
   }): Promise<App> {
-    const { privateKey, publicKey } = generateSigningKeyPair();
+    const { privateKey, publicKey } = generateEd25519KeyPair();
 
     const app = await this.repository.create({
       organizationId: input.organizationId,
-      clientId: `${CLIENT_ID_PREFIX}${randomBytes(16).toString('hex')}`,
+      clientId: `${CLIENT_ID_PREFIX}${randomToken(16, 'hex')}`,
       name: input.name.trim(),
       type: input.type,
       signingKey: privateKey,
@@ -57,7 +56,7 @@ export class AppDomainService {
 
   // Replaces the keypair, keeping the client id so a caller swaps one value
   async rotate(id: string): Promise<App> {
-    const { privateKey, publicKey } = generateSigningKeyPair();
+    const { privateKey, publicKey } = generateEd25519KeyPair();
     const app = await this.repository.rotateKeys(id, privateKey, publicKey);
     this.logger.log(`Rotated keys for app ${app.clientId}`);
     return app;

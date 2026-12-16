@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { ed25519Sign, ed25519Verify } from '@vritti/api-sdk/crypto';
 
 // The exact bytes a receiver re-builds and verifies: the unix-seconds timestamp, a dot, then the raw body
 export function webhookSignatureBase(timestamp: string, rawBody: string): string {
@@ -7,8 +7,7 @@ export function webhookSignatureBase(timestamp: string, rawBody: string): string
 
 // Signs a delivery with the app's Ed25519 private key (base64 pkcs8 DER); returns the base64 signature
 export function signWebhookPayload(privateKeyBase64: string, timestamp: string, rawBody: string): string {
-  const key = createPrivateKey({ key: Buffer.from(privateKeyBase64, 'base64'), format: 'der', type: 'pkcs8' });
-  return sign(null, Buffer.from(webhookSignatureBase(timestamp, rawBody), 'utf8'), key).toString('base64');
+  return ed25519Sign(privateKeyBase64, webhookSignatureBase(timestamp, rawBody));
 }
 
 // Verifies a delivery signature against the app's public key (base64 spki DER); malformed input is false
@@ -18,15 +17,5 @@ export function verifyWebhookSignature(
   rawBody: string,
   signatureBase64: string,
 ): boolean {
-  try {
-    const key = createPublicKey({ key: Buffer.from(publicKeyBase64, 'base64'), format: 'der', type: 'spki' });
-    return verify(
-      null,
-      Buffer.from(webhookSignatureBase(timestamp, rawBody), 'utf8'),
-      key,
-      Buffer.from(signatureBase64, 'base64'),
-    );
-  } catch {
-    return false;
-  }
+  return ed25519Verify(publicKeyBase64, webhookSignatureBase(timestamp, rawBody), signatureBase64);
 }

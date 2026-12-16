@@ -4,10 +4,10 @@ import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { hashToken } from '@vritti/api-sdk/auth';
+import { hashPassword, verifyPassword } from '@vritti/api-sdk/crypto/password';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import * as argon2 from 'argon2';
 import { AUTH_STATUS_EVENTS, SessionRevokedEvent } from '@/common/events/auth-status.events';
 import { SessionResponseDto } from '../dto/response/session-response.dto';
 
@@ -34,7 +34,7 @@ export class SecurityService {
       });
     }
 
-    const isCurrentValid = await argon2.verify(user.passwordHash, currentPassword);
+    const isCurrentValid = await verifyPassword(user.passwordHash, currentPassword);
     if (!isCurrentValid) {
       throw new BadRequestException({
         label: 'Incorrect Password',
@@ -43,7 +43,7 @@ export class SecurityService {
       });
     }
 
-    const isSamePassword = await argon2.verify(user.passwordHash, newPassword);
+    const isSamePassword = await verifyPassword(user.passwordHash, newPassword);
     if (isSamePassword) {
       throw new BadRequestException({
         label: 'Password Already In Use',
@@ -52,7 +52,7 @@ export class SecurityService {
       });
     }
 
-    const newPasswordHash = await argon2.hash(newPassword);
+    const newPasswordHash = await hashPassword(newPassword);
     await this.userRepository.setPassword(userId, newPasswordHash);
 
     this.logger.log(`Password changed for user: ${userId}`);

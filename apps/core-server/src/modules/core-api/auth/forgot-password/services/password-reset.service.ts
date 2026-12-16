@@ -4,9 +4,10 @@ import { UserDomainService } from '@domain/user/services/user.service';
 import { VerificationDomainRepository } from '@domain/verification/repositories/verification.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomCode } from '@vritti/api-sdk/crypto';
+import { hashPassword, verifyPassword } from '@vritti/api-sdk/crypto/password';
 import { EmailService } from '@vritti/api-sdk/email';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import * as argon2 from 'argon2';
 import { SessionTypeValues } from '@/db/schema';
 import { MessageResponseDto } from '../../root/dto/response/message-response.dto';
 import { ForgotPasswordResponseDto } from '../dto/response/forgot-password-response.dto';
@@ -69,8 +70,8 @@ export class PasswordResetService {
     }
 
     // Generate 6-digit OTP and hash it
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpHash = await argon2.hash(otp);
+    const otp = randomCode();
+    const otpHash = await hashPassword(otp);
     const expiresAt = this.parseOtpExpiry();
 
     // Upsert verification record (delete old, insert new)
@@ -133,7 +134,7 @@ export class PasswordResetService {
       });
     }
 
-    const isValid = await argon2.verify(verification.otpHash, otp);
+    const isValid = await verifyPassword(verification.otpHash, otp);
 
     if (!isValid) {
       // Increment attempts on invalid OTP
@@ -163,8 +164,8 @@ export class PasswordResetService {
   async resendResetOtp(userId: string): Promise<MessageResponseDto> {
     const user = await this.userService.findByIdOrThrow(userId);
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const otpHash = await argon2.hash(otp);
+    const otp = randomCode();
+    const otpHash = await hashPassword(otp);
     const expiresAt = this.parseOtpExpiry();
 
     await this.verificationRepository.upsert({
@@ -211,7 +212,7 @@ export class PasswordResetService {
     }
 
     // Hash and store new password
-    const passwordHash = await argon2.hash(newPassword);
+    const passwordHash = await hashPassword(newPassword);
     await this.userService.setPassword(userId, passwordHash);
 
     // Invalidate all sessions for security, then create a fresh WEB session with full org context

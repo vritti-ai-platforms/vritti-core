@@ -1,8 +1,9 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { OrganizationDomainRepository } from '@domain/organization/repositories/organization.repository';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { sha256 } from '@vritti/api-sdk/crypto';
 import { BadRequestException, NotFoundException, PayloadTooLargeException } from '@vritti/api-sdk/exceptions';
 import type { StorageProvider } from '@vritti/api-sdk/storage';
 import type { Media } from '@/db/schema';
@@ -254,7 +255,7 @@ export class MediaDomainService {
 
   // Computes SHA-256 checksum of file buffer
   private computeChecksum(buffer: Buffer): string {
-    return createHash('sha256').update(buffer).digest('hex');
+    return sha256(buffer);
   }
 
   // Sanitizes a string for use as a storage key path segment

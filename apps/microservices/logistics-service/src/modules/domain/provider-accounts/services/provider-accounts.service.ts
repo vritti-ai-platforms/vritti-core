@@ -1,11 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { CryptoService } from '@vritti/api-sdk/crypto';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import { and } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { CredentialsCryptoService } from '@/common/services/credentials-crypto.service';
 import {
   type LogisticsAccountMode,
   type NewProviderAccount,
@@ -50,7 +50,7 @@ export class ProviderAccountsDomainService {
 
   constructor(
     private readonly repository: ProviderAccountsDomainRepository,
-    private readonly crypto: CredentialsCryptoService,
+    private readonly crypto: CryptoService,
   ) {}
 
   // Adds an account at a provider with the credential set the caller has just had the provider verify

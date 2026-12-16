@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { CryptoModule } from '@vritti/api-sdk/crypto';
 import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
@@ -23,6 +24,7 @@ import { OrgPayoutChannelsModule } from './modules/organization/payout-channels/
       envFilePath: '.env',
       validate,
     }),
+    CryptoModule.forRoot(),
     DatabaseModule.forServer({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {

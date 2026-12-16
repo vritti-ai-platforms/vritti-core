@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { CryptoService } from '@vritti/api-sdk/crypto';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import { and } from '@vritti/api-sdk/drizzle-orm';
 import {
@@ -10,7 +11,6 @@ import {
 } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { CredentialsCryptoService } from '@/common/services/credentials-crypto.service';
 import {
   type PaymentCheckoutMode,
   PaymentCheckoutModeValues,
@@ -78,7 +78,7 @@ export class GatewayConfigsDomainService {
 
   constructor(
     private readonly configRepository: GatewayConfigsDomainRepository,
-    private readonly crypto: CredentialsCryptoService,
+    private readonly crypto: CryptoService,
   ) {}
 
   // Connects one of the organization's own gateways, whose keys the caller has just had the gateway verify

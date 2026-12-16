@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
+import { sha256 } from '@vritti/api-sdk/crypto';
 import { InternalServerErrorException } from '@vritti/api-sdk/exceptions';
 import { WebhookEventStatusValues } from '@/db/schema';
 import type { RecordedWebhookEvent, RecordWebhookEventsInput } from '../dto/request/record-webhook-events.dto';
@@ -14,7 +14,7 @@ export class WebhookEventsDomainService {
   // Stores each already-verified event once per organization, keyed by (gateway, dedupe key). A stored event
   // stays RECEIVED until something acts on it — it is never marked processed just for being stored.
   async record(input: RecordWebhookEventsInput): Promise<RecordedWebhookEvent[]> {
-    const payloadHash = createHash('sha256').update(input.rawBody).digest('hex');
+    const payloadHash = sha256(input.rawBody);
     const recorded: RecordedWebhookEvent[] = [];
 
     for (const event of input.events) {
