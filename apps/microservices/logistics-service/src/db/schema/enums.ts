@@ -14,6 +14,10 @@ export const shipmentStatusEnum = logisticsSchema.enum('shipment_status', [
 ]);
 // Which of a provider's systems the shipment was booked on; it is tracked and cancelled on the same one
 export const logisticsAccountModeEnum = logisticsSchema.enum('logistics_account_mode', ['TEST', 'LIVE']);
+export const logisticsPricingBasisEnum = logisticsSchema.enum('logistics_pricing_basis', [
+  'PER_PACKAGE',
+  'TOTAL_WEIGHT',
+]);
 export const shipmentPaymentModeEnum = logisticsSchema.enum('shipment_payment_mode', ['PREPAID', 'COD']);
 export const webhookEventStatusEnum = logisticsSchema.enum('webhook_event_status', [
   'RECEIVED',
@@ -24,6 +28,7 @@ export const webhookEventStatusEnum = logisticsSchema.enum('webhook_event_status
 
 export type ShipmentStatus = (typeof shipmentStatusEnum.enumValues)[number];
 export type LogisticsAccountMode = (typeof logisticsAccountModeEnum.enumValues)[number];
+export type LogisticsPricingBasis = (typeof logisticsPricingBasisEnum.enumValues)[number];
 export type ShipmentPaymentMode = (typeof shipmentPaymentModeEnum.enumValues)[number];
 export type WebhookEventStatus = (typeof webhookEventStatusEnum.enumValues)[number];
 
@@ -46,6 +51,10 @@ export const LogisticsAccountModeValues = {
   TEST: 'TEST' as const,
   LIVE: 'LIVE' as const,
 };
+export const LogisticsPricingBasisValues = {
+  PER_PACKAGE: 'PER_PACKAGE',
+  TOTAL_WEIGHT: 'TOTAL_WEIGHT',
+} as const satisfies Record<LogisticsPricingBasis, LogisticsPricingBasis>;
 export const ShipmentPaymentModeValues = {
   PREPAID: 'PREPAID' as const,
   COD: 'COD' as const,

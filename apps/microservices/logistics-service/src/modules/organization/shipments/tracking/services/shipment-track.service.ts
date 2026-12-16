@@ -1,3 +1,4 @@
+import { ProviderAccountsDomainService } from '@domain/provider-accounts/services/provider-accounts.service';
 import { ProviderRegistry } from '@domain/providers/provider-registry';
 import type { ProviderShipmentUpdate, ProviderTracking } from '@domain/providers/provider-transport';
 import type { ShipmentPackageDto } from '@domain/shipment-packages/dto/entity/shipment-package.dto';
@@ -32,6 +33,7 @@ export class ShipmentTrackService {
 
   constructor(
     private readonly registry: ProviderRegistry,
+    private readonly accounts: ProviderAccountsDomainService,
     private readonly shipments: ShipmentsDomainRepository,
     private readonly packages: ShipmentPackagesDomainService,
     private readonly tracking: ShipmentTrackingService,
@@ -50,11 +52,12 @@ export class ShipmentTrackService {
       return this.answer(shipment, packages, null, checkedAt);
     }
 
+    const account = await this.accounts.requireConnection(shipment.accountId);
     let tracked: ProviderTracking[];
     try {
       tracked = await this.registry
         .resolve(shipment.providerCode)
-        .trackShipment(dto.credentials, shipment.mode, awbNumbers);
+        .trackShipment(account.credentials, shipment.mode, awbNumbers);
     } catch (error) {
       const reason = error instanceof Error ? error.message : 'unknown error';
       this.logger.warn(`Shipment ${shipment.id} could not be tracked at ${shipment.providerCode}: ${reason}`);

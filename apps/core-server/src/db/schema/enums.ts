@@ -126,21 +126,6 @@ export const PaymentCheckoutModeValues = {
   MODAL: 'MODAL' as const,
 };
 
-// Which of a logistics provider's systems an account belongs to: its test system or its live one
-export const logisticsAccountModeEnum = coreSchema.enum('logistics_account_mode', ['TEST', 'LIVE']);
-export type LogisticsAccountMode = (typeof logisticsAccountModeEnum.enumValues)[number];
-export const LogisticsAccountModeValues = {
-  TEST: 'TEST' as const,
-  LIVE: 'LIVE' as const,
-};
-
-export const logisticsPricingBasisEnum = coreSchema.enum('logistics_pricing_basis', ['PER_PACKAGE', 'TOTAL_WEIGHT']);
-export type LogisticsPricingBasis = (typeof logisticsPricingBasisEnum.enumValues)[number];
-export const LogisticsPricingBasisValues = {
-  PER_PACKAGE: 'PER_PACKAGE' as const,
-  TOTAL_WEIGHT: 'TOTAL_WEIGHT' as const,
-};
-
 // External services an organization can provision — features declare the ones they depend on
 export const serviceTypeEnum = coreSchema.enum('service_type', ['GITEA']);
 export type ServiceType = (typeof serviceTypeEnum.enumValues)[number];

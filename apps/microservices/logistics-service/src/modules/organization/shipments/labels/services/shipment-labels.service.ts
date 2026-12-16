@@ -1,3 +1,4 @@
+import { ProviderAccountsDomainService } from '@domain/provider-accounts/services/provider-accounts.service';
 import { ProviderRegistry } from '@domain/providers/provider-registry';
 import { ShipmentPackagesDomainService } from '@domain/shipment-packages/services/shipment-packages.service';
 import type { ShipmentLabelDto, ShipmentLabelsDto } from '@domain/shipments/dto/entity/shipment-labels.dto';
@@ -13,6 +14,7 @@ const LABELS_UNAVAILABLE = 'Labels Unavailable';
 export class ShipmentLabelsService {
   constructor(
     private readonly registry: ProviderRegistry,
+    private readonly accounts: ProviderAccountsDomainService,
     private readonly shipments: ShipmentsDomainRepository,
     private readonly packages: ShipmentPackagesDomainService,
   ) {}
@@ -42,9 +44,10 @@ export class ShipmentLabelsService {
       });
     }
 
+    const account = await this.accounts.requireConnection(shipment.accountId);
     const fetched = await this.registry
       .resolve(shipment.providerCode)
-      .fetchLabels(dto.credentials, shipment.mode, [...new Set(parcels.map((parcel) => parcel.awbNumber))]);
+      .fetchLabels(account.credentials, shipment.mode, [...new Set(parcels.map((parcel) => parcel.awbNumber))]);
     const urlOf = new Map(fetched.map((label) => [label.awbNumber, label.url]));
 
     const labels = parcels.flatMap((parcel): ShipmentLabelDto[] => {

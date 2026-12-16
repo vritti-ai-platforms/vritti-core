@@ -31,4 +31,34 @@ export class ProviderRegistry {
       credentialFields: [...transport.credentialFields],
     }));
   }
+
+  // Checks a credential set holds exactly the provider's fields, each filled, and returns it trimmed
+  checkCredentials(code: string, credentials: Record<string, string>): Record<string, string> {
+    const expected = this.resolve(code).credentialFields;
+    const clean: Record<string, string> = {};
+    const errors: { field: string; message: string }[] = [];
+
+    for (const field of expected) {
+      const value = credentials[field];
+      if (typeof value !== 'string' || value.trim() === '') {
+        errors.push({ field: `credentials.${field}`, message: 'Required' });
+      } else {
+        clean[field] = value.trim();
+      }
+    }
+    for (const field of Object.keys(credentials)) {
+      if (!expected.includes(field)) {
+        errors.push({ field: `credentials.${field}`, message: 'Not a field of this provider' });
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        label: 'Invalid Credentials',
+        detail: `${code} needs exactly these fields: ${expected.join(', ')}.`,
+        errors,
+      });
+    }
+    return clean;
+  }
 }

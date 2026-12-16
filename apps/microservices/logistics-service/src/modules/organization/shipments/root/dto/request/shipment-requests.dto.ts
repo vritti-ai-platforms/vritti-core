@@ -1,4 +1,3 @@
-import { ProviderAccountModeValues } from '@domain/providers/provider-transport';
 import { ShipmentPackageInputDto } from '@domain/shipment-packages/dto/request/shipment-package-input.dto';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
@@ -10,7 +9,6 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
-  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -70,13 +68,6 @@ export class ShipmentItemDto {
 export class CreateShipmentDto {
   @IsUUID()
   accountId: string;
-
-  @IsIn(ProviderAccountModeValues)
-  mode: (typeof ProviderAccountModeValues)[number];
-
-  // Decrypted by core for this one call
-  @IsObject()
-  credentials: Record<string, string>;
 
   @IsOptional()
   @IsUUID()
@@ -188,10 +179,6 @@ export class CreateShipmentDto {
 export class CancelShipmentDto {
   @IsUUID()
   shipmentId: string;
-
-  // Decrypted by core for this one call
-  @IsObject()
-  credentials: Record<string, string>;
 }
 
 export class TargetShipmentsDto {

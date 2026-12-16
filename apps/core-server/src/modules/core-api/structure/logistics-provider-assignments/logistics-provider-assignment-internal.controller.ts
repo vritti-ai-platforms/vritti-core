@@ -1,6 +1,3 @@
-import type { LogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/entity/logistics-provider-assignment.dto';
-import { CreateLogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/request/create-logistics-provider-assignment.dto';
-import { UpdateLogisticsProviderAssignmentDto } from '@domain/logistics-provider-assignment/dto/request/update-logistics-provider-assignment.dto';
 import {
   Body,
   Controller,
@@ -24,6 +21,9 @@ import {
   ApiListLogisticsProviderAssignmentsInternal,
   ApiUpdateLogisticsProviderAssignmentInternal,
 } from './docs/logistics-provider-assignment-internal.docs';
+import { CreateLogisticsProviderAssignmentDto } from './dto/request/create-logistics-provider-assignment.dto';
+import { UpdateLogisticsProviderAssignmentDto } from './dto/request/update-logistics-provider-assignment.dto';
+import type { LogisticsProviderAssignmentResponseDto } from './dto/response/logistics-provider-assignment-response.dto';
 import { LogisticsProviderAssignmentService } from './services/logistics-provider-assignment-api.service';
 
 @ApiTags('Structure - Logistics Provider Assignments (internal)')
@@ -34,14 +34,6 @@ export class LogisticsProviderAssignmentInternalController {
 
   constructor(private readonly assignmentService: LogisticsProviderAssignmentService) {}
 
-  // Lists every level's own logistics provider settings in the organization
-  @Get()
-  @ApiListLogisticsProviderAssignmentsInternal()
-  list(): Promise<LogisticsProviderAssignmentDto[]> {
-    this.logger.log('GET /logistics-provider-assignments/internal');
-    return this.assignmentService.list();
-  }
-
   // Gives the organization, a legal entity or a site its own setting for a provider
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -49,7 +41,7 @@ export class LogisticsProviderAssignmentInternalController {
   create(
     @OrgId() orgId: string,
     @Body() dto: CreateLogisticsProviderAssignmentDto,
-  ): Promise<CreateResponseDto<LogisticsProviderAssignmentDto>> {
+  ): Promise<CreateResponseDto<LogisticsProviderAssignmentResponseDto>> {
     this.logger.log(`POST /logistics-provider-assignments/internal — ${dto.providerCode}`);
     return this.assignmentService.create(orgId, dto);
   }
@@ -63,6 +55,14 @@ export class LogisticsProviderAssignmentInternalController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /logistics-provider-assignments/internal/${id}`);
     return this.assignmentService.update(id, dto);
+  }
+
+  // Lists every level's own logistics provider settings in the organization
+  @Get()
+  @ApiListLogisticsProviderAssignmentsInternal()
+  list(): Promise<LogisticsProviderAssignmentResponseDto[]> {
+    this.logger.log('GET /logistics-provider-assignments/internal');
+    return this.assignmentService.list();
   }
 
   // Removes the level's setting, so it follows the next wider level again

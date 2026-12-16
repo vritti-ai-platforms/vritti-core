@@ -1,14 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Consume, type MessageContext, type MessageEnvelope } from '@vritti/api-sdk/jetstream';
-import { WebhooksService } from './services/webhooks.service';
-
-// What core puts on the stream for each update a provider posted, once it has matched the URL's code to an account
-interface WebhookReceived {
-  accountId: string;
-  providerCode: string;
-  rawBody: string;
-  headers: Record<string, string>;
-}
+import { type ReceivedWebhook, WebhooksService } from './services/webhooks.service';
 
 // Takes provider updates off the event stream. Core answers the provider as soon as the stream holds the update, so
 // this is what makes sure it is acted on: a message whose handling throws is delivered again, and one that keeps
@@ -20,12 +12,11 @@ export class WebhooksConsumer {
 
   constructor(private readonly service: WebhooksService) {}
 
+  // Matches the update to its account by the webhook code and acts on it; an unknown code is acked without action
   @Consume({ service: 'core', entity: 'logistics-webhook', action: 'received' })
-  async received(message: MessageEnvelope<WebhookReceived>, context: MessageContext): Promise<void> {
-    const { accountId, providerCode, rawBody, headers } = message.data;
-    this.logger.log(
-      `webhook received — provider: ${providerCode}, account: ${accountId}, delivery: ${context.deliveryCount}`,
-    );
-    await this.service.ingest({ organizationId: message.orgId, accountId, providerCode, rawBody, headers });
+  async received(message: MessageEnvelope<ReceivedWebhook>, context: MessageContext): Promise<void> {
+    // The webhook code is the URL's secret and is never logged
+    this.logger.log(`webhook received — provider: ${message.data.providerCode}, delivery: ${context.deliveryCount}`);
+    await this.service.receive(message.orgId, message.data);
   }
 }

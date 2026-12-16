@@ -1,6 +1,5 @@
 import type { OrderDetailDto, OrderDto } from '@domain/orders/dto/entity/order.dto';
 import type { OrderCountsDto } from '@domain/orders/dto/entity/order-counts.dto';
-import { ApplyCourierStatusDto } from '@domain/orders/dto/request/apply-courier-status.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
 import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
 import { UndoOrderPackingDto } from '@domain/orders/dto/request/undo-order-packing.dto';
@@ -69,13 +68,6 @@ export class OrdersRootController {
   async updateCharges(@Payload() dto: UpdateOrderChargesDto): Promise<SuccessResponseDto> {
     this.logger.log(`orders.updateCharges — id: ${dto.id}`);
     return this.service.updateCharges(dto);
-  }
-
-  // What the order's courier reports about its parcel, sent by core as each update arrives
-  @MessagePattern({ cmd: 'site.orders.applyCourierStatus' })
-  async applyCourierStatus(@Payload() dto: ApplyCourierStatusDto): Promise<{ applied: boolean }> {
-    this.logger.log(`orders.applyCourierStatus — id: ${dto.id}, shipmentStatus: ${dto.shipmentStatus}`);
-    return { applied: await this.stockService.applyCourierStatus(dto.id, dto.shipmentStatus) };
   }
 
   // Takes a packing order back to unfulfilled, deleting its packages and freeing the stock set aside for it

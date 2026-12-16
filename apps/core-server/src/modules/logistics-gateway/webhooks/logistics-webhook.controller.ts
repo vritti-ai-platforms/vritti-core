@@ -14,7 +14,7 @@ export class LogisticsWebhookController {
 
   constructor(private readonly service: LogisticsWebhookService) {}
 
-  // Accepts a provider update; a URL whose code names no account is answered as not found
+  // Accepts a provider update and queues it for logistics-service, which finds the account the code names
   @Post(':orgId/:providerCode/:webhookCode')
   @Require(AuthType.Public)
   @HttpCode(HttpStatus.OK)

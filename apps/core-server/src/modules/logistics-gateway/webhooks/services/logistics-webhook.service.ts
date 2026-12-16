@@ -1,7 +1,5 @@
-import { LogisticsProviderAccountDomainService } from '@domain/logistics-provider-account/services/logistics-provider-account.service';
 import { Injectable, Logger } from '@nestjs/common';
-import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { JetStreamPublisher } from '@vritti/api-sdk/jetstream';
 import type { FastifyRequest } from 'fastify';
 
@@ -17,15 +15,9 @@ const WEBHOOK_RECEIVED = 'received';
 export class LogisticsWebhookService {
   private readonly logger = new Logger(LogisticsWebhookService.name);
 
-  constructor(
-    private readonly db: PrimaryDatabaseService,
-    private readonly accountService: LogisticsProviderAccountDomainService,
-    private readonly publisher: JetStreamPublisher,
-  ) {}
+  constructor(private readonly publisher: JetStreamPublisher) {}
 
-  // Resolves the account the URL's code names under its organization, records that an update reached it, and puts
-  // the body on the event stream for logistics-service to keep and act on. The provider is answered once the stream
-  // has it on disk, so an update is not lost while logistics-service is down or failing: the stream redelivers it
+  // Queues a provider update for logistics-service, answering once the event stream has it on disk
   async ingest(
     request: FastifyRequest,
     orgId: string,
@@ -40,33 +32,14 @@ export class LogisticsWebhookService {
 
     if (!rawBody) throw new BadRequestException('Webhook body is required.');
 
-    const target = await this.db.runWithRlsContext({ orgId }, () =>
-      this.accountService.findWebhookTarget(providerCode, webhookCode),
-    );
-    if (!target) {
-      this.logger.warn(`[logistics-webhook] no ${providerCode} account for the code in org ${orgId} — ignoring`);
-      throw new NotFoundException('Logistics provider account not found.');
-    }
-
-    // The call reaching the account's URL is what this records, whatever becomes of the update it carries. Never
-    // fails the delivery: a missed stamp is caught by the next webhook
-    await this.db
-      .runWithRlsContext({ orgId }, () => this.accountService.markWebhookReceived(target.id))
-      .catch((error: unknown) =>
-        this.logger.warn(
-          `[logistics-webhook] could not stamp account ${target.id}: ${error instanceof Error ? error.message : String(error)}`,
-        ),
-      );
-
-    // Not caught: when the stream could not take the update, that has to reach the provider as a non-2xx so one that
-    // redelivers does
+    // Not caught: an update the stream could not take reaches the provider as a non-2xx, so one that redelivers does
     await this.publisher.publish({
       orgId,
       entity: WEBHOOK_ENTITY,
       action: WEBHOOK_RECEIVED,
-      data: { accountId: target.id, providerCode, rawBody, headers: flattenHeaders(request.headers) },
+      data: { providerCode, webhookCode, rawBody, headers: flattenHeaders(request.headers) },
     });
-    this.logger.log(`[logistics-webhook] queued for logistics-service — org ${orgId} account=${target.id}`);
+    this.logger.log(`[logistics-webhook] queued for logistics-service — org=${orgId} provider=${providerCode}`);
     return { accepted: true };
   }
 }
