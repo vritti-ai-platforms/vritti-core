@@ -256,13 +256,14 @@ describe('SupplierBillingHoldsDomainService.plan', () => {
 
 describe('SupplierBillingHoldsDomainService.evaluateTransfers', () => {
   const service = new SupplierBillingHoldsDomainService({} as never, {} as never);
-  const transferLine = (settledPrimaryQty: number) => ({
+  const transferLine = (settledPrimaryQty: number, issueReversed = false) => ({
     supplierBillingLineId: 'line-1',
     inventoryItemName: 'Paracetamol 500mg',
     uomSymbol: 'tab',
     invoicedPrimaryQty: 30,
     issueNumber: 'STI-202612-0001',
     settledPrimaryQty,
+    issueReversed,
   });
 
   it('holds payment on a line until all the issue billed is received or written off', () => {
@@ -278,6 +279,10 @@ describe('SupplierBillingHoldsDomainService.evaluateTransfers', () => {
 
   it('holds nothing once it is all received or written off', () => {
     expect(service.evaluateTransfers([transferLine(30)])).toEqual([]);
+  });
+
+  it('holds nothing once the issue is taken back, though nothing of it arrived', () => {
+    expect(service.evaluateTransfers([transferLine(0, true)])).toEqual([]);
   });
 });
 

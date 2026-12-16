@@ -17,6 +17,7 @@ export { useIssueStockTransfer } from './useIssueStockTransfer';
 export { useReceiveStockTransfer } from './useReceiveStockTransfer';
 export { useRemoveStockTransferItem } from './useRemoveStockTransferItem';
 export { useRequestStockTransfer } from './useRequestStockTransfer';
+export { useReverseStockTransferIssue } from './useReverseStockTransferIssue';
 export { useStockTransfer } from './useStockTransfer';
 export { useStockTransferActions } from './useStockTransferActions';
 export { useStockTransferCounts } from './useStockTransferCounts';

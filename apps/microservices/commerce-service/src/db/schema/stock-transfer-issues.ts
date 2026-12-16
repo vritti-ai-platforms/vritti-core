@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  text,
   timestamp,
   unique,
   uuid,
@@ -44,6 +45,9 @@ export const stockTransferIssues = commerceSchema.table(
     senderAddress: jsonb('sender_address').$type<Address>().notNull(),
     receiverAddress: jsonb('receiver_address').$type<Address>().notNull(),
     salesInvoiceId: uuid('sales_invoice_id').references(() => salesInvoices.id, { onDelete: 'restrict' }),
+    reversedBy: uuid('reversed_by'),
+    reversedAt: timestamp('reversed_at', { withTimezone: true }),
+    reversalReason: text('reversal_reason'),
     postedBy: uuid('posted_by').notNull(),
     postedAt: timestamp('posted_at', { withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -67,6 +71,10 @@ export const stockTransferIssues = commerceSchema.table(
     check(
       'stock_transfer_issues_invoice_document_chk',
       sql`${table.documentType} = ${sql.raw(`'${StockTransferDocumentTypeValues.TAX_INVOICE}'`)} or ${table.salesInvoiceId} is null`,
+    ),
+    check(
+      'stock_transfer_issues_reversal_chk',
+      sql`(${table.reversedAt} is null) = (${table.reversedBy} is null) and (${table.reversedAt} is null) = (${table.reversalReason} is null)`,
     ),
     ...siteDocumentPolicies({ readByOwnerSite: table.receivingSiteId, purchasingOrgReadsBy: table.receivingSiteId }),
   ],

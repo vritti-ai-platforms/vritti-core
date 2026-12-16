@@ -14,6 +14,14 @@ export class StockTransferSalesInvoiceResponseDto {
   invoiceNumber: string;
 }
 
+export class StockTransferIssueReversalResponseDto {
+  @ApiProperty({ description: 'ISO timestamp the issue was taken back' })
+  reversedAt: string;
+
+  @ApiProperty({ description: 'Why it was taken back', example: 'Sent by mistake' })
+  reason: string;
+}
+
 export class StockTransferIssueRowResponseDto {
   @ApiProperty({ description: 'Issue ID' })
   id: string;
@@ -47,6 +55,13 @@ export class StockTransferIssueRowResponseDto {
     description: 'The tax invoice raised for it; null for a delivery note',
   })
   salesInvoice: StockTransferSalesInvoiceResponseDto | null;
+
+  @ApiProperty({
+    type: StockTransferIssueReversalResponseDto,
+    nullable: true,
+    description: 'When and why the issue was taken back before anything of it arrived; null while it stands',
+  })
+  reversal: StockTransferIssueReversalResponseDto | null;
 
   @ApiProperty({ description: 'Number of batches issued', example: 3 })
   lineCount: number;

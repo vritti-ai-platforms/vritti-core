@@ -649,6 +649,7 @@ export class PartiesDomainService {
       scheme: data.scheme,
       isPrimary,
       isActive,
+      eInvoicingRequired: data.eInvoicingRequired,
     });
 
     this.logger.log(`Created tax registration for party ${partyId}`);

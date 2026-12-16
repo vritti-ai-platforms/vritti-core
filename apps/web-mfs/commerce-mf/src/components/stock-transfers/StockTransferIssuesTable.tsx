@@ -11,6 +11,7 @@ import {
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
+import { Tooltip } from '@vritti/quantum-ui/Tooltip';
 import { Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -52,7 +53,16 @@ export const StockTransferIssuesTable: React.FC<StockTransferIssuesTableProps> =
         header: 'Document',
         cell: ({ row }) => {
           const { label, variant } = stockTransferDocumentTypeConfig[row.original.documentType];
-          return <Badge variant={variant}>{label}</Badge>;
+          return (
+            <div className="flex flex-wrap items-center justify-center gap-1">
+              <Badge variant={variant}>{label}</Badge>
+              {row.original.reversal && (
+                <Tooltip content={row.original.reversal.reason}>
+                  <Badge variant="destructive">Reversed</Badge>
+                </Tooltip>
+              )}
+            </div>
+          );
         },
       },
       {

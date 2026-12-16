@@ -46,4 +46,9 @@ export class UpdateCompanyRegistrationDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
+
+  // The tax authority must register its invoices in its e-invoice system before they are valid
+  @IsOptional()
+  @IsBoolean()
+  eInvoicingRequired?: boolean;
 }

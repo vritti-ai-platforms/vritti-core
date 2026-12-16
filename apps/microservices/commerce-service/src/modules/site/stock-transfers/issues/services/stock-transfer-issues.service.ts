@@ -23,8 +23,11 @@ import type {
   StockTransferIssueLineDto,
   StockTransferTransportDocumentDto,
 } from '@domain/stock-transfers/dto/request/create-stock-transfer-issue.dto';
+import type { ReverseStockTransferIssueDto } from '@domain/stock-transfers/dto/request/reverse-stock-transfer-issue.dto';
 import type { StockTransferIssuePlanQueryDto } from '@domain/stock-transfers/dto/request/stock-transfer-issue-plan-query.dto';
 import type { TransferSiteContextDto } from '@domain/stock-transfers/dto/request/transfer-site-context.dto';
+import type { StockTransferIssueLineRow } from '@domain/stock-transfers/repositories/stock-transfer-issue-lines.repository';
+import type { StockTransferIssueRow } from '@domain/stock-transfers/repositories/stock-transfer-issues.repository';
 import type { StockTransferItemRow } from '@domain/stock-transfers/repositories/stock-transfer-items.repository';
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
@@ -44,17 +47,20 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
-import type { CreateResponseDto } from '@vritti/api-sdk/responses';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import {
   CostSourceTypeValues,
   InventoryItemLedgerReferenceTypeValues,
   InventoryItemLedgerTypeValues,
   type NewStockTransferIssueLine,
+  SalesInvoiceSourceTypeValues,
   type StockTransferDocumentType,
   StockTransferDocumentTypeValues,
+  StockTransferStatusValues,
 } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
+import { creditsByItem, StockTransferCreditsService } from '../../credits/services/stock-transfer-credits.service';
 
 export type CreatedStockTransferIssue = {
   id: string;
@@ -101,6 +107,7 @@ export class StockTransferIssuesService {
     private readonly supplierBillingService: SupplierBillingDomainService,
     private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly creditsService: StockTransferCreditsService,
   ) {}
 
   // Issues stock of a requested transfer from the supplying site, in one transaction: takes it out of the picked quants
@@ -224,6 +231,7 @@ export class StockTransferIssuesService {
         fiscalYearStartMonth: dto.supplyingSite.fiscalYearStartMonth,
         currencyCode,
         lines: parts.map((part) => ({
+          stockTransferItemId: part.item.id,
           inventoryItemId: part.item.inventoryItemId,
           uomId: part.item.stockUomId,
           unitQty: part.quantity.toString(),
@@ -261,6 +269,72 @@ export class StockTransferIssuesService {
         salesInvoiceNumber: salesInvoice ? salesInvoice.invoiceNumber : null,
       },
     };
+  }
+
+  // Takes back an issue nothing of which has arrived, in one transaction: the stock returns to the quants it was picked
+  // from at its cost and leaves the receiving site's transit location, the items go back to be issued, and its tax
+  // invoice is credited in full — to another legal entity its copy at the receiving site too, which stops waiting
+  async reverse(dto: ReverseStockTransferIssueDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
+    const issue = await this.issuesService.findDetailOrThrow(dto.issueId);
+    const transfer = await this.transfersService.findDetailOrThrow(issue.stockTransferId);
+    this.assertReversible(issue, transfer, headers.siteId);
+    if (dto.supplyingSite.siteId !== transfer.supplyingSiteId) {
+      throw new BadRequestException({ label: 'Wrong Sites', detail: "The site given isn't this transfer's supplier." });
+    }
+    const today = this.orderingService.todayAt(headers.siteTimezone);
+
+    await this.database.runInTransaction(async () => {
+      await this.issuesService.lockTransfer(transfer.id);
+      const lines = await this.issuesService.findLinesOfIssue(issue.id);
+      const arrived = lines.find((line) => new Decimal(line.settledQty).greaterThan(0));
+      if (arrived) {
+        throw new BadRequestException({
+          label: 'Already Arriving',
+          detail: `Some of "${arrived.itemName}" from ${issue.issueNumber} is already received or written off; write off what won't arrive instead.`,
+        });
+      }
+      const notes = `Stock transfer ${transfer.transferNumber}, issue ${issue.issueNumber} taken back: ${dto.reason}`;
+      for (const line of lines) {
+        await this.quantsService.adjustQuantScoped(line.sourceQuantId, {
+          tracking: transferTracking(line.tracking),
+          delta: line.stockQty,
+        });
+      }
+      await this.writeLineLedger(transfer.id, lines, InventoryItemLedgerTypeValues.TRANSFER_OUT, 1, notes);
+      await this.issuesService.reverse(issue.id, headers.userId, dto.reason);
+
+      if (issue.salesInvoiceId) {
+        await this.creditsService.credit({
+          transfer,
+          salesInvoiceId: issue.salesInvoiceId,
+          items: creditsByItem(
+            lines.map((line) => ({
+              stockTransferItemId: line.stockTransferItemId,
+              unitPrice: line.unitPrice,
+              unitCost: line.unitCost,
+              quantity: new Decimal(line.stockQty),
+            })),
+          ),
+          source: { type: SalesInvoiceSourceTypeValues.STOCK_TRANSFER_ISSUE, id: issue.id },
+          creditDate: today < issue.issueDate ? issue.issueDate : today,
+          fiscalYearStartMonth: dto.supplyingSite.fiscalYearStartMonth,
+          receivingCurrencyCode: issue.currencyCode,
+          userId: headers.userId,
+        });
+      } else {
+        await this.issuesService.enterSite(transfer.siteId, transfer.legalEntityId);
+      }
+      for (const line of lines) {
+        await this.quantsService.adjustQuantScoped(line.transitQuantId, {
+          tracking: transferTracking(line.tracking),
+          delta: -line.stockQty,
+        });
+      }
+      await this.writeLineLedger(transfer.id, lines, InventoryItemLedgerTypeValues.TRANSFER_IN, -1, notes);
+      await this.issuesService.enterSite(headers.siteId, headers.legalEntityId);
+    });
+    this.logger.log(`site.stockTransfers.issues.reverse — ${issue.issueNumber} of ${transfer.transferNumber}`);
+    return { success: true, message: `Issue "${issue.issueNumber}" taken back.` };
   }
 
   // Returns one issue with its lines, which either site reads
@@ -469,6 +543,53 @@ export class StockTransferIssuesService {
     });
     await this.supplierBillingHoldsService.sync(billing.id, context.receivingCurrencyCode);
     await this.issuesService.enterSite(context.headers.siteId, context.headers.legalEntityId);
+  }
+
+  // Only the supplying site takes back an issue, once, and only while its transfer is still open
+  private assertReversible(issue: StockTransferIssueRow, transfer: StockTransferRow, siteId: string): void {
+    if (issue.siteId !== siteId) {
+      throw new BadRequestException({
+        label: 'Not Your Issue',
+        detail: `Only the site that sent ${issue.issueNumber} can take it back.`,
+      });
+    }
+    if (issue.reversedAt !== null) {
+      throw new BadRequestException({
+        label: 'Already Taken Back',
+        detail: `${issue.issueNumber} is already taken back.`,
+      });
+    }
+    if (transfer.status !== StockTransferStatusValues.REQUESTED) {
+      throw new BadRequestException({
+        label: 'Transfer Closed',
+        detail: `${transfer.transferNumber} is ${transfer.status.toLowerCase()}; its issues stand as they are.`,
+      });
+    }
+  }
+
+  // Writes one ledger entry per issue line's item at the site the transaction is in
+  private async writeLineLedger(
+    transferId: string,
+    lines: StockTransferIssueLineRow[],
+    type: typeof InventoryItemLedgerTypeValues.TRANSFER_OUT | typeof InventoryItemLedgerTypeValues.TRANSFER_IN,
+    sign: 1 | -1,
+    notes: string,
+  ): Promise<void> {
+    const totals = new Map<string, Decimal>();
+    for (const line of lines) {
+      const total = totals.get(line.inventoryItemId);
+      totals.set(line.inventoryItemId, total ? total.plus(line.stockQty) : new Decimal(line.stockQty));
+    }
+    for (const [inventoryItemId, total] of totals) {
+      await this.ledgerService.createEntry({
+        inventoryItemId,
+        type,
+        quantity: total.times(sign).toNumber(),
+        referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
+        referenceId: transferId,
+        notes,
+      });
+    }
   }
 
   // Refuses sites the gateway named that aren't the transfer's

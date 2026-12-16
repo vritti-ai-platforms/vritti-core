@@ -12,7 +12,7 @@ import type { StockTransferIssueLineRow } from '@domain/stock-transfers/reposito
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
 import { StockTransferReceiptsDomainService } from '@domain/stock-transfers/services/stock-transfer-receipts.service';
-import { StockTransfersDomainService } from '@domain/stock-transfers/services/stock-transfers.service';
+import { isIntercompany, StockTransfersDomainService } from '@domain/stock-transfers/services/stock-transfers.service';
 import { transferTracking } from '@domain/stock-transfers/transfer-tracking';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
@@ -29,9 +29,13 @@ import {
   type InventoryItemLedgerType,
   InventoryItemLedgerTypeValues,
   type NewStockTransferReceiptLine,
+  SalesInvoiceSourceTypeValues,
+  type StockTransferLossBearer,
+  StockTransferLossBearerValues,
   StockTransferReceiptLineTypeValues,
 } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
+import { creditsByItem, StockTransferCreditsService } from '../../credits/services/stock-transfer-credits.service';
 
 // One issue line's part of a receipt or write-off, in the item's stock unit
 type SettledPart = { line: StockTransferIssueLineRow; quantity: Decimal };
@@ -51,6 +55,7 @@ export class StockTransferReceiptsService {
     private readonly orderingService: PurchaseOrderingService,
     private readonly supplierBillingService: SupplierBillingDomainService,
     private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
+    private readonly creditsService: StockTransferCreditsService,
   ) {}
 
   // Receives stock in transit into the site's storage locations, keeping each quant's lot, supplier and unit cost (the
@@ -129,8 +134,9 @@ export class StockTransferReceiptsService {
   }
 
   // Writes off stock in transit that won't arrive, with a reason: it leaves the transit location as an adjustment, the
-  // transfer completes once nothing is left open, and another legal entity's invoice for it is released as the loss is
-  // the site's
+  // transfer completes once nothing is left open, and another legal entity's invoice for it is released. Between two
+  // legal entities the site says whose loss it is: the supplying one's credits what was lost on each issue's invoice
+  // (and the site's copy follows), the site's own keeps the invoice as it stands
   async writeOff(
     dto: CreateStockTransferWriteOffDto,
     headers: NatsHeaders,
@@ -141,6 +147,7 @@ export class StockTransferReceiptsService {
       this.transfersService.blockersOf(transfer, headers.siteId).receive,
       'Cannot Write Off',
     );
+    const lossBorneBy = this.lossBearerOf(transfer, dto.lossBorneBy);
     const receiptDate = this.orderingService.todayAt(headers.siteTimezone);
 
     const receipt = await this.database.runInTransaction(async () => {
@@ -160,12 +167,21 @@ export class StockTransferReceiptsService {
           lineType: StockTransferReceiptLineTypeValues.WRITTEN_OFF,
           stockQty: part.quantity.toNumber(),
           reason: dto.reason,
+          lossBorneBy,
         })),
       );
       await this.syncIntercompanyHolds(parts, currencyCode);
       const notes = `Stock transfer ${transfer.transferNumber} written off (${created.receiptNumber}): ${dto.reason}`;
       await this.writeLedger(transfer.id, parts, InventoryItemLedgerTypeValues.ADJUSTMENT, -1, notes);
       await this.transfersService.settle(transfer.id, headers.userId);
+      if (lossBorneBy === StockTransferLossBearerValues.SUPPLYING) {
+        await this.creditSupplyingLoss(transfer, parts, created.id, {
+          creditDate: receiptDate,
+          fiscalYearStartMonth: dto.supplyingSite.fiscalYearStartMonth,
+          currencyCode,
+          headers,
+        });
+      }
       return created;
     });
     this.logger.log(`site.stockTransfers.receipts.writeOff — ${receipt.receiptNumber} of ${transfer.transferNumber}`);
@@ -228,6 +244,61 @@ export class StockTransferReceiptsService {
       leftOf.set(input.issueLineId, left.minus(quantity));
       return { line, quantity };
     });
+  }
+
+  // Whose loss a write-off is: asked between two legal entities, never within one
+  private lossBearerOf(
+    transfer: StockTransferRow,
+    lossBorneBy: StockTransferLossBearer | undefined,
+  ): StockTransferLossBearer | null {
+    if (!isIntercompany(transfer)) {
+      if (lossBorneBy === undefined) return null;
+      throw new BadRequestException({
+        label: 'Loss Within One Company',
+        detail: 'Both sites belong to one company, so the loss is simply its own; leave out whose loss it is.',
+        errors: [{ field: 'lossBorneBy', message: 'Not asked within one company' }],
+      });
+    }
+    if (lossBorneBy !== undefined) return lossBorneBy;
+    throw new BadRequestException({
+      label: 'Whose Loss',
+      detail: 'This stock came from another of our companies; say whether the loss is theirs or ours.',
+      errors: [{ field: 'lossBorneBy', message: 'Choose whose loss it is' }],
+    });
+  }
+
+  // Credits what was lost on each issue's invoice at the prices it was invoiced at; runs at the supplying site and the
+  // receiving one's copy, then returns to the site
+  private async creditSupplyingLoss(
+    transfer: StockTransferRow,
+    parts: SettledPart[],
+    receiptId: string,
+    context: { creditDate: string; fiscalYearStartMonth: number; currencyCode: string; headers: NatsHeaders },
+  ): Promise<void> {
+    for (const issueId of new Set(parts.map((part) => part.line.issueId))) {
+      const issue = await this.issuesService.findDetailOrThrow(issueId);
+      if (!issue.salesInvoiceId) continue;
+      await this.creditsService.credit({
+        transfer,
+        salesInvoiceId: issue.salesInvoiceId,
+        items: creditsByItem(
+          parts
+            .filter((part) => part.line.issueId === issueId)
+            .map((part) => ({
+              stockTransferItemId: part.line.stockTransferItemId,
+              unitPrice: part.line.unitPrice,
+              unitCost: part.line.unitCost,
+              quantity: part.quantity,
+            })),
+        ),
+        source: { type: SalesInvoiceSourceTypeValues.STOCK_TRANSFER_RECEIPT, id: receiptId },
+        creditDate: context.creditDate,
+        fiscalYearStartMonth: context.fiscalYearStartMonth,
+        receivingCurrencyCode: context.currencyCode,
+        userId: context.headers.userId,
+      });
+    }
+    await this.issuesService.enterSite(context.headers.siteId, context.headers.legalEntityId);
   }
 
   // The receipt's header at the receiving site

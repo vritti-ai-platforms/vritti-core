@@ -1,4 +1,4 @@
-import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type StockTransferReceiptLineType,
@@ -7,6 +7,7 @@ import {
   StockTransferStatusValues,
 } from './enums';
 import { stockTransferIssueLines } from './stock-transfer-issue-lines';
+import { stockTransferIssues } from './stock-transfer-issues';
 import { stockTransferItems } from './stock-transfer-items';
 import { stockTransferReceiptLines } from './stock-transfer-receipt-lines';
 
@@ -14,12 +15,15 @@ const qb = new QueryBuilder();
 
 // Every quantity below is in the item's stock unit, 0 where nothing is there yet
 
-// How much of a transfer item is issued
+// How much of a transfer item is issued, an issue taken back no longer counting
 export function itemIssuedStockQty(transferItemId: AnyPgColumn): SQL<number> {
   return sql<number>`coalesce((${qb
     .select({ total: sql`sum(${stockTransferIssueLines.stockQty})` })
     .from(stockTransferIssueLines)
-    .where(eq(stockTransferIssueLines.stockTransferItemId, transferItemId))}), 0)`.mapWith(Number);
+    .innerJoin(stockTransferIssues, eq(stockTransferIssues.id, stockTransferIssueLines.issueId))
+    .where(
+      and(eq(stockTransferIssueLines.stockTransferItemId, transferItemId), isNull(stockTransferIssues.reversedAt)),
+    )}), 0)`.mapWith(Number);
 }
 
 // How much of a transfer item's issued stock is received, or written off
@@ -84,13 +88,16 @@ export function transferItemsStockQty(transferId: AnyPgColumn, column: 'stockQty
     .where(eq(stockTransferItems.stockTransferId, transferId))}), 0)`.mapWith(Number);
 }
 
-// How much of a transfer's items is issued
+// How much of a transfer's items is issued, an issue taken back no longer counting
 export function transferIssuedStockQty(transferId: AnyPgColumn): SQL<number> {
   return sql<number>`coalesce((${qb
     .select({ total: sql`sum(${stockTransferIssueLines.stockQty})` })
     .from(stockTransferIssueLines)
+    .innerJoin(stockTransferIssues, eq(stockTransferIssues.id, stockTransferIssueLines.issueId))
     .innerJoin(stockTransferItems, eq(stockTransferItems.id, stockTransferIssueLines.stockTransferItemId))
-    .where(eq(stockTransferItems.stockTransferId, transferId))}), 0)`.mapWith(Number);
+    .where(
+      and(eq(stockTransferItems.stockTransferId, transferId), isNull(stockTransferIssues.reversedAt)),
+    )}), 0)`.mapWith(Number);
 }
 
 // How much of a transfer's issued stock is received, or written off

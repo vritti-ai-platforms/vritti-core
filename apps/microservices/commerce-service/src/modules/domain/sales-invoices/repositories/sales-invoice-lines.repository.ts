@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { asc, eq, getColumns } from '@vritti/api-sdk/drizzle-orm';
+import { asc, eq, getColumns, inArray } from '@vritti/api-sdk/drizzle-orm';
 import {
   type NewSalesInvoiceLine,
   type NewSalesInvoiceLineTax,
@@ -33,6 +33,22 @@ export class SalesInvoiceLinesDomainRepository extends PrimaryBaseRepository<typ
       where: eq(salesInvoiceLines.salesInvoiceId, salesInvoiceId),
       orderBy: [asc(salesInvoiceLines.lineNumber)],
     });
+  }
+
+  // Returns the credit note lines correcting the given invoice lines
+  findCorrecting(lineIds: string[]): Promise<SalesInvoiceLine[]> {
+    return this.findAllWithSelect<SalesInvoiceLine>({
+      where: inArray(salesInvoiceLines.correctsLineId, lineIds),
+      orderBy: [asc(salesInvoiceLines.createdAt)],
+    });
+  }
+
+  // Returns the taxes of the given lines
+  findTaxesOfLines(lineIds: string[]): Promise<SalesInvoiceLineTax[]> {
+    return this.db
+      .select(getColumns(salesInvoiceLineTaxes))
+      .from(salesInvoiceLineTaxes)
+      .where(inArray(salesInvoiceLineTaxes.salesInvoiceLineId, lineIds));
   }
 
   // Returns the taxes of an invoice's lines, in line order and then component code

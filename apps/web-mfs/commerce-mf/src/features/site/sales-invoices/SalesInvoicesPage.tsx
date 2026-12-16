@@ -16,24 +16,17 @@ import { Eye, ReceiptText } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { SalesInvoicePartyCell } from '@/components/sales-invoices/SalesInvoicePartyCell';
 import { SALES_INVOICES_TABLE_KEY, useSalesInvoicesTable } from '@/hooks/site/sales-invoices';
 import {
-  type SalesInvoiceSite,
   type SalesInvoiceTableRow,
   type SalesInvoiceView,
   SalesInvoiceViewValues,
+  salesInvoiceDocumentTypeConfig,
   salesInvoiceViewConfig,
 } from '@/schemas/sales-invoices';
 
 const VIEW_OPTIONS = Object.entries(salesInvoiceViewConfig).map(([value, { label }]) => ({ label, value }));
-
-// The other site on an invoice with its tax registration number
-const PartyCell: React.FC<{ site: SalesInvoiceSite; registrationNumber: string }> = ({ site, registrationNumber }) => (
-  <div className="flex flex-col items-center">
-    <span>{site.name}</span>
-    <StringCell value={registrationNumber} mono className="text-xs text-muted-foreground" />
-  </div>
-);
 
 interface SalesInvoicesTableProps {
   view: SalesInvoiceView;
@@ -51,8 +44,15 @@ const SalesInvoicesTable: React.FC<SalesInvoicesTableProps> = ({ view, onViewCha
     () => [
       {
         accessorKey: 'invoiceNumber',
-        header: 'Invoice',
-        cell: ({ row }) => <StringCell value={row.original.invoiceNumber} mono />,
+        header: 'Number',
+        cell: ({ row }) => (
+          <div className="flex flex-col items-center">
+            <StringCell value={row.original.invoiceNumber} mono />
+            <span className="text-xs text-muted-foreground">
+              {salesInvoiceDocumentTypeConfig[row.original.documentType].label}
+            </span>
+          </div>
+        ),
         enableSorting: true,
         size: 180,
       },
@@ -68,7 +68,10 @@ const SalesInvoicesTable: React.FC<SalesInvoicesTableProps> = ({ view, onViewCha
             id: 'buyerSite',
             header: 'Billed To',
             cell: ({ row }) => (
-              <PartyCell site={row.original.buyerSite} registrationNumber={row.original.buyerRegistrationNumber} />
+              <SalesInvoicePartyCell
+                site={row.original.buyerSite}
+                registrationNumber={row.original.buyerRegistrationNumber}
+              />
             ),
             meta: { grow: true },
             size: 220,
@@ -77,7 +80,10 @@ const SalesInvoicesTable: React.FC<SalesInvoicesTableProps> = ({ view, onViewCha
             id: 'sellerSite',
             header: 'Billed By',
             cell: ({ row }) => (
-              <PartyCell site={row.original.sellerSite} registrationNumber={row.original.sellerRegistrationNumber} />
+              <SalesInvoicePartyCell
+                site={row.original.sellerSite}
+                registrationNumber={row.original.sellerRegistrationNumber}
+              />
             ),
             meta: { grow: true },
             size: 220,

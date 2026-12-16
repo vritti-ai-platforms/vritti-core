@@ -5,7 +5,10 @@ import {
   type StockTransferDocumentType,
   StockTransferDocumentTypeValues,
 } from '../../constants/stock-transfer.constants';
-import { StockTransferSalesInvoiceResponseDto } from './stock-transfer-issue-table-response.dto';
+import {
+  StockTransferIssueReversalResponseDto,
+  StockTransferSalesInvoiceResponseDto,
+} from './stock-transfer-issue-table-response.dto';
 import { StockTransferSiteResponseDto } from './stock-transfer-site-response.dto';
 
 export class StockTransferTransportDocumentResponseDto {
@@ -123,6 +126,13 @@ export class StockTransferIssueResponseDto {
 
   @ApiProperty({ type: StockTransferSalesInvoiceResponseDto, nullable: true })
   salesInvoice: StockTransferSalesInvoiceResponseDto | null;
+
+  @ApiProperty({
+    type: StockTransferIssueReversalResponseDto,
+    nullable: true,
+    description: 'When and why the issue was taken back; null while it stands',
+  })
+  reversal: StockTransferIssueReversalResponseDto | null;
 
   @ApiProperty({ type: AddressDto, description: "The supplying site's address, as issued" })
   senderAddress: AddressDto;

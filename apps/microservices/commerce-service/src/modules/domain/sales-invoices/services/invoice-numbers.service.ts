@@ -1,10 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { getMonth, getYear, parseISO } from 'date-fns';
-import type { SalesInvoiceSourceType } from '@/db/schema';
+import type { SalesInvoiceDocumentType } from '@/db/schema';
 import { DocumentCountersDomainRepository } from '../repositories/document-counters.repository';
 
-export const SALES_INVOICE_SERIES_PREFIXES: Record<SalesInvoiceSourceType, string> = { STOCK_TRANSFER_ISSUE: 'ST' };
+// Each kind of document numbers in its own series per registration and fiscal year
+export const SALES_INVOICE_SERIES_PREFIXES: Record<SalesInvoiceDocumentType, string> = {
+  INVOICE: 'ST',
+  CREDIT_NOTE: 'CN',
+};
 
 export const MAX_INVOICE_NUMBER_LENGTH = 16;
 
@@ -14,7 +18,7 @@ export interface InvoiceNumberRequest {
   sellerRegistrationId: string;
   // The month (1–12) the seller's fiscal year starts in
   fiscalYearStartMonth: number;
-  sourceType: SalesInvoiceSourceType;
+  documentType: SalesInvoiceDocumentType;
   invoiceDate: string;
 }
 
@@ -22,13 +26,13 @@ export interface InvoiceNumberRequest {
 export class InvoiceNumbersDomainService {
   constructor(private readonly counters: DocumentCountersDomainRepository) {}
 
-  // Takes the next number of the seller registration's series for the source in the invoice date's fiscal year,
+  // Takes the next number of the seller registration's series for the kind of document in the invoice date's fiscal year,
   // e.g. ST/26-27/00001; gapless because the counter moves in the caller's transaction
   async next(request: InvoiceNumberRequest): Promise<string> {
     const startMonth = request.fiscalYearStartMonth;
     const date = parseISO(request.invoiceDate);
     const startYear = getMonth(date) + 1 >= startMonth ? getYear(date) : getYear(date) - 1;
-    const prefix = SALES_INVOICE_SERIES_PREFIXES[request.sourceType];
+    const prefix = SALES_INVOICE_SERIES_PREFIXES[request.documentType];
     const sequence = await this.counters.next(`sales-invoice:${prefix}:${request.sellerRegistrationId}:${startYear}`);
     const invoiceNumber = `${prefix}/${this.yearLabel(startYear, startMonth)}/${sequence.toString().padStart(SEQUENCE_DIGITS, '0')}`;
     if (invoiceNumber.length > MAX_INVOICE_NUMBER_LENGTH) {

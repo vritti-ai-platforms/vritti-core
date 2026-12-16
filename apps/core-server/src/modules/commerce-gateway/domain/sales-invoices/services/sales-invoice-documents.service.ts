@@ -64,7 +64,15 @@ export class SalesInvoiceDocumentsService {
       font: fonts.bold,
       color: BLACK,
     });
-    this.drawRight(page, 'TAX INVOICE', PAGE_WIDTH - MARGIN, 800, 18, fonts.bold, DARK);
+    this.drawRight(
+      page,
+      invoice.correctsInvoice ? 'CREDIT NOTE' : 'TAX INVOICE',
+      PAGE_WIDTH - MARGIN,
+      800,
+      18,
+      fonts.bold,
+      DARK,
+    );
     this.drawRight(page, invoice.invoiceNumber, PAGE_WIDTH - MARGIN, 780, 10, fonts.regular, GRAY);
     page.drawRectangle({ x: MARGIN, y: 765, width: CONTENT_WIDTH, height: 2, color: DARK });
 
@@ -106,8 +114,16 @@ export class SalesInvoiceDocumentsService {
       ? `${invoice.placeOfSupply.name}${invoice.placeOfSupply.regionCode ? ` (${invoice.placeOfSupply.regionCode})` : ''}`
       : '-';
     const details = [
-      ['Invoice No', invoice.invoiceNumber],
-      ['Invoice Date', invoice.invoiceDate],
+      ...(invoice.correctsInvoice
+        ? [
+            ['Credit Note No', invoice.invoiceNumber],
+            ['Credit Note Date', invoice.invoiceDate],
+            ['Against Invoice', `${invoice.correctsInvoice.invoiceNumber} (${invoice.correctsInvoice.invoiceDate})`],
+          ]
+        : [
+            ['Invoice No', invoice.invoiceNumber],
+            ['Invoice Date', invoice.invoiceDate],
+          ]),
       ...(invoice.payment ? [['Due Date', `${invoice.payment.dueDate} (${invoice.payment.paymentTerm.name})`]] : []),
       ['Place of Supply', placeOfSupply],
       ['Amounts in', invoice.currencyCode],

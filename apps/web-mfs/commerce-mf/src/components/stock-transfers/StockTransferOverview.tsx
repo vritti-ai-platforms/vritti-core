@@ -61,6 +61,12 @@ export const StockTransferOverview: React.FC<{ transfer: StockTransferDetail }> 
               type="string"
               value={<StockTransferProgressCell itemCount={transfer.itemCount} progress={transfer.progress} />}
             />
+            {transfer.intercompany && (
+              <>
+                <DetailField label="Markup" type="string" value={`${transfer.intercompany.markupPercent}%`} />
+                <DetailField label="Payment Term" type="string" value={transfer.intercompany.paymentTerm.name} />
+              </>
+            )}
             <DetailField label="Notes" type="string" value={transfer.notes} />
             {transfer.cancelReason && <DetailField label="Cancel Reason" type="string" value={transfer.cancelReason} />}
           </div>

@@ -208,9 +208,10 @@ export class SupplierBillingHoldsDomainService {
   }
 
   // Holds each line of another legal entity's invoice for a transfer issue until the receiving site has received or
-  // written off all it bills from that issue; the price is ours, so nothing else is checked
+  // written off all it bills from that issue, or the issue is taken back; the price is ours, so nothing else is checked
   evaluateTransfers(lines: TransferHoldLineFacts[]): ComputedHold[] {
     return lines.flatMap((line) => {
+      if (line.issueReversed) return [];
       const settled = new Decimal(line.settledPrimaryQty);
       if (settled.gte(line.invoicedPrimaryQty)) return [];
       const unit = line.uomSymbol ? ` ${line.uomSymbol}` : '';

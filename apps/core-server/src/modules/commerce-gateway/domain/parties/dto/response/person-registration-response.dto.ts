@@ -35,6 +35,9 @@ export class PersonRegistrationResponseDto {
   @ApiProperty({ description: 'Whether the registration is active' })
   isActive: boolean;
 
+  @ApiProperty({ description: "Its invoices must be registered in the tax authority's e-invoice system" })
+  eInvoicingRequired: boolean;
+
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;
 

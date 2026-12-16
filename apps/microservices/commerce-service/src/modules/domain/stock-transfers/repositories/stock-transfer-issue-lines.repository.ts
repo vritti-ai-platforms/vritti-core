@@ -51,11 +51,11 @@ export class StockTransferIssueLinesDomainRepository extends PrimaryBaseReposito
     return this.lineRows(eq(stockTransferIssueLines.issueId, issueId));
   }
 
-  // Loads every issue line of the transfer that still has stock on its way: issued, and not all of it received or
-  // written off
+  // Loads every issue line of the transfer that still has stock on its way: issued, not taken back, and not all of it
+  // received or written off
   findInTransit(transferId: string): Promise<StockTransferIssueLineRow[]> {
     return this.lineRows(
-      sql`${stockTransferIssues.stockTransferId} = ${transferId} and ${stockTransferIssueLines.stockQty} > ${issueLineSettledStockQty(stockTransferIssueLines.id)}`,
+      sql`${stockTransferIssues.stockTransferId} = ${transferId} and ${stockTransferIssues.reversedAt} is null and ${stockTransferIssueLines.stockQty} > ${issueLineSettledStockQty(stockTransferIssueLines.id)}`,
     );
   }
 

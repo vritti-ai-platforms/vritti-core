@@ -2,15 +2,19 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, desc, eq } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, isNull, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type NewSalesInvoiceLineTax,
   SalesInvoiceDocumentTypeValues,
+  type SalesInvoiceLine,
+  SalesInvoicePaymentStatusValues,
   SalesInvoiceSourceTypeValues,
   salesInvoices,
   TaxRegistrationSchemeValues,
 } from '@/db/schema';
+import { IntercompanyBalanceDto } from '../dto/entity/intercompany-balance.dto';
 import type { ResolvedLineTaxes } from '../dto/entity/resolved-taxes.dto';
 import { SalesInvoiceDto } from '../dto/entity/sales-invoice.dto';
 import { SalesInvoiceDetailDto } from '../dto/entity/sales-invoice-detail.dto';
@@ -19,6 +23,7 @@ import type {
   CreatedTransferIssueInvoice,
   CreateTransferIssueInvoiceInput,
 } from '../dto/request/create-transfer-issue-invoice.dto';
+import type { SetSalesInvoiceEInvoiceDto } from '../dto/request/set-sales-invoice-e-invoice.dto';
 import { SalesInvoiceLinesDomainRepository } from '../repositories/sales-invoice-lines.repository';
 import {
   type InvoiceItem,
@@ -27,6 +32,7 @@ import {
   SalesInvoicesDomainRepository,
 } from '../repositories/sales-invoices.repository';
 import { InvoiceNumbersDomainService } from './invoice-numbers.service';
+import { SalesInvoicePaymentsDomainService } from './sales-invoice-payments.service';
 import { TaxResolutionDomainService } from './tax-resolution.service';
 
 interface InvoiceParties {
@@ -47,6 +53,8 @@ export class SalesInvoicesDomainService {
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     invoiceDate: { column: salesInvoices.invoiceDate, type: 'string' },
     documentType: { column: salesInvoices.documentType, type: 'string' },
+    paymentStatus: { column: salesInvoices.paymentStatus, type: 'string' },
+    dueDate: { column: salesInvoices.dueDate, type: 'string' },
     sourceType: { column: salesInvoices.sourceType, type: 'string' },
     siteId: { column: salesInvoices.siteId, type: 'string' },
     buyerSiteId: { column: salesInvoices.buyerSiteId, type: 'string' },
@@ -58,6 +66,7 @@ export class SalesInvoicesDomainService {
     private readonly linesRepository: SalesInvoiceLinesDomainRepository,
     private readonly taxResolution: TaxResolutionDomainService,
     private readonly invoiceNumbers: InvoiceNumbersDomainService,
+    private readonly paymentsService: SalesInvoicePaymentsDomainService,
   ) {}
 
   // Raises the supplying site's tax invoice for a stock transfer issue to a site under another registration: taxes each
@@ -98,7 +107,7 @@ export class SalesInvoicesDomainService {
       const invoiceNumber = await this.invoiceNumbers.next({
         sellerRegistrationId: seller.id,
         fiscalYearStartMonth: input.fiscalYearStartMonth,
-        sourceType: SalesInvoiceSourceTypeValues.STOCK_TRANSFER_ISSUE,
+        documentType: SalesInvoiceDocumentTypeValues.INVOICE,
         invoiceDate: input.invoiceDate,
       });
       const invoice = await this.repository.create({
@@ -126,6 +135,8 @@ export class SalesInvoicesDomainService {
         totalAmount,
         paymentTermId: input.payment ? input.payment.paymentTermId : null,
         dueDate: input.payment ? input.payment.dueDate : null,
+        paymentStatus: input.payment ? SalesInvoicePaymentStatusValues.UNPAID : null,
+        eInvoiceRequired: seller.eInvoicingRequired,
         createdBy: input.createdBy,
       });
       await this.createLines(invoice.id, input, items, units, unitPrices, resolved);
@@ -145,21 +156,86 @@ export class SalesInvoicesDomainService {
     });
   }
 
-  // Returns an invoice with its lines, their taxes and its tax per component
+  // Records the e-invoice reference the tax authority gave an invoice or credit note, entered once it is registered
+  async setEInvoice(dto: SetSalesInvoiceEInvoiceDto, legalEntityId: string): Promise<SuccessResponseDto> {
+    const invoice = await this.repository.findById(dto.id);
+    if (!invoice) throw new NotFoundException('Sales invoice not found.');
+    if (invoice.legalEntityId !== legalEntityId) {
+      throw new BadRequestException({
+        label: 'Not Your Invoice',
+        detail: `${invoice.invoiceNumber} was raised by another company; it records the e-invoice reference.`,
+      });
+    }
+    if (!invoice.eInvoiceRequired) {
+      throw new BadRequestException({
+        label: 'No E-Invoice Needed',
+        detail: `The registration ${invoice.invoiceNumber} was raised under doesn't issue e-invoices.`,
+      });
+    }
+    await this.repository.update(invoice.id, {
+      eInvoiceReference: dto.reference,
+      eInvoiceAckNumber: dto.ackNumber,
+      eInvoiceAckDate: new Date(dto.ackDate),
+    });
+    this.logger.log(`Recorded the e-invoice reference of ${invoice.invoiceNumber}`);
+    return { success: true, message: `E-invoice reference saved on ${invoice.invoiceNumber}.` };
+  }
+
+  // Returns an invoice with its lines, their taxes, its tax per component and, owed by another legal entity, its credit
+  // notes, payments and what is still outstanding
   async findById(id: string): Promise<SalesInvoiceDetailDto> {
     const invoice = await this.repository.findDetailById(id);
     if (!invoice) throw new NotFoundException('Sales invoice not found.');
-    const [lines, taxes] = await Promise.all([
+    const [lines, taxes, creditNotes, payments] = await Promise.all([
       this.linesRepository.findByInvoice(id),
       this.linesRepository.findTaxesByInvoice(id),
+      this.repository.findCreditNotes(id),
+      this.paymentsService.findByInvoice(id),
     ]);
-    return SalesInvoiceDetailDto.from(invoice, lines, taxes);
+    const outstanding = invoice.paymentStatus === null ? null : await this.paymentsService.findOutstanding(id);
+    return SalesInvoiceDetailDto.from(invoice, lines, taxes, { creditNotes, payments, outstanding });
+  }
+
+  // Returns an invoice's lines in line order
+  findLines(id: string): Promise<SalesInvoiceLine[]> {
+    return this.linesRepository.findByInvoice(id);
   }
 
   // Returns one page of the invoices the site issued, or of those addressed to it, newest first by default
-  async findForTable(
+  findForTable(
     siteId: string,
     view: SalesInvoiceView,
+    state: TableState,
+  ): Promise<{ result: SalesInvoiceDto[]; count: number }> {
+    const where =
+      view === SalesInvoiceViewValues.RECEIVED
+        ? eq(salesInvoices.buyerSiteId, siteId)
+        : and(eq(salesInvoices.siteId, siteId), pendingOnly(view));
+    return this.findPage(where, state);
+  }
+
+  // Returns one page of the invoices the legal entity issued, of those addressed to it, or of its own still waiting for
+  // their e-invoice reference, newest first by default
+  findForLegalEntityTable(
+    legalEntityId: string,
+    view: SalesInvoiceView,
+    state: TableState,
+  ): Promise<{ result: SalesInvoiceDto[]; count: number }> {
+    const where =
+      view === SalesInvoiceViewValues.RECEIVED
+        ? eq(salesInvoices.buyerLegalEntityId, legalEntityId)
+        : and(eq(salesInvoices.legalEntityId, legalEntityId), pendingOnly(view));
+    return this.findPage(where, state);
+  }
+
+  // Returns what each legal entity's invoices to another come to, in each currency, and what is still outstanding
+  async findIntercompanyBalances(): Promise<IntercompanyBalanceDto[]> {
+    return (await this.repository.findIntercompanyBalances()).map((row) => IntercompanyBalanceDto.from(row));
+  }
+
+  // One page of invoices within the given reach, filtered, searched and sorted as the table asks
+  private async findPage(
+    where: SQL | undefined,
     state: TableState,
   ): Promise<{ result: SalesInvoiceDto[]; count: number }> {
     const fieldMap = { ...SalesInvoicesDomainService.SEARCH_FIELD_MAP, ...SalesInvoicesDomainService.FILTER_FIELD_MAP };
@@ -167,9 +243,7 @@ export class SalesInvoicesDomainService {
     const { limit = 20, offset = 0 } = state.pagination;
     const { result, count } = await this.repository.findForTable({
       where: and(
-        view === SalesInvoiceViewValues.ISSUED
-          ? eq(salesInvoices.siteId, siteId)
-          : eq(salesInvoices.buyerSiteId, siteId),
+        where,
         FilterProcessor.buildWhere(state.filters, SalesInvoicesDomainService.FILTER_FIELD_MAP),
         FilterProcessor.buildSearch(state.search, SalesInvoicesDomainService.SEARCH_FIELD_MAP),
       ),
@@ -196,6 +270,7 @@ export class SalesInvoicesDomainService {
         return {
           salesInvoiceId,
           lineNumber: index + 1,
+          stockTransferItemId: line.stockTransferItemId,
           inventoryItemId: item.id,
           itemName: item.name,
           itemSku: item.sku,
@@ -330,4 +405,10 @@ export class SalesInvoicesDomainService {
       new Decimal(taxableValue.toString()).div(unitQty).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
     );
   }
+}
+
+// Narrows the invoices a legal entity or site issued to those still waiting for the e-invoice reference they need
+function pendingOnly(view: SalesInvoiceView): SQL | undefined {
+  if (view !== SalesInvoiceViewValues.E_INVOICE_PENDING) return undefined;
+  return and(eq(salesInvoices.eInvoiceRequired, true), isNull(salesInvoices.eInvoiceReference));
 }

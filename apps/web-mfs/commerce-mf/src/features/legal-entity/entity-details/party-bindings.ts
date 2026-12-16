@@ -80,6 +80,7 @@ export const legalEntityBindings: {
     useRemove: (_partyId, options) => useRemoveLegalEntityAddress(options),
   },
   registrations: {
+    eInvoicing: true,
     permissions: LE_ENTITY_DETAILS.taxRegistrations,
     slug: () => 'commerce-le-entity-details-registrations',
     queryKey: () => LE_ENTITY_DETAILS_REGISTRATIONS_TABLE_KEY,

@@ -35933,6 +35933,270 @@
         ]
       }
     },
+    "/commerce-api/le/sales-invoices/{id}/settlements": {
+      "post": {
+        "description": "Records what another of our legal entities paid against one of the legal entity's invoices, on both companies' books in one transaction: the payment received against the invoice here, and the payment made against the buyer's copy of it. Part of what is outstanding may be settled, never more; refused while the buyer's copy is held or payments to the supplier are blocked. Both payment statuses follow.",
+        "operationId": "LeSalesInvoicesGatewayController_createSettlement",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Sales invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordSalesInvoiceSettlementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Settlement recorded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedSalesInvoiceSettlementResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not an invoice owed by another of our companies, raised by another company, in another currency, more than is outstanding, dated before the invoice, or the buyer's copy is held or blocked."
+          },
+          "404": {
+            "description": "Sales invoice not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a settlement",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
+    "/commerce-api/le/sales-invoices/{id}/e-invoice": {
+      "patch": {
+        "description": "Records the reference, acknowledgement number and acknowledgement time the tax authority's e-invoice system gave one of the legal entity's invoices or credit notes. The document leaves the E_INVOICE_PENDING view; entering it again corrects it.",
+        "operationId": "LeSalesInvoicesGatewayController_setEInvoice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Sales invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSalesInvoiceEInvoiceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "E-invoice reference recorded."
+          },
+          "400": {
+            "description": "Raised by another company, or under a registration that doesn't issue e-invoices."
+          },
+          "404": {
+            "description": "Sales invoice not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record the e-invoice reference",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
+    "/commerce-api/le/sales-invoices/{id}": {
+      "get": {
+        "description": "Returns a sales invoice or credit note the legal entity issued or received: its parties as on the document, place of supply, lines with their tax per component, its tax totalled per component and rate, the credit notes raised on it, what was settled and what is still outstanding.",
+        "operationId": "LeSalesInvoicesGatewayController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Sales invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sales invoice retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeSalesInvoiceDetailResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sales invoice not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a sales invoice",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
+    "/commerce-api/le/sales-invoices/table": {
+      "get": {
+        "description": "Returns a page of the legal entity's invoices and credit notes (view=ISSUED), those other legal entities raised to it (view=RECEIVED), or its own still waiting for an e-invoice reference (view=E_INVOICE_PENDING), newest first by default, using the user's saved table state for that view.",
+        "operationId": "LeSalesInvoicesGatewayController_getTable",
+        "parameters": [
+          {
+            "name": "view",
+            "required": true,
+            "in": "query",
+            "description": "ISSUED lists the legal entity's invoices and credit notes; RECEIVED those other legal entities raised to it; E_INVOICE_PENDING its own still waiting for the tax authority's e-invoice reference",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ISSUED",
+                "RECEIVED",
+                "E_INVOICE_PENDING"
+              ]
+            }
+          },
+          {
+            "description": "ISSUED lists the legal entity's invoices and credit notes; RECEIVED those other legal entities raised to it; E_INVOICE_PENDING its own still waiting for the tax authority's e-invoice reference",
+            "name": "view",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ISSUED",
+                "RECEIVED",
+                "E_INVOICE_PENDING"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sales invoices retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesInvoiceTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List sales invoices",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
+    "/commerce-api/le/sales-invoices/{id}/invoice.pdf": {
+      "get": {
+        "description": "Streams the invoice as an A4 tax invoice, or a credit note with the invoice it corrects: both parties as on the document, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
+        "operationId": "LeSalesInvoicesGatewayController_downloadPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Sales invoice ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF streamed."
+          },
+          "404": {
+            "description": "Sales invoice not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download a sales invoice PDF",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
+    "/commerce-api/org/sales-invoices/intercompany-balances": {
+      "get": {
+        "description": "Returns, for each pair of the organization's legal entities and each currency, what the invoices between them came to, what credit notes took back, what was settled and what the buyer still owes the seller.",
+        "operationId": "OrgSalesInvoicesGatewayController_findIntercompanyBalances",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Balances retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/IntercompanyBalanceResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List intercompany balances",
+        "tags": [
+          "Commerce - Sales Invoices"
+        ]
+      }
+    },
     "/commerce-api/site/stock-transfers": {
       "post": {
         "description": "Raises a draft transfer at the site from an internal supplier — another site of the same legal entity — enrolled in a purchasing organization serving the site. One draft per supplier and purchasing organization at a time.",
@@ -36150,7 +36414,7 @@
     },
     "/commerce-api/site/stock-transfers/{id}/write-offs": {
       "post": {
-        "description": "The receiving site writes off stock in transit that will not arrive, with a reason. It is posted as a receipt of written-off lines and leaves the In Transit location.",
+        "description": "The receiving site writes off stock in transit that will not arrive, with a reason. It is posted as a receipt of written-off lines and leaves the In Transit location. Between two legal entities lossBorneBy says whose loss it is: SUPPLYING raises the supplying company's credit note on its invoice at the transfer price and books it against the receiving company's copy; RECEIVING leaves the invoice as it stands.",
         "operationId": "StockTransfersGatewayController_createWriteOff",
         "parameters": [
           {
@@ -36185,7 +36449,7 @@
             }
           },
           "400": {
-            "description": "A line is not in transit, or more than is in transit."
+            "description": "A line is not in transit, more than is in transit, or lossBorneBy missing between legal entities or given within one."
           },
           "404": {
             "description": "Stock transfer not found."
@@ -36412,6 +36676,62 @@
           }
         ],
         "summary": "Request a stock transfer",
+        "tags": [
+          "Commerce - Stock Transfers"
+        ]
+      }
+    },
+    "/commerce-api/site/stock-transfers/{id}/issues/{issueId}/reverse": {
+      "post": {
+        "description": "The supplying site takes back an issue nothing of which has arrived: the stock returns to the batches it was picked from at their cost, leaves the receiving site's In Transit location, and both ledgers record it. A tax invoice is credited in full by a credit note, booked against the receiving company's copy when the sites belong to two legal entities.",
+        "operationId": "StockTransfersGatewayController_reverseIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "issueId",
+            "required": true,
+            "in": "path",
+            "description": "Issue ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseStockTransferIssueDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Issue reversed."
+          },
+          "400": {
+            "description": "The site does not supply this transfer, the issue is already reversed, something of it has arrived, or the transfer is no longer open."
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse an issue",
         "tags": [
           "Commerce - Stock Transfers"
         ]
@@ -75355,6 +75675,11 @@
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary registration"
+          },
+          "eInvoicingRequired": {
+            "type": "boolean",
+            "description": "Invoices under this registration must be registered in the tax authority's e-invoice system before they are valid",
+            "default": false
           }
         },
         "required": [
@@ -75710,6 +76035,11 @@
           "isPrimary": {
             "type": "boolean",
             "description": "Whether this is the primary registration"
+          },
+          "eInvoicingRequired": {
+            "type": "boolean",
+            "description": "Invoices under this registration must be registered in the tax authority's e-invoice system before they are valid",
+            "default": false
           }
         }
       },
@@ -76193,6 +76523,10 @@
             "type": "boolean",
             "description": "Whether the registration is active"
           },
+          "eInvoicingRequired": {
+            "type": "boolean",
+            "description": "Its invoices must be registered in the tax authority's e-invoice system"
+          },
           "createdAt": {
             "type": "string",
             "description": "ISO timestamp of creation"
@@ -76211,6 +76545,7 @@
           "scheme",
           "isPrimary",
           "isActive",
+          "eInvoicingRequired",
           "createdAt",
           "updatedAt"
         ]
@@ -90016,6 +90351,30 @@
           "code"
         ]
       },
+      "SalesInvoiceRefResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Sales invoice ID"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "description": "Invoice number",
+            "example": "ST/26-27/00001"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "Invoice date (YYYY-MM-DD)",
+            "example": "2026-12-15"
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber",
+          "invoiceDate"
+        ]
+      },
       "SalesInvoicePaymentTermResponseDto": {
         "type": "object",
         "properties": {
@@ -90044,11 +90403,30 @@
           },
           "paymentTerm": {
             "$ref": "#/components/schemas/SalesInvoicePaymentTermResponseDto"
+          },
+          "status": {
+            "type": "string",
+            "description": "Whether it is paid",
+            "enum": [
+              "UNPAID",
+              "PARTIAL",
+              "PAID"
+            ]
+          },
+          "outstanding": {
+            "description": "Its total less its credit notes and payments",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         },
         "required": [
           "dueDate",
-          "paymentTerm"
+          "paymentTerm",
+          "status",
+          "outstanding"
         ]
       },
       "SalesInvoicePlaceOfSupplyResponseDto": {
@@ -90134,6 +90512,11 @@
             "type": "number",
             "description": "Line number, from 1",
             "example": 1
+          },
+          "correctsLineId": {
+            "type": "string",
+            "nullable": true,
+            "description": "On a credit note, the invoice line it corrects"
           },
           "inventoryItemId": {
             "type": "string",
@@ -90221,6 +90604,7 @@
         "required": [
           "id",
           "lineNumber",
+          "correctsLineId",
           "inventoryItemId",
           "itemName",
           "itemSku",
@@ -90234,6 +90618,98 @@
           "lineTotal",
           "taxClassId",
           "taxes"
+        ]
+      },
+      "SalesCreditNoteSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Credit note ID"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "description": "Credit note number",
+            "example": "CN/26-27/00001"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "Credit note date (YYYY-MM-DD)",
+            "example": "2026-12-16"
+          },
+          "sourceType": {
+            "type": "string",
+            "description": "Document it was raised for",
+            "enum": [
+              "STOCK_TRANSFER_ISSUE",
+              "STOCK_TRANSFER_RECEIPT"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "description": "ID of the source document"
+          },
+          "totalAmount": {
+            "description": "Credited, tax included",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber",
+          "invoiceDate",
+          "sourceType",
+          "sourceId",
+          "totalAmount"
+        ]
+      },
+      "SalesInvoiceSettlementResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Payment ID"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "paymentDate": {
+            "type": "string",
+            "description": "Date paid (YYYY-MM-DD)",
+            "example": "2026-12-16"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "BANK_TRANSFER",
+              "NETTING"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "nullable": true,
+            "example": "UTR 412345678901"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "User who recorded it"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp it was recorded"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "paymentDate",
+          "method",
+          "createdBy",
+          "createdAt"
         ]
       },
       "SalesInvoiceDetailResponseDto": {
@@ -90269,7 +90745,7 @@
           },
           "documentType": {
             "type": "string",
-            "description": "INVOICE; CREDIT_NOTE is reserved for credit notes",
+            "description": "INVOICE, or CREDIT_NOTE taking part of an invoice back",
             "enum": [
               "INVOICE",
               "CREDIT_NOTE"
@@ -90277,14 +90753,25 @@
           },
           "sourceType": {
             "type": "string",
-            "description": "Document the invoice was raised for",
+            "description": "Document it was raised for",
             "enum": [
-              "STOCK_TRANSFER_ISSUE"
+              "STOCK_TRANSFER_ISSUE",
+              "STOCK_TRANSFER_RECEIPT"
             ]
           },
           "sourceId": {
             "type": "string",
-            "description": "ID of the source document (a stock transfer issue)"
+            "description": "ID of the source document"
+          },
+          "correctsInvoice": {
+            "nullable": true,
+            "description": "The invoice a credit note corrects; null on an invoice",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoiceRefResponseDto"
+              }
+            ]
           },
           "invoiceNumber": {
             "type": "string",
@@ -90391,6 +90878,10 @@
               }
             ]
           },
+          "eInvoiceRequired": {
+            "type": "boolean",
+            "description": "The seller's registration needs the tax authority's e-invoice reference on it"
+          },
           "eInvoiceReference": {
             "type": "string",
             "description": "E-invoice reference number, once registered",
@@ -90427,6 +90918,20 @@
             "items": {
               "$ref": "#/components/schemas/SalesInvoiceLineTaxResponseDto"
             }
+          },
+          "creditNotes": {
+            "description": "Credit notes raised on the invoice, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesCreditNoteSummaryResponseDto"
+            }
+          },
+          "settlements": {
+            "description": "Payments recorded against the invoice, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceSettlementResponseDto"
+            }
           }
         },
         "required": [
@@ -90438,6 +90943,7 @@
           "documentType",
           "sourceType",
           "sourceId",
+          "correctsInvoice",
           "invoiceNumber",
           "invoiceDate",
           "payment",
@@ -90451,9 +90957,12 @@
           "subtotal",
           "taxAmount",
           "totalAmount",
+          "eInvoiceRequired",
           "createdAt",
           "lines",
-          "taxSummary"
+          "taxSummary",
+          "creditNotes",
+          "settlements"
         ]
       },
       "SalesInvoiceResponseDto": {
@@ -90479,24 +90988,52 @@
             "description": "Date an invoice to another of our legal entities falls due (YYYY-MM-DD); null within one",
             "example": "2027-01-14"
           },
+          "paymentStatus": {
+            "type": "string",
+            "nullable": true,
+            "description": "Whether another of our legal entities has paid it; null on a credit note or an invoice within one",
+            "enum": [
+              "UNPAID",
+              "PARTIAL",
+              "PAID"
+            ]
+          },
+          "eInvoicePending": {
+            "type": "boolean",
+            "description": "The seller's registration needs an e-invoice reference on it, and it isn't entered yet"
+          },
           "documentType": {
             "type": "string",
-            "description": "INVOICE; CREDIT_NOTE is reserved for credit notes",
+            "description": "INVOICE, or CREDIT_NOTE taking part of an invoice back",
             "enum": [
               "INVOICE",
               "CREDIT_NOTE"
             ]
           },
+          "correctsInvoiceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The invoice a credit note corrects; null on an invoice"
+          },
           "sourceType": {
             "type": "string",
-            "description": "Document the invoice was raised for",
+            "description": "Document it was raised for: an issue (invoice, or credit note on reversing it) or a receipt (credit note on a write-off)",
             "enum": [
-              "STOCK_TRANSFER_ISSUE"
+              "STOCK_TRANSFER_ISSUE",
+              "STOCK_TRANSFER_RECEIPT"
             ]
           },
           "sourceId": {
             "type": "string",
-            "description": "ID of the source document (a stock transfer issue)"
+            "description": "ID of the source document"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "Seller's legal entity"
+          },
+          "buyerLegalEntityId": {
+            "type": "string",
+            "description": "Buyer's legal entity"
           },
           "sellerSite": {
             "description": "Site that issued the invoice",
@@ -90558,9 +91095,14 @@
           "invoiceNumber",
           "invoiceDate",
           "dueDate",
+          "paymentStatus",
+          "eInvoicePending",
           "documentType",
+          "correctsInvoiceId",
           "sourceType",
           "sourceId",
+          "legalEntityId",
+          "buyerLegalEntityId",
           "sellerSite",
           "buyerSite",
           "sellerRegistrationNumber",
@@ -90596,6 +91138,426 @@
           "result",
           "count",
           "state"
+        ]
+      },
+      "RecordSalesInvoiceSettlementDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "description": "Amount settled, in the invoice's currency",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "paymentDate": {
+            "type": "string",
+            "description": "Date the money moved, or the netting was agreed (YYYY-MM-DD)",
+            "example": "2026-12-16"
+          },
+          "method": {
+            "type": "string",
+            "description": "BANK_TRANSFER when money moved between the companies; NETTING when set off against what the seller owes the buyer",
+            "enum": [
+              "BANK_TRANSFER",
+              "NETTING"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "description": "The bank transfer's reference, or the netting's",
+            "nullable": true,
+            "maxLength": 100,
+            "example": "UTR 412345678901"
+          }
+        },
+        "required": [
+          "amount",
+          "paymentDate",
+          "method"
+        ]
+      },
+      "CreatedSalesInvoiceSettlementResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "ID of the payment recorded against the seller's invoice"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "SetSalesInvoiceEInvoiceDto": {
+        "type": "object",
+        "properties": {
+          "reference": {
+            "type": "string",
+            "description": "The tax authority's e-invoice reference number",
+            "maxLength": 64,
+            "example": "6a1f4c0e2b9d8f7a3c5e1b0d9f8e7a6c5b4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f"
+          },
+          "ackNumber": {
+            "type": "string",
+            "description": "Acknowledgement number",
+            "maxLength": 30,
+            "example": "112410000123456"
+          },
+          "ackDate": {
+            "type": "string",
+            "description": "Acknowledgement date and time (ISO 8601)",
+            "example": "2026-12-16T10:30:00+05:30"
+          }
+        },
+        "required": [
+          "reference",
+          "ackNumber",
+          "ackDate"
+        ]
+      },
+      "LeSalesInvoiceDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Sales invoice ID"
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "Seller's legal entity"
+          },
+          "sellerSite": {
+            "description": "Site that issued the invoice",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+              }
+            ]
+          },
+          "buyerLegalEntityId": {
+            "type": "string",
+            "description": "Buyer's legal entity"
+          },
+          "buyerSite": {
+            "description": "Site the invoice is addressed to",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+              }
+            ]
+          },
+          "documentType": {
+            "type": "string",
+            "description": "INVOICE, or CREDIT_NOTE taking part of an invoice back",
+            "enum": [
+              "INVOICE",
+              "CREDIT_NOTE"
+            ]
+          },
+          "sourceType": {
+            "type": "string",
+            "description": "Document it was raised for",
+            "enum": [
+              "STOCK_TRANSFER_ISSUE",
+              "STOCK_TRANSFER_RECEIPT"
+            ]
+          },
+          "sourceId": {
+            "type": "string",
+            "description": "ID of the source document"
+          },
+          "correctsInvoice": {
+            "nullable": true,
+            "description": "The invoice a credit note corrects; null on an invoice",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoiceRefResponseDto"
+              }
+            ]
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "description": "Invoice number, unique per seller registration",
+            "example": "ST/26-27/00001"
+          },
+          "invoiceDate": {
+            "type": "string",
+            "description": "Invoice date (YYYY-MM-DD)",
+            "example": "2026-12-15"
+          },
+          "payment": {
+            "nullable": true,
+            "description": "When an invoice to another of our legal entities falls due and on what term; null within one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoicePaymentResponseDto"
+              }
+            ]
+          },
+          "sellerRegistrationId": {
+            "type": "string",
+            "description": "Seller's tax registration ID"
+          },
+          "sellerRegistrationNumber": {
+            "type": "string",
+            "description": "Seller's tax registration number, as on the invoice",
+            "example": "36AAZFP5239K1ZD"
+          },
+          "sellerLegalName": {
+            "type": "string",
+            "description": "Seller's legal name, as on the invoice"
+          },
+          "sellerAddress": {
+            "description": "Seller's address, as on the invoice",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
+          "buyerRegistrationId": {
+            "type": "string",
+            "description": "Buyer's tax registration ID"
+          },
+          "buyerRegistrationNumber": {
+            "type": "string",
+            "description": "Buyer's tax registration number, as on the invoice",
+            "example": "29AAZFP5239K1ZB"
+          },
+          "buyerLegalName": {
+            "type": "string",
+            "description": "Buyer's legal name, as on the invoice"
+          },
+          "buyerAddress": {
+            "description": "Buyer's address, as on the invoice",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
+          "placeOfSupply": {
+            "description": "Place of supply: the buyer registration's jurisdiction",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoicePlaceOfSupplyResponseDto"
+              }
+            ]
+          },
+          "currencyCode": {
+            "type": "string",
+            "description": "Invoice currency",
+            "example": "INR"
+          },
+          "subtotal": {
+            "description": "Taxable value of all lines",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "taxAmount": {
+            "description": "Tax of all lines",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "totalAmount": {
+            "description": "Subtotal plus tax",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "eInvoiceRequired": {
+            "type": "boolean",
+            "description": "The seller's registration needs the tax authority's e-invoice reference on it"
+          },
+          "eInvoiceReference": {
+            "type": "string",
+            "description": "E-invoice reference number, once registered",
+            "nullable": true
+          },
+          "eInvoiceAckNumber": {
+            "type": "string",
+            "description": "E-invoice acknowledgement number",
+            "nullable": true
+          },
+          "eInvoiceAckDate": {
+            "type": "string",
+            "description": "ISO timestamp of the e-invoice acknowledgement",
+            "nullable": true
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "User who raised the invoice",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceLineResponseDto"
+            }
+          },
+          "taxSummary": {
+            "description": "Tax totalled per component and rate",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceLineTaxResponseDto"
+            }
+          },
+          "creditNotes": {
+            "description": "Credit notes raised on the invoice, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesCreditNoteSummaryResponseDto"
+            }
+          },
+          "settlements": {
+            "description": "Payments recorded against the invoice, oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SalesInvoiceSettlementResponseDto"
+            }
+          },
+          "issuedHere": {
+            "type": "boolean",
+            "description": "The legal entity raised it; false for one another legal entity raised to it"
+          }
+        },
+        "required": [
+          "id",
+          "legalEntityId",
+          "sellerSite",
+          "buyerLegalEntityId",
+          "buyerSite",
+          "documentType",
+          "sourceType",
+          "sourceId",
+          "correctsInvoice",
+          "invoiceNumber",
+          "invoiceDate",
+          "payment",
+          "sellerRegistrationId",
+          "sellerRegistrationNumber",
+          "sellerLegalName",
+          "buyerRegistrationId",
+          "buyerRegistrationNumber",
+          "buyerLegalName",
+          "currencyCode",
+          "subtotal",
+          "taxAmount",
+          "totalAmount",
+          "eInvoiceRequired",
+          "createdAt",
+          "lines",
+          "taxSummary",
+          "creditNotes",
+          "settlements",
+          "issuedHere"
+        ]
+      },
+      "IntercompanyLegalEntityResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Legal entity ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Legal entity name",
+            "example": "PVS Pharma LLP"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "IntercompanyBalanceResponseDto": {
+        "type": "object",
+        "properties": {
+          "sellerLegalEntity": {
+            "description": "The legal entity that raised the invoices",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntercompanyLegalEntityResponseDto"
+              }
+            ]
+          },
+          "buyerLegalEntity": {
+            "description": "The legal entity that owes them",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntercompanyLegalEntityResponseDto"
+              }
+            ]
+          },
+          "openInvoiceCount": {
+            "type": "number",
+            "description": "Invoices not yet fully paid",
+            "example": 3
+          },
+          "invoicedAmount": {
+            "description": "Total of the invoices, tax included",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "creditedAmount": {
+            "description": "Taken back by credit notes",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "paidAmount": {
+            "description": "Settled so far",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "outstandingAmount": {
+            "description": "What the buyer still owes the seller",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "sellerLegalEntity",
+          "buyerLegalEntity",
+          "openInvoiceCount",
+          "invoicedAmount",
+          "creditedAmount",
+          "paidAmount",
+          "outstandingAmount"
         ]
       },
       "CreateStockTransferDto": {
@@ -90915,6 +91877,14 @@
             "maxLength": 1000,
             "example": "Damaged on the way"
           },
+          "lossBorneBy": {
+            "type": "string",
+            "description": "Between two legal entities, whose loss it is: SUPPLYING credits it on the supplying company's invoice, RECEIVING keeps the invoice as it stands. Required between legal entities, refused within one",
+            "enum": [
+              "SUPPLYING",
+              "RECEIVING"
+            ]
+          },
           "lines": {
             "type": "array",
             "items": {
@@ -90958,6 +91928,20 @@
         },
         "required": [
           "notes"
+        ]
+      },
+      "ReverseStockTransferIssueDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the stock is taken back",
+            "maxLength": 1000,
+            "example": "Sent by mistake"
+          }
+        },
+        "required": [
+          "reason"
         ]
       },
       "CancelStockTransferDto": {
@@ -91355,6 +92339,24 @@
           "invoiceNumber"
         ]
       },
+      "StockTransferIssueReversalResponseDto": {
+        "type": "object",
+        "properties": {
+          "reversedAt": {
+            "type": "string",
+            "description": "ISO timestamp the issue was taken back"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Why it was taken back",
+            "example": "Sent by mistake"
+          }
+        },
+        "required": [
+          "reversedAt",
+          "reason"
+        ]
+      },
       "StockTransferIssueLineResponseDto": {
         "type": "object",
         "properties": {
@@ -91498,6 +92500,16 @@
               }
             ]
           },
+          "reversal": {
+            "nullable": true,
+            "description": "When and why the issue was taken back; null while it stands",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferIssueReversalResponseDto"
+              }
+            ]
+          },
           "senderAddress": {
             "description": "The supplying site's address, as issued",
             "allOf": [
@@ -91538,6 +92550,7 @@
           "valueAtCost",
           "transportDocument",
           "salesInvoice",
+          "reversal",
           "senderAddress",
           "receiverAddress",
           "postedAt",
@@ -91831,6 +92844,16 @@
               }
             ]
           },
+          "reversal": {
+            "nullable": true,
+            "description": "When and why the issue was taken back before anything of it arrived; null while it stands",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferIssueReversalResponseDto"
+              }
+            ]
+          },
           "lineCount": {
             "type": "number",
             "description": "Number of batches issued",
@@ -91848,6 +92871,7 @@
           "valueAtCost",
           "transportDocumentNumber",
           "salesInvoice",
+          "reversal",
           "lineCount",
           "createdAt"
         ]

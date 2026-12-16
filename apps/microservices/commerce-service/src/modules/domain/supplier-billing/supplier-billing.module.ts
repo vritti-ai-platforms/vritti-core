@@ -4,10 +4,12 @@ import { SupplierBillingDomainRepository } from './repositories/supplier-billing
 import { SupplierBillingCostingDomainRepository } from './repositories/supplier-billing-costing.repository';
 import { SupplierBillingHoldsDomainRepository } from './repositories/supplier-billing-holds.repository';
 import { SupplierBillingLinesDomainRepository } from './repositories/supplier-billing-lines.repository';
+import { SupplierBillingPaymentsDomainRepository } from './repositories/supplier-billing-payments.repository';
 import { SupplierBillingDomainService } from './services/supplier-billing.service';
 import { SupplierBillingCostingDomainService } from './services/supplier-billing-costing.service';
 import { SupplierBillingHoldsDomainService } from './services/supplier-billing-holds.service';
 import { SupplierBillingLinesDomainService } from './services/supplier-billing-lines.service';
+import { SupplierBillingPaymentsDomainService } from './services/supplier-billing-payments.service';
 
 @Module({
   providers: [
@@ -15,10 +17,12 @@ import { SupplierBillingLinesDomainService } from './services/supplier-billing-l
     SupplierBillingLinesDomainService,
     SupplierBillingHoldsDomainService,
     SupplierBillingCostingDomainService,
+    SupplierBillingPaymentsDomainService,
     SupplierBillingDomainRepository,
     SupplierBillingLinesDomainRepository,
     SupplierBillingHoldsDomainRepository,
     SupplierBillingCostingDomainRepository,
+    SupplierBillingPaymentsDomainRepository,
     InvoiceableGoodsReceiptsRepository,
   ],
   exports: [
@@ -26,6 +30,7 @@ import { SupplierBillingLinesDomainService } from './services/supplier-billing-l
     SupplierBillingLinesDomainService,
     SupplierBillingHoldsDomainService,
     SupplierBillingCostingDomainService,
+    SupplierBillingPaymentsDomainService,
     SupplierBillingDomainRepository,
     SupplierBillingLinesDomainRepository,
   ],

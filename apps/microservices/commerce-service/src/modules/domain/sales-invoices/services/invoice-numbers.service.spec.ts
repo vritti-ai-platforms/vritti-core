@@ -23,7 +23,7 @@ function setup(start = 0n) {
 const request = (overrides: Partial<InvoiceNumberRequest> = {}): InvoiceNumberRequest => ({
   sellerRegistrationId: 'reg-ts',
   fiscalYearStartMonth: 4,
-  sourceType: 'STOCK_TRANSFER_ISSUE',
+  documentType: 'INVOICE',
   invoiceDate: '2026-12-15',
   ...overrides,
 });

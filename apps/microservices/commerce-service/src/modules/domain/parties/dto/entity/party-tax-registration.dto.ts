@@ -12,6 +12,7 @@ export class PartyTaxRegistrationDto {
   scheme: TaxRegistrationScheme;
   isPrimary: boolean;
   isActive: boolean;
+  eInvoicingRequired: boolean;
   createdAt: string;
   updatedAt: string;
 
@@ -28,6 +29,7 @@ export class PartyTaxRegistrationDto {
     dto.scheme = entity.scheme;
     dto.isPrimary = entity.isPrimary;
     dto.isActive = entity.isActive;
+    dto.eInvoicingRequired = entity.eInvoicingRequired;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

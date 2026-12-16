@@ -32,7 +32,10 @@ import { SupplierBillingDetailDto, SupplierBillingDto } from '../dto/entity/supp
 import { SupplierBillingCountsDto } from '../dto/entity/supplier-billing-counts.dto';
 import { SupplierBillingHoldDto } from '../dto/entity/supplier-billing-hold.dto';
 import { SupplierBillingLineDto } from '../dto/entity/supplier-billing-line.dto';
-import type { CreateIntercompanyBillingInput } from '../dto/request/create-intercompany-billing.dto';
+import type {
+  CreateIntercompanyBillingInput,
+  CreateIntercompanyCreditNoteInput,
+} from '../dto/request/create-intercompany-billing.dto';
 import type { CreateSupplierBillingDto } from '../dto/request/create-supplier-billing.dto';
 import type { UpdateSupplierBillingDto } from '../dto/request/update-supplier-billing.dto';
 import {
@@ -181,6 +184,59 @@ export class SupplierBillingDomainService {
     );
     this.logger.log(`Booked intercompany invoice ${input.documentNumber} (${billing.id}) at site ${input.siteId}`);
     return { id: billing.id, documentNumber: billing.documentNumber };
+  }
+
+  // Books another legal entity's credit note on its invoice against the receiving legal entity's copy, posted as it
+  // stands in the caller's transaction: the same number, date and tax line by line, each line on the transfer item it
+  // credits; what is owed on the copy drops by it
+  async createIntercompanyCreditNote(input: CreateIntercompanyCreditNoteInput): Promise<{ id: string }> {
+    const invoice = await this.findDetailOrThrow(input.correctsBillingId);
+    await this.assertDocumentNumberFree(
+      invoice.supplierId,
+      SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+      input.documentNumber,
+    );
+    const creditNote = await this.repository.create({
+      legalEntityId: invoice.legalEntityId,
+      siteId: invoice.siteId,
+      supplierId: invoice.supplierId,
+      partyTaxRegistrationId: invoice.partyTaxRegistrationId,
+      documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+      correctsBillingId: invoice.id,
+      source: SupplierBillingSourceValues.INTERCOMPANY,
+      salesInvoiceId: input.salesInvoiceId,
+      documentNumber: input.documentNumber,
+      documentDate: input.documentDate,
+      taxDate: input.documentDate,
+      currencyCode: invoice.currencyCode,
+      exchangeRate: 1,
+      paymentTermId: invoice.paymentTermId,
+      dueDate: input.documentDate,
+      status: SupplierBillingStatusValues.POSTED,
+      subtotal: input.subtotal,
+      taxAmount: input.taxAmount,
+      totalAmount: input.totalAmount,
+      postedBy: input.postedBy,
+      postedAt: new Date(),
+    });
+    await this.linesRepository.createMany(
+      input.lines.map((line) => ({
+        supplierBillingId: creditNote.id,
+        lineType: SupplierBillingLineTypeValues.ITEM,
+        stockTransferItemId: line.stockTransferItemId,
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        invoicedQty: Number(line.primaryQty),
+        freeQty: 0,
+        invoicedPrimaryQty: Number(line.primaryQty),
+        freePrimaryQty: 0,
+        unitPrice: line.unitPrice,
+        taxAmount: line.taxAmount,
+        lineTotal: line.lineTotal,
+      })),
+    );
+    this.logger.log(`Booked intercompany credit note ${input.documentNumber} on ${invoice.documentNumber}`);
+    return { id: creditNote.id };
   }
 
   // Updates the header of a draft or posted invoice with the due date its new date gives, in the caller's transaction
@@ -388,6 +444,11 @@ export class SupplierBillingDomainService {
   // The posted invoices another legal entity raised for the transfer issues, as booked at this legal entity
   findIntercompanyIdsForIssues(issueIds: string[]): Promise<string[]> {
     return this.repository.findIntercompanyIdsForIssues(issueIds);
+  }
+
+  // The receiving legal entity's copy of another legal entity's sales invoice, once booked
+  findIntercompanyBySalesInvoice(salesInvoiceId: string): Promise<SupplierBillingRow | undefined> {
+    return this.repository.findIntercompanyBySalesInvoice(salesInvoiceId);
   }
 
   // Loads an invoice in the scope with its names and line count, throwing when it is out of reach

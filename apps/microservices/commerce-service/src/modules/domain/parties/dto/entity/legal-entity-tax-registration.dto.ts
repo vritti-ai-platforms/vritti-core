@@ -12,6 +12,7 @@ export class LegalEntityTaxRegistrationDto {
   registrationType: string;
   isPrimary: boolean;
   isActive: boolean;
+  eInvoicingRequired: boolean;
   createdAt: string;
   updatedAt: string;
 
@@ -28,6 +29,7 @@ export class LegalEntityTaxRegistrationDto {
     dto.registrationType = row.registrationType;
     dto.isPrimary = row.isPrimary;
     dto.isActive = row.isActive;
+    dto.eInvoicingRequired = row.eInvoicingRequired;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
     return dto;

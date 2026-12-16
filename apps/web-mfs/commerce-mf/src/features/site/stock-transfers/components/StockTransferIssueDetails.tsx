@@ -80,6 +80,17 @@ const IssueDetails: React.FC<{ issueId: string }> = ({ issueId }) => {
 
   return (
     <div className="flex flex-col gap-4">
+      {issue.reversal && (
+        <div className="flex flex-col gap-3 rounded-lg border border-destructive/40 p-3">
+          <Typography variant="overline" intent="muted">
+            Reversed
+          </Typography>
+          <div className="grid grid-cols-3 gap-4">
+            <DetailField label="Reversed" type="dateTime" value={issue.reversal.reversedAt} />
+            <DetailField label="Reason" type="string" value={issue.reversal.reason} />
+          </div>
+        </div>
+      )}
       <div className="grid grid-cols-3 gap-4">
         <DetailField label="Issue Date" type="date" value={issue.issueDate} />
         <DetailField

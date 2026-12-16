@@ -5,6 +5,7 @@ import { CreateStockTransferDto } from '@commerce/stock-transfers/dto/request/cr
 import { CreateStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import { CreateStockTransferReceiptDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-receipt.dto';
 import { CreateStockTransferWriteOffDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-write-off.dto';
+import { ReverseStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/reverse-stock-transfer-issue.dto';
 import { StockTransfersTableQueryDto } from '@commerce/stock-transfers/dto/request/stock-transfers-table-query.dto';
 import { UpdateStockTransferItemDto } from '@commerce/stock-transfers/dto/request/update-stock-transfer-item.dto';
 import type {
@@ -69,6 +70,7 @@ import {
   ApiGetReceiptsTable,
   ApiGetTable,
   ApiRequest,
+  ApiReverseIssue,
   ApiUpdateItem,
 } from './docs/stock-transfers-gateway.docs';
 import { StockTransfersGatewayService } from './services/stock-transfers-gateway.service';
@@ -141,9 +143,10 @@ export class StockTransfersGatewayController {
   createWriteOff(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreateStockTransferWriteOffDto,
+    @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedStockTransferReceiptResponseDto>> {
     this.logger.log(`POST /commerce-api/site/stock-transfers/${id}/write-offs`);
-    return this.service.createWriteOff(id, dto);
+    return this.service.createWriteOff(id, dto, orgId);
   }
 
   // Changes a draft transfer item's unit, quantity or needed-by date
@@ -179,6 +182,21 @@ export class StockTransfersGatewayController {
   request(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/stock-transfers/${id}/request`);
     return this.service.request(id, orgId);
+  }
+
+  // Takes back an issue nothing of which has arrived: stock returns to the supplying site and its invoice is credited
+  @Post(':id/issues/:issueId/reverse')
+  @RequirePermission(SITE_STOCK_TRANSFERS.issue)
+  @HttpCode(HttpStatus.OK)
+  @ApiReverseIssue()
+  reverseIssue(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('issueId', new ParseUUIDPipe()) issueId: string,
+    @Body() dto: ReverseStockTransferIssueDto,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/stock-transfers/${id}/issues/${issueId}/reverse`);
+    return this.service.reverseIssue(id, issueId, dto, orgId);
   }
 
   // Cancels a whole transfer nothing of which is issued

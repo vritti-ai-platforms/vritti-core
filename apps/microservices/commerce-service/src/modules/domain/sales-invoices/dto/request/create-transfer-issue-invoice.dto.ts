@@ -2,6 +2,7 @@ import type { Address } from '@vritti/api-sdk/address';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 
 export interface TransferIssueInvoiceLineInput {
+  stockTransferItemId: string;
   inventoryItemId: string;
   uomId: string;
   unitQty: string;

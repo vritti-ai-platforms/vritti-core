@@ -85,6 +85,7 @@ export const companyBindings: {
     useRemove: useRemoveCompanyAddress,
   },
   registrations: {
+    eInvoicing: true,
     permissions: ORG_COMPANIES.registrations,
     slug: (id) => `commerce-org-company-${id}-registrations`,
     queryKey: COMPANY_REGISTRATIONS_TABLE_KEY,

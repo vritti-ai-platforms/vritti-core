@@ -59,7 +59,12 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
           <DetailField label="Name" type="string" value={order.customerName} />
           <DetailField label="Phone" type="string" value={order.customerPhone} />
           {order.shipmentAddress && (
-            <DetailField label="Shipment Address" type="address" value={order.shipmentAddress} className="col-span-full" />
+            <DetailField
+              label="Shipment Address"
+              type="address"
+              value={order.shipmentAddress}
+              className="col-span-full"
+            />
           )}
         </CardContent>
       </Card>

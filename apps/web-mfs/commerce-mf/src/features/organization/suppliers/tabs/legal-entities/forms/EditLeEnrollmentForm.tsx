@@ -4,6 +4,7 @@ import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
+import { transferMarkupField } from '@/components/suppliers/transferMarkupField';
 import { usePreferredPaymentFields } from '@/components/suppliers/usePreferredPaymentFields';
 import { useUpdateSupplierLeEnrollment } from '@/hooks/organization/suppliers';
 import {
@@ -27,11 +28,13 @@ export const EditLeEnrollmentForm: React.FC<EditLeEnrollmentFormProps> = ({ enro
       defaultPaymentTermId: enrollment.defaultPaymentTermId,
       preferredPaymentMethod: enrollment.preferredPaymentMethod ?? undefined,
       preferredBankAccountId: enrollment.preferredBankAccountId ?? undefined,
+      transferMarkupPercent: enrollment.transferMarkupPercent,
     },
   });
   const preferredPaymentFields = usePreferredPaymentFields(enrollment.partyId, () =>
     form.resetField('preferredPaymentMethod', { defaultValue: undefined }),
   );
+  const internal = enrollment.supplyingSite !== null;
   const updateMutation = useUpdateSupplierLeEnrollment({ onSuccess });
 
   return (
@@ -46,6 +49,7 @@ export const EditLeEnrollmentForm: React.FC<EditLeEnrollmentFormProps> = ({ enro
           defaultPaymentTermId: data.defaultPaymentTermId,
           preferredPaymentMethod: data.preferredPaymentMethod ?? null,
           preferredBankAccountId: data.preferredBankAccountId ?? null,
+          ...(internal ? { transferMarkupPercent: data.transferMarkupPercent } : {}),
         },
       })}
     >
@@ -55,6 +59,7 @@ export const EditLeEnrollmentForm: React.FC<EditLeEnrollmentFormProps> = ({ enro
           label="Default Payment Term"
           description="For invoices without a purchase order; an order's invoice takes the order's term"
         />
+        {transferMarkupField(internal)}
         {preferredPaymentFields}
       </div>
       <DialogActions>

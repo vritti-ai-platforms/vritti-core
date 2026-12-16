@@ -56,6 +56,12 @@ export class StockTransferIssuesDomainService {
     await this.repository.update(issueId, { salesInvoiceId });
   }
 
+  // Marks an issue taken back by the given user with a reason, in the caller's transaction
+  async reverse(issueId: string, reversedBy: string, reason: string): Promise<void> {
+    await this.repository.update(issueId, { reversedBy, reversedAt: new Date(), reversalReason: reason });
+    this.logger.log(`Reversed stock transfer issue ${issueId}`);
+  }
+
   // Returns one issue with its lines, which either site reads
   async findById(issueId: string): Promise<StockTransferIssueDto> {
     const issue = await this.findDetailOrThrow(issueId);
@@ -83,6 +89,11 @@ export class StockTransferIssuesDomainService {
       offset,
     });
     return { result: result.map(StockTransferIssueRowDto.from), count };
+  }
+
+  // Loads an issue's lines with how much of each is received or written off
+  findLinesOfIssue(issueId: string): Promise<StockTransferIssueLineRow[]> {
+    return this.linesRepository.findOfIssue(issueId);
   }
 
   // Loads the transfer's issue lines that still have stock on its way
