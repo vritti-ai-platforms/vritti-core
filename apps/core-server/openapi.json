@@ -32115,6 +32115,40 @@
         ]
       }
     },
+    "/commerce-api/site/orders/labels/file": {
+      "post": {
+        "description": "Returns one PDF with the label of every package of each order's booked shipment, one page per label at the size the courier made it, in the order the orders were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
+        "operationId": "OrdersGatewayController_getOrderLabelsFile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrintOrderLabelsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Labels file retrieved."
+          },
+          "400": {
+            "description": "An order has no booked courier, or its courier gave no label; the detail names those orders (`Labels Unavailable`)."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the labels of several orders as one file",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/packages/{packageId}": {
       "delete": {
         "description": "Only an open package holding no items. Its material goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
@@ -71047,9 +71081,7 @@
             "nullable": true
           },
           "address": {
-            "nullable": true,
             "description": "Where the site is, in its legal entity's country",
-            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/AddressDto"
@@ -71079,6 +71111,7 @@
           "sortOrder",
           "timezone",
           "legalEntityId",
+          "address",
           "createdAt",
           "updatedAt"
         ]
@@ -71460,7 +71493,7 @@
           },
           "registrationId": {
             "type": "string",
-            "description": "Tax registration ID (must belong to the site's legal entity)",
+            "description": "One of the legal entity's active tax registrations; required while the legal entity holds any, refused while it holds none",
             "example": "uuid-here"
           },
           "address": {
@@ -71489,7 +71522,8 @@
           "code",
           "type",
           "timezone",
-          "legalEntityId"
+          "legalEntityId",
+          "address"
         ]
       },
       "ReorderSitesInternalDto": {
@@ -71540,14 +71574,9 @@
             "type": "string",
             "example": "Asia/Kolkata"
           },
-          "legalEntityId": {
-            "type": "string",
-            "description": "Owning legal entity ID — can change but never clear",
-            "example": "uuid-here"
-          },
           "registrationId": {
             "type": "string",
-            "description": "Tax registration ID (must belong to the site's legal entity)",
+            "description": "One of the legal entity's active tax registrations; a site's legal entity is fixed once created",
             "example": "uuid-here"
           },
           "address": {
@@ -84467,6 +84496,22 @@
         },
         "required": [
           "labels"
+        ]
+      },
+      "PrintOrderLabelsDto": {
+        "type": "object",
+        "properties": {
+          "orderIds": {
+            "description": "The orders whose labels are printed, in the order given; refused whole unless every one has a booked courier that gives a label for each of its packages",
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "orderIds"
         ]
       },
       "CreatePosTerminalDto": {

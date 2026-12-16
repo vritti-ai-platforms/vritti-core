@@ -8,6 +8,7 @@ import { ORDER_SHIPMENT_DTOS } from '@commerce/orders/dto/request/create-provide
 import { CreateShadowfaxOrderShipmentDto } from '@commerce/orders/dto/request/create-shadowfax-order-shipment.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
+import { PrintOrderLabelsDto } from '@commerce/orders/dto/request/print-order-labels.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
 import { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
@@ -559,5 +560,23 @@ export function ApiGetShipmentLabelFile() {
     ApiResponse({ status: 200, description: 'Label file retrieved.' }),
     ApiResponse({ status: 400, description: 'The courier has no label for the package (`Labels Unavailable`).' }),
     ApiResponse(SHIPMENT_NOT_FOUND),
+  );
+}
+
+export function ApiGetOrderLabelsFile() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the labels of several orders as one file',
+      description:
+        "Returns one PDF with the label of every package of each order's booked shipment, one page per label at the size the courier made it, in the order the orders were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
+    }),
+    ApiBody({ type: PrintOrderLabelsDto }),
+    ApiProduces('application/pdf'),
+    ApiResponse({ status: 200, description: 'Labels file retrieved.' }),
+    ApiResponse({
+      status: 400,
+      description:
+        'An order has no booked courier, or its courier gave no label; the detail names those orders (`Labels Unavailable`).',
+    }),
   );
 }

@@ -12,6 +12,7 @@ import {
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
+import { PrintOrderLabelsDto } from '@commerce/orders/dto/request/print-order-labels.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
@@ -85,6 +86,7 @@ import {
   ApiDeleteOrderManualPayment,
   ApiDeleteOrderPackage,
   ApiFindOrderCounts,
+  ApiGetOrderLabelsFile,
   ApiGetOrderNotPackedTable,
   ApiGetPackageMaterialCandidatesTable,
   ApiGetShipmentLabelFile,
@@ -559,6 +561,20 @@ export class OrdersGatewayController {
   ): Promise<void> {
     this.logger.log(`GET /commerce-api/site/orders/${id}/shipments/${shipmentId}/labels/${sequence}/file`);
     const { buffer, filename } = await this.orderShipmentsService.getShipmentLabelFile(id, shipmentId, sequence);
+    void reply
+      .header('Content-Type', 'application/pdf')
+      .header('Content-Disposition', `inline; filename="${filename}"`)
+      .send(buffer);
+  }
+
+  // Returns the labels of the selected orders as one PDF, read from their couriers
+  @Post('labels/file')
+  @RequirePermission(SITE_ORDERS.view)
+  @HttpCode(HttpStatus.OK)
+  @ApiGetOrderLabelsFile()
+  async getOrderLabelsFile(@Body() dto: PrintOrderLabelsDto, @Res() reply: FastifyReply): Promise<void> {
+    this.logger.log(`POST /commerce-api/site/orders/labels/file — ${dto.orderIds.length} orders`);
+    const { buffer, filename } = await this.orderShipmentsService.getOrderLabelsFile(dto.orderIds);
     void reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)

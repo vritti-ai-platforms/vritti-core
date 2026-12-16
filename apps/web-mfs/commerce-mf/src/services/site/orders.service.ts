@@ -22,6 +22,7 @@ import type {
   OrderData,
   OrderDetail,
   OrderItemRef,
+  OrderLabelsFileVars,
   OrderManualPayment,
   OrderManualPaymentRef,
   OrderNotPackedTableResponse,
@@ -53,6 +54,8 @@ import type {
   UpdateOrderPackageMaterialVars,
   VerifyOrderPickPayload,
 } from '@/schemas/orders';
+
+const ORDER_LABELS_FILE_TIMEOUT_MS = 5 * 60_000;
 
 export function getOrdersTable(): Promise<OrdersTableResponse> {
   return axios
@@ -463,6 +466,17 @@ export function getOrderShipmentLabelFile({ id, shipmentId, sequence }: OrderShi
   return axios
     .get<Blob>(`commerce-api/site/orders/${id}/shipments/${shipmentId}/labels/${sequence}/file`, {
       responseType: 'blob',
+    })
+    .then((r) => r.data);
+}
+
+// Fetches the labels of several orders as one PDF, read from their couriers through the server. The server asks the
+// couriers one order at a time and waits out their rate limits, so a long list can run past the usual timeout
+export function getOrderLabelsFile(data: OrderLabelsFileVars): Promise<Blob> {
+  return axios
+    .post<Blob>('commerce-api/site/orders/labels/file', data, {
+      responseType: 'blob',
+      timeout: ORDER_LABELS_FILE_TIMEOUT_MS,
     })
     .then((r) => r.data);
 }
