@@ -1,6 +1,7 @@
 import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
 import { SupplyingSiteResponseDto } from '@commerce/suppliers/dto/response/supplying-site-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export class SupplierPoEnrollmentResponseDto {
@@ -146,12 +147,11 @@ export class SupplierPoEnrollmentResponseDto {
   orderAddressId: string | null;
 
   @ApiPropertyOptional({
-    description: 'The order address on one line: line 1, line 2, city, region postal code, country code',
-    type: String,
+    description: 'The order address',
+    type: AddressDto,
     nullable: true,
-    example: '12 MG Road, Indiranagar, Bengaluru, KA 560038, IN',
   })
-  orderAddress: string | null;
+  orderAddress: AddressDto | null;
 
   @ApiPropertyOptional({ description: 'Incoterms rule', type: String, nullable: true })
   incoterms: string | null;

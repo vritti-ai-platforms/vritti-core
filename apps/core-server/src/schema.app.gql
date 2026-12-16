@@ -103,12 +103,15 @@ type OfferingVariantOptions {
 
 type PartyAddress {
   id: ID!
+  countryCode: String!
   line1: String!
   line2: String
+  dependentLocality: String
   city: String
+
+  """The region as the country's list stores it"""
   region: String
   postalCode: String
-  countryCode: String!
   isDefault: Boolean!
 }
 
@@ -860,22 +863,24 @@ input UpdatePartyProfileInput {
 }
 
 input PartyAddressInput {
+  countryCode: String!
   line1: String!
   line2: String
+  dependentLocality: String
   city: String
   region: String
   postalCode: String
-  countryCode: String!
   isDefault: Boolean
 }
 
 input UpdatePartyAddressInput {
+  countryCode: String!
   line1: String!
   line2: String
+  dependentLocality: String
   city: String
   region: String
   postalCode: String
-  countryCode: String!
   isDefault: Boolean
   id: ID!
 }

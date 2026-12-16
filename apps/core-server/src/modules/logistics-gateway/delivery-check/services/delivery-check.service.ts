@@ -14,7 +14,7 @@ import type {
 } from '../dto/response/delivery-check-response.dto';
 import { ServiceabilityCacheService } from './serviceability-cache.service';
 
-export type DeliveryCheckSite = Pick<Site, 'id' | 'legalEntityId' | 'metadata'>;
+export type DeliveryCheckSite = Pick<Site, 'id' | 'legalEntityId' | 'address'>;
 
 const UNREAD: ProviderServiceabilityResponseDto = { pickup: null, prepaid: null, cod: null };
 
@@ -60,7 +60,7 @@ export class DeliveryCheckService {
 
   // Asks every courier the site ships with about the route and folds their answers into one status
   private async checkSite(site: DeliveryCheckSite, postalCode: string): Promise<DeliveryCheckResponseDto> {
-    const pickupPostalCode = postalCodeOf(site.metadata?.postalCode);
+    const pickupPostalCode = postalCodeOf(site.address?.postalCode);
     const accounts = pickupPostalCode ? await this.courierAccounts.findActiveForSite(site) : [];
     if (!pickupPostalCode || accounts.length === 0) {
       return { siteId: site.id, postalCode, status: 'NOT_DELIVERABLE', codAvailable: false };

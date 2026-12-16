@@ -17,6 +17,7 @@ import { type CurrencyCode, majorToMinor, minorToMajor } from '@vritti/api-sdk/m
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { isEmail } from 'class-validator';
 import type { PaymentChannelType, PayoutAccount } from '@/db/schema';
+import type { PartyAddressResponseDto } from '@/modules/commerce-gateway/domain/party-addresses/dto/response/party-address-response.dto';
 import type {
   DeliveryCheckResponseDto,
   DeliveryStatusValue,
@@ -680,12 +681,10 @@ export class PaymentIntentsGatewayService {
   // Returns the postal code of one of the party's saved addresses, or null when it cannot be read
   private async addressPostalCode(partyId: string, addressId: string): Promise<string | null> {
     try {
-      const addresses = await this.nats.send<{ id: string; postalCode: string | null }[]>(
-        'commerce',
-        'org.people.addresses.list',
-        { personId: partyId },
-      );
-      return postalCodeOf(addresses.find((address) => address.id === addressId)?.postalCode);
+      const addresses = await this.nats.send<PartyAddressResponseDto[]>('commerce', 'org.people.addresses.list', {
+        personId: partyId,
+      });
+      return postalCodeOf(addresses.find((entry) => entry.id === addressId)?.address.postalCode);
     } catch (error: unknown) {
       this.logger.warn(
         `org.people.addresses.list — party ${partyId} gave no address: ${error instanceof Error ? error.message : String(error)}`,

@@ -1,3 +1,4 @@
+import { type Address, addressText } from '@vritti/api-sdk/address';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export interface PurchaseOrderEmailItem {
@@ -39,7 +40,7 @@ export interface PurchaseOrderEmailData {
 export interface SupplierEmailData {
   name: string | null;
   contactName: string | null;
-  address: string | null;
+  address: Address | null;
   email: string | null;
   phone: string | null;
 }
@@ -48,7 +49,7 @@ export interface SupplierEmailData {
 export function supplierContactLines(supplier: SupplierEmailData): { label: string; value: string }[] {
   return [
     { label: 'Attn', value: supplier.contactName },
-    { label: 'Address', value: supplier.address },
+    { label: 'Address', value: supplier.address && addressText(supplier.address, { singleLine: true }) },
     { label: 'Email', value: supplier.email },
     { label: 'Phone', value: supplier.phone },
   ].filter((line): line is { label: string; value: string } => Boolean(line.value));

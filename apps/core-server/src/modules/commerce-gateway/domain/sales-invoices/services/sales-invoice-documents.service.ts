@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { type Address, addressText } from '@vritti/api-sdk/address';
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 import type {
-  SalesInvoiceAddressResponseDto,
   SalesInvoiceDetailResponseDto,
   SalesInvoiceLineResponseDto,
 } from '../dto/response/sales-invoice-detail-response.dto';
@@ -319,18 +319,10 @@ export class SalesInvoiceDocumentsService {
     });
   }
 
-  // A party's tax registration number, address lines and site, leaving out the parts of the address it has none of
-  private partyLines(
-    registrationNumber: string,
-    address: SalesInvoiceAddressResponseDto | null,
-    siteName: string,
-  ): string[] {
-    const lines = [`Tax Reg. No: ${registrationNumber}`];
-    if (address?.address) lines.push(address.address);
-    const locality = [address?.city, address?.state, address?.postalCode].filter((part) => part).join(', ');
-    if (locality) lines.push(locality);
-    lines.push(`Site: ${siteName}`);
-    return lines;
+  // A party's tax registration number, its address as its country writes it when the invoice holds one, and its site
+  private partyLines(registrationNumber: string, address: Address | null, siteName: string): string[] {
+    const addressLines = address ? addressText(address).split('\n') : [];
+    return [`Tax Reg. No: ${registrationNumber}`, ...addressLines, `Site: ${siteName}`];
   }
 
   // Draws text ending at the given x

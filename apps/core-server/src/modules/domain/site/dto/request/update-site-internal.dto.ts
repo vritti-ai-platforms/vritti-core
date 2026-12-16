@@ -1,4 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEnum,
@@ -10,6 +12,7 @@ import {
   IsUUID,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import { SiteTypeValues } from '@/db/schema';
 
@@ -66,7 +69,16 @@ export class UpdateSiteInternalDto {
   @IsUUID('7')
   registrationId?: string;
 
-  @ApiPropertyOptional({ example: { city: 'Mysore' } })
+  @ApiPropertyOptional({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => AddressDto)
+  address?: AddressDto;
+
+  @ApiPropertyOptional({
+    description: 'Site metadata: its phone, latitude and longitude',
+    example: { phone: '+919812345678' },
+  })
   @IsOptional()
   @IsObject()
   metadata?: Record<string, unknown>;

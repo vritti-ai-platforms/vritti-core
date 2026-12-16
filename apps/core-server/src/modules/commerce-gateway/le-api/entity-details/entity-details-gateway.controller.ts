@@ -5,8 +5,8 @@ import { UpdateCompanyRegistrationDto } from '@commerce/parties/dto/request/upda
 import type { CompanyCountsResponseDto } from '@commerce/parties/dto/response/company-counts-response.dto';
 import type { CompanyRegistrationResponseDto } from '@commerce/parties/dto/response/company-registration-response.dto';
 import type { CompanyRegistrationTableResponseDto } from '@commerce/parties/dto/response/company-registration-table-response.dto';
-import { AddCompanyAddressDto } from '@commerce/party-addresses/dto/request/add-company-address.dto';
-import { UpdateCompanyAddressDto } from '@commerce/party-addresses/dto/request/update-company-address.dto';
+import { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
@@ -141,7 +141,7 @@ export class LeEntityDetailsGatewayController {
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(LE_ENTITY_DETAILS.addresses.add)
   @ApiAddLegalEntityAddress()
-  addAddress(@Body() dto: AddCompanyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
+  addAddress(@Body() dto: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log('POST /commerce-api/le/entity-details/addresses');
     return this.service.addAddress(dto);
   }
@@ -229,7 +229,7 @@ export class LeEntityDetailsGatewayController {
   @ApiUpdateLegalEntityAddress()
   updateAddress(
     @Param('addressId', new ParseUUIDPipe()) addressId: string,
-    @Body() dto: UpdateCompanyAddressDto,
+    @Body() dto: UpdatePartyAddressDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/entity-details/addresses/${addressId}`);
     return this.service.updateAddress(addressId, dto);

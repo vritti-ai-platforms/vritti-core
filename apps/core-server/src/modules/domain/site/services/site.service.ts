@@ -1,6 +1,7 @@
 import { CatalogDomainService } from '@domain/catalog/services/catalog.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { type Address, type AddressDto, requireAddress } from '@vritti/api-sdk/address';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -56,7 +57,7 @@ export class SiteDomainService {
 
     if (dto.groupId) await this.validateGroup(orgId, dto.groupId);
 
-    await this.validateEntityLinks(orgId, {
+    const legalEntity = await this.validateEntityLinks(orgId, {
       legalEntityId: dto.legalEntityId,
       registrationId: dto.registrationId ?? null,
     });
@@ -70,6 +71,7 @@ export class SiteDomainService {
       timezone: dto.timezone,
       legalEntityId: dto.legalEntityId,
       registrationId: dto.registrationId ?? null,
+      address: dto.address ? this.siteAddress(dto.address, legalEntity) : null,
       metadata: dto.metadata as SiteMetadata,
       sortOrder: dto.sortOrder ?? (await this.siteRepository.nextSortOrder(orgId, dto.legalEntityId)),
     });
@@ -187,12 +189,13 @@ export class SiteDomainService {
     const effectiveRegistrationId =
       dto.registrationId !== undefined ? dto.registrationId : legalEntityChanged ? null : site.registrationId;
 
-    if (dto.legalEntityId !== undefined || dto.registrationId !== undefined) {
-      await this.validateEntityLinks(site.organizationId, {
-        legalEntityId: effectiveLegalEntityId,
-        registrationId: effectiveRegistrationId,
-      });
-    }
+    const legalEntity = await this.validateEntityLinks(site.organizationId, {
+      legalEntityId: effectiveLegalEntityId,
+      registrationId: effectiveRegistrationId,
+    });
+    const address = dto.address ?? site.address;
+    const checkedAddress =
+      address && (dto.address || legalEntityChanged) ? this.siteAddress(address, legalEntity) : undefined;
 
     const effectiveSortOrder =
       dto.sortOrder !== undefined
@@ -211,6 +214,7 @@ export class SiteDomainService {
       ...((dto.registrationId !== undefined || effectiveRegistrationId !== site.registrationId) && {
         registrationId: effectiveRegistrationId,
       }),
+      ...(checkedAddress && { address: checkedAddress }),
       ...(dto.metadata !== undefined && { metadata: dto.metadata as SiteMetadata }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
       ...(effectiveSortOrder !== undefined && { sortOrder: effectiveSortOrder }),
@@ -305,6 +309,19 @@ export class SiteDomainService {
   }
 
   // Validates a site's legal entity and registration links
+  // The site's address checked against its country, refused outside its legal entity's country
+  private siteAddress(input: AddressDto | Address, legalEntity: LegalEntity | null): Address {
+    const address = requireAddress(input);
+    if (address.countryCode !== legalEntity?.country) {
+      throw new BadRequestException({
+        label: 'Address Outside Country',
+        detail: "A site's address is in its legal entity's country.",
+        errors: [{ field: 'address.countryCode', message: "Must be the legal entity's country" }],
+      });
+    }
+    return address;
+  }
+
   private async validateEntityLinks(
     orgId: string,
     effective: { legalEntityId: string | null; registrationId: string | null },

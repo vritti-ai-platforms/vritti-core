@@ -7,8 +7,8 @@ import type { PersonRegistrationResponseDto } from '@commerce/parties/dto/respon
 import type { PersonRegistrationTableResponseDto } from '@commerce/parties/dto/response/person-registration-table-response.dto';
 import type { PersonResponseDto } from '@commerce/parties/dto/response/person-response.dto';
 import type { PersonTableResponseDto } from '@commerce/parties/dto/response/person-table-response.dto';
-import type { AddPersonAddressDto } from '@commerce/party-addresses/dto/request/add-person-address.dto';
-import type { UpdatePersonAddressDto } from '@commerce/party-addresses/dto/request/update-person-address.dto';
+import type { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import type { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import type { CreatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-person-bank-account.dto';
@@ -113,7 +113,7 @@ export class PeopleGatewayService {
   }
 
   // Adds an address to a person
-  addAddress(personId: string, dto: AddPersonAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
+  addAddress(personId: string, dto: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log(`org.people.addresses.add — personId: ${personId}`);
     return this.nats.send('commerce', 'org.people.addresses.add', { personId, ...dto });
   }
@@ -121,7 +121,7 @@ export class PeopleGatewayService {
   // Adds one. Scoped by construction — the party is what it is created under
   addPartyAddress(
     partyId: string,
-    dto: Omit<AddPersonAddressDto, 'personId'>,
+    dto: Omit<AddPartyAddressDto, 'personId'>,
   ): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log(`org.people.addresses.add — party: ${partyId}`);
     return this.nats.send('commerce', 'org.people.addresses.add', { personId: partyId, ...dto });
@@ -192,7 +192,7 @@ export class PeopleGatewayService {
   }
 
   // Updates an address of a person by ID
-  updateAddress(addressId: string, dto: UpdatePersonAddressDto): Promise<SuccessResponseDto> {
+  updateAddress(addressId: string, dto: UpdatePartyAddressDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.people.addresses.update — id: ${addressId}`);
     return this.nats.send('commerce', 'org.people.addresses.update', { id: addressId, ...dto });
   }
@@ -201,7 +201,7 @@ export class PeopleGatewayService {
   async updatePartyAddress(
     partyId: string,
     addressId: string,
-    dto: Omit<UpdatePersonAddressDto, 'id'>,
+    dto: Omit<UpdatePartyAddressDto, 'id'>,
   ): Promise<SuccessResponseDto> {
     await this.assertOwned(partyId, addressId);
     this.logger.log(`org.people.addresses.update — party: ${partyId}, id: ${addressId}`);

@@ -5,8 +5,8 @@ import type { CompanyCountsResponseDto } from '@commerce/parties/dto/response/co
 import type { CompanyRegistrationResponseDto } from '@commerce/parties/dto/response/company-registration-response.dto';
 import type { CompanyRegistrationTableResponseDto } from '@commerce/parties/dto/response/company-registration-table-response.dto';
 import type { CompanyResponseDto } from '@commerce/parties/dto/response/company-response.dto';
-import type { AddCompanyAddressDto } from '@commerce/party-addresses/dto/request/add-company-address.dto';
-import type { UpdateCompanyAddressDto } from '@commerce/party-addresses/dto/request/update-company-address.dto';
+import type { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import type { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import type { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
@@ -70,7 +70,7 @@ export class LeEntityDetailsGatewayService {
   }
 
   // Adds an address to the legal entity
-  addAddress(dto: AddCompanyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
+  addAddress(dto: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log('le.entityDetails.addresses.add');
     return this.nats.send('commerce', 'le.entityDetails.addresses.add', dto);
   }
@@ -118,7 +118,7 @@ export class LeEntityDetailsGatewayService {
   }
 
   // Updates an address of the legal entity
-  updateAddress(addressId: string, dto: UpdateCompanyAddressDto): Promise<SuccessResponseDto> {
+  updateAddress(addressId: string, dto: UpdatePartyAddressDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.entityDetails.addresses.update — id: ${addressId}`);
     return this.nats.send('commerce', 'le.entityDetails.addresses.update', { id: addressId, ...dto });
   }

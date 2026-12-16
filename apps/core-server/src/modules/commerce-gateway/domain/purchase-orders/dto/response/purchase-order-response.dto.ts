@@ -1,6 +1,7 @@
 import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export const PURCHASE_ORDER_STATUSES = [
@@ -93,11 +94,11 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({
     description:
-      "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
-    type: String,
+      "Supplier address the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+    type: AddressDto,
     nullable: true,
   })
-  orderAddress: string | null;
+  orderAddress: AddressDto | null;
 
   @ApiProperty({ description: 'PO number', example: 'PO-202611-0001' })
   poNumber: string;

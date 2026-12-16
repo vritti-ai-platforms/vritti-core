@@ -1,6 +1,8 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   boolean,
+  check,
   codeCheck,
   index,
   integer,
@@ -19,14 +21,9 @@ import { organizations } from './organizations';
 import { siteGroups } from './site-group';
 
 export interface SiteMetadata {
-  address?: string;
-  city?: string;
-  state?: string;
-  // A courier collecting from the site needs it
-  postalCode?: string;
-  country?: string;
   lat?: number;
   lng?: number;
+  // A courier collecting from the site needs it
   phone?: string;
 }
 
@@ -55,6 +52,8 @@ export const sites = coreSchema.table(
     registrationNumber: varchar('registration_number', { length: 50 }),
     jurisdictionId: uuid('jurisdiction_id'),
     pickStrategy: pickStrategyEnum('pick_strategy').notNull().default('FEFO'),
+    // Where the site is, in its legal entity's country; a courier collects from it and documents print it
+    address: jsonb('address').$type<Address>(),
     metadata: jsonb('metadata').$type<SiteMetadata>(),
     createdAt: timestamp('created_at').defaultNow().notNull(),
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
@@ -62,6 +61,7 @@ export const sites = coreSchema.table(
   (table) => [
     uniqueIndex('sites_org_code_unique').on(table.organizationId, table.code),
     codeCheck('sites_code_chk', table.code),
+    check('sites_address_chk', sql`${table.address} IS NULL OR ${table.address} ?& array['countryCode','line1']`),
     index('sites_organization_id_idx').on(table.organizationId),
     index('sites_group_id_idx').on(table.groupId),
     pgPolicy('org_isolation', {

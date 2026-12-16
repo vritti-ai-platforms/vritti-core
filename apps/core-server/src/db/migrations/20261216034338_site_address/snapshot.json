@@ -1,7 +1,7 @@
 {
-  "id": "46386fb6-60fb-466d-bc48-5c912e4fd500",
+  "id": "46bc3fbf-0422-4624-ac5e-7553ee3aa109",
   "prevIds": [
-    "223d2f5a-9c41-4c6c-8cca-82834a117c2a"
+    "495bb423-4193-42e3-b61f-6f606c94a922"
   ],
   "version": "8",
   "dialect": "postgres",
@@ -2344,6 +2344,19 @@
       "generated": null,
       "identity": null,
       "name": "pick_strategy",
+      "entityType": "columns",
+      "schema": "core",
+      "table": "sites"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "address",
       "entityType": "columns",
       "schema": "core",
       "table": "sites"
@@ -6533,6 +6546,13 @@
     {
       "value": "\"code\" ~ '^[a-z0-9][a-z0-9-]*$'",
       "name": "sites_code_chk",
+      "entityType": "checks",
+      "schema": "core",
+      "table": "sites"
+    },
+    {
+      "value": "\"address\" IS NULL OR \"address\" ?& array['countryCode','line1']",
+      "name": "sites_address_chk",
       "entityType": "checks",
       "schema": "core",
       "table": "sites"
