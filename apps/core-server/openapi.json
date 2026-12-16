@@ -10720,6 +10720,296 @@
         ]
       }
     },
+    "/parked-events/internal/{seq}/replay": {
+      "post": {
+        "description": "Republishes the original event to its original subject, so every consumer filtering on that subject receives it again, then removes the parked record. When the publish fails the record stays parked.",
+        "operationId": "ParkedEventInternalController_replay",
+        "parameters": [
+          {
+            "name": "seq",
+            "required": true,
+            "in": "path",
+            "description": "Sequence of the parked record in EVENTS_TERMINATED",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The record names no subject on the event stream."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Parked event not found."
+          },
+          "503": {
+            "description": "The event stream did not accept the event, or JetStream is off."
+          }
+        },
+        "summary": "Replay a parked event",
+        "tags": [
+          "Platform - Parked Events (internal)"
+        ]
+      }
+    },
+    "/parked-events/internal/{seq}": {
+      "get": {
+        "description": "One parked event with its original envelope, which can hold customer data.",
+        "operationId": "ParkedEventInternalController_findById",
+        "parameters": [
+          {
+            "name": "seq",
+            "required": true,
+            "in": "path",
+            "description": "Sequence of the parked record in EVENTS_TERMINATED",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parked event retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkedEventDetailDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Parked event not found."
+          },
+          "503": {
+            "description": "JetStream is turned off on this deployment."
+          }
+        },
+        "summary": "Get a parked event",
+        "tags": [
+          "Platform - Parked Events (internal)"
+        ]
+      },
+      "delete": {
+        "description": "Removes the parked record without replaying the event.",
+        "operationId": "ParkedEventInternalController_delete",
+        "parameters": [
+          {
+            "name": "seq",
+            "required": true,
+            "in": "path",
+            "description": "Sequence of the parked record in EVENTS_TERMINATED",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Event dismissed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "Parked event not found."
+          },
+          "503": {
+            "description": "JetStream is turned off on this deployment."
+          }
+        },
+        "summary": "Dismiss a parked event",
+        "tags": [
+          "Platform - Parked Events (internal)"
+        ]
+      }
+    },
+    "/parked-events/internal/table": {
+      "post": {
+        "description": "Resolves one page of the deployment's parked events — events a consumer gave up on after its last retry — from the page request cloud sends. Filters on consumer, consumerService, eventService and orgId; searches consumer, subject and reason; sorts by parkedAt (newest first by default) or consumer. Bodies are never included.",
+        "operationId": "ParkedEventInternalController_findForTable",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InternalTablePageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Parked events page retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkedEventsPageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid table page request."
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "503": {
+            "description": "JetStream is turned off on this deployment."
+          }
+        },
+        "summary": "Parked events table",
+        "tags": [
+          "Platform - Parked Events (internal)"
+        ]
+      }
+    },
+    "/parked-events/internal/count": {
+      "get": {
+        "description": "How many parked events the deployment holds.",
+        "operationId": "ParkedEventInternalController_findCount",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Parked events counted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParkedEventsCountResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "503": {
+            "description": "JetStream is turned off on this deployment."
+          }
+        },
+        "summary": "Count parked events",
+        "tags": [
+          "Platform - Parked Events (internal)"
+        ]
+      }
+    },
     "/user-permissions/sites/select": {
       "get": {
         "operationId": "UserPermissionsController_getSitesSelect",
@@ -73489,6 +73779,194 @@
         "required": [
           "payload",
           "signature"
+        ]
+      },
+      "ParkedEventDetailDto": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "number",
+            "description": "Sequence of the parked record in the EVENTS_TERMINATED stream",
+            "example": 42
+          },
+          "consumer": {
+            "type": "string",
+            "description": "Durable consumer that gave up on the event",
+            "example": "commerce--ShipmentStatusConsumer_statusChanged"
+          },
+          "consumerService": {
+            "type": "string",
+            "description": "Service the consumer runs in — the durable's prefix before \"--\"",
+            "example": "commerce"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject the event was originally published on",
+            "example": "org.6f1c2d3e-0000-4000-8000-000000000000.logistics.shipment.status-changed"
+          },
+          "orgId": {
+            "type": "object",
+            "description": "Organization the event belongs to, read from its subject",
+            "example": "6f1c2d3e-0000-4000-8000-000000000000",
+            "nullable": true
+          },
+          "eventService": {
+            "type": "string",
+            "description": "Service that published the event",
+            "example": "logistics"
+          },
+          "entity": {
+            "type": "string",
+            "example": "shipment"
+          },
+          "action": {
+            "type": "string",
+            "example": "status-changed"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Error of the last failed delivery, or \"malformed\" for a body that was not JSON",
+            "example": "Order not found."
+          },
+          "deliveries": {
+            "type": "number",
+            "description": "Deliveries attempted before the consumer gave up",
+            "example": 7
+          },
+          "parkedAt": {
+            "type": "string",
+            "description": "When the consumer gave up on the event",
+            "example": "2026-12-16T10:30:00.000Z"
+          },
+          "body": {
+            "description": "The original event envelope, parsed as JSON, or the raw string when it is not JSON",
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "required": [
+          "seq",
+          "consumer",
+          "consumerService",
+          "subject",
+          "eventService",
+          "entity",
+          "action",
+          "reason",
+          "deliveries",
+          "parkedAt",
+          "body"
+        ]
+      },
+      "ParkedEventDto": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "number",
+            "description": "Sequence of the parked record in the EVENTS_TERMINATED stream",
+            "example": 42
+          },
+          "consumer": {
+            "type": "string",
+            "description": "Durable consumer that gave up on the event",
+            "example": "commerce--ShipmentStatusConsumer_statusChanged"
+          },
+          "consumerService": {
+            "type": "string",
+            "description": "Service the consumer runs in — the durable's prefix before \"--\"",
+            "example": "commerce"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Subject the event was originally published on",
+            "example": "org.6f1c2d3e-0000-4000-8000-000000000000.logistics.shipment.status-changed"
+          },
+          "orgId": {
+            "type": "object",
+            "description": "Organization the event belongs to, read from its subject",
+            "example": "6f1c2d3e-0000-4000-8000-000000000000",
+            "nullable": true
+          },
+          "eventService": {
+            "type": "string",
+            "description": "Service that published the event",
+            "example": "logistics"
+          },
+          "entity": {
+            "type": "string",
+            "example": "shipment"
+          },
+          "action": {
+            "type": "string",
+            "example": "status-changed"
+          },
+          "reason": {
+            "type": "string",
+            "description": "Error of the last failed delivery, or \"malformed\" for a body that was not JSON",
+            "example": "Order not found."
+          },
+          "deliveries": {
+            "type": "number",
+            "description": "Deliveries attempted before the consumer gave up",
+            "example": 7
+          },
+          "parkedAt": {
+            "type": "string",
+            "description": "When the consumer gave up on the event",
+            "example": "2026-12-16T10:30:00.000Z"
+          }
+        },
+        "required": [
+          "seq",
+          "consumer",
+          "consumerService",
+          "subject",
+          "eventService",
+          "entity",
+          "action",
+          "reason",
+          "deliveries",
+          "parkedAt"
+        ]
+      },
+      "ParkedEventsPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ParkedEventDto"
+            }
+          },
+          "count": {
+            "type": "number",
+            "description": "Parked events matching the filters and search, across every page",
+            "example": 3
+          }
+        },
+        "required": [
+          "result",
+          "count"
+        ]
+      },
+      "ParkedEventsCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "description": "Parked events the deployment holds",
+            "example": 3
+          }
+        },
+        "required": [
+          "count"
         ]
       },
       "MediaResponseDto": {
