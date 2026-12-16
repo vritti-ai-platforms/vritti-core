@@ -4,8 +4,9 @@ import { ShipmentPackagesDomainService } from '@domain/shipment-packages/service
 import { ShipmentDto } from '@domain/shipments/dto/entity/shipment.dto';
 import { ShipmentsDomainRepository } from '@domain/shipments/repositories/shipments.repository';
 import { Injectable, Logger } from '@nestjs/common';
+import { requireAddress } from '@vritti/api-sdk/address';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type Shipment, type ShipmentAddress, ShipmentStatusValues } from '@/db/schema';
 import { ShipmentHistoryService } from '../../tracking/services/shipment-history.service';
 import type { CancelShipmentDto, CreateShipmentDto, ShipmentAddressDto } from '../dto/request/shipment-requests.dto';
@@ -71,9 +72,9 @@ export class ShipmentsRootService {
         lengthCm: dto.lengthCm ?? null,
         widthCm: dto.widthCm ?? null,
         heightCm: dto.heightCm ?? null,
-        pickupAddress: toAddress(dto.pickupAddress),
-        deliveryAddress: toAddress(dto.deliveryAddress),
-        returnAddress: toAddress(dto.returnAddress),
+        pickupAddress: toAddress('pickupAddress', dto.pickupAddress),
+        deliveryAddress: toAddress('deliveryAddress', dto.deliveryAddress),
+        returnAddress: toAddress('returnAddress', dto.returnAddress),
         items: dto.items.map((item) => ({ ...item })),
       });
       if (row) await this.packages.createForShipment(row.id, packages);
@@ -217,16 +218,17 @@ function toMinorUnits(amount: string | null | undefined): bigint | null {
   return amount === null || amount === undefined ? null : BigInt(amount);
 }
 
-// The address as it is kept on the shipment
-function toAddress(address: ShipmentAddressDto): ShipmentAddress {
-  return {
-    name: address.name,
-    phone: address.phone,
-    line1: address.line1,
-    ...(address.line2 ? { line2: address.line2 } : {}),
-    city: address.city,
-    state: address.state,
-    postalCode: address.postalCode,
-    country: address.country,
-  };
+// The address as it is kept on the shipment: checked against its country, refused without the parts a courier needs
+function toAddress(field: string, { name, phone, address }: ShipmentAddressDto): ShipmentAddress {
+  const checked = requireAddress(address, `${field}.address`);
+  const { city, region, postalCode } = checked;
+  if (!city || !region || !postalCode) {
+    const missing = Object.entries({ city, region, postalCode }).filter(([, value]) => !value);
+    throw new BadRequestException({
+      label: 'Address Incomplete For Courier',
+      detail: 'A courier needs the city, region and postal code of every address on a shipment.',
+      errors: missing.map(([part]) => ({ field: `${field}.address.${part}`, message: 'Required by the courier' })),
+    });
+  }
+  return { name, phone, address: { ...checked, city, region, postalCode } };
 }

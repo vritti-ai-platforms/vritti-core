@@ -694,14 +694,14 @@ function toPaise(rupees: string | number | undefined): number | null {
 }
 
 // An address as Shadowfax takes it: a ten-digit contact number and a numeric pincode
-function toShadowfaxAddress(address: ShipmentAddress) {
+function toShadowfaxAddress({ name, phone, address }: ShipmentAddress) {
   return {
-    name: address.name,
-    contact: address.phone.replace(/\D/g, '').slice(-10),
+    name,
+    contact: phone.replace(/\D/g, '').slice(-10),
     address_line_1: address.line1,
     ...(address.line2 ? { address_line_2: address.line2 } : {}),
     city: address.city,
-    state: address.state,
+    state: address.region,
     pincode: Number(address.postalCode),
   };
 }
