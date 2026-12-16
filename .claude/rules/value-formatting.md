@@ -38,6 +38,7 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 <DetailField label="Total" type="currency" value={po.totalAmount} exchangeRate={po.exchangeRate} />
 <DetailField label="Order Date" type="date" value={po.orderDate} />
 <DetailField label="Created" type="dateTime" value={po.createdAt} timeZone={po.timezone} />
+<DetailField label="Ship To" type="address" value={order.shipmentAddress} />
 ```
 
 `type` is a discriminated union — each type only accepts its relevant extras:
@@ -49,13 +50,14 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 | `"currency"` | `{ currency, value }` major-units pair | `exchangeRate?: number \| null` → renders BU-currency secondary inline when rate is set and BU currency differs |
 | `"date"` | ISO date string (`"YYYY-MM-DD"` or full ISO) | — |
 | `"dateTime"` | full ISO string | `timeZone?: string` (falls back to BU timezone from context) |
+| `"address"` | `Address` (`@vritti/quantum-ui/address`) | — (one part per line in the country's order, then the country's name; see `address-standard.md`) |
 
 `null`/`undefined` renders as `—` automatically. Don't wrap with `value={x ?? '—'}`.
 
 ### 2. DataTable cell components — for simple table cells
 
 ```tsx
-import { CurrencyCell, DateCell, DateTimeCell, NumberCell, StringCell } from '@vritti/quantum-ui/DataTable';
+import { AddressCell, CurrencyCell, DateCell, DateTimeCell, NumberCell, StringCell } from '@vritti/quantum-ui/DataTable';
 
 const columns: ColumnDef<Row>[] = [
   { accessorKey: 'totalAmount', cell: ({ row }) => <CurrencyCell value={row.original.totalAmount} exchangeRate={row.original.exchangeRate} /> },
@@ -63,6 +65,7 @@ const columns: ColumnDef<Row>[] = [
   { accessorKey: 'createdAt',   cell: ({ row }) => <DateTimeCell value={row.original.createdAt} timeZone={row.original.timezone} /> },
   { accessorKey: 'qty',         cell: ({ row }) => <NumberCell value={row.original.qty} /> },
   { accessorKey: 'code',        cell: ({ row }) => <StringCell value={row.original.code} mono /> },
+  { accessorKey: 'address',     cell: ({ row }) => <AddressCell value={row.original.address} /> },
 ];
 ```
 
@@ -108,6 +111,7 @@ Hook API (each returns `{ primary, secondary? }`):
 - `fmt.currency(value, { exchangeRate? })`
 - `fmt.date(value)`
 - `fmt.dateTime(value, { timeZone? })`
+- `fmt.address(value, { singleLine? })` — lines joined by newlines, or `', '` with `singleLine`
 
 `fmt` is memoized — stable across renders unless locale / BU currency / BU timezone change.
 Safe to use as a `useMemo` dependency.
@@ -129,7 +133,7 @@ Safe to use as a `useMemo` dependency.
 ## Single source of truth
 
 `quantum-ui/lib/utils/format.ts` exposes pure functions (no hooks) — `formatString`,
-`formatNumber`, `formatCurrency`, `formatDate`, `formatDateTime`. All three surfaces above
+`formatNumber`, `formatCurrency`, `formatDate`, `formatDateTime`, `formatAddress`. All three surfaces above
 (DetailField, cell components, useFormatters) consume these. Any locale, currency-decimal,
 or timezone bug should be fixed in this one file and will propagate to detail panels and
 data tables alike. Importable outside React via `@vritti/quantum-ui/format` if needed.
