@@ -1,26 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 
 export class CompanyPrimaryAddressDto {
   @ApiProperty({ description: 'Address ID' })
   id: string;
 
-  @ApiProperty({ description: 'Address line 1' })
-  line1: string;
-
-  @ApiPropertyOptional({ description: 'Address line 2', nullable: true })
-  line2: string | null;
-
-  @ApiPropertyOptional({ description: 'City', nullable: true })
-  city: string | null;
-
-  @ApiPropertyOptional({ description: 'State / region', nullable: true })
-  region: string | null;
-
-  @ApiPropertyOptional({ description: 'Postal / ZIP code', nullable: true })
-  postalCode: string | null;
-
-  @ApiProperty({ description: 'Country (ISO-2)' })
-  countryCode: string;
+  @ApiProperty({ type: AddressDto })
+  address: AddressDto;
 }
 
 export class CompanyResponseDto {

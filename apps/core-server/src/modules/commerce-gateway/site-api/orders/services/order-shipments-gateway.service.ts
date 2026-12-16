@@ -1,5 +1,5 @@
 import type { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
-import type { OrderAddressDto } from '@commerce/orders/dto/request/order-address.dto';
+import type { ShipmentDeliveryAddressDto } from '@commerce/orders/dto/request/shipment-delivery-address.dto';
 import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto } from '@commerce/orders/dto/response/order-response.dto';
 import type {
@@ -14,7 +14,6 @@ import type {
   OrderShippingEstimatesResponseDto,
   OrderShippingPackageDto,
   OrderShippingResponseDto,
-  ShipmentAddressResponseDto,
   ShipmentEventResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
 import type { LogisticsProviderAccountDetail } from '@domain/logistics-provider-account/repositories/logistics-provider-account.repository';
@@ -22,6 +21,13 @@ import { LogisticsProviderAccountDomainService } from '@domain/logistics-provide
 import type { SiteDto } from '@domain/site/dto/entity/site.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  type Address,
+  type AddressPart,
+  AddressPartValues,
+  addressFormat,
+  requireAddress,
+} from '@vritti/api-sdk/address';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
@@ -106,24 +112,18 @@ interface EstimateRoute {
 
 const MINOR_UNITS = /^\d+$/;
 
-// The parts of a site's address a courier needs to collect from it
-const PICKUP_FIELDS = [
-  ['address', 'address'],
-  ['city', 'city'],
-  ['state', 'state'],
-  ['postalCode', 'postal code'],
-  ['phone', 'phone'],
-] as const;
+// The parts of an address a courier needs beyond those its country requires
+const COURIER_PARTS = [AddressPartValues.CITY, AddressPartValues.REGION, AddressPartValues.POSTAL_CODE] as const;
 
-// The parts of the customer's address a courier needs to deliver to it
-const DELIVERY_FIELDS = [
-  ['line1', 'Address'],
-  ['city', 'City'],
-  ['state', 'State'],
-  ['postalCode', 'Postal code'],
-  ['country', 'Country'],
-  ['phone', 'Phone'],
-] as const;
+// An address a courier can collect from or deliver to
+type CourierAddress = Address & { city: string; region: string; postalCode: string };
+
+// A pickup or delivery as it is booked: who is there and where
+interface CourierStop {
+  name: string;
+  phone: string;
+  address: CourierAddress;
+}
 
 // Books an order's sealed packages with a courier and calls it off. The couriers are the ones the order's site ships with, the
 // pickup address is the site's own, and the delivery address is the order's
@@ -160,7 +160,7 @@ export class OrderShipmentsGatewayService {
       this.siteService.findById(siteId),
       this.findPacking(orderId),
     ]);
-    const pickupPostalCode = postalCodeOf(site.metadata?.postalCode);
+    const pickupPostalCode = postalCodeOf(site.address?.postalCode);
     const deliveryPostalCode = postalCodeOf(order.shipmentAddress?.postalCode);
     const paymentMode = order.paymentStatus === 'COD' ? 'COD' : 'PREPAID';
     const base = {
@@ -237,8 +237,8 @@ export class OrderShipmentsGatewayService {
     const parcel = packing.sealed.length === 1 ? packing.sealed[0] : null;
     const paymentMode = isCod ? 'COD' : 'PREPAID';
     const route = {
-      pickupPostalCode: pickup.address.postalCode,
-      deliveryPostalCode: deliveryAddress.postalCode,
+      pickupPostalCode: pickup.address.address.postalCode,
+      deliveryPostalCode: deliveryAddress.address.postalCode,
       paymentMode,
     };
     // The courier's price is kept with the booking; an estimate that fails gives none and the booking goes ahead
@@ -553,50 +553,58 @@ export class OrderShipmentsGatewayService {
   }
 }
 
-// The site as a pickup address, or the parts of its address still missing
-function pickupOf(site: SiteDto): { address: ShipmentAddressResponseDto | null; missing: string[] } {
-  const metadata = site.metadata ?? {};
-  const country = metadata.country;
-  const missing: string[] = PICKUP_FIELDS.filter(([field]) => !metadata[field]?.trim()).map(([, label]) => label);
-  if (!isCountryCode(country)) return { address: null, missing: [...missing, 'country'] };
-  if (missing.length > 0) return { address: null, missing };
-  return {
-    address: {
-      name: site.name,
-      phone: metadata.phone as string,
-      line1: metadata.address as string,
-      city: metadata.city as string,
-      state: metadata.state as string,
-      postalCode: metadata.postalCode as string,
-      country,
-    },
-    missing: [],
-  };
+// The site as a pickup address, or the parts of its address still missing, named as its country names them
+function pickupOf(site: SiteDto): { address: CourierStop | null; missing: string[] } {
+  const phone = site.metadata?.phone?.trim();
+  const phoneMissing = phone ? [] : ['phone'];
+  if (!site.address) return { address: null, missing: ['address', ...phoneMissing] };
+  const { names } = addressFormat(site.address.countryCode);
+  const courier = courierAddressOf(site.address);
+  if ('missing' in courier)
+    return { address: null, missing: [...courier.missing.map((part) => names[part].noun), ...phoneMissing] };
+  if (!phone) return { address: null, missing: phoneMissing };
+  return { address: { name: site.name, phone, address: courier.address }, missing: [] };
 }
 
-// The order's shipment address with what staff filled in on top, refused while a part a courier needs is missing
-function deliveryOf(order: OrderDetailResponseDto, typed: OrderAddressDto | undefined): ShipmentAddressResponseDto {
-  const saved = order.shipmentAddress;
-  const merged = {
-    name: typed?.name || saved?.name || order.customerName || '',
-    phone: typed?.phone || saved?.phone || order.customerPhone || '',
-    line1: typed?.line1 || saved?.line1 || '',
-    line2: typed?.line2 || saved?.line2 || '',
-    city: typed?.city || saved?.city || '',
-    state: typed?.state || saved?.state || '',
-    postalCode: typed?.postalCode || saved?.postalCode || '',
-    country: typed?.country || saved?.country || '',
-  };
-  const missing = DELIVERY_FIELDS.filter(([field]) => !merged[field]);
-  if (missing.length > 0 || !merged.name) {
+// The order's shipment address, or the one staff typed in its place, checked against its country and refused while
+// a part a courier needs is missing; the receiver is the customer unless staff named another
+function deliveryOf(order: OrderDetailResponseDto, typed: ShipmentDeliveryAddressDto | undefined): CourierStop {
+  const given = typed?.address ?? order.shipmentAddress;
+  if (!given) {
     throw new BadRequestException({
-      label: 'Delivery Address Incomplete',
-      detail: `A courier needs the customer's ${[...missing.map(([, label]) => label.toLowerCase()), ...(merged.name ? [] : ['name'])].join(', ')}.`,
-      errors: missing.map(([field, label]) => ({ field: `deliveryAddress.${field}`, message: `${label} is required` })),
+      label: 'Delivery Address Needed',
+      detail: 'The order has no delivery address. Enter where the courier should deliver it.',
+      errors: [{ field: 'deliveryAddress.address', message: 'Address is required' }],
     });
   }
-  const { line2, ...rest } = merged;
-  return line2 ? { ...rest, line2 } : rest;
+  const checked = requireAddress(given, 'deliveryAddress.address');
+  const courier = courierAddressOf(checked);
+  const name = typed?.name || order.customerName;
+  const phone = typed?.phone || order.customerPhone;
+  const { names } = addressFormat(checked.countryCode);
+  const errors = [
+    ...('missing' in courier ? courier.missing : []).map((part) => ({
+      field: `deliveryAddress.address.${part}`,
+      message: `${names[part].label} is required`,
+    })),
+    ...(name ? [] : [{ field: 'deliveryAddress.name', message: 'Name is required' }]),
+    ...(phone ? [] : [{ field: 'deliveryAddress.phone', message: 'Phone is required' }]),
+  ];
+  if (!name || !phone || 'missing' in courier) {
+    throw new BadRequestException({
+      label: 'Delivery Address Incomplete',
+      detail: "A courier needs the receiver's name and phone, and the city, region and postal code of the address.",
+      errors,
+    });
+  }
+  return { name, phone, address: courier.address };
+}
+
+// The address as a courier takes it, or the parts a courier needs that it lacks
+function courierAddressOf(address: Address): { address: CourierAddress } | { missing: AddressPart[] } {
+  const { city, region, postalCode } = address;
+  if (city && region && postalCode) return { address: { ...address, city, region, postalCode } };
+  return { missing: COURIER_PARTS.filter((part) => !address[part]) };
 }
 
 // Rounds a size up to whole centimetres, which is what couriers take; null when it is not set
@@ -636,10 +644,6 @@ function multiPackageRefusal(account: LogisticsProviderAccountDetail, isCod: boo
 // True when the order has a shipment booked or on its way
 function hasLiveShipment(shipments: OrderShipmentResponseDto[]): boolean {
   return shipments.some((shipment) => shipment.status !== SHIPMENT_CANCELLED);
-}
-
-function isCountryCode(value: string | undefined): value is string {
-  return typeof value === 'string' && /^[A-Z]{2}$/.test(value);
 }
 
 // The part of a logistics shipment the order page shows

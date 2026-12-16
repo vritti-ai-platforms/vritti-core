@@ -8,8 +8,8 @@ import type { PersonRegistrationResponseDto } from '@commerce/parties/dto/respon
 import type { PersonRegistrationTableResponseDto } from '@commerce/parties/dto/response/person-registration-table-response.dto';
 import type { PersonResponseDto } from '@commerce/parties/dto/response/person-response.dto';
 import type { PersonTableResponseDto } from '@commerce/parties/dto/response/person-table-response.dto';
-import { AddPersonAddressDto } from '@commerce/party-addresses/dto/request/add-person-address.dto';
-import { UpdatePersonAddressDto } from '@commerce/party-addresses/dto/request/update-person-address.dto';
+import { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import { CreatePersonBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-person-bank-account.dto';
@@ -96,7 +96,7 @@ export class PeopleGatewayController {
   @RequirePermission(ORG_PEOPLE.addresses.add)
   addAddress(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: AddPersonAddressDto,
+    @Body() dto: AddPartyAddressDto,
   ): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log(`POST /commerce-api/org/people/${id}/addresses`);
     return this.service.addAddress(id, dto);
@@ -176,7 +176,7 @@ export class PeopleGatewayController {
   updateAddress(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('addressId', new ParseUUIDPipe()) addressId: string,
-    @Body() dto: UpdatePersonAddressDto,
+    @Body() dto: UpdatePartyAddressDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/people/${id}/addresses/${addressId}`);
     return this.service.updateAddress(addressId, dto);

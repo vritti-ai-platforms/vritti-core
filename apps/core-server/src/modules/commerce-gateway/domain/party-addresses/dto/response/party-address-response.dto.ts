@@ -1,5 +1,6 @@
 import { PartyFunctionResponseDto } from '@commerce/party-functions/dto/response/party-function-response.dto';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 
 export class PartyAddressResponseDto {
   @ApiProperty({ description: 'Address ID' })
@@ -8,23 +9,8 @@ export class PartyAddressResponseDto {
   @ApiProperty({ description: 'The party ID the address belongs to' })
   partyId: string;
 
-  @ApiProperty({ description: 'Address line 1' })
-  line1: string;
-
-  @ApiPropertyOptional({ description: 'Address line 2', nullable: true })
-  line2: string | null;
-
-  @ApiPropertyOptional({ description: 'City', nullable: true })
-  city: string | null;
-
-  @ApiPropertyOptional({ description: 'Region, state, or province', nullable: true })
-  region: string | null;
-
-  @ApiPropertyOptional({ description: 'Postal or ZIP code', nullable: true })
-  postalCode: string | null;
-
-  @ApiProperty({ description: 'ISO 3166-1 alpha-2 country code' })
-  countryCode: string;
+  @ApiProperty({ type: AddressDto })
+  address: AddressDto;
 
   @ApiProperty({ description: 'Whether the address is active' })
   isActive: boolean;

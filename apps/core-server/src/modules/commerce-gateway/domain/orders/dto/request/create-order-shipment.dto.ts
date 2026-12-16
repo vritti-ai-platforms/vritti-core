@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsEmail, IsIn, IsOptional, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator';
-import { OrderAddressDto } from './order-address.dto';
+import { ShipmentDeliveryAddressDto } from './shipment-delivery-address.dto';
 
 const SHIPMENT_PICKUP_TYPES = ['SELLER', 'WAREHOUSE'] as const;
 const SHIPMENT_RETURN_TYPES = ['SELLER', 'ORIGIN'] as const;
@@ -12,14 +12,13 @@ export class CreateOrderShipmentDto {
   accountId: string;
 
   @ApiPropertyOptional({
-    description:
-      'The delivery address to ship to, for an order whose own address lacks a city, state, postal code or country',
-    type: OrderAddressDto,
+    description: "Where to deliver instead of the order's own address, for an order whose address a courier can't use",
+    type: ShipmentDeliveryAddressDto,
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => OrderAddressDto)
-  deliveryAddress?: OrderAddressDto;
+  @Type(() => ShipmentDeliveryAddressDto)
+  deliveryAddress?: ShipmentDeliveryAddressDto;
 
   @ApiPropertyOptional({
     description: 'The day the courier is asked to collect, for a courier that must be asked (Delhivery)',

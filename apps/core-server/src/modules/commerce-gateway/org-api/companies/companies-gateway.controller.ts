@@ -8,8 +8,8 @@ import type { CompanyRegistrationResponseDto } from '@commerce/parties/dto/respo
 import type { CompanyRegistrationTableResponseDto } from '@commerce/parties/dto/response/company-registration-table-response.dto';
 import type { CompanyResponseDto } from '@commerce/parties/dto/response/company-response.dto';
 import type { CompanyTableResponseDto } from '@commerce/parties/dto/response/company-table-response.dto';
-import { AddCompanyAddressDto } from '@commerce/party-addresses/dto/request/add-company-address.dto';
-import { UpdateCompanyAddressDto } from '@commerce/party-addresses/dto/request/update-company-address.dto';
+import { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
@@ -119,7 +119,7 @@ export class CompaniesGatewayController {
   @RequirePermission(ORG_COMPANIES.addresses.add)
   addAddress(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Body() dto: AddCompanyAddressDto,
+    @Body() dto: AddPartyAddressDto,
   ): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log(`POST /commerce-api/org/companies/${id}/addresses`);
     return this.service.addAddress(id, dto);
@@ -211,7 +211,7 @@ export class CompaniesGatewayController {
   updateAddress(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('addressId', new ParseUUIDPipe()) addressId: string,
-    @Body() dto: UpdateCompanyAddressDto,
+    @Body() dto: UpdatePartyAddressDto,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/companies/${id}/addresses/${addressId}`);
     return this.service.updateAddress(addressId, dto);

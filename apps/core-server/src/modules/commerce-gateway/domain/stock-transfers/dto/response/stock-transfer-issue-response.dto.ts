@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
   type StockTransferDocumentType,
@@ -6,23 +7,6 @@ import {
 } from '../../constants/stock-transfer.constants';
 import { StockTransferSalesInvoiceResponseDto } from './stock-transfer-issue-table-response.dto';
 import { StockTransferSiteResponseDto } from './stock-transfer-site-response.dto';
-
-export class StockTransferAddressResponseDto {
-  @ApiProperty({ type: String, nullable: true })
-  address: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  city: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  state: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  postalCode: string | null;
-
-  @ApiProperty({ type: String, nullable: true })
-  country: string | null;
-}
 
 export class StockTransferTransportDocumentResponseDto {
   @ApiProperty({ description: 'The document, as named by the rule it was issued under', example: 'E-way bill' })
@@ -140,11 +124,11 @@ export class StockTransferIssueResponseDto {
   @ApiProperty({ type: StockTransferSalesInvoiceResponseDto, nullable: true })
   salesInvoice: StockTransferSalesInvoiceResponseDto | null;
 
-  @ApiProperty({ type: StockTransferAddressResponseDto, description: "The supplying site's address, as issued" })
-  senderAddress: StockTransferAddressResponseDto;
+  @ApiProperty({ type: AddressDto, description: "The supplying site's address, as issued" })
+  senderAddress: AddressDto;
 
-  @ApiProperty({ type: StockTransferAddressResponseDto, description: "The receiving site's address, as issued" })
-  receiverAddress: StockTransferAddressResponseDto;
+  @ApiProperty({ type: AddressDto, description: "The receiving site's address, as issued" })
+  receiverAddress: AddressDto;
 
   @ApiProperty()
   postedAt: string;

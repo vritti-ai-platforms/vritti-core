@@ -1,18 +1,11 @@
 import { SiteDomainRepository, type SiteWithLegalEntity } from '@domain/site/repositories/site.repository';
 import { Injectable } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { CacheService } from '@vritti/api-sdk/cache';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 
 const TTL_SECONDS = 5 * 60;
-const PREFIX = 'owner:taxContext:v3';
-
-export interface SiteTaxAddress {
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string | null;
-}
+const PREFIX = 'owner:taxContext:v4';
 
 export interface SiteTaxContext {
   siteId: string;
@@ -22,7 +15,8 @@ export interface SiteTaxContext {
   countryCode: string;
   fiscalYearStartMonth: number;
   registrationId: string | null;
-  address: SiteTaxAddress;
+  // Null while the site has no address
+  address: Address | null;
   stateJurisdictionId: string | null;
 }
 
@@ -70,9 +64,8 @@ export class SiteTaxContextService {
   }
 }
 
-// Reads a site's tax context off its row, every address part it lacks as null
+// Reads a site's tax context off its row
 function contextOf(site: SiteWithLegalEntity): SiteTaxContext {
-  const metadata = site.metadata;
   return {
     siteId: site.id,
     legalEntityId: site.legalEntityId,
@@ -80,13 +73,7 @@ function contextOf(site: SiteWithLegalEntity): SiteTaxContext {
     countryCode: site.countryCode,
     fiscalYearStartMonth: site.fiscalYearStartMonth,
     registrationId: site.registrationId,
-    address: {
-      address: metadata?.address || null,
-      city: metadata?.city || null,
-      state: metadata?.state || null,
-      postalCode: metadata?.postalCode || null,
-      country: metadata?.country || null,
-    },
+    address: site.address,
     stateJurisdictionId: site.jurisdictionId,
   };
 }

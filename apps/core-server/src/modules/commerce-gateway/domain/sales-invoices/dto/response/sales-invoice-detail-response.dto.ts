@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
   SALES_INVOICE_DOCUMENT_TYPES,
@@ -7,23 +8,6 @@ import {
   type SalesInvoiceSourceType,
 } from '../../constants/sales-invoice.constants';
 import { SalesInvoiceSiteResponseDto } from './sales-invoice-site-response.dto';
-
-export class SalesInvoiceAddressResponseDto {
-  @ApiPropertyOptional({ description: 'Street address' })
-  address?: string;
-
-  @ApiPropertyOptional({ description: 'City' })
-  city?: string;
-
-  @ApiPropertyOptional({ description: 'State' })
-  state?: string;
-
-  @ApiPropertyOptional({ description: 'Postal code', example: '500072' })
-  postalCode?: string;
-
-  @ApiPropertyOptional({ description: 'Country' })
-  country?: string;
-}
 
 export class SalesInvoicePlaceOfSupplyResponseDto {
   @ApiProperty({ description: 'Tax jurisdiction ID' })
@@ -184,10 +168,10 @@ export class SalesInvoiceDetailResponseDto {
 
   @ApiPropertyOptional({
     description: "Seller's address, as on the invoice",
-    type: SalesInvoiceAddressResponseDto,
+    type: AddressDto,
     nullable: true,
   })
-  sellerAddress: SalesInvoiceAddressResponseDto | null;
+  sellerAddress: AddressDto | null;
 
   @ApiProperty({ description: "Buyer's tax registration ID" })
   buyerRegistrationId: string;
@@ -200,10 +184,10 @@ export class SalesInvoiceDetailResponseDto {
 
   @ApiPropertyOptional({
     description: "Buyer's address, as on the invoice",
-    type: SalesInvoiceAddressResponseDto,
+    type: AddressDto,
     nullable: true,
   })
-  buyerAddress: SalesInvoiceAddressResponseDto | null;
+  buyerAddress: AddressDto | null;
 
   @ApiPropertyOptional({
     description: "Place of supply: the buyer registration's jurisdiction",

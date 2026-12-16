@@ -1,0 +1,2 @@
+ALTER TABLE "core"."sites" ADD COLUMN "address" jsonb;--> statement-breakpoint
+ALTER TABLE "core"."sites" ADD CONSTRAINT "sites_address_chk" CHECK ("address" IS NULL OR "address" ?& array['countryCode','line1']);

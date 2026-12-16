@@ -1,76 +1,81 @@
 import { Field, ID, InputType, ObjectType } from '@nestjs/graphql';
-import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { ADDRESS_MAX_LENGTHS, type Address } from '@vritti/api-sdk/address';
+import { IsBoolean, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 
+// A party's address: the parts of the address standard (see @vritti/api-sdk/address), flat
 @ObjectType()
-export class PartyAddress {
+export class PartyAddress implements Address {
   @Field(() => ID)
   id: string;
+
+  @Field(() => String)
+  countryCode: string;
 
   @Field(() => String)
   line1: string;
 
   @Field(() => String, { nullable: true })
-  line2: string | null;
+  line2?: string;
 
   @Field(() => String, { nullable: true })
-  city: string | null;
+  dependentLocality?: string;
 
   @Field(() => String, { nullable: true })
-  region: string | null;
+  city?: string;
+
+  @Field(() => String, { nullable: true, description: "The region as the country's list stores it" })
+  region?: string;
 
   @Field(() => String, { nullable: true })
-  postalCode: string | null;
-
-  @Field(() => String)
-  countryCode: string;
+  postalCode?: string;
 
   // Where orders go unless told otherwise — core's primary SHIPPING function, read as a flag
   @Field(() => Boolean)
   isDefault: boolean;
 }
 
+// An address as the shopper types it; checked against its country when saved
 @InputType()
-export class PartyAddressInput {
-  @Field(() => String)
-  @Trim({ nullify: false })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  line1: string;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @MaxLength(255)
-  line2?: string | null;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @MaxLength(120)
-  city?: string | null;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @MaxLength(120)
-  region?: string | null;
-
-  @Field(() => String, { nullable: true })
-  @IsOptional()
-  @Trim()
-  @IsString()
-  @MaxLength(20)
-  postalCode?: string | null;
-
+export class PartyAddressInput implements Address {
   @Field(() => String)
   @IsString()
   @Length(2, 2)
   countryCode: string;
+
+  @Field(() => String)
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.line1)
+  line1: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.line2)
+  line2?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.dependentLocality)
+  dependentLocality?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.city)
+  city?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.region)
+  region?: string;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(ADDRESS_MAX_LENGTHS.postalCode)
+  postalCode?: string;
 
   @Field(() => Boolean, { nullable: true })
   @IsOptional()

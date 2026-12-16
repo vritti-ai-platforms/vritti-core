@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
   ORDER_ACTIONS,
@@ -10,7 +11,6 @@ import {
   ORDER_STEPS,
   type OrderEditLockValue,
 } from '../../order-statuses';
-import { OrderAddressDto } from '../request/order-address.dto';
 
 export class OrderItemResponseDto {
   @ApiProperty({ description: 'Order item ID' })
@@ -135,8 +135,8 @@ export class OrderResponseDto {
 }
 
 export class OrderDetailResponseDto extends OrderResponseDto {
-  @ApiPropertyOptional({ description: 'Shipment address', type: OrderAddressDto, nullable: true })
-  shipmentAddress: OrderAddressDto | null;
+  @ApiPropertyOptional({ description: 'Where a delivery order goes', type: AddressDto, nullable: true })
+  shipmentAddress: AddressDto | null;
 
   @ApiPropertyOptional({ description: 'Order notes', nullable: true })
   notes: string | null;

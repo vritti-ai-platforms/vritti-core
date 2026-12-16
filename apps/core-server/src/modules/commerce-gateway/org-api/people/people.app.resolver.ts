@@ -174,27 +174,14 @@ export class PeopleAppResolver {
 function toShopperAddress(address: PartyAddressResponseDto): PartyAddress {
   return {
     id: address.id,
-    line1: address.line1,
-    line2: address.line2 ?? null,
-    city: address.city ?? null,
-    region: address.region ?? null,
-    postalCode: address.postalCode ?? null,
-    countryCode: address.countryCode,
-    isDefault: (address.functions ?? []).some(
+    ...address.address,
+    isDefault: address.functions.some(
       (assignment) => assignment.function === PARTY_FUNCTION_TYPES.SHIPPING && assignment.isPrimary,
     ),
   };
 }
 
 // A party's address in the shape core's DTOs accept
-function toAddressPayload(input: PartyAddressInput) {
-  return {
-    line1: input.line1,
-    line2: input.line2 ?? '',
-    city: input.city ?? '',
-    region: input.region ?? '',
-    postalCode: input.postalCode ?? '',
-    countryCode: input.countryCode,
-    functions: [{ function: PARTY_FUNCTION_TYPES.SHIPPING, isPrimary: Boolean(input.isDefault) }],
-  };
+function toAddressPayload({ isDefault, ...address }: PartyAddressInput) {
+  return { address, functions: [{ function: PARTY_FUNCTION_TYPES.SHIPPING, isPrimary: Boolean(isDefault) }] };
 }

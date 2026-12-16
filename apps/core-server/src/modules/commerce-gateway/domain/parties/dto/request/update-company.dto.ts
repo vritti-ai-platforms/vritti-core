@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -12,7 +13,6 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { CompanyAddressInputDto } from './company-address-input.dto';
 
 export class UpdateCompanyDto {
   @Trim({ nullify: false })
@@ -44,11 +44,11 @@ export class UpdateCompanyDto {
   @MaxLength(20)
   phone?: string | null;
 
-  @ApiPropertyOptional({ type: CompanyAddressInputDto, description: 'Primary (registered) address' })
+  @ApiPropertyOptional({ type: AddressDto, description: 'Primary (registered) address' })
   @IsOptional()
   @ValidateNested()
-  @Type(() => CompanyAddressInputDto)
-  address?: CompanyAddressInputDto;
+  @Type(() => AddressDto)
+  address?: AddressDto;
 
   @Trim()
   @ApiPropertyOptional({ description: 'Company website URL' })

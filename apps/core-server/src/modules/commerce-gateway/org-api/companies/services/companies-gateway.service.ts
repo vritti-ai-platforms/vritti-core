@@ -7,8 +7,8 @@ import type { CompanyRegistrationResponseDto } from '@commerce/parties/dto/respo
 import type { CompanyRegistrationTableResponseDto } from '@commerce/parties/dto/response/company-registration-table-response.dto';
 import type { CompanyResponseDto } from '@commerce/parties/dto/response/company-response.dto';
 import type { CompanyTableResponseDto } from '@commerce/parties/dto/response/company-table-response.dto';
-import type { AddCompanyAddressDto } from '@commerce/party-addresses/dto/request/add-company-address.dto';
-import type { UpdateCompanyAddressDto } from '@commerce/party-addresses/dto/request/update-company-address.dto';
+import type { AddPartyAddressDto } from '@commerce/party-addresses/dto/request/add-party-address.dto';
+import type { UpdatePartyAddressDto } from '@commerce/party-addresses/dto/request/update-party-address.dto';
 import type { PartyAddressResponseDto } from '@commerce/party-addresses/dto/response/party-address-response.dto';
 import type { PartyAddressTableResponseDto } from '@commerce/party-addresses/dto/response/party-address-table-response.dto';
 import type { CreateCompanyBankAccountDto } from '@commerce/party-bank-accounts/dto/request/create-company-bank-account.dto';
@@ -80,7 +80,7 @@ export class CompaniesGatewayService {
   }
 
   // Adds an address to a company
-  addAddress(companyId: string, dto: AddCompanyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
+  addAddress(companyId: string, dto: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressResponseDto>> {
     this.logger.log(`org.companies.addresses.add — companyId: ${companyId}`);
     return this.nats.send('commerce', 'org.companies.addresses.add', { companyId, ...dto });
   }
@@ -137,7 +137,7 @@ export class CompaniesGatewayService {
   }
 
   // Updates an address of a company by ID
-  updateAddress(addressId: string, dto: UpdateCompanyAddressDto): Promise<SuccessResponseDto> {
+  updateAddress(addressId: string, dto: UpdatePartyAddressDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.companies.addresses.update — id: ${addressId}`);
     return this.nats.send('commerce', 'org.companies.addresses.update', { id: addressId, ...dto });
   }

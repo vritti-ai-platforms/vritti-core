@@ -1,30 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export class ShipmentAddressResponseDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Who hands over or receives the parcel there' })
   name: string;
 
   @ApiProperty()
   phone: string;
 
-  @ApiProperty()
-  line1: string;
-
-  @ApiPropertyOptional({ nullable: true })
-  line2?: string;
-
-  @ApiProperty()
-  city: string;
-
-  @ApiProperty()
-  state: string;
-
-  @ApiProperty()
-  postalCode: string;
-
-  @ApiProperty({ example: 'IN' })
-  country: string;
+  @ApiProperty({ type: AddressDto })
+  address: AddressDto;
 }
 
 export class ShipmentEventResponseDto {

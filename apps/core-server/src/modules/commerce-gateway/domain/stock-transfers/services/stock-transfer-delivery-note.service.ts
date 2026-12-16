@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import { type Address, addressText } from '@vritti/api-sdk/address';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 import { StockTransferDocumentTypeValues } from '../constants/stock-transfer.constants';
 import type {
-  StockTransferAddressResponseDto,
   StockTransferIssueLineResponseDto,
   StockTransferIssueResponseDto,
 } from '../dto/response/stock-transfer-issue-response.dto';
@@ -287,14 +287,10 @@ export class StockTransferDeliveryNoteService {
     });
   }
 
-  // A site's tax registration number and address lines, leaving out what it has none of
-  private siteLines(registrationNumber: string | null, address: StockTransferAddressResponseDto): string[] {
+  // A site's tax registration number, when it has one, and its address as its country writes it
+  private siteLines(registrationNumber: string | null, address: Address): string[] {
     const lines = registrationNumber ? [`Tax Reg. No: ${registrationNumber}`] : [];
-    if (address.address) lines.push(address.address);
-    const locality = [address.city, address.state, address.postalCode].filter((part) => part).join(', ');
-    if (locality) lines.push(locality);
-    if (address.country) lines.push(address.country);
-    return lines;
+    return [...lines, ...addressText(address).split('\n')];
   }
 
   // Draws text ending at the given x

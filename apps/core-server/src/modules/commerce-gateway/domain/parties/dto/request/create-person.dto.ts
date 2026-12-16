@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -11,7 +12,6 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { PersonAddressInputDto } from './person-address-input.dto';
 
 export class CreatePersonDto {
   @Trim({ nullify: false })
@@ -67,9 +67,9 @@ export class CreatePersonDto {
   @MaxLength(100)
   identifierValue?: string;
 
-  @ApiPropertyOptional({ type: PersonAddressInputDto, description: 'Optional initial address' })
+  @ApiPropertyOptional({ type: AddressDto, description: 'Optional initial address' })
   @IsOptional()
   @ValidateNested()
-  @Type(() => PersonAddressInputDto)
-  address?: PersonAddressInputDto;
+  @Type(() => AddressDto)
+  address?: AddressDto;
 }

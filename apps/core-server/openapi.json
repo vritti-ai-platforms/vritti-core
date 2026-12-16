@@ -16343,7 +16343,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddCompanyAddressDto"
+                "$ref": "#/components/schemas/AddPartyAddressDto"
               }
             }
           }
@@ -16745,7 +16745,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateCompanyAddressDto"
+                "$ref": "#/components/schemas/UpdatePartyAddressDto"
               }
             }
           }
@@ -22433,7 +22433,7 @@
     },
     "/commerce-api/site/goods-receipts/{id}": {
       "patch": {
-        "description": "Changes a draft receipt's notes. The supplier's delivery note (challan) number and date are edited on the inbound delivery.",
+        "description": "Changes a draft receipt's notes. The supplier's delivery note number and date are edited on the inbound delivery.",
         "operationId": "GoodsReceiptsGatewayController_update",
         "parameters": [
           {
@@ -23613,7 +23613,7 @@
     },
     "/commerce-api/site/inbound-deliveries": {
       "post": {
-        "description": "Creates a PLANNED delivery of one supplier at the site, without lines yet, with the supplier's delivery note (challan) number and date when known.",
+        "description": "Creates a PLANNED delivery of one supplier at the site, without lines yet, with the supplier's delivery note number and date when known.",
         "operationId": "InboundDeliveriesGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -29970,7 +29970,7 @@
     },
     "/commerce-api/site/orders": {
       "post": {
-        "description": "Opens an unfulfilled order staff take for a saved customer — by phone or message — with no items and nothing paid (UNPAID). The order keeps the customer's display name, the number of the phone picked and, for a DELIVERY order, the address picked (which needs a 6-digit pincode for the courier), as they are now.",
+        "description": "Opens an unfulfilled order staff take for a saved customer — by phone or message — with no items and nothing paid (UNPAID). The order keeps the customer's display name, the number of the phone picked and, for a DELIVERY order, the address picked (which needs a postal code for the courier), as they are now.",
         "operationId": "OrdersGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -29995,7 +29995,7 @@
             }
           },
           "400": {
-            "description": "The phone is an email or switched off, the address is switched off or has no 6-digit pincode, a DELIVERY order has no address, or a pickup order names one."
+            "description": "The phone is an email or switched off, the address is switched off or has no postal code, a DELIVERY order has no address, or a pickup order names one."
           },
           "404": {
             "description": "The customer was not found, or the phone or address is not one of the customer's."
@@ -35748,7 +35748,7 @@
     },
     "/commerce-api/site/sales-invoices/{id}/invoice.pdf": {
       "get": {
-        "description": "Streams the sales invoice as an A4 tax invoice: both parties' GSTIN, legal name and address, place of supply, and per line the HSN, quantity, unit, rate, taxable value and tax per component.",
+        "description": "Streams the sales invoice as an A4 tax invoice: both parties' tax registration number, legal name and address, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
         "operationId": "SalesInvoicesGatewayController_downloadPdf",
         "parameters": [
           {
@@ -35883,7 +35883,7 @@
     },
     "/commerce-api/site/stock-transfers/{id}/issues": {
       "post": {
-        "description": "The supplying site issues stock from its batches against a requested transfer, in part or in full. Stock moves at cost to the receiving site's In Transit location. Between sites under one registration it goes on a delivery challan; between two, a tax invoice is raised. An e-way bill is required once the value reaches the sending state's threshold (a tax invoice is checked against its total).",
+        "description": "The supplying site issues stock from its batches against a requested transfer, in part or in full. Stock moves at cost to the receiving site's In Transit location. Between sites under one tax registration it goes on a delivery note; between two, a tax invoice is raised. A transport document is required where a rule for the supplying site's country or region sets one and the value reaches its threshold (a tax invoice is checked against its total).",
         "operationId": "StockTransfersGatewayController_createIssue",
         "parameters": [
           {
@@ -35918,7 +35918,7 @@
             }
           },
           "400": {
-            "description": "A batch is not free, more than is free or left to issue, a fraction of a whole unit, a future date, a site with no tax registration for a tax invoice, or \"E-Way Bill Required\" (field eWayBill.number)."
+            "description": "A batch is not free, more than is free or left to issue, a fraction of a whole unit, a future date, a site with no tax registration for a tax invoice, a transport document missing where one is required (field transportDocument.number), or one given where none is."
           },
           "404": {
             "description": "Stock transfer not found."
@@ -36222,7 +36222,7 @@
     },
     "/commerce-api/site/stock-transfers/{id}/request": {
       "post": {
-        "description": "Sends a draft transfer with items to its supplying site, taking both sites' tax registrations as they are now; they decide whether its issues go on a delivery challan or a tax invoice.",
+        "description": "Sends a draft transfer with items to its supplying site, taking both sites' tax registrations as they are now; they decide whether its issues go on a delivery note or a tax invoice.",
         "operationId": "StockTransfersGatewayController_request",
         "parameters": [
           {
@@ -36383,7 +36383,7 @@
     },
     "/commerce-api/site/stock-transfers/{id}": {
       "get": {
-        "description": "Returns a transfer either of its sites sees: both sites with their GSTINs as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.",
+        "description": "Returns a transfer either of its sites sees: both sites with their tax registration numbers as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.",
         "operationId": "StockTransfersGatewayController_findById",
         "parameters": [
           {
@@ -36466,7 +36466,7 @@
     },
     "/commerce-api/site/stock-transfers/issues/{issueId}": {
       "get": {
-        "description": "Returns one issue with its batches, value at cost, e-way bill and tax invoice. The receiving site does not see the locations it left from.",
+        "description": "Returns one issue with its batches, value at cost, transport document and tax invoice. The receiving site does not see the locations it left from.",
         "operationId": "StockTransfersGatewayController_findIssueById",
         "parameters": [
           {
@@ -36758,7 +36758,7 @@
     },
     "/commerce-api/site/stock-transfers/{id}/issue-plan": {
       "get": {
-        "description": "Returns, per item left to issue, every batch of the supplying site with free stock, earliest expiry first, with what the plan takes from each; the document an issue makes, its value at cost and whether it reaches the sending state's e-way bill threshold.",
+        "description": "Returns, per item left to issue, every batch of the supplying site with free stock, earliest expiry first, with what the plan takes from each; the document an issue makes, its value at cost and the transport document the supplying site's country or region requires, if any, and whether the value reaches its threshold.",
         "operationId": "StockTransfersGatewayController_findIssuePlan",
         "parameters": [
           {
@@ -36841,10 +36841,10 @@
         ]
       }
     },
-    "/commerce-api/site/stock-transfers/issues/{issueId}/challan.pdf": {
+    "/commerce-api/site/stock-transfers/issues/{issueId}/delivery-note.pdf": {
       "get": {
-        "description": "Streams a challan issue as an A4 delivery challan: consigner and consignee with their GSTIN and address, the challan's number and date, the e-way bill, and per batch the item, batch, expiry, quantity and cost.",
-        "operationId": "StockTransfersGatewayController_downloadChallanPdf",
+        "description": "Streams a delivery note issue as an A4 delivery note: consigner and consignee with their tax registration number and address, the note's number and date, the transport document, and per batch the item, commodity code, batch, expiry, quantity and cost.",
+        "operationId": "StockTransfersGatewayController_downloadDeliveryNotePdf",
         "parameters": [
           {
             "name": "issueId",
@@ -36872,7 +36872,7 @@
             "bearer": []
           }
         ],
-        "summary": "Download a delivery challan PDF",
+        "summary": "Download a delivery note PDF",
         "tags": [
           "Commerce - Stock Transfers"
         ]
@@ -39519,7 +39519,7 @@
     },
     "/commerce-api/le/goods-receipts/{id}": {
       "patch": {
-        "description": "Changes a draft receipt's notes. The supplier's delivery note (challan) number and date are edited on the inbound delivery.",
+        "description": "Changes a draft receipt's notes. The supplier's delivery note number and date are edited on the inbound delivery.",
         "operationId": "LeGoodsReceiptsGatewayController_update",
         "parameters": [
           {
@@ -42060,7 +42060,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddPersonAddressDto"
+                "$ref": "#/components/schemas/AddPartyAddressDto"
               }
             }
           }
@@ -42386,7 +42386,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdatePersonAddressDto"
+                "$ref": "#/components/schemas/UpdatePartyAddressDto"
               }
             }
           }
@@ -43547,7 +43547,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddCompanyAddressDto"
+                "$ref": "#/components/schemas/AddPartyAddressDto"
               }
             }
           }
@@ -43995,7 +43995,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateCompanyAddressDto"
+                "$ref": "#/components/schemas/UpdatePartyAddressDto"
               }
             }
           }
@@ -47545,37 +47545,37 @@
         ]
       }
     },
-    "/commerce-api/org/e-way-bill-thresholds": {
+    "/commerce-api/org/transport-document-rules": {
       "post": {
-        "description": "Sets the consignment value from which a stock transfer sent from the state needs an e-way bill, in place of the statutory default.",
-        "operationId": "EWayBillThresholdsGatewayController_create",
+        "description": "Sets the document a stock transfer sent from a country, or from one of its regions, must travel with once its value reaches the threshold. A region’s rule takes the place of its country’s; with no rule, no document is needed.",
+        "operationId": "TransportDocumentRulesGatewayController_create",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateEWayBillThresholdDto"
+                "$ref": "#/components/schemas/CreateTransportDocumentRuleDto"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Threshold set.",
+            "description": "Rule added.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedEWayBillThresholdResponseDto"
+                  "$ref": "#/components/schemas/CreatedTransportDocumentRuleResponseDto"
                 }
               }
             }
           },
           "400": {
-            "description": "The state is not a tax jurisdiction, or the amount is invalid."
+            "description": "The region is not in the country, or the amount is invalid."
           },
           "409": {
-            "description": "The state already has its own threshold."
+            "description": "The country or region already has a rule."
           }
         },
         "security": [
@@ -47583,21 +47583,21 @@
             "bearer": []
           }
         ],
-        "summary": "Set a state's e-way bill threshold",
+        "summary": "Add a transport document rule",
         "tags": [
-          "Commerce - E-Way Bill Thresholds"
+          "Commerce - Transport Document Rules"
         ]
       }
     },
-    "/commerce-api/org/e-way-bill-thresholds/{id}": {
+    "/commerce-api/org/transport-document-rules/{id}": {
       "patch": {
-        "operationId": "EWayBillThresholdsGatewayController_update",
+        "operationId": "TransportDocumentRulesGatewayController_update",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "E-way bill threshold ID",
+            "description": "Transport document rule ID",
             "schema": {
               "type": "string"
             }
@@ -47608,14 +47608,14 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateEWayBillThresholdDto"
+                "$ref": "#/components/schemas/UpdateTransportDocumentRuleDto"
               }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Threshold changed.",
+            "description": "Rule changed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -47625,7 +47625,7 @@
             }
           },
           "404": {
-            "description": "Threshold not found."
+            "description": "Rule not found."
           }
         },
         "security": [
@@ -47633,20 +47633,20 @@
             "bearer": []
           }
         ],
-        "summary": "Change a state's e-way bill threshold",
+        "summary": "Change a rule's document name and threshold",
         "tags": [
-          "Commerce - E-Way Bill Thresholds"
+          "Commerce - Transport Document Rules"
         ]
       },
       "delete": {
-        "description": "Removes the state’s own threshold, so the statutory default applies there again.",
-        "operationId": "EWayBillThresholdsGatewayController_delete",
+        "description": "Removes the rule; a region falls back to its country’s rule, a country to none.",
+        "operationId": "TransportDocumentRulesGatewayController_delete",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "E-way bill threshold ID",
+            "description": "Transport document rule ID",
             "schema": {
               "type": "string"
             }
@@ -47654,7 +47654,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Threshold removed.",
+            "description": "Rule removed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -47664,7 +47664,7 @@
             }
           },
           "404": {
-            "description": "Threshold not found."
+            "description": "Rule not found."
           }
         },
         "security": [
@@ -47672,24 +47672,24 @@
             "bearer": []
           }
         ],
-        "summary": "Remove a state's e-way bill threshold",
+        "summary": "Remove a transport document rule",
         "tags": [
-          "Commerce - E-Way Bill Thresholds"
+          "Commerce - Transport Document Rules"
         ]
       }
     },
-    "/commerce-api/org/e-way-bill-thresholds/table": {
+    "/commerce-api/org/transport-document-rules/table": {
       "get": {
-        "description": "Returns a page of the states with their own threshold, using the user's saved table state.",
-        "operationId": "EWayBillThresholdsGatewayController_getTable",
+        "description": "Returns a page of the rules, using the user's saved table state.",
+        "operationId": "TransportDocumentRulesGatewayController_getTable",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Thresholds retrieved.",
+            "description": "Rules retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EWayBillThresholdTableResponseDto"
+                  "$ref": "#/components/schemas/TransportDocumentRuleTableResponseDto"
                 }
               }
             }
@@ -47700,37 +47700,9 @@
             "bearer": []
           }
         ],
-        "summary": "List e-way bill thresholds",
+        "summary": "List transport document rules",
         "tags": [
-          "Commerce - E-Way Bill Thresholds"
-        ]
-      }
-    },
-    "/commerce-api/org/e-way-bill-thresholds/default": {
-      "get": {
-        "description": "Returns the statutory threshold that applies in a state without its own.",
-        "operationId": "EWayBillThresholdsGatewayController_findDefault",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Default retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EWayBillThresholdDefaultResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get the default e-way bill threshold",
-        "tags": [
-          "Commerce - E-Way Bill Thresholds"
+          "Commerce - Transport Document Rules"
         ]
       }
     },
@@ -56048,15 +56020,6 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "salesTaxOnly",
-            "required": false,
-            "in": "query",
-            "description": "Only active sales-tax registrations (GSTIN, VAT), for enrollment pickers",
-            "schema": {
-              "type": "boolean"
-            }
           }
         ],
         "responses": {
@@ -59177,7 +59140,7 @@
     },
     "/commerce-api/po/purchases/{id}/cancel": {
       "post": {
-        "description": "Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and what is open on sent ones is cancelled.",
+        "description": "Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and its lines off draft stock transfers, and what is open on sent POs and still to issue on requested transfers is cancelled.",
         "operationId": "PoPurchasesGatewayController_cancel",
         "parameters": [
           {
@@ -59231,7 +59194,7 @@
     },
     "/commerce-api/po/purchases/{id}/close": {
       "post": {
-        "description": "Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders, what is open on sent ones is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.",
+        "description": "Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders and lines off draft stock transfers, what is open on sent POs and still to issue on requested transfers is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.",
         "operationId": "PoPurchasesGatewayController_close",
         "parameters": [
           {
@@ -59285,7 +59248,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/release": {
       "post": {
-        "description": "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
+        "description": "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; allocations to one of our sites join the site's open draft stock transfer from it for the purchasing group the same way, for the purchasing org to request; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
         "operationId": "PoPurchasesGatewayController_releaseItems",
         "parameters": [
           {
@@ -59342,7 +59305,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/unrelease": {
       "post": {
-        "description": "Takes the selected released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.",
+        "description": "Takes the selected released items back to allocating while nothing of them is past a draft PO or a draft stock transfer: their schedule lines and transfer lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.",
         "operationId": "PoPurchasesGatewayController_unreleaseItems",
         "parameters": [
           {
@@ -59380,7 +59343,7 @@
             "description": "Purchase not found, or an item is not on it."
           },
           "409": {
-            "description": "An item is on a purchase order past its draft."
+            "description": "An item is on a purchase order or stock transfer past its draft."
           }
         },
         "security": [
@@ -59396,7 +59359,7 @@
     },
     "/commerce-api/po/purchases/items/release": {
       "post": {
-        "description": "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
+        "description": "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency, allocations to one of our sites the site's open draft stock transfer from it; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
         "operationId": "PoPurchasesGatewayController_releaseListedItems",
         "parameters": [],
         "requestBody": {
@@ -59443,7 +59406,7 @@
     },
     "/commerce-api/po/purchases/items/order": {
       "post": {
-        "description": "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate). Refused whole when any allocation is not released, is not of a type that orders on purchase orders, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
+        "description": "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate); allocations to one of our sites go onto the site's open draft stock transfer from it. Refused whole when any allocation is not released, is of a type received directly, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
         "operationId": "PoPurchasesGatewayController_orderListedItems",
         "parameters": [],
         "requestBody": {
@@ -59482,7 +59445,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put released allocations on draft POs",
+        "summary": "Put released allocations on draft POs and transfers",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -60505,7 +60468,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/release-preview": {
       "post": {
-        "description": "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
+        "description": "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency) and the draft stock transfers for items allocated to one of our sites (per site, internal supplier and purchasing group), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
         "operationId": "PoPurchasesGatewayController_findReleasePreview",
         "parameters": [
           {
@@ -62820,6 +62783,369 @@
         "summary": "Where a quotation can be posted",
         "tags": [
           "Commerce - Purchasing Org Quotations"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/request": {
+      "post": {
+        "description": "Sends one of the purchasing organization's draft transfers to its supplying site, taking both sites' tax registrations as they are now.",
+        "operationId": "PoStockTransfersGatewayController_request",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock transfer requested.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          },
+          "409": {
+            "description": "The transfer is not a draft, has no items, or is another purchasing organization's or group's."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request a stock transfer",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/cancel": {
+      "post": {
+        "description": "Cancels one of the purchasing organization's transfers nothing of which is issued yet, saving why; the purchase items its allocations came from go back to allocating where nothing else holds them.",
+        "operationId": "PoStockTransfersGatewayController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelStockTransferDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Stock transfer cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          },
+          "409": {
+            "description": "Something is issued, or the transfer changed meanwhile."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a stock transfer",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}": {
+      "get": {
+        "description": "Returns a transfer to one of the purchasing organization’s sites: both sites with their tax registration numbers as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.",
+        "operationId": "PoStockTransfersGatewayController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stock transfer retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a stock transfer",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/table": {
+      "get": {
+        "description": "Returns a page of the purchasing organization's transfers in the caller's purchasing groups, filtered by status, receiving site and supplier from the user's saved table state.",
+        "operationId": "PoStockTransfersGatewayController_getTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Stock transfers retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List stock transfers",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/items/table": {
+      "get": {
+        "description": "Returns a page of the items with how much of each is issued, in transit, received, written off, cancelled and left, in its stock unit.",
+        "operationId": "PoStockTransfersGatewayController_getItemsTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Items retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferItemTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a transfer’s items",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/issues/table": {
+      "get": {
+        "description": "Returns a page of the issues made against it.",
+        "operationId": "PoStockTransfersGatewayController_getIssuesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Issues retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferIssueTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a transfer’s issues",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/receipts/table": {
+      "get": {
+        "description": "Returns a page of the receipts and write-offs posted against it.",
+        "operationId": "PoStockTransfersGatewayController_getReceiptsTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipts retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferReceiptTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List a transfer’s receipts",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/counts": {
+      "get": {
+        "description": "Returns how many rows each tab of the transfer page holds.",
+        "operationId": "PoStockTransfersGatewayController_findCounts",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counts retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferCountsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count a transfer’s items, issues and receipts",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
+        ]
+      }
+    },
+    "/po/stock-transfers/{id}/actions": {
+      "get": {
+        "description": "Returns the actions open to the purchasing organization now — it requests its drafts and cancels its transfers nothing of which is issued; the sites do the rest — and why each other one is blocked.",
+        "operationId": "PoStockTransfersGatewayController_findActions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Stock transfer ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Actions retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StockTransferActionsResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Stock transfer not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get what the purchasing organization can do with a transfer",
+        "tags": [
+          "Commerce - Purchasing Org Stock Transfers"
         ]
       }
     },
@@ -69992,17 +70318,13 @@
           },
           "registrationNumber": {
             "type": "string",
-            "description": "GSTIN / VAT number as issued",
+            "description": "Registration number in its stored form (separators dropped, upper-cased)",
             "example": "36ABCDE1234F1Z5"
           },
           "registrationType": {
             "type": "string",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN"
           },
           "isPrimary": {
             "type": "boolean",
@@ -70158,6 +70480,46 @@
           "isStandard"
         ]
       },
+      "AddressDto": {
+        "type": "object",
+        "properties": {
+          "countryCode": {
+            "type": "string",
+            "description": "ISO 3166-1 alpha-2 country code",
+            "example": "IN"
+          },
+          "line1": {
+            "type": "string",
+            "example": "Plot 12, Road 3"
+          },
+          "line2": {
+            "type": "string",
+            "example": "Banjara Hills"
+          },
+          "dependentLocality": {
+            "type": "string",
+            "description": "Neighbourhood or suburb, where the country writes one",
+            "example": "Bela Vista"
+          },
+          "city": {
+            "type": "string",
+            "example": "Hyderabad"
+          },
+          "region": {
+            "type": "string",
+            "description": "The region as the country's list stores it",
+            "example": "Telangana"
+          },
+          "postalCode": {
+            "type": "string",
+            "example": "500034"
+          }
+        },
+        "required": [
+          "countryCode",
+          "line1"
+        ]
+      },
       "SiteDto": {
         "type": "object",
         "properties": {
@@ -70210,6 +70572,16 @@
             "type": "object",
             "example": "uuid-here",
             "nullable": true
+          },
+          "address": {
+            "nullable": true,
+            "description": "Where the site is, in its legal entity's country",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "metadata": {
             "type": "object",
@@ -70618,11 +70990,19 @@
             "description": "Tax registration ID (must belong to the site's legal entity)",
             "example": "uuid-here"
           },
+          "address": {
+            "description": "Where the site is, in its legal entity's country",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
           "metadata": {
             "type": "object",
-            "description": "Site metadata (address, city, state, pincode, country, phone, etc.)",
+            "description": "Site metadata: its phone, latitude and longitude",
             "example": {
-              "city": "Mysore"
+              "phone": "+919812345678"
             }
           },
           "sortOrder": {
@@ -70697,10 +71077,19 @@
             "description": "Tax registration ID (must belong to the site's legal entity)",
             "example": "uuid-here"
           },
+          "address": {
+            "description": "Where the site is, in its legal entity's country",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
           "metadata": {
             "type": "object",
+            "description": "Site metadata: its phone, latitude and longitude",
             "example": {
-              "city": "Mysore"
+              "phone": "+919812345678"
             }
           },
           "isActive": {
@@ -70940,7 +71329,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration such as a VAT number",
+            "description": "Jurisdiction in that country the registration is issued in. A number whose format names its region (a GSTIN its state) is placed there, so it may be omitted; omit it for a national registration",
             "nullable": true
           },
           "registrationNumber": {
@@ -70949,12 +71338,9 @@
           },
           "registrationType": {
             "type": "string",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "isPrimary": {
             "type": "boolean",
@@ -70977,7 +71363,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)",
+            "description": "Jurisdiction in that country; null makes the registration national, or places it in the region its number names",
             "nullable": true
           },
           "registrationNumber": {
@@ -70986,12 +71372,9 @@
           },
           "registrationType": {
             "type": "string",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "isPrimary": {
             "type": "boolean"
@@ -73598,9 +73981,9 @@
             "type": "object",
             "nullable": true
           },
-          "hsnCode": {
+          "commodityCode": {
             "type": "object",
-            "description": "HSN code for tax reporting",
+            "description": "Commodity code (HS or a national tariff code) for tax reporting",
             "nullable": true
           }
         },
@@ -74792,7 +75175,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration",
+            "description": "Jurisdiction in that country the registration is issued in. A number whose format names its region (a GSTIN its state) is placed there, so it may be omitted; omit it for a national registration",
             "nullable": true
           },
           "registrationNumber": {
@@ -74802,13 +75185,9 @@
           },
           "registrationType": {
             "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "scheme": {
             "type": "string",
@@ -74836,27 +75215,13 @@
         "properties": {
           "idType": {
             "type": "string",
-            "description": "Identifier type",
-            "enum": [
-              "PAN",
-              "AADHAAR",
-              "PASSPORT",
-              "DRIVING_LICENSE",
-              "VOTER_ID",
-              "CIVIL_ID",
-              "NATIONAL_ID",
-              "DUNS",
-              "LEI",
-              "CIN",
-              "TIN",
-              "EIN",
-              "UTR",
-              "ABN"
-            ]
+            "description": "Identifier type: a format code that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER, kept as typed",
+            "example": "PAN",
+            "maxLength": 30
           },
           "idValue": {
             "type": "string",
-            "description": "Identifier value",
+            "description": "Identifier value; stored without separators, upper-cased, when its type has a format",
             "example": "AAAAA0000A"
           },
           "isPrimary": {
@@ -74869,34 +75234,11 @@
           "idValue"
         ]
       },
-      "AddCompanyAddressDto": {
+      "AddPartyAddressDto": {
         "type": "object",
         "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
           },
           "functions": {
             "description": "Address functions assigned to this address",
@@ -74907,8 +75249,7 @@
           }
         },
         "required": [
-          "line1",
-          "countryCode"
+          "address"
         ]
       },
       "CreateCompanyLicenseDto": {
@@ -75122,41 +75463,6 @@
           "url"
         ]
       },
-      "CompanyAddressInputDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "12 MG Road"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "State / region"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal / ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "Country (ISO-2)",
-            "example": "IN"
-          }
-        },
-        "required": [
-          "line1",
-          "countryCode"
-        ]
-      },
       "UpdateCompanyDto": {
         "type": "object",
         "properties": {
@@ -75180,7 +75486,7 @@
             "description": "Primary (registered) address",
             "allOf": [
               {
-                "$ref": "#/components/schemas/CompanyAddressInputDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -75225,7 +75531,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)",
+            "description": "Jurisdiction in that country; null makes the registration national, or places it in the region its number names",
             "nullable": true
           },
           "registrationNumber": {
@@ -75234,13 +75540,9 @@
           },
           "registrationType": {
             "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "scheme": {
             "type": "string",
@@ -75258,34 +75560,11 @@
           }
         }
       },
-      "UpdateCompanyAddressDto": {
+      "UpdatePartyAddressDto": {
         "type": "object",
         "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
           },
           "functions": {
             "description": "Address functions assigned to this address",
@@ -75473,39 +75752,13 @@
             "type": "string",
             "description": "Address ID"
           },
-          "line1": {
-            "type": "string",
-            "description": "Address line 1"
-          },
-          "line2": {
-            "type": "object",
-            "description": "Address line 2",
-            "nullable": true
-          },
-          "city": {
-            "type": "object",
-            "description": "City",
-            "nullable": true
-          },
-          "region": {
-            "type": "object",
-            "description": "State / region",
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "object",
-            "description": "Postal / ZIP code",
-            "nullable": true
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "Country (ISO-2)"
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
           }
         },
         "required": [
           "id",
-          "line1",
-          "countryCode"
+          "address"
         ]
       },
       "EntityDetailsResponseDto": {
@@ -75767,13 +76020,8 @@
           },
           "registrationType": {
             "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN"
           },
           "scheme": {
             "type": "string",
@@ -75853,23 +76101,8 @@
           },
           "idType": {
             "type": "string",
-            "description": "Identifier type",
-            "enum": [
-              "PAN",
-              "AADHAAR",
-              "PASSPORT",
-              "DRIVING_LICENSE",
-              "VOTER_ID",
-              "CIVIL_ID",
-              "NATIONAL_ID",
-              "DUNS",
-              "LEI",
-              "CIN",
-              "TIN",
-              "EIN",
-              "UTR",
-              "ABN"
-            ]
+            "description": "Identifier type: a format code that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER, kept as typed",
+            "example": "PAN"
           },
           "idValue": {
             "type": "string",
@@ -75940,33 +76173,8 @@
             "type": "string",
             "description": "The party ID the address belongs to"
           },
-          "line1": {
-            "type": "string",
-            "description": "Address line 1"
-          },
-          "line2": {
-            "type": "object",
-            "description": "Address line 2",
-            "nullable": true
-          },
-          "city": {
-            "type": "object",
-            "description": "City",
-            "nullable": true
-          },
-          "region": {
-            "type": "object",
-            "description": "Region, state, or province",
-            "nullable": true
-          },
-          "postalCode": {
-            "type": "object",
-            "description": "Postal or ZIP code",
-            "nullable": true
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code"
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
           },
           "isActive": {
             "type": "boolean",
@@ -75991,8 +76199,7 @@
         "required": [
           "id",
           "partyId",
-          "line1",
-          "countryCode",
+          "address",
           "isActive",
           "functions",
           "orderingPurchasingOrgCount",
@@ -77489,6 +77696,16 @@
               "$ref": "#/components/schemas/SiteStockLocationDisplayResponseDto"
             }
           },
+          "inTransit": {
+            "nullable": true,
+            "description": "On its way to the site on stock transfers already issued — part of incomingTransfer, never on hand; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
           "onPo": {
             "nullable": true,
             "description": "Open on purchase orders and not yet received; null where the site does not carry the item",
@@ -77509,9 +77726,29 @@
               }
             ]
           },
+          "incomingTransfer": {
+            "nullable": true,
+            "description": "Still coming to the site on draft and requested stock transfers, in transit included; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
           "onOrder": {
             "nullable": true,
-            "description": "On purchase orders and requested together; null where the site does not carry the item",
+            "description": "On purchase orders, requested and still coming on stock transfers together; null where the site does not carry the item",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
+          },
+          "committed": {
+            "nullable": true,
+            "description": "What the site still has to issue on requested stock transfers it supplies; null where the site does not carry the item",
             "type": "object",
             "allOf": [
               {
@@ -77521,7 +77758,7 @@
           },
           "withOrders": {
             "nullable": true,
-            "description": "Where the stock lands once everything on order arrives; null where the site does not carry the item",
+            "description": "Where the stock lands once everything on order arrives and what is committed has left; null where the site does not carry the item",
             "type": "object",
             "allOf": [
               {
@@ -77531,7 +77768,7 @@
           },
           "upToMax": {
             "nullable": true,
-            "description": "How much more reaches the maximum once everything on order arrives, never below 0; null without one",
+            "description": "How much more reaches the maximum from where the stock lands, never below 0; null without one",
             "type": "object",
             "allOf": [
               {
@@ -77549,9 +77786,12 @@
           "reorderPointGap",
           "maxStockGap",
           "locations",
+          "inTransit",
           "onPo",
           "requested",
+          "incomingTransfer",
           "onOrder",
+          "committed",
           "withOrders",
           "upToMax"
         ]
@@ -77653,6 +77893,10 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "inTransit": {
+            "type": "number",
+            "description": "In transit to the site on stock transfers already issued, in the primary unit"
+          },
           "onPoPrimaryQty": {
             "type": "number",
             "description": "Open on purchase orders at the site and not yet received, in the primary unit"
@@ -77660,6 +77904,14 @@
           "requestedPrimaryQty": {
             "type": "number",
             "description": "Still only requested on the site's open purchases, in the primary unit"
+          },
+          "incomingTransferPrimaryQty": {
+            "type": "number",
+            "description": "Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit"
+          },
+          "committedPrimaryQty": {
+            "type": "number",
+            "description": "Still to issue on requested stock transfers the site supplies, in the primary unit"
           },
           "purchasingGroupId": {
             "type": "string",
@@ -77701,8 +77953,11 @@
           "stockValue",
           "stockStatus",
           "locations",
+          "inTransit",
           "onPoPrimaryQty",
           "requestedPrimaryQty",
+          "incomingTransferPrimaryQty",
+          "committedPrimaryQty",
           "purchasingGroupId",
           "purchasingGroupName",
           "purchasingGroupCode",
@@ -78488,7 +78743,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan), from the inbound delivery",
+            "description": "Number on the supplier's delivery note, from the inbound delivery",
             "nullable": true
           },
           "supplierDeliveryNoteDate": {
@@ -79222,7 +79477,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan); unique per supplier across non-cancelled deliveries, case-insensitive",
+            "description": "Number on the supplier's delivery note; unique per supplier across non-cancelled deliveries, case-insensitive",
             "nullable": true,
             "maxLength": 100
           },
@@ -79316,7 +79571,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true
           },
           "supplierDeliveryNoteDate": {
@@ -79451,7 +79706,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan); unique per supplier across non-cancelled deliveries, case-insensitive; null clears it",
+            "description": "Number on the supplier's delivery note; unique per supplier across non-cancelled deliveries, case-insensitive; null clears it",
             "nullable": true,
             "maxLength": 100
           },
@@ -82296,7 +82551,7 @@
           },
           "partyAddressId": {
             "type": "string",
-            "description": "One of the customer's active addresses, with a 6-digit pincode; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
+            "description": "One of the customer's active addresses, with a postal code; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
             "format": "uuid"
           },
           "notes": {
@@ -82894,55 +83149,23 @@
           "shippingLocationId"
         ]
       },
-      "OrderAddressDto": {
+      "ShipmentDeliveryAddressDto": {
         "type": "object",
         "properties": {
           "name": {
-            "type": "object",
-            "description": "Who receives it, when not the customer named on the order",
-            "nullable": true
+            "type": "string",
+            "description": "Who receives it, when not the customer named on the order"
           },
           "phone": {
-            "type": "object",
-            "description": "The receiver's phone",
-            "nullable": true
-          },
-          "line1": {
             "type": "string",
-            "description": "House, building and street",
-            "example": "Flat 4B, Lake View Apartments"
+            "description": "The receiver's phone, when not the order's"
           },
-          "line2": {
-            "type": "object",
-            "description": "Area or landmark",
-            "example": "Madhapur",
-            "nullable": true
-          },
-          "city": {
-            "type": "object",
-            "example": "Hyderabad",
-            "nullable": true
-          },
-          "state": {
-            "type": "object",
-            "example": "Telangana",
-            "nullable": true
-          },
-          "pincode": {
-            "type": "object",
-            "description": "Six digits",
-            "example": "500081",
-            "nullable": true
-          },
-          "country": {
-            "type": "object",
-            "description": "ISO 3166-1 alpha-2",
-            "example": "IN",
-            "nullable": true
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
           }
         },
         "required": [
-          "line1"
+          "address"
         ]
       },
       "CreateOrderShipmentDto": {
@@ -82953,10 +83176,10 @@
             "description": "The courier account to book with, one of those enabled for the site"
           },
           "deliveryAddress": {
-            "description": "The delivery address to ship to, for an order whose own address lacks a city, state or pincode",
+            "description": "Where to deliver instead of the order's own address, for an order whose address a courier can't use",
             "allOf": [
               {
-                "$ref": "#/components/schemas/OrderAddressDto"
+                "$ref": "#/components/schemas/ShipmentDeliveryAddressDto"
               }
             ]
           },
@@ -82973,22 +83196,6 @@
           "pickupEmail": {
             "type": "string",
             "description": "A contact email for the site, needed the first time a courier registers it as a pickup place"
-          },
-          "pickupType": {
-            "type": "string",
-            "description": "Who hands the parcel to the courier: the store or a warehouse, for a courier that offers the choice (Shadowfax)",
-            "enum": [
-              "SELLER",
-              "WAREHOUSE"
-            ]
-          },
-          "returnType": {
-            "type": "string",
-            "description": "Where an undelivered parcel goes back: the store or the origin warehouse (Shadowfax)",
-            "enum": [
-              "SELLER",
-              "ORIGIN"
-            ]
           }
         },
         "required": [
@@ -83655,7 +83862,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true,
             "maxLength": 100
           },
@@ -83726,9 +83933,14 @@
             "nullable": true
           },
           "orderAddress": {
-            "type": "string",
-            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
-            "nullable": true
+            "description": "Supplier address the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "poNumber": {
             "type": "string",
@@ -84023,9 +84235,14 @@
             "nullable": true
           },
           "orderAddress": {
-            "type": "string",
-            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
-            "nullable": true
+            "description": "Supplier address the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "poNumber": {
             "type": "string",
@@ -84727,11 +84944,17 @@
           },
           "source": {
             "type": "string",
-            "description": "Entered from the supplier's document or self-invoiced",
+            "description": "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
             "enum": [
               "ENTERED",
-              "SELF_INVOICED"
+              "SELF_INVOICED",
+              "INTERCOMPANY"
             ]
+          },
+          "salesInvoiceId": {
+            "type": "string",
+            "description": "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+            "nullable": true
           },
           "currencyCode": {
             "type": "string",
@@ -84829,7 +85052,7 @@
           },
           "canEdit": {
             "type": "boolean",
-            "description": "Whether the header and lines can be edited (not cancelled)"
+            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)"
           },
           "canPost": {
             "type": "boolean",
@@ -84837,7 +85060,7 @@
           },
           "canCancel": {
             "type": "boolean",
-            "description": "Whether the invoice can be cancelled"
+            "description": "Whether the invoice can be cancelled; never one made with an intercompany sales invoice"
           },
           "canDelete": {
             "type": "boolean",
@@ -85492,7 +85715,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true,
             "maxLength": 100
           },
@@ -85592,7 +85815,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true,
             "maxLength": 100
           },
@@ -86257,7 +86480,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "string",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true
           },
           "notes": {
@@ -86955,9 +87178,9 @@
           "taxClassName": {
             "type": "string"
           },
-          "hsnCode": {
+          "commodityCode": {
             "type": "object",
-            "description": "HSN sku for tax reporting",
+            "description": "Commodity code (HS or a national tariff code) for tax reporting",
             "nullable": true
           },
           "defaultMrp": {
@@ -87054,6 +87277,10 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "inTransit": {
+            "type": "number",
+            "description": "In transit to the site on stock transfers already issued, in the primary unit"
+          },
           "onPoPrimaryQty": {
             "type": "number",
             "description": "Open on purchase orders at the site and not yet received, in the primary unit"
@@ -87061,6 +87288,14 @@
           "requestedPrimaryQty": {
             "type": "number",
             "description": "Still only requested on the site's open purchases, in the primary unit"
+          },
+          "incomingTransferPrimaryQty": {
+            "type": "number",
+            "description": "Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit"
+          },
+          "committedPrimaryQty": {
+            "type": "number",
+            "description": "Still to issue on requested stock transfers the site supplies, in the primary unit"
           },
           "purchasingGroupId": {
             "type": "string",
@@ -87129,8 +87364,11 @@
           "onHand",
           "stockValue",
           "locations",
+          "inTransit",
           "onPoPrimaryQty",
           "requestedPrimaryQty",
+          "incomingTransferPrimaryQty",
+          "committedPrimaryQty",
           "purchasingGroupId",
           "purchasingGroupName",
           "purchasingGroupCode",
@@ -87361,6 +87599,13 @@
               "type": "string"
             }
           },
+          "transferNumbers": {
+            "description": "Numbers of the live stock transfers it is on, drafts included",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "openToOrderPrimaryQty": {
             "type": "number",
             "description": "Released quantity still to put on a PO, in the item's primary unit; 0 once closed"
@@ -87413,6 +87658,7 @@
           "freePrimaryQty",
           "state",
           "poNumbers",
+          "transferNumbers",
           "openToOrderPrimaryQty",
           "onDraftPrimaryQty",
           "orderedPrimaryQty",
@@ -87880,6 +88126,10 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "inTransit": {
+            "type": "number",
+            "description": "In transit to the site on issued stock transfers, in the primary unit"
+          },
           "onPoPrimaryQty": {
             "type": "number",
             "description": "Open on purchase orders, in the primary unit"
@@ -87887,6 +88137,14 @@
           "requestedPrimaryQty": {
             "type": "number",
             "description": "Still only requested on open purchases, in the primary unit"
+          },
+          "incomingTransferPrimaryQty": {
+            "type": "number",
+            "description": "Still coming on draft and requested stock transfers, in the primary unit"
+          },
+          "committedPrimaryQty": {
+            "type": "number",
+            "description": "Still to issue on requested stock transfers the site supplies, in the primary unit"
           },
           "purchasingGroupId": {
             "type": "string",
@@ -87922,8 +88180,11 @@
           "stockValue",
           "stockStatus",
           "locations",
+          "inTransit",
           "onPoPrimaryQty",
           "requestedPrimaryQty",
+          "incomingTransferPrimaryQty",
+          "committedPrimaryQty",
           "purchasingGroupId",
           "purchasingGroupName",
           "purchasingGroupCode",
@@ -89285,31 +89546,40 @@
           "code"
         ]
       },
-      "SalesInvoiceAddressResponseDto": {
+      "SalesInvoicePaymentTermResponseDto": {
         "type": "object",
         "properties": {
-          "address": {
+          "id": {
             "type": "string",
-            "description": "Street address"
+            "description": "Payment term ID"
           },
-          "city": {
+          "name": {
             "type": "string",
-            "description": "City"
-          },
-          "state": {
-            "type": "string",
-            "description": "State"
-          },
-          "pincode": {
-            "type": "string",
-            "description": "Postal code",
-            "example": "500072"
-          },
-          "country": {
-            "type": "string",
-            "description": "Country"
+            "description": "Payment term name",
+            "example": "Net 30"
           }
-        }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "SalesInvoicePaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "dueDate": {
+            "type": "string",
+            "description": "Date the invoice falls due (YYYY-MM-DD)",
+            "example": "2027-01-14"
+          },
+          "paymentTerm": {
+            "$ref": "#/components/schemas/SalesInvoicePaymentTermResponseDto"
+          }
+        },
+        "required": [
+          "dueDate",
+          "paymentTerm"
+        ]
       },
       "SalesInvoicePlaceOfSupplyResponseDto": {
         "type": "object",
@@ -89325,7 +89595,7 @@
           },
           "regionCode": {
             "type": "string",
-            "description": "Region code, the GST state code in India",
+            "description": "Region code of the jurisdiction",
             "nullable": true,
             "example": "29"
           }
@@ -89409,9 +89679,9 @@
             "description": "Item SKU, as on the invoice",
             "example": "dolo-650"
           },
-          "hsnCode": {
+          "commodityCode": {
             "type": "string",
-            "description": "HSN code, as on the invoice",
+            "description": "Commodity code (HS or a national tariff code), as on the invoice",
             "nullable": true,
             "example": "30049099"
           },
@@ -89556,13 +89826,23 @@
             "description": "Invoice date (YYYY-MM-DD)",
             "example": "2026-12-15"
           },
+          "payment": {
+            "nullable": true,
+            "description": "When an invoice to another of our legal entities falls due and on what term; null within one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalesInvoicePaymentResponseDto"
+              }
+            ]
+          },
           "sellerRegistrationId": {
             "type": "string",
             "description": "Seller's tax registration ID"
           },
-          "sellerGstin": {
+          "sellerRegistrationNumber": {
             "type": "string",
-            "description": "Seller's GSTIN, as on the invoice",
+            "description": "Seller's tax registration number, as on the invoice",
             "example": "36AAZFP5239K1ZD"
           },
           "sellerLegalName": {
@@ -89575,7 +89855,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceAddressResponseDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -89583,9 +89863,9 @@
             "type": "string",
             "description": "Buyer's tax registration ID"
           },
-          "buyerGstin": {
+          "buyerRegistrationNumber": {
             "type": "string",
-            "description": "Buyer's GSTIN, as on the invoice",
+            "description": "Buyer's tax registration number, as on the invoice",
             "example": "29AAZFP5239K1ZB"
           },
           "buyerLegalName": {
@@ -89598,7 +89878,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceAddressResponseDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -89641,17 +89921,17 @@
               }
             ]
           },
-          "irn": {
+          "eInvoiceReference": {
             "type": "string",
             "description": "E-invoice reference number, once registered",
             "nullable": true
           },
-          "ackNumber": {
+          "eInvoiceAckNumber": {
             "type": "string",
             "description": "E-invoice acknowledgement number",
             "nullable": true
           },
-          "ackDate": {
+          "eInvoiceAckDate": {
             "type": "string",
             "description": "ISO timestamp of the e-invoice acknowledgement",
             "nullable": true
@@ -89690,11 +89970,12 @@
           "sourceId",
           "invoiceNumber",
           "invoiceDate",
+          "payment",
           "sellerRegistrationId",
-          "sellerGstin",
+          "sellerRegistrationNumber",
           "sellerLegalName",
           "buyerRegistrationId",
-          "buyerGstin",
+          "buyerRegistrationNumber",
           "buyerLegalName",
           "currencyCode",
           "subtotal",
@@ -89721,6 +90002,12 @@
             "type": "string",
             "description": "Invoice date (YYYY-MM-DD)",
             "example": "2026-12-15"
+          },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "Date an invoice to another of our legal entities falls due (YYYY-MM-DD); null within one",
+            "example": "2027-01-14"
           },
           "documentType": {
             "type": "string",
@@ -89757,14 +90044,14 @@
               }
             ]
           },
-          "sellerGstin": {
+          "sellerRegistrationNumber": {
             "type": "string",
-            "description": "Seller's GSTIN, as on the invoice",
+            "description": "Seller's tax registration number, as on the invoice",
             "example": "36AAZFP5239K1ZD"
           },
-          "buyerGstin": {
+          "buyerRegistrationNumber": {
             "type": "string",
-            "description": "Buyer's GSTIN, as on the invoice",
+            "description": "Buyer's tax registration number, as on the invoice",
             "example": "29AAZFP5239K1ZB"
           },
           "subtotal": {
@@ -89800,13 +90087,14 @@
           "id",
           "invoiceNumber",
           "invoiceDate",
+          "dueDate",
           "documentType",
           "sourceType",
           "sourceId",
           "sellerSite",
           "buyerSite",
-          "sellerGstin",
-          "buyerGstin",
+          "sellerRegistrationNumber",
+          "buyerRegistrationNumber",
           "subtotal",
           "taxAmount",
           "totalAmount",
@@ -89958,18 +90246,18 @@
           "picks"
         ]
       },
-      "StockTransferEWayBillDto": {
+      "StockTransferTransportDocumentDto": {
         "type": "object",
         "properties": {
           "number": {
             "type": "string",
-            "description": "E-way bill number",
-            "maxLength": 20,
+            "description": "Document number",
+            "maxLength": 50,
             "example": "341012345678"
           },
           "date": {
             "type": "string",
-            "description": "Date generated (YYYY-MM-DD)",
+            "description": "Date issued (YYYY-MM-DD)",
             "example": "2026-12-15"
           },
           "validUntil": {
@@ -89992,8 +90280,8 @@
           },
           "transporterId": {
             "type": "object",
-            "description": "Transporter ID (GSTIN or enrolment ID)",
-            "maxLength": 20,
+            "description": "Transporter's registration or ID",
+            "maxLength": 50,
             "nullable": true
           },
           "distanceKm": {
@@ -90022,11 +90310,11 @@
               "$ref": "#/components/schemas/StockTransferIssueLineDto"
             }
           },
-          "eWayBill": {
-            "description": "Required once the consignment's value reaches the sending state's threshold",
+          "transportDocument": {
+            "description": "The document the consignment travels with; required once its value reaches the threshold of the supplying site's country or region",
             "allOf": [
               {
-                "$ref": "#/components/schemas/StockTransferEWayBillDto"
+                "$ref": "#/components/schemas/StockTransferTransportDocumentDto"
               }
             ]
           }
@@ -90049,13 +90337,13 @@
           "documentType": {
             "type": "string",
             "enum": [
-              "DELIVERY_CHALLAN",
+              "DELIVERY_NOTE",
               "TAX_INVOICE"
             ]
           },
           "salesInvoiceId": {
             "type": "string",
-            "description": "The tax invoice raised for it; null for a challan",
+            "description": "The tax invoice raised for it; null for a delivery note",
             "nullable": true
           },
           "salesInvoiceNumber": {
@@ -90251,9 +90539,9 @@
             "description": "Site code",
             "example": "kkp-wh"
           },
-          "gstin": {
+          "registrationNumber": {
             "type": "string",
-            "description": "The site's GSTIN as the transfer took it when requested; null before that or when it has none",
+            "description": "The site's tax registration number as the transfer took it when requested; null before that or when it has none",
             "nullable": true,
             "example": "36AAZFP5239K1ZD"
           }
@@ -90262,7 +90550,7 @@
           "id",
           "name",
           "code",
-          "gstin"
+          "registrationNumber"
         ]
       },
       "StockTransferPurchasingOrganizationResponseDto": {
@@ -90287,6 +90575,46 @@
           "id",
           "name",
           "code"
+        ]
+      },
+      "StockTransferPaymentTermResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Payment term ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Payment term name",
+            "example": "Net 30"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "StockTransferIntercompanyResponseDto": {
+        "type": "object",
+        "properties": {
+          "markupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, the stock is sold at",
+            "example": 5
+          },
+          "paymentTerm": {
+            "description": "The supplying legal entity's invoices fall due on",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferPaymentTermResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "markupPercent",
+          "paymentTerm"
         ]
       },
       "StockTransferProgressResponseDto": {
@@ -90385,6 +90713,16 @@
               }
             ]
           },
+          "intercompany": {
+            "nullable": true,
+            "description": "Between legal entities: the markup and payment term taken from the receiving legal entity when the transfer was requested; null within one legal entity or before the request",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferIntercompanyResponseDto"
+              }
+            ]
+          },
           "notes": {
             "type": "string",
             "nullable": true
@@ -90429,6 +90767,7 @@
           "supplyingSite",
           "receivingSite",
           "purchasingOrganization",
+          "intercompany",
           "notes",
           "cancelReason",
           "itemCount",
@@ -90480,9 +90819,14 @@
           "code"
         ]
       },
-      "StockTransferEWayBillResponseDto": {
+      "StockTransferTransportDocumentResponseDto": {
         "type": "object",
         "properties": {
+          "name": {
+            "type": "string",
+            "description": "The document, as named by the rule it was issued under",
+            "example": "E-way bill"
+          },
           "number": {
             "type": "string",
             "example": "341012345678"
@@ -90513,6 +90857,7 @@
           }
         },
         "required": [
+          "name",
           "number",
           "date",
           "validUntil",
@@ -90540,38 +90885,6 @@
           "invoiceNumber"
         ]
       },
-      "StockTransferAddressResponseDto": {
-        "type": "object",
-        "properties": {
-          "address": {
-            "type": "string",
-            "nullable": true
-          },
-          "city": {
-            "type": "string",
-            "nullable": true
-          },
-          "state": {
-            "type": "string",
-            "nullable": true
-          },
-          "pincode": {
-            "type": "string",
-            "nullable": true
-          },
-          "country": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "address",
-          "city",
-          "state",
-          "pincode",
-          "country"
-        ]
-      },
       "StockTransferIssueLineResponseDto": {
         "type": "object",
         "properties": {
@@ -90589,6 +90902,12 @@
           "sku": {
             "type": "string",
             "example": "para-500"
+          },
+          "commodityCode": {
+            "type": "string",
+            "description": "The item's commodity code (HS or a national tariff code); null when it has none",
+            "example": "30049099",
+            "nullable": true
           },
           "stockUomSymbol": {
             "type": "string",
@@ -90620,6 +90939,16 @@
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
+          },
+          "unitPrice": {
+            "nullable": true,
+            "description": "Price per stock unit sold to another legal entity: the cost plus the markup; null within one",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         },
         "required": [
@@ -90627,12 +90956,14 @@
           "inventoryItemId",
           "inventoryItemName",
           "sku",
+          "commodityCode",
           "stockUomSymbol",
           "locationName",
           "lotNumber",
           "expiryDate",
           "stockQty",
-          "unitCost"
+          "unitCost",
+          "unitPrice"
         ]
       },
       "StockTransferIssueResponseDto": {
@@ -90672,19 +91003,19 @@
           "documentType": {
             "type": "string",
             "enum": [
-              "DELIVERY_CHALLAN",
+              "DELIVERY_NOTE",
               "TAX_INVOICE"
             ]
           },
           "valueAtCost": {
             "$ref": "#/components/schemas/CurrencyAmountDto"
           },
-          "eWayBill": {
+          "transportDocument": {
             "nullable": true,
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/StockTransferEWayBillResponseDto"
+                "$ref": "#/components/schemas/StockTransferTransportDocumentResponseDto"
               }
             ]
           },
@@ -90701,7 +91032,7 @@
             "description": "The supplying site's address, as issued",
             "allOf": [
               {
-                "$ref": "#/components/schemas/StockTransferAddressResponseDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -90709,7 +91040,7 @@
             "description": "The receiving site's address, as issued",
             "allOf": [
               {
-                "$ref": "#/components/schemas/StockTransferAddressResponseDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -90735,7 +91066,7 @@
           "issueDate",
           "documentType",
           "valueAtCost",
-          "eWayBill",
+          "transportDocument",
           "salesInvoice",
           "senderAddress",
           "receiverAddress",
@@ -90925,6 +91256,12 @@
             "type": "string",
             "description": "Why the remainder was cancelled",
             "nullable": true
+          },
+          "purchaseItemAllocationId": {
+            "type": "string",
+            "description": "The purchase item allocation a release put the item on the transfer for, changed only on its purchase; null when added by hand",
+            "nullable": true,
+            "format": "uuid"
           }
         },
         "required": [
@@ -90944,7 +91281,8 @@
           "cancelledQty",
           "remainingQty",
           "neededBy",
-          "cancelReason"
+          "cancelReason",
+          "purchaseItemAllocationId"
         ]
       },
       "StockTransferItemTableResponseDto": {
@@ -90993,9 +91331,9 @@
           },
           "documentType": {
             "type": "string",
-            "description": "DELIVERY_CHALLAN between sites under one registration; TAX_INVOICE between two",
+            "description": "DELIVERY_NOTE between sites under one tax registration; TAX_INVOICE between two",
             "enum": [
-              "DELIVERY_CHALLAN",
+              "DELIVERY_NOTE",
               "TAX_INVOICE"
             ]
           },
@@ -91007,14 +91345,15 @@
               }
             ]
           },
-          "eWayBillNumber": {
+          "transportDocumentNumber": {
             "type": "string",
+            "description": "Number of the transport document it travelled with; null when none was needed",
             "nullable": true,
             "example": "341012345678"
           },
           "salesInvoice": {
             "nullable": true,
-            "description": "The tax invoice raised for it; null for a challan",
+            "description": "The tax invoice raised for it; null for a delivery note",
             "type": "object",
             "allOf": [
               {
@@ -91037,7 +91376,7 @@
           "issueDate",
           "documentType",
           "valueAtCost",
-          "eWayBillNumber",
+          "transportDocumentNumber",
           "salesInvoice",
           "lineCount",
           "createdAt"
@@ -91348,6 +91687,33 @@
           "picks"
         ]
       },
+      "StockTransferIssuePlanTransportDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The document the consignment travels with",
+            "example": "E-way bill"
+          },
+          "threshold": {
+            "description": "Consignments worth this much or more need it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "requiredAtCost": {
+            "type": "boolean",
+            "description": "Whether the planned picks at cost reach it; a tax invoice is checked against its total once raised"
+          }
+        },
+        "required": [
+          "name",
+          "threshold",
+          "requiredAtCost"
+        ]
+      },
       "StockTransferIssuePlanResponseDto": {
         "type": "object",
         "properties": {
@@ -91360,7 +91726,7 @@
           "documentType": {
             "type": "string",
             "enum": [
-              "DELIVERY_CHALLAN",
+              "DELIVERY_NOTE",
               "TAX_INVOICE"
             ]
           },
@@ -91372,25 +91738,40 @@
               }
             ]
           },
-          "eWayBillThreshold": {
-            "description": "The sending state's e-way bill threshold",
+          "transferMarkupPercent": {
+            "type": "number",
+            "nullable": true,
+            "description": "Markup on cost, in percent, a transfer to another legal entity is sold at; null within one",
+            "example": 5
+          },
+          "valueAtTransferPrice": {
+            "nullable": true,
+            "description": "What the planned picks sell for before tax, each batch at its cost plus the markup; null within one legal entity",
+            "type": "object",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
           },
-          "eWayBillRequiredAtCost": {
-            "type": "boolean",
-            "description": "Whether the planned picks at cost reach it; a tax invoice is checked against its total once raised"
+          "transportDocument": {
+            "nullable": true,
+            "description": "The document goods sent from the supplying site's country or region travel with above a value; null where none is required",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StockTransferIssuePlanTransportDocumentResponseDto"
+              }
+            ]
           }
         },
         "required": [
           "items",
           "documentType",
           "valueAtCost",
-          "eWayBillThreshold",
-          "eWayBillRequiredAtCost"
+          "transferMarkupPercent",
+          "valueAtTransferPrice",
+          "transportDocument"
         ]
       },
       "StockTransferReceiptPlanLineResponseDto": {
@@ -91664,6 +92045,22 @@
             "description": "Receipt lot invoiced",
             "nullable": true
           },
+          "stockTransferItemId": {
+            "type": "string",
+            "description": "Stock transfer line invoiced, on an INTERCOMPANY invoice",
+            "nullable": true
+          },
+          "stockTransferId": {
+            "type": "string",
+            "description": "Stock transfer of that line",
+            "nullable": true
+          },
+          "transferNumber": {
+            "type": "string",
+            "description": "Stock transfer number",
+            "nullable": true,
+            "example": "ST-202612-0001"
+          },
           "lotNumber": {
             "type": "string",
             "description": "Batch number, the receipt lot's",
@@ -91891,11 +92288,17 @@
           },
           "source": {
             "type": "string",
-            "description": "Entered from the supplier's document or self-invoiced",
+            "description": "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
             "enum": [
               "ENTERED",
-              "SELF_INVOICED"
+              "SELF_INVOICED",
+              "INTERCOMPANY"
             ]
+          },
+          "salesInvoiceId": {
+            "type": "string",
+            "description": "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+            "nullable": true
           },
           "currencyCode": {
             "type": "string",
@@ -91993,7 +92396,7 @@
           },
           "canEdit": {
             "type": "boolean",
-            "description": "Whether the header and lines can be edited (not cancelled)"
+            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)"
           },
           "canPost": {
             "type": "boolean",
@@ -92001,7 +92404,7 @@
           },
           "canCancel": {
             "type": "boolean",
-            "description": "Whether the invoice can be cancelled"
+            "description": "Whether the invoice can be cancelled; never one made with an intercompany sales invoice"
           },
           "canDelete": {
             "type": "boolean",
@@ -92656,9 +93059,14 @@
             "nullable": true
           },
           "orderAddress": {
-            "type": "string",
-            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
-            "nullable": true
+            "description": "Supplier address the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "poNumber": {
             "type": "string",
@@ -92963,9 +93371,14 @@
             "nullable": true
           },
           "orderAddress": {
-            "type": "string",
-            "description": "Supplier address the order goes to on one line, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
-            "nullable": true
+            "description": "Supplier address the order goes to, copied from the purchasing organization's supplier terms when the PO was created or set on the draft, kept as sent",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "poNumber": {
             "type": "string",
@@ -93354,7 +93767,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan), from the inbound delivery",
+            "description": "Number on the supplier's delivery note, from the inbound delivery",
             "nullable": true
           },
           "supplierDeliveryNoteDate": {
@@ -93581,7 +93994,7 @@
           },
           "supplierDeliveryNoteNumber": {
             "type": "object",
-            "description": "Number on the supplier's delivery note (challan)",
+            "description": "Number on the supplier's delivery note",
             "nullable": true
           },
           "supplierDeliveryNoteDate": {
@@ -93769,6 +94182,13 @@
             "type": "boolean",
             "description": "Whether the supplier is active in this legal entity",
             "example": true
+          },
+          "transferMarkupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 999.99
           }
         },
         "required": [
@@ -93848,6 +94268,13 @@
             "type": "object",
             "description": "The supplier's bank account the legal entity pays into unless a site names another",
             "nullable": true
+          },
+          "transferMarkupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 999.99
           }
         }
       },
@@ -94028,6 +94455,11 @@
             "type": "boolean",
             "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
+          "transferMarkupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, the supplier sells at when it is one of our sites of another legal entity",
+            "example": 5
+          },
           "supplierIsActive": {
             "type": "boolean",
             "description": "Whether the supplier is active in the organization"
@@ -94071,6 +94503,7 @@
           "paymentBlocked",
           "postingBlocked",
           "isActive",
+          "transferMarkupPercent",
           "supplierIsActive",
           "supplierPurchasingBlocked",
           "supplierPostingBlocked",
@@ -94297,10 +94730,14 @@
             "nullable": true
           },
           "orderAddress": {
-            "type": "string",
-            "description": "The order address on one line: line 1, line 2, city, region postal code, country code",
+            "description": "The order address",
             "nullable": true,
-            "example": "12 MG Road, Indiranagar, Bengaluru, KA 560038, IN"
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
           },
           "incoterms": {
             "type": "string",
@@ -94437,9 +94874,9 @@
             "type": "boolean",
             "description": "Break quantities down through every pack between the display and primary unit (9 box + 5 strip + 2 tab)"
           },
-          "hsnCode": {
+          "commodityCode": {
             "type": "object",
-            "description": "HSN code for tax reporting"
+            "description": "Commodity code (HS or a national tariff code) for tax reporting"
           },
           "taxClassId": {
             "type": "string",
@@ -94606,9 +95043,9 @@
             ],
             "default": "NONE"
           },
-          "hsnCode": {
+          "commodityCode": {
             "type": "object",
-            "description": "HSN code for tax reporting",
+            "description": "Commodity code (HS or a national tariff code) for tax reporting",
             "nullable": true
           },
           "taxClassId": {
@@ -94781,41 +95218,6 @@
           "supplierCount"
         ]
       },
-      "PersonAddressInputDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "12 MG Road"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "State / region"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal / ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "Country (ISO-2)",
-            "example": "IN"
-          }
-        },
-        "required": [
-          "line1",
-          "countryCode"
-        ]
-      },
       "CreatePersonDto": {
         "type": "object",
         "properties": {
@@ -94844,23 +95246,9 @@
           },
           "identifierType": {
             "type": "string",
-            "description": "Initial identifier type",
-            "enum": [
-              "PAN",
-              "AADHAAR",
-              "PASSPORT",
-              "DRIVING_LICENSE",
-              "VOTER_ID",
-              "CIVIL_ID",
-              "NATIONAL_ID",
-              "DUNS",
-              "LEI",
-              "CIN",
-              "TIN",
-              "EIN",
-              "UTR",
-              "ABN"
-            ]
+            "description": "Initial identifier type: a format code that identifies a person in their country (PAN, AADHAAR, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER",
+            "example": "PAN",
+            "maxLength": 30
           },
           "identifierValue": {
             "type": "string",
@@ -94870,7 +95258,7 @@
             "description": "Optional initial address",
             "allOf": [
               {
-                "$ref": "#/components/schemas/PersonAddressInputDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           }
@@ -94885,27 +95273,13 @@
         "properties": {
           "idType": {
             "type": "string",
-            "description": "Identifier type",
-            "enum": [
-              "PAN",
-              "AADHAAR",
-              "PASSPORT",
-              "DRIVING_LICENSE",
-              "VOTER_ID",
-              "CIVIL_ID",
-              "NATIONAL_ID",
-              "DUNS",
-              "LEI",
-              "CIN",
-              "TIN",
-              "EIN",
-              "UTR",
-              "ABN"
-            ]
+            "description": "Identifier type: a format code that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER, kept as typed",
+            "example": "PAN",
+            "maxLength": 30
           },
           "idValue": {
             "type": "string",
-            "description": "Identifier value",
+            "description": "Identifier value; stored without separators, upper-cased, when its type has a format",
             "example": "AAAAA0000A"
           },
           "isPrimary": {
@@ -94918,48 +95292,6 @@
           "idValue"
         ]
       },
-      "AddPersonAddressDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
-          },
-          "functions": {
-            "description": "Address functions assigned to this address",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        },
-        "required": [
-          "line1",
-          "countryCode"
-        ]
-      },
       "CreatePersonRegistrationDto": {
         "type": "object",
         "properties": {
@@ -94970,7 +95302,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration",
+            "description": "Jurisdiction in that country the registration is issued in. A number whose format names its region (a GSTIN its state) is placed there, so it may be omitted; omit it for a national registration",
             "nullable": true
           },
           "registrationNumber": {
@@ -94980,13 +95312,9 @@
           },
           "registrationType": {
             "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "scheme": {
             "type": "string",
@@ -95226,44 +95554,6 @@
           }
         }
       },
-      "UpdatePersonAddressDto": {
-        "type": "object",
-        "properties": {
-          "line1": {
-            "type": "string",
-            "description": "Address line 1",
-            "example": "221B Baker Street"
-          },
-          "line2": {
-            "type": "string",
-            "description": "Address line 2"
-          },
-          "city": {
-            "type": "string",
-            "description": "City"
-          },
-          "region": {
-            "type": "string",
-            "description": "Region, state, or province"
-          },
-          "postalCode": {
-            "type": "string",
-            "description": "Postal or ZIP code"
-          },
-          "countryCode": {
-            "type": "string",
-            "description": "ISO 3166-1 alpha-2 country code",
-            "example": "IN"
-          },
-          "functions": {
-            "description": "Address functions assigned to this address",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PartyFunctionAssignmentDto"
-            }
-          }
-        }
-      },
       "UpdatePersonRegistrationDto": {
         "type": "object",
         "properties": {
@@ -95274,7 +95564,7 @@
           },
           "jurisdictionId": {
             "type": "object",
-            "description": "Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)",
+            "description": "Jurisdiction in that country; null makes the registration national, or places it in the region its number names",
             "nullable": true
           },
           "registrationNumber": {
@@ -95283,13 +95573,9 @@
           },
           "registrationType": {
             "type": "string",
-            "description": "Registration type",
-            "enum": [
-              "GSTIN",
-              "VAT",
-              "TIN",
-              "OTHER"
-            ]
+            "description": "Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed",
+            "example": "GSTIN",
+            "maxLength": 30
           },
           "scheme": {
             "type": "string",
@@ -95602,7 +95888,7 @@
             "description": "Primary (registered) address",
             "allOf": [
               {
-                "$ref": "#/components/schemas/CompanyAddressInputDto"
+                "$ref": "#/components/schemas/AddressDto"
               }
             ]
           },
@@ -96157,6 +96443,13 @@
             "type": "boolean",
             "description": "Whether the supplier is active in this legal entity",
             "example": true
+          },
+          "transferMarkupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 999.99
           },
           "legalEntityId": {
             "type": "string",
@@ -96862,6 +97155,11 @@
             "type": "boolean",
             "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
+          "transferMarkupPercent": {
+            "type": "number",
+            "description": "Markup on cost, in percent, the supplier sells at when it is one of our sites of another legal entity",
+            "example": 5
+          },
           "supplierIsActive": {
             "type": "boolean",
             "description": "Whether the supplier is active in the organization"
@@ -96902,6 +97200,7 @@
           "paymentBlocked",
           "postingBlocked",
           "isActive",
+          "transferMarkupPercent",
           "supplierIsActive",
           "supplierPurchasingBlocked",
           "supplierPostingBlocked",
@@ -97709,15 +98008,26 @@
           "state"
         ]
       },
-      "CreateEWayBillThresholdDto": {
+      "CreateTransportDocumentRuleDto": {
         "type": "object",
         "properties": {
+          "countryCode": {
+            "type": "string",
+            "description": "The country goods are sent from (ISO 3166-1 alpha-2)",
+            "example": "IN"
+          },
           "jurisdictionId": {
             "type": "string",
-            "description": "The state (tax jurisdiction) the threshold applies to consignments sent from"
+            "description": "A region (tax jurisdiction) of that country with its own rule; leave out for the whole country"
+          },
+          "documentName": {
+            "type": "string",
+            "description": "The document a consignment travels with",
+            "example": "E-way bill",
+            "maxLength": 100
           },
           "threshold": {
-            "description": "Consignment value from which an e-way bill is needed",
+            "description": "Consignments worth this much or more need the document",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -97726,27 +98036,34 @@
           }
         },
         "required": [
-          "jurisdictionId",
+          "countryCode",
+          "documentName",
           "threshold"
         ]
       },
-      "CreatedEWayBillThresholdResponseDto": {
+      "CreatedTransportDocumentRuleResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "The new threshold"
+            "description": "The new rule"
           }
         },
         "required": [
           "id"
         ]
       },
-      "UpdateEWayBillThresholdDto": {
+      "UpdateTransportDocumentRuleDto": {
         "type": "object",
         "properties": {
+          "documentName": {
+            "type": "string",
+            "description": "The document a consignment travels with",
+            "example": "E-way bill",
+            "maxLength": 100
+          },
           "threshold": {
-            "description": "Consignment value from which an e-way bill is needed",
+            "description": "Consignments worth this much or more need the document",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -97755,10 +98072,11 @@
           }
         },
         "required": [
+          "documentName",
           "threshold"
         ]
       },
-      "EWayBillThresholdJurisdictionResponseDto": {
+      "TransportDocumentRuleJurisdictionResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -97775,20 +98093,31 @@
           "name"
         ]
       },
-      "EWayBillThresholdResponseDto": {
+      "TransportDocumentRuleResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Threshold ID"
+            "description": "Rule ID"
+          },
+          "countryCode": {
+            "type": "string",
+            "description": "The country goods are sent from",
+            "example": "IN"
           },
           "jurisdiction": {
-            "description": "The state it applies to",
+            "nullable": true,
+            "description": "The region it is for; null for the whole country",
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/EWayBillThresholdJurisdictionResponseDto"
+                "$ref": "#/components/schemas/TransportDocumentRuleJurisdictionResponseDto"
               }
             ]
+          },
+          "documentName": {
+            "type": "string",
+            "example": "E-way bill"
           },
           "threshold": {
             "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -97802,19 +98131,21 @@
         },
         "required": [
           "id",
+          "countryCode",
           "jurisdiction",
+          "documentName",
           "threshold",
           "createdAt",
           "updatedAt"
         ]
       },
-      "EWayBillThresholdTableResponseDto": {
+      "TransportDocumentRuleTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/EWayBillThresholdResponseDto"
+              "$ref": "#/components/schemas/TransportDocumentRuleResponseDto"
             }
           },
           "count": {
@@ -97833,22 +98164,6 @@
           "result",
           "count",
           "state"
-        ]
-      },
-      "EWayBillThresholdDefaultResponseDto": {
-        "type": "object",
-        "properties": {
-          "threshold": {
-            "description": "The statutory threshold, used in a state without its own",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "threshold"
         ]
       },
       "CreateTaxClassDto": {
@@ -103672,6 +103987,10 @@
               "$ref": "#/components/schemas/SiteStockLocationResponseDto"
             }
           },
+          "inTransit": {
+            "type": "number",
+            "description": "In transit to the site on stock transfers already issued, in the primary unit"
+          },
           "onPoPrimaryQty": {
             "type": "number",
             "description": "Open on purchase orders at the site and not yet received, in the primary unit"
@@ -103679,6 +103998,14 @@
           "requestedPrimaryQty": {
             "type": "number",
             "description": "Still only requested on the site's open purchases, in the primary unit"
+          },
+          "incomingTransferPrimaryQty": {
+            "type": "number",
+            "description": "Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit"
+          },
+          "committedPrimaryQty": {
+            "type": "number",
+            "description": "Still to issue on requested stock transfers the site supplies, in the primary unit"
           },
           "display": {
             "description": "On hand and the levels in the item's display unit",
@@ -103693,8 +104020,11 @@
           "onHand",
           "stockValue",
           "locations",
+          "inTransit",
           "onPoPrimaryQty",
           "requestedPrimaryQty",
+          "incomingTransferPrimaryQty",
+          "committedPrimaryQty",
           "display"
         ]
       },
@@ -103823,6 +104153,13 @@
               "type": "string"
             }
           },
+          "transferNumbers": {
+            "description": "The stock transfers not cancelled its lines are on, drafts included",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "released": {
             "type": "boolean",
             "description": "Whether the item is released for ordering"
@@ -103897,6 +104234,7 @@
           "uomSymbol",
           "state",
           "poNumbers",
+          "transferNumbers",
           "released",
           "fullyAllocated",
           "itemPrimaryQty",
@@ -104292,6 +104630,13 @@
               "type": "string"
             }
           },
+          "transferNumbers": {
+            "description": "Numbers of the live stock transfers it is on, drafts included",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "openToOrderPrimaryQty": {
             "type": "number",
             "description": "Released quantity still to put on a PO, in the item's primary unit; 0 once closed"
@@ -104336,6 +104681,7 @@
           "freePrimaryQty",
           "state",
           "poNumbers",
+          "transferNumbers",
           "openToOrderPrimaryQty",
           "onDraftPrimaryQty",
           "orderedPrimaryQty",
@@ -104592,9 +104938,16 @@
           "state"
         ]
       },
-      "PurchaseReleaseDraftResponseDto": {
+      "PurchaseReleaseOrderDraftResponseDto": {
         "type": "object",
         "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PURCHASE_ORDER"
+            ],
+            "description": "A draft purchase order"
+          },
           "siteId": {
             "type": "string",
             "description": "Site the draft PO orders for"
@@ -104653,6 +105006,7 @@
           }
         },
         "required": [
+          "kind",
           "siteId",
           "legalEntityId",
           "supplierId",
@@ -104661,6 +105015,70 @@
           "currencyCode",
           "isNew",
           "needsRate",
+          "itemIds"
+        ]
+      },
+      "PurchaseReleaseTransferDraftResponseDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "STOCK_TRANSFER"
+            ],
+            "description": "A draft stock transfer from one of our sites"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "Site the draft transfer brings stock to"
+          },
+          "supplierId": {
+            "type": "string",
+            "description": "Internal supplier the draft transfer is from"
+          },
+          "supplierName": {
+            "type": "string",
+            "description": "Supplier name"
+          },
+          "supplyingSiteId": {
+            "type": "string",
+            "description": "Site the stock is sent from, the internal supplier's"
+          },
+          "purchasingGroupId": {
+            "type": "string",
+            "description": "Purchasing group (desk) of the draft transfer",
+            "format": "uuid"
+          },
+          "stockTransferId": {
+            "type": "string",
+            "description": "The site's open draft transfer from the supplier the release joins; null when it opens a new one",
+            "nullable": true
+          },
+          "transferNumber": {
+            "type": "string",
+            "description": "Number of that draft transfer",
+            "nullable": true
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Whether the release opens a new draft transfer"
+          },
+          "itemIds": {
+            "description": "Purchase items the draft transfer receives",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "siteId",
+          "supplierId",
+          "supplierName",
+          "supplyingSiteId",
+          "purchasingGroupId",
+          "isNew",
           "itemIds"
         ]
       },
@@ -104737,10 +105155,24 @@
         "type": "object",
         "properties": {
           "drafts": {
-            "description": "The draft POs the release joins or opens, one per site, supplier, purchasing group and currency",
             "type": "array",
+            "description": "The drafts the release joins or opens: a draft PO per site, supplier, purchasing group and currency, and a draft stock transfer per site, internal supplier and purchasing group",
             "items": {
-              "$ref": "#/components/schemas/PurchaseReleaseDraftResponseDto"
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/PurchaseReleaseOrderDraftResponseDto"
+                },
+                {
+                  "$ref": "#/components/schemas/PurchaseReleaseTransferDraftResponseDto"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "PURCHASE_ORDER": "#/components/schemas/PurchaseReleaseOrderDraftResponseDto",
+                  "STOCK_TRANSFER": "#/components/schemas/PurchaseReleaseTransferDraftResponseDto"
+                }
+              }
             }
           },
           "ratesNeeded": {
