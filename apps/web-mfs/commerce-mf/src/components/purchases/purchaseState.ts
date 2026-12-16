@@ -15,6 +15,7 @@ import {
   PurchaseStatusValues,
   purchaseAllocationStateConfig,
   purchaseStatusConfig,
+  transferAllocationStateConfig,
 } from '@/schemas/purchases';
 import { isProcessing, type PurchasesBinding } from './bindings';
 
@@ -48,16 +49,20 @@ export function upcomingFlow(steps: PurchaseFlowStep[]): PurchaseFlowChip[] {
   return steps.map((step) => ({ step, state: PurchaseFlowStepStateValues.UPCOMING }));
 }
 
-// An allocation's state chip: where it stands, naming the POs it is on once on one
-export function allocationState(allocation: Pick<PurchaseAllocation, 'state' | 'poNumbers'>): PurchaseBadgeState {
-  const { label, variant } = purchaseAllocationStateConfig[allocation.state];
-  const namesPo =
+// An allocation's state chip: where it stands, naming the POs — or, for an allocation to one of our sites, the stock
+// transfers — it is on once on one
+export function allocationState(
+  allocation: Pick<PurchaseAllocation, 'state' | 'poNumbers' | 'transferNumbers'>,
+  isTransfer: boolean,
+): PurchaseBadgeState {
+  const { label, variant } = (isTransfer ? transferAllocationStateConfig : purchaseAllocationStateConfig)[
+    allocation.state
+  ];
+  const numbers = isTransfer ? allocation.transferNumbers : allocation.poNumbers;
+  const namesDocument =
     allocation.state === PurchaseAllocationStateValues.ON_DRAFT ||
     allocation.state === PurchaseAllocationStateValues.ORDERED;
-  return {
-    label: namesPo && allocation.poNumbers.length > 0 ? `${label} ${allocation.poNumbers.join(', ')}` : label,
-    variant,
-  };
+  return { label: namesDocument && numbers.length > 0 ? `${label} ${numbers.join(', ')}` : label, variant };
 }
 
 // Why an allocation can't change: its item is released, or the purchase is no longer open

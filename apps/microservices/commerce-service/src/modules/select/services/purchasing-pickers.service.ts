@@ -248,8 +248,11 @@ export class PurchasingPickersService {
           reorderPoint: additionals.reorderPoint ?? null,
           maxStock: additionals.maxStock ?? null,
           locations: additionals.locations,
+          inTransit: additionals.inTransit ?? 0,
           onPoPrimaryQty: additionals.onPoPrimaryQty ?? 0,
           requestedPrimaryQty: additionals.requestedPrimaryQty ?? 0,
+          incomingTransferPrimaryQty: additionals.incomingTransferPrimaryQty ?? 0,
+          committedPrimaryQty: additionals.committedPrimaryQty ?? 0,
         };
         return {
           ...option,

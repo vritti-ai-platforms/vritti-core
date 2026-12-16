@@ -19,7 +19,7 @@ export class InventoryItemDto {
   displayUomSymbol: string;
   // Whether quantities break down through every pack between the display and primary unit
   cascadeUnits: boolean;
-  hsnCode: string | null;
+  commodityCode: string | null;
   taxClassId: string;
   taxClassName: string;
   weight: number | null;
@@ -48,7 +48,7 @@ export class InventoryItemDto {
     dto.displayUomId = row.displayUomId;
     dto.displayUomSymbol = row.displayUomSymbol;
     dto.cascadeUnits = row.cascadeUnits;
-    dto.hsnCode = row.hsnCode ?? null;
+    dto.commodityCode = row.commodityCode ?? null;
     dto.taxClassId = row.taxClassId;
     dto.taxClassName = row.taxClassName;
     dto.weight = row.weight ?? null;

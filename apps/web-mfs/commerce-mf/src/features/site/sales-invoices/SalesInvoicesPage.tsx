@@ -27,11 +27,11 @@ import {
 
 const VIEW_OPTIONS = Object.entries(salesInvoiceViewConfig).map(([value, { label }]) => ({ label, value }));
 
-// The other site on an invoice with its GSTIN
-const PartyCell: React.FC<{ site: SalesInvoiceSite; gstin: string }> = ({ site, gstin }) => (
+// The other site on an invoice with its tax registration number
+const PartyCell: React.FC<{ site: SalesInvoiceSite; registrationNumber: string }> = ({ site, registrationNumber }) => (
   <div className="flex flex-col items-center">
     <span>{site.name}</span>
-    <StringCell value={gstin} mono className="text-xs text-muted-foreground" />
+    <StringCell value={registrationNumber} mono className="text-xs text-muted-foreground" />
   </div>
 );
 
@@ -67,14 +67,18 @@ const SalesInvoicesTable: React.FC<SalesInvoicesTableProps> = ({ view, onViewCha
         ? {
             id: 'buyerSite',
             header: 'Billed To',
-            cell: ({ row }) => <PartyCell site={row.original.buyerSite} gstin={row.original.buyerGstin} />,
+            cell: ({ row }) => (
+              <PartyCell site={row.original.buyerSite} registrationNumber={row.original.buyerRegistrationNumber} />
+            ),
             meta: { grow: true },
             size: 220,
           }
         : {
             id: 'sellerSite',
             header: 'Billed By',
-            cell: ({ row }) => <PartyCell site={row.original.sellerSite} gstin={row.original.sellerGstin} />,
+            cell: ({ row }) => (
+              <PartyCell site={row.original.sellerSite} registrationNumber={row.original.sellerRegistrationNumber} />
+            ),
             meta: { grow: true },
             size: 220,
           },
@@ -158,8 +162,8 @@ const SalesInvoicesTable: React.FC<SalesInvoicesTableProps> = ({ view, onViewCha
         icon: ReceiptText,
         title: issued ? 'No invoices issued' : 'No invoices received',
         description: issued
-          ? 'A tax invoice is raised when this site issues a stock transfer to a site under another GSTIN.'
-          : 'Invoices appear here when another GSTIN issues a stock transfer to this site.',
+          ? 'A tax invoice is raised when this site issues a stock transfer to a site under another tax registration.'
+          : 'Invoices appear here when a site under another tax registration issues a stock transfer to this site.',
       }}
     />
   );
@@ -174,7 +178,7 @@ export const SalesInvoicesPage = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Sales Invoices"
-        description="Tax invoices raised on stock moved between our sites under different GSTINs"
+        description="Tax invoices raised on stock moved between our sites under different tax registrations"
       />
       <SalesInvoicesTable key={view} view={view} onViewChange={setView} />
     </div>

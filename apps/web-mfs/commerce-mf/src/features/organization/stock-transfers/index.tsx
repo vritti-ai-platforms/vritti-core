@@ -2,7 +2,7 @@ import { ORG_STOCK_TRANSFERS } from '@vritti/commerce-permissions/stock-transfer
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
 import type { RouteObject } from 'react-router-dom';
-import { EWayBillThresholdsPage } from './EWayBillThresholdsPage';
+import { TransportDocumentRulesPage } from './TransportDocumentRulesPage';
 
 const routes: RouteObject[] = [
   {
@@ -14,7 +14,7 @@ const routes: RouteObject[] = [
           <Empty icon={<PermissionLockIcon reason={reason} />} title={title} description={tip} />
         )}
       >
-        <EWayBillThresholdsPage />
+        <TransportDocumentRulesPage />
       </PermissionGate>
     ),
   },

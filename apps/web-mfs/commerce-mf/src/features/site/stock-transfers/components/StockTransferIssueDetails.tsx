@@ -23,7 +23,7 @@ import {
 } from '@/schemas/stock-transfers';
 import { salesInvoicePath } from '@/utils/featurePaths';
 
-// An issue's document, value and e-way bill, and the batches it sent
+// An issue's document, value and transport document, and the batches it sent
 const IssueDetails: React.FC<{ issueId: string }> = ({ issueId }) => {
   const fmt = useFormatters();
   const featurePaths = useFeaturePaths();
@@ -114,19 +114,19 @@ const IssueDetails: React.FC<{ issueId: string }> = ({ issueId }) => {
           />
         )}
       </div>
-      {issue.eWayBill && (
+      {issue.transportDocument && (
         <div className="flex flex-col gap-3 rounded-lg border p-3">
           <Typography variant="overline" intent="muted">
-            E-Way Bill
+            {issue.transportDocument.name}
           </Typography>
           <div className="grid grid-cols-3 gap-4">
-            <DetailField label="Number" type="string" value={issue.eWayBill.number} mono />
-            <DetailField label="Date" type="date" value={issue.eWayBill.date} />
-            <DetailField label="Valid Until" type="date" value={issue.eWayBill.validUntil} />
-            <DetailField label="Vehicle" type="string" value={issue.eWayBill.vehicleNumber} mono />
-            <DetailField label="Transporter" type="string" value={issue.eWayBill.transporterName} />
-            <DetailField label="Transporter ID" type="string" value={issue.eWayBill.transporterId} mono />
-            <DetailField label="Distance (km)" type="number" value={issue.eWayBill.distanceKm} />
+            <DetailField label="Number" type="string" value={issue.transportDocument.number} mono />
+            <DetailField label="Date" type="date" value={issue.transportDocument.date} />
+            <DetailField label="Valid Until" type="date" value={issue.transportDocument.validUntil} />
+            <DetailField label="Vehicle" type="string" value={issue.transportDocument.vehicleNumber} mono />
+            <DetailField label="Transporter" type="string" value={issue.transportDocument.transporterName} />
+            <DetailField label="Transporter ID" type="string" value={issue.transportDocument.transporterId} mono />
+            <DetailField label="Distance (km)" type="number" value={issue.transportDocument.distanceKm} />
           </div>
         </div>
       )}

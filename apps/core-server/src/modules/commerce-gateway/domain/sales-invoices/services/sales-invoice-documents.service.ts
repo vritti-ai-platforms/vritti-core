@@ -37,9 +37,9 @@ const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 const ROW_HEIGHT = 20;
 const FOOTER_SPACE = 90;
 
-// A tax invoice is the seller site's legal document: it carries what GST requires of one (both parties' GSTIN, legal
-// name and address, place of supply, number and date, and per line the HSN, quantity, unit, rate, taxable value and each
-// tax component with its rate), so it is drawn from the invoice's own snapshots, never from current master data
+// A tax invoice is the seller site's legal document: both parties' tax registration number, legal name and address,
+// place of supply, number and date, and per line the commodity code, quantity, unit, rate, taxable value and each tax
+// component with its rate, so it is drawn from the invoice's own snapshots, never from current master data
 @Injectable()
 export class SalesInvoiceDocumentsService {
   // Renders the invoice as an A4 tax invoice PDF named after its number
@@ -70,8 +70,12 @@ export class SalesInvoiceDocumentsService {
 
     // --- PARTIES ---
     const boxWidth = (CONTENT_WIDTH - 12) / 2;
-    const sellerLines = this.partyLines(invoice.sellerGstin, invoice.sellerAddress, invoice.sellerSite.name);
-    const buyerLines = this.partyLines(invoice.buyerGstin, invoice.buyerAddress, invoice.buyerSite.name);
+    const sellerLines = this.partyLines(
+      invoice.sellerRegistrationNumber,
+      invoice.sellerAddress,
+      invoice.sellerSite.name,
+    );
+    const buyerLines = this.partyLines(invoice.buyerRegistrationNumber, invoice.buyerAddress, invoice.buyerSite.name);
     const boxHeight = 42 + Math.max(sellerLines.length, buyerLines.length) * 12;
     const boxTop = 752;
     this.drawPartyBox(
@@ -104,6 +108,7 @@ export class SalesInvoiceDocumentsService {
     const details = [
       ['Invoice No', invoice.invoiceNumber],
       ['Invoice Date', invoice.invoiceDate],
+      ...(invoice.payment ? [['Due Date', `${invoice.payment.dueDate} (${invoice.payment.paymentTerm.name})`]] : []),
       ['Place of Supply', placeOfSupply],
       ['Amounts in', invoice.currencyCode],
     ];
@@ -233,7 +238,7 @@ export class SalesInvoiceDocumentsService {
     }));
     const fixed: Column[] = [
       { label: '#', width: 18, align: 'left', value: (_line, index) => String(index + 1) },
-      { label: 'HSN', width: 52, align: 'left', value: (line) => line.hsnCode ?? '-' },
+      { label: 'Code', width: 52, align: 'left', value: (line) => line.commodityCode ?? '-' },
       { label: 'QTY', width: 62, align: 'right', value: (line) => `${line.unitQty} ${line.uomSymbol}` },
       { label: 'RATE', width: 58, align: 'right', value: (line) => line.unitPrice.value },
       { label: 'TAXABLE', width: 66, align: 'right', value: (line) => line.taxableValue.value },
@@ -274,7 +279,7 @@ export class SalesInvoiceDocumentsService {
     }
   }
 
-  // Draws a party's box: its role, legal name, GSTIN, address and site
+  // Draws a party's box: its role, legal name, tax registration number, address and site
   private drawPartyBox(
     page: PDFPage,
     fonts: Fonts,
@@ -314,11 +319,15 @@ export class SalesInvoiceDocumentsService {
     });
   }
 
-  // A party's GSTIN, address lines and site, leaving out the parts of the address it has none of
-  private partyLines(gstin: string, address: SalesInvoiceAddressResponseDto | null, siteName: string): string[] {
-    const lines = [`GSTIN: ${gstin}`];
+  // A party's tax registration number, address lines and site, leaving out the parts of the address it has none of
+  private partyLines(
+    registrationNumber: string,
+    address: SalesInvoiceAddressResponseDto | null,
+    siteName: string,
+  ): string[] {
+    const lines = [`Tax Reg. No: ${registrationNumber}`];
     if (address?.address) lines.push(address.address);
-    const locality = [address?.city, address?.state, address?.pincode].filter((part) => part).join(', ');
+    const locality = [address?.city, address?.state, address?.postalCode].filter((part) => part).join(', ');
     if (locality) lines.push(locality);
     lines.push(`Site: ${siteName}`);
     return lines;

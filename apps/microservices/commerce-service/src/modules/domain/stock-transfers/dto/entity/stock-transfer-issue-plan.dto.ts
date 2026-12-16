@@ -23,13 +23,21 @@ export class StockTransferIssuePlanItemDto {
   picks: StockTransferIssuePickDto[];
 }
 
+export type StockTransferIssuePlanTransportDocumentDto = {
+  name: string;
+  threshold: CurrencyAmountDto;
+  // Whether the planned picks at cost reach it; a tax invoice is checked against its total once it is raised
+  requiredAtCost: boolean;
+};
+
 export class StockTransferIssuePlanDto {
   items: StockTransferIssuePlanItemDto[];
   documentType: StockTransferDocumentType;
   // What the planned picks are worth at cost
   valueAtCost: CurrencyAmountDto;
-  // The sending state's e-way bill threshold
-  eWayBillThreshold: CurrencyAmountDto;
-  // Whether the planned picks at cost reach it; a tax invoice is checked against its total once it is raised
-  eWayBillRequiredAtCost: boolean;
+  // To another legal entity: the markup on cost and what the planned picks are sold at before tax; null within one
+  transferMarkupPercent: number | null;
+  valueAtTransferPrice: CurrencyAmountDto | null;
+  // The document goods sent from the supplying site's region travel with above a value; null where none is required
+  transportDocument: StockTransferIssuePlanTransportDocumentDto | null;
 }

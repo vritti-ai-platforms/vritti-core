@@ -44,5 +44,5 @@ export class CreateVariantInventoryItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 }

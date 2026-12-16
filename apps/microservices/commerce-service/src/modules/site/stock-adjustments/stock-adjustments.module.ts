@@ -3,6 +3,7 @@ import { InventoryItemLotsDomainModule } from '@domain/inventory-item-lots/inven
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
+import { LocationsDomainModule } from '@domain/locations/locations.module';
 import { StockAdjustmentLineItemsDomainModule } from '@domain/stock-adjustment-line-items/stock-adjustment-line-items.module';
 import { StockAdjustmentLinesDomainModule } from '@domain/stock-adjustment-lines/stock-adjustment-lines.module';
 import { StockAdjustmentLotsDomainModule } from '@domain/stock-adjustment-lots/stock-adjustment-lots.module';
@@ -30,6 +31,7 @@ import { StockAdjustmentsRootController } from './root/stock-adjustments-root.co
     InventoryItemSitesDomainModule,
     UomConversionsDomainModule,
     InventoryItemLedgerDomainModule,
+    LocationsDomainModule,
   ],
   controllers: [
     StockAdjustmentsRootController,

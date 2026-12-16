@@ -495,7 +495,7 @@ export interface CreateVariantInventoryItemData {
   categoryId: string;
   uomId: string;
   description?: string | null;
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 }
 
 export interface AddBomLineData {

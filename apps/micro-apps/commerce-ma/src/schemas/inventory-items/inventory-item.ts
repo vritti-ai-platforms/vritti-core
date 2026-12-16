@@ -7,11 +7,11 @@ const pickStrategyEnum = z.enum(['NONE', 'FIFO', 'FEFO']);
 const nameField = z.string().min(1, 'Name is required').max(255, 'Name is too long');
 const skuField = zodCodeField({ max: 100 });
 const descriptionField = z.string().max(500, 'Description is too long');
-const hsnCodeField = z.string().max(20, 'HSN code is too long');
+const commodityCodeField = z.string().max(20, 'Commodity code is too long');
 const uuidField = z.string().min(1, 'Required').uuid('Enter a valid UUID');
 
 // CREATE — name, sku, type, tracking, categoryId, uomId, taxClassId required;
-// pickStrategy, description, hsnCode, hasMrp optional (mirrors CreateInventoryItemInput).
+// pickStrategy, description, commodityCode, hasMrp optional (mirrors CreateInventoryItemInput).
 export const createInventoryItemSchema = z.object({
   name: nameField,
   sku: skuField,
@@ -22,7 +22,7 @@ export const createInventoryItemSchema = z.object({
   uomId: uuidField,
   taxClassId: uuidField,
   description: descriptionField,
-  hsnCode: hsnCodeField,
+  commodityCode: commodityCodeField,
   hasMrp: z.boolean(),
 });
 
@@ -37,7 +37,7 @@ export const updateInventoryItemSchema = z.object({
   uomId: uuidField,
   taxClassId: uuidField,
   description: descriptionField,
-  hsnCode: hsnCodeField,
+  commodityCode: commodityCodeField,
   hasMrp: z.boolean(),
 });
 

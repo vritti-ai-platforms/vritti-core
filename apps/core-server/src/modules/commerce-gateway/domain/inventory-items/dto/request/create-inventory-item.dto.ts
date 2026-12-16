@@ -68,11 +68,11 @@ export class CreateInventoryItemDto {
   cascadeUnits?: boolean;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'HSN code for tax reporting' })
+  @ApiPropertyOptional({ description: 'Commodity code (HS or a national tariff code) for tax reporting' })
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 
   @ApiProperty({ description: 'Tax class the goods are bought under' })
   @IsUUID('7')

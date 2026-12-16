@@ -23,6 +23,7 @@ import { commerceSchema } from './commerce-schema';
 import { salesInvoiceDocumentTypeEnum, salesInvoiceSourceTypeEnum } from './enums';
 import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
+import { paymentTerms } from './payment-terms';
 import { taxClasses } from './tax-classes';
 import { taxComponents } from './tax-components';
 import { taxGroups } from './tax-groups';
@@ -33,7 +34,7 @@ export interface SalesInvoiceAddress {
   address?: string;
   city?: string;
   state?: string;
-  pincode?: string;
+  postalCode?: string;
   country?: string;
 }
 
@@ -69,9 +70,11 @@ export const salesInvoices = commerceSchema.table(
     subtotal: bigint('subtotal', { mode: 'bigint' }).notNull(),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull(),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull(),
-    irn: varchar('irn', { length: 64 }),
-    ackNumber: varchar('ack_number', { length: 30 }),
-    ackDate: timestamp('ack_date', { withTimezone: true }),
+    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    dueDate: date('due_date', { mode: 'string' }),
+    eInvoiceReference: varchar('e_invoice_reference', { length: 64 }),
+    eInvoiceAckNumber: varchar('e_invoice_ack_number', { length: 30 }),
+    eInvoiceAckDate: timestamp('e_invoice_ack_date', { withTimezone: true }),
     createdBy: uuid('created_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -85,6 +88,10 @@ export const salesInvoices = commerceSchema.table(
     index('idx_sales_invoices_site_date').on(table.siteId, table.invoiceDate),
     index('idx_sales_invoices_buyer_site_date').on(table.buyerSiteId, table.invoiceDate),
     check('sales_invoices_total_chk', sql`${table.totalAmount} = ${table.subtotal} + ${table.taxAmount}`),
+    check(
+      'sales_invoices_payment_term_chk',
+      sql`(${table.paymentTermId} is null) = (${table.dueDate} is null) and (${table.paymentTermId} is null or ${table.buyerLegalEntityId} <> ${table.legalEntityId})`,
+    ),
     ...siteDocumentPolicies({ readByOwnerSite: table.buyerSiteId }),
   ],
 );
@@ -106,7 +113,7 @@ export const salesInvoiceLines = commerceSchema.table(
       .references(() => inventoryItems.id, { onDelete: 'restrict' }),
     itemName: varchar('item_name', { length: 255 }).notNull(),
     itemSku: varchar('item_sku', { length: 100 }).notNull(),
-    hsnCode: varchar('hsn_code', { length: 20 }),
+    commodityCode: varchar('commodity_code', { length: 20 }),
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uom.id, { onDelete: 'restrict' }),

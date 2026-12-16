@@ -14,6 +14,8 @@ import { StockTransferIssuesDomainService } from '@domain/stock-transfers/servic
 import { StockTransferReceiptsDomainService } from '@domain/stock-transfers/services/stock-transfer-receipts.service';
 import { StockTransfersDomainService } from '@domain/stock-transfers/services/stock-transfers.service';
 import { transferTracking } from '@domain/stock-transfers/transfer-tracking';
+import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
+import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -47,10 +49,13 @@ export class StockTransferReceiptsService {
     private readonly ledgerService: InventoryItemLedgerDomainService,
     private readonly locationsService: LocationsDomainService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly supplierBillingService: SupplierBillingDomainService,
+    private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
   ) {}
 
-  // Receives stock in transit into the site's storage locations, keeping each quant's lot, supplier and unit cost; part
-  // of what is on its way may be received, never more, and the transfer completes once nothing is left open
+  // Receives stock in transit into the site's storage locations, keeping each quant's lot, supplier and unit cost (the
+  // price paid, from another legal entity); part of what is on its way may be received, never more, the transfer
+  // completes once nothing is left open, and another legal entity's invoice for it is released as it arrives
   async create(
     dto: CreateStockTransferReceiptDto,
     headers: NatsHeaders,
@@ -91,7 +96,7 @@ export class StockTransferReceiptsService {
           locationId,
           tracking,
           quantity: part.quantity.toNumber(),
-          unitCost: part.line.unitCost,
+          unitCost: part.line.unitPrice ?? part.line.unitCost,
           lotId: part.line.lotId,
           supplierId: part.line.supplierId,
           costCurrency: currencyCode,
@@ -108,6 +113,7 @@ export class StockTransferReceiptsService {
         });
       }
       await this.receiptsService.addLines(lines);
+      await this.syncIntercompanyHolds(parts, currencyCode);
       const notes = `Stock transfer ${transfer.transferNumber}, receipt ${created.receiptNumber}`;
       await this.writeLedger(transfer.id, parts, InventoryItemLedgerTypeValues.TRANSFER_OUT, -1, notes);
       await this.writeLedger(transfer.id, parts, InventoryItemLedgerTypeValues.TRANSFER_IN, 1, notes);
@@ -122,11 +128,13 @@ export class StockTransferReceiptsService {
     };
   }
 
-  // Writes off stock in transit that won't arrive, with a reason: it leaves the transit location as an adjustment, and
-  // the transfer completes once nothing is left open
+  // Writes off stock in transit that won't arrive, with a reason: it leaves the transit location as an adjustment, the
+  // transfer completes once nothing is left open, and another legal entity's invoice for it is released as the loss is
+  // the site's
   async writeOff(
     dto: CreateStockTransferWriteOffDto,
     headers: NatsHeaders,
+    currencyCode: string,
   ): Promise<CreateResponseDto<{ id: string; receiptNumber: string }>> {
     const transfer = await this.transfersService.findDetailOrThrow(dto.id);
     this.transfersService.assertMay(
@@ -154,6 +162,7 @@ export class StockTransferReceiptsService {
           reason: dto.reason,
         })),
       );
+      await this.syncIntercompanyHolds(parts, currencyCode);
       const notes = `Stock transfer ${transfer.transferNumber} written off (${created.receiptNumber}): ${dto.reason}`;
       await this.writeLedger(transfer.id, parts, InventoryItemLedgerTypeValues.ADJUSTMENT, -1, notes);
       await this.transfersService.settle(transfer.id, headers.userId);
@@ -231,6 +240,21 @@ export class StockTransferReceiptsService {
       receiptDate,
       postedBy: headers.userId,
     };
+  }
+
+  // Recomputes the holds on the invoices another legal entity raised for the issues the stock came on, which wait for
+  // what they bill to be received or written off
+  private async syncIntercompanyHolds(
+    parts: { line: { issueId: string; unitPrice: bigint | null } }[],
+    currencyCode: string,
+  ): Promise<void> {
+    const issueIds = [
+      ...new Set(parts.filter((part) => part.line.unitPrice !== null).map((part) => part.line.issueId)),
+    ];
+    if (issueIds.length === 0) return;
+    for (const billingId of await this.supplierBillingService.findIntercompanyIdsForIssues(issueIds)) {
+      await this.supplierBillingHoldsService.sync(billingId, currencyCode);
+    }
   }
 
   // Writes one ledger entry per item of the parts at the receiving site

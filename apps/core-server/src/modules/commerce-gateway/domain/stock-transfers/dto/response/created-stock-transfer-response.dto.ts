@@ -27,7 +27,7 @@ export class CreatedStockTransferIssueResponseDto {
   @ApiProperty({ enum: Object.values(StockTransferDocumentTypeValues) })
   documentType: StockTransferDocumentType;
 
-  @ApiProperty({ description: 'The tax invoice raised for it; null for a challan', type: String, nullable: true })
+  @ApiProperty({ description: 'The tax invoice raised for it; null for a delivery note', type: String, nullable: true })
   salesInvoiceId: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'ST/26-27/00001' })

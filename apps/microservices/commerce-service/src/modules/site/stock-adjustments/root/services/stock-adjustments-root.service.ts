@@ -323,6 +323,13 @@ export class StockAdjustmentsService {
     if (!line.quantId) {
       throw new BadRequestException(`Line ${line.id} is missing quantId for ${adjustment.type} adjustment.`);
     }
+    if (await this.quantsRepository.isInTransit(line.quantId)) {
+      throw new BadRequestException({
+        label: 'Stock In Transit',
+        detail: "Stock in transit between sites can't be adjusted; receive it or write it off on its stock transfer.",
+        errors: [{ field: 'quantId', message: 'Stock in transit' }],
+      });
+    }
 
     const isDeduct = this.isDeductType(adjustment.type);
     let signedDelta: number;

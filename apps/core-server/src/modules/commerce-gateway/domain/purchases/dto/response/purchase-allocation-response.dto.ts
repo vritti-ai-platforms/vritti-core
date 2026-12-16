@@ -92,6 +92,9 @@ export class PurchaseAllocationResponseDto {
   @ApiProperty({ type: [String], description: 'Numbers of the live purchase orders scheduling it, drafts included' })
   poNumbers: string[];
 
+  @ApiProperty({ type: [String], description: 'Numbers of the live stock transfers it is on, drafts included' })
+  transferNumbers: string[];
+
   @ApiProperty({ description: "Released quantity still to put on a PO, in the item's primary unit; 0 once closed" })
   openToOrderPrimaryQty: number;
 

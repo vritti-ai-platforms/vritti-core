@@ -1,6 +1,11 @@
 import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
-import { type StockTransferReceiptLineType, StockTransferReceiptLineTypeValues } from './enums';
+import {
+  type StockTransferReceiptLineType,
+  StockTransferReceiptLineTypeValues,
+  type StockTransferStatus,
+  StockTransferStatusValues,
+} from './enums';
 import { stockTransferIssueLines } from './stock-transfer-issue-lines';
 import { stockTransferItems } from './stock-transfer-items';
 import { stockTransferReceiptLines } from './stock-transfer-receipt-lines';
@@ -29,6 +34,38 @@ export function itemSettledStockQty(transferItemId: AnyPgColumn, lineType: Stock
         eq(stockTransferReceiptLines.lineType, lineType),
       ),
     )}), 0)`.mapWith(Number);
+}
+
+// The statuses whose lines are still coming to the receiving site: drafted, and requested
+export const INCOMING_TRANSFER_STATUSES: StockTransferStatus[] = [
+  StockTransferStatusValues.DRAFT,
+  StockTransferStatusValues.REQUESTED,
+];
+
+// The statuses whose lines the supplying site has promised to issue: requested
+export const COMMITTING_TRANSFER_STATUSES: StockTransferStatus[] = [StockTransferStatusValues.REQUESTED];
+
+// How much of the outer transfer item is still coming to the receiving site, in transit included: requested less
+// cancelled, received and written off
+export function itemIncomingStockQty(): SQL<number> {
+  return sql<number>`(${stockTransferItems.stockQty} - ${stockTransferItems.cancelledStockQty} - ${itemSettledStockQty(stockTransferItems.id, StockTransferReceiptLineTypeValues.RECEIVED)} - ${itemSettledStockQty(stockTransferItems.id, StockTransferReceiptLineTypeValues.WRITTEN_OFF)})`.mapWith(
+    Number,
+  );
+}
+
+// How much of the outer transfer item is still due to arrive in all: requested less cancelled and written off — what
+// is lost on the way closes, as a cancelled quantity does
+export function itemDueStockQty(): SQL<number> {
+  return sql<number>`(${stockTransferItems.stockQty} - ${stockTransferItems.cancelledStockQty} - ${itemSettledStockQty(stockTransferItems.id, StockTransferReceiptLineTypeValues.WRITTEN_OFF)})`.mapWith(
+    Number,
+  );
+}
+
+// How much of the outer transfer item the supplying site still has to issue: requested less cancelled and issued
+export function itemToIssueStockQty(): SQL<number> {
+  return sql<number>`(${stockTransferItems.stockQty} - ${stockTransferItems.cancelledStockQty} - ${itemIssuedStockQty(stockTransferItems.id)})`.mapWith(
+    Number,
+  );
 }
 
 // How much of an issue line is received or written off, either way

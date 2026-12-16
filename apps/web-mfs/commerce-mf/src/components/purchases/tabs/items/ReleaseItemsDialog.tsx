@@ -13,7 +13,10 @@ import { useForm } from 'react-hook-form';
 import {
   type PurchaseDetail,
   type PurchaseItemTableRow,
+  PurchaseReleaseDraftKindValues,
+  type PurchaseReleaseOrderDraft,
   type PurchaseReleasePreview,
+  type PurchaseReleaseTransferDraft,
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
@@ -29,8 +32,8 @@ interface ReleaseItemsDialogProps {
   onCancel: () => void;
 }
 
-// Releases the picked items for ordering once their preview is in: it shows which draft POs they join or make, the
-// items left waiting for a direct receipt and what keeps any back
+// Releases the picked items for ordering once their preview is in: it shows which draft POs and draft stock transfers
+// they join or make, the items left waiting for a direct receipt and what keeps any back
 export const ReleaseItemsDialog: React.FC<ReleaseItemsDialogProps> = ({
   binding,
   purchase,
@@ -86,6 +89,14 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
   onCancel,
 }) => {
   const blockedIds = preview.blockers.map((blocker) => blocker.itemId);
+  const orderDrafts = preview.drafts.filter(
+    (draft): draft is PurchaseReleaseOrderDraft => draft.kind === PurchaseReleaseDraftKindValues.PURCHASE_ORDER,
+  );
+  const transferDrafts = preview.drafts.filter(
+    (draft): draft is PurchaseReleaseTransferDraft => draft.kind === PurchaseReleaseDraftKindValues.STOCK_TRANSFER,
+  );
+  // The name of the site a draft is for, from the picked items at it
+  const siteName = (siteId: string) => items.find((item) => item.siteId === siteId)?.siteName;
   const releasable = items.filter((item) => !blockedIds.includes(item.id));
   const form = useForm<ReleasePurchaseItemsFormData>({
     resolver: zodResolver(releasePurchaseItemsSchema),
@@ -108,19 +119,19 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
         exchangeRates: data.exchangeRates.length > 0 ? data.exchangeRates : undefined,
       })}
     >
-      {preview.drafts.length > 0 && (
+      {orderDrafts.length > 0 && (
         <div className="flex flex-col gap-2">
           <Typography variant="body2" className="font-medium">
             Draft purchase orders
           </Typography>
-          {preview.drafts.map((draft) => (
+          {orderDrafts.map((draft) => (
             <div
               key={`${draft.siteId}-${draft.supplierId}-${draft.purchasingGroupId}-${draft.currencyCode}`}
               className="flex flex-col gap-1 rounded-lg border bg-card p-3"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{draft.supplierName}</span>
-                <Badge variant="secondary">{items.find((item) => item.siteId === draft.siteId)?.siteName}</Badge>
+                <Badge variant="secondary">{siteName(draft.siteId)}</Badge>
                 <Badge variant="outline">{draft.currencyCode}</Badge>
                 {draft.isNew ? (
                   <Badge variant="info">New draft</Badge>
@@ -134,6 +145,35 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
               </Typography>
             </div>
           ))}
+        </div>
+      )}
+      {transferDrafts.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <Typography variant="body2" className="font-medium">
+            Draft stock transfers
+          </Typography>
+          {transferDrafts.map((draft) => (
+            <div
+              key={`${draft.siteId}-${draft.supplierId}-${draft.purchasingGroupId}`}
+              className="flex flex-col gap-1 rounded-lg border bg-card p-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{draft.supplierName}</span>
+                <Badge variant="secondary">{siteName(draft.siteId)}</Badge>
+                {draft.isNew ? (
+                  <Badge variant="info">New draft</Badge>
+                ) : (
+                  <Badge variant="secondary">{`Joins ${draft.transferNumber}`}</Badge>
+                )}
+              </div>
+              <Typography variant="caption" intent="muted">
+                {`${pluralize('item', draft.itemIds.length, true)}: ${itemNames(items, draft.itemIds)}`}
+              </Typography>
+            </div>
+          ))}
+          <Typography variant="caption" intent="muted">
+            Request each transfer from Stock Transfers so the supplying site issues it.
+          </Typography>
         </div>
       )}
       {preview.waitingItemIds.length > 0 && (

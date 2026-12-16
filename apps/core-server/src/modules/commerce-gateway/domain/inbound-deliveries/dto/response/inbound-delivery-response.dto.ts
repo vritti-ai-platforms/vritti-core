@@ -60,7 +60,7 @@ export class InboundDeliveryResponseDto {
   @ApiPropertyOptional({ description: 'Tracking number', nullable: true })
   trackingNumber: string | null;
 
-  @ApiPropertyOptional({ description: "Number on the supplier's delivery note (challan)", nullable: true })
+  @ApiPropertyOptional({ description: "Number on the supplier's delivery note", nullable: true })
   supplierDeliveryNoteNumber: string | null;
 
   @ApiPropertyOptional({ description: "Date on the supplier's delivery note (YYYY-MM-DD)", nullable: true })

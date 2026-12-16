@@ -49,7 +49,7 @@ export function InventoryItemEdit({
           uomId: item.uomId,
           taxClassId: item.taxClassId,
           description: item.description ?? '',
-          hsnCode: item.hsnCode ?? '',
+          commodityCode: item.commodityCode ?? '',
           hasMrp: false,
         }
       : undefined,

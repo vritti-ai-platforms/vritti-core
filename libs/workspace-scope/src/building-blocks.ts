@@ -1,5 +1,12 @@
 import { getTableConfig, type PgTable } from '@vritti/api-sdk/drizzle-pg-core';
-import { CALLER_PURCHASING_GROUP_IDS, LE_GUC, LE_SITE_IDS, SITE_GUC } from './settings';
+import {
+  CALLER_PURCHASING_GROUP_IDS,
+  LE_GUC,
+  LE_SITE_IDS,
+  PURCHASING_ORG_GUC,
+  SITE_GUC,
+  WORKSPACE_SITE_IDS,
+} from './settings';
 
 // Names a table's owner columns, qualified by an alias when the condition runs inside a subquery
 export const columnNames = (table?: string) => ({
@@ -29,6 +36,10 @@ export const legalEntityRowsForSiteSql = (table?: string, sharedWithSite?: strin
 
 // Matches the rows whose given column names the request's site
 export const namedSiteSql = (column: string) => `(${SITE_GUC} is not null and ${column} = ${SITE_GUC})`;
+
+// Matches the rows whose given column names one of the request's purchasing org's sites
+export const purchasingOrgNamedSiteSql = (column: string) =>
+  `(${PURCHASING_ORG_GUC} is not null and ${column} = any(${WORKSPACE_SITE_IDS}))`;
 
 // Limits a condition to the rows standing for a whole legal entity (no site)
 export const legalEntityRowSql = (condition: string, table?: string) =>

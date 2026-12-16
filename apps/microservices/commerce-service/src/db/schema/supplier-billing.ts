@@ -38,6 +38,8 @@ import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
+import { salesInvoices } from './sales-invoices';
+import { stockTransferItems } from './stock-transfer-items';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 
@@ -62,6 +64,7 @@ export const supplierBilling = commerceSchema.table(
       onDelete: 'restrict',
     }),
     purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
+    salesInvoiceId: uuid('sales_invoice_id').references(() => salesInvoices.id, { onDelete: 'restrict' }),
     documentNumber: varchar('document_number', { length: 100 }).notNull(),
     documentDate: date('document_date', { mode: 'string' }).notNull(),
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
@@ -96,6 +99,7 @@ export const supplierBilling = commerceSchema.table(
     index('idx_supplier_billing_corrects').on(table.correctsBillingId),
     index('idx_supplier_billing_settles').on(table.settlesBillingId),
     index('idx_supplier_billing_purchase_order').on(table.purchaseOrderId),
+    unique('uq_supplier_billing_sales_invoice').on(table.salesInvoiceId, table.documentType),
     check(
       'supplier_billing_corrects_chk',
       sql`(${table.correctsBillingId} IS NOT NULL) = (${table.documentType} IN ('CREDIT_NOTE', 'DEBIT_NOTE'))`,
@@ -125,6 +129,9 @@ export const supplierBillingLines = commerceSchema.table(
       .references((): AnyPgColumn => supplierBilling.id, { onDelete: 'cascade' }),
     lineType: supplierBillingLineTypeEnum('line_type').notNull().default('ITEM'),
     purchaseOrderItemId: uuid('purchase_order_item_id').references(() => purchaseOrderItems.id),
+    stockTransferItemId: uuid('stock_transfer_item_id').references(() => stockTransferItems.id, {
+      onDelete: 'restrict',
+    }),
     goodsReceiptItemId: uuid('goods_receipt_item_id').references(() => goodsReceiptItems.id),
     goodsReceiptLotId: uuid('goods_receipt_lot_id').references(() => goodsReceiptLots.id),
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id),
@@ -149,15 +156,16 @@ export const supplierBillingLines = commerceSchema.table(
   (table) => [
     index('idx_supplier_billing_lines_invoice').on(table.supplierBillingId),
     index('idx_supplier_billing_lines_po_item').on(table.purchaseOrderItemId),
+    index('idx_supplier_billing_lines_transfer_item').on(table.stockTransferItemId),
     index('idx_supplier_billing_lines_gr_item').on(table.goodsReceiptItemId),
     index('idx_supplier_billing_lines_gr_lot').on(table.goodsReceiptLotId),
     check(
       'supplier_billing_lines_item_chk',
-      sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL AND ${table.costCategoryId} IS NULL)`,
+      sql`${table.lineType} <> 'ITEM' OR ((${table.purchaseOrderItemId} IS NOT NULL) <> (${table.stockTransferItemId} IS NOT NULL) AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL AND ${table.costCategoryId} IS NULL)`,
     ),
     check(
       'supplier_billing_lines_charge_chk',
-      sql`${table.lineType} <> 'CHARGE' OR (${table.costCategoryId} IS NOT NULL AND ${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
+      sql`${table.lineType} <> 'CHARGE' OR (${table.costCategoryId} IS NOT NULL AND ${table.purchaseOrderItemId} IS NULL AND ${table.stockTransferItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
     ),
     check(
       'supplier_billing_lines_receipt_chk',

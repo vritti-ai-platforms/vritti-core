@@ -492,7 +492,7 @@ export class CheckoutsDomainService {
       line2: address.line2,
       city: address.city,
       state: address.region,
-      pincode: address.postalCode,
+      postalCode: address.postalCode,
       country: address.countryCode,
     };
   }

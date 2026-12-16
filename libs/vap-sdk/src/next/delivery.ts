@@ -28,12 +28,10 @@ export async function getDeliveryAddresses(): Promise<DeliveryAddresses | null> 
 export type DefaultAddressDeliveryCheck = { siteId: string; status: DeliveryStatus; codAvailable: boolean };
 
 export type DefaultAddressDelivery = {
-  pincode: string | null;
+  postalCode: string | null;
   checks: DefaultAddressDeliveryCheck[];
   failed: boolean;
 };
-
-const PINCODE = /^\d{6}$/;
 
 const MAX_SITES_PER_CHECK = 20;
 
@@ -43,29 +41,28 @@ export async function checkDefaultAddressDelivery(siteIds: string[]): Promise<De
     siteIds.map((siteId) => ({ siteId, status: 'UNKNOWN', codAvailable: false }));
 
   const party = await getCurrentParty();
-  if (!party?.partyId) return { pincode: null, checks: unknown(), failed: false };
+  if (!party?.partyId) return { postalCode: null, checks: unknown(), failed: false };
 
-  let pincode: string | null = null;
+  let postalCode: string | null = null;
   try {
     const payload = await resolvePayload();
     const sdk = await vapSdk(payload, { partyId: party.partyId });
     const addresses = await sdk.people.addresses();
     const address = addresses.find((entry) => entry.isDefault) ?? addresses[0];
-    const postalCode = address?.postalCode?.trim() || null;
-    pincode = postalCode;
-    // Leaves a pincode core would refuse unchecked rather than failing the page
-    if (!postalCode || !PINCODE.test(postalCode) || siteIds.length === 0) {
-      return { pincode, checks: unknown(), failed: false };
+    postalCode = address?.postalCode?.trim() || null;
+    const checked = postalCode;
+    if (!checked || siteIds.length === 0) {
+      return { postalCode, checks: unknown(), failed: false };
     }
 
     const batches: string[][] = [];
     for (let start = 0; start < siteIds.length; start += MAX_SITES_PER_CHECK) {
       batches.push(siteIds.slice(start, start + MAX_SITES_PER_CHECK));
     }
-    const answered = (await Promise.all(batches.map((batch) => sdk.delivery.check(postalCode, batch)))).flat();
+    const answered = (await Promise.all(batches.map((batch) => sdk.delivery.check(checked, batch)))).flat();
     const bySite = new Map<string, DeliveryCheck>(answered.map((check) => [check.siteId, check]));
     return {
-      pincode,
+      postalCode,
       checks: siteIds.map((siteId) => {
         const check = bySite.get(siteId);
         return { siteId, status: check?.status ?? 'UNKNOWN', codAvailable: check?.codAvailable ?? false };
@@ -73,6 +70,6 @@ export async function checkDefaultAddressDelivery(siteIds: string[]): Promise<De
       failed: false,
     };
   } catch {
-    return { pincode, checks: unknown(), failed: true };
+    return { postalCode, checks: unknown(), failed: true };
   }
 }

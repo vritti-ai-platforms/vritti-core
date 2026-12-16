@@ -74,7 +74,7 @@ export function ApiCreateIssue() {
     ApiOperation({
       summary: 'Issue stock',
       description:
-        "The supplying site issues stock from its batches against a requested transfer, in part or in full. Stock moves at cost to the receiving site's In Transit location. Between sites under one registration it goes on a delivery challan; between two, a tax invoice is raised. An e-way bill is required once the value reaches the sending state's threshold (a tax invoice is checked against its total).",
+        "The supplying site issues stock from its batches against a requested transfer, in part or in full. Stock moves at cost to the receiving site's In Transit location. Between sites under one tax registration it goes on a delivery note; between two, a tax invoice is raised. A transport document is required where a rule for the supplying site's country or region sets one and the value reaches its threshold (a tax invoice is checked against its total).",
     }),
     transferId,
     ApiBody({ type: CreateStockTransferIssueDto }),
@@ -82,7 +82,7 @@ export function ApiCreateIssue() {
     ApiResponse({
       status: 400,
       description:
-        'A batch is not free, more than is free or left to issue, a fraction of a whole unit, a future date, a site with no tax registration for a tax invoice, or "E-Way Bill Required" (field eWayBill.number).',
+        'A batch is not free, more than is free or left to issue, a fraction of a whole unit, a future date, a site with no tax registration for a tax invoice, a transport document missing where one is required (field transportDocument.number), or one given where none is.',
     }),
     ApiResponse({ status: 409, description: 'The transfer is not requested, or the site does not supply it.' }),
     notFound,
@@ -156,7 +156,7 @@ export function ApiRequest() {
     ApiOperation({
       summary: 'Request a stock transfer',
       description:
-        "Sends a draft transfer with items to its supplying site, taking both sites' tax registrations as they are now; they decide whether its issues go on a delivery challan or a tax invoice.",
+        "Sends a draft transfer with items to its supplying site, taking both sites' tax registrations as they are now; they decide whether its issues go on a delivery note or a tax invoice.",
     }),
     transferId,
     ApiResponse({ status: 200, description: 'Stock transfer requested.', type: SuccessResponseDto }),
@@ -200,7 +200,7 @@ export function ApiFindById() {
     ApiOperation({
       summary: 'Get a stock transfer',
       description:
-        'Returns a transfer either of its sites sees: both sites with their GSTINs as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.',
+        'Returns a transfer either of its sites sees: both sites with their tax registration numbers as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.',
     }),
     transferId,
     ApiResponse({ status: 200, description: 'Stock transfer retrieved.', type: StockTransferResponseDto }),
@@ -213,7 +213,7 @@ export function ApiFindIssueById() {
     ApiOperation({
       summary: 'Get an issue',
       description:
-        'Returns one issue with its batches, value at cost, e-way bill and tax invoice. The receiving site does not see the locations it left from.',
+        'Returns one issue with its batches, value at cost, transport document and tax invoice. The receiving site does not see the locations it left from.',
     }),
     issueId,
     ApiResponse({ status: 200, description: 'Issue retrieved.', type: StockTransferIssueResponseDto }),
@@ -294,7 +294,7 @@ export function ApiFindIssuePlan() {
     ApiOperation({
       summary: 'Propose an issue',
       description:
-        "Returns, per item left to issue, every batch of the supplying site with free stock, earliest expiry first, with what the plan takes from each; the document an issue makes, its value at cost and whether it reaches the sending state's e-way bill threshold.",
+        "Returns, per item left to issue, every batch of the supplying site with free stock, earliest expiry first, with what the plan takes from each; the document an issue makes, its value at cost and the transport document the supplying site's country or region requires, if any, and whether the value reaches its threshold.",
     }),
     transferId,
     ApiResponse({ status: 200, description: 'Issue plan retrieved.', type: StockTransferIssuePlanResponseDto }),
@@ -318,12 +318,12 @@ export function ApiFindReceiptPlan() {
   );
 }
 
-export function ApiDownloadChallanPdf() {
+export function ApiDownloadDeliveryNotePdf() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Download a delivery challan PDF',
+      summary: 'Download a delivery note PDF',
       description:
-        "Streams a challan issue as an A4 delivery challan: consigner and consignee with their GSTIN and address, the challan's number and date, the e-way bill, and per batch the item, batch, expiry, quantity and cost.",
+        "Streams a delivery note issue as an A4 delivery note: consigner and consignee with their tax registration number and address, the note's number and date, the transport document, and per batch the item, commodity code, batch, expiry, quantity and cost.",
     }),
     issueId,
     ApiProduces('application/pdf'),

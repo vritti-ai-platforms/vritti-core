@@ -138,6 +138,17 @@ export class SupplierLeEnrollmentsDomainRepository extends PrimaryBaseRepository
     return row;
   }
 
+  // The legal entity whose party an internal supplier is, or null for a supplier that isn't one of our sites
+  async findInternalLegalEntityId(supplierId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ legalEntityId: parties.legalEntityId })
+      .from(suppliers)
+      .innerJoin(parties, eq(parties.id, suppliers.partyId))
+      .where(and(eq(suppliers.id, supplierId), isNotNull(suppliers.supplyingSiteId)))
+      .limit(1);
+    return row ? row.legalEntityId : null;
+  }
+
   // Loads a supplier of the organization
   findSupplier(supplierId: string): Promise<Supplier | undefined> {
     return this.db

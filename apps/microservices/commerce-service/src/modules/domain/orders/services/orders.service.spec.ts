@@ -37,7 +37,7 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
     customerName: 'Asha',
     customerPhone: null,
     shipmentAddress: null,
-    shipmentPincode: null,
+    shipmentPostalCode: null,
     subtotal: 0n,
     taxAmount: 0n,
     serviceCharge: 0n,
@@ -132,7 +132,7 @@ describe('OrdersDomainService create', () => {
         customerName: 'Asha',
         customerPhone: '+919812345678',
         shipmentAddress: null,
-        shipmentPincode: null,
+        shipmentPostalCode: null,
         totalAmount: 0n,
       }),
     );
@@ -140,9 +140,9 @@ describe('OrdersDomainService create', () => {
     expect(result.data).toEqual({ id: 'order-1', orderNumber: 'ORD-00001' });
   });
 
-  it('keeps the delivery address and its pincode on a delivery order', async () => {
+  it('keeps the delivery address and its postal code on a delivery order', async () => {
     const { service, repository } = setup();
-    const shipmentAddress = { line1: '12 MG Road', city: 'Hyderabad', state: 'Telangana', pincode: '500081' };
+    const shipmentAddress = { line1: '12 MG Road', city: 'Hyderabad', state: 'Telangana', postalCode: '500081' };
     await service.create(
       {
         type: OrderTypeValues.DELIVERY,
@@ -157,7 +157,7 @@ describe('OrdersDomainService create', () => {
       expect.objectContaining({
         shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
         shipmentAddress,
-        shipmentPincode: '500081',
+        shipmentPostalCode: '500081',
       }),
     );
   });

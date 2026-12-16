@@ -35,7 +35,7 @@ export const stockTransferViewConfig: Record<StockTransferView, { label: string 
 };
 
 export const StockTransferDocumentTypeValues = {
-  DELIVERY_CHALLAN: 'DELIVERY_CHALLAN',
+  DELIVERY_NOTE: 'DELIVERY_NOTE',
   TAX_INVOICE: 'TAX_INVOICE',
 } as const;
 
@@ -46,8 +46,24 @@ export const stockTransferDocumentTypeConfig: Record<
   StockTransferDocumentType,
   { label: string; variant: BadgeVariant }
 > = {
-  DELIVERY_CHALLAN: { label: 'Delivery challan', variant: 'outline' },
+  DELIVERY_NOTE: { label: 'Delivery note', variant: 'outline' },
   TAX_INVOICE: { label: 'Tax invoice', variant: 'info' },
+};
+
+export const StockTransferReceiptLineTypeValues = {
+  RECEIVED: 'RECEIVED',
+  WRITTEN_OFF: 'WRITTEN_OFF',
+} as const;
+
+export type StockTransferReceiptLineType =
+  (typeof StockTransferReceiptLineTypeValues)[keyof typeof StockTransferReceiptLineTypeValues];
+
+export const stockTransferReceiptLineTypeConfig: Record<
+  StockTransferReceiptLineType,
+  { label: string; variant: BadgeVariant }
+> = {
+  RECEIVED: { label: 'Received', variant: 'success' },
+  WRITTEN_OFF: { label: 'Written off', variant: 'destructive' },
 };
 
 export const StockTransferActionValues = {
@@ -68,7 +84,7 @@ export interface StockTransferSite {
 }
 
 export interface StockTransferPartySite extends StockTransferSite {
-  gstin: string | null;
+  registrationNumber: string | null;
 }
 
 export interface StockTransferSupplier {
@@ -157,6 +173,7 @@ export interface StockTransferItemRow {
   remainingQty: number;
   neededBy: string | null;
   cancelReason: string | null;
+  purchaseItemAllocationId: string | null;
 }
 
 export type StockTransferItemsTableResponse = TableResponse<StockTransferItemRow>;
@@ -172,7 +189,7 @@ export interface StockTransferIssueRow {
   issueDate: string;
   documentType: StockTransferDocumentType;
   valueAtCost: CurrencyValue;
-  eWayBillNumber: string | null;
+  transportDocumentNumber: string | null;
   salesInvoice: StockTransferSalesInvoice | null;
   lineCount: number;
   createdAt: string;
@@ -190,7 +207,9 @@ export interface StockTransferReceiptRow {
 
 export type StockTransferReceiptsTableResponse = TableResponse<StockTransferReceiptRow>;
 
-export interface StockTransferEWayBill {
+// The document an issue travelled with, named as the rule it was issued under named it
+export interface StockTransferTransportDocument {
+  name: string;
   number: string;
   date: string;
   validUntil: string | null;
@@ -222,7 +241,7 @@ export interface StockTransferAddress {
   address: string | null;
   city: string | null;
   state: string | null;
-  pincode: string | null;
+  postalCode: string | null;
   country: string | null;
 }
 
@@ -235,7 +254,7 @@ export interface StockTransferIssueDetail {
   issueDate: string;
   documentType: StockTransferDocumentType;
   valueAtCost: CurrencyValue;
-  eWayBill: StockTransferEWayBill | null;
+  transportDocument: StockTransferTransportDocument | null;
   salesInvoice: StockTransferSalesInvoice | null;
   senderAddress: StockTransferAddress;
   receiverAddress: StockTransferAddress;
@@ -271,12 +290,20 @@ export interface StockTransferIssuePlanItem {
   picks: StockTransferIssuePick[];
 }
 
+export interface StockTransferIssuePlanTransportDocument {
+  name: string;
+  threshold: CurrencyValue;
+  // Whether the planned picks at cost reach the threshold; a tax invoice is checked against its total once raised
+  requiredAtCost: boolean;
+}
+
 export interface StockTransferIssuePlan {
   items: StockTransferIssuePlanItem[];
   documentType: StockTransferDocumentType;
   valueAtCost: CurrencyValue;
-  eWayBillThreshold: CurrencyValue;
-  eWayBillRequiredAtCost: boolean;
+  // The document goods sent from the supplying site's country or region travel with above a value; null where none is
+  // required
+  transportDocument: StockTransferIssuePlanTransportDocument | null;
 }
 
 export interface StockTransferReceiptPlanLine {
@@ -334,7 +361,7 @@ export interface CancelStockTransferItemPayload extends StockTransferItemRef {
   reason: string;
 }
 
-export interface IssueStockTransferEWayBillPayload {
+export interface IssueStockTransferTransportDocumentPayload {
   number: string;
   date: string;
   validUntil?: string;
@@ -348,7 +375,7 @@ export interface IssueStockTransferPayload {
   id: string;
   issueDate?: string;
   lines: { transferItemId: string; picks: { quantId: string; stockQty: number }[] }[];
-  eWayBill?: IssueStockTransferEWayBillPayload;
+  transportDocument?: IssueStockTransferTransportDocumentPayload;
 }
 
 export interface CreatedStockTransferIssue {
@@ -386,15 +413,15 @@ export interface WriteOffStockTransferPayload {
   lines: { issueLineId: string; stockQty: number }[];
 }
 
-// The document an issue between the two sites makes: a challan between sites under one GST number, a tax invoice
-// between two; unknown until the GST numbers are taken at Request
+// The document an issue between the two sites makes: a delivery note between sites under one tax registration number,
+// a tax invoice between two; unknown until the registration numbers are taken at Request
 export function expectedDocumentType(
   transfer: Pick<StockTransferDetail, 'supplyingSite' | 'receivingSite'>,
 ): StockTransferDocumentType | null {
-  const { gstin: from } = transfer.supplyingSite;
-  const { gstin: to } = transfer.receivingSite;
+  const { registrationNumber: from } = transfer.supplyingSite;
+  const { registrationNumber: to } = transfer.receivingSite;
   if (!from || !to) return null;
-  return from === to ? StockTransferDocumentTypeValues.DELIVERY_CHALLAN : StockTransferDocumentTypeValues.TAX_INVOICE;
+  return from === to ? StockTransferDocumentTypeValues.DELIVERY_NOTE : StockTransferDocumentTypeValues.TAX_INVOICE;
 }
 
 const notesField = z.string().max(1000, 'Notes must be at most 1000 characters');
@@ -436,7 +463,7 @@ export type StockTransferItemFormData = z.infer<ReturnType<typeof buildStockTran
 const optionalText = (max: number, label: string) => z.string().max(max, `${label} must be at most ${max} characters`);
 
 // The issue form: each pick within what its batch holds, each item within what is left to issue, something issued, and
-// an e-way bill when the plan's value at cost is over the sending state's threshold
+// the transport document when the plan's value at cost reaches the threshold of the supplying site's country or region
 export function buildIssueStockTransferSchema(plan: StockTransferIssuePlan) {
   const items = new Map(plan.items.map((item) => [item.transferItemId, item]));
   return z
@@ -448,13 +475,13 @@ export function buildIssueStockTransferSchema(plan: StockTransferIssuePlan) {
           picks: z.array(z.object({ quantId: z.uuid(), stockQty: zodNumericField({ required: 'Required', min: 0 }) })),
         }),
       ),
-      eWayBill: z.object({
-        number: optionalText(20, 'E-way bill number'),
+      transportDocument: z.object({
+        number: optionalText(50, 'Document number'),
         date: z.string().nullish(),
         validUntil: z.string().nullish(),
         vehicleNumber: optionalText(20, 'Vehicle number'),
         transporterName: optionalText(255, 'Transporter name'),
-        transporterId: optionalText(20, 'Transporter ID'),
+        transporterId: optionalText(50, 'Transporter ID'),
         distanceKm: zodNumericField({ nullable: true, integer: true, positive: true }),
       }),
     })
@@ -494,12 +521,17 @@ export function buildIssueStockTransferSchema(plan: StockTransferIssuePlan) {
       if (issuing.lte(0)) {
         ctx.addIssue({ code: 'custom', message: 'Pick a quantity to issue', path: ['lines'] });
       }
-      const eWayBillNumber = data.eWayBill.number.trim();
-      if (plan.eWayBillRequiredAtCost && !eWayBillNumber) {
-        ctx.addIssue({ code: 'custom', message: 'E-way bill number is required', path: ['eWayBill', 'number'] });
+      const transportDocumentNumber = data.transportDocument.number.trim();
+      const required = plan.transportDocument;
+      if (required?.requiredAtCost && !transportDocumentNumber) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${required.name} number is required`,
+          path: ['transportDocument', 'number'],
+        });
       }
-      if (eWayBillNumber && !data.eWayBill.date) {
-        ctx.addIssue({ code: 'custom', message: 'E-way bill date is required', path: ['eWayBill', 'date'] });
+      if (transportDocumentNumber && !data.transportDocument.date) {
+        ctx.addIssue({ code: 'custom', message: 'Document date is required', path: ['transportDocument', 'date'] });
       }
     });
 }
@@ -571,6 +603,6 @@ export type WriteOffStockTransferFormData = z.infer<ReturnType<typeof buildWrite
 
 // An address as one line, its parts in order; none when it has no parts
 export function formatStockTransferAddress(address: StockTransferAddress): string | null {
-  const parts = [address.address, address.city, address.state, address.pincode, address.country].filter(Boolean);
+  const parts = [address.address, address.city, address.state, address.postalCode, address.country].filter(Boolean);
   return parts.length > 0 ? parts.join(', ') : null;
 }

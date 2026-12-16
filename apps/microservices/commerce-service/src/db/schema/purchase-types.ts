@@ -112,6 +112,8 @@ export function purchaseTypeLabel(type: PurchaseType): string {
 
 export const ORDERED_FIRST_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] === PURCHASE_ORDER);
 
+export const TRANSFERRED_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] === STOCK_TRANSFER);
+
 export const DIRECT_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere(
   (steps) => steps[0] === GOODS_RECEIPT || steps[0] === RECEIVE_WITH_INVOICE,
 );

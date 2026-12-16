@@ -226,7 +226,7 @@ function toAddress(address: ShipmentAddressDto): ShipmentAddress {
     ...(address.line2 ? { line2: address.line2 } : {}),
     city: address.city,
     state: address.state,
-    pincode: address.pincode,
+    postalCode: address.postalCode,
     country: address.country,
   };
 }

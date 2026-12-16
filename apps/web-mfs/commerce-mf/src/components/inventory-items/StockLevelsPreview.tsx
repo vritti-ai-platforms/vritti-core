@@ -55,9 +55,12 @@ function previewDisplay(data: InventoryItemUnitsData, quantities: PreviewQuantit
     reorderPointGap: gap(quantities.reorderPoint),
     maxStockGap: gap(quantities.maxStock),
     locations: [],
+    inTransit: null,
     onPo: null,
     requested: null,
+    incomingTransfer: null,
     onOrder: null,
+    committed: null,
     withOrders: null,
     upToMax: null,
   };

@@ -73,11 +73,25 @@ export class SiteItemRowResponseDto {
   @ApiProperty({ type: [SiteStockLocationResponseDto], description: 'The locations holding the stock, largest first' })
   locations: SiteStockLocationResponseDto[];
 
+  @ApiProperty({ description: 'In transit to the site on stock transfers already issued, in the primary unit' })
+  inTransit: number;
+
   @ApiProperty({ description: 'Open on purchase orders at the site and not yet received, in the primary unit' })
   onPoPrimaryQty: number;
 
   @ApiProperty({ description: "Still only requested on the site's open purchases, in the primary unit" })
   requestedPrimaryQty: number;
+
+  @ApiProperty({
+    description:
+      'Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit',
+  })
+  incomingTransferPrimaryQty: number;
+
+  @ApiProperty({
+    description: 'Still to issue on requested stock transfers the site supplies, in the primary unit',
+  })
+  committedPrimaryQty: number;
 
   @ApiProperty({
     description: 'The purchasing group buying the item for the site; null when the site does not carry it',
@@ -114,9 +128,15 @@ export class ItemSiteStockResponseDto {
   @ApiProperty({ type: () => CurrencyAmountDto }) stockValue: CurrencyAmountDto;
   @ApiProperty({ enum: STOCK_STATUSES }) stockStatus: StockStatus;
   @ApiProperty({ type: [SiteStockLocationResponseDto] }) locations: SiteStockLocationResponseDto[];
+  @ApiProperty({ description: 'In transit to the site on issued stock transfers, in the primary unit' })
+  inTransit: number;
   @ApiProperty({ description: 'Open on purchase orders, in the primary unit' }) onPoPrimaryQty: number;
   @ApiProperty({ description: 'Still only requested on open purchases, in the primary unit' })
   requestedPrimaryQty: number;
+  @ApiProperty({ description: 'Still coming on draft and requested stock transfers, in the primary unit' })
+  incomingTransferPrimaryQty: number;
+  @ApiProperty({ description: 'Still to issue on requested stock transfers the site supplies, in the primary unit' })
+  committedPrimaryQty: number;
   @ApiProperty({ type: String, nullable: true }) purchasingGroupId: string | null;
   @ApiProperty({ type: String, nullable: true }) purchasingGroupName: string | null;
   @ApiProperty({ type: String, nullable: true }) purchasingGroupCode: string | null;

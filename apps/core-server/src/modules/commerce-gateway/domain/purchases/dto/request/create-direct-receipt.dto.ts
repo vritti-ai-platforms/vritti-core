@@ -69,7 +69,7 @@ export class CreateDirectReceiptDto {
 
   @Trim()
   @ApiPropertyOptional({
-    description: "Number on the supplier's delivery note (challan)",
+    description: "Number on the supplier's delivery note",
     nullable: true,
     maxLength: 100,
   })

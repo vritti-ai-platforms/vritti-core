@@ -50,8 +50,10 @@ const issueLine = (overrides: Partial<StockTransferIssueLineRow> = {}): StockTra
     lotId: 'lot-1',
     lotNumber: 'B1',
     expiryDate: '2027-06-30',
+    issueId: 'iss-1',
     supplierId: 'sup-1',
     unitCost: 200n,
+    unitPrice: null,
     stockQty: 30,
     settledQty: 0,
     transitQuantId: 'transit-1',
@@ -75,10 +77,12 @@ function setup({
   transfer = transferRow(),
   inTransit = [issueLine()],
   itemsAfter = [itemRow({ receivedQty: 30 })],
+  intercompanyBillingIds = [],
 }: {
   transfer?: StockTransferRow;
   inTransit?: StockTransferIssueLineRow[];
   itemsAfter?: StockTransferItemRow[];
+  intercompanyBillingIds?: string[];
 } = {}) {
   const calls: string[] = [];
   const transfersRepository = {
@@ -114,6 +118,8 @@ function setup({
   const locationsService = { assertStorageAtSite: jest.fn().mockResolvedValue(undefined) };
   const orderingService = { todayAt: jest.fn().mockReturnValue('2026-12-16') };
   const database = { runInTransaction: jest.fn().mockImplementation((work: () => unknown) => work()) };
+  const supplierBillingService = { findIntercompanyIdsForIssues: jest.fn().mockResolvedValue(intercompanyBillingIds) };
+  const supplierBillingHoldsService = { sync: jest.fn().mockResolvedValue(0) };
   const service = new StockTransferReceiptsService(
     database as never,
     transfersService,
@@ -123,8 +129,19 @@ function setup({
     ledgerService as never,
     locationsService as never,
     orderingService as never,
+    supplierBillingService as never,
+    supplierBillingHoldsService as never,
   );
-  return { service, calls, transfersRepository, receiptLinesRepository, quantsService, locationsService };
+  return {
+    service,
+    calls,
+    transfersRepository,
+    receiptLinesRepository,
+    quantsService,
+    locationsService,
+    supplierBillingService,
+    supplierBillingHoldsService,
+  };
 }
 
 describe('StockTransferReceiptsService.create', () => {
@@ -218,6 +235,31 @@ describe('StockTransferReceiptsService.create', () => {
     expect(locationsService.assertStorageAtSite).toHaveBeenCalledWith('loc-store', 'lines.0.locationId');
   });
 
+  it('receives a transfer from another legal entity at its transfer price, and rechecks its invoices', async () => {
+    const { service, quantsService, supplierBillingService, supplierBillingHoldsService } = setup({
+      inTransit: [issueLine({ unitPrice: 220n })],
+      intercompanyBillingIds: ['bill-1'],
+    });
+    await service.create(
+      { id: 'st-1', lines: [{ issueLineId: 'line-1', stockQty: 30, locationId: 'loc-store' }] },
+      headers,
+      'INR',
+    );
+    expect(quantsService.createQuantScoped).toHaveBeenCalledWith(expect.objectContaining({ unitCost: 220n }));
+    expect(supplierBillingService.findIntercompanyIdsForIssues).toHaveBeenCalledWith(['iss-1']);
+    expect(supplierBillingHoldsService.sync).toHaveBeenCalledWith('bill-1', 'INR');
+  });
+
+  it('leaves invoices alone for a transfer within the legal entity', async () => {
+    const { service, supplierBillingService } = setup();
+    await service.create(
+      { id: 'st-1', lines: [{ issueLineId: 'line-1', stockQty: 30, locationId: 'loc-store' }] },
+      headers,
+      'INR',
+    );
+    expect(supplierBillingService.findIntercompanyIdsForIssues).not.toHaveBeenCalled();
+  });
+
   it('refuses the supplying site (409)', async () => {
     const { service } = setup();
     await expect(
@@ -238,6 +280,7 @@ describe('StockTransferReceiptsService.writeOff', () => {
     await service.writeOff(
       { id: 'st-1', reason: 'Damaged on the way', lines: [{ issueLineId: 'line-1', stockQty: 2 }] },
       headers,
+      'INR',
     );
 
     expect(receiptLinesRepository.createMany).toHaveBeenCalledWith([

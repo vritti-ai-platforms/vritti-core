@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, desc, eq, inArray } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
@@ -25,7 +25,11 @@ import { inTransitOf, remainingOf } from '../dto/entity/stock-transfer-item-row.
 import { StockTransferRowDto } from '../dto/entity/stock-transfer-row.dto';
 import { type StockTransferView, StockTransferViewValues } from '../dto/request/stock-transfers-table-query.dto';
 import { StockTransferItemsDomainRepository } from '../repositories/stock-transfer-items.repository';
-import { type StockTransferRow, StockTransfersDomainRepository } from '../repositories/stock-transfers.repository';
+import {
+  type IntercompanyTerms,
+  type StockTransferRow,
+  StockTransfersDomainRepository,
+} from '../repositories/stock-transfers.repository';
 
 export type NewStockTransferInput = {
   siteId: string;
@@ -34,12 +38,16 @@ export type NewStockTransferInput = {
   supplyingSiteId: string;
   supplyingLegalEntityId: string;
   purchasingOrganizationId: string;
+  purchasingGroupId: string | null;
   notes?: string | null;
 };
 
-export type StockTransferRegistrations = {
+// What a request needs to know of the two sites now: their tax registrations and their legal entities' currencies
+export type StockTransferRequestSites = {
   supplyingRegistrationId: string | null;
   receivingRegistrationId: string | null;
+  supplyingCurrencyCode: string;
+  receivingCurrencyCode: string;
 };
 
 @Injectable()
@@ -70,9 +78,14 @@ export class StockTransfersDomainService {
     private readonly itemsRepository: StockTransferItemsDomainRepository,
   ) {}
 
-  // Raises a draft transfer at the receiving site, refusing a second draft from the same supplier
+  // Raises a draft transfer at the receiving site, refusing a second draft from the same supplier for the same purchasing
+  // group (none for one the site raises by hand)
   async create(input: NewStockTransferInput): Promise<StockTransfer> {
-    const draft = await this.repository.findOpenDraft(input.siteId, input.supplierId);
+    const draft = await this.repository.findOpenDraft({
+      siteId: input.siteId,
+      supplierId: input.supplierId,
+      purchasingGroupId: input.purchasingGroupId,
+    });
     if (draft) {
       throw new ConflictException({
         label: 'Draft Transfer Exists',
@@ -88,6 +101,7 @@ export class StockTransfersDomainService {
       supplyingSiteId: input.supplyingSiteId,
       supplyingLegalEntityId: input.supplyingLegalEntityId,
       purchasingOrganizationId: input.purchasingOrganizationId,
+      purchasingGroupId: input.purchasingGroupId,
       transferNumber,
       notes: input.notes,
     });
@@ -101,18 +115,22 @@ export class StockTransfersDomainService {
     await this.updateOrThrow(transfer, [StockTransferStatusValues.DRAFT], { notes });
   }
 
-  // Requests a draft transfer from its supplying site, snapshotting both sites' tax registrations
+  // Requests a draft transfer from its supplying site, snapshotting both sites' tax registrations and, from another legal
+  // entity, the markup and payment term the receiving legal entity enrolled the supplier on
   async request(
     transfer: StockTransferRow,
-    registrations: StockTransferRegistrations,
+    sites: StockTransferRequestSites,
     userId: string,
     blockers: StockTransferBlockers,
   ): Promise<void> {
     this.assertMay(blockers.request, 'Cannot Request Transfer');
+    const terms = isIntercompany(transfer) ? await this.requireIntercompanyTerms(transfer, sites) : null;
     await this.updateOrThrow(transfer, [StockTransferStatusValues.DRAFT], {
       status: StockTransferStatusValues.REQUESTED,
-      supplyingRegistrationId: registrations.supplyingRegistrationId,
-      receivingRegistrationId: registrations.receivingRegistrationId,
+      supplyingRegistrationId: sites.supplyingRegistrationId,
+      receivingRegistrationId: sites.receivingRegistrationId,
+      transferMarkupPercent: terms ? terms.transferMarkupPercent : null,
+      paymentTermId: terms ? terms.paymentTermId : null,
       requestedAt: new Date(),
       requestedBy: userId,
     });
@@ -190,6 +208,54 @@ export class StockTransfersDomainService {
     return StockTransferDto.from(await this.findDetailOrThrow(id));
   }
 
+  // The terms a transfer between legal entities is sold on, refusing one that can't be: the supplier not enrolled in the
+  // receiving legal entity or held there, a site without a tax registration (a sale between companies needs both), the
+  // legal entities in different countries or trading in different currencies
+  async requireIntercompanyTerms(
+    transfer: StockTransferRow,
+    sites: StockTransferRequestSites,
+  ): Promise<IntercompanyTerms> {
+    const terms = await this.repository.findIntercompanyTerms(transfer.supplierId, transfer.legalEntityId);
+    if (!terms) {
+      throw new BadRequestException({
+        label: 'Not Enrolled in the Legal Entity',
+        detail: `${transfer.supplierCode} is a site of another legal entity; enroll it in the receiving legal entity with a payment term and transfer markup first.`,
+      });
+    }
+    if (!terms.isActive || terms.postingBlocked) {
+      throw new BadRequestException({
+        label: terms.isActive ? 'Posting Blocked' : 'Supplier Inactive',
+        detail: terms.isActive
+          ? `The receiving legal entity has blocked posting invoices of ${transfer.supplierCode}.`
+          : `${transfer.supplierCode} is inactive in the receiving legal entity.`,
+      });
+    }
+    if (!sites.supplyingRegistrationId || !sites.receivingRegistrationId) {
+      throw new BadRequestException({
+        label: 'Tax Registration Needed',
+        detail: `Stock sold to another legal entity travels on a tax invoice naming both companies' registrations; register the ${sites.supplyingRegistrationId ? 'receiving' : 'supplying'} site first.`,
+      });
+    }
+    const countries = await this.repository.findLegalEntityCountries([
+      transfer.supplyingLegalEntityId,
+      transfer.legalEntityId,
+    ]);
+    const supplyingCountry = countries.get(transfer.supplyingLegalEntityId);
+    if (!supplyingCountry || supplyingCountry !== countries.get(transfer.legalEntityId)) {
+      throw new BadRequestException({
+        label: 'Different Countries',
+        detail: "Transfers between legal entities in different countries are exports; they aren't supported.",
+      });
+    }
+    if (sites.supplyingCurrencyCode !== sites.receivingCurrencyCode) {
+      throw new BadRequestException({
+        label: 'Different Currencies',
+        detail: `The supplying legal entity keeps its books in ${sites.supplyingCurrencyCode} and the receiving one in ${sites.receivingCurrencyCode}; transfers between them aren't supported.`,
+      });
+    }
+    return terms;
+  }
+
   // Loads a transfer with its supplier, registrations and progress, or refuses an unknown one
   async findDetailOrThrow(id: string): Promise<StockTransferRow> {
     const transfer = await this.repository.findDetail(id);
@@ -203,8 +269,6 @@ export class StockTransfersDomainService {
     view: StockTransferView,
     state: TableState,
   ): Promise<{ result: StockTransferRowDto[]; count: number }> {
-    const orderBy = FilterProcessor.buildOrderBy(state.sort, StockTransfersDomainService.SORT_FIELD_MAP);
-    const { limit = 20, offset = 0 } = state.pagination;
     const inView =
       view === StockTransferViewValues.INCOMING
         ? eq(stockTransfers.siteId, siteId)
@@ -212,17 +276,23 @@ export class StockTransfersDomainService {
             eq(stockTransfers.supplyingSiteId, siteId),
             inArray(stockTransfers.status, [StockTransferStatusValues.REQUESTED, StockTransferStatusValues.COMPLETED]),
           );
-    const { result, count } = await this.repository.findForTable({
-      where: and(
-        inView,
-        FilterProcessor.buildWhere(state.filters, StockTransfersDomainService.FILTER_FIELD_MAP),
-        FilterProcessor.buildSearch(state.search, StockTransfersDomainService.SEARCH_FIELD_MAP),
+    return this.findPage(inView, state);
+  }
+
+  // Returns one page of the purchasing organization's transfers, only those of the caller's purchasing groups when the
+  // caller is limited to some (a transfer raised by a site, with no group, then stays out)
+  findForPurchasingOrgTable(
+    purchasingOrganizationId: string,
+    purchasingGroupIds: string | undefined,
+    state: TableState,
+  ): Promise<{ result: StockTransferRowDto[]; count: number }> {
+    return this.findPage(
+      and(
+        eq(stockTransfers.purchasingOrganizationId, purchasingOrganizationId),
+        purchasingGroupIds ? inArray(stockTransfers.purchasingGroupId, purchasingGroupIds.split(',')) : undefined,
       ),
-      orderBy: orderBy.length > 0 ? orderBy : [desc(stockTransfers.createdAt)],
-      limit,
-      offset,
-    });
-    return { result: result.map(StockTransferRowDto.from), count };
+      state,
+    );
   }
 
   // Explains what keeps each action from running for the caller's site, or null when it may: the receiving site edits,
@@ -269,6 +339,44 @@ export class StockTransfersDomainService {
     };
   }
 
+  // Explains what keeps each action from running for a purchasing organization, or null when it may: it requests its own
+  // drafts and cancels its own transfers nothing of which is issued, in the caller's purchasing groups; the sites do the
+  // rest
+  blockersForPurchasingOrg(
+    transfer: StockTransferRow,
+    purchasingOrganizationId: string,
+    purchasingGroupIds: string | undefined,
+  ): StockTransferBlockers {
+    const status = `"${transfer.transferNumber}" is ${StockTransferStatusLabels[transfer.status].toLowerCase()}.`;
+    const isDraft = transfer.status === StockTransferStatusValues.DRAFT;
+    const isRequested = transfer.status === StockTransferStatusValues.REQUESTED;
+    const isCallersGroup =
+      !purchasingGroupIds ||
+      (transfer.purchasingGroupId !== null && purchasingGroupIds.split(',').includes(transfer.purchasingGroupId));
+    const notOurs =
+      transfer.purchasingOrganizationId !== purchasingOrganizationId
+        ? 'Another purchasing organization raised this transfer.'
+        : !isCallersGroup
+          ? 'Its purchasing group is not one of yours.'
+          : null;
+    const receivingOnly = 'Only the receiving site does this.';
+    return {
+      edit: receivingOnly,
+      request: notOurs !== null ? notOurs : !isDraft ? status : transfer.itemCount === 0 ? 'It has no items.' : null,
+      cancel:
+        notOurs !== null
+          ? notOurs
+          : !isDraft && !isRequested
+            ? status
+            : new Decimal(transfer.progress.issuedQty).greaterThan(0)
+              ? 'Stock is already issued; the receiving site cancels the items left to issue instead.'
+              : null,
+      delete: receivingOnly,
+      receive: receivingOnly,
+      issue: 'Only the supplying site issues stock.',
+    };
+  }
+
   // The actions nothing blocks
   availableActions(blockers: StockTransferBlockers): StockTransferAction[] {
     return Object.values(StockTransferActionValues).filter(
@@ -290,6 +398,16 @@ export class StockTransfersDomainService {
     return { success: true, message: `Transfer "${transfer.transferNumber}" deleted.` };
   }
 
+  // Deletes a draft transfer left without items, returning its number, or null when it still has some or is past its
+  // draft
+  async deleteIfEmptyDraft(transferId: string): Promise<string | null> {
+    const transfer = await this.findDetailOrThrow(transferId);
+    if (transfer.status !== StockTransferStatusValues.DRAFT || transfer.itemCount > 0) return null;
+    await this.repository.delete(transfer.id);
+    this.logger.log(`Deleted empty draft stock transfer ${transfer.transferNumber}`);
+    return transfer.transferNumber;
+  }
+
   // Updates the transfer while it is still in one of the statuses, refusing one another request just moved on
   private async updateOrThrow(
     transfer: StockTransferRow,
@@ -302,4 +420,29 @@ export class StockTransfersDomainService {
       detail: `"${transfer.transferNumber}" changed meanwhile; reload it and try again.`,
     });
   }
+
+  // Reads one page of the transfers in scope, filtered, searched and sorted as the table state asks, newest first
+  private async findPage(
+    scope: SQL | undefined,
+    state: TableState,
+  ): Promise<{ result: StockTransferRowDto[]; count: number }> {
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, StockTransfersDomainService.SORT_FIELD_MAP);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const { result, count } = await this.repository.findForTable({
+      where: and(
+        scope,
+        FilterProcessor.buildWhere(state.filters, StockTransfersDomainService.FILTER_FIELD_MAP),
+        FilterProcessor.buildSearch(state.search, StockTransfersDomainService.SEARCH_FIELD_MAP),
+      ),
+      orderBy: orderBy.length > 0 ? orderBy : [desc(stockTransfers.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map(StockTransferRowDto.from), count };
+  }
+}
+
+// Whether the transfer goes from a site of one legal entity to a site of another: a sale between the two companies
+export function isIntercompany(transfer: Pick<StockTransfer, 'legalEntityId' | 'supplyingLegalEntityId'>): boolean {
+  return transfer.legalEntityId !== transfer.supplyingLegalEntityId;
 }

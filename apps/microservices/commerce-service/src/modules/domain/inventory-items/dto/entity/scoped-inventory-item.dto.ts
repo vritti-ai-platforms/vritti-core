@@ -23,8 +23,11 @@ export type SiteStockTableItemDto = InventoryItemDto & {
   stockStatus: StockStatus | null;
   locations: SiteStockLocationDto[];
   displayUnitRatios: DisplayUnitRatios;
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;
   purchasingGroupCode: string | null;

@@ -17,7 +17,7 @@ export const InventoryItemFieldsFragment = graphql(`
     uomSymbol
     taxClassId
     taxClassName
-    hsnCode
+    commodityCode
     canDelete
     createdAt
     updatedAt

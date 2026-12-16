@@ -18,11 +18,12 @@ export const SupplierBillingStatusValues = {
   CANCELLED: 'CANCELLED',
 } as const satisfies Record<SupplierBillingStatus, SupplierBillingStatus>;
 
-export const SUPPLIER_BILLING_SOURCES = ['ENTERED', 'SELF_INVOICED'] as const;
+export const SUPPLIER_BILLING_SOURCES = ['ENTERED', 'SELF_INVOICED', 'INTERCOMPANY'] as const;
 export type SupplierBillingSource = (typeof SUPPLIER_BILLING_SOURCES)[number];
 export const SupplierBillingSourceValues = {
   ENTERED: 'ENTERED',
   SELF_INVOICED: 'SELF_INVOICED',
+  INTERCOMPANY: 'INTERCOMPANY',
 } as const satisfies Record<SupplierBillingSource, SupplierBillingSource>;
 
 export const SUPPLIER_BILLING_PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID'] as const;
@@ -124,6 +125,24 @@ export class SupplierBillingLineResponseDto {
 
   @ApiPropertyOptional({ description: 'Receipt lot invoiced', type: String, nullable: true })
   goodsReceiptLotId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Stock transfer line invoiced, on an INTERCOMPANY invoice',
+    type: String,
+    nullable: true,
+  })
+  stockTransferItemId: string | null;
+
+  @ApiPropertyOptional({ description: 'Stock transfer of that line', type: String, nullable: true })
+  stockTransferId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Stock transfer number',
+    type: String,
+    nullable: true,
+    example: 'ST-202612-0001',
+  })
+  transferNumber: string | null;
 
   @ApiPropertyOptional({ description: "Batch number, the receipt lot's", type: String, nullable: true })
   lotNumber: string | null;
@@ -264,8 +283,19 @@ export class SupplierBillingResponseDto {
   @ApiProperty({ description: 'Date tax is determined on (YYYY-MM-DD)' })
   taxDate: string;
 
-  @ApiProperty({ description: "Entered from the supplier's document or self-invoiced", enum: SUPPLIER_BILLING_SOURCES })
+  @ApiProperty({
+    description:
+      "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
+    enum: SUPPLIER_BILLING_SOURCES,
+  })
   source: SupplierBillingSource;
+
+  @ApiPropertyOptional({
+    description: "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+    type: String,
+    nullable: true,
+  })
+  salesInvoiceId: string | null;
 
   @ApiProperty({ description: "Invoice currency, one of the supplier's (ISO 4217)", example: 'INR' })
   currencyCode: string;
@@ -319,13 +349,18 @@ export class SupplierBillingResponseDto {
   })
   isPayable: boolean;
 
-  @ApiProperty({ description: 'Whether the header and lines can be edited (not cancelled)' })
+  @ApiProperty({
+    description:
+      'Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)',
+  })
   canEdit: boolean;
 
   @ApiProperty({ description: 'Whether the invoice can be posted (a draft with lines)' })
   canPost: boolean;
 
-  @ApiProperty({ description: 'Whether the invoice can be cancelled' })
+  @ApiProperty({
+    description: 'Whether the invoice can be cancelled; never one made with an intercompany sales invoice',
+  })
   canCancel: boolean;
 
   @ApiProperty({ description: 'Whether the invoice can be deleted (a draft)' })

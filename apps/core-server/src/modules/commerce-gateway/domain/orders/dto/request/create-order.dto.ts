@@ -21,7 +21,7 @@ export class CreateOrderDto {
 
   @ApiPropertyOptional({
     description:
-      "One of the customer's active addresses, with a 6-digit pincode; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
+      "One of the customer's active addresses, with a postal code; required for a DELIVERY order, refused for a TAKEAWAY (pickup) order. The order keeps the address as it is now",
     format: 'uuid',
   })
   @ValidateIf((dto: CreateOrderDto) => dto.type === 'DELIVERY' || dto.partyAddressId !== undefined)

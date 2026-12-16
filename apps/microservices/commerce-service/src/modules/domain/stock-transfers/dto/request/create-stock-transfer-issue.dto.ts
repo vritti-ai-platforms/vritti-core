@@ -38,11 +38,11 @@ export class StockTransferIssueLineDto {
   picks: StockTransferIssuePickDto[];
 }
 
-export class StockTransferEWayBillDto {
+export class StockTransferTransportDocumentDto {
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(20)
+  @MaxLength(50)
   number: string;
 
   @IsDateString({ strict: true })
@@ -69,7 +69,7 @@ export class StockTransferEWayBillDto {
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @MaxLength(50)
   transporterId?: string | null;
 
   @IsOptional()
@@ -97,8 +97,8 @@ export class CreateStockTransferIssueDto {
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => StockTransferEWayBillDto)
-  eWayBill?: StockTransferEWayBillDto | null;
+  @Type(() => StockTransferTransportDocumentDto)
+  transportDocument?: StockTransferTransportDocumentDto | null;
 
   @ValidateNested()
   @Type(() => TransferSiteContextDto)

@@ -35,6 +35,7 @@ import {
   purchaseOrderScheduleLines,
   purchases,
   SiteItemStatusValues,
+  stockTransferItems,
   supplierOfferedUomIds,
   supplierQuotationItems,
   supplierQuotations,
@@ -70,6 +71,9 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   siteId: string;
   purchasingGroupId: string;
   purchaseType: PurchaseType | null;
+  // The site an internal supplier is and that site's legal entity; null for an outside supplier
+  supplyingSiteId: string | null;
+  supplyingLegalEntityId: string | null;
   releasedAt: Date | null;
   neededBy: string | null;
   inventoryItemId: string;
@@ -223,6 +227,10 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         siteId: purchaseItems.siteId,
         purchasingGroupId: purchaseItems.purchasingGroupId,
         purchaseType: allocationPurchaseType,
+        supplyingSiteId: suppliers.supplyingSiteId,
+        supplyingLegalEntityId: sql<
+          string | null
+        >`case when ${suppliers.supplyingSiteId} is null then null else ${parties.legalEntityId} end`,
         releasedAt: purchaseItems.releasedAt,
         neededBy: purchaseItems.neededBy,
         inventoryItemId: inventoryItems.id,
@@ -261,7 +269,8 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
-  // Deletes the allocations of a purchase's items that no schedule line ever put on a PO, returning them
+  // Deletes the allocations of a purchase's items that no schedule line ever put on a PO nor any line on a stock transfer,
+  // returning them
   async deleteUnscheduledForPurchase(purchaseId: string): Promise<PurchaseItemAllocation[]> {
     const itemsOfPurchase = this.db
       .select({ id: purchaseItems.id })
@@ -271,9 +280,19 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       .select({ one: sql`1` })
       .from(purchaseOrderScheduleLines)
       .where(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, purchaseItemAllocations.id));
+    const transferLine = this.db
+      .select({ one: sql`1` })
+      .from(stockTransferItems)
+      .where(eq(stockTransferItems.purchaseItemAllocationId, purchaseItemAllocations.id));
     return this.db
       .delete(purchaseItemAllocations)
-      .where(and(inArray(purchaseItemAllocations.purchaseItemId, itemsOfPurchase), notExists(scheduleLine)))
+      .where(
+        and(
+          inArray(purchaseItemAllocations.purchaseItemId, itemsOfPurchase),
+          notExists(scheduleLine),
+          notExists(transferLine),
+        ),
+      )
       .returning();
   }
 

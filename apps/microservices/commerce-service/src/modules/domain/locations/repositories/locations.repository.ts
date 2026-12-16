@@ -58,6 +58,13 @@ export class LocationsDomainRepository extends PrimaryBaseRepository<typeof loca
     return this.exists(and(eq(locations.id, locationId), eq(locations.siteId, siteId ?? currentSiteId())) as SQL);
   }
 
+  // Returns true when the location is a transit one, holding stock on its way between sites
+  isTransit(locationId: string): Promise<boolean> {
+    return this.exists(
+      and(eq(locations.id, locationId), eq(locations.locationRole, LocationRoleValues.TRANSIT)) as SQL,
+    );
+  }
+
   // Returns the site in context's transit location, creating it the first time: where stock issued to it waits until
   // it is received
   async findOrCreateTransit(): Promise<string> {

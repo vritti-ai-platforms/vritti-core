@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsNotEmpty, IsObject, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsObject, IsString, Max, MaxLength, Min } from 'class-validator';
 import { type ShipmentPaymentMode, ShipmentPaymentModeValues } from '@/db/schema';
 import { type ProviderAccountMode, ProviderAccountModeValues } from '../../provider-transport';
 
@@ -16,11 +16,13 @@ export class EstimateProviderChargeDto {
   @IsObject()
   credentials: Record<string, string>;
 
-  @Matches(/^\d{6}$/)
-  pickupPincode: string;
+  @IsNotEmpty()
+  @MaxLength(20)
+  pickupPostalCode: string;
 
-  @Matches(/^\d{6}$/)
-  deliveryPincode: string;
+  @IsNotEmpty()
+  @MaxLength(20)
+  deliveryPostalCode: string;
 
   @IsInt()
   @Min(1)

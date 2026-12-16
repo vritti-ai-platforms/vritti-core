@@ -30,6 +30,7 @@ import {
   inventoryStockLevels,
   LocationRoleValues,
   locations,
+  quantInTransit,
   quantOnHand,
   type SerialStatus,
   SerialStatusValues,
@@ -195,6 +196,11 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       orderBy: options.orderBy,
       limit: options.limit,
     });
+  }
+
+  // Returns true when the quant sits in a transit location, on its way between sites
+  isInTransit(quantId: string): Promise<boolean> {
+    return this.exists(and(eq(inventoryItemQuants.id, quantId), quantInTransit) as SQL);
   }
 
   async findByIdWithRefs(id: string): Promise<InventoryItemQuantWithRefs | undefined> {

@@ -32,8 +32,11 @@ function candidate(overrides: Partial<PurchaseCandidateRow> = {}): PurchaseCandi
     safetyStock: 135,
     maxStock: 900,
     onHand: 200,
+    inTransit: 0,
     onPoPrimaryQty: 300,
     requestedPrimaryQty: 0,
+    incomingTransferPrimaryQty: 0,
+    committedPrimaryQty: 0,
     stockValue: 0n,
     locations: [],
     createdAt: new Date('2026-11-01T00:00:00Z'),
@@ -184,6 +187,18 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
       upToMaxPrimaryQty: 405,
       onPoPrimaryQty: 300,
       fillPrimaryQty: 400,
+    });
+  });
+
+  it('counts transfers coming in as on order and stock committed to other sites as leaving', async () => {
+    // 900 − (195 + 300 + 50 − 100) = 455 short → 45 whole strips = 450 tablets
+    await expect(
+      fillOf(candidate({ onHand: 195, incomingTransferPrimaryQty: 50, committedPrimaryQty: 100 })),
+    ).resolves.toMatchObject({
+      upToMaxPrimaryQty: 455,
+      incomingTransferPrimaryQty: 50,
+      committedPrimaryQty: 100,
+      fillPrimaryQty: 450,
     });
   });
 

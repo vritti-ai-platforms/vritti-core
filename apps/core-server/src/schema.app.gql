@@ -400,7 +400,7 @@ type InventoryItem {
   uomSymbol: String!
   taxClassId: String!
   taxClassName: String!
-  hsnCode: String
+  commodityCode: String
   canDelete: Boolean!
   createdAt: String!
   updatedAt: String!
@@ -487,7 +487,7 @@ enum AppSiteType {
 
 type DeliveryCheck {
   siteId: ID!
-  pincode: String!
+  postalCode: String!
   status: DeliveryStatus!
 
   """Whether a courier of the store takes cash on delivery there."""
@@ -661,8 +661,8 @@ type Query {
 }
 
 input DeliveryChecksInput {
-  """The six-digit pincode to deliver to."""
-  pincode: String!
+  """The postal code to deliver to."""
+  postalCode: String!
 
   """The stores to check, at most 20."""
   siteIds: [ID!]!

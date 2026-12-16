@@ -41,13 +41,13 @@ export interface LogisticsProviderTransport {
   ): Promise<ProviderBooking>;
   // Cancels a parcel the provider has not picked up yet
   cancelShipment(credentials: Record<string, string>, mode: ProviderAccountMode, awbNumber: string): Promise<void>;
-  // Asks what carrying a parcel between two pincodes would cost. Books nothing
+  // Asks what carrying a parcel between two postal codes would cost. Books nothing
   estimateCharge(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     parcel: ProviderEstimateInput,
   ): Promise<ProviderEstimate>;
-  // Asks whether the provider collects from one pincode and delivers to another, prepaid and cash on delivery. Never
+  // Asks whether the provider collects from one postal code and delivers to another, prepaid and cash on delivery. Never
   // throws for a provider that fails: a part it could not answer is null
   checkServiceability(
     credentials: Record<string, string>,
@@ -81,8 +81,8 @@ export interface ProviderLabel {
 
 // The parcel a provider is asked to price
 export interface ProviderEstimateInput {
-  pickupPincode: string;
-  deliveryPincode: string;
+  pickupPostalCode: string;
+  deliveryPostalCode: string;
   weightGrams: number;
   paymentMode: ShipmentPaymentMode;
 }
@@ -101,8 +101,8 @@ export interface ProviderEstimate {
 }
 
 export interface ProviderServiceabilityRoute {
-  pickupPincode: string;
-  deliveryPincode: string;
+  pickupPostalCode: string;
+  deliveryPostalCode: string;
 }
 
 export interface ProviderServiceability {

@@ -48,69 +48,72 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
 
   return (
     <div className="flex flex-col gap-2">
-      {allocations.map((allocation) => (
-        <div key={allocation.id} className="flex flex-wrap items-center gap-2">
-          <Badge variant="outline">{allocation.supplierName}</Badge>
-          <Badge variant={allocationState(allocation).variant}>{allocationState(allocation).label}</Badge>
-          <span className="font-mono text-sm">
-            {`${fmt.number(allocation.uomQty).primary} ${allocation.uomSymbol} = ${fmt.number(allocation.primaryUomQty).primary} ${item.primaryUomSymbol}`}
-          </span>
-          <span className="font-mono text-sm text-muted-foreground">
-            {allocation.isPriced
-              ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
-              : 'Priced on the supplier invoice'}
-          </span>
-          {allocation.orderDate && (
-            <span className="text-sm text-muted-foreground">{`Order date ${fmt.date(allocation.orderDate).primary}`}</span>
-          )}
-          {allocation.quotationNumber && <Badge variant="outline">{allocation.quotationNumber}</Badge>}
-          {!readOnly && (
-            <RowActions
-              actions={[
-                {
-                  id: 'edit',
-                  icon: Pencil,
-                  label: 'Edit',
-                  permission: binding.permissions.edit,
-                  disabled: !allocation.isEditable,
-                  disabledTip: lockTip,
-                  dialog: {
-                    title: 'Edit Allocation',
-                    description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
-                    className: 'max-w-2xl',
-                    content: (close) => (
-                      <EditAllocationDialog
-                        binding={binding}
-                        purchase={purchase}
-                        item={item}
-                        allocation={allocation}
-                        onSuccess={close}
-                        onCancel={close}
-                      />
-                    ),
+      {allocations.map((allocation) => {
+        const state = allocationState(allocation, allocation.supplyingSite !== null);
+        return (
+          <div key={allocation.id} className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{allocation.supplierName}</Badge>
+            <Badge variant={state.variant}>{state.label}</Badge>
+            <span className="font-mono text-sm">
+              {`${fmt.number(allocation.uomQty).primary} ${allocation.uomSymbol} = ${fmt.number(allocation.primaryUomQty).primary} ${item.primaryUomSymbol}`}
+            </span>
+            <span className="font-mono text-sm text-muted-foreground">
+              {allocation.isPriced
+                ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
+                : 'Priced on the supplier invoice'}
+            </span>
+            {allocation.orderDate && (
+              <span className="text-sm text-muted-foreground">{`Order date ${fmt.date(allocation.orderDate).primary}`}</span>
+            )}
+            {allocation.quotationNumber && <Badge variant="outline">{allocation.quotationNumber}</Badge>}
+            {!readOnly && (
+              <RowActions
+                actions={[
+                  {
+                    id: 'edit',
+                    icon: Pencil,
+                    label: 'Edit',
+                    permission: binding.permissions.edit,
+                    disabled: !allocation.isEditable,
+                    disabledTip: lockTip,
+                    dialog: {
+                      title: 'Edit Allocation',
+                      description: `Change what ${allocation.supplierName} supplies of ${item.inventoryItemName}.`,
+                      className: 'max-w-2xl',
+                      content: (close) => (
+                        <EditAllocationDialog
+                          binding={binding}
+                          purchase={purchase}
+                          item={item}
+                          allocation={allocation}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ),
+                    },
                   },
-                },
-                {
-                  id: 'remove',
-                  icon: Trash2,
-                  label: 'Remove',
-                  variant: 'destructive',
-                  permission: binding.permissions.edit,
-                  disabled: !allocation.isEditable,
-                  disabledTip: lockTip,
-                  confirm: {
-                    title: `Remove ${allocation.supplierName}'s allocation?`,
-                    description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,
-                    confirmLabel: 'Remove',
+                  {
+                    id: 'remove',
+                    icon: Trash2,
+                    label: 'Remove',
                     variant: 'destructive',
+                    permission: binding.permissions.edit,
+                    disabled: !allocation.isEditable,
+                    disabledTip: lockTip,
+                    confirm: {
+                      title: `Remove ${allocation.supplierName}'s allocation?`,
+                      description: `${item.inventoryItemName} is no longer sourced from ${allocation.supplierName} for this allocation.`,
+                      confirmLabel: 'Remove',
+                      variant: 'destructive',
+                    },
+                    onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
                   },
-                  onClick: () => removeMutation.mutateAsync({ id: purchase.id, allocationId: allocation.id }),
-                },
-              ]}
-            />
-          )}
-        </div>
-      ))}
+                ]}
+              />
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };

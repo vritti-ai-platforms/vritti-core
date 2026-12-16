@@ -25,7 +25,7 @@ export class StockTransferIssueRowResponseDto {
   issueDate: string;
 
   @ApiProperty({
-    description: 'DELIVERY_CHALLAN between sites under one registration; TAX_INVOICE between two',
+    description: 'DELIVERY_NOTE between sites under one tax registration; TAX_INVOICE between two',
     enum: Object.values(StockTransferDocumentTypeValues),
   })
   documentType: StockTransferDocumentType;
@@ -33,13 +33,18 @@ export class StockTransferIssueRowResponseDto {
   @ApiProperty({ type: CurrencyAmountDto, description: 'What the issued stock is worth at cost' })
   valueAtCost: CurrencyAmountDto;
 
-  @ApiProperty({ type: String, nullable: true, example: '341012345678' })
-  eWayBillNumber: string | null;
+  @ApiProperty({
+    description: 'Number of the transport document it travelled with; null when none was needed',
+    type: String,
+    nullable: true,
+    example: '341012345678',
+  })
+  transportDocumentNumber: string | null;
 
   @ApiProperty({
     type: StockTransferSalesInvoiceResponseDto,
     nullable: true,
-    description: 'The tax invoice raised for it; null for a challan',
+    description: 'The tax invoice raised for it; null for a delivery note',
   })
   salesInvoice: StockTransferSalesInvoiceResponseDto | null;
 

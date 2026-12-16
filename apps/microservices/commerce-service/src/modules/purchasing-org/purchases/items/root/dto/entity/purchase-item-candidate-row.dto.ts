@@ -5,7 +5,7 @@ import type { SiteStockTableRowDto } from '@/modules/site/inventory-items/root/d
 // shows it — with what is already on order for it — how much reaches its maximum, and the units its quantity can be
 // entered in
 export type PurchaseItemCandidateRowDto = SiteStockTableRowDto & {
-  // Maximum stock less on hand and on order, never below 0; null without stock levels
+  // Maximum stock less where the stock lands (on hand, on order, less committed), never below 0; null without levels
   upToMaxPrimaryQty: number | null;
   // What "Fill to max" adds: up to the maximum in whole display units, at least one; null when nothing is needed
   fillPrimaryQty: number | null;

@@ -23,7 +23,7 @@ import type {
 } from '@/modules/logistics-gateway/delivery-check/dto/response/delivery-check-response.dto';
 import type { DeliveryStatus } from '@/modules/logistics-gateway/delivery-check/graphql/delivery-check.type';
 import { DeliveryCheckService } from '@/modules/logistics-gateway/delivery-check/services/delivery-check.service';
-import { pincodeOf } from '@/modules/logistics-gateway/pincode';
+import { postalCodeOf } from '@/modules/logistics-gateway/postal-code';
 import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
 import { COMMERCE_CHECKOUT_REFERENCE_TYPE } from '../../events/services/checkout-payment-handler.service';
 import { PaymentEventDispatcherService } from '../../events/services/payment-event-dispatcher.service';
@@ -106,7 +106,7 @@ interface PaymentAllocation {
 }
 
 interface CheckoutDelivery {
-  pincode: string | null;
+  postalCode: string | null;
   deliveryStatus: DeliveryStatusValue;
 }
 
@@ -376,7 +376,7 @@ export class PaymentIntentsGatewayService {
     });
     assertPayable(checkout);
     const delivery = await this.deliveryOf(caller, checkout);
-    if (delivery.deliveryStatus === 'NOT_DELIVERABLE') throw deliveryUnavailable(delivery.pincode);
+    if (delivery.deliveryStatus === 'NOT_DELIVERABLE') throw deliveryUnavailable(delivery.postalCode);
     // One active payment per checkout: the earlier ones are checked with the gateway, then the ones still waiting end
     await this.replaceEarlierPayments(
       caller,
@@ -624,20 +624,20 @@ export class PaymentIntentsGatewayService {
     caller: PaymentCallerContext,
     checkout: Pick<CheckoutStatusResponseDto, 'status' | 'partyAddressId' | 'sites'>,
   ): Promise<CheckoutDelivery> {
-    if (checkout.status !== 'OPEN') return { pincode: null, deliveryStatus: 'UNKNOWN' };
+    if (checkout.status !== 'OPEN') return { postalCode: null, deliveryStatus: 'UNKNOWN' };
 
-    const pincode =
+    const postalCode =
       caller.partyId && checkout.partyAddressId
-        ? await this.addressPincode(caller.partyId, checkout.partyAddressId)
+        ? await this.addressPostalCode(caller.partyId, checkout.partyAddressId)
         : null;
-    const checks = pincode
+    const checks = postalCode
       ? await this.deliveryCheck.findForOrg(
           caller.orgId,
           checkout.sites.map((share) => share.siteId),
-          pincode,
+          postalCode,
         )
       : [];
-    return { pincode, deliveryStatus: worstStatus(checks) };
+    return { postalCode, deliveryStatus: worstStatus(checks) };
   }
 
   // Refuses to start a checkout to an address a store of the cart does not deliver to
@@ -647,14 +647,14 @@ export class PaymentIntentsGatewayService {
     input: CheckoutStartInput,
     sites: AppSiteRow[],
   ): Promise<void> {
-    const pincode = input.addressId ? await this.addressPincode(partyId, input.addressId) : null;
-    if (!pincode) return;
+    const postalCode = input.addressId ? await this.addressPostalCode(partyId, input.addressId) : null;
+    if (!postalCode) return;
     const siteIds = input.siteId
       ? sites.filter((site) => site.id === input.siteId).map((site) => site.id)
       : await this.cartSiteIds(caller, partyId, input.currencyCode, sites);
     if (siteIds.length === 0) return;
-    const checks = await this.deliveryCheck.findForOrg(caller.orgId, siteIds, pincode);
-    if (worstStatus(checks) === 'NOT_DELIVERABLE') throw deliveryUnavailable(pincode);
+    const checks = await this.deliveryCheck.findForOrg(caller.orgId, siteIds, postalCode);
+    if (worstStatus(checks) === 'NOT_DELIVERABLE') throw deliveryUnavailable(postalCode);
   }
 
   // Returns the stores the party's cart holds buyable lines at
@@ -677,15 +677,15 @@ export class PaymentIntentsGatewayService {
     return carts.filter(({ cart }) => cart.itemCount > 0).map(({ siteId }) => siteId);
   }
 
-  // Returns the pincode of one of the party's saved addresses, or null when it cannot be read
-  private async addressPincode(partyId: string, addressId: string): Promise<string | null> {
+  // Returns the postal code of one of the party's saved addresses, or null when it cannot be read
+  private async addressPostalCode(partyId: string, addressId: string): Promise<string | null> {
     try {
       const addresses = await this.nats.send<{ id: string; postalCode: string | null }[]>(
         'commerce',
         'org.people.addresses.list',
         { personId: partyId },
       );
-      return pincodeOf(addresses.find((address) => address.id === addressId)?.postalCode);
+      return postalCodeOf(addresses.find((address) => address.id === addressId)?.postalCode);
     } catch (error: unknown) {
       this.logger.warn(
         `org.people.addresses.list — party ${partyId} gave no address: ${error instanceof Error ? error.message : String(error)}`,
@@ -930,10 +930,10 @@ const AWAITING_SHOPPER = new Set(['CREATED', 'REQUIRES_ACTION']);
 const GATEWAY_CHECK_TIMEOUT_MS = 3000;
 
 // Builds the refusal for an address none of a store's couriers deliver to
-function deliveryUnavailable(pincode: string | null): BadRequestException {
+function deliveryUnavailable(postalCode: string | null): BadRequestException {
   return new BadRequestException({
     label: 'Delivery Unavailable',
-    detail: `We don't deliver to ${pincode ?? 'this address'} yet.`,
+    detail: `We don't deliver to ${postalCode ?? 'this address'} yet.`,
   });
 }
 

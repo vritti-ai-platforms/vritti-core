@@ -53,7 +53,7 @@ export interface InventoryItem {
   uomSymbol: string | null;
   taxClassId: string;
   taxClassName: string | null;
-  hsnCode: string | null;
+  commodityCode: string | null;
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;

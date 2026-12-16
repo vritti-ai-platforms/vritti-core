@@ -24,6 +24,7 @@ import {
   poSchemeShape,
 } from './purchase-orders';
 import type { SiteItemStatus } from './site-items';
+import type { StockTransferDocumentType, StockTransferReceiptLineType, StockTransferStatus } from './stock-transfers';
 import type { SupplierBillingStatus } from './supplier-billing';
 import type { SupplyingSite } from './suppliers';
 
@@ -181,6 +182,15 @@ export const purchaseAllocationStateConfig: Record<PurchaseAllocationState, { la
     INVOICED: { label: 'Invoiced', variant: 'success' },
   };
 
+// An allocation to one of our sites: its stock transfer is requested rather than ordered, and is done once received —
+// a transfer is never invoiced to the receiving site
+export const transferAllocationStateConfig: Record<PurchaseAllocationState, { label: string; variant: BadgeVariant }> =
+  {
+    ...purchaseAllocationStateConfig,
+    ORDERED: { label: 'Requested', variant: 'info' },
+    INVOICED: { label: 'Received', variant: 'success' },
+  };
+
 export const purchaseItemSourceConfig: Record<PurchaseItemSource, { label: string }> = {
   MANUAL: { label: 'Manual' },
 };
@@ -303,6 +313,8 @@ export interface PurchaseAllocation {
   state: PurchaseAllocationState;
   // The POs its schedule lines are on
   poNumbers: string[];
+  // The stock transfers it is on, drafts included
+  transferNumbers: string[];
   openToOrderPrimaryQty: number;
   onDraftPrimaryQty: number;
   orderedPrimaryQty: number;
@@ -419,6 +431,7 @@ export interface PurchaseItemListRow {
   currencyCode: CurrencyCode | null;
   state: PurchaseAllocationState;
   poNumbers: string[];
+  transferNumbers: string[];
   released: boolean;
   fullyAllocated: boolean;
   itemPrimaryQty: number;
@@ -636,6 +649,9 @@ export const PurchaseItemDocumentTypeValues = {
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   SUPPLIER_BILLING: 'SUPPLIER_BILLING',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
+  STOCK_TRANSFER_ISSUE: 'STOCK_TRANSFER_ISSUE',
+  STOCK_TRANSFER_RECEIPT: 'STOCK_TRANSFER_RECEIPT',
 } as const;
 export type PurchaseItemDocumentType =
   (typeof PurchaseItemDocumentTypeValues)[keyof typeof PurchaseItemDocumentTypeValues];
@@ -645,6 +661,9 @@ export const purchaseItemDocumentTypeConfig: Record<PurchaseItemDocumentType, { 
   [PurchaseItemDocumentTypeValues.INBOUND_DELIVERY]: { label: 'Inbound Delivery' },
   [PurchaseItemDocumentTypeValues.GOODS_RECEIPT]: { label: 'Goods Receipt' },
   [PurchaseItemDocumentTypeValues.SUPPLIER_BILLING]: { label: 'Supplier Invoice' },
+  [PurchaseItemDocumentTypeValues.STOCK_TRANSFER]: { label: 'Stock Transfer' },
+  [PurchaseItemDocumentTypeValues.STOCK_TRANSFER_ISSUE]: { label: 'Transfer Issue' },
+  [PurchaseItemDocumentTypeValues.STOCK_TRANSFER_RECEIPT]: { label: 'Transfer Receipt' },
 };
 
 export const purchaseItemDocumentTypeOptions = Object.values(PurchaseItemDocumentTypeValues).map((value) => ({
@@ -669,6 +688,9 @@ export type PurchaseItemDocument = PurchaseItemDocumentLine &
     | { type: typeof PurchaseItemDocumentTypeValues.INBOUND_DELIVERY; status: InboundDeliveryStatus }
     | { type: typeof PurchaseItemDocumentTypeValues.GOODS_RECEIPT; status: GoodsReceiptStatus }
     | { type: typeof PurchaseItemDocumentTypeValues.SUPPLIER_BILLING; status: SupplierBillingStatus }
+    | { type: typeof PurchaseItemDocumentTypeValues.STOCK_TRANSFER; status: StockTransferStatus }
+    | { type: typeof PurchaseItemDocumentTypeValues.STOCK_TRANSFER_ISSUE; status: StockTransferDocumentType }
+    | { type: typeof PurchaseItemDocumentTypeValues.STOCK_TRANSFER_RECEIPT; status: StockTransferReceiptLineType }
   );
 export type PurchaseItemDocumentsTableResponse = TableResponse<PurchaseItemDocument>;
 
@@ -899,9 +921,15 @@ export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
   exchangeRates?: PurchaseExchangeRate[];
 }
 
+export const PurchaseReleaseDraftKindValues = {
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
+} as const;
+
 // A draft PO a release joins (or makes, when new) for a site, a supplier, a purchasing group and a currency, with the
 // items it takes
-export interface PurchaseReleaseDraft {
+export interface PurchaseReleaseOrderDraft {
+  kind: typeof PurchaseReleaseDraftKindValues.PURCHASE_ORDER;
   siteId: string;
   legalEntityId: string;
   purchasingGroupId: string;
@@ -914,6 +942,23 @@ export interface PurchaseReleaseDraft {
   needsRate: boolean;
   itemIds: string[];
 }
+
+// A draft stock transfer a release joins (or makes, when new) for a site from one of our sites, for a purchasing group,
+// with the items it takes
+export interface PurchaseReleaseTransferDraft {
+  kind: typeof PurchaseReleaseDraftKindValues.STOCK_TRANSFER;
+  siteId: string;
+  supplierId: string;
+  supplierName: string;
+  supplyingSiteId: string;
+  purchasingGroupId: string;
+  stockTransferId: string | null;
+  transferNumber: string | null;
+  isNew: boolean;
+  itemIds: string[];
+}
+
+export type PurchaseReleaseDraft = PurchaseReleaseOrderDraft | PurchaseReleaseTransferDraft;
 
 // A supplier of an item not set up at the legal entity of the item's site, so its PO could not be billed there
 export interface PurchaseReleaseMissingLegalEntity {

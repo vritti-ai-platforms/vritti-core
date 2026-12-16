@@ -33,8 +33,11 @@ const transferRow = (overrides: Partial<StockTransferRow> = {}): StockTransferRo
 const context = (siteId: string, registrationId: string | null): TransferSiteContextDto => ({
   siteId,
   legalEntityId: 'le-1',
+  currencyCode: 'INR',
+  countryCode: 'IN',
+  fiscalYearStartMonth: 4,
   registrationId,
-  address: { address: null, city: null, state: null, pincode: null, country: null },
+  address: { address: null, city: null, state: null, postalCode: null, country: null },
   stateJurisdictionId: null,
 });
 
@@ -59,9 +62,12 @@ function setup({
     updateInStatus: jest.fn().mockResolvedValue(updated),
   };
   const transfersService = new StockTransfersDomainService(repository as never, {} as never);
-  const suppliersService = { findInternal: jest.fn().mockResolvedValue(internal === null ? undefined : internal) };
+  const suppliersService = {
+    findInternal: jest.fn().mockResolvedValue(internal === null ? undefined : internal),
+    assertSuppliesLegalEntity: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new StockTransfersRootService(transfersService, {} as never, {} as never, suppliersService as never);
-  return { service, repository };
+  return { service, repository, suppliersService };
 }
 
 describe('StockTransfersRootService.create', () => {
@@ -94,11 +100,20 @@ describe('StockTransfersRootService.create', () => {
     ).rejects.toMatchObject({ status: 400, response: { errors: [{ field: 'supplierId' }] } });
   });
 
-  it('refuses a site of another legal entity (400)', async () => {
-    const { service } = setup({ internal: { siteId: 'site-other', legalEntityId: 'le-2' } });
-    await expect(
-      service.create({ supplierId: 'sup-int', purchasingOrganizationId: 'po-1' }, headers),
-    ).rejects.toMatchObject({ status: 400, response: { label: 'Transfers Between Legal Entities' } });
+  it('checks a site of another legal entity is enrolled in this one', async () => {
+    const { service, suppliersService } = setup({ internal: { siteId: 'site-other', legalEntityId: 'le-2' } });
+    await service.create({ supplierId: 'sup-int', purchasingOrganizationId: 'po-1' }, headers);
+    expect(suppliersService.assertSuppliesLegalEntity).toHaveBeenCalledWith(
+      expect.objectContaining({ siteId: 'site-other', legalEntityId: 'le-2' }),
+      'le-1',
+      'supplierId',
+    );
+  });
+
+  it("doesn't check a site of its own legal entity for an enrollment", async () => {
+    const { service, suppliersService } = setup();
+    await service.create({ supplierId: 'sup-int', purchasingOrganizationId: 'po-1' }, headers);
+    expect(suppliersService.assertSuppliesLegalEntity).not.toHaveBeenCalled();
   });
 
   it('refuses a supplier not enrolled for stock transfers in the purchasing organization (400)', async () => {

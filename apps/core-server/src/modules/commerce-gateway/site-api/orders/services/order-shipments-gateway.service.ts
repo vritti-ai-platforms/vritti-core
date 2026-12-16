@@ -28,7 +28,7 @@ import { NatsClientService } from '@vritti/api-sdk/nats';
 import { degrees, PDFDocument } from 'pdf-lib';
 import { LogisticsPricingBasisValues } from '@/db/schema';
 import { SiteCourierAccountsService } from '@/modules/logistics-gateway/couriers/services/site-courier-accounts.service';
-import { pincodeOf } from '@/modules/logistics-gateway/pincode';
+import { postalCodeOf } from '@/modules/logistics-gateway/postal-code';
 
 const LABEL_FETCH_TIMEOUT_MS = 15_000;
 const LABEL_MAX_BYTES = 10 * 1024 * 1024;
@@ -99,22 +99,29 @@ interface OrderPacking {
 }
 
 interface EstimateRoute {
-  pickupPincode: string;
-  deliveryPincode: string;
+  pickupPostalCode: string;
+  deliveryPostalCode: string;
   paymentMode: string;
 }
 
 const MINOR_UNITS = /^\d+$/;
 
 // The parts of a site's address a courier needs to collect from it
-const PICKUP_FIELDS = ['address', 'city', 'state', 'pincode', 'phone'] as const;
+const PICKUP_FIELDS = [
+  ['address', 'address'],
+  ['city', 'city'],
+  ['state', 'state'],
+  ['postalCode', 'postal code'],
+  ['phone', 'phone'],
+] as const;
 
 // The parts of the customer's address a courier needs to deliver to it
 const DELIVERY_FIELDS = [
   ['line1', 'Address'],
   ['city', 'City'],
   ['state', 'State'],
-  ['pincode', 'Pincode'],
+  ['postalCode', 'Postal code'],
+  ['country', 'Country'],
   ['phone', 'Phone'],
 ] as const;
 
@@ -153,22 +160,22 @@ export class OrderShipmentsGatewayService {
       this.siteService.findById(siteId),
       this.findPacking(orderId),
     ]);
-    const pickupPincode = pincodeOf(site.metadata?.pincode);
-    const deliveryPincode = pincodeOf(order.shipmentAddress?.pincode);
+    const pickupPostalCode = postalCodeOf(site.metadata?.postalCode);
+    const deliveryPostalCode = postalCodeOf(order.shipmentAddress?.postalCode);
     const paymentMode = order.paymentStatus === 'COD' ? 'COD' : 'PREPAID';
     const base = {
-      pickupPincode,
-      deliveryPincode,
+      pickupPostalCode,
+      deliveryPostalCode,
       paymentMode,
       packages: packing.sealed,
       unsealedCount: packing.unsealedCount,
     };
-    if (!pickupPincode || !deliveryPincode || packing.unsealedCount > 0 || packing.sealed.length === 0) {
+    if (!pickupPostalCode || !deliveryPostalCode || packing.unsealedCount > 0 || packing.sealed.length === 0) {
       return { ...base, estimates: [] };
     }
 
     const accounts = await this.courierAccountsFor(site);
-    const route = { pickupPincode, deliveryPincode, paymentMode };
+    const route = { pickupPostalCode, deliveryPostalCode, paymentMode };
     const estimates = await Promise.all(accounts.map((account) => this.estimateFor(account, route, packing.sealed)));
     return { ...base, estimates };
   }
@@ -229,7 +236,11 @@ export class OrderShipmentsGatewayService {
     // A lone package travels with its own sizes; several travel on their summed weight, sized package by package
     const parcel = packing.sealed.length === 1 ? packing.sealed[0] : null;
     const paymentMode = isCod ? 'COD' : 'PREPAID';
-    const route = { pickupPincode: pickup.address.pincode, deliveryPincode: deliveryAddress.pincode, paymentMode };
+    const route = {
+      pickupPostalCode: pickup.address.postalCode,
+      deliveryPostalCode: deliveryAddress.postalCode,
+      paymentMode,
+    };
     // The courier's price is kept with the booking; an estimate that fails gives none and the booking goes ahead
     const [previous, estimate] = await Promise.all([
       this.listShipments(orderId),
@@ -545,8 +556,10 @@ export class OrderShipmentsGatewayService {
 // The site as a pickup address, or the parts of its address still missing
 function pickupOf(site: SiteDto): { address: ShipmentAddressResponseDto | null; missing: string[] } {
   const metadata = site.metadata ?? {};
-  const missing = PICKUP_FIELDS.filter((field) => !metadata[field]?.trim());
-  if (missing.length > 0) return { address: null, missing: [...missing] };
+  const country = metadata.country;
+  const missing: string[] = PICKUP_FIELDS.filter(([field]) => !metadata[field]?.trim()).map(([, label]) => label);
+  if (!isCountryCode(country)) return { address: null, missing: [...missing, 'country'] };
+  if (missing.length > 0) return { address: null, missing };
   return {
     address: {
       name: site.name,
@@ -554,8 +567,8 @@ function pickupOf(site: SiteDto): { address: ShipmentAddressResponseDto | null; 
       line1: metadata.address as string,
       city: metadata.city as string,
       state: metadata.state as string,
-      pincode: metadata.pincode as string,
-      country: isCountryCode(metadata.country) ? metadata.country : 'IN',
+      postalCode: metadata.postalCode as string,
+      country,
     },
     missing: [],
   };
@@ -571,8 +584,8 @@ function deliveryOf(order: OrderDetailResponseDto, typed: OrderAddressDto | unde
     line2: typed?.line2 || saved?.line2 || '',
     city: typed?.city || saved?.city || '',
     state: typed?.state || saved?.state || '',
-    pincode: typed?.pincode || saved?.pincode || '',
-    country: typed?.country || saved?.country || 'IN',
+    postalCode: typed?.postalCode || saved?.postalCode || '',
+    country: typed?.country || saved?.country || '',
   };
   const missing = DELIVERY_FIELDS.filter(([field]) => !merged[field]);
   if (missing.length > 0 || !merged.name) {
@@ -609,8 +622,8 @@ function freightOf(answer: LogisticsEstimate): number | null {
 function notServiceableReason(courier: string, route: EstimateRoute, answers: LogisticsEstimate[]): string {
   const refusal = answers.find((answer) => !answer.serviceable);
   return refusal?.unserviceable === 'PICKUP'
-    ? `${courier} does not pick up from ${route.pickupPincode}.`
-    : `${courier} does not deliver to ${route.deliveryPincode}.`;
+    ? `${courier} does not pick up from ${route.pickupPostalCode}.`
+    : `${courier} does not deliver to ${route.deliveryPostalCode}.`;
 }
 
 // Returns why an order of several packages cannot be booked on an account, or null when it can

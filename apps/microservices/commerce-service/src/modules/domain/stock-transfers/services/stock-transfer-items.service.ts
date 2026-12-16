@@ -3,11 +3,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, asc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { inventoryItems, type StockTransferItem, stockTransferItems } from '@/db/schema';
 import { remainingOf, StockTransferItemRowDto } from '../dto/entity/stock-transfer-item-row.dto';
 import {
+  type AllocatedTransferLine,
   type StockTransferItemRow,
   StockTransferItemsDomainRepository,
   type TransferItemUnitFacts,
@@ -20,6 +21,8 @@ export type StockTransferItemInput = {
   stockQty: number;
   neededBy?: string | null;
 };
+
+export type AllocatedTransferItemInput = StockTransferItemInput & { purchaseItemAllocationId: string };
 
 @Injectable()
 export class StockTransferItemsDomainService {
@@ -55,6 +58,13 @@ export class StockTransferItemsDomainService {
     const item = await this.repository.create({ stockTransferId: transferId, ...input });
     this.logger.log(`Added item ${input.inventoryItemId} to stock transfer ${transferId}`);
     return item;
+  }
+
+  // Adds a line to a draft transfer for each purchase allocation it carries; an item may come on several such lines
+  async addForAllocations(transferId: string, inputs: AllocatedTransferItemInput[]): Promise<StockTransferItem[]> {
+    const items = await this.repository.createMany(inputs.map((input) => ({ stockTransferId: transferId, ...input })));
+    this.logger.log(`Added ${items.length} allocated items to stock transfer ${transferId}`);
+    return items;
   }
 
   // Changes a draft transfer item's unit, quantity or needed-by date
@@ -109,6 +119,22 @@ export class StockTransferItemsDomainService {
     return this.repository.findAllOfTransfer(transferId);
   }
 
+  // Loads the transfer lines raised for the given purchase allocations, with their transfer's number and status
+  findAllocatedLines(allocationIds: string[]): Promise<AllocatedTransferLine[]> {
+    return this.repository.findAllocatedLines(allocationIds);
+  }
+
+  // Refuses changing a line a purchase release put on the transfer: it follows its purchase allocation, which unreleasing
+  // the purchase item takes off
+  assertNotAllocated(item: Pick<StockTransferItem, 'purchaseItemAllocationId'>): void {
+    if (item.purchaseItemAllocationId === null) return;
+    throw new ConflictException({
+      label: 'From a Purchase',
+      detail:
+        'This line came from a purchase release; the purchasing organization changes it by unreleasing the purchase item.',
+    });
+  }
+
   // Returns what checking a unit of an item needs, refusing an item tracked by serial number: a transfer moves stock by
   // quantity, lot by lot, and has no serials to pick
   async findUnitFactsOrThrow(inventoryItemId: string, uomId: string): Promise<TransferItemUnitFacts> {
@@ -151,5 +177,12 @@ export class StockTransferItemsDomainService {
   async delete(item: StockTransferItemRow): Promise<void> {
     await this.repository.delete(item.id);
     this.logger.log(`Deleted stock transfer item ${item.id}`);
+  }
+
+  // Deletes the given lines of draft transfers
+  async deleteMany(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    await this.repository.deleteMany(inArray(stockTransferItems.id, ids));
+    this.logger.log(`Deleted ${ids.length} stock transfer items`);
   }
 }

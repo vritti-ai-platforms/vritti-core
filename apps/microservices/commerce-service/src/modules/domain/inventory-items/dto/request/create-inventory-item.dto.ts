@@ -52,7 +52,7 @@ export class CreateInventoryItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 
   @IsUUID('7')
   taxClassId: string;

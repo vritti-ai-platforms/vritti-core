@@ -160,15 +160,18 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         accessorKey: 'supplierName',
         header: 'Supplier',
         meta: { grow: true },
-        cell: ({ row }) => (
-          <div className="flex flex-col items-center gap-1">
-            <span>{row.original.supplierName}</span>
-            <div className="flex items-center gap-1.5">
-              <Badge variant={allocationState(row.original).variant}>{allocationState(row.original).label}</Badge>
-              {row.original.quotationNumber && <Badge variant="outline">{row.original.quotationNumber}</Badge>}
+        cell: ({ row }) => {
+          const state = allocationState(row.original, row.original.supplyingSite !== null);
+          return (
+            <div className="flex flex-col items-center gap-1">
+              <span>{row.original.supplierName}</span>
+              <div className="flex items-center gap-1.5">
+                <Badge variant={state.variant}>{state.label}</Badge>
+                {row.original.quotationNumber && <Badge variant="outline">{row.original.quotationNumber}</Badge>}
+              </div>
             </div>
-          </div>
-        ),
+          );
+        },
       },
       {
         id: 'allocation',
@@ -254,23 +257,26 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         columns: [
           {
             id: 'purchaseOrders',
-            header: 'Purchase Orders',
+            header: 'Orders',
             size: 150,
             enableSorting: false,
-            cell: ({ row }) =>
-              row.original.poNumbers.length > 0 ? (
+            cell: ({ row }) => {
+              const isTransfer = row.original.supplyingSite !== null;
+              const numbers = isTransfer ? row.original.transferNumbers : row.original.poNumbers;
+              return numbers.length > 0 ? (
                 <div className="flex flex-wrap items-center justify-center gap-1">
-                  {row.original.poNumbers.map((poNumber) => (
-                    <Badge key={poNumber} variant="outline">
-                      {poNumber}
+                  {numbers.map((number) => (
+                    <Badge key={number} variant="outline">
+                      {number}
                     </Badge>
                   ))}
                 </div>
               ) : (
                 <Typography variant="caption" intent="muted">
-                  Not on a PO
+                  {isTransfer ? 'Not on a transfer' : 'Not on a PO'}
                 </Typography>
-              ),
+              );
+            },
           },
           {
             id: 'orderedPrimaryQty',

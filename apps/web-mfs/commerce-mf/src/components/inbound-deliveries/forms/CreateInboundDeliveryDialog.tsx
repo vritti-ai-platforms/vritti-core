@@ -79,7 +79,7 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
         <TextField
           name="supplierDeliveryNoteNumber"
           label="Supplier Delivery Note No."
-          placeholder="Optional challan number"
+          placeholder="Optional delivery note number"
         />
         <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date" />
       </div>

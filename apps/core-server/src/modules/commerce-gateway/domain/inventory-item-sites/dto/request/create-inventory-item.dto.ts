@@ -63,11 +63,11 @@ export class CreateSiteInventoryItemDto {
   taxClassId: string;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'HSN sku for tax reporting' })
+  @ApiPropertyOptional({ description: 'Commodity code (HS or a national tariff code) for tax reporting' })
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Default MRP (site currency)', nullable: true })
   @IsOptional()

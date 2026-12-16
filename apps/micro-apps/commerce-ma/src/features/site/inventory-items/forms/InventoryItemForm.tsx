@@ -75,7 +75,7 @@ export const InventoryItemForm = ({ form, isSubmitting, onSubmit, mode }: Invent
       <UomSelector name="uomId" />
       <TaxClassSelector name="taxClassId" />
 
-      <TextField name="hsnCode" label="HSN code" placeholder="Optional" autoCapitalize="characters" />
+      <TextField name="commodityCode" label="Commodity code" placeholder="Optional" autoCapitalize="characters" />
       <TextField name="description" label="Description" placeholder="Optional" multiline numberOfLines={3} />
 
       <Button isLoading={isSubmitting} onPress={submit}>

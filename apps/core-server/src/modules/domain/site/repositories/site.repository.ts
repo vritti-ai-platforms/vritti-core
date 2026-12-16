@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, getColumns, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   type LegalEntity,
@@ -15,6 +15,8 @@ import type { AppSiteRow } from '../dto/entity/app-site.dto';
 import { SITE_TYPE_LABELS } from '../site-type-labels';
 
 export type SiteAccessKeys = Pick<Site, 'id' | 'type' | 'groupId' | 'legalEntityId'>;
+
+export type SiteWithLegalEntity = Site & { currencyCode: string; countryCode: string; fiscalYearStartMonth: number };
 
 export type SiteGroupParent = Pick<SiteGroup, 'id' | 'parentId'>;
 
@@ -211,6 +213,21 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
     return this.db
       .select()
       .from(sites)
+      .where(and(eq(sites.organizationId, orgId), inArray(sites.id, ids)));
+  }
+
+  // Finds sites by ids scoped to an organization, each with its legal entity's currency, country and fiscal year start
+  async findWithLegalEntityByIds(orgId: string, ids: string[]): Promise<SiteWithLegalEntity[]> {
+    if (ids.length === 0) return [];
+    return this.db
+      .select({
+        ...getColumns(sites),
+        currencyCode: legalEntities.currencyCode,
+        countryCode: legalEntities.country,
+        fiscalYearStartMonth: legalEntities.fiscalYearStart,
+      })
+      .from(sites)
+      .innerJoin(legalEntities, eq(legalEntities.id, sites.legalEntityId))
       .where(and(eq(sites.organizationId, orgId), inArray(sites.id, ids)));
   }
 

@@ -13,7 +13,7 @@ export const StockTransferViewValues = {
 export type StockTransferView = (typeof StockTransferViewValues)[keyof typeof StockTransferViewValues];
 
 export const StockTransferDocumentTypeValues = {
-  DELIVERY_CHALLAN: 'DELIVERY_CHALLAN',
+  DELIVERY_NOTE: 'DELIVERY_NOTE',
   TAX_INVOICE: 'TAX_INVOICE',
 } as const;
 export type StockTransferDocumentType =
@@ -35,4 +35,11 @@ export const STOCK_TRANSFER_TABLE_SLUGS = {
   items: 'commerce-site-stock-transfer-items',
   issues: 'commerce-site-stock-transfer-issues',
   receipts: 'commerce-site-stock-transfer-receipts',
+} as const;
+
+export const PO_STOCK_TRANSFER_TABLE_SLUGS = {
+  transfers: 'commerce-po-stock-transfers',
+  items: 'commerce-po-stock-transfer-items',
+  issues: 'commerce-po-stock-transfer-issues',
+  receipts: 'commerce-po-stock-transfer-receipts',
 } as const;

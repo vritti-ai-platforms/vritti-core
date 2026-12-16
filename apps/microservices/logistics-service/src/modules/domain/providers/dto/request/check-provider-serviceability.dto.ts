@@ -1,4 +1,4 @@
-import { IsIn, IsNotEmpty, IsObject, IsString, Matches, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsObject, IsString, MaxLength } from 'class-validator';
 import { type ProviderAccountMode, ProviderAccountModeValues } from '../../provider-transport';
 
 export class CheckProviderServiceabilityDto {
@@ -15,9 +15,11 @@ export class CheckProviderServiceabilityDto {
   @IsObject()
   credentials: Record<string, string>;
 
-  @Matches(/^\d{6}$/)
-  pickupPincode: string;
+  @IsNotEmpty()
+  @MaxLength(20)
+  pickupPostalCode: string;
 
-  @Matches(/^\d{6}$/)
-  deliveryPincode: string;
+  @IsNotEmpty()
+  @MaxLength(20)
+  deliveryPostalCode: string;
 }

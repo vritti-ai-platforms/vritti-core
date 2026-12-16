@@ -51,7 +51,7 @@ export class OrgOfferingBomService {
       categoryId: data.categoryId,
       uomId: data.uomId,
       description: data.description,
-      hsnCode: data.hsnCode,
+      commodityCode: data.commodityCode,
       taxClassId: variant.taxClassId,
     });
 

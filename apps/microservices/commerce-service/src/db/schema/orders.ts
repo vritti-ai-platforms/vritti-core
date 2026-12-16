@@ -38,7 +38,7 @@ import { orderPackageInventoryItems } from './order-packages';
 import { parties } from './parties';
 
 // Where a delivery order goes, kept on the order as it was chosen so a later edit of the customer's saved address
-// never changes it. A courier needs the city, state and pincode; an order placed before they were kept holds its
+// never changes it. A courier needs the city, state and postal code; an order placed before they were kept holds its
 // whole address in line1 until staff fill the rest in
 export interface OrderAddress {
   // Who receives it, when not the customer named on the order
@@ -48,7 +48,7 @@ export interface OrderAddress {
   line2?: string | null;
   city?: string | null;
   state?: string | null;
-  pincode?: string | null;
+  postalCode?: string | null;
   country?: string | null;
 }
 
@@ -71,8 +71,8 @@ export const orders = commerceSchema.table(
     customerName: varchar('customer_name', { length: 255 }),
     customerPhone: varchar('customer_phone', { length: 20 }),
     shipmentAddress: jsonb('shipment_address').$type<OrderAddress>(),
-    // The pincode of the shipment address, kept beside it so orders can be found by where they go
-    shipmentPincode: varchar('shipment_pincode', { length: 10 }),
+    // The postal code of the shipment address, kept beside it so orders can be found by where they go
+    shipmentPostalCode: varchar('shipment_postal_code', { length: 10 }),
     subtotal: bigint('subtotal', { mode: 'bigint' }).notNull().default(0n),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull().default(0n),
     serviceCharge: bigint('service_charge', { mode: 'bigint' }).notNull().default(0n),

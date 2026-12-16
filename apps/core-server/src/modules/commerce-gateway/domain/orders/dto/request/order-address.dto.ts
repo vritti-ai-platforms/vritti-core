@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsNotEmpty, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 
-// Where a delivery order goes. City, state and pincode are what a courier needs; only line1 is required, and an order
+// Where a delivery order goes. City, state, postal code and country are what a courier needs; only line1 is required, and an order
 // placed before they were kept holds its whole address there
 export class OrderAddressDto {
   @Trim()
@@ -48,11 +48,11 @@ export class OrderAddressDto {
   state?: string | null;
 
   @Trim()
-  @ApiPropertyOptional({ description: 'Six digits', example: '500081', nullable: true })
+  @ApiPropertyOptional({ description: 'Postal code', example: '500081', nullable: true })
   @IsOptional()
   @IsString()
-  @Matches(/^\d{6}$/, { message: 'Pincode must be 6 digits' })
-  pincode?: string | null;
+  @MaxLength(20)
+  postalCode?: string | null;
 
   @Trim()
   @ApiPropertyOptional({ description: 'ISO 3166-1 alpha-2', example: 'IN', nullable: true })

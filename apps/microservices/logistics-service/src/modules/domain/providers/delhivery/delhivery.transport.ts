@@ -378,11 +378,11 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     const isCod = shipment.paymentMode === 'COD';
     const to = shipment.deliveryAddress;
     const back = shipment.returnAddress;
-    const hsnCodes = [...new Set(shipment.items.map((item) => item.hsnCode).filter(Boolean))];
+    const hsnCodes = [...new Set(shipment.items.map((item) => item.commodityCode).filter(Boolean))];
     const entry = (parcel: DelhiveryParcel, multiPackage: Record<string, string>) => ({
       name: clean(to.name),
       add: clean([to.line1, to.line2].filter(Boolean).join(', ')),
-      pin: to.pincode,
+      pin: to.postalCode,
       city: clean(to.city),
       state: clean(to.state),
       country: 'India',
@@ -404,7 +404,7 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       seller_inv: shipment.invoiceNumber,
       return_name: clean(back.name),
       return_add: clean([back.line1, back.line2].filter(Boolean).join(', ')),
-      return_pin: back.pincode,
+      return_pin: back.postalCode,
       return_city: clean(back.city),
       return_state: clean(back.state),
       return_country: 'India',
@@ -453,10 +453,10 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
       phone: tenDigits(from.phone),
       address: clean([from.line1, from.line2].filter(Boolean).join(', ')),
       city: clean(from.city),
-      pin: from.pincode,
+      pin: from.postalCode,
       country: 'India',
       return_address: clean([back.line1, back.line2].filter(Boolean).join(', ')),
-      return_pin: back.pincode,
+      return_pin: back.postalCode,
       return_city: clean(back.city),
       return_state: clean(back.state),
       return_country: 'India',
@@ -505,16 +505,16 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
     const auth = this.auth(credentials, mode);
     const isCod = parcel.paymentMode === 'COD';
     const [served, charges, picksUp] = await Promise.all([
-      this.readPincode(auth, parcel.deliveryPincode),
+      this.readPincode(auth, parcel.deliveryPostalCode),
       this.http.get<DelhiveryChargeRow[]>(auth, '/api/kinko/v1/invoice/charges/.json', {
         md: 'S',
         ss: 'Delivered',
-        o_pin: parcel.pickupPincode,
-        d_pin: parcel.deliveryPincode,
+        o_pin: parcel.pickupPostalCode,
+        d_pin: parcel.deliveryPostalCode,
         cgm: parcel.weightGrams,
         pt: isCod ? 'COD' : 'Pre-paid',
       }),
-      this.picksUpFrom(auth, parcel.pickupPincode),
+      this.picksUpFrom(auth, parcel.pickupPostalCode),
     ]);
 
     const pincode = served.delivery_codes?.[0]?.postal_code;
@@ -548,8 +548,8 @@ export class DelhiveryTransport implements LogisticsProviderTransport {
   ): Promise<ProviderServiceability> {
     const auth = this.auth(credentials, mode);
     const [from, to] = await Promise.all([
-      this.tryReadPincode(auth, route.pickupPincode),
-      this.tryReadPincode(auth, route.deliveryPincode),
+      this.tryReadPincode(auth, route.pickupPostalCode),
+      this.tryReadPincode(auth, route.deliveryPostalCode),
     ]);
     return {
       pickup: pincodeFlag(from, 'pickup'),
@@ -744,7 +744,7 @@ function pincodeFlag(served: unknown, flag: DelhiveryPincodeFlag): boolean | nul
 // stay apart. Delhivery matches the name letter for letter and takes no underscore in it
 function warehouseName(shipment: ProviderBookingInput): string {
   const name = clean(shipment.pickupAddress.name).replace(/_/g, ' ').slice(0, 40).trim();
-  const tail = shipment.siteId ? shipment.siteId.replace(/-/g, '').slice(-6) : shipment.pickupAddress.pincode;
+  const tail = shipment.siteId ? shipment.siteId.replace(/-/g, '').slice(-6) : shipment.pickupAddress.postalCode;
   return `${name} ${tail}`;
 }
 
@@ -855,7 +855,7 @@ function clean(value: string): string {
 
 // An address on one line
 function oneLine(address: ShipmentAddress): string {
-  return [address.line1, address.line2, address.city, address.state, address.pincode].filter(Boolean).join(', ');
+  return [address.line1, address.line2, address.city, address.state, address.postalCode].filter(Boolean).join(', ');
 }
 
 // A phone number as Delhivery takes it: its last ten digits

@@ -55,7 +55,7 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 
   @IsOptional()
   @IsUUID('7')

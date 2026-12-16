@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { SearchState } from '@vritti/api-sdk/conditions';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, exists, getColumns, gt, ilike, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, exists, getColumns, gt, ilike, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   GoodsReceiptStatusValues,
@@ -18,7 +18,9 @@ import {
   purchaseOrders,
   type SupplierBilling,
   type SupplierBillingDocumentType,
+  SupplierBillingSourceValues,
   SupplierBillingStatusValues,
+  salesInvoices,
   selfInvoiceNumberSeq,
   supplierBilling,
   supplierBillingHolds,
@@ -196,6 +198,23 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
       .from(purchaseOrders)
       .where(eq(purchaseOrders.id, purchaseOrderId));
     return row ?? { invoiceCount: 0, heldInvoiceCount: 0, invoicedPrimaryQty: '0', duePrimaryQty: '0' };
+  }
+
+  // The posted invoices another legal entity raised for the transfer issues, as booked here
+  async findIntercompanyIdsForIssues(issueIds: string[]): Promise<string[]> {
+    if (issueIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: supplierBilling.id })
+      .from(supplierBilling)
+      .innerJoin(salesInvoices, eq(salesInvoices.id, supplierBilling.salesInvoiceId))
+      .where(
+        and(
+          inArray(salesInvoices.sourceId, issueIds),
+          eq(supplierBilling.source, SupplierBillingSourceValues.INTERCOMPANY),
+          eq(supplierBilling.status, SupplierBillingStatusValues.POSTED),
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 
   // Sets the cached count of open holds that block payment

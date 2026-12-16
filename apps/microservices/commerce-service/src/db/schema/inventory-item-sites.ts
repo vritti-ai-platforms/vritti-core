@@ -103,20 +103,32 @@ export function stockStatusSql(onHand: SQL): SQL<StockStatus | null> {
 // Where the joined stock on hand sits against the site item read alongside it; null while none is joined
 export const siteStockStatus = stockStatusSql(siteStockOnHand);
 
-// What is on order for a site item, in primary units: open on purchase orders, and still only requested on open purchases
-export type SiteOnOrderSql = { onPo: SQL<number>; requested: SQL<number> };
+// What is on order for a site item, in primary units: open on purchase orders, still only requested on open purchases and
+// still coming on stock transfers to the site — and what the site has promised away on stock transfers it supplies
+export type SiteOnOrderSql = {
+  onPo: SQL<number>;
+  requested: SQL<number>;
+  incomingTransfer: SQL<number>;
+  committed: SQL<number>;
+};
+
+// Where a site item's stock lands once everything on order arrives and what it promised away has left: on hand, plus
+// open on purchase orders, still requested and still coming on transfers, less what it still has to issue on transfers
+function willHaveSql(onHand: SQL, onOrder: SiteOnOrderSql): SQL {
+  return sql`(${onHand} + ${onOrder.onPo} + ${onOrder.requested} + ${onOrder.incomingTransfer} - ${onOrder.committed})`;
+}
 
 // Whether the site item read alongside needs ordering, as SAP's reorder point planning reads it: replenished to a reorder
-// point, with the stock on hand and everything on order at or below the reorder point and short of the maximum. The
-// maximum is never below the reorder point, so it only needs checking where the two are equal — which keeps the on-order
+// point, with what the site will have (willHaveSql) at or below the reorder point and short of the maximum. The maximum
+// is never below the reorder point, so it only needs checking where the two are equal — which keeps the on-order
 // subqueries to one run per row instead of two
 export function needsOrderingSql(onHand: SQL, onOrder: SiteOnOrderSql): SQL {
   const site = inventoryItemSites;
-  const withOrders = sql`(${onHand} + ${onOrder.onPo} + ${onOrder.requested})`;
+  const willHave = willHaveSql(onHand, onOrder);
   return sql`coalesce(${and(
     eq(site.replenishment, ReplenishmentMethodValues.REORDER_POINT),
-    sql`${withOrders} <= ${site.reorderPoint}`,
-    or(sql`${site.reorderPoint} < ${site.maxStock}`, sql`${withOrders} < ${site.maxStock}`),
+    sql`${willHave} <= ${site.reorderPoint}`,
+    or(sql`${site.reorderPoint} < ${site.maxStock}`, sql`${willHave} < ${site.maxStock}`),
   )}, false)`;
 }
 

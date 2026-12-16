@@ -34,40 +34,22 @@ import type {
   StockTransferReceiptTableResponseDto,
 } from '@commerce/stock-transfers/dto/response/stock-transfer-receipt-table-response.dto';
 import type { StockTransferResponseDto } from '@commerce/stock-transfers/dto/response/stock-transfer-response.dto';
-import type {
-  StockTransferTableResponseDto,
-  StockTransferTableRowResponseDto,
-} from '@commerce/stock-transfers/dto/response/stock-transfer-table-response.dto';
+import type { StockTransferTableResponseDto } from '@commerce/stock-transfers/dto/response/stock-transfer-table-response.dto';
 import {
-  type StockTransferChallanPdf,
-  StockTransferChallanService,
-} from '@commerce/stock-transfers/services/stock-transfer-challan.service';
+  type StockTransferDeliveryNotePdf,
+  StockTransferDeliveryNoteService,
+} from '@commerce/stock-transfers/services/stock-transfer-delivery-note.service';
+import {
+  type CommerceTransfer,
+  type CommerceTransferRow,
+  StockTransferNamesService,
+  type TransferTaxContexts,
+} from '@commerce/stock-transfers/services/stock-transfer-names.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
-import { type SiteTaxContext, SiteTaxContextService } from '@/owner-names/site-tax-context.service';
-
-type Registration = { id: string; registrationNumber: string } | null;
-
-// A transfer as commerce returns it: both sites, the supplier and purchasing organization by id
-type CommerceTransfer = Omit<
-  StockTransferResponseDto,
-  'supplier' | 'supplyingSite' | 'receivingSite' | 'purchasingOrganization'
-> & {
-  siteId: string;
-  supplyingSiteId: string;
-  purchasingOrganizationId: string;
-  supplier: { id: string; name: string; code: string };
-  supplyingRegistration: Registration;
-  receivingRegistration: Registration;
-};
-
-type CommerceTransferRow = Omit<StockTransferTableRowResponseDto, 'supplyingSite' | 'receivingSite'> & {
-  supplyingSiteId: string;
-  receivingSiteId: string;
-};
 
 type CommerceIssue = Omit<StockTransferIssueResponseDto, 'supplyingSite' | 'receivingSite'> & {
   siteId: string;
@@ -85,8 +67,8 @@ export class StockTransfersGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
-    private readonly siteTaxContext: SiteTaxContextService,
-    private readonly challan: StockTransferChallanService,
+    private readonly names: StockTransferNamesService,
+    private readonly deliveryNote: StockTransferDeliveryNoteService,
   ) {}
 
   // Raises a draft transfer at the site from one of its legal entity's other sites
@@ -166,32 +148,10 @@ export class StockTransfersGatewayService {
     return this.nats.send('commerce', 'site.stockTransfers.items.cancel', { id, itemId, ...dto });
   }
 
-  // Returns one transfer with both sites, their GSTINs, the supplier and the purchasing organization named
+  // Returns one transfer with both sites, their tax registration numbers, the supplier and the purchasing organization named
   async findById(id: string, orgId: string): Promise<StockTransferResponseDto> {
     this.logger.log(`site.stockTransfers.findById — id: ${id}`);
-    const transfer = await this.findTransfer(id);
-    const [[named], purchasingOrganization] = await Promise.all([
-      this.withSites(orgId, [{ ...transfer, receivingSiteId: transfer.siteId }]),
-      this.ownerNames.requirePurchasingOrgRef(orgId, transfer.purchasingOrganizationId),
-    ]);
-    return {
-      id: named.id,
-      transferNumber: named.transferNumber,
-      status: named.status,
-      supplier: { id: named.supplier.id, name: named.supplier.name },
-      supplyingSite: { ...named.supplyingSite, gstin: transfer.supplyingRegistration?.registrationNumber ?? null },
-      receivingSite: { ...named.receivingSite, gstin: transfer.receivingRegistration?.registrationNumber ?? null },
-      purchasingOrganization,
-      notes: named.notes,
-      cancelReason: named.cancelReason,
-      itemCount: named.itemCount,
-      progress: named.progress,
-      requestedAt: named.requestedAt,
-      completedAt: named.completedAt,
-      cancelledAt: named.cancelledAt,
-      createdAt: named.createdAt,
-      updatedAt: named.updatedAt,
-    };
+    return this.names.nameTransfer(orgId, await this.findTransfer(id));
   }
 
   // Returns one issue with its lines and both sites named
@@ -212,20 +172,8 @@ export class StockTransfersGatewayService {
       'site.stockTransfers.table',
       { view, ...state },
     );
-    const named = await this.withSites(orgId, result);
     return {
-      result: named.map((row) => ({
-        id: row.id,
-        transferNumber: row.transferNumber,
-        status: row.status,
-        supplier: row.supplier,
-        supplyingSite: row.supplyingSite,
-        receivingSite: row.receivingSite,
-        itemCount: row.itemCount,
-        requestedAt: row.requestedAt,
-        progress: row.progress,
-        createdAt: row.createdAt,
-      })),
+      result: await this.names.nameRows(orgId, result),
       count,
       state,
       activeViewId,
@@ -302,18 +250,18 @@ export class StockTransfersGatewayService {
     return this.nats.send('commerce', 'site.stockTransfers.receipts.findPlan', { id });
   }
 
-  // Renders a challan issue as its delivery challan PDF, headed by the legal entity both sites belong to
-  async downloadChallanPdf(issueId: string, orgId: string): Promise<StockTransferChallanPdf> {
-    this.logger.log(`site.stockTransfers.issues.downloadChallanPdf — issue: ${issueId}`);
+  // Renders a delivery note issue as its PDF, headed by the legal entity both sites belong to
+  async downloadDeliveryNotePdf(issueId: string, orgId: string): Promise<StockTransferDeliveryNotePdf> {
+    this.logger.log(`site.stockTransfers.issues.downloadDeliveryNotePdf — issue: ${issueId}`);
     const commerceIssue = await this.findIssue(issueId);
     const [issue, transfer, [{ legalEntityName }]] = await Promise.all([
       this.nameIssue(orgId, commerceIssue),
       this.findTransfer(commerceIssue.transfer.id),
       this.ownerNames.withLegalEntityNames(orgId, [{ legalEntityId: commerceIssue.legalEntityId }]),
     ]);
-    return this.challan.renderPdf(issue, {
+    return this.deliveryNote.renderPdf(issue, {
       legalEntityName,
-      gstin: transfer.supplyingRegistration?.registrationNumber ?? null,
+      registrationNumber: transfer.supplyingRegistration?.registrationNumber ?? null,
     });
   }
 
@@ -341,7 +289,7 @@ export class StockTransfersGatewayService {
 
   // Names an issue's two sites, leaving out the ids commerce keeps
   private async nameIssue(orgId: string, issue: CommerceIssue): Promise<StockTransferIssueResponseDto> {
-    const [named] = await this.withSites(orgId, [{ ...issue, supplyingSiteId: issue.siteId }]);
+    const [named] = await this.names.withSites(orgId, [{ ...issue, supplyingSiteId: issue.siteId }]);
     return {
       id: named.id,
       issueNumber: named.issueNumber,
@@ -351,7 +299,7 @@ export class StockTransfersGatewayService {
       issueDate: named.issueDate,
       documentType: named.documentType,
       valueAtCost: named.valueAtCost,
-      eWayBill: named.eWayBill,
+      transportDocument: named.transportDocument,
       salesInvoice: named.salesInvoice,
       senderAddress: named.senderAddress,
       receiverAddress: named.receiverAddress,
@@ -362,28 +310,7 @@ export class StockTransfersGatewayService {
   }
 
   // Reads the tax context of a transfer's supplying and receiving sites
-  private async taxContextsOf(
-    id: string,
-    orgId: string,
-  ): Promise<{ supplyingSite: SiteTaxContext; receivingSite: SiteTaxContext }> {
-    const transfer = await this.findTransfer(id);
-    const contexts = await this.siteTaxContext.require(orgId, [transfer.supplyingSiteId, transfer.siteId]);
-    return {
-      supplyingSite: this.contextOf(contexts, transfer.supplyingSiteId),
-      receivingSite: this.contextOf(contexts, transfer.siteId),
-    };
-  }
-
-  // Picks one site's context out of those read
-  private contextOf(contexts: Map<string, SiteTaxContext>, siteId: string): SiteTaxContext {
-    const context = contexts.get(siteId);
-    if (!context) throw new Error(`Tax context of site ${siteId} was not read.`);
-    return context;
-  }
-
-  // Adds each row's supplying and receiving sites with their id, name and code
-  private async withSites<T extends { supplyingSiteId: string; receivingSiteId: string }>(orgId: string, rows: T[]) {
-    const withSupplying = await this.ownerNames.withSiteRefs(orgId, rows, 'supplyingSiteId', 'supplyingSite');
-    return this.ownerNames.withSiteRefs(orgId, withSupplying, 'receivingSiteId', 'receivingSite');
+  private async taxContextsOf(id: string, orgId: string): Promise<TransferTaxContexts> {
+    return this.names.findTaxContexts(orgId, await this.findTransfer(id));
   }
 }

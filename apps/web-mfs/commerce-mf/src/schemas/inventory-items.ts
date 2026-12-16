@@ -17,7 +17,7 @@ export const createOrgInventoryItemSchema = z.object({
   uomId: z.uuid('Unit of measure is required'),
   cascadeUnits: z.boolean(),
   pickStrategy: z.enum(['NONE', 'FIFO', 'FEFO']).optional(),
-  hsnCode: z.string().max(20).optional(),
+  commodityCode: z.string().max(20).optional(),
   taxClassId: z.uuid('Tax class is required'),
   createOffering: z.boolean(),
 });
@@ -32,7 +32,7 @@ export const updateOrgInventoryItemSchema = z.object({
   displayUomId: z.uuid('Display unit is required').optional(),
   cascadeUnits: z.boolean().optional(),
   pickStrategy: z.enum(['NONE', 'FIFO', 'FEFO']).optional(),
-  hsnCode: z.string().max(20).nullable().optional(),
+  commodityCode: z.string().max(20).nullable().optional(),
   taxClassId: z.uuid('Tax class is required').optional(),
 });
 
@@ -150,7 +150,7 @@ export interface InventoryItemData extends MeasureFigures {
   cascadeUnits: boolean;
   taxClassId: string;
   taxClassName: string;
-  hsnCode: string | null;
+  commodityCode: string | null;
   defaultMrp: CurrencyValue | null;
   canDelete: boolean;
   createdAt: string;
@@ -250,11 +250,15 @@ export const siteStockDisplaySchema = z.object({
       withSmaller: displayQuantitySchema,
     }),
   ),
-  // What is on order — open on purchase orders, still only requested on open purchases, both together — where the stock
-  // lands once it arrives, and how much more then reaches the maximum; null where the site does not carry the item
+  // What is on order — open on purchase orders, still only requested on open purchases, coming on stock transfers (in
+  // transit included), all together — what other sites' transfers commit, where the stock lands once it arrives and the
+  // commitments leave, and how much more then reaches the maximum; null where the site does not carry the item
+  inTransit: displayQuantitySchema.nullable(),
   onPo: displayQuantitySchema.nullable(),
   requested: displayQuantitySchema.nullable(),
+  incomingTransfer: displayQuantitySchema.nullable(),
   onOrder: displayQuantitySchema.nullable(),
+  committed: displayQuantitySchema.nullable(),
   withOrders: displayQuantitySchema.nullable(),
   upToMax: displayQuantitySchema.nullable(),
 });
@@ -270,9 +274,13 @@ export interface SiteStockData {
   safetyStock: number | null;
   maxStock: number | null;
   locations: SiteStockLocationData[];
-  // Open on purchase orders at the site, and still only requested on its open purchases, in the primary unit
+  // On its way on issued stock transfers (never on hand); open on purchase orders at the site, still only requested on its
+  // open purchases, coming on stock transfers, and requested from it on transfers not yet issued, in the primary unit
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   display: SiteStockDisplay;
 }
 
@@ -309,8 +317,11 @@ export interface SiteInventoryItemFields extends InventoryItemUnitFields {
   stockValueMinor: string;
   stockValue: CurrencyValue;
   locations: SiteStockLocationData[];
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   displayUnitRatios: DisplayUnitRatios;
   display: SiteStockDisplay;
 }
@@ -374,8 +385,11 @@ export interface SiteStockTableItemData extends InventoryItemData {
   stockValue: CurrencyValue;
   stockStatus: StockStatus | null;
   locations: SiteStockLocationData[];
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   display: SiteStockDisplay;
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;
@@ -450,7 +464,7 @@ export const createVariantInventoryItemSchema = z.object({
   categoryId: z.uuid('Category is required'),
   uomId: z.uuid('Unit is required'),
   description: z.string().max(500).optional(),
-  hsnCode: z.string().max(20).optional(),
+  commodityCode: z.string().max(20).optional(),
 });
 
 export type CreateVariantInventoryItemFormData = z.infer<typeof createVariantInventoryItemSchema>;

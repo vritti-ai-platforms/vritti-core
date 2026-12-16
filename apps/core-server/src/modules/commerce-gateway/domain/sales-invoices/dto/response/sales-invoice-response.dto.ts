@@ -18,6 +18,14 @@ export class SalesInvoiceResponseDto {
   @ApiProperty({ description: 'Invoice date (YYYY-MM-DD)', example: '2026-12-15' })
   invoiceDate: string;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Date an invoice to another of our legal entities falls due (YYYY-MM-DD); null within one',
+    example: '2027-01-14',
+  })
+  dueDate: string | null;
+
   @ApiProperty({ description: 'INVOICE; CREDIT_NOTE is reserved for credit notes', enum: SALES_INVOICE_DOCUMENT_TYPES })
   documentType: SalesInvoiceDocumentType;
 
@@ -33,11 +41,11 @@ export class SalesInvoiceResponseDto {
   @ApiProperty({ description: 'Site the invoice is addressed to', type: SalesInvoiceSiteResponseDto })
   buyerSite: SalesInvoiceSiteResponseDto;
 
-  @ApiProperty({ description: "Seller's GSTIN, as on the invoice", example: '36AAZFP5239K1ZD' })
-  sellerGstin: string;
+  @ApiProperty({ description: "Seller's tax registration number, as on the invoice", example: '36AAZFP5239K1ZD' })
+  sellerRegistrationNumber: string;
 
-  @ApiProperty({ description: "Buyer's GSTIN, as on the invoice", example: '29AAZFP5239K1ZB' })
-  buyerGstin: string;
+  @ApiProperty({ description: "Buyer's tax registration number, as on the invoice", example: '29AAZFP5239K1ZB' })
+  buyerRegistrationNumber: string;
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Taxable value of all lines' })
   subtotal: CurrencyAmountDto;

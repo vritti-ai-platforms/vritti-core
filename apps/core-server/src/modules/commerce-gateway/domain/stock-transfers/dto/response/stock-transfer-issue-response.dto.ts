@@ -18,13 +18,16 @@ export class StockTransferAddressResponseDto {
   state: string | null;
 
   @ApiProperty({ type: String, nullable: true })
-  pincode: string | null;
+  postalCode: string | null;
 
   @ApiProperty({ type: String, nullable: true })
   country: string | null;
 }
 
-export class StockTransferEWayBillResponseDto {
+export class StockTransferTransportDocumentResponseDto {
+  @ApiProperty({ description: 'The document, as named by the rule it was issued under', example: 'E-way bill' })
+  name: string;
+
   @ApiProperty({ example: '341012345678' })
   number: string;
 
@@ -60,6 +63,14 @@ export class StockTransferIssueLineResponseDto {
   @ApiProperty({ example: 'para-500' })
   sku: string;
 
+  @ApiProperty({
+    description: "The item's commodity code (HS or a national tariff code); null when it has none",
+    example: '30049099',
+    type: String,
+    nullable: true,
+  })
+  commodityCode: string | null;
+
   @ApiProperty({ example: 'tab' })
   stockUomSymbol: string;
 
@@ -81,6 +92,13 @@ export class StockTransferIssueLineResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Cost per stock unit' })
   unitCost: CurrencyAmountDto;
+
+  @ApiProperty({
+    type: CurrencyAmountDto,
+    nullable: true,
+    description: 'Price per stock unit sold to another legal entity: the cost plus the markup; null within one',
+  })
+  unitPrice: CurrencyAmountDto | null;
 }
 
 export class StockTransferIssueTransferResponseDto {
@@ -116,8 +134,8 @@ export class StockTransferIssueResponseDto {
   @ApiProperty({ type: CurrencyAmountDto })
   valueAtCost: CurrencyAmountDto;
 
-  @ApiProperty({ type: StockTransferEWayBillResponseDto, nullable: true })
-  eWayBill: StockTransferEWayBillResponseDto | null;
+  @ApiProperty({ type: StockTransferTransportDocumentResponseDto, nullable: true })
+  transportDocument: StockTransferTransportDocumentResponseDto | null;
 
   @ApiProperty({ type: StockTransferSalesInvoiceResponseDto, nullable: true })
   salesInvoice: StockTransferSalesInvoiceResponseDto | null;

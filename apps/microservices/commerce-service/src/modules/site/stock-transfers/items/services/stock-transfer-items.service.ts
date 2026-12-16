@@ -51,6 +51,7 @@ export class StockTransferItemsService {
     const transfer = await this.transfersService.findDetailOrThrow(dto.id);
     this.transfersService.assertMay(this.transfersService.blockersOf(transfer, siteId).edit, 'Cannot Change Transfer');
     const item = await this.itemsService.findItemOrThrow(transfer.id, dto.itemId);
+    this.itemsService.assertNotAllocated(item);
     const quantityChanged = dto.uomId !== undefined || dto.unitQty !== undefined;
     const uomId = dto.uomId === undefined ? item.uomId : dto.uomId;
     const unitQty = dto.unitQty === undefined ? item.unitQty : dto.unitQty;
@@ -96,6 +97,7 @@ export class StockTransferItemsService {
     const transfer = await this.transfersService.findDetailOrThrow(dto.id);
     this.transfersService.assertMay(this.transfersService.blockersOf(transfer, siteId).edit, 'Cannot Change Transfer');
     const item = await this.itemsService.findItemOrThrow(transfer.id, dto.itemId);
+    this.itemsService.assertNotAllocated(item);
     await this.itemsService.delete(item);
     return { success: true, message: `"${item.itemName}" removed.` };
   }

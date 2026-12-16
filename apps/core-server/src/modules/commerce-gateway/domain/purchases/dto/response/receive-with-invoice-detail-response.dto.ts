@@ -126,7 +126,7 @@ export class ReceiveWithInvoiceDetailResponseDto {
 
   @ApiPropertyOptional({
     type: String,
-    description: "Number on the supplier's delivery note (challan)",
+    description: "Number on the supplier's delivery note",
     nullable: true,
   })
   supplierDeliveryNoteNumber: string | null;

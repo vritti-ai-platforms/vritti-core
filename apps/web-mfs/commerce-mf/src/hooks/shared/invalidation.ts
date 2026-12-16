@@ -19,7 +19,6 @@ import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
 import { DIMENSION_TEMPLATES_KEY as ORG_DIMENSION_TEMPLATES_KEY } from '@/hooks/organization/dimension-templates/keys';
-import { E_WAY_BILL_THRESHOLDS_KEY } from '@/hooks/organization/e-way-bill-thresholds/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
 import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
@@ -33,10 +32,12 @@ import { TAX_CLASSES_KEY } from '@/hooks/organization/tax-classes/keys';
 import { TAX_COMPONENTS_KEY } from '@/hooks/organization/tax-components/keys';
 import { TAX_GROUPS_KEY } from '@/hooks/organization/tax-groups/keys';
 import { TAX_JURISDICTIONS_KEY } from '@/hooks/organization/tax-jurisdictions/keys';
+import { TRANSPORT_DOCUMENT_RULES_KEY } from '@/hooks/organization/transport-document-rules/keys';
 import { UOM_KEY } from '@/hooks/organization/uom/keys';
 import { UOM_DIMENSIONS_KEY } from '@/hooks/organization/uom-dimensions/keys';
 import { PURCHASES_KEY as PO_PURCHASES_KEY } from '@/hooks/purchasing-org/purchases/keys';
 import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
+import { PO_STOCK_TRANSFERS_KEY } from '@/hooks/purchasing-org/stock-transfers/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as SITE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/site/attribute-templates/keys';
 import { CARTS_KEY as SITE_CARTS_KEY } from '@/hooks/site/carts/keys';
@@ -77,7 +78,7 @@ export const Tables = {
   dimensionTemplateValues: 'dimensionTemplateValues',
   dimensionTemplates: 'dimensionTemplates',
   documentCounters: 'documentCounters',
-  eWayBillThresholds: 'eWayBillThresholds',
+  transportDocumentRules: 'transportDocumentRules',
   goodsReceiptItems: 'goodsReceiptItems',
   goodsReceiptLineItems: 'goodsReceiptLineItems',
   goodsReceiptLines: 'goodsReceiptLines',
@@ -357,7 +358,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.dimensionTemplates,
   ],
   [Tables.documentCounters]: [],
-  [Tables.eWayBillThresholds]: [E_WAY_BILL_THRESHOLDS_KEY, STOCK_TRANSFERS_KEY],
+  [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY, STOCK_TRANSFERS_KEY],
   [Tables.goodsReceiptItems]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -823,12 +824,38 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     STOCK_ADJUSTMENTS_KEY,
   ],
-  [Tables.stockTransferIssueLines]: [STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
-  [Tables.stockTransferIssues]: [STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
-  [Tables.stockTransferItems]: [SITE_INVENTORY_ITEMS_KEY, STOCK_TRANSFERS_KEY],
-  [Tables.stockTransferReceiptLines]: [STOCK_TRANSFERS_KEY],
-  [Tables.stockTransferReceipts]: [STOCK_TRANSFERS_KEY],
-  [Tables.stockTransfers]: [SITE_INVENTORY_ITEMS_KEY, STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
+  [Tables.stockTransferIssueLines]: [
+    SITE_INVENTORY_ITEMS_KEY,
+    STOCK_TRANSFERS_KEY,
+    PO_STOCK_TRANSFERS_KEY,
+    SALES_INVOICES_KEY,
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+  ],
+  [Tables.stockTransferIssues]: [STOCK_TRANSFERS_KEY, PO_STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
+  [Tables.stockTransferItems]: [
+    SITE_INVENTORY_ITEMS_KEY,
+    STOCK_TRANSFERS_KEY,
+    PO_STOCK_TRANSFERS_KEY,
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+  ],
+  [Tables.stockTransferReceiptLines]: [
+    SITE_INVENTORY_ITEMS_KEY,
+    STOCK_TRANSFERS_KEY,
+    PO_STOCK_TRANSFERS_KEY,
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+  ],
+  [Tables.stockTransferReceipts]: [STOCK_TRANSFERS_KEY, PO_STOCK_TRANSFERS_KEY],
+  [Tables.stockTransfers]: [
+    SITE_INVENTORY_ITEMS_KEY,
+    STOCK_TRANSFERS_KEY,
+    PO_STOCK_TRANSFERS_KEY,
+    SALES_INVOICES_KEY,
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+  ],
   [Tables.storageTypes]: [ORG_INVENTORY_ITEMS_KEY, LOCATIONS_KEY, STORAGE_TYPES_KEY, PICKERS.storageTypes],
   [Tables.supplierEnrollments]: [
     SITE_PURCHASES_KEY,

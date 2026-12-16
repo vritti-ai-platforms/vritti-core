@@ -65,14 +65,18 @@ export function freeQuantity(quant: Pick<PickQuantRow, 'quantity' | 'reservedQua
 }
 
 // Takes the item's free stock earliest expiry first until the quantity is met, offering every quant with stock free; the
-// quantity may be more than the stock holds, the plan then taking all of it
-export function planFefoPicks(quants: PickQuantRow[], quantity: Decimal): StockPick[] {
+// quantity may be more than the stock holds, the plan then taking all of it. `taken` holds what earlier plans took of
+// each quant: it is kept off what this one offers and grows by what this one takes, so plans made in turn never offer
+// the same stock twice
+export function planFefoPicks(quants: PickQuantRow[], quantity: Decimal, taken: Map<string, Decimal>): StockPick[] {
   let left = quantity;
   return inPickOrder(quants, InventoryPickStrategyValues.FEFO).flatMap((quant) => {
-    const available = freeQuantity(quant);
+    const takenBefore = taken.get(quant.quantId) ?? new Decimal(0);
+    const available = Decimal.max(0, freeQuantity(quant).minus(takenBefore));
     if (available.lessThanOrEqualTo(0)) return [];
     const take = Decimal.max(0, Decimal.min(left, available));
     left = left.minus(take);
+    taken.set(quant.quantId, takenBefore.plus(take));
     return [{ quant, available, take }];
   });
 }

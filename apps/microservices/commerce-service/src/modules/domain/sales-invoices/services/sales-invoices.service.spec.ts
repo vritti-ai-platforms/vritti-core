@@ -30,6 +30,7 @@ const input = (overrides: Partial<CreateTransferIssueInvoiceInput> = {}): Create
   buyerLegalEntityId: 'le-1',
   sellerRegistrationId: 'reg-ts',
   buyerRegistrationId: 'reg-ka',
+  fiscalYearStartMonth: 4,
   sourceId: 'issue-1',
   invoiceDate: '2026-12-15',
   currencyCode: 'INR',
@@ -37,6 +38,7 @@ const input = (overrides: Partial<CreateTransferIssueInvoiceInput> = {}): Create
     { inventoryItemId: 'item-1', uomId: 'uom-strip', unitQty: '3', stockQty: '30', taxableValue: 10000n },
     { inventoryItemId: 'item-2', uomId: 'uom-box', unitQty: '1', stockQty: '10', taxableValue: 25050n },
   ],
+  payment: null,
   ...overrides,
 });
 
@@ -62,8 +64,8 @@ function setup(registrations: InvoiceRegistration[]) {
   const repository = {
     findRegistrations: jest.fn().mockResolvedValue(registrations),
     findItems: jest.fn().mockResolvedValue([
-      { id: 'item-1', name: 'Dolo 650', sku: 'dolo-650', hsnCode: '30049099', taxClassId: 'class-medicines' },
-      { id: 'item-2', name: 'Crocin', sku: 'crocin', hsnCode: null, taxClassId: 'class-medicines' },
+      { id: 'item-1', name: 'Dolo 650', sku: 'dolo-650', commodityCode: '30049099', taxClassId: 'class-medicines' },
+      { id: 'item-2', name: 'Crocin', sku: 'crocin', commodityCode: null, taxClassId: 'class-medicines' },
     ]),
     findUnits: jest.fn().mockResolvedValue([
       { id: 'uom-strip', symbol: 'strip' },
@@ -108,6 +110,10 @@ describe('SalesInvoicesDomainService.createForTransferIssue', () => {
       subtotal: 35050n,
       taxAmount: 1753n,
       totalAmount: 36803n,
+      lines: [
+        { unitPrice: 3333n, taxableValue: 10000n, taxAmount: 500n },
+        { unitPrice: 25050n, taxableValue: 25050n, taxAmount: 1253n },
+      ],
     });
     expect(taxResolution.resolve).toHaveBeenCalledWith(
       expect.objectContaining({

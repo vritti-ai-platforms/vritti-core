@@ -21,6 +21,7 @@ export type StockTransferIssueLineRow = StockTransferIssueLine & {
   inventoryItemId: string;
   itemName: string;
   itemSku: string;
+  commodityCode: string | null;
   tracking: InventoryTracking;
   stockUomSymbol: string;
   stockUomAllowDecimal: boolean;
@@ -72,12 +73,14 @@ export class StockTransferIssueLinesDomainRepository extends PrimaryBaseReposito
         supplierId: stockTransferIssueLines.supplierId,
         stockQty: stockTransferIssueLines.stockQty,
         unitCost: stockTransferIssueLines.unitCost,
+        unitPrice: stockTransferIssueLines.unitPrice,
         transitQuantId: stockTransferIssueLines.transitQuantId,
         createdAt: stockTransferIssueLines.createdAt,
         issueNumber: stockTransferIssues.issueNumber,
         inventoryItemId: stockTransferItems.inventoryItemId,
         itemName: inventoryItems.name,
         itemSku: inventoryItems.sku,
+        commodityCode: inventoryItems.commodityCode,
         tracking: inventoryItems.tracking,
         stockUomSymbol: stockUom.symbol,
         stockUomAllowDecimal: stockUom.allowDecimal,

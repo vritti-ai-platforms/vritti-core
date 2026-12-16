@@ -1,5 +1,7 @@
+import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { InventoryItemsDomainRepository } from '@domain/inventory-items/repositories/inventory-items.repository';
+import { LocationsDomainRepository } from '@domain/locations/repositories/locations.repository';
 import type { StockAdjustmentLineDto } from '@domain/stock-adjustment-lines/dto/entity/stock-adjustment-line.dto';
 import { StockAdjustmentLinesDomainService } from '@domain/stock-adjustment-lines/services/stock-adjustment-lines.service';
 import { StockAdjustmentLotsDomainRepository } from '@domain/stock-adjustment-lots/repositories/stock-adjustment-lots.repository';
@@ -7,7 +9,7 @@ import { StockAdjustmentsDomainRepository } from '@domain/stock-adjustments/repo
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InventoryTrackingValues } from '@/db/schema';
 import type { StockAdjustmentLineWithDisplayDto } from '../dto/entity/stock-adjustment-line-with-display.dto';
@@ -24,6 +26,8 @@ export class StockAdjustmentsLinesService {
     private readonly inventoryItemsRepository: InventoryItemsDomainRepository,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
+    private readonly quantsRepository: InventoryItemQuantsDomainRepository,
+    private readonly locationsRepository: LocationsDomainRepository,
   ) {}
 
   async addOpeningLine(
@@ -40,6 +44,8 @@ export class StockAdjustmentsLinesService {
 
     const adjustment = await this.getAdjustmentContext(adjustmentId);
     this.logger.log(`addOpeningLine [getAdjustmentContext] ${Date.now() - t0}ms`);
+
+    await this.refuseTransitLocation(data.locationId);
 
     await this.validateUomId(adjustment, data.uomId);
     this.logger.log(`addOpeningLine [validateUomId] ${Date.now() - t0}ms`);
@@ -81,6 +87,7 @@ export class StockAdjustmentsLinesService {
   ): Promise<CreateResponseDto<StockAdjustmentLineWithDisplayDto>> {
     this.logger.log(`addChangeLine — adjustment: ${adjustmentId}, uomId: ${data.uomId}, qty: ${data.uomQty}`);
     const adjustment = await this.getAdjustmentContext(adjustmentId);
+    await this.refuseTransitQuant(data.quantId);
     await this.validateUomId(adjustment, data.uomId);
     const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
       adjustment.inventoryItemId,
@@ -112,6 +119,7 @@ export class StockAdjustmentsLinesService {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`updateOpeningLine — adjustment: ${adjustmentId}, line: ${lineId}`);
     const adjustment = await this.getAdjustmentContext(adjustmentId);
+    if (data.locationId) await this.refuseTransitLocation(data.locationId);
 
     if (data.stockAdjustmentLotId) {
       await this.validateLotOwnership(adjustmentId, data.stockAdjustmentLotId);
@@ -142,6 +150,7 @@ export class StockAdjustmentsLinesService {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`updateChangeLine — adjustment: ${adjustmentId}, line: ${lineId}`);
     const adjustment = await this.getAdjustmentContext(adjustmentId);
+    if (data.quantId) await this.refuseTransitQuant(data.quantId);
 
     if (data.uomId) await this.validateUomId(adjustment, data.uomId);
 
@@ -205,6 +214,27 @@ export class StockAdjustmentsLinesService {
     const adjustment = await this.adjustmentsRepository.findByIdWithItem(adjustmentId);
     if (!adjustment) throw new NotFoundException('Stock adjustment not found.');
     return adjustment;
+  }
+
+  // Refuses opening stock into a transit location: stock gets there only by being issued on a stock transfer
+  private async refuseTransitLocation(locationId: string): Promise<void> {
+    if (!(await this.locationsRepository.isTransit(locationId))) return;
+    throw new BadRequestException({
+      label: 'Stock In Transit',
+      detail:
+        "Stock can't be added to the In Transit location; it arrives there only when another site issues a transfer.",
+      errors: [{ field: 'locationId', message: 'In Transit location' }],
+    });
+  }
+
+  // Refuses adjusting a quant in transit: it is settled by receiving or writing it off on its stock transfer
+  private async refuseTransitQuant(quantId: string): Promise<void> {
+    if (!(await this.quantsRepository.isInTransit(quantId))) return;
+    throw new BadRequestException({
+      label: 'Stock In Transit',
+      detail: "Stock in transit between sites can't be adjusted; receive it or write it off on its stock transfer.",
+      errors: [{ field: 'quantId', message: 'Stock in transit' }],
+    });
   }
 
   // Verifies the given lot belongs to the specified adjustment — domain trusts tracking-type checks only

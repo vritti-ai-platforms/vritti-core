@@ -156,6 +156,7 @@ export type PurchaseItemListRow = {
   receivedPrimaryQty: number;
   invoicedPrimaryQty: number;
   poNumbers: string[];
+  transferNumbers: string[];
   displayUnitRatios: DisplayUnitRatios;
   siteItemStatus: SiteItemStatus | null;
   replenishment: ReplenishmentMethod | null;
@@ -166,8 +167,11 @@ export type PurchaseItemListRow = {
   stockValue: bigint;
   stockStatus: StockStatus | null;
   locations: SiteStockLocation[];
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
 };
 
 export interface QuotingScope {
@@ -417,6 +421,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         receivedPrimaryQty: amount(allocationRowProgress.received),
         invoicedPrimaryQty: amount(allocationRowProgress.invoiced),
         poNumbers: sql<string[]>`${allocationRowProgress.poNumbers}`,
+        transferNumbers: sql<string[]>`${allocationRowProgress.transferNumbers}`,
         displayUnitRatios: displayUnitRatios(),
         siteItemStatus: inventoryItemSites.status,
         replenishment: inventoryItemSites.replenishment,
@@ -427,8 +432,11 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         stockValue: sql<bigint>`${listStock.value}`.mapWith(BigInt),
         stockStatus: stockStatusSql(sql`${listOnHand.onHand}`),
         locations: listStock.locations,
+        inTransit: sql<number>`${listStock.inTransit}`.mapWith(Number),
         onPoPrimaryQty: siteOnOrder.onPo,
         requestedPrimaryQty: siteOnOrder.requested,
+        incomingTransferPrimaryQty: siteOnOrder.incomingTransfer,
+        committedPrimaryQty: siteOnOrder.committed,
       },
       joins: [
         { table: purchases, on: eq(purchases.id, purchaseItems.purchaseId), type: 'inner' },

@@ -17,11 +17,11 @@ export class DeliveryCheckAppResolver {
 
   constructor(private readonly service: DeliveryCheckService) {}
 
-  // Checks whether each of the given stores delivers to a pincode, and takes cash on delivery there
+  // Checks whether each of the given stores delivers to a postal code, and takes cash on delivery there
   @Query(() => [DeliveryCheck], { name: 'deliveryChecks' })
   @RequirePermission(SITE_CARTS.view)
   deliveryChecks(@OrgId() orgId: string, @Args('input') input: DeliveryChecksInput): Promise<DeliveryCheck[]> {
     this.logger.log('QUERY deliveryChecks');
-    return this.service.findForOrg(orgId, input.siteIds, input.pincode) as Promise<DeliveryCheck[]>;
+    return this.service.findForOrg(orgId, input.siteIds, input.postalCode) as Promise<DeliveryCheck[]>;
   }
 }

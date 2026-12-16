@@ -1,11 +1,13 @@
 import { Field, ID, InputType } from '@nestjs/graphql';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID, Matches } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 @InputType()
 export class DeliveryChecksInput {
-  @Field(() => String, { description: 'The six-digit pincode to deliver to.' })
-  @Matches(/^\d{6}$/, { message: 'pincode must be six digits' })
-  pincode: string;
+  @Field(() => String, { description: 'The postal code to deliver to.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  postalCode: string;
 
   @Field(() => [ID], { description: 'The stores to check, at most 20.' })
   @IsArray()

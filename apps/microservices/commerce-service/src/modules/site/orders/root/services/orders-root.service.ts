@@ -9,8 +9,6 @@ import type { CreateResponseDto } from '@vritti/api-sdk/responses';
 import { OrderTypeValues, type Party, PartyCommunicationChannelValues, PartyTypeValues } from '@/db/schema';
 import type { CreateOrderDto } from '../dto/request/create-order.dto';
 
-const COURIER_PINCODE = /^\d{6}$/;
-
 @Injectable()
 export class OrdersRootService {
   constructor(
@@ -85,7 +83,7 @@ export class OrdersRootService {
     return communication.value;
   }
 
-  // Returns the customer's address picked for a delivery, as the order keeps it; a courier needs its 6-digit pincode
+  // Returns the customer's address picked for a delivery, as the order keeps it; a courier needs its postal code
   private async requireDeliveryAddress(partyId: string, addressId: string | undefined): Promise<DeliveryAddressInput> {
     if (!addressId) {
       throw new BadRequestException({
@@ -109,11 +107,12 @@ export class OrdersRootService {
         errors: [{ field: 'partyAddressId', message: 'Address is inactive' }],
       });
     }
-    if (!address.postalCode || !COURIER_PINCODE.test(address.postalCode)) {
+    if (!address.postalCode) {
       throw new BadRequestException({
-        label: 'Pincode Needed',
-        detail: "A courier delivers only to a 6-digit pincode. Add it to the customer's address, or pick another.",
-        errors: [{ field: 'partyAddressId', message: 'This address has no pincode' }],
+        label: 'Postal Code Needed',
+        detail:
+          "A courier delivers only to an address with a postal code. Add it to the customer's address, or pick another.",
+        errors: [{ field: 'partyAddressId', message: 'This address has no postal code' }],
       });
     }
     return {
@@ -121,7 +120,7 @@ export class OrdersRootService {
       line2: address.line2,
       city: address.city,
       state: address.region,
-      pincode: address.postalCode,
+      postalCode: address.postalCode,
       country: address.countryCode,
     };
   }

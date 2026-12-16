@@ -18,11 +18,21 @@ export interface CreateTransferIssueInvoiceInput {
   buyerRegistrationId: string;
   sourceId: string;
   invoiceDate: string;
+  // The month (1–12) the seller's legal entity starts its fiscal year in, which the invoice is numbered within
+  fiscalYearStartMonth: number;
   currencyCode: CurrencyCode;
   lines: TransferIssueInvoiceLineInput[];
+  // Owed by the buyer from another legal entity under this term by this date; none between sites of one legal entity
+  payment: { paymentTermId: string; dueDate: string } | null;
   sellerAddress?: SalesInvoiceAddress;
   buyerAddress?: SalesInvoiceAddress;
   createdBy?: string;
+}
+
+export interface CreatedTransferIssueInvoiceLine {
+  unitPrice: bigint;
+  taxableValue: bigint;
+  taxAmount: bigint;
 }
 
 export interface CreatedTransferIssueInvoice {
@@ -31,4 +41,6 @@ export interface CreatedTransferIssueInvoice {
   subtotal: bigint;
   taxAmount: bigint;
   totalAmount: bigint;
+  // Each line as invoiced, in the order given
+  lines: CreatedTransferIssueInvoiceLine[];
 }

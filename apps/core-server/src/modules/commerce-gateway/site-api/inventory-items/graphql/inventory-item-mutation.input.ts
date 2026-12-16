@@ -60,7 +60,7 @@ export class CreateInventoryItemInput {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 }
 
 @InputType()
@@ -117,5 +117,5 @@ export class UpdateInventoryItemInput {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 }

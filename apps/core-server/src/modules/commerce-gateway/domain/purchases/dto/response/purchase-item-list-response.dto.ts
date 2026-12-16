@@ -72,11 +72,25 @@ export class PurchaseItemListStockResponseDto {
   @ApiProperty({ type: [SiteStockLocationResponseDto], description: 'The locations holding it, largest first' })
   locations: SiteStockLocationResponseDto[];
 
+  @ApiProperty({ description: 'In transit to the site on stock transfers already issued, in the primary unit' })
+  inTransit: number;
+
   @ApiProperty({ description: 'Open on purchase orders at the site and not yet received, in the primary unit' })
   onPoPrimaryQty: number;
 
   @ApiProperty({ description: "Still only requested on the site's open purchases, in the primary unit" })
   requestedPrimaryQty: number;
+
+  @ApiProperty({
+    description:
+      'Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit',
+  })
+  incomingTransferPrimaryQty: number;
+
+  @ApiProperty({
+    description: 'Still to issue on requested stock transfers the site supplies, in the primary unit',
+  })
+  committedPrimaryQty: number;
 
   @ApiProperty({ type: SiteStockDisplayResponseDto, description: "On hand and the levels in the item's display unit" })
   display: SiteStockDisplayResponseDto;
@@ -168,6 +182,9 @@ export class PurchaseItemListRowResponseDto {
 
   @ApiProperty({ type: [String], description: 'The POs not cancelled its schedule lines are on' })
   poNumbers: string[];
+
+  @ApiProperty({ type: [String], description: 'The stock transfers not cancelled its lines are on, drafts included' })
+  transferNumbers: string[];
 
   @ApiProperty({ description: 'Whether the item is released for ordering' })
   released: boolean;

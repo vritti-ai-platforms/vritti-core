@@ -14,7 +14,13 @@ export function useCancelPurchase(
     ...options,
     mutationFn: cancelPurchase,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.purchases, Tables.purchaseOrders, Tables.inboundDeliveries]);
+      invalidateWrites(queryClient, [
+        Tables.purchases,
+        Tables.purchaseOrders,
+        Tables.inboundDeliveries,
+        Tables.stockTransfers,
+        Tables.stockTransferItems,
+      ]);
       options?.onSuccess?.(...args);
     },
   });

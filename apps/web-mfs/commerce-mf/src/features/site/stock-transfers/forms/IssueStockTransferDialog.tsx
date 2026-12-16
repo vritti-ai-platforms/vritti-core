@@ -20,7 +20,7 @@ import { Suspense, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import {
-  useDownloadStockTransferChallanPdf,
+  useDownloadStockTransferDeliveryNotePdf,
   useIssueStockTransfer,
   useStockTransferIssuePlan,
 } from '@/hooks/site/stock-transfers';
@@ -45,11 +45,11 @@ interface IssueStockTransferDialogProps {
 
 const PICK_GRID = 'grid grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_8rem] items-center gap-3';
 
-// The issue the form makes: only the batches with a quantity, only the items with a batch, and the e-way bill once its
-// number is given
+// The issue the form makes: only the batches with a quantity, only the items with a batch, and the transport document
+// once its number is given
 function toIssuePayload(transferId: string, data: IssueStockTransferFormData): IssueStockTransferPayload {
-  const { eWayBill } = data;
-  const eWayBillNumber = eWayBill.number.trim();
+  const { transportDocument } = data;
+  const transportDocumentNumber = transportDocument.number.trim();
   return {
     id: transferId,
     issueDate: data.issueDate || undefined,
@@ -57,16 +57,16 @@ function toIssuePayload(transferId: string, data: IssueStockTransferFormData): I
       const picks = line.picks.filter((pick) => pick.stockQty > 0);
       return picks.length > 0 ? [{ transferItemId: line.transferItemId, picks }] : [];
     }),
-    eWayBill:
-      eWayBillNumber && eWayBill.date
+    transportDocument:
+      transportDocumentNumber && transportDocument.date
         ? {
-            number: eWayBillNumber,
-            date: eWayBill.date,
-            validUntil: eWayBill.validUntil || undefined,
-            vehicleNumber: eWayBill.vehicleNumber.trim() || undefined,
-            transporterName: eWayBill.transporterName.trim() || undefined,
-            transporterId: eWayBill.transporterId.trim() || undefined,
-            distanceKm: eWayBill.distanceKm ?? undefined,
+            number: transportDocumentNumber,
+            date: transportDocument.date,
+            validUntil: transportDocument.validUntil || undefined,
+            vehicleNumber: transportDocument.vehicleNumber.trim() || undefined,
+            transporterName: transportDocument.transporterName.trim() || undefined,
+            transporterId: transportDocument.transporterId.trim() || undefined,
+            distanceKm: transportDocument.distanceKm ?? undefined,
           }
         : undefined,
   };
@@ -78,8 +78,8 @@ interface IssueFormProps extends IssueStockTransferDialogProps {
 }
 
 // The issue plan as a form: each open item with its proposed batches oldest expiry first, each quantity editable up to
-// what the batch holds and what is left to issue; the document the issue makes, its value at cost against the e-way
-// bill threshold, and the e-way bill, required when the plan's value is over the threshold
+// what the batch holds and what is left to issue; the document the issue makes, its value at cost against the transport
+// document threshold where a rule sets one, and that document, required when the plan's value reaches the threshold
 const IssueForm: React.FC<IssueFormProps> = ({ transfer, plan, onIssued, onCancel }) => {
   const fmt = useFormatters();
   const resolver = useMemo(() => zodResolver(buildIssueStockTransferSchema(plan)), [plan]);
@@ -90,7 +90,7 @@ const IssueForm: React.FC<IssueFormProps> = ({ transfer, plan, onIssued, onCance
         transferItemId: item.transferItemId,
         picks: item.picks.map((pick) => ({ quantId: pick.quantId, stockQty: pick.stockQty })),
       })),
-      eWayBill: { number: '', vehicleNumber: '', transporterName: '', transporterId: '' },
+      transportDocument: { number: '', vehicleNumber: '', transporterName: '', transporterId: '' },
     },
   });
   const issueMutation = useIssueStockTransfer({ onSuccess: (response) => onIssued(response.data) });
@@ -98,6 +98,7 @@ const IssueForm: React.FC<IssueFormProps> = ({ transfer, plan, onIssued, onCance
   const nothingPicked = linesError?.message ?? linesError?.root?.message;
   const document = stockTransferDocumentTypeConfig[plan.documentType];
   const isTaxInvoice = plan.documentType === StockTransferDocumentTypeValues.TAX_INVOICE;
+  const transportRule = plan.transportDocument;
 
   return (
     <Form
@@ -113,20 +114,25 @@ const IssueForm: React.FC<IssueFormProps> = ({ transfer, plan, onIssued, onCance
           value={<Badge variant={document.variant}>{document.label}</Badge>}
         />
         <DetailField label="Proposed Value at Cost" type="currency" value={plan.valueAtCost} />
-        <DetailField label="E-Way Bill Threshold" type="currency" value={plan.eWayBillThreshold} />
+        {transportRule ? (
+          <DetailField label={`${transportRule.name} Threshold`} type="currency" value={transportRule.threshold} />
+        ) : (
+          <DetailField label="Transport Document" type="string" value="Not required" />
+        )}
       </div>
-      {plan.eWayBillRequiredAtCost ? (
+      {transportRule?.requiredAtCost ? (
         <Alert
           variant="warning"
-          title="An e-way bill is required"
-          description="The value at cost is over the sending state's threshold. Enter the e-way bill below."
+          title={`${transportRule.name} required`}
+          description="The value at cost reaches the threshold. Enter its details below."
         />
       ) : (
+        transportRule &&
         isTaxInvoice && (
           <Alert
             variant="info"
             title="The invoice value includes tax"
-            description="If the value with tax goes over the threshold, an e-way bill is asked for when you issue."
+            description={`If the value with tax reaches the threshold, the ${transportRule.name} is asked for when you issue.`}
           />
         )
       )}
@@ -188,24 +194,26 @@ const IssueForm: React.FC<IssueFormProps> = ({ transfer, plan, onIssued, onCance
         ))}
       </div>
       {nothingPicked && <Alert variant="destructive" description={nothingPicked} />}
-      <FormSection
-        title="E-Way Bill"
-        description={
-          plan.eWayBillRequiredAtCost
-            ? 'Required for this consignment.'
-            : 'Needed when the consignment is worth more than the threshold.'
-        }
-      >
-        <div className="grid grid-cols-2 gap-4">
-          <TextField name="eWayBill.number" label="E-Way Bill Number" placeholder="e.g. 331000123456" />
-          <DatePicker name="eWayBill.date" label="E-Way Bill Date" />
-          <DatePicker name="eWayBill.validUntil" label="Valid Until" clearable />
-          <TextField name="eWayBill.vehicleNumber" label="Vehicle Number" placeholder="e.g. KA01AB1234" />
-          <TextField name="eWayBill.transporterName" label="Transporter Name" />
-          <TextField name="eWayBill.transporterId" label="Transporter ID" placeholder="e.g. 29ABCDE1234F1Z5" />
-          <TextField name="eWayBill.distanceKm" label="Distance (km)" type="number" integer positive />
-        </div>
-      </FormSection>
+      {transportRule && (
+        <FormSection
+          title={transportRule.name}
+          description={
+            transportRule.requiredAtCost
+              ? 'Required for this consignment.'
+              : 'Needed when the consignment is worth the threshold or more.'
+          }
+        >
+          <div className="grid grid-cols-2 gap-4">
+            <TextField name="transportDocument.number" label="Number" placeholder="e.g. 331000123456" />
+            <DatePicker name="transportDocument.date" label="Date" />
+            <DatePicker name="transportDocument.validUntil" label="Valid Until" clearable />
+            <TextField name="transportDocument.vehicleNumber" label="Vehicle Number" placeholder="e.g. KA01AB1234" />
+            <TextField name="transportDocument.transporterName" label="Transporter Name" />
+            <TextField name="transportDocument.transporterId" label="Transporter ID" />
+            <TextField name="transportDocument.distanceKm" label="Distance (km)" type="number" integer positive />
+          </div>
+        </FormSection>
+      )}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel
@@ -238,16 +246,16 @@ interface IssuedProps {
   onDone: () => void;
 }
 
-// What the issue made: the challan to print, or the tax invoice raised for it
+// What the issue made: the delivery note to print, or the tax invoice raised for it
 const Issued: React.FC<IssuedProps> = ({ issue, onDone }) => {
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
-  const downloadChallanMutation = useDownloadStockTransferChallanPdf({ onSuccess: openPdf });
+  const downloadDeliveryNoteMutation = useDownloadStockTransferDeliveryNotePdf({ onSuccess: openPdf });
   const invoicePath =
     issue.salesInvoiceId && issue.salesInvoiceNumber
       ? salesInvoicePath(featurePaths, { id: issue.salesInvoiceId, invoiceNumber: issue.salesInvoiceNumber })
       : undefined;
-  const isChallan = issue.documentType === StockTransferDocumentTypeValues.DELIVERY_CHALLAN;
+  const isDeliveryNote = issue.documentType === StockTransferDocumentTypeValues.DELIVERY_NOTE;
 
   return (
     <div className="flex flex-col gap-4">
@@ -255,8 +263,8 @@ const Issued: React.FC<IssuedProps> = ({ issue, onDone }) => {
         icon={<CheckCircle2 />}
         title={`Issued ${issue.issueNumber}`}
         description={
-          isChallan
-            ? 'The stock is in transit under a delivery challan; print it to send with the goods.'
+          isDeliveryNote
+            ? 'The stock is in transit under a delivery note; print it to send with the goods.'
             : `The stock is in transit under tax invoice ${issue.salesInvoiceNumber}; open it to print it.`
         }
       />
@@ -264,14 +272,14 @@ const Issued: React.FC<IssuedProps> = ({ issue, onDone }) => {
         <Button type="button" variant="outline" onClick={onDone}>
           Done
         </Button>
-        {isChallan ? (
+        {isDeliveryNote ? (
           <Button
             type="button"
             startAdornment={<Printer className="size-4" />}
-            isLoading={downloadChallanMutation.isPending}
-            onClick={() => downloadChallanMutation.mutate(issue.id)}
+            isLoading={downloadDeliveryNoteMutation.isPending}
+            onClick={() => downloadDeliveryNoteMutation.mutate(issue.id)}
           >
-            Download Challan
+            Download Delivery Note
           </Button>
         ) : (
           <Button

@@ -90,7 +90,7 @@ export class GoodsReceiptResponseDto {
   trackingNumber: string | null;
 
   @ApiPropertyOptional({
-    description: "Number on the supplier's delivery note (challan), from the inbound delivery",
+    description: "Number on the supplier's delivery note, from the inbound delivery",
     nullable: true,
   })
   supplierDeliveryNoteNumber: string | null;

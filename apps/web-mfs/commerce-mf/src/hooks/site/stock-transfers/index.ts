@@ -12,7 +12,7 @@ export { useCancelStockTransferItem } from './useCancelStockTransferItem';
 export { useChangeStockTransferNotes } from './useChangeStockTransferNotes';
 export { useCreateStockTransfer } from './useCreateStockTransfer';
 export { useDeleteStockTransfer } from './useDeleteStockTransfer';
-export { useDownloadStockTransferChallanPdf } from './useDownloadStockTransferChallanPdf';
+export { useDownloadStockTransferDeliveryNotePdf } from './useDownloadStockTransferDeliveryNotePdf';
 export { useIssueStockTransfer } from './useIssueStockTransfer';
 export { useReceiveStockTransfer } from './useReceiveStockTransfer';
 export { useRemoveStockTransferItem } from './useRemoveStockTransferItem';

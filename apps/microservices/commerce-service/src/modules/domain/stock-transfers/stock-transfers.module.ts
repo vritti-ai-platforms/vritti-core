@@ -25,6 +25,7 @@ import { StockTransfersDomainService } from './services/stock-transfers.service'
   ],
   exports: [
     StockTransfersDomainService,
+    StockTransfersDomainRepository,
     StockTransferItemsDomainService,
     StockTransferIssuesDomainService,
     StockTransferReceiptsDomainService,

@@ -83,6 +83,13 @@ export class SupplierLeEnrollmentResponseDto {
   })
   isActive: boolean;
 
+  @ApiProperty({
+    description:
+      'Markup on cost, in percent, the supplier sells at when it is one of our sites of another legal entity',
+    example: 5,
+  })
+  transferMarkupPercent: number;
+
   @ApiProperty({ description: 'Whether the supplier is active in the organization' })
   supplierIsActive: boolean;
 

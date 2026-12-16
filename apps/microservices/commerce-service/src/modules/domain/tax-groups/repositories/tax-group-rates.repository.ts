@@ -231,7 +231,7 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Matches the rates charged in a jurisdiction: its own rows, and the whole-country rows of every component and
   // jurisdiction check it has none for — per component, together with the components that stand in for it, the more
-  // specific jurisdiction wins, so a jurisdiction's UTGST row replaces the whole-country SGST row
+  // specific jurisdiction wins, so a jurisdiction's own row for a component replaces the whole-country row
   private appliesIn(jurisdictionId: string, asOf: string | undefined): SQL | undefined {
     const stateRates = alias(taxGroupRates, 'state_rates');
     const stateComponents = alias(taxComponents, 'state_components');

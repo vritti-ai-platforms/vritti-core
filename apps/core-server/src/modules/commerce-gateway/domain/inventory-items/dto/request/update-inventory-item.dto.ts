@@ -66,11 +66,14 @@ export class UpdateInventoryItemDto {
   pickStrategy?: 'NONE' | 'FIFO' | 'FEFO';
 
   @Trim()
-  @ApiPropertyOptional({ description: 'HSN code for tax reporting', nullable: true })
+  @ApiPropertyOptional({
+    description: 'Commodity code (HS or a national tariff code) for tax reporting',
+    nullable: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string | null;
+  commodityCode?: string | null;
 
   @ApiPropertyOptional({ description: 'Tax class the goods are bought under' })
   @IsOptional()

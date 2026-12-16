@@ -32,6 +32,8 @@ import {
   type Supplier,
   supplierItemPrices,
   supplierItems,
+  supplierLeEnrollmentActive,
+  supplierLeEnrollmentPostingBlocked,
   supplierLeEnrollments,
   supplierOfferedUomIds,
   supplierPoEnrollmentField,
@@ -312,6 +314,21 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       .from(suppliers)
       .innerJoin(parties, eq(parties.id, suppliers.partyId))
       .where(and(eq(suppliers.id, id), isNotNull(suppliers.supplyingSiteId), isNotNull(parties.legalEntityId)))
+      .limit(1);
+    return row;
+  }
+
+  // The supplier's record at a legal entity, active and posting-blocked as the organization and the legal entity set them
+  // together; none when it isn't enrolled there
+  async findLeEnrollmentState(
+    id: string,
+    legalEntityId: string,
+  ): Promise<{ isActive: boolean; postingBlocked: boolean } | undefined> {
+    const [row] = await this.db
+      .select({ isActive: supplierLeEnrollmentActive, postingBlocked: supplierLeEnrollmentPostingBlocked })
+      .from(supplierLeEnrollments)
+      .innerJoin(suppliers, eq(suppliers.id, supplierLeEnrollments.supplierId))
+      .where(and(eq(supplierLeEnrollments.supplierId, id), eq(supplierLeEnrollments.legalEntityId, legalEntityId)))
       .limit(1);
     return row;
   }

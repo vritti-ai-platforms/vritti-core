@@ -5,13 +5,13 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { Ban } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useDeleteStockTransfer, useStockTransferActions } from '@/hooks/site/stock-transfers';
+import { CancelStockTransferDialog } from '@/components/stock-transfers/CancelStockTransferDialog';
+import { useCancelStockTransfer, useDeleteStockTransfer, useStockTransferActions } from '@/hooks/site/stock-transfers';
 import {
   StockTransferActionValues,
   type StockTransferDetail,
   StockTransferStatusValues,
 } from '@/schemas/stock-transfers';
-import { CancelStockTransferDialog } from './forms/CancelStockTransferDialog';
 
 // The receiving site's destructive steps: deleting a draft outright, or cancelling a requested transfer with a reason —
 // each disabled with the reason it can't run
@@ -62,7 +62,14 @@ export const StockTransferDangerZone: React.FC<{ transfer: StockTransferDetail }
         icon={Ban}
         title={`Cancel "${transfer.transferNumber}"?`}
         description={`${transfer.supplyingSite.name} will no longer issue against it.`}
-        content={(close) => <CancelStockTransferDialog transfer={transfer} onSuccess={close} onCancel={close} />}
+        content={(close) => (
+          <CancelStockTransferDialog
+            transfer={transfer}
+            useCancel={useCancelStockTransfer}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
       />
     </>
   );

@@ -5,7 +5,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { CreatedStockTransferIssue, IssueStockTransferPayload } from '@/schemas/stock-transfers';
 import { issueStockTransfer } from '@/services/site/stock-transfers.service';
 
-// Issues the picked batches: they leave the supplying site and are in transit to the receiving one, under a challan or a tax invoice
+// Issues the picked batches: they leave the supplying site and are in transit to the receiving one, under a delivery note or a tax invoice
 export function useIssueStockTransfer(
   options?: Omit<
     UseMutationOptions<CreateResponse<CreatedStockTransferIssue>, AxiosError, IssueStockTransferPayload>,

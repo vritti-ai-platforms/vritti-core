@@ -108,7 +108,7 @@ describe('OrdersRootService create', () => {
           line2: 'Near the lake',
           city: 'Hyderabad',
           state: 'Telangana',
-          pincode: '500081',
+          postalCode: '500081',
           country: 'IN',
         },
       },
@@ -178,13 +178,19 @@ describe('OrdersRootService create', () => {
     expect(ordersService.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a delivery to an address with no 6-digit pincode', async () => {
-    for (const postalCode of [null, '5000', 'SW1A 1AA']) {
+  it('refuses a delivery to an address with no postal code', async () => {
+    for (const postalCode of [null, '']) {
       const { service, ordersService } = setup({ address: address({ postalCode }) });
       const error = await refusal(service.create(delivery(), 'INR'));
       expect(error).toMatchObject({ status: 400 });
       expect(fieldOf(error)).toBe('partyAddressId');
       expect(ordersService.create).not.toHaveBeenCalled();
     }
+  });
+
+  it('takes a postal code in any country format', async () => {
+    const { service, ordersService } = setup({ address: address({ postalCode: 'SW1A 1AA' }) });
+    await service.create(delivery(), 'INR');
+    expect(ordersService.create).toHaveBeenCalled();
   });
 });

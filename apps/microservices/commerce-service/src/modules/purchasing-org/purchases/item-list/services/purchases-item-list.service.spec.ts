@@ -16,6 +16,7 @@ import {
   type DraftOrderPlan,
   PurchaseOrderingService,
 } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
+import { StockTransferOrderingService } from '@/modules/site/purchase-ordering/services/stock-transfer-ordering.service';
 import type { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchasesItemsReleaseService } from '../../items/release/services/purchases-items-release.service';
 import { PurchasesItemListService } from './purchases-item-list.service';
@@ -99,6 +100,10 @@ function setup(options: SetupOptions = {}) {
       },
     ]),
   };
+  const transferOrderingService = {
+    transfersStock: StockTransferOrderingService.prototype.transfersStock,
+    addAllocations: jest.fn().mockResolvedValue([]),
+  };
   const progressService = { notifyPurchases: jest.fn() };
   const releaseService = {
     releaseAcrossPurchases: jest.fn().mockResolvedValue({ success: true, message: 'ok' }),
@@ -113,10 +118,11 @@ function setup(options: SetupOptions = {}) {
     supplierTermsService as unknown as SupplierTermsDomainService,
     {} as UomConversionsDomainService,
     orderingService as unknown as PurchaseOrderingService,
+    transferOrderingService as unknown as StockTransferOrderingService,
     progressService as unknown as PurchaseProgressService,
     releaseService as unknown as PurchasesItemsReleaseService,
   );
-  return { service, database, orderingService, progressService, releaseService };
+  return { service, database, orderingService, transferOrderingService, progressService, releaseService };
 }
 
 const refused = (field: string, message: string) => ({
@@ -227,6 +233,39 @@ describe('PurchasesItemListService.order', () => {
     );
     expect(progressService.notifyPurchases).toHaveBeenCalledWith(['pur-1', 'pur-2']);
     expect(result.message).toBe('2 allocations put on draft purchase order PO-202611-0001.');
+  });
+
+  it('puts an allocation to one of our own sites on its draft stock transfer, not a PO', async () => {
+    const transfer = allocation('alloc-1', {
+      supplierId: 'sup-wh',
+      supplierName: 'Kompally Warehouse',
+      purchaseType: 'STOCK_TRANSFER',
+      supplyingSiteId: 'site-9',
+    });
+    const { service, orderingService, transferOrderingService } = setup({
+      allocations: [transfer],
+      snapshot: snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }),
+    });
+    orderingService.addAllocations.mockResolvedValue([]);
+    transferOrderingService.addAllocations.mockResolvedValue([
+      {
+        id: 'st-1',
+        transferNumber: 'ST-202612-0001',
+        siteId: 'site-1',
+        supplierId: 'sup-wh',
+        purchasingGroupId: 'pg-ph',
+        isNew: true,
+      },
+    ]);
+
+    const result = await service.order({ allocationIds: ['alloc-1'] }, site);
+
+    expect(orderingService.addAllocations).toHaveBeenCalledWith([], expect.objectContaining({ siteId: 'site-1' }));
+    expect(transferOrderingService.addAllocations).toHaveBeenCalledWith(
+      [transfer],
+      expect.objectContaining({ siteId: 'site-1', legalEntityId: 'le-a' }),
+    );
+    expect(result.message).toBe('1 allocation put on draft stock transfer ST-202612-0001 (new).');
   });
 
   it("orders each site's allocations in that site's legal entity", async () => {

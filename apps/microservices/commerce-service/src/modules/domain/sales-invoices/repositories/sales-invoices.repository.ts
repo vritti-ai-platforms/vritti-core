@@ -5,6 +5,7 @@ import {
   inventoryItems,
   parties,
   partyTaxRegistrations,
+  paymentTerms,
   salesInvoices,
   type TaxRegistrationScheme,
   taxJurisdictions,
@@ -28,7 +29,7 @@ export interface InvoiceItem {
   id: string;
   name: string;
   sku: string;
-  hsnCode: string | null;
+  commodityCode: string | null;
   taxClassId: string | null;
 }
 
@@ -43,13 +44,14 @@ export class SalesInvoicesDomainRepository extends PrimaryBaseRepository<typeof 
     super(database, salesInvoices);
   }
 
-  // Loads an invoice with the jurisdiction its place of supply names
+  // Loads an invoice with the jurisdiction its place of supply names and the name of its payment term
   findDetailById(id: string): Promise<SalesInvoiceDetailRow | undefined> {
     return this.findById<SalesInvoiceDetailRow>(id, {
       select: {
         ...getColumns(salesInvoices),
         placeOfSupply: sql<SalesInvoicePlaceOfSupply | null>`case when ${taxJurisdictions.id} is null then null
           else json_build_object('id', ${taxJurisdictions.id}, 'name', ${taxJurisdictions.name}, 'regionCode', ${taxJurisdictions.regionCode}) end`,
+        paymentTermName: paymentTerms.name,
       },
       joins: [
         {
@@ -57,6 +59,7 @@ export class SalesInvoicesDomainRepository extends PrimaryBaseRepository<typeof 
           on: eq(taxJurisdictions.id, salesInvoices.placeOfSupplyJurisdictionId),
           type: 'left',
         },
+        { table: paymentTerms, on: eq(paymentTerms.id, salesInvoices.paymentTermId), type: 'left' },
       ],
     });
   }
@@ -78,6 +81,7 @@ export class SalesInvoicesDomainRepository extends PrimaryBaseRepository<typeof 
         sourceId: salesInvoices.sourceId,
         invoiceNumber: salesInvoices.invoiceNumber,
         invoiceDate: salesInvoices.invoiceDate,
+        dueDate: salesInvoices.dueDate,
         sellerRegistrationNumber: salesInvoices.sellerRegistrationNumber,
         buyerRegistrationNumber: salesInvoices.buyerRegistrationNumber,
         currencyCode: salesInvoices.currencyCode,
@@ -115,7 +119,7 @@ export class SalesInvoicesDomainRepository extends PrimaryBaseRepository<typeof 
         id: inventoryItems.id,
         name: inventoryItems.name,
         sku: inventoryItems.sku,
-        hsnCode: inventoryItems.hsnCode,
+        commodityCode: inventoryItems.commodityCode,
         taxClassId: inventoryItems.taxClassId,
       })
       .from(inventoryItems)
