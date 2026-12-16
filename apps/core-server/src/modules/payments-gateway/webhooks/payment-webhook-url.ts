@@ -1,6 +1,11 @@
-// The public URL a gateway delivers a config's webhooks to — the same path cloud-web shows and the webhook route serves
-export function paymentWebhookUrl(origin: string, orgId: string, gatewayCode: string, configId: string): string {
-  return `${origin}/payments/webhooks/${orgId}/${encodeURIComponent(gatewayCode)}/${configId}`;
+// Builds the organization's webhook URL base a gateway is given with a payment, or nothing when the origin is not ours
+export function notifyUrlBaseFor(
+  candidate: string | undefined,
+  baseDomain: string | undefined,
+  orgId: string,
+): { notifyUrlBase?: string } {
+  const origin = publicWebhookOrigin(candidate, baseDomain);
+  return origin ? { notifyUrlBase: `${origin}/payments/webhooks/${orgId}` } : {};
 }
 
 // The caller's origin when a gateway on the internet can reach it and it is provably ours: https, no port (a local

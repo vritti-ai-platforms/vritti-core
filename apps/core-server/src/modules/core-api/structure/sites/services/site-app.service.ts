@@ -13,7 +13,7 @@ export class SiteAppService {
   async listForApp(orgId: string, types?: AppSiteType[]): Promise<AppSite[]> {
     const rows = await this.siteRepository.findForAppByOrg(orgId, types as SiteType[] | undefined);
 
-    const offered = rows.map((row) => ({
+    const offered = rows.map(({ address: _address, ...row }) => ({
       ...row,
       type: APP_SITE_TYPES[row.type] ?? AppSiteType.OUTLET,
     }));

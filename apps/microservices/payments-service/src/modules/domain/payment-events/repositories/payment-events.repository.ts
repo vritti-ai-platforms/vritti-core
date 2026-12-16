@@ -9,7 +9,7 @@ export class PaymentEventsDomainRepository extends PrimaryBaseRepository<typeof 
     super(database, paymentEvents);
   }
 
-  // The organization's events core has not acknowledged yet, oldest first; RLS scopes them to the organization
+  // Returns the organization's events not yet published, oldest first; RLS scopes them to the organization
   async findPending(limit: number): Promise<PaymentEvent[]> {
     return (await this.db
       .select()
@@ -19,7 +19,17 @@ export class PaymentEventsDomainRepository extends PrimaryBaseRepository<typeof 
       .limit(limit)) as PaymentEvent[];
   }
 
-  // Marks events core has dispatched; ids outside the organization are invisible to RLS and simply not touched
+  // Returns the still-unpublished events among the given ids, oldest first
+  async findPendingByIds(ids: string[]): Promise<PaymentEvent[]> {
+    if (ids.length === 0) return [];
+    return (await this.db
+      .select()
+      .from(paymentEvents)
+      .where(and(inArray(paymentEvents.id, ids), eq(paymentEvents.status, PaymentEventStatusValues.PENDING)))
+      .orderBy(asc(paymentEvents.createdAt))) as PaymentEvent[];
+  }
+
+  // Marks events published; ids outside the organization are invisible to RLS and simply not touched
   async ack(ids: string[], at: Date): Promise<number> {
     if (ids.length === 0) return 0;
     const rows = await this.db

@@ -60,9 +60,6 @@ import { AppDomainModule } from './modules/domain/app/app.module';
 import { CatalogDomainModule } from './modules/domain/catalog/catalog.module';
 import { LegalEntityDomainModule } from './modules/domain/legal-entity/legal-entity.module';
 import { OrganizationDomainModule } from './modules/domain/organization/organization.module';
-import { PaymentGatewayConfigDomainModule } from './modules/domain/payment-gateway-config/payment-gateway-config.module';
-import { PayoutAccountDomainModule } from './modules/domain/payout-account/payout-account.module';
-import { PayoutChannelDomainModule } from './modules/domain/payout-channel/payout-channel.module';
 import { PurchasingOrganizationDomainModule } from './modules/domain/purchasing-organization/purchasing-organization.module';
 import { SessionDomainModule } from './modules/domain/session/session.module';
 import { SiteDomainModule } from './modules/domain/site/site.module';
@@ -76,6 +73,7 @@ import { GiteaInternalModule } from './modules/gitea-gateway/internal/gitea-inte
 import { LogisticsAppGatewayModule } from './modules/logistics-gateway/logistics-app-gateway.module';
 import { LogisticsWebhookModule } from './modules/logistics-gateway/webhooks/logistics-webhook.module';
 import { CheckoutCallbackModule } from './modules/payments-gateway/checkout-callback/checkout-callback.module';
+import { PaymentEventsModule } from './modules/payments-gateway/events/payment-events.module';
 import { PaymentsAppGatewayModule } from './modules/payments-gateway/payments-app-gateway.module';
 import { PaymentWebhookModule } from './modules/payments-gateway/webhooks/payment-webhook.module';
 import { StorageInternalModule } from './modules/storage-internal/storage-internal.module';
@@ -300,9 +298,6 @@ const graphqlBaseOptions = {
     AppDomainModule,
     VerificationDomainModule,
     LegalEntityDomainModule,
-    PaymentGatewayConfigDomainModule,
-    PayoutAccountDomainModule,
-    PayoutChannelDomainModule,
     SiteDomainModule,
     SiteGroupDomainModule,
     PurchasingOrganizationDomainModule,
@@ -486,6 +481,8 @@ const graphqlBaseOptions = {
     WhatsappEmbeddedSignupBrokerModule,
     // Public payment-provider callbacks — unprefixed so the path matches the URL registered with the provider
     PaymentWebhookModule,
+    // Queues payment events for the paying app's webhook and runs the delivery worker
+    PaymentEventsModule,
     // Public logistics-provider callbacks — unprefixed for the same reason
     LogisticsWebhookModule,
     // The hosted checkout callback an embedded gateway checkout posts its result to — unprefixed for the same reason

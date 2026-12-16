@@ -1,15 +1,15 @@
-import { PaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/entity/payment-gateway-config.dto';
-import { CreatePaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/create-payment-gateway-config.dto';
-import { CreatePlatformPaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/create-platform-payment-gateway-config.dto';
-import { UpdatePaymentGatewayCheckoutModeDto } from '@domain/payment-gateway-config/dto/request/update-payment-gateway-checkout-mode.dto';
-import { UpdatePlatformPaymentGatewayConfigDto } from '@domain/payment-gateway-config/dto/request/update-platform-payment-gateway-config.dto';
-import { PaymentGatewayConfigVerificationResponseDto } from '@domain/payment-gateway-config/dto/response/payment-gateway-config-verification-response.dto';
-import { PaymentGatewayConfigsPageResponseDto } from '@domain/payment-gateway-config/dto/response/payment-gateway-configs-page-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
 import { PaymentGatewayOptionDto } from '@/modules/payments-gateway/gateways/dto/response/payment-gateway-option.dto';
+import { CreatePaymentGatewayConfigDto } from '../dto/request/create-payment-gateway-config.dto';
+import { CreatePlatformPaymentGatewayConfigDto } from '../dto/request/create-platform-payment-gateway-config.dto';
+import { UpdatePaymentGatewayCheckoutModeDto } from '../dto/request/update-payment-gateway-checkout-mode.dto';
+import { UpdatePlatformPaymentGatewayConfigDto } from '../dto/request/update-platform-payment-gateway-config.dto';
+import { PaymentGatewayConfigDto } from '../dto/response/payment-gateway-config.dto';
+import { PaymentGatewayConfigVerificationResponseDto } from '../dto/response/payment-gateway-config-verification-response.dto';
+import { PaymentGatewayConfigsPageResponseDto } from '../dto/response/payment-gateway-configs-page-response.dto';
 import {
   WebhookCheckStartedResponseDto,
   WebhookCheckStatusResponseDto,

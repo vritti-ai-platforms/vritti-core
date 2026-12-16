@@ -1,14 +1,26 @@
+import { GatewayConfigsDomainService } from '@domain/gateway-configs/services/gateway-configs.service';
 import { GatewayRegistry } from '@domain/gateways/gateway-registry';
 import type { NormalizedWebhookEvent } from '@domain/gateways/gateway-transport';
 import type { PaymentEventDto } from '@domain/payment-events/dto/entity/payment-event.dto';
 import type { WebhookIngestResultDto } from '@domain/webhook-events/dto/entity/webhook-ingest-result.dto';
-import type { IngestWebhookDto } from '@domain/webhook-events/dto/request/ingest-webhook.dto';
 import { WebhookEventsDomainService } from '@domain/webhook-events/services/webhook-events.service';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ServiceUnavailableException, UnauthorizedException } from '@vritti/api-sdk/exceptions';
 import { type WebhookEventStatus, WebhookEventStatusValues } from '@/db/schema';
 import { PaymentIntentsRefundsService } from '@/modules/organization/payment-intents/refunds/services/payment-intents-refunds.service';
 import { PaymentIntentsRootService } from '@/modules/organization/payment-intents/root/services/payment-intents-root.service';
+
+export interface ReceivedWebhook {
+  configId: string;
+  gatewayCode: string;
+  rawBody: string;
+  headers: Record<string, string>;
+}
+
+export interface IngestWebhookInput extends ReceivedWebhook {
+  organizationId: string;
+  webhookSecret: string | null;
+}
 
 // A stored event in one of these states has not been acted on to completion, so a redelivery acts on it again
 const RETRYABLE: readonly WebhookEventStatus[] = [WebhookEventStatusValues.RECEIVED, WebhookEventStatusValues.FAILED];
@@ -25,11 +37,38 @@ export class WebhooksService {
     private readonly eventsService: WebhookEventsDomainService,
     private readonly intents: PaymentIntentsRootService,
     private readonly refunds: PaymentIntentsRefundsService,
+    private readonly configs: GatewayConfigsDomainService,
   ) {}
 
-  // Verifies the signature with the secret core decrypted for this call, records the events it carries, then acts
-  // on the newly stored ones; the secret is used once here and written nowhere
-  async ingest(dto: IngestWebhookDto): Promise<WebhookIngestResultDto> {
+  // Authenticates a webhook off the stream with its config's secret and acts on it; an unknown config or a refused signature is dropped
+  async receive(orgId: string, webhook: ReceivedWebhook): Promise<void> {
+    const { configId, gatewayCode } = webhook;
+    const target = await this.configs.findWebhookTarget(configId);
+    if (!target || target.gatewayCode !== gatewayCode) {
+      this.logger.warn(`No ${gatewayCode} config ${configId} in org ${orgId} — webhook dropped`);
+      return;
+    }
+
+    try {
+      await this.ingest({ ...webhook, organizationId: orgId, webhookSecret: target.webhookSecret });
+    } catch (error: unknown) {
+      if (!(error instanceof HttpException) || error.getStatus() !== HttpStatus.UNAUTHORIZED) throw error;
+      this.logger.error(`Signature refused for ${gatewayCode} config ${configId} in org ${orgId} — webhook dropped`);
+      return;
+    }
+
+    // Stamp the config only now, since an answer means the signature matched its secret
+    await this.configs
+      .markWebhookReceived(configId)
+      .catch((error: unknown) =>
+        this.logger.warn(
+          `Could not stamp config ${configId}: ${error instanceof Error ? error.message : String(error)}`,
+        ),
+      );
+  }
+
+  // Verifies the signature with the config's secret, records the events it carries, then acts on the newly stored ones
+  async ingest(dto: IngestWebhookInput): Promise<WebhookIngestResultDto> {
     const transport = this.registry.resolve(dto.gatewayCode);
 
     if (!dto.webhookSecret) {

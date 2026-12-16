@@ -1,5 +1,4 @@
 import type { OrderDetailDto, OrderDto } from '@domain/orders/dto/entity/order.dto';
-import type { OrderCountsDto } from '@domain/orders/dto/entity/order-counts.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
 import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
 import { UndoOrderPackingDto } from '@domain/orders/dto/request/undo-order-packing.dto';
@@ -12,8 +11,11 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { OrdersStockService } from '../packing/services/orders-stock.service';
+import { OrdersPaymentIntentsService } from '../payment-intents/services/orders-payment-intents.service';
+import type { OrderTabCountsDto } from './dto/entity/order-tab-counts.dto';
 import { CreateOrderDto } from './dto/request/create-order.dto';
 import { OrdersRootService } from './services/orders-root.service';
 
@@ -25,6 +27,7 @@ export class OrdersRootController {
     private readonly service: OrdersDomainService,
     private readonly stockService: OrdersStockService,
     private readonly rootService: OrdersRootService,
+    private readonly paymentIntentsService: OrdersPaymentIntentsService,
   ) {}
 
   // Opens an order staff take for a saved customer, with no items yet
@@ -118,10 +121,13 @@ export class OrdersRootController {
     return this.service.findForTable(state);
   }
 
-  // Counts an order's items, for its Items tab
+  // Counts an order's items, recorded payments and its checkout's gateway payments, one per tab
   @MessagePattern({ cmd: 'site.orders.findCounts' })
-  async findCounts(@Payload() data: { id: string }): Promise<OrderCountsDto> {
+  async findCounts(
+    @Payload() data: { id: string },
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<OrderTabCountsDto> {
     this.logger.log(`orders.findCounts — id: ${data.id}`);
-    return this.service.findCounts(data.id);
+    return this.paymentIntentsService.findCounts(data.id, headers);
   }
 }

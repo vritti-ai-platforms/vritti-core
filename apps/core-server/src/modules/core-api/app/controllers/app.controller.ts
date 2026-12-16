@@ -8,6 +8,7 @@ import { CreateAppInternalDto } from '../dto/request/create-app-internal.dto';
 import { UpdateAppInternalDto } from '../dto/request/update-app-internal.dto';
 import { AppResponseDto } from '../dto/response/app-response.dto';
 import { AppSigningKeyResponseDto } from '../dto/response/app-signing-key-response.dto';
+import { AppService } from '../services/app-api.service';
 
 @ApiTags('Apps')
 @Controller('apps')
@@ -15,7 +16,10 @@ import { AppSigningKeyResponseDto } from '../dto/response/app-signing-key-respon
 export class AppController {
   private readonly logger = new Logger(AppController.name);
 
-  constructor(private readonly appService: AppDomainService) {}
+  constructor(
+    private readonly appService: AppDomainService,
+    private readonly appApiService: AppService,
+  ) {}
 
   @Post('internal')
   @Require(AuthType.Cloud)
@@ -87,7 +91,7 @@ export class AppController {
   async deleteFromCloud(@Param('id') id: string, @OrgId() orgId: string): Promise<void> {
     this.logger.log(`POST /apps/internal/${id}/delete`);
     const app = await this.requireApp(id, orgId);
-    await this.appService.delete(app);
+    await this.appApiService.delete(app);
   }
 
   private async requireApp(id: string, orgId: string) {

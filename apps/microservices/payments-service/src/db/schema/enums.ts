@@ -20,11 +20,15 @@ export const webhookEventStatusEnum = paymentsSchema.enum('webhook_event_status'
 ]);
 export const paymentChannelTypeEnum = paymentsSchema.enum('payment_channel_type', ['APP', 'POS', 'B2B']);
 export const paymentEventStatusEnum = paymentsSchema.enum('payment_event_status', ['PENDING', 'ACKED']);
+export const paymentGatewayConfigKindEnum = paymentsSchema.enum('payment_gateway_config_kind', ['PLATFORM', 'ORG']);
+export const paymentCheckoutModeEnum = paymentsSchema.enum('payment_checkout_mode', ['HOSTED', 'MODAL']);
 
 export type PaymentIntentStatus = (typeof paymentIntentStatusEnum.enumValues)[number];
 export type WebhookEventStatus = (typeof webhookEventStatusEnum.enumValues)[number];
 export type PaymentChannelType = (typeof paymentChannelTypeEnum.enumValues)[number];
 export type PaymentEventStatus = (typeof paymentEventStatusEnum.enumValues)[number];
+export type PaymentGatewayConfigKind = (typeof paymentGatewayConfigKindEnum.enumValues)[number];
+export type PaymentCheckoutMode = (typeof paymentCheckoutModeEnum.enumValues)[number];
 
 export const PaymentIntentStatusValues = {
   CREATED: 'CREATED' as const,
@@ -52,6 +56,14 @@ export const PaymentChannelTypeValues = {
 export const PaymentEventStatusValues = {
   PENDING: 'PENDING' as const,
   ACKED: 'ACKED' as const,
+};
+export const PaymentGatewayConfigKindValues = {
+  PLATFORM: 'PLATFORM' as const,
+  ORG: 'ORG' as const,
+};
+export const PaymentCheckoutModeValues = {
+  HOSTED: 'HOSTED' as const,
+  MODAL: 'MODAL' as const,
 };
 
 // What a payment event reports, as the owner of the reference receives it

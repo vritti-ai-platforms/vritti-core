@@ -1,14 +1,12 @@
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { LegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/entity/legal-entity-bank-account.dto';
 import type { CreateLegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/request/create-legal-entity-bank-account.dto';
-import type { PlaceBankAccountHoldDto } from '@domain/party-bank-accounts/dto/request/place-bank-account-hold.dto';
 import type { UpdateLegalEntityBankAccountDto } from '@domain/party-bank-accounts/dto/request/update-legal-entity-bank-account.dto';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
 import { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
 import { Injectable } from '@nestjs/common';
 import type { TablePageRequest } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { PartyBankAccountHolderType } from '@/db/schema';
 
 @Injectable()
 export class LegalEntityBankAccountsService {
@@ -44,16 +42,6 @@ export class LegalEntityBankAccountsService {
     return this.bankAccountsService.setActive(id, isActive);
   }
 
-  // Holds an account for a payout
-  placeHold(hold: PlaceBankAccountHoldDto): Promise<SuccessResponseDto> {
-    return this.bankAccountsService.placeHold(hold);
-  }
-
-  // Lifts a payout's hold
-  releaseHold(holderType: PartyBankAccountHolderType, holderId: string): Promise<SuccessResponseDto> {
-    return this.bankAccountsService.releaseHold(holderType, holderId);
-  }
-
   // Returns a legal entity party's account, limited to one legal entity when named
   findById(id: string, legalEntityId: string): Promise<LegalEntityBankAccountDto> {
     return this.bankAccountsService.findLegalEntityAccountById(id, legalEntityId);
@@ -70,11 +58,6 @@ export class LegalEntityBankAccountsService {
   // Returns the active legal entity account a payout may pay into
   findForPayout(bankAccountId: string): Promise<LegalEntityBankAccountDto> {
     return this.bankAccountsService.findLegalEntityAccountForPayout(bankAccountId);
-  }
-
-  // Returns the listed legal entity accounts
-  findByIds(ids: string[]): Promise<LegalEntityBankAccountDto[]> {
-    return this.bankAccountsService.findLegalEntityAccountsByIds(ids);
   }
 
   // Lists a legal entity's accounts

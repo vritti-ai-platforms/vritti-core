@@ -12,7 +12,6 @@ import { StockAdjustmentLinesDomainModule } from '@domain/stock-adjustment-lines
 import { StockAdjustmentsDomainModule } from '@domain/stock-adjustments/stock-adjustments.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
-import { NatsClientModule } from '@vritti/api-sdk/nats';
 import { SiteStockAdjustmentsModule } from '../stock-adjustments/stock-adjustments.module';
 import { OrdersItemsController } from './items/orders-items.controller';
 import { OrdersPackingController } from './packing/orders-packing.controller';
@@ -20,6 +19,8 @@ import { OrdersDamageService } from './packing/services/orders-damage.service';
 import { OrdersPackagesService } from './packing/services/orders-packages.service';
 import { OrdersPackingService } from './packing/services/orders-packing.service';
 import { OrdersStockService } from './packing/services/orders-stock.service';
+import { OrdersPaymentIntentsController } from './payment-intents/orders-payment-intents.controller';
+import { OrdersPaymentIntentsService } from './payment-intents/services/orders-payment-intents.service';
 import { OrdersPaymentsController } from './payments/orders-payments.controller';
 import { OrdersPaymentsService } from './payments/services/orders-payments.service';
 import { OrdersRootController } from './root/orders-root.controller';
@@ -28,7 +29,6 @@ import { OrdersShipmentsController } from './shipments/orders-shipments.controll
 import { OrdersShipmentsService } from './shipments/services/orders-shipments.service';
 import { ShipmentStatusConsumer } from './shipments/shipment-status.consumer';
 import { OrdersShippingController } from './shipping/orders-shipping.controller';
-import { LogisticsClientService } from './shipping/services/logistics-client.service';
 import { OrdersShippingService } from './shipping/services/orders-shipping.service';
 
 @Module({
@@ -47,14 +47,13 @@ import { OrdersShippingService } from './shipping/services/orders-shipping.servi
     StockAdjustmentLinesDomainModule,
     StockAdjustmentLineItemsDomainModule,
     SiteStockAdjustmentsModule,
-    // Commerce books couriers through logistics-service, forwarding the caller's workspace headers
-    NatsClientModule.forMicroservice({ useFactory: () => ({ services: [{ name: 'logistics' }] }) }),
   ],
   controllers: [
     OrdersRootController,
     OrdersItemsController,
     OrdersPackingController,
     OrdersPaymentsController,
+    OrdersPaymentIntentsController,
     OrdersShippingController,
     OrdersShipmentsController,
   ],
@@ -68,8 +67,9 @@ import { OrdersShippingService } from './shipping/services/orders-shipping.servi
     OrdersPackagesService,
     // Payments
     OrdersPaymentsService,
+    // Payment intents
+    OrdersPaymentIntentsService,
     // Shipping
-    LogisticsClientService,
     OrdersShippingService,
     // Shipments
     OrdersShipmentsService,

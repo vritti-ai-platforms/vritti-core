@@ -1,5 +1,5 @@
 import { plainToInstance } from 'class-transformer';
-import { IsEnum, IsNumber, IsOptional, IsString, Max, Min, validateSync } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, IsString, Max, Min, MinLength, validateSync } from 'class-validator';
 
 enum Environment {
   Development = 'development',
@@ -51,6 +51,10 @@ class EnvironmentVariables {
   @Min(1000)
   @IsOptional()
   GATEWAY_HTTP_TIMEOUT_MS: number;
+
+  @IsString()
+  @MinLength(32)
+  PAYMENTS_CREDENTIALS_KEY: string;
 }
 
 // Validates environment variables at application startup

@@ -1,23 +1,12 @@
 import { AppWebhookDomainModule } from '@domain/app-webhook/app-webhook.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
-import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
 import { Module } from '@nestjs/common';
-import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
-import { CheckoutPaymentHandlerService } from './services/checkout-payment-handler.service';
-import { PaymentEventDispatcherService } from './services/payment-event-dispatcher.service';
-import { PaymentJobsService } from './services/payment-jobs.service';
-import { WebhookCheckPaymentHandlerService } from './services/webhook-check-payment-handler.service';
+import { PaymentEventsConsumer } from './services/payment-events.consumer';
+import { WebhookDeliveryJobsService } from './services/webhook-delivery-jobs.service';
 
-// Payment event fan-out and the background jobs that feed it.
+// Queues payment events for the paying app's webhook and sends the deliveries that are due.
 @Module({
-  imports: [PaymentGatewayConfigDomainModule, AppWebhookDomainModule, OrganizationDomainModule],
-  providers: [
-    ScopedNatsClientService,
-    CheckoutPaymentHandlerService,
-    WebhookCheckPaymentHandlerService,
-    PaymentEventDispatcherService,
-    PaymentJobsService,
-  ],
-  exports: [PaymentEventDispatcherService],
+  imports: [AppWebhookDomainModule, OrganizationDomainModule],
+  providers: [PaymentEventsConsumer, WebhookDeliveryJobsService],
 })
 export class PaymentEventsModule {}

@@ -2,9 +2,6 @@ import { AppDomainModule } from '@domain/app/app.module';
 import { CatalogDomainModule } from '@domain/catalog/catalog.module';
 import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.module';
 import { OrganizationDomainModule } from '@domain/organization/organization.module';
-import { PaymentGatewayConfigDomainModule } from '@domain/payment-gateway-config/payment-gateway-config.module';
-import { PayoutAccountDomainModule } from '@domain/payout-account/payout-account.module';
-import { PayoutChannelDomainModule } from '@domain/payout-channel/payout-channel.module';
 import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { SiteDomainModule } from '@domain/site/site.module';
 import { SiteGroupDomainModule } from '@domain/site-group/site-group.module';
@@ -45,9 +42,6 @@ const services = [
   imports: [
     CommerceGatewayServicesModule,
     PaymentsGatewayServicesModule,
-    PaymentGatewayConfigDomainModule,
-    PayoutAccountDomainModule,
-    PayoutChannelDomainModule,
     AppDomainModule,
     LegalEntityDomainModule,
     SiteDomainModule,

@@ -9,8 +9,12 @@ import { relations } from '@/db/schema/relations';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
 import { InternalGatewaysModule } from './modules/internal/gateways/gateways.module';
+import { InternalJobsModule } from './modules/internal/jobs/jobs.module';
 import { InternalWebhooksModule } from './modules/internal/webhooks/webhooks.module';
+import { OrgGatewayConfigsModule } from './modules/organization/gateway-configs/gateway-configs.module';
 import { OrgPaymentIntentsModule } from './modules/organization/payment-intents/payment-intents.module';
+import { OrgPayoutAccountsModule } from './modules/organization/payout-accounts/payout-accounts.module';
+import { OrgPayoutChannelsModule } from './modules/organization/payout-channels/payout-channels.module';
 
 @Module({
   imports: [
@@ -59,7 +63,7 @@ import { OrgPaymentIntentsModule } from './modules/organization/payment-intents/
         return options;
       },
     }),
-    // JetStream — publish from anywhere, and one durable consumer per @OnEvent handler
+    // JetStream — the outbox publishes to it and one durable consumer runs per @Consume handler; never switched off here
     JetStreamModule.forRootAsync({
       inject: [ConfigService, PrimaryDatabaseService],
       useFactory: (config: ConfigService, db: PrimaryDatabaseService) => ({
@@ -70,8 +74,12 @@ import { OrgPaymentIntentsModule } from './modules/organization/payment-intents/
       }),
     }),
     OrgPaymentIntentsModule,
+    OrgGatewayConfigsModule,
+    OrgPayoutAccountsModule,
+    OrgPayoutChannelsModule,
     InternalGatewaysModule,
     InternalWebhooksModule,
+    InternalJobsModule,
   ],
   providers: [
     {

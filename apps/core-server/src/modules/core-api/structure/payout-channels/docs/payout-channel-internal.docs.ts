@@ -1,10 +1,10 @@
-import { PayoutChannelDto } from '@domain/payout-channel/dto/entity/payout-channel.dto';
-import { CreatePayoutChannelDto } from '@domain/payout-channel/dto/request/create-payout-channel.dto';
-import { SwitchPayoutChannelAccountDto } from '@domain/payout-channel/dto/request/switch-payout-channel-account.dto';
-import { UpdatePayoutChannelDto } from '@domain/payout-channel/dto/request/update-payout-channel.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { CreatePayoutChannelDto } from '../dto/request/create-payout-channel.dto';
+import { SwitchPayoutChannelAccountDto } from '../dto/request/switch-payout-channel-account.dto';
+import { UpdatePayoutChannelDto } from '../dto/request/update-payout-channel.dto';
+import { PayoutChannelDto } from '../dto/response/payout-channel.dto';
 
 const ID = ApiParam({ name: 'id', description: 'Payout channel ID' });
 const ORG_HEADERS = [

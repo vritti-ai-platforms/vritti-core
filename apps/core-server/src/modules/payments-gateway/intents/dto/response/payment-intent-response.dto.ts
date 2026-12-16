@@ -1,4 +1,4 @@
-import type { PaymentChannelType } from '@/db/schema';
+import type { PaymentChannelType } from '@/modules/payments-gateway/payment-enums';
 
 export const PaymentIntentStatusValues = {
   CREATED: 'CREATED',

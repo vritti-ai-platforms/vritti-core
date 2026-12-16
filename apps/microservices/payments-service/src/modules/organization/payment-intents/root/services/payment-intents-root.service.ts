@@ -1,3 +1,8 @@
+import {
+  PaymentGatewayConfigStatusValues,
+  paymentGatewayConfigStatus,
+} from '@domain/gateway-configs/payment-gateway-config-status';
+import { GatewayConfigsDomainService } from '@domain/gateway-configs/services/gateway-configs.service';
 import { GatewayRegistry } from '@domain/gateways/gateway-registry';
 import type { NormalizedPayment, NormalizedWebhookEvent } from '@domain/gateways/gateway-transport';
 import { PaymentAllocationsDomainRepository } from '@domain/payment-allocations/repositories/payment-allocations.repository';
@@ -5,12 +10,16 @@ import type { PaymentEventDto } from '@domain/payment-events/dto/entity/payment-
 import { PaymentIntentDto } from '@domain/payment-intents/dto/entity/payment-intent.dto';
 import { PaymentIntentsDomainRepository } from '@domain/payment-intents/repositories/payment-intents.repository';
 import { PaymentIntentsDomainService } from '@domain/payment-intents/services/payment-intents.service';
+import type { SwitchedOnPayoutAccount } from '@domain/payout-channel-bank-accounts/repositories/payout-channel-bank-accounts.repository';
+import { PayoutChannelBankAccountsDomainService } from '@domain/payout-channel-bank-accounts/services/payout-channel-bank-accounts.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import {
+  type NewPaymentAllocation,
   type PaymentAllocation,
   PaymentEventTypeValues,
+  type PaymentGatewayConfig,
   type PaymentIntent,
   PaymentIntentStatusValues,
 } from '@/db/schema';
@@ -51,6 +60,20 @@ const ONE_ACTIVE_PER_TARGET_CONSTRAINT = 'uq_payment_intents_one_active_per_targ
 const ONE_ACTIVE_PER_REFERENCE_CONSTRAINT = 'uq_payment_intents_one_active_per_reference';
 const PG_UNIQUE_VIOLATION = '23505';
 
+const MIN_TRANSFER_MINOR = 100n;
+const BASIS_POINTS = 10000n;
+
+export type OpenPaymentIntentRequest = Omit<CreatePaymentIntentDto, 'shares'>;
+
+type PlannedAllocation = Omit<NewPaymentAllocation, 'intentId' | 'currency'>;
+
+interface IntentPayout {
+  config: PaymentGatewayConfig;
+  legalEntityId: string | null;
+  siteId: string | null;
+  allocations: PlannedAllocation[];
+}
+
 // The store's return page with the attempt in its query, spelled as the SDK's checkoutAttemptUrl reads it
 function attemptReturnUrl(intent: PaymentIntent): string {
   const url = new URL(intent.returnUrl as string);
@@ -76,78 +99,19 @@ export class PaymentIntentsRootService {
     private readonly intentsService: PaymentIntentsDomainService,
     private readonly allocations: PaymentAllocationsDomainRepository,
     private readonly eventsService: PaymentIntentsEventsService,
+    private readonly configs: GatewayConfigsDomainService,
+    private readonly payoutChannels: PayoutChannelBankAccountsDomainService,
   ) {}
 
-  // Opens an intent and its gateway order. Idempotent per organization and key: a retry returns the intent already
-  // opened, and one whose gateway order failed earlier resumes from there instead of opening a second intent. One
-  // that has ended unpaid is refused — resuming it would hand the customer a checkout that can no longer complete
+  // Opens an intent paid out by each share's payout account through the gateway picked, with its gateway order
   async create(dto: CreatePaymentIntentDto): Promise<PaymentIntentDto> {
-    const transport = this.registry.resolve(dto.gatewayCode);
-    const amount = BigInt(dto.amount);
+    const { shares, ...request } = dto;
+    return this.open(request, await this.planPayouts(dto, shares));
+  }
 
-    let intent = await this.intents.findByIdempotencyKey(dto.idempotencyKey);
-    if (!intent) {
-      try {
-        intent = await this.openIntent(dto, amount);
-      } catch (error) {
-        // Another payment of the same checkout, or of the same thing paid for, is still active: two requests raced
-        if (
-          isUniqueViolation(error, ONE_ACTIVE_PER_TARGET_CONSTRAINT) ||
-          isUniqueViolation(error, ONE_ACTIVE_PER_REFERENCE_CONSTRAINT)
-        ) {
-          throw new ConflictException({
-            label: 'Payment Already Open',
-            detail: 'A payment for this is already open. Finish it, or wait a moment and try again.',
-          });
-        }
-        // A concurrent create with the same key inserted first; carry on with the intent it opened
-        if (!isIdempotencyKeyConflict(error)) throw error;
-        const existing = await this.intents.findByIdempotencyKey(dto.idempotencyKey);
-        if (!existing) throw error;
-        intent = await this.resumeExisting(existing, dto, amount);
-      }
-    } else {
-      intent = await this.resumeExisting(intent, dto, amount);
-    }
-    if (intent.providerOrderId) return PaymentIntentDto.from(intent);
-
-    // The intent is saved before the gateway is called, so a timeout here leaves a row a retry can resume rather
-    // than a gateway order nobody recorded. Its split legs travel with the order: the gateway splits the payment
-    // itself once it is captured, so there is no transfer call to make afterwards. The legs are the recorded shares
-    // paid to linked accounts, summed per payout account
-    const legs = splitLegs(await this.allocations.findByIntent(intent.id));
-    const order = await transport.createOrder(dto.credentials, {
-      amount,
-      currency: intent.currency,
-      receipt: intent.receipt,
-      notes: { payment_intent_id: intent.id, reference: `${intent.referenceType}:${intent.referenceId}` },
-      paymentIntentId: intent.id,
-      ...(intent.returnUrl && { returnUrl: attemptReturnUrl(intent) }),
-      ...(dto.notifyUrl && { notifyUrl: dto.notifyUrl }),
-      ...(dto.checkoutCallbackBase && { callbackUrl: `${dto.checkoutCallbackBase}/${intent.id}/callback` }),
-      ...(dto.mainAccountId && { mainAccountId: dto.mainAccountId }),
-      ...(dto.paymentMethod && { method: dto.paymentMethod }),
-      ...(dto.checkoutMode && { checkoutMode: dto.checkoutMode }),
-      ...(dto.customer && { customer: dto.customer }),
-      ...(legs.length > 0 && {
-        transfers: legs.map((leg) => ({
-          providerAccountId: leg.gatewayAccountId,
-          amount: leg.amount,
-          currency: intent.currency,
-          notes: { payment_intent_id: intent.id, payout_account_id: leg.payoutAccountId },
-        })),
-      }),
-    });
-
-    const updated = await this.intents.update(intent.id, {
-      providerOrderId: order.providerOrderId,
-      launch: { gateway: intent.gatewayCode, ...order.checkout },
-      status: PaymentIntentStatusValues.REQUIRES_ACTION,
-    });
-    this.logger.log(
-      `Opened intent ${intent.id} as ${order.providerOrderId} for ${intent.referenceType}:${intent.referenceId}`,
-    );
-    return PaymentIntentDto.from(updated);
+  // Opens an intent on one gateway config with no store shares, so the whole amount stays in its main account
+  async createForConfig(request: OpenPaymentIntentRequest, config: PaymentGatewayConfig): Promise<PaymentIntentDto> {
+    return this.open(request, { config, legalEntityId: null, siteId: null, allocations: [] });
   }
 
   // Completes an intent from what the gateway's checkout handed the browser. Nothing the browser says is taken on
@@ -171,16 +135,17 @@ export class PaymentIntentsRootService {
     }
 
     const transport = this.registry.resolve(intent.gatewayCode);
+    const { credentials } = await this.configs.getDecryptedCredentials(intent.configId);
     // A gateway that can be read back by order is never trusted on the browser's word: its payment is read from the
     // gateway, and an order with nothing paid yet leaves the intent as it is
     if (transport.fetchOrderPayment) {
-      const read = await transport.fetchOrderPayment(dto.credentials, intent.providerOrderId);
+      const read = await transport.fetchOrderPayment(credentials, intent.providerOrderId);
       if (!read) return { intent: PaymentIntentDto.from(intent), events: [] };
       assertPaymentMatches(intent, read, 'gatewayResponse.orderId');
       return this.applyPayment(intent.id, read);
     }
 
-    const signed = transport.verifyCheckoutSignature(dto.credentials, {
+    const signed = transport.verifyCheckoutSignature(credentials, {
       providerOrderId: orderId,
       providerPaymentId: paymentId,
       signature,
@@ -193,7 +158,7 @@ export class PaymentIntentsRootService {
       });
     }
 
-    const payment = await transport.fetchPayment(dto.credentials, paymentId);
+    const payment = await transport.fetchPayment(credentials, paymentId);
     assertPaymentMatches(intent, payment, 'gatewayResponse.paymentId');
     return this.applyPayment(intent.id, payment);
   }
@@ -209,7 +174,8 @@ export class PaymentIntentsRootService {
     const transport = this.registry.resolve(intent.gatewayCode);
     if (!transport.fetchOrderPayment) return { intent: PaymentIntentDto.from(intent), events: [] };
 
-    const read = await transport.fetchOrderPayment(dto.credentials, intent.providerOrderId);
+    const { credentials } = await this.configs.getDecryptedCredentials(intent.configId);
+    const read = await transport.fetchOrderPayment(credentials, intent.providerOrderId);
     if (!read) return { intent: PaymentIntentDto.from(intent), events: [] };
     assertPaymentMatches(intent, read, 'paymentIntentId');
     this.logger.log(`Synced intent ${intent.id} from ${intent.gatewayCode}: ${read.status}`);
@@ -249,7 +215,7 @@ export class PaymentIntentsRootService {
 
   // Cancels an intent the customer has not paid yet, with its event; one already cancelled is returned as it is
   async cancel(paymentIntentId: string): Promise<IntentWithEvents> {
-    return this.database.runInTransaction(async () => {
+    const result = await this.database.runInTransaction(async (): Promise<IntentWithEvents> => {
       const intent = await this.intentsService.lock(paymentIntentId);
       if (intent.status === PaymentIntentStatusValues.CANCELED) {
         return { intent: PaymentIntentDto.from(intent), events: [] };
@@ -265,10 +231,11 @@ export class PaymentIntentsRootService {
       this.logger.log(`Cancelled intent ${intent.id}`);
       return { intent: PaymentIntentDto.from(updated), events: [event] };
     });
+    await this.eventsService.publish(result.events);
+    return result;
   }
 
-  // Expires the organization's intents still waiting on the customer past their window, each with its event. Run by
-  // core per organization — the request's organization scopes what RLS lets this see
+  // Expires the organization's intents still waiting on the customer past their window, each with its event
   async expireStale(limit = 100): Promise<PaymentEventDto[]> {
     const now = new Date();
     const candidates = await this.intents.findExpirable(now, [...AWAITING_CUSTOMER], limit);
@@ -287,6 +254,7 @@ export class PaymentIntentsRootService {
     }
 
     if (expired.length > 0) this.logger.log(`Expired ${expired.length} unpaid intent(s)`);
+    await this.eventsService.publish(expired);
     return expired;
   }
 
@@ -296,7 +264,7 @@ export class PaymentIntentsRootService {
   // back to the customer, so it can still be paid or expire. A failure on an intent that already ended changes
   // nothing: nobody is waiting on it, so it raises no event
   private async applyPayment(intentId: string, payment: NormalizedPayment): Promise<IntentWithEvents> {
-    return this.database.runInTransaction(async () => {
+    const result = await this.database.runInTransaction(async (): Promise<IntentWithEvents> => {
       const intent = await this.intentsService.lock(intentId);
       // Paid is final, refunded or not: a later capture or failure changes nothing. A refund moves the intent
       // through `applyRefund`, from the refund itself — Razorpay marks the payment refunded while the refund is pending
@@ -356,69 +324,160 @@ export class PaymentIntentsRootService {
 
       return { intent: PaymentIntentDto.from(intent), events: [] };
     });
+    await this.eventsService.publish(result.events);
+    return result;
   }
 
-  // Inserts the intent and every store's share of it, in one transaction. The split legs are not stored: they are
-  // the shares paid to linked accounts, and are worked out from those when the gateway order is created
-  private async openIntent(dto: CreatePaymentIntentDto, amount: bigint): Promise<PaymentIntent> {
-    const legs = dto.transfers ?? [];
-    const legTotal = legs.reduce((sum, leg) => sum + BigInt(leg.amount), 0n);
-    if (legTotal > amount) {
-      throw new BadRequestException({
-        label: 'Transfers Exceed Amount',
-        detail: 'The split transfers add up to more than the payment itself.',
-        errors: [{ field: 'transfers', message: 'Total exceeds the amount' }],
-      });
-    }
-    // Legs are only ever derived from the shares, so a split sent without them would silently not happen
-    if (legs.length > 0 && !dto.allocations?.length) {
-      throw new BadRequestException({
-        label: 'Allocations Required',
-        detail: "A split payment must name every store's share.",
-        errors: [{ field: 'allocations', message: 'Required when transfers are sent' }],
-      });
-    }
-    assertAllocations(dto, amount);
+  // Opens the intent and its gateway order; idempotent per organization and key, and a failed gateway order resumes
+  private async open(request: OpenPaymentIntentRequest, payout: IntentPayout): Promise<PaymentIntentDto> {
+    const { config } = payout;
+    const transport = this.registry.resolve(config.gatewayCode);
+    const amount = BigInt(request.amount);
 
+    let intent = await this.intents.findByIdempotencyKey(request.idempotencyKey);
+    if (!intent) {
+      try {
+        intent = await this.insertIntent(request, payout, amount);
+      } catch (error) {
+        // Refuse when another payment of the same target or reference is still active: two requests raced
+        if (
+          isUniqueViolation(error, ONE_ACTIVE_PER_TARGET_CONSTRAINT) ||
+          isUniqueViolation(error, ONE_ACTIVE_PER_REFERENCE_CONSTRAINT)
+        ) {
+          throw new ConflictException({
+            label: 'Payment Already Open',
+            detail: 'A payment for this is already open. Finish it, or wait a moment and try again.',
+          });
+        }
+        // Carry on with the intent a concurrent create with the same key inserted first
+        if (!isIdempotencyKeyConflict(error)) throw error;
+        const existing = await this.intents.findByIdempotencyKey(request.idempotencyKey);
+        if (!existing) throw error;
+        intent = await this.resumeExisting(existing, request, amount);
+      }
+    } else {
+      intent = await this.resumeExisting(intent, request, amount);
+    }
+    if (intent.providerOrderId) return PaymentIntentDto.from(intent);
+
+    // Save the intent before calling the gateway, so a timeout leaves a row a retry resumes; the split legs travel with the order
+    const legs = splitLegs(await this.allocations.findByIntent(intent.id));
+    const { credentials } = this.configs.decryptCredentials(config);
+    const notifyUrl = request.notifyUrlBase
+      ? `${request.notifyUrlBase}/${encodeURIComponent(config.gatewayCode)}/${config.id}`
+      : undefined;
+    const order = await transport.createOrder(credentials, {
+      amount,
+      currency: intent.currency,
+      receipt: intent.receipt,
+      notes: { payment_intent_id: intent.id, reference: `${intent.referenceType}:${intent.referenceId}` },
+      paymentIntentId: intent.id,
+      ...(intent.returnUrl && { returnUrl: attemptReturnUrl(intent) }),
+      ...(notifyUrl && { notifyUrl }),
+      ...(request.checkoutCallbackBase && { callbackUrl: `${request.checkoutCallbackBase}/${intent.id}/callback` }),
+      mainAccountId: config.gatewayAccountId,
+      ...(request.paymentMethod && { method: request.paymentMethod }),
+      checkoutMode: config.checkoutMode,
+      ...(request.customer && { customer: request.customer }),
+      ...(legs.length > 0 && {
+        transfers: legs.map((leg) => ({
+          providerAccountId: leg.gatewayAccountId,
+          amount: leg.amount,
+          currency: intent.currency,
+          notes: { payment_intent_id: intent.id, payout_account_id: leg.payoutAccountId },
+        })),
+      }),
+    });
+
+    const updated = await this.intents.update(intent.id, {
+      providerOrderId: order.providerOrderId,
+      launch: { gateway: intent.gatewayCode, ...order.checkout },
+      status: PaymentIntentStatusValues.REQUIRES_ACTION,
+    });
+    this.logger.log(
+      `Opened intent ${intent.id} as ${order.providerOrderId} for ${intent.referenceType}:${intent.referenceId}`,
+    );
+    return PaymentIntentDto.from(updated);
+  }
+
+  // Resolves each share's payout account through the gateway picked, which must all sit on one ready gateway config
+  private async planPayouts(
+    request: OpenPaymentIntentRequest,
+    shares: CreatePaymentIntentDto['shares'],
+  ): Promise<IntentPayout> {
+    const total = shares.reduce((sum, share) => sum + BigInt(share.amount), 0n);
+    if (total !== BigInt(request.amount)) {
+      throw new BadRequestException({
+        label: 'Allocations Do Not Add Up',
+        detail: "The stores' shares do not add up to the payment.",
+        errors: [{ field: 'shares', message: 'Shares must add up to the amount' }],
+      });
+    }
+
+    const gatewayCode = request.gatewayCode;
+    const payouts: { share: CreatePaymentIntentDto['shares'][number]; payout: SwitchedOnPayoutAccount }[] = [];
+    for (const share of shares) {
+      const payout = await this.payoutChannels.resolve(
+        { legalEntityId: share.legalEntityId, siteId: share.siteId, appId: request.appId, channel: request.type },
+        gatewayCode,
+      );
+      if (!payout) throw paymentsNotSetUp(gatewayCode, shares.length);
+      assertGatewayReady(payout);
+      payouts.push({ share, payout });
+    }
+
+    const configIds = new Set(payouts.map((entry) => entry.payout.paymentGatewayConfigId));
+    if (configIds.size > 1) {
+      throw new BadRequestException({
+        label: 'Stores Pay Separately',
+        detail: `The stores in this checkout take ${gatewayCode} through different gateway accounts, so one payment cannot cover them. Check out each store on its own.`,
+        errors: [{ field: 'gatewayCode', message: 'Not shared by every store' }],
+      });
+    }
+
+    const config = await this.configs.requireById(payouts[0].payout.paymentGatewayConfigId);
+    const single = shares.length === 1 ? shares[0] : null;
+    return {
+      config,
+      legalEntityId: single?.legalEntityId ?? null,
+      siteId: single?.siteId ?? null,
+      allocations: payouts.map(({ share, payout }) => allocationFor(payout, share, config.platformFeeBps)),
+    };
+  }
+
+  // Inserts the intent and every store's share of it in one transaction; the split legs are derived from the shares
+  private async insertIntent(
+    request: OpenPaymentIntentRequest,
+    payout: IntentPayout,
+    amount: bigint,
+  ): Promise<PaymentIntent> {
     return this.database.runInTransaction(async () => {
       const intent = await this.intents.create({
-        legalEntityId: dto.legalEntityId ?? null,
-        siteId: dto.siteId ?? null,
-        appId: dto.appId ?? null,
-        partyId: dto.partyId ?? null,
-        configId: dto.configId,
-        gatewayCode: dto.gatewayCode,
-        type: dto.type,
-        referenceType: dto.referenceType,
-        referenceId: dto.referenceId,
-        targetId: dto.targetId ?? null,
-        description: dto.description ?? null,
-        idempotencyKey: dto.idempotencyKey,
-        receipt: dto.referenceId.slice(0, RECEIPT_MAX_LENGTH),
+        legalEntityId: payout.legalEntityId,
+        siteId: payout.siteId,
+        appId: request.appId ?? null,
+        partyId: request.partyId ?? null,
+        configId: payout.config.id,
+        gatewayCode: payout.config.gatewayCode,
+        type: request.type,
+        referenceType: request.referenceType,
+        referenceId: request.referenceId,
+        targetId: request.targetId ?? null,
+        description: request.description ?? null,
+        idempotencyKey: request.idempotencyKey,
+        receipt: request.referenceId.slice(0, RECEIPT_MAX_LENGTH),
         amount,
-        currency: dto.currency,
+        currency: request.currency,
         status: PaymentIntentStatusValues.CREATED,
-        customer: dto.customer ?? null,
-        metadata: dto.metadata ?? null,
-        returnUrl: dto.returnUrl ?? null,
-        retryUrl: dto.retryUrl ?? null,
-        expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : new Date(Date.now() + INTENT_TTL_MS),
+        customer: request.customer ?? null,
+        metadata: request.metadata ?? null,
+        returnUrl: request.returnUrl ?? null,
+        retryUrl: request.retryUrl ?? null,
+        expiresAt: request.expiresAt ? new Date(request.expiresAt) : new Date(Date.now() + INTENT_TTL_MS),
       });
 
       await this.allocations.createMany(
-        (dto.allocations ?? []).map((share) => ({
-          intentId: intent.id,
-          legalEntityId: share.legalEntityId,
-          siteId: share.siteId ?? null,
-          payoutAccountId: share.payoutAccountId,
-          bankAccountId: share.bankAccountId,
-          gatewayAccountId: share.gatewayAccountId,
-          isMainAccount: share.isMainAccount,
-          grossAmount: BigInt(share.grossAmount),
-          platformFeeAmount: BigInt(share.platformFeeAmount),
-          netAmount: BigInt(share.netAmount),
-          currency: dto.currency,
-        })),
+        payout.allocations.map((share) => ({ ...share, intentId: intent.id, currency: request.currency })),
       );
       return intent;
     });
@@ -427,7 +486,7 @@ export class PaymentIntentsRootService {
   // Picks up an intent already opened under the request's key — the same payment, and one that can still be paid
   private async resumeExisting(
     intent: PaymentIntent,
-    dto: CreatePaymentIntentDto,
+    dto: OpenPaymentIntentRequest,
     amount: bigint,
   ): Promise<PaymentIntent> {
     assertSameRequest(intent, dto, amount);
@@ -446,7 +505,7 @@ export class PaymentIntentsRootService {
 }
 
 // A key reused for a different payment is a caller bug that would otherwise charge the wrong amount silently
-function assertSameRequest(intent: PaymentIntent, dto: CreatePaymentIntentDto, amount: bigint): void {
+function assertSameRequest(intent: PaymentIntent, dto: OpenPaymentIntentRequest, amount: bigint): void {
   const same =
     intent.amount === amount &&
     intent.currency === dto.currency &&
@@ -464,7 +523,7 @@ function assertSameRequest(intent: PaymentIntent, dto: CreatePaymentIntentDto, a
 // The return/checkout urls a retry sends that differ from the stored ones; a url the retry leaves out is kept
 function changedCheckoutUrls(
   intent: PaymentIntent,
-  dto: CreatePaymentIntentDto,
+  dto: OpenPaymentIntentRequest,
 ): Pick<Partial<PaymentIntent>, 'returnUrl' | 'retryUrl'> | null {
   const changes: Pick<Partial<PaymentIntent>, 'returnUrl' | 'retryUrl'> = {};
   if (dto.returnUrl !== undefined && dto.returnUrl !== intent.returnUrl) changes.returnUrl = dto.returnUrl;
@@ -507,45 +566,65 @@ function mismatch(detail: string, field: string): BadRequestException {
   });
 }
 
-// The shares must account for the whole payment, each must add up on its own, and the linked-account shares must
-// be exactly what the legs carry — otherwise the record of whose money this was would disagree with what moved
-function assertAllocations(dto: CreatePaymentIntentDto, amount: bigint): void {
-  const shares = dto.allocations;
-  if (!shares || shares.length === 0) return;
-
-  const refuse = (detail: string, message: string): never => {
-    throw new BadRequestException({
-      label: 'Allocations Do Not Add Up',
-      detail,
-      errors: [{ field: 'allocations', message }],
+// Builds the 400 for a gateway not switched on for a share's payouts, worded by how many stores the payment covers
+function paymentsNotSetUp(gatewayCode: string, shareCount: number): BadRequestException {
+  if (shareCount > 1) {
+    return new BadRequestException({
+      label: 'Payments Not Set Up',
+      detail: `${gatewayCode} is not switched on for every store in this checkout. Pick one of the cart's checkout gateways, or check the stores out on their own.`,
+      errors: [{ field: 'gatewayCode', message: 'Not available for every store' }],
     });
+  }
+  return new BadRequestException({
+    label: 'Payments Not Set Up',
+    detail: `${gatewayCode} is not switched on for this store's payouts. Pick one of the cart's checkout gateways, or switch it on in Vritti Cloud.`,
+    errors: [{ field: 'gatewayCode', message: 'Not available here' }],
+  });
+}
+
+// Refuses a payment through a gateway config that may not take payments yet, saying what it is still waiting for
+function assertGatewayReady(payout: SwitchedOnPayoutAccount): void {
+  const status = paymentGatewayConfigStatus(payout.config);
+  if (status === PaymentGatewayConfigStatusValues.ACTIVE) return;
+  const missing =
+    status === PaymentGatewayConfigStatusValues.KEYS_NOT_VERIFIED
+      ? 'its API keys have not been verified'
+      : 'its webhook has not been verified — no signed webhook has reached it yet';
+  throw new BadRequestException({
+    label: 'Gateway Not Ready',
+    detail: `${payout.config.gatewayCode} cannot take payments yet: ${missing}. Finish connecting it in Vritti Cloud.`,
+    errors: [{ field: 'gatewayCode', message: 'Gateway not ready' }],
+  });
+}
+
+// Works out one store's share: whole in the main account, or less the platform fee when paid to a linked account
+function allocationFor(
+  payout: SwitchedOnPayoutAccount,
+  share: CreatePaymentIntentDto['shares'][number],
+  platformFeeBps: number,
+): PlannedAllocation {
+  const gross = BigInt(share.amount);
+  const fee = payout.isMainAccount ? 0n : (gross * BigInt(platformFeeBps)) / BASIS_POINTS;
+  const net = gross - fee;
+  if (!payout.isMainAccount && net < MIN_TRANSFER_MINOR) {
+    throw new BadRequestException({
+      label: 'Amount Too Small To Split',
+      detail:
+        'After the platform fee this payment leaves less than ₹1 to pay out, the least a split transfer can carry.',
+      errors: [{ field: 'amount.value', message: 'Too small to split' }],
+    });
+  }
+  return {
+    legalEntityId: share.legalEntityId,
+    siteId: share.siteId ?? null,
+    payoutAccountId: payout.id,
+    bankAccountId: payout.bankAccountId,
+    gatewayAccountId: payout.gatewayAccountId,
+    isMainAccount: payout.isMainAccount,
+    grossAmount: gross,
+    platformFeeAmount: fee,
+    netAmount: net,
   };
-
-  let gross = 0n;
-  const netByAccount = new Map<string, bigint>();
-  for (const share of shares) {
-    const shareGross = BigInt(share.grossAmount);
-    if (BigInt(share.platformFeeAmount) + BigInt(share.netAmount) !== shareGross) {
-      refuse("A store's platform fee and payout do not add up to its share.", 'Fee + net must equal gross');
-    }
-    gross += shareGross;
-    if (!share.isMainAccount) {
-      netByAccount.set(
-        share.payoutAccountId,
-        (netByAccount.get(share.payoutAccountId) ?? 0n) + BigInt(share.netAmount),
-      );
-    }
-  }
-  if (gross !== amount) {
-    refuse("The stores' shares do not add up to the payment.", 'Shares must add up to the amount');
-  }
-
-  const legs = new Map((dto.transfers ?? []).map((leg) => [leg.linkedAccountId, BigInt(leg.amount)]));
-  const matches =
-    legs.size === netByAccount.size && [...netByAccount].every(([account, net]) => legs.get(account) === net);
-  if (!matches) {
-    refuse('The split transfers do not match the shares paid to linked accounts.', 'Legs must match shares');
-  }
 }
 
 // One leg per payout account: the linked-account shares of a payment, summed, in the order the shares were written.

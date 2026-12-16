@@ -1,3 +1,4 @@
+import { GatewayConfigsDomainService } from '@domain/gateway-configs/services/gateway-configs.service';
 import { GatewayRegistry } from '@domain/gateways/gateway-registry';
 import type { NormalizedRefund } from '@domain/gateways/gateway-transport';
 import { PaymentIntentDto } from '@domain/payment-intents/dto/entity/payment-intent.dto';
@@ -34,6 +35,7 @@ export class PaymentIntentsRefundsService {
     private readonly intents: PaymentIntentsDomainRepository,
     private readonly intentsService: PaymentIntentsDomainService,
     private readonly eventsService: PaymentIntentsEventsService,
+    private readonly configs: GatewayConfigsDomainService,
   ) {}
 
   // Asks the gateway to refund a received payment in full. The intent becomes REFUND_PENDING (REFUNDED when the gateway
@@ -64,9 +66,10 @@ export class PaymentIntentsRefundsService {
       await this.markRefused(intent, detail);
       throw new BadRequestException({ label: 'Refunds Not Supported', detail });
     }
+    const { credentials } = await this.configs.getDecryptedCredentials(intent.configId);
     let result: Awaited<ReturnType<NonNullable<typeof transport.refundPayment>>>;
     try {
-      result = await transport.refundPayment(dto.credentials, {
+      result = await transport.refundPayment(credentials, {
         providerPaymentId: intent.providerPaymentId,
         providerOrderId: intent.providerOrderId,
         amount: intent.amount,
@@ -77,10 +80,10 @@ export class PaymentIntentsRefundsService {
       if (reason) await this.markRefused(intent, reason);
       throw error;
     }
-    await this.database.runInTransaction(async () => {
+    const event = await this.database.runInTransaction(async () => {
       const locked = await this.intentsService.lock(intent.id);
       // The gateway's refund webhook may have moved it first
-      if (!REFUNDABLE.includes(locked.status as (typeof REFUNDABLE)[number])) return;
+      if (!REFUNDABLE.includes(locked.status as (typeof REFUNDABLE)[number])) return null;
       const settled = result.status === 'processed';
       const updated = await this.intents.update(locked.id, {
         status: settled ? PaymentIntentStatusValues.REFUNDED : PaymentIntentStatusValues.REFUND_PENDING,
@@ -88,12 +91,13 @@ export class PaymentIntentsRefundsService {
         refundFailureMessage: null,
         ...(settled && { refundedAt: new Date() }),
       });
-      await this.eventsService.record(
+      return this.eventsService.record(
         updated,
         settled ? PaymentEventTypeValues.REFUNDED : PaymentEventTypeValues.REFUND_PENDING,
         { refundReference: result.providerRefundId },
       );
     });
+    if (event) await this.eventsService.publish([event]);
     this.logger.log(`Refund ${result.providerRefundId} (${result.status}) asked for intent ${intent.id}`);
     return result;
   }
@@ -104,7 +108,7 @@ export class PaymentIntentsRefundsService {
   async applyRefund(refund: NormalizedRefund): Promise<IntentWithEvents | null> {
     const found = await this.intents.findByProviderPaymentId(refund.providerPaymentId);
     if (!found) return null;
-    return this.database.runInTransaction(async () => {
+    const result = await this.database.runInTransaction(async (): Promise<IntentWithEvents> => {
       const intent = await this.intentsService.lock(found.id);
       const unchanged = { intent: PaymentIntentDto.from(intent), events: [] };
       // Another refund of the same payment than the one asked for is applied only when none was asked for
@@ -155,6 +159,8 @@ export class PaymentIntentsRefundsService {
       });
       return { intent: PaymentIntentDto.from(updated), events: [event] };
     });
+    await this.eventsService.publish(result.events);
+    return result;
   }
 
   // Asks the gateway where a pending refund stands and applies the answer, for a refund whose webhook never arrived.
@@ -171,7 +177,8 @@ export class PaymentIntentsRefundsService {
     }
     const transport = this.registry.resolve(intent.gatewayCode);
     if (!transport.fetchRefund) return unchanged;
-    const refund = await transport.fetchRefund(dto.credentials, {
+    const { credentials } = await this.configs.getDecryptedCredentials(intent.configId);
+    const refund = await transport.fetchRefund(credentials, {
       providerPaymentId: intent.providerPaymentId,
       providerOrderId: intent.providerOrderId,
       providerRefundId: intent.refundReference,
@@ -183,17 +190,17 @@ export class PaymentIntentsRefundsService {
   // event, in its own transaction so it holds whatever the caller does with the refusal. A repeated refusal only
   // refreshes the reason
   private async markRefused(intent: PaymentIntent, reason: string): Promise<void> {
-    await this.database.runInTransaction(async () => {
+    const event = await this.database.runInTransaction(async () => {
       const locked = await this.intentsService.lock(intent.id);
-      if (!REFUNDABLE.includes(locked.status as (typeof REFUNDABLE)[number])) return;
+      if (!REFUNDABLE.includes(locked.status as (typeof REFUNDABLE)[number])) return null;
       const updated = await this.intents.update(locked.id, {
         status: PaymentIntentStatusValues.REFUND_FAILED,
         refundFailureMessage: reason,
       });
-      if (locked.status !== PaymentIntentStatusValues.REFUND_FAILED) {
-        await this.eventsService.record(updated, PaymentEventTypeValues.REFUND_FAILED);
-      }
+      if (locked.status === PaymentIntentStatusValues.REFUND_FAILED) return null;
+      return this.eventsService.record(updated, PaymentEventTypeValues.REFUND_FAILED);
     });
+    if (event) await this.eventsService.publish([event]);
     this.logger.warn(`Refund of intent ${intent.id} was refused: ${reason}`);
   }
 

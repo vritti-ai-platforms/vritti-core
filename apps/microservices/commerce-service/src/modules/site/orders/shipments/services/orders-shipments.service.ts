@@ -16,6 +16,8 @@ import {
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { LogisticsClientService } from '@/common/clients/logistics-client.service';
+import { workspaceOf } from '@/common/clients/workspace-headers';
 import { type Order, type OrderShipmentStatus, OrderShipmentStatusValues, orderShipmentStatusEnum } from '@/db/schema';
 import { OrdersStockService } from '../../packing/services/orders-stock.service';
 import {
@@ -28,7 +30,6 @@ import {
   ShipmentPaymentModeValues,
 } from '../../shipping/courier-parcels';
 import { type LogisticsShipment, OrderShipmentDto } from '../../shipping/dto/entity/order-shipment.dto';
-import { LogisticsClientService } from '../../shipping/services/logistics-client.service';
 import { OrdersShippingService } from '../../shipping/services/orders-shipping.service';
 import { OrderShipmentLabelsDto } from '../dto/entity/order-shipment-labels.dto';
 import { type LogisticsTracking, OrderShipmentTrackingDto } from '../dto/entity/order-shipment-tracking.dto';
@@ -318,22 +319,4 @@ function minorUnitsOf(amount: number | null): string | null {
 // Returns true when logistics' status is one an order's shipment can stand on
 function isOrderShipmentStatus(status: string): status is OrderShipmentStatus {
   return (orderShipmentStatusEnum.enumValues as readonly string[]).includes(status);
-}
-
-// Returns the workspace context of the organization alone, or of one of its sites with that site's legal entity
-function workspaceOf(orgId: string, site?: { siteId: string; legalEntityId: string }): NatsHeaders {
-  return {
-    orgId,
-    userId: '',
-    siteId: site?.siteId ?? '',
-    legalEntityId: site?.legalEntityId ?? '',
-    siteGroupId: '',
-    purchasingOrgId: '',
-    purchasingOrgIds: '',
-    purchasingGroupIds: '',
-    siteIds: '',
-    siteContexts: '',
-    siteTimezone: '',
-    leCurrencyCode: '',
-  };
 }

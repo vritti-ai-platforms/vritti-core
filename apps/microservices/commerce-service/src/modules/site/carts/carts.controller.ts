@@ -15,12 +15,16 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { type SiteCart, SiteCartsService } from './services/site-carts.service';
 
 @Controller()
 export class CartsController {
   private readonly logger = new Logger(CartsController.name);
 
-  constructor(private readonly service: CartsDomainService) {}
+  constructor(
+    private readonly service: CartsDomainService,
+    private readonly siteCartsService: SiteCartsService,
+  ) {}
 
   // Opens a cart for a shopper, or hands back the one they already have here
   @MessagePattern({ cmd: 'site.carts.create' })
@@ -108,14 +112,11 @@ export class CartsController {
     return this.service.find(dto.partyId, dto.currencyCode, dto.appId);
   }
 
-  // Returns the party's carts at the given sites, each read under its own site's reach, empty ones left out
+  // Returns the party's carts at the given sites, empty ones left out, with each store's gateways when asked
   @MessagePattern({ cmd: 'site.carts.findAtSites' })
-  findAtSites(
-    @Payload() dto: CartSitesScopeDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<{ siteId: string; cart: CartDto }[]> {
+  findAtSites(@Payload() dto: CartSitesScopeDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SiteCart[]> {
     this.logger.log(`site.carts.findAtSites — party: ${dto.partyId}, sites: ${dto.sites.length}`);
-    return this.service.findAtSites(dto.partyId, dto.currencyCode, dto.appId, dto.sites, headers);
+    return this.siteCartsService.findAtSites(dto, headers);
   }
 
   // Returns one cart's lines, priced by the caller's catalogue How many of each product the shopper holds here — a

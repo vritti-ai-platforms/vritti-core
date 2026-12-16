@@ -6,6 +6,7 @@ import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repos
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { LogisticsClientService } from '@/common/clients/logistics-client.service';
 import { type Order, OrderStatusValues } from '@/db/schema';
 import { OrdersStockService } from '../../packing/services/orders-stock.service';
 import {
@@ -28,7 +29,6 @@ import type {
   OrderCourierEstimateDto,
   OrderShippingEstimatesDto,
 } from '../dto/entity/order-shipping-estimates.dto';
-import { LogisticsClientService } from './logistics-client.service';
 
 const DEFAULT_ESTIMATE_CURRENCY = 'INR';
 

@@ -1,79 +1,80 @@
-import type { CheckoutStartedDto, CheckoutStatusDto } from '@domain/checkouts/dto/entity/checkout.dto';
 import {
-  CancelCheckoutDto,
-  ChangeCheckoutAddressDto,
-  ChangeCheckoutContactDto,
-  CheckoutRefDto,
-  CompleteCheckoutDto,
-  ExpireStaleCheckoutsDto,
-  FindOpenCheckoutDto,
-  StartCheckoutDto,
-} from '@domain/checkouts/dto/request/checkout-request.dto';
-import { CheckoutsDomainService } from '@domain/checkouts/services/checkouts.service';
+  ChangeShopperCheckoutAddressDto,
+  ChangeShopperCheckoutContactDto,
+  PayCheckoutDto,
+  ShopperCheckoutDto,
+  ShopperCheckoutsDto,
+  StartShopperCheckoutDto,
+} from '@domain/checkouts/dto/request/shopper-checkout-request.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { type NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import type { PaymentIntentDto } from '@/common/clients/payments.types';
+import type { CheckoutViewDto } from './dto/entity/checkout-view.dto';
+import { CheckoutsService } from './services/checkouts.service';
 
-// A checkout reaches across stores, so it lives at the organization; each store's cart is read under its own scope
 @Controller()
 export class CheckoutsController {
   private readonly logger = new Logger(CheckoutsController.name);
 
-  constructor(private readonly service: CheckoutsDomainService) {}
+  constructor(private readonly service: CheckoutsService) {}
 
   // Freezes the shopper's carts at the chosen stores into one checkout; payment intents are opened for it separately
   @MessagePattern({ cmd: 'org.checkouts.start' })
-  start(@Payload() dto: StartCheckoutDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<CheckoutStartedDto> {
+  start(@Payload() dto: StartShopperCheckoutDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<CheckoutViewDto> {
     this.logger.log(`org.checkouts.start — party: ${dto.partyId}`);
     return this.service.start(dto, headers);
   }
 
-  // Expires open checkouts whose window closed unpaid
-  @MessagePattern({ cmd: 'org.checkouts.expireStale' })
-  expireStale(@Payload() dto: ExpireStaleCheckoutsDto): Promise<{ cancelled: number }> {
-    return this.service.expireStale(dto.limit);
+  // Opens a payment for an open checkout through the gateway the shopper picked
+  @MessagePattern({ cmd: 'org.checkouts.pay' })
+  pay(@Payload() dto: PayCheckoutDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<PaymentIntentDto> {
+    this.logger.log(`org.checkouts.pay — checkout: ${dto.checkoutId}, gateway: ${dto.gatewayCode}`);
+    return this.service.pay(dto, headers);
   }
 
-  // Records the captured payment and makes one paid order per store
-  @MessagePattern({ cmd: 'org.checkouts.complete' })
-  complete(@Payload() dto: CompleteCheckoutDto): Promise<CheckoutStatusDto> {
-    this.logger.log(`org.checkouts.complete — checkout: ${dto.checkoutId}, intent: ${dto.paymentIntentId}`);
-    return this.service.complete(dto);
-  }
-
-  // Abandons an unpaid checkout
+  // Abandons an unpaid checkout at the shopper's request
   @MessagePattern({ cmd: 'org.checkouts.cancel' })
-  cancel(@Payload() dto: CancelCheckoutDto): Promise<CheckoutStatusDto> {
+  cancel(@Payload() dto: ShopperCheckoutDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<CheckoutViewDto> {
     this.logger.log(`org.checkouts.cancel — checkout: ${dto.checkoutId}`);
-    return this.service.cancel(dto);
+    return this.service.cancel(dto, headers);
   }
 
   // Delivers an open checkout to another of the party's saved addresses
   @MessagePattern({ cmd: 'org.checkouts.changeAddress' })
-  changeAddress(@Payload() dto: ChangeCheckoutAddressDto): Promise<CheckoutStatusDto> {
+  changeAddress(
+    @Payload() dto: ChangeShopperCheckoutAddressDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CheckoutViewDto> {
     this.logger.log(`org.checkouts.changeAddress — checkout: ${dto.checkoutId}`);
-    return this.service.changeAddress(dto);
+    return this.service.changeAddress(dto, headers);
   }
 
   // Changes who an open checkout's orders are for — the contact it holds, not the party's profile
   @MessagePattern({ cmd: 'org.checkouts.changeContact' })
-  changeContact(@Payload() dto: ChangeCheckoutContactDto): Promise<CheckoutStatusDto> {
+  changeContact(
+    @Payload() dto: ChangeShopperCheckoutContactDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CheckoutViewDto> {
     this.logger.log(`org.checkouts.changeContact — checkout: ${dto.checkoutId}`);
-    return this.service.changeContact(dto);
+    return this.service.changeContact(dto, headers);
   }
 
-  // The party's open checkout, if any — at most one
-  @MessagePattern({ cmd: 'org.checkouts.findOpen' })
-  findOpen(@Payload() dto: FindOpenCheckoutDto): Promise<{ checkout: CheckoutStatusDto | null }> {
-    this.logger.log(`org.checkouts.findOpen — party: ${dto.partyId}`);
-    return this.service.findOpen(dto);
-  }
-
-  // Where a checkout stands, with the orders it has become
+  // Returns where a checkout stands, with its payment and the orders it has become
   @MessagePattern({ cmd: 'org.checkouts.get' })
-  get(@Payload() dto: CheckoutRefDto): Promise<CheckoutStatusDto> {
+  get(@Payload() dto: ShopperCheckoutDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<CheckoutViewDto> {
     this.logger.log(`org.checkouts.get — checkout: ${dto.checkoutId}`);
-    return this.service.get(dto.checkoutId, dto.partyId);
+    return this.service.findView(dto, headers);
+  }
+
+  // Returns the party's open checkout, if any — at most one
+  @MessagePattern({ cmd: 'org.checkouts.findOpen' })
+  findOpen(
+    @Payload() dto: ShopperCheckoutsDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<{ checkout: CheckoutViewDto | null }> {
+    this.logger.log(`org.checkouts.findOpen — party: ${dto.partyId}`);
+    return this.service.findOpen(dto, headers);
   }
 }

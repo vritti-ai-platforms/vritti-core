@@ -1,11 +1,11 @@
-import { PayoutAccountDto } from '@domain/payout-account/dto/entity/payout-account.dto';
-import { CreatePayoutAccountDto } from '@domain/payout-account/dto/request/create-payout-account.dto';
-import { UpdatePayoutAccountDto } from '@domain/payout-account/dto/request/update-payout-account.dto';
-import { PayoutAccountsPageResponseDto } from '@domain/payout-account/dto/response/payout-accounts-page-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { InternalTablePageDto } from '@/common/dto/request/internal-table-page.dto';
+import { CreatePayoutAccountDto } from '../dto/request/create-payout-account.dto';
+import { UpdatePayoutAccountDto } from '../dto/request/update-payout-account.dto';
+import { PayoutAccountDto } from '../dto/response/payout-account.dto';
+import { PayoutAccountsPageResponseDto } from '../dto/response/payout-accounts-page-response.dto';
 
 const ID = ApiParam({ name: 'id', description: 'Payout account ID' });
 const ORG_HEADERS = [

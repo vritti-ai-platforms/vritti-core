@@ -5,9 +5,7 @@ import { paymentEventStatusEnum } from './enums';
 import { paymentIntents } from './payment-intents';
 import { paymentsSchema } from './payments-schema';
 
-// The outbox of what happened to an intent, for core to act on. Written in the same transaction as the
-// state change it reports, so an intent never succeeds without its event; core acknowledges an event once it
-// has dispatched it, and anything left PENDING is picked up again by core's sweep.
+// Holds the outbox of intent events, written with the state change: PENDING until published to JetStream, then ACKED with acked_at as the publish time
 export const paymentEvents = paymentsSchema.table(
   'payment_events',
   {

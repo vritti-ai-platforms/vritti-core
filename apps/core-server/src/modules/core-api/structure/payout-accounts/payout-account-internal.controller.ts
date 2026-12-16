@@ -1,7 +1,3 @@
-import type { PayoutAccountDto } from '@domain/payout-account/dto/entity/payout-account.dto';
-import { CreatePayoutAccountDto } from '@domain/payout-account/dto/request/create-payout-account.dto';
-import { UpdatePayoutAccountDto } from '@domain/payout-account/dto/request/update-payout-account.dto';
-import type { PayoutAccountsPageResponseDto } from '@domain/payout-account/dto/response/payout-accounts-page-response.dto';
 import {
   Body,
   Controller,
@@ -28,7 +24,11 @@ import {
   ApiListPayoutAccountsInternal,
   ApiUpdatePayoutAccountInternal,
 } from './docs/payout-account-internal.docs';
+import { CreatePayoutAccountDto } from './dto/request/create-payout-account.dto';
 import { ListPayoutAccountsInternalQueryDto } from './dto/request/list-payout-accounts-internal-query.dto';
+import { UpdatePayoutAccountDto } from './dto/request/update-payout-account.dto';
+import type { PayoutAccountDto } from './dto/response/payout-account.dto';
+import type { PayoutAccountsPageResponseDto } from './dto/response/payout-accounts-page-response.dto';
 import { PayoutAccountService } from './services/payout-account-api.service';
 
 @ApiTags('Structure - Payout Accounts (internal)')
@@ -64,8 +64,8 @@ export class PayoutAccountInternalController {
   @HttpCode(HttpStatus.CREATED)
   @ApiCreatePayoutAccountInternal()
   create(@OrgId() orgId: string, @Body() dto: CreatePayoutAccountDto): Promise<CreateResponseDto<PayoutAccountDto>> {
-    this.logger.log(`POST /payout-accounts/internal — bank account ${dto.bankAccountId}`);
-    return this.payoutAccountService.create(orgId, dto);
+    this.logger.log(`POST /payout-accounts/internal — bank account ${dto.bankAccountId} for org ${orgId}`);
+    return this.payoutAccountService.create(dto);
   }
 
   // Changes a payout account's gateway account id

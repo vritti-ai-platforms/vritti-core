@@ -1,8 +1,4 @@
 import type { CartCountsResponseDto } from '@commerce/carts/dto/response/cart-counts-response.dto';
-import {
-  type PayableGateway,
-  PayoutChannelDomainService,
-} from '@domain/payout-channel/services/payout-channel.service';
 import type { AppSiteRow } from '@domain/site/dto/entity/app-site.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -96,6 +92,18 @@ interface SiteCartResponse {
   itemCount: number;
 }
 
+interface PayableGateway {
+  gatewayCode: string;
+  paymentGatewayConfigId: string;
+  logoUrl: string | null;
+}
+
+interface SiteCartEntry {
+  siteId: string;
+  cart: SiteCartResponse;
+  gateways: PayableGateway[];
+}
+
 @Injectable()
 export class CartsGatewayService {
   private readonly logger = new Logger(CartsGatewayService.name);
@@ -104,7 +112,6 @@ export class CartsGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly siteService: SiteDomainService,
-    private readonly payoutChannelService: PayoutChannelDomainService,
   ) {}
 
   // Opens a cart for a party, or hands back the one they already have here
@@ -230,29 +237,20 @@ export class CartsGatewayService {
   async findPartyCart(orgId: string, appId: string, partyId: string, currencyCode: string): Promise<CartPayload> {
     const sites = await this.siteService.findForAppByOrg(orgId);
     this.logger.log(`site.carts.findAtSites — party: ${partyId}, sites: ${sites.length}`);
-    const carts = await this.nats.send<{ siteId: string; cart: SiteCartResponse }[]>(
-      'commerce',
-      'site.carts.findAtSites',
-      {
-        partyId,
-        currencyCode,
-        appId,
-        sites: sites.map((site) => ({ siteId: site.id, legalEntityId: site.legalEntityId, timezone: site.timezone })),
-      },
-    );
+    const carts = await this.nats.send<SiteCartEntry[]>('commerce', 'site.carts.findAtSites', {
+      partyId,
+      currencyCode,
+      appId,
+      withGateways: true,
+      sites: sites.map((site) => ({ siteId: site.id, legalEntityId: site.legalEntityId, timezone: site.timezone })),
+    });
 
     const siteById = new Map(sites.map((site) => [site.id, site]));
     const cartSites: CartSitePayload[] = [];
     const payable: PayableGateway[][] = [];
-    for (const { siteId, cart } of carts) {
+    for (const { siteId, cart, gateways } of carts) {
       const site = siteById.get(siteId);
       if (!site) continue;
-      const gateways = await this.payoutChannelService.findPayableGateways({
-        legalEntityId: site.legalEntityId,
-        siteId,
-        appId,
-        channel: 'APP',
-      });
       payable.push(gateways);
       cartSites.push(toCartSite(site, cart, gateways));
     }

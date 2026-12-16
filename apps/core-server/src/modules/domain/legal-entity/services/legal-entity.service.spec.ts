@@ -51,7 +51,6 @@ describe('LegalEntityDomainService transactions', () => {
       nextSortOrder: jest.fn().mockResolvedValue(1),
       countSitesByLegalEntity: jest.fn().mockResolvedValue(0),
       countChildren: jest.fn().mockResolvedValue(0),
-      countPaymentDependents: jest.fn().mockResolvedValue({ payoutAccounts: 0, payoutChannelBankAccounts: 0 }),
       siblingsOrdered: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockImplementation(async () => {
         steps.push('insert');

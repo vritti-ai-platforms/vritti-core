@@ -9916,61 +9916,6 @@
       }
     },
     "/logistics-provider-accounts/internal": {
-      "get": {
-        "description": "Every account the organization holds at a logistics provider, without its credentials.",
-        "operationId": "LogisticsProviderAccountInternalController_list",
-        "parameters": [
-          {
-            "name": "x-timestamp",
-            "in": "header",
-            "description": "Unix seconds when the request was signed",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-signature",
-            "in": "header",
-            "description": "Ed25519 signature of the canonical request (base64)",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "x-org-id",
-            "in": "header",
-            "description": "Organization ID scoping the request",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Accounts retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LogisticsProviderAccountDto"
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing request signature."
-          }
-        },
-        "summary": "List the organization's logistics provider accounts",
-        "tags": [
-          "Structure - Logistics Provider Accounts (internal)"
-        ]
-      },
       "post": {
         "description": "Has the provider check the credentials, then stores them encrypted. A provider can have several accounts, each with its own label. The package pricing settings (pricingBasis, volumetricDivisor, multiPackageEnabled) take their defaults when left out.",
         "operationId": "LogisticsProviderAccountInternalController_create",
@@ -10038,12 +9983,10 @@
         "tags": [
           "Structure - Logistics Provider Accounts (internal)"
         ]
-      }
-    },
-    "/logistics-provider-accounts/internal/table": {
-      "post": {
-        "description": "Resolves one page of the organization's logistics provider accounts from the page request (filters, search, sort, pagination) cloud sends for the view state it holds. Credentials are never included.",
-        "operationId": "LogisticsProviderAccountInternalController_findForTable",
+      },
+      "get": {
+        "description": "Every account the organization holds at a logistics provider, without its credentials.",
+        "operationId": "LogisticsProviderAccountInternalController_list",
         "parameters": [
           {
             "name": "x-timestamp",
@@ -10073,35 +10016,25 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InternalTablePageDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Logistics provider accounts page retrieved.",
+            "description": "Accounts retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LogisticsProviderAccountsPageResponseDto"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogisticsProviderAccountResponseDto"
+                  }
                 }
               }
             }
-          },
-          "400": {
-            "description": "Invalid table page request."
           },
           "401": {
             "description": "Invalid or missing request signature."
           }
         },
-        "summary": "Logistics provider accounts table",
+        "summary": "List the organization's logistics provider accounts",
         "tags": [
           "Structure - Logistics Provider Accounts (internal)"
         ]
@@ -10394,10 +10327,10 @@
         ]
       }
     },
-    "/logistics-provider-assignments/internal": {
-      "get": {
-        "description": "Every level's own setting: the organization's, its legal entities' and its sites'. A level without a row for a provider follows the next wider one.",
-        "operationId": "LogisticsProviderAssignmentInternalController_list",
+    "/logistics-provider-accounts/internal/table": {
+      "post": {
+        "description": "Resolves one page of the organization's logistics provider accounts from the page request (filters, search, sort, pagination) cloud sends for the view state it holds. Credentials are never included.",
+        "operationId": "LogisticsProviderAccountInternalController_findForTable",
         "parameters": [
           {
             "name": "x-timestamp",
@@ -10427,29 +10360,41 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InternalTablePageDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "Settings retrieved.",
+            "description": "Logistics provider accounts page retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LogisticsProviderAssignmentDto"
-                  }
+                  "$ref": "#/components/schemas/LogisticsProviderAccountsPageResponseDto"
                 }
               }
             }
+          },
+          "400": {
+            "description": "Invalid table page request."
           },
           "401": {
             "description": "Invalid or missing request signature."
           }
         },
-        "summary": "List the organization's logistics provider settings",
+        "summary": "Logistics provider accounts table",
         "tags": [
-          "Structure - Logistics Provider Assignments (internal)"
+          "Structure - Logistics Provider Accounts (internal)"
         ]
-      },
+      }
+    },
+    "/logistics-provider-assignments/internal": {
       "post": {
         "description": "Sets the account the organization, a legal entity or a site ships with at one provider, or switches the provider off there. A level has one setting per provider.",
         "operationId": "LogisticsProviderAssignmentInternalController_create",
@@ -10514,6 +10459,61 @@
           }
         },
         "summary": "Give a level its own setting for a logistics provider",
+        "tags": [
+          "Structure - Logistics Provider Assignments (internal)"
+        ]
+      },
+      "get": {
+        "description": "Every level's own setting: the organization's, its legal entities' and its sites'. A level without a row for a provider follows the next wider one.",
+        "operationId": "LogisticsProviderAssignmentInternalController_list",
+        "parameters": [
+          {
+            "name": "x-timestamp",
+            "in": "header",
+            "description": "Unix seconds when the request was signed",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "description": "Ed25519 signature of the canonical request (base64)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-org-id",
+            "in": "header",
+            "description": "Organization ID scoping the request",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogisticsProviderAssignmentResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          }
+        },
+        "summary": "List the organization's logistics provider settings",
         "tags": [
           "Structure - Logistics Provider Assignments (internal)"
         ]
@@ -73024,145 +73024,6 @@
           "switchedOn"
         ]
       },
-      "LogisticsProviderAccountDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "uuid-here"
-          },
-          "providerCode": {
-            "type": "string",
-            "example": "shadowfax"
-          },
-          "label": {
-            "type": "string",
-            "description": "The name staff tell the provider's accounts apart by",
-            "example": "Main"
-          },
-          "mode": {
-            "type": "string",
-            "description": "Whether the account belongs to the provider's test system or its live one",
-            "enum": [
-              "TEST",
-              "LIVE"
-            ],
-            "example": "LIVE"
-          },
-          "hasWebhookSecret": {
-            "type": "boolean",
-            "description": "Whether a webhook signing secret is on file",
-            "example": false
-          },
-          "logoLightUrl": {
-            "type": "object",
-            "description": "The catalog provider's logo for light backgrounds",
-            "nullable": true
-          },
-          "logoDarkUrl": {
-            "type": "object",
-            "description": "The catalog provider's logo for dark backgrounds",
-            "nullable": true
-          },
-          "pricingBasis": {
-            "type": "string",
-            "description": "How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight",
-            "enum": [
-              "PER_PACKAGE",
-              "TOTAL_WEIGHT"
-            ],
-            "example": "PER_PACKAGE"
-          },
-          "volumetricDivisor": {
-            "type": "number",
-            "description": "Length × width × height in cm, divided by this, gives the volumetric weight in kg",
-            "example": 5000
-          },
-          "multiPackageEnabled": {
-            "type": "boolean",
-            "description": "Whether the courier has enabled multi-package shipments on this account",
-            "example": false
-          },
-          "verifiedAt": {
-            "type": "object",
-            "description": "When the stored credentials last passed the provider check",
-            "example": "2024-01-15T10:30:00Z",
-            "nullable": true
-          },
-          "webhookCode": {
-            "type": "string",
-            "description": "The last segment of the account's webhook URL, for cloud to build the URL staff register",
-            "example": "k3v9x2m7q8w4e6r1t5y0"
-          },
-          "webhookVerifiedAt": {
-            "type": "object",
-            "description": "When the first update reached the account's webhook URL",
-            "example": "2024-01-15T10:30:00Z",
-            "nullable": true
-          },
-          "lastWebhookAt": {
-            "type": "object",
-            "description": "When the latest update arrived",
-            "example": "2024-01-15T10:30:00Z",
-            "nullable": true
-          },
-          "status": {
-            "type": "string",
-            "description": "ACTIVE ships; CREDENTIALS_NOT_VERIFIED does not",
-            "enum": [
-              "CREDENTIALS_NOT_VERIFIED",
-              "ACTIVE"
-            ],
-            "example": "ACTIVE"
-          },
-          "assignmentCount": {
-            "type": "number",
-            "description": "How many levels ship with this account",
-            "example": 2
-          },
-          "createdAt": {
-            "type": "string",
-            "example": "2024-01-15T10:30:00Z"
-          },
-          "updatedAt": {
-            "type": "string",
-            "example": "2024-01-15T10:30:00Z"
-          }
-        },
-        "required": [
-          "id",
-          "providerCode",
-          "label",
-          "mode",
-          "hasWebhookSecret",
-          "pricingBasis",
-          "volumetricDivisor",
-          "multiPackageEnabled",
-          "webhookCode",
-          "status",
-          "assignmentCount",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "LogisticsProviderAccountsPageResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LogisticsProviderAccountDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "result",
-          "count"
-        ]
-      },
       "CreateLogisticsProviderAccountDto": {
         "type": "object",
         "properties": {
@@ -73351,36 +73212,101 @@
           "reference"
         ]
       },
-      "LogisticsProviderAssignmentDto": {
+      "LogisticsProviderAccountResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
             "example": "uuid-here"
           },
-          "legalEntityId": {
-            "type": "object",
-            "description": "Set on a legal entity's row",
-            "nullable": true
-          },
-          "siteId": {
-            "type": "object",
-            "description": "Set on a site's row",
-            "nullable": true
-          },
           "providerCode": {
             "type": "string",
             "example": "shadowfax"
           },
-          "logisticsProviderAccountId": {
+          "label": {
+            "type": "string",
+            "description": "The name staff tell the provider's accounts apart by",
+            "example": "Main"
+          },
+          "mode": {
+            "type": "string",
+            "description": "Whether the account belongs to the provider's test system or its live one",
+            "enum": [
+              "TEST",
+              "LIVE"
+            ],
+            "example": "LIVE"
+          },
+          "hasWebhookSecret": {
+            "type": "boolean",
+            "description": "Whether a webhook signing secret is on file",
+            "example": false
+          },
+          "logoLightUrl": {
             "type": "object",
-            "description": "The account this level ships with; may be empty when off",
+            "description": "The catalog provider's logo for light backgrounds",
             "nullable": true
           },
-          "isEnabled": {
+          "logoDarkUrl": {
+            "type": "object",
+            "description": "The catalog provider's logo for dark backgrounds",
+            "nullable": true
+          },
+          "pricingBasis": {
+            "type": "string",
+            "description": "How an order of several packages is priced: PER_PACKAGE prices each package on its own weight and size and adds them up, TOTAL_WEIGHT prices them together on their combined weight",
+            "enum": [
+              "PER_PACKAGE",
+              "TOTAL_WEIGHT"
+            ],
+            "example": "PER_PACKAGE"
+          },
+          "volumetricDivisor": {
+            "type": "number",
+            "description": "Length × width × height in cm, divided by this, gives the volumetric weight in kg",
+            "example": 5000
+          },
+          "multiPackageEnabled": {
             "type": "boolean",
-            "description": "False switches the provider off at this level and below",
-            "example": true
+            "description": "Whether the courier has enabled multi-package shipments on this account",
+            "example": false
+          },
+          "verifiedAt": {
+            "type": "object",
+            "description": "When the stored credentials last passed the provider check",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "webhookCode": {
+            "type": "string",
+            "description": "The last segment of the account's webhook URL, for cloud to build the URL staff register",
+            "example": "k3v9x2m7q8w4e6r1t5y0"
+          },
+          "webhookVerifiedAt": {
+            "type": "object",
+            "description": "When the first update reached the account's webhook URL",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "lastWebhookAt": {
+            "type": "object",
+            "description": "When the latest update arrived",
+            "example": "2024-01-15T10:30:00Z",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "description": "ACTIVE ships; CREDENTIALS_NOT_VERIFIED does not",
+            "enum": [
+              "CREDENTIALS_NOT_VERIFIED",
+              "ACTIVE"
+            ],
+            "example": "ACTIVE"
+          },
+          "assignmentCount": {
+            "type": "number",
+            "description": "How many levels ship with this account",
+            "example": 2
           },
           "createdAt": {
             "type": "string",
@@ -73394,9 +73320,35 @@
         "required": [
           "id",
           "providerCode",
-          "isEnabled",
+          "label",
+          "mode",
+          "hasWebhookSecret",
+          "pricingBasis",
+          "volumetricDivisor",
+          "multiPackageEnabled",
+          "webhookCode",
+          "status",
+          "assignmentCount",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "LogisticsProviderAccountsPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LogisticsProviderAccountResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "result",
+          "count"
         ]
       },
       "CreateLogisticsProviderAssignmentDto": {
@@ -73443,6 +73395,54 @@
             "default": true
           }
         }
+      },
+      "LogisticsProviderAssignmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "uuid-here"
+          },
+          "legalEntityId": {
+            "type": "object",
+            "description": "Set on a legal entity's row",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "object",
+            "description": "Set on a site's row",
+            "nullable": true
+          },
+          "providerCode": {
+            "type": "string",
+            "example": "shadowfax"
+          },
+          "logisticsProviderAccountId": {
+            "type": "object",
+            "description": "The account this level ships with; may be empty when off",
+            "nullable": true
+          },
+          "isEnabled": {
+            "type": "boolean",
+            "description": "False switches the provider off at this level and below",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2024-01-15T10:30:00Z"
+          }
+        },
+        "required": [
+          "id",
+          "providerCode",
+          "isEnabled",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "ReceiveCatalogInternalDto": {
         "type": "object",

@@ -10,6 +10,7 @@ import {
   type NewCheckoutLine,
   orders,
 } from '@/db/schema';
+import { commerceSchema } from '@/db/schema/commerce-schema';
 import type { CheckoutOrderRefDto } from '../dto/entity/checkout.dto';
 
 @Injectable()
@@ -51,6 +52,15 @@ export class CheckoutsDomainRepository extends PrimaryBaseRepository<typeof chec
       .where(and(eq(checkouts.status, CheckoutStatusValues.OPEN), lt(checkouts.expiresAt, now)))
       .orderBy(asc(checkouts.expiresAt))
       .limit(limit);
+  }
+
+  // Lists the organizations holding an open checkout past its window, read past RLS by a function that returns ids only
+  async findOrganizationsWithExpired(): Promise<string[]> {
+    const schema = sql.identifier(commerceSchema.schemaName);
+    const result = await this.db.execute(
+      sql`select organization_id from ${schema}.organizations_with_expired_checkouts() as organization_id`,
+    );
+    return (result.rows as { organization_id: string }[]).map((row) => row.organization_id);
   }
 
   // Loads a checkout and locks its row until the surrounding transaction ends, so concurrent payment callbacks
