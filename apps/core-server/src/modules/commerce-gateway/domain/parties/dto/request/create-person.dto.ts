@@ -1,13 +1,8 @@
-import {
-  PARTY_IDENTIFIER_TYPES,
-  type PartyIdentifierTypeValue,
-} from '@commerce/party-identifiers/dto/request/add-person-identifier.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
   IsEmail,
-  IsEnum,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
@@ -52,10 +47,18 @@ export class CreatePersonDto {
   @IsUppercase()
   countryCode: string;
 
-  @ApiPropertyOptional({ description: 'Initial identifier type', enum: PARTY_IDENTIFIER_TYPES })
+  @ApiPropertyOptional({
+    description:
+      'Initial identifier type: a format code that identifies a person in their country (PAN, AADHAAR, …), or PASSPORT, DRIVING_LICENSE, NATIONAL_ID or OTHER',
+    example: 'PAN',
+    maxLength: 30,
+  })
+  @Trim({ nullify: false })
   @IsOptional()
-  @IsEnum(PARTY_IDENTIFIER_TYPES)
-  identifierType?: PartyIdentifierTypeValue;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  identifierType?: string;
 
   @Trim({ nullify: false })
   @ApiPropertyOptional({ description: 'Initial identifier value' })

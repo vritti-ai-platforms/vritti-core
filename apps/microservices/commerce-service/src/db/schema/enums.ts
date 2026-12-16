@@ -677,69 +677,6 @@ export const govtIdTypeEnum = commerceSchema.enum('govt_id_type', [
 ]);
 export type GovtIdType = (typeof govtIdTypeEnum.enumValues)[number];
 
-export const partyIdentifierTypeEnum = commerceSchema.enum('party_identifier_type', [
-  'PAN',
-  'AADHAAR',
-  'PASSPORT',
-  'DRIVING_LICENSE',
-  'VOTER_ID',
-  'CIVIL_ID',
-  'NATIONAL_ID',
-  'DUNS',
-  'LEI',
-  'CIN',
-  'TIN',
-  'EIN',
-  'UTR',
-  'ABN',
-]);
-export const PartyIdentifierTypeValues = {
-  PAN: 'PAN' as const,
-  AADHAAR: 'AADHAAR' as const,
-  PASSPORT: 'PASSPORT' as const,
-  DRIVING_LICENSE: 'DRIVING_LICENSE' as const,
-  VOTER_ID: 'VOTER_ID' as const,
-  CIVIL_ID: 'CIVIL_ID' as const,
-  NATIONAL_ID: 'NATIONAL_ID' as const,
-  DUNS: 'DUNS' as const,
-  LEI: 'LEI' as const,
-  CIN: 'CIN' as const,
-  TIN: 'TIN' as const,
-  EIN: 'EIN' as const,
-  UTR: 'UTR' as const,
-  ABN: 'ABN' as const,
-};
-export type PartyIdentifierType = (typeof partyIdentifierTypeEnum.enumValues)[number];
-
-export const PersonIdentifierTypes: PartyIdentifierType[] = [
-  'PAN',
-  'AADHAAR',
-  'PASSPORT',
-  'DRIVING_LICENSE',
-  'VOTER_ID',
-  'CIVIL_ID',
-  'NATIONAL_ID',
-  'TIN',
-  'UTR',
-];
-export const OrganizationIdentifierTypes: PartyIdentifierType[] = [
-  'PAN',
-  'CIN',
-  'LEI',
-  'DUNS',
-  'TIN',
-  'EIN',
-  'UTR',
-  'ABN',
-];
-// Identifier types that are a party's tax identification number in some country
-export const TaxIdIdentifierTypes: PartyIdentifierType[] = ['PAN', 'TIN', 'EIN', 'UTR', 'ABN'];
-
-export function isIdentifierTypeApplicable(partyType: PartyType, idType: PartyIdentifierType): boolean {
-  const applicable = partyType === 'PERSON' ? PersonIdentifierTypes : OrganizationIdentifierTypes;
-  return applicable.includes(idType);
-}
-
 export const taxRegistrationSchemeEnum = commerceSchema.enum('tax_registration_scheme', [
   'REGULAR',
   'COMPOSITION',

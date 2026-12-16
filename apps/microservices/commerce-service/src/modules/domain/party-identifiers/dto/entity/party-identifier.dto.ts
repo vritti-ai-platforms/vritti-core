@@ -1,9 +1,9 @@
-import type { PartyIdentifier, PartyIdentifierType } from '@/db/schema';
+import type { PartyIdentifier } from '@/db/schema';
 
 export class PartyIdentifierDto {
   id: string;
   partyId: string;
-  idType: PartyIdentifierType;
+  idType: string;
   idValue: string;
   isPrimary: boolean;
   isActive: boolean;

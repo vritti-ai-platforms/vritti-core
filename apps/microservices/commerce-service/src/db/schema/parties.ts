@@ -19,7 +19,6 @@ import {
   partyBankAccountHolderTypeEnum,
   partyCommunicationChannelEnum,
   partyFunctionTypeEnum,
-  partyIdentifierTypeEnum,
   partyLicenseTypeEnum,
   partyTypeEnum,
   socialPlatformEnum,
@@ -99,6 +98,16 @@ export function partyAddressLine(
     nullif(concat_ws(' ', nullif(${address.region}, ''), nullif(${address.postalCode}, '')), ''), ${address.countryCode})`;
 }
 
+// Identifier types with no number format, kept as typed: a person may hold any, a company only OTHER. Every other type
+// is a format code from @vritti/standard-numbers that identifies the party in its country (PAN, AADHAAR, EIN, LEI, …)
+export const GeneralIdentifierTypeValues = {
+  PASSPORT: 'PASSPORT',
+  DRIVING_LICENSE: 'DRIVING_LICENSE',
+  NATIONAL_ID: 'NATIONAL_ID',
+  OTHER: 'OTHER',
+} as const;
+export type GeneralIdentifierType = (typeof GeneralIdentifierTypeValues)[keyof typeof GeneralIdentifierTypeValues];
+
 export const partyIdentifiers = commerceSchema.table(
   'party_identifiers',
   {
@@ -107,7 +116,7 @@ export const partyIdentifiers = commerceSchema.table(
     partyId: uuid('party_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'cascade' }),
-    idType: partyIdentifierTypeEnum('id_type').notNull(),
+    idType: varchar('id_type', { length: 30 }).notNull(),
     idValue: varchar('id_value', { length: 100 }).notNull(),
     isPrimary: boolean('is_primary').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),

@@ -1,4 +1,5 @@
 import { LE_ENTITY_DETAILS } from '@vritti/commerce-permissions/entity-details';
+import { NumberHolderValues } from '@vritti/standard-numbers';
 import type {
   AddressesBinding,
   BankAccountsBinding,
@@ -46,7 +47,6 @@ import {
   useUpdateLegalEntityLicense,
   useUpdateLegalEntityRegistration,
 } from '@/hooks/legal-entity/entity-details';
-import { COMPANY_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
 
 // The legal entity's endpoints resolve its party from the session, so these bindings ignore the party id the shared
 // tabs pass
@@ -63,10 +63,8 @@ export const legalEntityBindings: {
     permissions: LE_ENTITY_DETAILS.identifiers,
     slug: () => 'commerce-le-entity-details-identifiers',
     queryKey: () => LE_ENTITY_DETAILS_IDENTIFIERS_TABLE_KEY,
-    emptyDescription: "Record your legal entity's identifiers like PAN, CIN, or LEI.",
-    typeOptions: COMPANY_IDENTIFIER_TYPE_OPTIONS,
-    defaultType: 'CIN',
-    valuePlaceholder: 'e.g. U74999KA2020PTC000000',
+    emptyDescription: "Record your legal entity's identifiers like its tax ID or LEI.",
+    holder: NumberHolderValues.COMPANY,
     useList: () => useLegalEntityIdentifiers(),
     useCreate: (_partyId, options) => useAddLegalEntityIdentifier(options),
     useRemove: (_partyId, options) => useRemoveLegalEntityIdentifier(options),

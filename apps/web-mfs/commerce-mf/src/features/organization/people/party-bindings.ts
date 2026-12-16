@@ -1,4 +1,5 @@
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
+import { NumberHolderValues } from '@vritti/standard-numbers';
 import type {
   AddressesBinding,
   BankAccountsBinding,
@@ -46,7 +47,6 @@ import {
   useUpdatePersonRegistration,
   useUpdatePersonSocialProfile,
 } from '@/hooks/organization/people';
-import { PERSON_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
 
 export const personBindings: {
   identifiers: IdentifiersBinding;
@@ -62,9 +62,7 @@ export const personBindings: {
     slug: (id) => `commerce-org-person-${id}-identifiers`,
     queryKey: PERSON_IDENTIFIERS_KEY,
     emptyDescription: "Record this person's identity documents like a national ID, tax ID or passport.",
-    typeOptions: PERSON_IDENTIFIER_TYPE_OPTIONS,
-    defaultType: 'NATIONAL_ID',
-    valuePlaceholder: 'As printed on the document',
+    holder: NumberHolderValues.PERSON,
     useList: usePersonIdentifiers,
     useCreate: useAddPersonIdentifier,
     useRemove: useRemovePersonIdentifier,

@@ -11,7 +11,6 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { type PartyIdentifierType, PartyIdentifierTypeValues } from '@/db/schema';
 import { CompanyAddressInputDto } from './company-address-input.dto';
 
 export class CreatePersonDto {
@@ -43,9 +42,12 @@ export class CreatePersonDto {
   @IsUppercase()
   countryCode: string;
 
+  @Trim({ nullify: false })
   @IsOptional()
-  @IsEnum(PartyIdentifierTypeValues)
-  identifierType?: PartyIdentifierType;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  identifierType?: string;
 
   @Trim({ nullify: false })
   @IsOptional()

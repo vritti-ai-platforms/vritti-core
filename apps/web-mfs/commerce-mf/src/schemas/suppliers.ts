@@ -1,7 +1,6 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
-import type { IdentifierType } from './party-identifiers';
 
 export const createSupplierSchema = z.object({
   partyId: z.uuid('Company or person is required'),
@@ -288,8 +287,8 @@ export type InventoryItemSuppliersTableResponse = TableResponse<InventoryItemSup
 export interface SupplierDetail extends SupplierData {
   partyType: SupplierPartyType;
   partyTaxId: string | null;
-  partyTaxIdType: IdentifierType | null;
-  // Whether the party holds an active GSTIN or VAT registration
+  partyTaxIdType: string | null;
+  // Whether the party holds an active tax registration
   hasSalesTaxRegistration: boolean;
   // How many purchasing organizations and legal entities the supplier is enrolled in
   purchasingOrgCount: number;

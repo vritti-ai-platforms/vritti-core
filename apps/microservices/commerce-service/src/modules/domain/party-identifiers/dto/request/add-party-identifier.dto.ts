@@ -1,10 +1,13 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsEnum, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
-import { type PartyIdentifierType, PartyIdentifierTypeValues } from '@/db/schema';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class AddPartyIdentifierDto {
-  @IsEnum(PartyIdentifierTypeValues)
-  idType: PartyIdentifierType;
+  // A format code that identifies the party in its country (PAN, EIN, LEI, …) or a general type (PASSPORT, OTHER, …)
+  @Trim({ nullify: false })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  idType: string;
 
   @Trim({ nullify: false })
   @IsString()

@@ -130,7 +130,13 @@ export const PersonDetailPage = () => {
             count: counts?.identifierCount,
             countLoading: countsLoading,
             permission: ORG_PEOPLE.identifiers.view,
-            content: <IdentifiersTab partyId={person.id} binding={personBindings.identifiers} />,
+            content: (
+              <IdentifiersTab
+                partyId={person.id}
+                countryCode={person.countryCode}
+                binding={personBindings.identifiers}
+              />
+            ),
           },
         ]}
       />

@@ -16,12 +16,12 @@ import {
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { NumberKindValues, numberFormatCodes } from '@vritti/standard-numbers';
 import {
   blockedForEvery,
   hasSourcingRule,
   isPreferredSupplierAt,
   otherThanSite,
-  type PartyIdentifierType,
   type PartyType,
   parties,
   partyIdentifiers,
@@ -41,16 +41,19 @@ import {
   supplierQuotations,
   suppliers,
   suppliesItem,
-  TaxIdIdentifierTypes,
 } from '@/db/schema';
 import type { SupplyingSiteDto } from '../dto/entity/supplying-site.dto';
+
+// The identifier types that are a tax ID in their country (PAN, EIN, …); an identifier's type is checked against its
+// party's country when added, so the code alone tells
+const TAX_ID_TYPES = numberFormatCodes(NumberKindValues.TAX_ID);
 
 // One field of the party's tax ID — the primary active identifier of a tax-ID type — or null when it has none on record
 const partyTaxIdField = <T>(column: AnyPgColumn) =>
   sql<T | null>`(
     SELECT ${column} FROM ${partyIdentifiers}
     WHERE ${partyIdentifiers.partyId} = ${suppliers.partyId}
-      AND ${inArray(partyIdentifiers.idType, TaxIdIdentifierTypes)}
+      AND ${inArray(partyIdentifiers.idType, TAX_ID_TYPES)}
       AND ${partyIdentifiers.isActive} = true
     ORDER BY ${partyIdentifiers.isPrimary} DESC, ${partyIdentifiers.createdAt} ASC
     LIMIT 1
@@ -73,7 +76,7 @@ export type SupplierWithParty = Supplier & { partyName: string };
 export type SupplierDetailRow = SupplierWithParty & {
   partyType: PartyType;
   partyTaxId: string | null;
-  partyTaxIdType: PartyIdentifierType | null;
+  partyTaxIdType: string | null;
   hasSalesTaxRegistration: boolean;
   purchasingOrgCount: number;
   legalEntityCount: number;
@@ -256,7 +259,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         partyName: parties.displayName,
         partyType: parties.partyType,
         partyTaxId: partyTaxIdField<string>(partyIdentifiers.idValue),
-        partyTaxIdType: partyTaxIdField<PartyIdentifierType>(partyIdentifiers.idType),
+        partyTaxIdType: partyTaxIdField<string>(partyIdentifiers.idType),
         hasSalesTaxRegistration: sql<boolean>`${exists(
           this.db
             .select({ one: sql`1` })

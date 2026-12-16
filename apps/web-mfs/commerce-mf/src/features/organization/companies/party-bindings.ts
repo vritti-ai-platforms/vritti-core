@@ -1,4 +1,5 @@
 import { ORG_COMPANIES } from '@vritti/commerce-permissions/companies';
+import { NumberHolderValues } from '@vritti/standard-numbers';
 import type {
   AddressesBinding,
   BankAccountsBinding,
@@ -52,7 +53,6 @@ import {
   useUpdateCompanyRegistration,
   useUpdateCompanySocialProfile,
 } from '@/hooks/organization/companies';
-import { COMPANY_IDENTIFIER_TYPE_OPTIONS } from '@/schemas/party-identifiers';
 
 export const companyBindings: {
   identifiers: IdentifiersBinding;
@@ -68,10 +68,8 @@ export const companyBindings: {
     permissions: ORG_COMPANIES.identifiers,
     slug: (id) => `commerce-org-company-${id}-identifiers`,
     queryKey: COMPANY_IDENTIFIERS_TABLE_KEY,
-    emptyDescription: "Record this company's identifiers like CIN, LEI, or DUNS.",
-    typeOptions: COMPANY_IDENTIFIER_TYPE_OPTIONS,
-    defaultType: 'CIN',
-    valuePlaceholder: 'e.g. U74999KA2020PTC000000',
+    emptyDescription: "Record this company's identifiers like its tax ID, LEI or D-U-N-S number.",
+    holder: NumberHolderValues.COMPANY,
     useList: useCompanyIdentifiers,
     useCreate: useAddCompanyIdentifier,
     useRemove: useRemoveCompanyIdentifier,

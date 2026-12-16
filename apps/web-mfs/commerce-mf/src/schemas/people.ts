@@ -1,7 +1,8 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
+import { NumberHolderValues } from '@vritti/standard-numbers';
 import { refineAddressParts } from './party-addresses';
-import { identifierTypeSchema } from './party-identifiers';
+import { checkIdentifierValue } from './party-identifiers';
 import { countryCodeField } from './tax-jurisdictions';
 
 export const createPersonSchema = z
@@ -11,7 +12,7 @@ export const createPersonSchema = z
     email: z.string().email('Enter a valid email').max(255).optional().or(z.literal('')),
     phone: z.string().max(20).optional(),
     countryCode: countryCodeField,
-    identifierType: identifierTypeSchema.optional(),
+    identifierType: z.string().optional(),
     identifierValue: z.string().max(100).optional(),
     line1: z.string().max(255).optional(),
     line2: z.string().optional(),
@@ -28,6 +29,12 @@ export const createPersonSchema = z
         message: 'Country is required when an address is entered',
       });
     }
+    checkIdentifierValue(ctx, 'identifierValue', {
+      countryCode: data.countryCode,
+      holder: NumberHolderValues.PERSON,
+      idType: data.identifierType,
+      idValue: data.identifierValue,
+    });
     // An address is optional here, but one that is entered is entered whole
     if (data.line1) refineAddressParts(data, data.addressCountryCode, ctx);
   });

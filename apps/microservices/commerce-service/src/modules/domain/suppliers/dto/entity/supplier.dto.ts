@@ -3,7 +3,7 @@ import {
   type SupplierSourcingRuleTermsRow,
 } from '@domain/supplier-items/dto/entity/supplier-sourcing-rule-terms.dto';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PartyIdentifierType, PartyType, SupplierItem } from '@/db/schema';
+import type { PartyType, SupplierItem } from '@/db/schema';
 import type { SupplierDetailRow, SupplierWithParty } from '../../repositories/suppliers.repository';
 
 export class SupplierItemDto {
@@ -142,7 +142,7 @@ export class SupplierDto {
 export class SupplierDetailDto extends SupplierDto {
   partyType: PartyType;
   partyTaxId: string | null;
-  partyTaxIdType: PartyIdentifierType | null;
+  partyTaxIdType: string | null;
   hasSalesTaxRegistration: boolean;
   purchasingOrgCount: number;
   legalEntityCount: number;
