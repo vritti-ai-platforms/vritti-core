@@ -1,11 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { ShipmentAddress } from '@/db/schema';
-import {
-  SHADOWFAX_API_HOSTS,
-  type ShadowfaxAuth,
-  type ShadowfaxHttpService,
-} from '@/providers/shadowfax/services/shadowfax-http.service';
+import type { ShadowfaxAuth, ShadowfaxHttpService } from '@/providers/shadowfax/services/shadowfax-http.service';
 import {
   type LogisticsProviderTransport,
   type ProviderAccountMode,
@@ -215,14 +211,11 @@ export class ShadowfaxTransport implements LogisticsProviderTransport<ShadowfaxB
         additional_details: { quantity: item.quantity },
       })),
     };
-    console.log(`[Shadowfax] booking ${shipment.reference} POST ${SHADOWFAX_API_HOSTS[mode]}/v3/clients/orders/`);
-    console.log(`[Shadowfax] booking ${shipment.reference} request`, JSON.stringify(body, null, 2));
     const created = await this.http.post<ShadowfaxOrderResponse>(
       this.auth(credentials, mode),
       '/v3/clients/orders/',
       body,
     );
-    console.log(`[Shadowfax] booking ${shipment.reference} response`, JSON.stringify(created, null, 2));
 
     const awbNumber = created.data?.awb_number;
     if (created.message !== 'Success' || !awbNumber) {
@@ -301,10 +294,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport<ShadowfaxB
         product_value: toRupees(parcel.value),
       })),
     };
-    console.log(`[Shadowfax] booking ${shipment.reference} POST ${SHADOWFAX_API_HOSTS[mode]}/v2/clients/orders/`);
-    console.log(`[Shadowfax] booking ${shipment.reference} request`, JSON.stringify(body, null, 2));
     const created = await this.http.post<ShadowfaxOrderResponse>(auth, '/v2/clients/orders/', body);
-    console.log(`[Shadowfax] booking ${shipment.reference} response`, JSON.stringify(created, null, 2));
 
     const awbNumber = created.data?.awb_number;
     if (created.message !== 'Success' || !awbNumber) {
@@ -392,14 +382,11 @@ export class ShadowfaxTransport implements LogisticsProviderTransport<ShadowfaxB
       weight: toKilograms(parcel.weightGrams),
       payment_mode: parcel.paymentMode === 'COD' ? 'cod' : 'prepaid',
     };
-    console.log(`[Shadowfax] estimate POST ${SHADOWFAX_API_HOSTS[mode]}/v1/clients/rate_calculator/`);
-    console.log('[Shadowfax] estimate request', JSON.stringify(rateBody, null, 2));
     const [delivers, rate, picksUp] = await Promise.all([
       this.readServed(auth, VERIFY_SERVICE, parcel.deliveryPostalCode),
       this.http.post<ShadowfaxRateResponse>(auth, '/v1/clients/rate_calculator/', rateBody),
       this.picksUpFrom(auth, parcel.pickupPostalCode),
     ]);
-    console.log('[Shadowfax] estimate response', JSON.stringify(rate, null, 2));
 
     const unserviceable = !picksUp ? 'PICKUP' : !delivers ? 'DELIVERY' : null;
     if (unserviceable) {
