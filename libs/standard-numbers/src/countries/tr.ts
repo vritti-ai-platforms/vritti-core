@@ -27,4 +27,24 @@ export const vkn = defineFormat({
   },
 });
 
-export const TR_FORMATS = [vkn];
+// T.C. Kimlik No (identity number): 11 digits not starting 0, the tenth and eleventh check digits
+export const tckn = defineFormat({
+  code: 'TCKN',
+  country: 'TR',
+  name: 'Identity number',
+  localName: 'T.C. Kimlik No',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '10010405214',
+  lengths: [11],
+  check: (number) => {
+    if (!/^[1-9]\d{10}$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const digits = [...number].map(Number);
+    const odd = digits[0] + digits[2] + digits[4] + digits[6] + digits[8];
+    const even = digits[1] + digits[3] + digits[5] + digits[7];
+    const tenth = mod(odd * 7 - even, 10);
+    const eleventh = digits.slice(0, 10).reduce((sum, digit) => sum + digit, 0) % 10;
+    return tenth === digits[9] && eleventh === digits[10] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const TR_FORMATS = [vkn, tckn];

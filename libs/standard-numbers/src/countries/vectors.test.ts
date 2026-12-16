@@ -11,6 +11,7 @@ interface Vectors {
   invalidAny: string[];
   lei: string[];
   more: { country: string; code: string; numbers: string[] }[];
+  identifiers: { country: string; code: string; valid: string[]; invalid: string[] }[];
 }
 const vectors = JSON.parse(readFileSync(join(process.cwd(), 'test/vectors.json'), 'utf8')) as Vectors;
 
@@ -69,6 +70,27 @@ describe('published test numbers', () => {
         return format ? format.validate(number).valid : false;
       });
       assert.deepEqual(accepted, []);
+    });
+  }
+
+  for (const { country, code, valid, invalid } of vectors.identifiers) {
+    it(`accepts every valid ${country} ${code} (${valid.length}) and refuses every invalid one (${invalid.length})`, () => {
+      const format = numberFormat(country, code);
+      assert.ok(format, `No ${code} format for ${country}`);
+      assert.deepEqual(refused(country, code, valid), []);
+      assert.deepEqual(
+        invalid.filter((number) => format.validate(number).valid),
+        [],
+      );
+    });
+
+    it(`displays every valid ${country} ${code} in a form that checks to the same number`, () => {
+      const format = numberFormat(country, code);
+      for (const number of valid) {
+        const first = format?.validate(number);
+        assert.ok(first?.valid);
+        assert.deepEqual(format?.validate(format.format(first.value)), first);
+      }
     });
   }
 });

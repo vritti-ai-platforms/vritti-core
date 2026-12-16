@@ -1,4 +1,4 @@
-import { defineFormat, fail, isDigits, mod, type NumberRefusal } from '../define.ts';
+import { defineFormat, fail, isDigits, mod, type NumberRefusal, weightedSum } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
 // Entity type codes of UENs issued by other agencies
@@ -94,4 +94,32 @@ export const uen = defineFormat({
   },
 });
 
-export const SG_FORMATS = [uen];
+// Check letters of an NRIC or FIN by the remainder, per first letter
+const NRIC_CHECK_LETTERS: Record<string, string> = {
+  S: 'JZIHGFEDCBA',
+  T: 'JZIHGFEDCBA',
+  F: 'XWUTRQPNMLK',
+  G: 'XWUTRQPNMLK',
+};
+
+// NRIC or FIN (identity number): S or T for citizens and permanent residents (born before or since 2000), F or G for
+// foreigners, M for foreigners since 2022, 7 digits and a check letter; an M number's check letter is not published,
+// so only its shape is checked
+export const nric = defineFormat({
+  code: 'NRIC',
+  country: 'SG',
+  name: 'NRIC / FIN',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: 'S1234567D',
+  lengths: [9],
+  check: (number) => {
+    if (!/^[STFGM]\d{7}[A-Z]$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const letters = NRIC_CHECK_LETTERS[number[0]];
+    if (!letters) return null;
+    const offset = number[0] === 'T' || number[0] === 'G' ? 4 : 0;
+    const sum = offset + weightedSum(number.slice(1, 8), [2, 7, 6, 5, 4, 3, 2]);
+    return letters[sum % 11] === number[8] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const SG_FORMATS = [uen, nric];

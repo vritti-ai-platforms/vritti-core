@@ -37,4 +37,23 @@ export const jpInvoiceRegistration = defineFormat({
   check: (number) => (isDigits(number) ? null : fail(NumberErrorValues.FORMAT)),
 });
 
-export const JP_FORMATS = [jpInvoiceRegistration, jpCorporateNumber];
+// Individual number (My Number): 11 digits and a check digit, weighted 2–7 from the right
+export const myNumber = defineFormat({
+  code: 'MY_NUMBER',
+  country: 'JP',
+  name: 'My Number',
+  localName: '個人番号',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '6214 9832 0257',
+  lengths: [12],
+  display: (number) => number.replace(/(\d{4})(?=\d)/g, '$1 '),
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    let sum = 0;
+    for (let n = 1; n <= 11; n++) sum += Number(number[11 - n]) * (n <= 6 ? n + 1 : n - 5);
+    const remainder = sum % 11;
+    return String(remainder <= 1 ? 0 : 11 - remainder) === number[11] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const JP_FORMATS = [jpInvoiceRegistration, jpCorporateNumber, myNumber];

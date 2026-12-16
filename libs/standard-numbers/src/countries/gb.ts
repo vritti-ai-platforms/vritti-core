@@ -38,4 +38,58 @@ export const gbVat = defineFormat({
   },
 });
 
-export const GB_FORMATS = [gbVat];
+// Unique Taxpayer Reference: 10 digits, the first a check digit over the other nine
+export const utr = defineFormat({
+  code: 'UTR',
+  country: 'GB',
+  name: 'UTR',
+  localName: 'Unique Taxpayer Reference',
+  kinds: [NumberKindValues.TAX_ID],
+  example: '19558 39661',
+  lengths: [10],
+  display: (number) => `${number.slice(0, 5)} ${number.slice(5)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    const check = '21987654321'[weightedSum(number.slice(1), [6, 7, 8, 9, 10, 5, 4, 3, 2]) % 11];
+    return check === number[0] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+// Prefixes HMRC never issues, beside letters left out of either place
+const NINO_BLOCKED_PREFIXES = new Set(['BG', 'GB', 'KN', 'NK', 'NT', 'TN', 'ZZ']);
+
+// National Insurance number: 2 prefix letters (never D, F, I, Q, U or V, nor O second), 6 digits and a suffix A–D
+export const nino = defineFormat({
+  code: 'NINO',
+  country: 'GB',
+  name: 'National Insurance number',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: 'AB 12 34 56 C',
+  lengths: [9],
+  display: (number) =>
+    [number.slice(0, 2), number.slice(2, 4), number.slice(4, 6), number.slice(6, 8), number[8]].join(' '),
+  check: (number) => {
+    if (!/^[A-Z]{2}\d{6}[A-D]$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const prefix = number.slice(0, 2);
+    if (!/^[A-CEGHJ-PR-TW-Z][A-CEGHJ-NPR-TW-Z]$/.test(prefix) || NINO_BLOCKED_PREFIXES.has(prefix)) {
+      return fail(NumberErrorValues.COMPONENT, `${prefix} is not a National Insurance number prefix`);
+    }
+    return null;
+  },
+});
+
+// Company registration number at Companies House: 8 digits, or the register's 2 letters (SC Scotland, NI Northern
+// Ireland, OC limited liability partnerships, …) and 6 digits
+export const gbCrn = defineFormat({
+  code: 'CRN',
+  country: 'GB',
+  name: 'Company number',
+  localName: 'Company registration number',
+  kinds: [NumberKindValues.COMPANY_ID],
+  example: '00445790',
+  lengths: [8],
+  normalize: (number) => (/^\d{1,7}$/.test(number) ? number.padStart(8, '0') : number),
+  check: (number) => (/^(\d{2}|[A-Z]{2}|R\d)\d{6}$/.test(number) ? null : fail(NumberErrorValues.FORMAT)),
+});
+
+export const GB_FORMATS = [gbVat, utr, nino, gbCrn];

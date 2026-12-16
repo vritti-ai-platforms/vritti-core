@@ -49,4 +49,22 @@ export const chVat = defineFormat({
   },
 });
 
-export const CH_FORMATS = [chVat, chUid];
+// AHV-Nummer (social security number): 756, 9 digits and an EAN-13 check digit
+export const ahv = defineFormat({
+  code: 'AHV',
+  country: 'CH',
+  name: 'AHV number',
+  localName: 'AHV-Nummer',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '756.9217.0769.85',
+  lengths: [13],
+  display: (number) => `${number.slice(0, 3)}.${number.slice(3, 7)}.${number.slice(7, 11)}.${number.slice(11)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    if (!number.startsWith('756')) return fail(NumberErrorValues.COMPONENT, 'An AHV number starts with 756');
+    const check = mod(-weightedSum(number, [1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3]), 10);
+    return String(check) === number[12] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const CH_FORMATS = [chVat, chUid, ahv];

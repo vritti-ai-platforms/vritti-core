@@ -119,17 +119,15 @@ export function numberFormats(country: string, kind?: NumberKind): NumberFormat[
   );
 }
 
-// Whether a format identifies its holder: a person by a personal or tax number (not one only businesses get), a company
-// by a company or tax number
+// Whether a format identifies its holder: a person by a personal number or a tax number not only businesses get, a
+// company by a company number or a tax number not only people get
 function identifies(format: NumberFormat, holder: NumberHolder): boolean {
   const { kinds } = format;
+  const taxId = kinds.includes(NumberKindValues.TAX_ID);
   if (holder === NumberHolderValues.COMPANY) {
-    return kinds.includes(NumberKindValues.COMPANY_ID) || kinds.includes(NumberKindValues.TAX_ID);
+    return kinds.includes(NumberKindValues.COMPANY_ID) || (taxId && !kinds.includes(NumberKindValues.PERSON_ID));
   }
-  return (
-    kinds.includes(NumberKindValues.PERSON_ID) ||
-    (kinds.includes(NumberKindValues.TAX_ID) && !kinds.includes(NumberKindValues.COMPANY_ID))
-  );
+  return kinds.includes(NumberKindValues.PERSON_ID) || (taxId && !kinds.includes(NumberKindValues.COMPANY_ID));
 }
 
 // Lists the formats that identify a person or a company in a country (PAN and Aadhaar for a person in India; PAN, LEI

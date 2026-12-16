@@ -1,4 +1,4 @@
-import { defineFormat, fail, mod } from '../define.ts';
+import { defineFormat, fail, isDigits, mod } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
 // One check digit over values read as character code minus 48 (letters count from A = 17)
@@ -31,4 +31,25 @@ export const cnpj = defineFormat({
   },
 });
 
-export const BR_FORMATS = [cnpj];
+// Cadastro de Pessoas Físicas (individual taxpayer number): 9 digits and two mod 11 check digits, never one digit
+// repeated
+export const cpf = defineFormat({
+  code: 'CPF',
+  country: 'BR',
+  name: 'CPF',
+  localName: 'Cadastro de Pessoas Físicas',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '390.533.447-05',
+  lengths: [11],
+  display: (number) => `${number.slice(0, 3)}.${number.slice(3, 6)}.${number.slice(6, 9)}-${number.slice(9)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    if (/^(\d)\1{10}$/.test(number)) return fail(NumberErrorValues.COMPONENT);
+    const values = [...number].map(Number);
+    const first = checkDigit(values, [10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    const second = checkDigit(values, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+    return `${first}${second}` === number.slice(9) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const BR_FORMATS = [cnpj, cpf];

@@ -27,4 +27,21 @@ export const caBn = defineFormat({
   },
 });
 
-export const CA_FORMATS = [caBn];
+// Social Insurance Number: 9 digits with a Luhn check digit, never starting 0 or 8
+export const sin = defineFormat({
+  code: 'SIN',
+  country: 'CA',
+  name: 'SIN',
+  localName: 'Social Insurance Number',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '123 456 782',
+  lengths: [9],
+  display: (number) => `${number.slice(0, 3)} ${number.slice(3, 6)} ${number.slice(6)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    if (number[0] === '0' || number[0] === '8') return fail(NumberErrorValues.COMPONENT);
+    return isValidLuhn(number) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const CA_FORMATS = [caBn, sin];

@@ -54,4 +54,20 @@ export const bgVat = defineFormat({
   },
 });
 
-export const BG_FORMATS = [bgVat];
+// Единен граждански номер (personal number, EGN): the birth date YYMMDD with the century in the month (+20 1800s, +40
+// 2000s), a 3-digit serial and a check digit
+export const egn = defineFormat({
+  code: 'EGN',
+  country: 'BG',
+  name: 'Personal number',
+  localName: 'ЕГН',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '7523169263',
+  lengths: [10],
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    return isValidEgn(number) ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const BG_FORMATS = [bgVat, egn];

@@ -105,4 +105,53 @@ export const ein = defineFormat({
   },
 });
 
-export const US_FORMATS = [ein];
+// Numbers the Social Security Administration voided after they were printed on sample cards
+const SSN_VOIDED = new Set(['078051120', '219099999', '457555462']);
+
+// Social Security Number: a 3-digit area, a 2-digit group and a 4-digit serial; no check digit, but never area 000,
+// 666 or 900–999, group 00 or serial 0000
+export const ssn = defineFormat({
+  code: 'SSN',
+  country: 'US',
+  name: 'SSN',
+  localName: 'Social Security Number',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '536-90-4399',
+  lengths: [9],
+  display: (number) => `${number.slice(0, 3)}-${number.slice(3, 5)}-${number.slice(5)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    const area = number.slice(0, 3);
+    const issued =
+      area !== '000' &&
+      area !== '666' &&
+      area[0] !== '9' &&
+      number.slice(3, 5) !== '00' &&
+      number.slice(5) !== '0000' &&
+      !SSN_VOIDED.has(number);
+    return issued ? null : fail(NumberErrorValues.COMPONENT, 'This SSN is never issued');
+  },
+});
+
+// Tells whether an ITIN's fourth and fifth digits are in a range the IRS assigns
+function isItinGroup(group: number): boolean {
+  return (group >= 50 && group <= 65) || (group >= 70 && group <= 88) || (group >= 90 && group <= 92) || group >= 94;
+}
+
+// Individual Taxpayer Identification Number: 9 digits starting 9, the fourth and fifth in the ranges the IRS assigns
+export const itin = defineFormat({
+  code: 'ITIN',
+  country: 'US',
+  name: 'ITIN',
+  localName: 'Individual Taxpayer Identification Number',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '912-90-3456',
+  lengths: [9],
+  display: (number) => `${number.slice(0, 3)}-${number.slice(3, 5)}-${number.slice(5)}`,
+  check: (number) => {
+    if (!isDigits(number) || number[0] !== '9') return fail(NumberErrorValues.FORMAT);
+    return isItinGroup(Number(number.slice(3, 5))) ? null : fail(NumberErrorValues.COMPONENT);
+  },
+});
+
+export const US_FORMATS = [ein, ssn, itin];

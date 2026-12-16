@@ -23,4 +23,26 @@ export const beVat = defineFormat({
   },
 });
 
-export const BE_FORMATS = [beVat];
+// National number (Rijksregisternummer): the birth date YYMMDD, a 3-digit counter and 2 check digits, 97 minus the
+// first nine modulo 97, with a 2 in front of them for people born since 2000
+export const beNn = defineFormat({
+  code: 'NN',
+  country: 'BE',
+  name: 'National number',
+  localName: 'Rijksregisternummer',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '85.07.30-033.28',
+  lengths: [11],
+  display: (number) =>
+    `${number.slice(0, 2)}.${number.slice(2, 4)}.${number.slice(4, 6)}-${number.slice(6, 9)}.${number.slice(9)}`,
+  check: (number) => {
+    if (!isDigits(number)) return fail(NumberErrorValues.FORMAT);
+    if (Number(number.slice(2, 4)) > 12 || Number(number.slice(4, 6)) > 31) return fail(NumberErrorValues.COMPONENT);
+    const check = Number(number.slice(9));
+    const valid =
+      97 - (Number(number.slice(0, 9)) % 97) === check || 97 - (Number(`2${number.slice(0, 9)}`) % 97) === check;
+    return valid ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const BE_FORMATS = [beVat, beNn];

@@ -70,7 +70,7 @@ describe('registry', () => {
   });
 
   it('lists the countries it covers', () => {
-    assert.equal(supportedCountries().length, 46);
+    assert.equal(supportedCountries().length, 48);
   });
 });
 
@@ -112,14 +112,27 @@ describe('identifier formats', () => {
     identifierFormats(country, holder).map((format) => format.code);
 
   it('gives a person personal and tax numbers, never business-only ones', () => {
-    assert.deepEqual(codes('IN', NumberHolderValues.PERSON), ['PAN', 'AADHAAR']);
-    assert.deepEqual(codes('US', NumberHolderValues.PERSON), []);
-    assert.deepEqual(codes('ZA', NumberHolderValues.PERSON), ['TIN']);
+    assert.deepEqual(codes('IN', NumberHolderValues.PERSON), ['PAN', 'AADHAAR', 'EPIC']);
+    assert.deepEqual(codes('US', NumberHolderValues.PERSON), ['SSN', 'ITIN']);
+    assert.deepEqual(codes('ZA', NumberHolderValues.PERSON), ['TIN', 'ID']);
+    assert.deepEqual(codes('GB', NumberHolderValues.PERSON), ['UTR', 'NINO']);
+    assert.deepEqual(codes('AE', NumberHolderValues.PERSON), ['EMIRATES_ID']);
   });
 
-  it('gives a company company and tax numbers, international ones included', () => {
-    assert.deepEqual(codes('IN', NumberHolderValues.COMPANY), ['PAN', 'LEI', 'DUNS']);
+  it('gives a company company and tax numbers, never person-only ones, international ones included', () => {
+    assert.deepEqual(codes('IN', NumberHolderValues.COMPANY), ['PAN', 'CIN', 'UDYAM', 'LEI', 'DUNS']);
     assert.deepEqual(codes('US', NumberHolderValues.COMPANY), ['EIN', 'LEI', 'DUNS']);
+    assert.deepEqual(codes('GB', NumberHolderValues.COMPANY), ['UTR', 'CRN', 'LEI', 'DUNS']);
+    assert.deepEqual(codes('DE', NumberHolderValues.COMPANY), ['LEI', 'DUNS']);
+  });
+
+  it('accepts the example of every format', () => {
+    const refused = supportedCountries().flatMap((country) =>
+      numberFormats(country)
+        .filter((format) => !format.validate(format.example).valid)
+        .map((format) => `${country} ${format.code} ${format.example}`),
+    );
+    assert.deepEqual(refused, []);
   });
 
   it('leaves out sales tax registrations that identify nobody', () => {

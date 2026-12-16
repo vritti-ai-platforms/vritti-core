@@ -1,4 +1,4 @@
-import { defineFormat, fail, isDigits, mod } from '../define.ts';
+import { defineFormat, fail, isDigits, isValidDate, mod } from '../define.ts';
 import { NumberErrorValues, NumberKindValues } from '../types.ts';
 
 // Digits and letters without I, O, Z, S and V
@@ -25,4 +25,27 @@ export const uscc = defineFormat({
   },
 });
 
-export const CN_FORMATS = [uscc];
+// Resident identity card number: the 6-digit area code, the birth date YYYYMMDD, a 3-digit serial and an ISO 7064
+// Mod 11-2 check character (X for 10)
+export const ric = defineFormat({
+  code: 'RIC',
+  country: 'CN',
+  name: 'Resident ID number',
+  localName: '居民身份证号码',
+  kinds: [NumberKindValues.TAX_ID, NumberKindValues.PERSON_ID],
+  example: '360426199101010071',
+  lengths: [18],
+  check: (number) => {
+    if (!/^[1-9]\d{16}[\dX]$/.test(number)) return fail(NumberErrorValues.FORMAT);
+    const year = Number(number.slice(6, 10));
+    if (!isValidDate(year, Number(number.slice(10, 12)), Number(number.slice(12, 14)))) {
+      return fail(NumberErrorValues.COMPONENT);
+    }
+    let sum = 0;
+    for (let i = 0; i < 17; i++) sum += Number(number[i]) * (2 ** (17 - i) % 11);
+    const check = mod(12 - sum, 11);
+    return (check === 10 ? 'X' : String(check)) === number[17] ? null : fail(NumberErrorValues.CHECKSUM);
+  },
+});
+
+export const CN_FORMATS = [uscc, ric];
