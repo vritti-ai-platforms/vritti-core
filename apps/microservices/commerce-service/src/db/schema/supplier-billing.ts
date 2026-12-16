@@ -24,6 +24,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { costCategories } from './cost-categories';
 import {
+  settlementMethodEnum,
   supplierBillingDocumentTypeEnum,
   supplierBillingHoldCodeEnum,
   supplierBillingHoldStatusEnum,
@@ -38,7 +39,7 @@ import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
-import { salesInvoices } from './sales-invoices';
+import { salesInvoicePayments, salesInvoices } from './sales-invoices';
 import { stockTransferItems } from './stock-transfer-items';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
@@ -225,3 +226,36 @@ export const supplierBillingHolds = commerceSchema.table(
 
 export type SupplierBillingHold = typeof supplierBillingHolds.$inferSelect;
 export type NewSupplierBillingHold = typeof supplierBillingHolds.$inferInsert;
+
+export const supplierBillingPayments = commerceSchema.table(
+  'supplier_billing_payments',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    supplierBillingId: uuid('supplier_billing_id')
+      .notNull()
+      .references(() => supplierBilling.id, { onDelete: 'restrict' }),
+    salesInvoicePaymentId: uuid('sales_invoice_payment_id').references(() => salesInvoicePayments.id, {
+      onDelete: 'restrict',
+    }),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    paymentDate: date('payment_date', { mode: 'string' }).notNull(),
+    method: settlementMethodEnum('method').notNull(),
+    reference: varchar('reference', { length: 100 }),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_supplier_billing_payments_billing').on(table.supplierBillingId),
+    unique('uq_supplier_billing_payments_sales_invoice_payment').on(table.salesInvoicePaymentId),
+    check('supplier_billing_payments_amount_chk', sql`${table.amount} > 0`),
+    ...scopeFromOwnerPolicies({
+      owner: supplierBilling,
+      fk: table.supplierBillingId,
+      ownerIs: 'siteDocumentWithLegalEntityRows',
+    }),
+  ],
+);
+
+export type SupplierBillingPayment = typeof supplierBillingPayments.$inferSelect;
+export type NewSupplierBillingPayment = typeof supplierBillingPayments.$inferInsert;

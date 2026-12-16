@@ -3,7 +3,12 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { StockTransferDocumentType } from '@/db/schema';
 import type { StockTransferIssueLineRow } from '../../repositories/stock-transfer-issue-lines.repository';
 import type { StockTransferIssueRow } from '../../repositories/stock-transfer-issues.repository';
-import { type StockTransferSalesInvoiceRef, salesInvoiceOf } from './stock-transfer-issue-row.dto';
+import {
+  reversalOf,
+  type StockTransferIssueReversal,
+  type StockTransferSalesInvoiceRef,
+  salesInvoiceOf,
+} from './stock-transfer-issue-row.dto';
 
 export type StockTransferTransportDocumentDto = {
   name: string;
@@ -63,6 +68,7 @@ export class StockTransferIssueDto {
   valueAtCost: CurrencyAmountDto;
   transportDocument: StockTransferTransportDocumentDto | null;
   salesInvoice: StockTransferSalesInvoiceRef | null;
+  reversal: StockTransferIssueReversal | null;
   senderAddress: Address;
   receiverAddress: Address;
   postedBy: string;
@@ -96,6 +102,7 @@ export class StockTransferIssueDto {
           }
         : null;
     dto.salesInvoice = salesInvoiceOf(row);
+    dto.reversal = reversalOf(row);
     dto.senderAddress = row.senderAddress;
     dto.receiverAddress = row.receiverAddress;
     dto.postedBy = row.postedBy;

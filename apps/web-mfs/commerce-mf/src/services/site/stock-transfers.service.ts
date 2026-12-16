@@ -12,6 +12,7 @@ import type {
   CreateStockTransferPayload,
   IssueStockTransferPayload,
   ReceiveStockTransferPayload,
+  ReverseStockTransferIssuePayload,
   StockTransferActions,
   StockTransferCounts,
   StockTransferDetail,
@@ -152,6 +153,15 @@ export function receiveStockTransfer({
   ...data
 }: ReceiveStockTransferPayload): Promise<CreateResponse<CreatedStockTransferReceipt>> {
   return axios.post<CreateResponse<CreatedStockTransferReceipt>>(`${BASE}/${id}/receipts`, data).then((r) => r.data);
+}
+
+// Takes back an issue nothing of which has arrived; its tax invoice is credited
+export function reverseStockTransferIssue({
+  id,
+  issueId,
+  ...data
+}: ReverseStockTransferIssuePayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/issues/${issueId}/reverse`, data).then((r) => r.data);
 }
 
 // Writes off stock in transit that will not arrive, saving why

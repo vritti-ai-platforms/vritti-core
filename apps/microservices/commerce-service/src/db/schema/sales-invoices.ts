@@ -3,6 +3,7 @@ import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
+  boolean,
   check,
   date,
   decimal,
@@ -21,10 +22,17 @@ import {
   siteDocumentPolicies,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { salesInvoiceDocumentTypeEnum, salesInvoiceSourceTypeEnum } from './enums';
+import {
+  SalesInvoiceDocumentTypeValues,
+  salesInvoiceDocumentTypeEnum,
+  salesInvoicePaymentStatusEnum,
+  salesInvoiceSourceTypeEnum,
+  settlementMethodEnum,
+} from './enums';
 import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
+import { stockTransferItems } from './stock-transfer-items';
 import { taxClasses } from './tax-classes';
 import { taxComponents } from './tax-components';
 import { taxGroups } from './tax-groups';
@@ -40,6 +48,9 @@ export const salesInvoices = commerceSchema.table(
     documentType: salesInvoiceDocumentTypeEnum('document_type').notNull().default('INVOICE'),
     sourceType: salesInvoiceSourceTypeEnum('source_type').notNull(),
     sourceId: uuid('source_id').notNull(),
+    correctsInvoiceId: uuid('corrects_invoice_id').references((): AnyPgColumn => salesInvoices.id, {
+      onDelete: 'restrict',
+    }),
     invoiceNumber: varchar('invoice_number', { length: 16 }).notNull(),
     invoiceDate: date('invoice_date', { mode: 'string' }).notNull(),
     sellerRegistrationId: uuid('seller_registration_id')
@@ -65,6 +76,8 @@ export const salesInvoices = commerceSchema.table(
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull(),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     dueDate: date('due_date', { mode: 'string' }),
+    paymentStatus: salesInvoicePaymentStatusEnum('payment_status'),
+    eInvoiceRequired: boolean('e_invoice_required').notNull().default(false),
     eInvoiceReference: varchar('e_invoice_reference', { length: 64 }),
     eInvoiceAckNumber: varchar('e_invoice_ack_number', { length: 30 }),
     eInvoiceAckDate: timestamp('e_invoice_ack_date', { withTimezone: true }),
@@ -77,15 +90,31 @@ export const salesInvoices = commerceSchema.table(
   },
   (table) => [
     unique('uq_sales_invoices_seller_registration_number').on(table.sellerRegistrationId, table.invoiceNumber),
-    unique('uq_sales_invoices_source').on(table.documentType, table.sourceType, table.sourceId),
+    unique('uq_sales_invoices_source')
+      .on(table.documentType, table.sourceType, table.sourceId, table.correctsInvoiceId)
+      .nullsNotDistinct(),
     index('idx_sales_invoices_site_date').on(table.siteId, table.invoiceDate),
     index('idx_sales_invoices_buyer_site_date').on(table.buyerSiteId, table.invoiceDate),
+    index('idx_sales_invoices_buyer_le_date').on(table.buyerLegalEntityId, table.invoiceDate),
+    index('idx_sales_invoices_corrects').on(table.correctsInvoiceId),
+    check(
+      'sales_invoices_corrects_chk',
+      sql`(${table.correctsInvoiceId} is not null) = (${table.documentType} = ${sql.raw(`'${SalesInvoiceDocumentTypeValues.CREDIT_NOTE}'`)})`,
+    ),
+    check(
+      'sales_invoices_payment_status_chk',
+      sql`(${table.paymentStatus} is not null) = (${table.paymentTermId} is not null)`,
+    ),
+    check(
+      'sales_invoices_e_invoice_chk',
+      sql`(${table.eInvoiceReference} is null) = (${table.eInvoiceAckNumber} is null) and (${table.eInvoiceReference} is null) = (${table.eInvoiceAckDate} is null)`,
+    ),
     check('sales_invoices_total_chk', sql`${table.totalAmount} = ${table.subtotal} + ${table.taxAmount}`),
     check(
       'sales_invoices_payment_term_chk',
       sql`(${table.paymentTermId} is null) = (${table.dueDate} is null) and (${table.paymentTermId} is null or ${table.buyerLegalEntityId} <> ${table.legalEntityId})`,
     ),
-    ...siteDocumentPolicies({ readByOwnerSite: table.buyerSiteId }),
+    ...siteDocumentPolicies({ readByOwnerSite: table.buyerSiteId, readByOwnerLegalEntity: table.buyerLegalEntityId }),
   ],
 );
 
@@ -101,6 +130,12 @@ export const salesInvoiceLines = commerceSchema.table(
       .notNull()
       .references((): AnyPgColumn => salesInvoices.id, { onDelete: 'cascade' }),
     lineNumber: integer('line_number').notNull(),
+    correctsLineId: uuid('corrects_line_id').references((): AnyPgColumn => salesInvoiceLines.id, {
+      onDelete: 'restrict',
+    }),
+    stockTransferItemId: uuid('stock_transfer_item_id').references(() => stockTransferItems.id, {
+      onDelete: 'restrict',
+    }),
     inventoryItemId: uuid('inventory_item_id')
       .notNull()
       .references(() => inventoryItems.id, { onDelete: 'restrict' }),
@@ -128,6 +163,8 @@ export const salesInvoiceLines = commerceSchema.table(
   (table) => [
     unique('uq_sales_invoice_lines_invoice_line').on(table.salesInvoiceId, table.lineNumber),
     index('idx_sales_invoice_lines_item').on(table.inventoryItemId),
+    index('idx_sales_invoice_lines_corrects').on(table.correctsLineId),
+    index('idx_sales_invoice_lines_transfer_item').on(table.stockTransferItemId),
     check('sales_invoice_lines_qty_chk', sql`${table.unitQty} > 0 and ${table.stockQty} > 0`),
     check('sales_invoice_lines_total_chk', sql`${table.lineTotal} = ${table.taxableValue} + ${table.taxAmount}`),
     ...scopeFromOwnerPolicies({ owner: salesInvoices, fk: table.salesInvoiceId }),
@@ -168,3 +205,28 @@ export const salesInvoiceLineTaxes = commerceSchema.table(
 
 export type SalesInvoiceLineTax = typeof salesInvoiceLineTaxes.$inferSelect;
 export type NewSalesInvoiceLineTax = typeof salesInvoiceLineTaxes.$inferInsert;
+
+export const salesInvoicePayments = commerceSchema.table(
+  'sales_invoice_payments',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    salesInvoiceId: uuid('sales_invoice_id')
+      .notNull()
+      .references(() => salesInvoices.id, { onDelete: 'restrict' }),
+    amount: bigint('amount', { mode: 'bigint' }).notNull(),
+    paymentDate: date('payment_date', { mode: 'string' }).notNull(),
+    method: settlementMethodEnum('method').notNull(),
+    reference: varchar('reference', { length: 100 }),
+    createdBy: uuid('created_by').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_sales_invoice_payments_invoice').on(table.salesInvoiceId),
+    check('sales_invoice_payments_amount_chk', sql`${table.amount} > 0`),
+    ...scopeFromOwnerPolicies({ owner: salesInvoices, fk: table.salesInvoiceId }),
+  ],
+);
+
+export type SalesInvoicePayment = typeof salesInvoicePayments.$inferSelect;
+export type NewSalesInvoicePayment = typeof salesInvoicePayments.$inferInsert;

@@ -2,7 +2,11 @@ import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, decimal, index, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { StockTransferReceiptLineTypeValues, stockTransferReceiptLineTypeEnum } from './enums';
+import {
+  StockTransferReceiptLineTypeValues,
+  stockTransferLossBearerEnum,
+  stockTransferReceiptLineTypeEnum,
+} from './enums';
 import { inventoryItemQuants } from './inventory-item-quants';
 import { locations } from './locations';
 import { stockTransferIssueLines } from './stock-transfer-issue-lines';
@@ -24,6 +28,7 @@ export const stockTransferReceiptLines = commerceSchema.table(
     quantId: uuid('quant_id').references(() => inventoryItemQuants.id, { onDelete: 'restrict' }),
     stockQty: decimal('stock_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     reason: text('reason'),
+    lossBorneBy: stockTransferLossBearerEnum('loss_borne_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -34,6 +39,10 @@ export const stockTransferReceiptLines = commerceSchema.table(
       'stock_transfer_receipt_lines_type_chk',
       sql`(${table.lineType} = ${sql.raw(`'${StockTransferReceiptLineTypeValues.RECEIVED}'`)} and ${table.toLocationId} is not null and ${table.quantId} is not null)
         or (${table.lineType} = ${sql.raw(`'${StockTransferReceiptLineTypeValues.WRITTEN_OFF}'`)} and ${table.toLocationId} is null and ${table.quantId} is null and ${table.reason} is not null)`,
+    ),
+    check(
+      'stock_transfer_receipt_lines_loss_chk',
+      sql`${table.lossBorneBy} is null or ${table.lineType} = ${sql.raw(`'${StockTransferReceiptLineTypeValues.WRITTEN_OFF}'`)}`,
     ),
     ...scopeFromOwnerPolicies({ owner: stockTransferReceipts, fk: table.receiptId, ownerIs: 'siteDocument' }),
   ],

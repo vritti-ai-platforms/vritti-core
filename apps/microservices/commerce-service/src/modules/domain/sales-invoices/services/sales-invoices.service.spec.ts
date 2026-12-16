@@ -6,6 +6,7 @@ import type { CreateTransferIssueInvoiceInput } from '../dto/request/create-tran
 import type { SalesInvoiceLinesDomainRepository } from '../repositories/sales-invoice-lines.repository';
 import type { InvoiceRegistration, SalesInvoicesDomainRepository } from '../repositories/sales-invoices.repository';
 import type { InvoiceNumbersDomainService } from './invoice-numbers.service';
+import type { SalesInvoicePaymentsDomainService } from './sales-invoice-payments.service';
 import { SalesInvoicesDomainService } from './sales-invoices.service';
 import type { TaxResolutionDomainService } from './tax-resolution.service';
 
@@ -20,6 +21,7 @@ const registration = (overrides: Partial<InvoiceRegistration> = {}): InvoiceRegi
   registrationNumber: '36AAZFP5239K1ZD',
   scheme: 'REGULAR',
   isActive: true,
+  eInvoicingRequired: false,
   ...overrides,
 });
 
@@ -35,8 +37,22 @@ const input = (overrides: Partial<CreateTransferIssueInvoiceInput> = {}): Create
   invoiceDate: '2026-12-15',
   currencyCode: 'INR',
   lines: [
-    { inventoryItemId: 'item-1', uomId: 'uom-strip', unitQty: '3', stockQty: '30', taxableValue: 10000n },
-    { inventoryItemId: 'item-2', uomId: 'uom-box', unitQty: '1', stockQty: '10', taxableValue: 25050n },
+    {
+      stockTransferItemId: 'sti-1',
+      inventoryItemId: 'item-1',
+      uomId: 'uom-strip',
+      unitQty: '3',
+      stockQty: '30',
+      taxableValue: 10000n,
+    },
+    {
+      stockTransferItemId: 'sti-2',
+      inventoryItemId: 'item-2',
+      uomId: 'uom-box',
+      unitQty: '1',
+      stockQty: '10',
+      taxableValue: 25050n,
+    },
   ],
   payment: null,
   ...overrides,
@@ -90,6 +106,7 @@ function setup(registrations: InvoiceRegistration[]) {
     linesRepository as unknown as SalesInvoiceLinesDomainRepository,
     taxResolution as unknown as TaxResolutionDomainService,
     invoiceNumbers as unknown as InvoiceNumbersDomainService,
+    {} as SalesInvoicePaymentsDomainService,
   );
   return { service, repository, linesRepository, taxResolution, invoiceNumbers };
 }
@@ -180,7 +197,16 @@ describe('SalesInvoicesDomainService.createForTransferIssue', () => {
     await expect(
       service.createForTransferIssue(
         input({
-          lines: [{ inventoryItemId: 'item-1', uomId: 'uom-strip', unitQty: '0', stockQty: '0', taxableValue: 0n }],
+          lines: [
+            {
+              stockTransferItemId: 'sti-1',
+              inventoryItemId: 'item-1',
+              uomId: 'uom-strip',
+              unitQty: '0',
+              stockQty: '0',
+              taxableValue: 0n,
+            },
+          ],
         }),
       ),
     ).rejects.toBeInstanceOf(BadRequestException);

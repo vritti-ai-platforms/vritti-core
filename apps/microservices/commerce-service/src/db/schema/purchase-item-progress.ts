@@ -868,7 +868,7 @@ export const purchaseItemDocuments = unionAll(
         id: sql`${stockTransferIssueLines.id}`,
         documentId: sql`${stockTransferIssues.id}`,
         documentNumber: sql`${stockTransferIssues.issueNumber}`,
-        status: sql`${stockTransferIssues.documentType}`,
+        status: sql`case when ${stockTransferIssues.reversedAt} is null then ${stockTransferIssues.documentType}::text else 'REVERSED' end`,
         date: sql`${stockTransferIssues.issueDate}`,
         supplierId: sql`${stockTransfers.supplierId}`,
         primaryQty: sql`${stockTransferIssueLines.stockQty}`,

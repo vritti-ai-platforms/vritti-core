@@ -20,6 +20,7 @@ import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-delive
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
+import { LeSalesInvoicesModule } from './modules/legal-entity/sales-invoices/sales-invoices.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
@@ -30,6 +31,7 @@ import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.m
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
 import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
 import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
+import { OrgIntercompanyBalancesModule } from './modules/organization/intercompany-balances/intercompany-balances.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
@@ -218,6 +220,8 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     SiteLocationQuantsModule,
     SiteStockAdjustmentsModule,
     SiteSalesInvoicesModule,
+    LeSalesInvoicesModule,
+    OrgIntercompanyBalancesModule,
     SiteStockTransfersModule,
     SitePosTerminalsModule,
     SiteCustomersModule,

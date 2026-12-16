@@ -2,6 +2,8 @@ import 'reflect-metadata';
 import type { PickQuantRow } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import type { CreateStockTransferIssueDto } from '@domain/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import type { TransferSiteContextDto } from '@domain/stock-transfers/dto/request/transfer-site-context.dto';
+import type { StockTransferIssueLineRow } from '@domain/stock-transfers/repositories/stock-transfer-issue-lines.repository';
+import type { StockTransferIssueRow } from '@domain/stock-transfers/repositories/stock-transfer-issues.repository';
 import type { StockTransferItemRow } from '@domain/stock-transfers/repositories/stock-transfer-items.repository';
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
@@ -104,6 +106,36 @@ const issueDto = (overrides: Partial<CreateStockTransferIssueDto> = {}): CreateS
   ...overrides,
 });
 
+const postedIssue = (overrides: Partial<StockTransferIssueRow> = {}): StockTransferIssueRow =>
+  ({
+    id: 'iss-1',
+    issueNumber: 'STI-202612-0001',
+    stockTransferId: 'st-1',
+    siteId: 'site-supply',
+    issueDate: '2026-12-14',
+    currencyCode: 'INR',
+    salesInvoiceId: 'si-1',
+    reversedAt: null,
+    ...overrides,
+  }) as StockTransferIssueRow;
+
+const postedLine = (overrides: Partial<StockTransferIssueLineRow> = {}): StockTransferIssueLineRow =>
+  ({
+    id: 'line-1',
+    issueId: 'iss-1',
+    stockTransferItemId: 'sti-1',
+    inventoryItemId: 'item-1',
+    itemName: 'Paracetamol 500mg',
+    tracking: InventoryTrackingValues.LOT,
+    sourceQuantId: 'q-1',
+    transitQuantId: 'transit-1',
+    stockQty: 30,
+    unitCost: 200n,
+    unitPrice: 220n,
+    settledQty: 0,
+    ...overrides,
+  }) as StockTransferIssueLineRow;
+
 // The service over the real issue rules, with every write recorded in order and the reads stubbed
 function setup({
   transfer = transferRow(),
@@ -111,12 +143,16 @@ function setup({
   quants = [quant({})],
   transportRule = { documentName: 'Transport permit', threshold: 5_000_000n, currencyCode: 'INR' },
   invoiceTotal = 0n,
+  issueRow = postedIssue(),
+  issueLines = [postedLine()],
 }: {
   transfer?: StockTransferRow;
   items?: StockTransferItemRow[];
   quants?: PickQuantRow[];
   transportRule?: TransportDocumentRequirement | null;
   invoiceTotal?: bigint;
+  issueRow?: StockTransferIssueRow;
+  issueLines?: StockTransferIssueLineRow[];
 } = {}) {
   const calls: string[] = [];
   const issuesRepository = {
@@ -129,12 +165,14 @@ function setup({
     findRegistrationJurisdictionId: jest.fn().mockResolvedValue('jur-ts'),
     lockTransfer: jest.fn().mockImplementation(async () => calls.push('lock')),
     enterSite: jest.fn().mockImplementation(async (siteId: string) => calls.push(`enter:${siteId}`)),
+    findDetail: jest.fn().mockResolvedValue(issueRow),
   };
   const linesRepository = {
     createMany: jest.fn().mockImplementation(async (lines) => {
       calls.push('lines');
       return lines;
     }),
+    findOfIssue: jest.fn().mockResolvedValue(issueLines),
   };
   const issuesService = new StockTransferIssuesDomainService(issuesRepository as never, linesRepository as never);
   const transfersService = {
@@ -184,6 +222,13 @@ function setup({
     }),
   };
   const orderingService = { todayAt: jest.fn().mockReturnValue('2026-12-15') };
+  const creditsService = {
+    credit: jest.fn().mockImplementation(async (request: { transfer: StockTransferRow }) => {
+      calls.push('credit');
+      calls.push(`enter:${request.transfer.siteId}`);
+      return { id: 'cn-1' };
+    }),
+  };
   const database = { runInTransaction: jest.fn().mockImplementation((work: () => unknown) => work()) };
   const service = new StockTransferIssuesService(
     database as never,
@@ -201,6 +246,7 @@ function setup({
     supplierBillingService as never,
     supplierBillingHoldsService as never,
     orderingService as never,
+    creditsService as never,
   );
   return {
     service,
@@ -215,6 +261,7 @@ function setup({
     supplierBillingService,
     supplierBillingHoldsService,
     paymentTermRulesService,
+    creditsService,
   };
 }
 
@@ -379,7 +426,16 @@ describe('StockTransferIssuesService.create', () => {
         buyerRegistrationId: 'reg-ka',
         sourceId: 'iss-1',
         invoiceDate: '2026-12-15',
-        lines: [{ inventoryItemId: 'item-1', uomId: 'uom-tab', unitQty: '30', stockQty: '30', taxableValue: 6000n }],
+        lines: [
+          {
+            stockTransferItemId: 'sti-1',
+            inventoryItemId: 'item-1',
+            uomId: 'uom-tab',
+            unitQty: '30',
+            stockQty: '30',
+            taxableValue: 6000n,
+          },
+        ],
         sellerAddress: {
           countryCode: 'IN',
           line1: '1 Main Rd',
@@ -551,6 +607,73 @@ describe('transfer to another legal entity', () => {
   it('refuses a transfer to another legal entity requested without its terms', async () => {
     const { service } = setup({ transfer: { ...intercompany, transferMarkupPercent: null, paymentTermId: null } });
     await expect(service.create(issueDto(), headers, INR)).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('StockTransferIssuesService.reverse', () => {
+  const reverseDto = { issueId: 'iss-1', reason: 'Sent by mistake', supplyingSite: context('site-supply') };
+  const intercompany = transferRow({
+    status: 'REQUESTED',
+    supplyingLegalEntityId: 'le-2',
+    transferMarkupPercent: '10.00',
+    paymentTermId: 'pt-30',
+  });
+
+  it('returns the stock to its quants, credits the invoice in full at the transfer price and empties transit', async () => {
+    const { service, calls, quantsService, issuesRepository, creditsService } = setup({ transfer: intercompany });
+    await service.reverse(reverseDto, headers);
+
+    expect(quantsService.adjustQuantScoped).toHaveBeenNthCalledWith(1, 'q-1', expect.objectContaining({ delta: 30 }));
+    expect(quantsService.adjustQuantScoped).toHaveBeenNthCalledWith(
+      2,
+      'transit-1',
+      expect.objectContaining({ delta: -30 }),
+    );
+    expect(issuesRepository.update).toHaveBeenCalledWith(
+      'iss-1',
+      expect.objectContaining({ reversedBy: 'user-1', reversalReason: 'Sent by mistake' }),
+    );
+    expect(creditsService.credit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        salesInvoiceId: 'si-1',
+        source: { type: 'STOCK_TRANSFER_ISSUE', id: 'iss-1' },
+        creditDate: '2026-12-15',
+        items: [expect.objectContaining({ stockTransferItemId: 'sti-1', taxableValue: 6600n })],
+      }),
+    );
+    expect(calls).toEqual([
+      'lock',
+      'out:q-1',
+      `ledger:${InventoryItemLedgerTypeValues.TRANSFER_OUT}:30`,
+      'credit',
+      'enter:site-receive',
+      'out:transit-1',
+      `ledger:${InventoryItemLedgerTypeValues.TRANSFER_IN}:-30`,
+      'enter:site-supply',
+    ]);
+  });
+
+  it('takes back a delivery note without crediting anything', async () => {
+    const { service, calls, creditsService } = setup({
+      transfer: transferRow({ status: 'REQUESTED' }),
+      issueRow: postedIssue({ salesInvoiceId: null }),
+      issueLines: [postedLine({ unitPrice: null })],
+    });
+    await service.reverse(reverseDto, headers);
+    expect(creditsService.credit).not.toHaveBeenCalled();
+    expect(calls).toContain('enter:site-receive');
+  });
+
+  it('refuses once something of the issue arrived (400)', async () => {
+    const { service } = setup({ transfer: intercompany, issueLines: [postedLine({ settledQty: 5 })] });
+    await expect(service.reverse(reverseDto, headers)).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('refuses another site, and an issue already taken back (400)', async () => {
+    const { service } = setup({ transfer: intercompany, issueRow: postedIssue({ siteId: 'site-other' }) });
+    await expect(service.reverse(reverseDto, headers)).rejects.toBeInstanceOf(BadRequestException);
+    const { service: again } = setup({ transfer: intercompany, issueRow: postedIssue({ reversedAt: new Date() }) });
+    await expect(again.reverse(reverseDto, headers)).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

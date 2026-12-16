@@ -2,7 +2,7 @@ import { CardSkeleton } from '@vritti/quantum-ui/Card';
 import { PageHeaderSkeleton } from '@vritti/quantum-ui/PageHeader';
 
 // Mirrors SalesInvoiceDetailPage: the invoice card, seller and buyer side by side, the lines, then tax summary and totals
-export const SalesInvoiceDetailPageSkeleton = () => (
+export const SalesInvoiceDetailSkeleton = () => (
   <div className="flex flex-col gap-6">
     <PageHeaderSkeleton showDescription showActions />
     <CardSkeleton />

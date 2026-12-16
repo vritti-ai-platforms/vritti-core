@@ -3,8 +3,8 @@ import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
 import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
+import { SalesInvoiceDetailSkeleton } from '@/components/sales-invoices/SalesInvoiceDetailSkeleton';
 import { SalesInvoiceDetailPage } from './SalesInvoiceDetailPage';
-import { SalesInvoiceDetailPageSkeleton } from './SalesInvoiceDetailPageSkeleton';
 import { SalesInvoicesPage } from './SalesInvoicesPage';
 
 const routes: RouteObject[] = [
@@ -19,7 +19,7 @@ const routes: RouteObject[] = [
           <Empty icon={<PermissionLockIcon reason={reason} />} title={title} description={tip} />
         )}
       >
-        <Suspense fallback={<SalesInvoiceDetailPageSkeleton />}>
+        <Suspense fallback={<SalesInvoiceDetailSkeleton />}>
           <SalesInvoiceDetailPage />
         </Suspense>
       </PermissionGate>

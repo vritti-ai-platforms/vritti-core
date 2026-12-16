@@ -63,6 +63,8 @@ export interface AddressesBinding extends BaseBinding {
 }
 
 export interface RegistrationsBinding extends BaseBinding {
+  // Whether the party's registrations can require e-invoicing (a company's can, a person's can't)
+  eInvoicing: boolean;
   useList: QueryHook<PartyRegistrationsTableResponse>;
   useCreate: MutationHook<PartyTaxRegistrationRow, PartyRegistrationPayload>;
   useUpdate: MutationHook<SuccessResponse, { registrationId: string; data: PartyRegistrationPayload }>;

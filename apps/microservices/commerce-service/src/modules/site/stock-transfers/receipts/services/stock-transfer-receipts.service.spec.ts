@@ -92,7 +92,11 @@ function setup({
   const itemsRepository = { findAllOfTransfer: jest.fn().mockResolvedValue(itemsAfter) };
   const transfersService = new StockTransfersDomainService(transfersRepository as never, itemsRepository as never);
   const issuesService = new StockTransferIssuesDomainService(
-    { lockTransfer: jest.fn().mockImplementation(async () => calls.push('lock')) } as never,
+    {
+      lockTransfer: jest.fn().mockImplementation(async () => calls.push('lock')),
+      findDetail: jest.fn().mockResolvedValue({ id: 'iss-1', salesInvoiceId: 'si-1' }),
+      enterSite: jest.fn().mockImplementation(async (siteId: string) => calls.push(`enter:${siteId}`)),
+    } as never,
     { findInTransit: jest.fn().mockResolvedValue(inTransit) } as never,
   );
   const receiptLinesRepository = { createMany: jest.fn().mockResolvedValue([]) };
@@ -120,6 +124,12 @@ function setup({
   const database = { runInTransaction: jest.fn().mockImplementation((work: () => unknown) => work()) };
   const supplierBillingService = { findIntercompanyIdsForIssues: jest.fn().mockResolvedValue(intercompanyBillingIds) };
   const supplierBillingHoldsService = { sync: jest.fn().mockResolvedValue(0) };
+  const creditsService = {
+    credit: jest.fn().mockImplementation(async () => {
+      calls.push('credit');
+      return { id: 'cn-1' };
+    }),
+  };
   const service = new StockTransferReceiptsService(
     database as never,
     transfersService,
@@ -131,6 +141,7 @@ function setup({
     orderingService as never,
     supplierBillingService as never,
     supplierBillingHoldsService as never,
+    creditsService as never,
   );
   return {
     service,
@@ -141,8 +152,20 @@ function setup({
     locationsService,
     supplierBillingService,
     supplierBillingHoldsService,
+    creditsService,
   };
 }
+
+const supplyingSite = {
+  siteId: 'site-supply',
+  legalEntityId: 'le-2',
+  currencyCode: 'INR',
+  countryCode: 'IN',
+  fiscalYearStartMonth: 4,
+  registrationId: 'reg-ts',
+  address: null,
+  stateJurisdictionId: null,
+};
 
 describe('StockTransferReceiptsService.create', () => {
   it('moves stock from transit into a storage location at its issue cost, and completes the transfer', async () => {
@@ -278,7 +301,7 @@ describe('StockTransferReceiptsService.writeOff', () => {
       itemsAfter: [itemRow({ stockQty: 30, receivedQty: 28, writtenOffQty: 2 })],
     });
     await service.writeOff(
-      { id: 'st-1', reason: 'Damaged on the way', lines: [{ issueLineId: 'line-1', stockQty: 2 }] },
+      { id: 'st-1', reason: 'Damaged on the way', lines: [{ issueLineId: 'line-1', stockQty: 2 }], supplyingSite },
       headers,
       'INR',
     );
@@ -296,6 +319,61 @@ describe('StockTransferReceiptsService.writeOff', () => {
       [StockTransferStatusValues.REQUESTED],
       expect.objectContaining({ status: StockTransferStatusValues.COMPLETED }),
     );
+  });
+});
+
+describe('StockTransferReceiptsService.writeOff between legal entities', () => {
+  const intercompany = () =>
+    setup({
+      transfer: transferRow({ legalEntityId: 'le-1', supplyingLegalEntityId: 'le-2' }),
+      inTransit: [issueLine({ unitPrice: 220n, stockTransferItemId: 'sti-1' })],
+      itemsAfter: [itemRow({ stockQty: 30, receivedQty: 28, writtenOffQty: 2 })],
+      intercompanyBillingIds: ['bill-1'],
+    });
+  const writeOff = (lossBorneBy?: 'SUPPLYING' | 'RECEIVING') => ({
+    id: 'st-1',
+    reason: 'Damaged on the way',
+    lines: [{ issueLineId: 'line-1', stockQty: 2 }],
+    supplyingSite,
+    ...(lossBorneBy ? { lossBorneBy } : {}),
+  });
+
+  it('asks whose loss it is', async () => {
+    const { service } = intercompany();
+    await expect(service.writeOff(writeOff(), headers, 'INR')).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("credits the supplying company's invoice at the transfer price when the loss is theirs, then returns to the site", async () => {
+    const { service, calls, creditsService, receiptLinesRepository } = intercompany();
+    await service.writeOff(writeOff('SUPPLYING'), headers, 'INR');
+
+    expect(receiptLinesRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ lossBorneBy: 'SUPPLYING', stockQty: 2 }),
+    ]);
+    expect(creditsService.credit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        salesInvoiceId: 'si-1',
+        source: { type: 'STOCK_TRANSFER_RECEIPT', id: 'rcp-1' },
+        creditDate: '2026-12-16',
+        fiscalYearStartMonth: 4,
+        items: [expect.objectContaining({ stockTransferItemId: 'sti-1', taxableValue: 440n })],
+      }),
+    );
+    expect(calls.slice(-2)).toEqual(['credit', 'enter:site-receive']);
+  });
+
+  it('keeps the invoice as it stands when the loss is ours', async () => {
+    const { service, creditsService, receiptLinesRepository } = intercompany();
+    await service.writeOff(writeOff('RECEIVING'), headers, 'INR');
+    expect(receiptLinesRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ lossBorneBy: 'RECEIVING' }),
+    ]);
+    expect(creditsService.credit).not.toHaveBeenCalled();
+  });
+
+  it('never asks within one company', async () => {
+    const { service } = setup({ itemsAfter: [itemRow({ stockQty: 30, receivedQty: 28, writtenOffQty: 2 })] });
+    await expect(service.writeOff(writeOff('SUPPLYING'), headers, 'INR')).rejects.toMatchObject({ status: 400 });
   });
 });
 

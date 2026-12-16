@@ -18,6 +18,7 @@ import {
   purchaseOrders,
   type SupplierBilling,
   type SupplierBillingDocumentType,
+  SupplierBillingDocumentTypeValues,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
   salesInvoices,
@@ -95,6 +96,20 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
       joins: this.joins(),
       where: this.scopeWhere(scope),
     });
+  }
+
+  // Loads the receiving legal entity's copy of another legal entity's sales invoice with its names and line count
+  async findIntercompanyBySalesInvoice(salesInvoiceId: string): Promise<SupplierBillingRow | undefined> {
+    const [row] = await this.findAllWithSelect<SupplierBillingRow>({
+      select: this.selection(),
+      joins: this.joins(),
+      where: and(
+        eq(supplierBilling.salesInvoiceId, salesInvoiceId),
+        eq(supplierBilling.documentType, SupplierBillingDocumentTypeValues.INVOICE),
+        eq(supplierBilling.source, SupplierBillingSourceValues.INTERCOMPANY),
+      ),
+    });
+    return row;
   }
 
   // Counts an invoice's lines and holds, throwing when it is out of the scope or of reach
@@ -210,6 +225,7 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
       .where(
         and(
           inArray(salesInvoices.sourceId, issueIds),
+          eq(supplierBilling.documentType, SupplierBillingDocumentTypeValues.INVOICE),
           eq(supplierBilling.source, SupplierBillingSourceValues.INTERCOMPANY),
           eq(supplierBilling.status, SupplierBillingStatusValues.POSTED),
         ),

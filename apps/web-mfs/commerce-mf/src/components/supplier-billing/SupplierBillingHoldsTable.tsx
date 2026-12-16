@@ -11,6 +11,7 @@ import { ShieldCheck, Unlock } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
+  editBlockedTip,
   SUPPLIER_BILLING_HOLD_LABELS,
   type SupplierBillingDetail,
   type SupplierBillingHold,
@@ -83,7 +84,7 @@ export const SupplierBillingHoldsTable: React.FC<SupplierBillingHoldsTableProps>
                 permission: binding.permissions.edit,
                 hidden: row.original.status !== 'OPEN',
                 disabled: !invoice.canEdit,
-                disabledTip: 'A cancelled invoice cannot be changed',
+                disabledTip: editBlockedTip(invoice),
                 dialog: {
                   title: `Release "${SUPPLIER_BILLING_HOLD_LABELS[row.original.code]}"?`,
                   description: row.original.detail,

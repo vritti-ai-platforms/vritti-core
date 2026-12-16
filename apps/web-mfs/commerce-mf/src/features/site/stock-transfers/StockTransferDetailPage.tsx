@@ -57,7 +57,7 @@ export const StockTransferDetailPage = () => {
             count: counts?.issues,
             countLoading: countsLoading,
             permission: SITE_STOCK_TRANSFERS.view,
-            content: <IssuesTab transferId={transfer.id} />,
+            content: <IssuesTab transfer={transfer} receiving={receiving} />,
           },
           {
             value: 'receipts',

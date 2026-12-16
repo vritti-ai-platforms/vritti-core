@@ -48,6 +48,8 @@ export type TransferHoldLineFacts = {
   issueNumber: string;
   // What the receiving site has received or written off of the line's item from the issue the invoice was raised for
   settledPrimaryQty: number;
+  // The issue was taken back before anything of it arrived, so nothing more is coming
+  issueReversed: boolean;
 };
 
 export type HoldLineFacts = {
@@ -164,6 +166,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         invoicedPrimaryQty: sql<number>`${supplierBillingLines.invoicedPrimaryQty}`.mapWith(Number),
         issueNumber: stockTransferIssues.issueNumber,
         settledPrimaryQty: sql<number>`(${settled})`.mapWith(Number),
+        issueReversed: sql<boolean>`${stockTransferIssues.reversedAt} is not null`,
       })
       .from(supplierBillingLines)
       .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))

@@ -12,6 +12,7 @@ import { TransportDocumentRulesDomainModule } from '@domain/transport-document-r
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SitePurchaseOrderingModule } from '../purchase-ordering/purchase-ordering.module';
+import { StockTransferCreditsService } from './credits/services/stock-transfer-credits.service';
 import { StockTransferIssuesService } from './issues/services/stock-transfer-issues.service';
 import { StockTransferIssuesController } from './issues/stock-transfer-issues.controller';
 import { StockTransferItemsService } from './items/services/stock-transfer-items.service';
@@ -52,6 +53,8 @@ import { StockTransfersRootController } from './root/stock-transfers-root.contro
     StockTransferIssuesService,
     // Receipts
     StockTransferReceiptsService,
+    // Credits
+    StockTransferCreditsService,
   ],
 })
 export class SiteStockTransfersModule {}

@@ -28,3 +28,16 @@ export interface CreateIntercompanyBillingInput {
   lines: IntercompanyBillingLineInput[];
   postedBy: string;
 }
+
+// The supplying company's credit note on its invoice, as the receiving legal entity books it against its own copy
+export interface CreateIntercompanyCreditNoteInput {
+  correctsBillingId: string;
+  salesInvoiceId: string;
+  documentNumber: string;
+  documentDate: string;
+  subtotal: bigint;
+  taxAmount: bigint;
+  totalAmount: bigint;
+  lines: IntercompanyBillingLineInput[];
+  postedBy: string;
+}

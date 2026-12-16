@@ -5,6 +5,7 @@ import { CreateStockTransferDto } from '@commerce/stock-transfers/dto/request/cr
 import { CreateStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import { CreateStockTransferReceiptDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-receipt.dto';
 import { CreateStockTransferWriteOffDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-write-off.dto';
+import { ReverseStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/reverse-stock-transfer-issue.dto';
 import { StockTransfersTableQueryDto } from '@commerce/stock-transfers/dto/request/stock-transfers-table-query.dto';
 import { UpdateStockTransferItemDto } from '@commerce/stock-transfers/dto/request/update-stock-transfer-item.dto';
 import {
@@ -114,12 +115,16 @@ export function ApiCreateWriteOff() {
     ApiOperation({
       summary: 'Write off stock in transit',
       description:
-        'The receiving site writes off stock in transit that will not arrive, with a reason. It is posted as a receipt of written-off lines and leaves the In Transit location.',
+        "The receiving site writes off stock in transit that will not arrive, with a reason. It is posted as a receipt of written-off lines and leaves the In Transit location. Between two legal entities lossBorneBy says whose loss it is: SUPPLYING raises the supplying company's credit note on its invoice at the transfer price and books it against the receiving company's copy; RECEIVING leaves the invoice as it stands.",
     }),
     transferId,
     ApiBody({ type: CreateStockTransferWriteOffDto }),
     ApiResponse({ status: 201, description: 'Stock written off.', type: CreatedStockTransferReceiptResponseDto }),
-    ApiResponse({ status: 400, description: 'A line is not in transit, or more than is in transit.' }),
+    ApiResponse({
+      status: 400,
+      description:
+        'A line is not in transit, more than is in transit, or lossBorneBy missing between legal entities or given within one.',
+    }),
     ApiResponse({ status: 409, description: 'The site does not receive this transfer.' }),
     notFound,
   );
@@ -161,6 +166,26 @@ export function ApiRequest() {
     transferId,
     ApiResponse({ status: 200, description: 'Stock transfer requested.', type: SuccessResponseDto }),
     ApiResponse({ status: 409, description: 'The transfer is not a draft, or has no items.' }),
+    notFound,
+  );
+}
+
+export function ApiReverseIssue() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Reverse an issue',
+      description:
+        "The supplying site takes back an issue nothing of which has arrived: the stock returns to the batches it was picked from at their cost, leaves the receiving site's In Transit location, and both ledgers record it. A tax invoice is credited in full by a credit note, booked against the receiving company's copy when the sites belong to two legal entities.",
+    }),
+    transferId,
+    ApiParam({ name: 'issueId', description: 'Issue ID' }),
+    ApiBody({ type: ReverseStockTransferIssueDto }),
+    ApiResponse({ status: 200, description: 'Issue reversed.' }),
+    ApiResponse({
+      status: 400,
+      description:
+        'The site does not supply this transfer, the issue is already reversed, something of it has arrived, or the transfer is no longer open.',
+    }),
     notFound,
   );
 }

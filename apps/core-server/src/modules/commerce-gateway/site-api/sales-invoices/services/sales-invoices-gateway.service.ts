@@ -12,10 +12,10 @@ import {
   SalesInvoiceDocumentsService,
   type SalesInvoicePdf,
 } from '@commerce/sales-invoices/services/sales-invoice-documents.service';
+import { SalesInvoiceNamesService } from '@commerce/sales-invoices/services/sales-invoice-names.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import { OwnerNameService, type SiteRef } from '@/owner-names/owner-name.service';
 
 type UnnamedSalesInvoiceRow = Omit<SalesInvoiceResponseDto, 'sellerSite' | 'buyerSite'> & {
   siteId: string;
@@ -29,7 +29,7 @@ export class SalesInvoicesGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
-    private readonly ownerNames: OwnerNameService,
+    private readonly names: SalesInvoiceNamesService,
     private readonly documents: SalesInvoiceDocumentsService,
   ) {}
 
@@ -37,7 +37,7 @@ export class SalesInvoicesGatewayService {
   async findById(id: string, orgId: string): Promise<SalesInvoiceDetailResponseDto> {
     this.logger.log(`site.salesInvoices.findById — id: ${id}`);
     const invoice = await this.nats.send<UnnamedSalesInvoiceDetail>('commerce', 'site.salesInvoices.findById', { id });
-    const [named] = await this.withSites(orgId, [invoice]);
+    const [named] = await this.names.withSites(orgId, [invoice]);
     return named;
   }
 
@@ -50,21 +50,11 @@ export class SalesInvoicesGatewayService {
       'site.salesInvoices.table',
       { view, ...state },
     );
-    return { result: await this.withSites(orgId, result), count, state, activeViewId };
+    return { result: await this.names.withSites(orgId, result), count, state, activeViewId };
   }
 
   // Renders a sales invoice as its tax invoice PDF
   async downloadPdf(id: string, orgId: string): Promise<SalesInvoicePdf> {
     return this.documents.renderPdf(await this.findById(id, orgId));
-  }
-
-  // Replaces each row's seller and buyer site ids with the sites' id, name and code
-  private async withSites<T extends { siteId: string; buyerSiteId: string }>(
-    orgId: string,
-    rows: T[],
-  ): Promise<(Omit<T, 'siteId' | 'buyerSiteId'> & { sellerSite: SiteRef; buyerSite: SiteRef })[]> {
-    const withSeller = await this.ownerNames.withSiteRefs(orgId, rows, 'siteId', 'sellerSite');
-    const withBoth = await this.ownerNames.withSiteRefs(orgId, withSeller, 'buyerSiteId', 'buyerSite');
-    return withBoth.map(({ siteId: _siteId, buyerSiteId: _buyerSiteId, ...row }) => row);
   }
 }

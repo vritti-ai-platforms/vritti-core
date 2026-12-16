@@ -200,6 +200,7 @@ export const partyTaxRegistrations = commerceSchema.table(
     scheme: taxRegistrationSchemeEnum('scheme').notNull().default('REGULAR'),
     isPrimary: boolean('is_primary').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
+    eInvoicingRequired: boolean('e_invoicing_required').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

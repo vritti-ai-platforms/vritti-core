@@ -86,6 +86,7 @@ export const stockTransfers = commerceSchema.table(
       purchasingOrgWrites: true,
       purchasingGroups: true,
       readByOwnerSite: table.supplyingSiteId,
+      readByOwnerLegalEntity: table.supplyingLegalEntityId,
     }),
   ],
 );

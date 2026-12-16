@@ -68,4 +68,13 @@ export class UpdateCompanyRegistrationDto {
   @IsOptional()
   @IsBoolean()
   isPrimary?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "Invoices under this registration must be registered in the tax authority's e-invoice system before they are valid",
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  eInvoicingRequired?: boolean;
 }

@@ -4,6 +4,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
+import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -16,6 +17,7 @@ import { useForm } from 'react-hook-form';
 import { useStockTransferReceiptPlan, useWriteOffStockTransfer } from '@/hooks/site/stock-transfers';
 import {
   buildWriteOffStockTransferSchema,
+  lossBearerOptions,
   type StockTransferDetail,
   type StockTransferReceiptPlanLine,
   type WriteOffStockTransferFormData,
@@ -36,7 +38,11 @@ interface WriteOffFormProps extends WriteOffStockTransferDialogProps {
 // default
 const WriteOffForm: React.FC<WriteOffFormProps> = ({ transfer, plan, onSuccess, onCancel }) => {
   const fmt = useFormatters();
-  const resolver = useMemo(() => zodResolver(buildWriteOffStockTransferSchema(plan)), [plan]);
+  const intercompany = transfer.intercompany !== null;
+  const resolver = useMemo(
+    () => zodResolver(buildWriteOffStockTransferSchema(plan, intercompany)),
+    [plan, intercompany],
+  );
   const form = useForm<WriteOffStockTransferFormData>({
     resolver,
     defaultValues: { reason: '', lines: plan.map((line) => ({ issueLineId: line.issueLineId, stockQty: 0 })) },
@@ -53,6 +59,7 @@ const WriteOffForm: React.FC<WriteOffFormProps> = ({ transfer, plan, onSuccess, 
       transformSubmit={(data) => ({
         id: transfer.id,
         reason: data.reason,
+        lossBorneBy: data.lossBorneBy,
         lines: data.lines.filter((line) => line.stockQty > 0),
       })}
     >
@@ -78,6 +85,7 @@ const WriteOffForm: React.FC<WriteOffFormProps> = ({ transfer, plan, onSuccess, 
         ))}
       </div>
       {nothingWrittenOff && <Alert variant="destructive" description={nothingWrittenOff} />}
+      {intercompany && <RadioGroup name="lossBorneBy" label="Whose Loss" options={lossBearerOptions} />}
       <TextArea
         name="reason"
         label="Reason"

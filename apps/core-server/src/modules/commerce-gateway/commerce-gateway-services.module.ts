@@ -13,6 +13,7 @@ import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
 import { SalesInvoiceDocumentsService } from './domain/sales-invoices/services/sales-invoice-documents.service';
+import { SalesInvoiceNamesService } from './domain/sales-invoices/services/sales-invoice-names.service';
 import { StockTransferDeliveryNoteService } from './domain/stock-transfers/services/stock-transfer-delivery-note.service';
 import { StockTransferNamesService } from './domain/stock-transfers/services/stock-transfer-names.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
@@ -28,6 +29,7 @@ import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/se
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
+import { LeSalesInvoicesGatewayService } from './le-api/sales-invoices/services/le-sales-invoices-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
 import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templates/services/attribute-templates-gateway.service';
@@ -44,6 +46,7 @@ import { PackagingTypesGatewayService } from './org-api/packaging-types/services
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
+import { OrgSalesInvoicesGatewayService } from './org-api/sales-invoices/services/org-sales-invoices-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
 import { StructureReferencesGatewayService } from './org-api/structure-references/services/structure-references-gateway.service';
 import { OrgSuppliersGatewayService } from './org-api/suppliers/services/org-suppliers-gateway.service';
@@ -114,6 +117,9 @@ const services = [
   PurchaseOrderDocumentsService,
   SupplierBillingDocumentsService,
   SalesInvoiceDocumentsService,
+  SalesInvoiceNamesService,
+  LeSalesInvoicesGatewayService,
+  OrgSalesInvoicesGatewayService,
   SalesInvoicesGatewayService,
   PurchasesGatewayService,
   PurchaseNamesService,

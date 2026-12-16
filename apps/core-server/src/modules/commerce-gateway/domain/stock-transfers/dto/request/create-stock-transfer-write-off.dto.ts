@@ -1,17 +1,20 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsIn,
   IsNotEmpty,
   IsNumber,
+  IsOptional,
   IsPositive,
   IsString,
   IsUUID,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { type StockTransferLossBearer, StockTransferLossBearerValues } from '../../constants/stock-transfer.constants';
 
 export class StockTransferWriteOffLineDto {
   @ApiProperty({ description: 'The issue line (batch) written off' })
@@ -31,6 +34,15 @@ export class CreateStockTransferWriteOffDto {
   @IsNotEmpty()
   @MaxLength(1000)
   reason: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Between two legal entities, whose loss it is: SUPPLYING credits it on the supplying company's invoice, RECEIVING keeps the invoice as it stands. Required between legal entities, refused within one",
+    enum: Object.values(StockTransferLossBearerValues),
+  })
+  @IsOptional()
+  @IsIn(Object.values(StockTransferLossBearerValues))
+  lossBorneBy?: StockTransferLossBearer;
 
   @ApiProperty({ type: [StockTransferWriteOffLineDto] })
   @IsArray()

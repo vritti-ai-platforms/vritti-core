@@ -25,6 +25,8 @@ export function useWriteOffStockTransfer(
         Tables.inventoryItemQuants,
         Tables.inventoryItemQuantCosts,
         Tables.inventoryItemLedger,
+        Tables.salesInvoices,
+        Tables.supplierBilling,
       ]);
       options?.onSuccess?.(...args);
     },

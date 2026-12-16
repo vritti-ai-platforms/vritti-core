@@ -15,6 +15,7 @@ import { ListPlus, Pencil, Plus, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
+  editBlockedTip,
   SUPPLIER_BILLING_LINE_TYPE_LABELS,
   type SupplierBillingDetail,
   type SupplierBillingLine,
@@ -29,8 +30,6 @@ interface SupplierBillingLinesTableProps {
   binding: SupplierBillingBinding;
   invoice: SupplierBillingDetail;
 }
-
-const CANCELLED_TIP = 'A cancelled invoice cannot be changed';
 
 // An invoice's lines: received batches it covers, with the receipt's batch, expiry and MRP, and landed charges; each
 // with its amounts and the holds it raised
@@ -66,6 +65,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         cell: ({ row }) => (
           <span className="flex flex-col">
             <StringCell value={row.original.grNumber} mono />
+            {row.original.transferNumber && <StringCell value={row.original.transferNumber} mono />}
             {row.original.poNumber && (
               <span className="text-xs text-muted-foreground">
                 <StringCell value={row.original.poNumber} mono />
@@ -134,7 +134,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   label: 'Edit',
                   permission: binding.permissions.edit,
                   disabled: !invoice.canEdit,
-                  disabledTip: CANCELLED_TIP,
+                  disabledTip: editBlockedTip(invoice),
                   dialog: {
                     title: isCharge ? 'Edit Charge' : 'Edit Line',
                     className: 'max-w-2xl',
@@ -166,7 +166,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   variant: 'destructive',
                   permission: binding.permissions.edit,
                   disabled: !invoice.canEdit,
-                  disabledTip: CANCELLED_TIP,
+                  disabledTip: editBlockedTip(invoice),
                   confirm: {
                     title: `Remove "${line.inventoryItemName ?? line.costCategoryName}"?`,
                     description: isPosted
@@ -204,7 +204,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         startAdornment={<Truck className="size-4" />}
         onClick={addChargeDialog.open}
         disabled={!invoice.canEdit}
-        disabledTip={CANCELLED_TIP}
+        disabledTip={editBlockedTip(invoice)}
       >
         Add Charge
       </Button>
@@ -215,7 +215,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         startAdornment={<Plus className="size-4" />}
         onClick={addItemDialog.open}
         disabled={!invoice.canEdit}
-        disabledTip={CANCELLED_TIP}
+        disabledTip={editBlockedTip(invoice)}
       >
         Add Line
       </Button>

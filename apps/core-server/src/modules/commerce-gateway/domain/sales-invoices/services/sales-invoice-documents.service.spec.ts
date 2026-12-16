@@ -22,6 +22,7 @@ const invoice = (lineCount: number): SalesInvoiceDetailResponseDto => ({
   documentType: 'INVOICE',
   sourceType: 'STOCK_TRANSFER_ISSUE',
   sourceId: 'issue-1',
+  correctsInvoice: null,
   invoiceNumber: 'ST/26-27/00001',
   invoiceDate: '2026-12-15',
   payment: null,
@@ -44,14 +45,18 @@ const invoice = (lineCount: number): SalesInvoiceDetailResponseDto => ({
   subtotal: inr('100.00'),
   taxAmount: inr('5.00'),
   totalAmount: inr('105.00'),
+  eInvoiceRequired: false,
   eInvoiceReference: null,
   eInvoiceAckNumber: null,
   eInvoiceAckDate: null,
   createdBy: null,
   createdAt: '2026-12-15T10:00:00.000Z',
+  creditNotes: [],
+  settlements: [],
   lines: Array.from({ length: lineCount }, (_, index) => ({
     id: `line-${index + 1}`,
     lineNumber: index + 1,
+    correctsLineId: null,
     inventoryItemId: 'item-1',
     itemName: 'Dolo 650 Tablet with a rather long product name that has to be shortened',
     itemSku: 'dolo-650',
@@ -80,5 +85,18 @@ describe('SalesInvoiceDocumentsService', () => {
   it('continues the lines on further pages', async () => {
     const { buffer } = await new SalesInvoiceDocumentsService().renderPdf(invoice(60));
     expect((await PDFDocument.load(buffer)).getPageCount()).toBeGreaterThan(1);
+  });
+
+  it('renders a credit note against the invoice it corrects', async () => {
+    const creditNote = {
+      ...invoice(1),
+      documentType: 'CREDIT_NOTE' as const,
+      sourceType: 'STOCK_TRANSFER_RECEIPT' as const,
+      invoiceNumber: 'CN/26-27/00001',
+      correctsInvoice: { id: 'invoice-1', invoiceNumber: 'ST/26-27/00001', invoiceDate: '2026-12-15' },
+    };
+    const { buffer, filename } = await new SalesInvoiceDocumentsService().renderPdf(creditNote);
+    expect(filename).toBe('CN-26-27-00001.pdf');
+    expect((await PDFDocument.load(buffer)).getPageCount()).toBe(1);
   });
 });

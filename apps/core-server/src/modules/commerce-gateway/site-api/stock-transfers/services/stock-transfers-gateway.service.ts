@@ -9,6 +9,7 @@ import type { CreateStockTransferDto } from '@commerce/stock-transfers/dto/reque
 import type { CreateStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import type { CreateStockTransferReceiptDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-receipt.dto';
 import type { CreateStockTransferWriteOffDto } from '@commerce/stock-transfers/dto/request/create-stock-transfer-write-off.dto';
+import type { ReverseStockTransferIssueDto } from '@commerce/stock-transfers/dto/request/reverse-stock-transfer-issue.dto';
 import type { UpdateStockTransferItemDto } from '@commerce/stock-transfers/dto/request/update-stock-transfer-item.dto';
 import type {
   CreatedStockTransferIssueResponseDto,
@@ -108,13 +109,15 @@ export class StockTransfersGatewayService {
     return this.nats.send('commerce', 'site.stockTransfers.receipts.create', { id, ...dto });
   }
 
-  // Writes off stock in transit that won't arrive
-  createWriteOff(
+  // Writes off stock in transit that won't arrive, with the supplying site's tax context for a credit note on its invoice
+  async createWriteOff(
     id: string,
     dto: CreateStockTransferWriteOffDto,
+    orgId: string,
   ): Promise<CreateResponseDto<CreatedStockTransferReceiptResponseDto>> {
     this.logger.log(`site.stockTransfers.receipts.writeOff — id: ${id}, lines: ${dto.lines.length}`);
-    return this.nats.send('commerce', 'site.stockTransfers.receipts.writeOff', { id, ...dto });
+    const { supplyingSite } = await this.taxContextsOf(id, orgId);
+    return this.nats.send('commerce', 'site.stockTransfers.receipts.writeOff', { id, ...dto, supplyingSite });
   }
 
   // Changes a draft transfer item's unit, quantity or needed-by date
@@ -134,6 +137,19 @@ export class StockTransfersGatewayService {
     this.logger.log(`site.stockTransfers.request — id: ${id}`);
     const { supplyingSite, receivingSite } = await this.taxContextsOf(id, orgId);
     return this.nats.send('commerce', 'site.stockTransfers.request', { id, supplyingSite, receivingSite });
+  }
+
+  // Takes back an issue nothing of which has arrived, with the supplying site's tax context for a credit note on its
+  // invoice
+  async reverseIssue(
+    id: string,
+    issueId: string,
+    dto: ReverseStockTransferIssueDto,
+    orgId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.stockTransfers.issues.reverse — id: ${id}, issue: ${issueId}`);
+    const { supplyingSite } = await this.taxContextsOf(id, orgId);
+    return this.nats.send('commerce', 'site.stockTransfers.issues.reverse', { issueId, ...dto, supplyingSite });
   }
 
   // Cancels a whole transfer nothing of which is issued
@@ -301,6 +317,7 @@ export class StockTransfersGatewayService {
       valueAtCost: named.valueAtCost,
       transportDocument: named.transportDocument,
       salesInvoice: named.salesInvoice,
+      reversal: named.reversal,
       senderAddress: named.senderAddress,
       receiverAddress: named.receiverAddress,
       postedAt: named.postedAt,

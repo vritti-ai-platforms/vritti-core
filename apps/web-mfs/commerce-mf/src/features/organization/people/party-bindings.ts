@@ -78,6 +78,7 @@ export const personBindings: {
     useRemove: useRemovePersonAddress,
   },
   registrations: {
+    eInvoicing: false,
     permissions: ORG_PEOPLE.registrations,
     slug: (id) => `commerce-org-person-${id}-registrations`,
     queryKey: PERSON_REGISTRATIONS_TABLE_KEY,

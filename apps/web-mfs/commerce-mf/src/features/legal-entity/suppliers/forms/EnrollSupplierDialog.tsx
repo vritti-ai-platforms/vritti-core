@@ -21,11 +21,16 @@ interface EnrollSupplierDialogProps {
 export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSuccess, onCancel }) => {
   const form = useForm<CreateSupplierLeEnrollmentFormData>({
     resolver: zodResolver(createSupplierLeEnrollmentSchema),
-    defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true },
+    defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true, transferMarkupPercent: 0 },
   });
   const createMutation = useCreateSupplierLeEnrollment({ onSuccess });
   const [partyId, setPartyId] = useState<string>();
-  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, () => form.resetField('preferredPaymentMethod'));
+  const [internal, setInternal] = useState(false);
+  const legalEntityFields = useSupplierLeEnrollmentFields(
+    partyId,
+    () => form.resetField('preferredPaymentMethod'),
+    internal,
+  );
 
   return (
     <Form
@@ -41,6 +46,7 @@ export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSu
         paymentBlocked: data.paymentBlocked,
         postingBlocked: data.postingBlocked,
         isActive: data.isActive,
+        ...(internal ? { transferMarkupPercent: data.transferMarkupPercent } : {}),
       })}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -50,6 +56,7 @@ export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSu
             label="Supplier"
             onOptionSelect={(option) => {
               setPartyId(option.additionals.partyId);
+              setInternal(option.additionals.supplyingSite !== null);
               form.resetField('preferredBankAccountId');
             }}
           />

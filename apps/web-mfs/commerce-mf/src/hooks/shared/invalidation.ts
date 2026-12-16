@@ -10,6 +10,7 @@ import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/leg
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
 import { OFFERINGS_KEY as LE_OFFERINGS_KEY } from '@/hooks/legal-entity/offerings/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
+import { LE_SALES_INVOICES_KEY } from '@/hooks/legal-entity/sales-invoices/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as ORG_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/organization/attribute-templates/keys';
@@ -26,6 +27,7 @@ import { PARTY_TAX_REGISTRATIONS_KEY } from '@/hooks/organization/party-tax-regi
 import { PAYMENT_TERMS_KEY } from '@/hooks/organization/payment-terms/keys';
 import { PEOPLE_KEY } from '@/hooks/organization/people/keys';
 import { PURCHASING_GROUPS_KEY } from '@/hooks/organization/purchasing-groups/keys';
+import { ORG_SALES_INVOICES_KEY } from '@/hooks/organization/sales-invoices/keys';
 import { STORAGE_TYPES_KEY } from '@/hooks/organization/storage-types/keys';
 import { ORG_SUPPLIERS_KEY } from '@/hooks/organization/suppliers/keys';
 import { TAX_CLASSES_KEY } from '@/hooks/organization/tax-classes/keys';
@@ -792,7 +794,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.purchasingOrgSupplierSettings]: [ORG_SUPPLIERS_KEY],
   [Tables.salesInvoiceLines]: [SALES_INVOICES_KEY],
-  [Tables.salesInvoices]: [SALES_INVOICES_KEY, STOCK_TRANSFERS_KEY],
+  [Tables.salesInvoices]: [SALES_INVOICES_KEY, LE_SALES_INVOICES_KEY, ORG_SALES_INVOICES_KEY, STOCK_TRANSFERS_KEY],
   [Tables.purchases]: [
     PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
@@ -832,7 +834,13 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
   ],
-  [Tables.stockTransferIssues]: [STOCK_TRANSFERS_KEY, PO_STOCK_TRANSFERS_KEY, SALES_INVOICES_KEY],
+  [Tables.stockTransferIssues]: [
+    STOCK_TRANSFERS_KEY,
+    PO_STOCK_TRANSFERS_KEY,
+    SALES_INVOICES_KEY,
+    LE_SALES_INVOICES_KEY,
+    ORG_SALES_INVOICES_KEY,
+  ],
   [Tables.stockTransferItems]: [
     SITE_INVENTORY_ITEMS_KEY,
     STOCK_TRANSFERS_KEY,

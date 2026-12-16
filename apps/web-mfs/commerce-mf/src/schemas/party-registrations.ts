@@ -62,6 +62,7 @@ export const partyRegistrationSchema = z
     registrationType: z.string({ error: 'Registration type is required' }).min(1, 'Registration type is required'),
     scheme: z.enum(REGISTRATION_SCHEMES),
     isPrimary: z.boolean(),
+    eInvoicingRequired: z.boolean(),
   })
   .superRefine((data, ctx) => {
     const check = registrationFormat(data.countryCode, data.registrationType)?.validate(data.registrationNumber);
@@ -77,6 +78,8 @@ export interface PartyRegistrationPayload {
   registrationType: string;
   scheme: RegistrationScheme;
   isPrimary: boolean;
+  // Only a company's registration takes it
+  eInvoicingRequired?: boolean;
 }
 
 export interface PartyTaxRegistrationRow {
@@ -90,6 +93,8 @@ export interface PartyTaxRegistrationRow {
   isPrimary: boolean;
   // Inactive registrations stay on record but cannot be picked for a supplier's site enrollment
   isActive: boolean;
+  // Its invoices must be registered in the tax authority's e-invoice system
+  eInvoicingRequired: boolean;
 }
 
 export type PartyRegistrationsTableResponse = TableResponse<PartyTaxRegistrationRow>;

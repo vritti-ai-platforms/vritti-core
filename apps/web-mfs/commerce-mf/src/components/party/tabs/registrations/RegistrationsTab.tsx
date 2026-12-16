@@ -79,6 +79,15 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
         header: 'Primary',
         cell: ({ row }) => (row.original.isPrimary ? <Badge variant="success">Primary</Badge> : '—'),
       },
+      ...(binding.eInvoicing
+        ? [
+            {
+              accessorKey: 'eInvoicingRequired',
+              header: 'E-Invoicing',
+              cell: ({ row }) => (row.original.eInvoicingRequired ? <Badge variant="info">Required</Badge> : '—'),
+            } satisfies ColumnDef<PartyTaxRegistrationRow>,
+          ]
+        : []),
       {
         accessorKey: 'isActive',
         header: 'Status',

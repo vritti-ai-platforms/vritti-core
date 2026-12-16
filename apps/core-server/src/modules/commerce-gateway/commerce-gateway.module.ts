@@ -12,6 +12,7 @@ import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
 import { LeOfferingsGatewayController } from './le-api/offerings/offerings-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
+import { LeSalesInvoicesGatewayController } from './le-api/sales-invoices/le-sales-invoices-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
 import { OrgAttributeTemplatesGatewayController } from './org-api/attribute-templates/attribute-templates-gateway.controller';
@@ -29,6 +30,7 @@ import { PaymentTermsGatewayController } from './org-api/payment-terms/payment-t
 import { PeopleAppController } from './org-api/people/people.app.controller';
 import { PeopleGatewayController } from './org-api/people/people-gateway.controller';
 import { PurchasingGroupsGatewayController } from './org-api/purchasing-groups/purchasing-groups-gateway.controller';
+import { OrgSalesInvoicesGatewayController } from './org-api/sales-invoices/org-sales-invoices-gateway.controller';
 import { StorageTypesGatewayController } from './org-api/storage-types/storage-types-gateway.controller';
 import { OrgSuppliersGatewayController } from './org-api/suppliers/org-suppliers-gateway.controller';
 import { OrgSupplierSettingsGatewayController } from './org-api/suppliers/settings/org-supplier-settings-gateway.controller';
@@ -103,6 +105,8 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     PurchasesGatewayController,
     StockAdjustmentsGatewayController,
     SalesInvoicesGatewayController,
+    LeSalesInvoicesGatewayController,
+    OrgSalesInvoicesGatewayController,
     StockTransfersGatewayController,
     SupplierBillingGatewayController,
     LePurchaseOrdersGatewayController,

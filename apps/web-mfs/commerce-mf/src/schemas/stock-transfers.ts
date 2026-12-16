@@ -123,6 +123,37 @@ export interface StockTransferTableRow {
 
 export type StockTransfersTableResponse = TableResponse<StockTransferTableRow>;
 
+// Between two legal entities, what the stock is sold at and when the supplying company's invoices fall due
+export interface StockTransferIntercompany {
+  markupPercent: number;
+  paymentTerm: { id: string; name: string };
+}
+
+// When and why an issue was taken back before anything of it arrived
+export interface StockTransferIssueReversal {
+  reversedAt: string;
+  reason: string;
+}
+
+export const StockTransferLossBearerValues = {
+  SUPPLYING: 'SUPPLYING',
+  RECEIVING: 'RECEIVING',
+} as const;
+
+export type StockTransferLossBearer =
+  (typeof StockTransferLossBearerValues)[keyof typeof StockTransferLossBearerValues];
+
+export const lossBearerOptions = [
+  {
+    value: StockTransferLossBearerValues.SUPPLYING,
+    label: "The supplying company's — its invoice is credited for what was written off",
+  },
+  {
+    value: StockTransferLossBearerValues.RECEIVING,
+    label: 'Ours — the invoice stands and we pay it in full',
+  },
+];
+
 export interface StockTransferDetail {
   id: string;
   transferNumber: string;
@@ -131,6 +162,7 @@ export interface StockTransferDetail {
   supplyingSite: StockTransferPartySite;
   receivingSite: StockTransferPartySite;
   purchasingOrganization: StockTransferPurchasingOrganization;
+  intercompany: StockTransferIntercompany | null;
   notes: string | null;
   cancelReason: string | null;
   itemCount: number;
@@ -192,6 +224,7 @@ export interface StockTransferIssueRow {
   valueAtCost: CurrencyValue;
   transportDocumentNumber: string | null;
   salesInvoice: StockTransferSalesInvoice | null;
+  reversal: StockTransferIssueReversal | null;
   lineCount: number;
   createdAt: string;
 }
@@ -249,6 +282,7 @@ export interface StockTransferIssueDetail {
   valueAtCost: CurrencyValue;
   transportDocument: StockTransferTransportDocument | null;
   salesInvoice: StockTransferSalesInvoice | null;
+  reversal: StockTransferIssueReversal | null;
   senderAddress: Address;
   receiverAddress: Address;
   postedAt: string;
@@ -403,7 +437,14 @@ export interface CreatedStockTransferReceipt {
 export interface WriteOffStockTransferPayload {
   id: string;
   reason: string;
+  lossBorneBy?: StockTransferLossBearer;
   lines: { issueLineId: string; stockQty: number }[];
+}
+
+export interface ReverseStockTransferIssuePayload {
+  id: string;
+  issueId: string;
+  reason: string;
 }
 
 // The document an issue between the two sites makes: a delivery note between sites under one tax registration number,
@@ -424,6 +465,10 @@ const reasonField = z
   .trim()
   .min(1, 'Reason is required')
   .max(1000, 'Reason must be at most 1000 characters');
+
+export const reverseStockTransferIssueSchema = z.object({ reason: reasonField });
+
+export type ReverseStockTransferIssueFormData = z.infer<typeof reverseStockTransferIssueSchema>;
 
 export const createStockTransferSchema = z.object({
   purchasingOrganizationId: z.uuid('Purchasing org is required'),
@@ -569,11 +614,16 @@ export function buildReceiveStockTransferSchema(plan: StockTransferReceiptPlanLi
 export type ReceiveStockTransferFormData = z.infer<ReturnType<typeof buildReceiveStockTransferSchema>>;
 
 // The write-off form: a reason, and each line within what is in transit
-export function buildWriteOffStockTransferSchema(plan: StockTransferReceiptPlanLine[]) {
+export function buildWriteOffStockTransferSchema(plan: StockTransferReceiptPlanLine[], intercompany: boolean) {
   const lines = new Map(plan.map((line) => [line.issueLineId, line]));
   return z
     .object({
       reason: reasonField,
+      lossBorneBy: intercompany
+        ? z.enum([StockTransferLossBearerValues.SUPPLYING, StockTransferLossBearerValues.RECEIVING], {
+            error: 'Choose whose loss it is',
+          })
+        : z.undefined(),
       lines: z.array(z.object({ issueLineId: z.uuid(), stockQty: zodNumericField({ required: 'Required', min: 0 }) })),
     })
     .superRefine((data, ctx) => {

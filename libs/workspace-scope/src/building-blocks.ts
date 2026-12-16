@@ -37,6 +37,9 @@ export const legalEntityRowsForSiteSql = (table?: string, sharedWithSite?: strin
 // Matches the rows whose given column names the request's site
 export const namedSiteSql = (column: string) => `(${SITE_GUC} is not null and ${column} = ${SITE_GUC})`;
 
+// Matches the rows whose given column names the request's legal entity; a site's LE too, so only an LE branch may use it
+export const namedLegalEntitySql = (column: string) => `(${LE_GUC} is not null and ${column} = ${LE_GUC})`;
+
 // Matches the rows whose given column names one of the request's purchasing org's sites
 export const purchasingOrgNamedSiteSql = (column: string) =>
   `(${PURCHASING_ORG_GUC} is not null and ${column} = any(${WORKSPACE_SITE_IDS}))`;

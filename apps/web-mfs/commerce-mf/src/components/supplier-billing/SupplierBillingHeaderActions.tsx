@@ -6,6 +6,8 @@ import { Ban, FileDown, Mail, Pencil, ReceiptText, Send } from 'lucide-react';
 import type React from 'react';
 import { useCallback } from 'react';
 import {
+  cancelBlockedTip,
+  editBlockedTip,
   type SupplierBilling,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
@@ -64,7 +66,7 @@ export const SupplierBillingHeaderActions: React.FC<SupplierBillingHeaderActions
         startAdornment={<Pencil className="size-4" />}
         onClick={editDialog.open}
         disabled={!invoice.canEdit}
-        disabledTip="A cancelled invoice cannot be changed"
+        disabledTip={editBlockedTip(invoice)}
       >
         Edit
       </Button>
@@ -166,7 +168,7 @@ const CancelInvoiceAction: React.FC<CancelInvoiceActionProps> = ({ removal, invo
       onClick={handleCancel}
       isLoading={cancelMutation.isPending}
       disabled={!invoice.canCancel}
-      disabledTip="A self-invoice draft is the only bill of its receipts — correct its lines and post it"
+      disabledTip={cancelBlockedTip(invoice)}
     >
       Cancel Invoice
     </Button>

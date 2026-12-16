@@ -19,6 +19,14 @@ export const StockTransferDocumentTypeValues = {
 export type StockTransferDocumentType =
   (typeof StockTransferDocumentTypeValues)[keyof typeof StockTransferDocumentTypeValues];
 
+// Between two legal entities, whose loss stock written off in transit is
+export const StockTransferLossBearerValues = {
+  SUPPLYING: 'SUPPLYING',
+  RECEIVING: 'RECEIVING',
+} as const;
+export type StockTransferLossBearer =
+  (typeof StockTransferLossBearerValues)[keyof typeof StockTransferLossBearerValues];
+
 export const StockTransferActionValues = {
   EDIT: 'EDIT',
   REQUEST: 'REQUEST',

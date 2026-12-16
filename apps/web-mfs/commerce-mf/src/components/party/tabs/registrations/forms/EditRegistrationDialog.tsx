@@ -45,6 +45,7 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
       registrationType: registration.registrationType,
       scheme: registration.scheme,
       isPrimary: registration.isPrimary,
+      eInvoicingRequired: registration.eInvoicingRequired,
     },
   });
   const countryCode = useWatch({ control: form.control, name: 'countryCode' });
@@ -59,11 +60,12 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data: PartyRegistrationFormData) => ({
+      transformSubmit={({ eInvoicingRequired, ...data }: PartyRegistrationFormData) => ({
         registrationId: registration.id,
         data: {
           ...data,
           jurisdictionId: data.registrationType === OTHER_REGISTRATION_TYPE ? (data.jurisdictionId ?? null) : null,
+          ...(binding.eInvoicing ? { eInvoicingRequired } : {}),
         },
       })}
     >
@@ -98,6 +100,13 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
         </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
           <Switch name="isPrimary" label="Primary registration" description="Used as the default for this country" />
+          {binding.eInvoicing && (
+            <Switch
+              name="eInvoicingRequired"
+              label="E-invoicing required"
+              description="Invoices under this registration are registered with the tax authority before they are sent"
+            />
+          )}
         </FormSection>
       </div>
       <DialogActions>

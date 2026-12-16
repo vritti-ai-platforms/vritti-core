@@ -53,6 +53,7 @@ export const SupplierBillingDetail: React.FC<SupplierBillingDetailProps> = ({ bi
             {invoice.source === SupplierBillingSourceValues.SELF_INVOICED && (
               <Badge variant="info">Self-invoiced</Badge>
             )}
+            {invoice.source === SupplierBillingSourceValues.INTERCOMPANY && <Badge variant="info">Intercompany</Badge>}
             {isPosted && <SupplierBillingPaymentStatusBadge status={invoice.paymentStatus} />}
             {invoice.openHoldCount > 0 && (
               <Badge variant="warning">{`${pluralize('hold', invoice.openHoldCount, true)} on payment`}</Badge>
