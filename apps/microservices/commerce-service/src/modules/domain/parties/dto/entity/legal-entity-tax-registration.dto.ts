@@ -1,4 +1,3 @@
-import type { TaxRegistrationType } from '@/db/schema';
 import type { LegalEntityTaxRegistrationRow } from '../../repositories/party-tax-registrations.repository';
 
 export class LegalEntityTaxRegistrationDto {
@@ -9,7 +8,8 @@ export class LegalEntityTaxRegistrationDto {
   jurisdictionName: string | null;
   jurisdictionCode: string | null;
   registrationNumber: string;
-  registrationType: TaxRegistrationType;
+  // A tax registration format code of the country (GSTIN, VAT, ABN, …) or OTHER
+  registrationType: string;
   isPrimary: boolean;
   isActive: boolean;
   createdAt: string;

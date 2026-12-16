@@ -20,9 +20,8 @@ RUN pnpm fetch
 # Now the source. `--offline` links from the already-fetched store (no network).
 COPY . .
 RUN pnpm install --frozen-lockfile --offline
-# Build the workspace-only @vritti/workspace-scope lib (no nx project, and dist/ is gitignored) so the build and
-# `pnpm deploy` find its compiled dist
-RUN pnpm --filter @vritti/workspace-scope build
+# Build the workspace-only libs (dist/ is gitignored) so the build and `pnpm deploy` find their compiled dist
+RUN pnpm --filter @vritti/workspace-scope --filter @vritti/standard-numbers build
 RUN pnpm exec nx build commerce-service
 
 # Self-contained prod deployment: prod-only, flat node_modules in /prod — no

@@ -19,7 +19,11 @@ export class PersonRegistrationResponseDto {
   @ApiProperty({ description: 'Registration number', example: '22AAAAA0000A1Z5' })
   registrationNumber: string;
 
-  @ApiProperty({ description: 'Registration type', enum: ['GSTIN', 'VAT', 'TIN', 'OTHER'] })
+  @ApiProperty({
+    description:
+      'Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed',
+    example: 'GSTIN',
+  })
   registrationType: string;
 
   @ApiProperty({ description: 'Registration scheme', enum: ['REGULAR', 'COMPOSITION', 'SEZ'] })

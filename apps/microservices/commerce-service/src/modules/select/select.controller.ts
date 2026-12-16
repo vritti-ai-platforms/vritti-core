@@ -56,7 +56,6 @@ import { LocationsSelectQueryDto } from './dto/request/locations-select-query.dt
 import { OfferingVariantsSelectQueryDto } from './dto/request/offering-variants-select-query.dto';
 import { OfferingsSelectQueryDto } from './dto/request/offerings-select-query.dto';
 import { PartySelectQueryDto } from './dto/request/party-select-query.dto';
-import { PartyTaxRegistrationSelectQueryDto } from './dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
@@ -202,10 +201,10 @@ export class SelectController {
 
   // Returns paginated tax registration options of a party for the select component
   @MessagePattern({ cmd: 'select.partyTaxRegistrations' })
-  async partyTaxRegistrations(@Payload() data: PartyTaxRegistrationSelectQueryDto): Promise<SelectQueryResult> {
-    const { partyId, salesTaxOnly, ...query } = data;
-    this.logger.log(`select.partyTaxRegistrations — partyId: ${partyId}, salesTaxOnly: ${salesTaxOnly ?? false}`);
-    return this.partiesService.findRegistrationsForSelect(query, partyId, { salesTaxOnly });
+  async partyTaxRegistrations(@Payload() data: PartySelectQueryDto): Promise<SelectQueryResult> {
+    const { partyId, ...query } = data;
+    this.logger.log(`select.partyTaxRegistrations — partyId: ${partyId}`);
+    return this.partiesService.findRegistrationsForSelect(query, partyId);
   }
 
   // Returns paginated bank account options of a party for the select component

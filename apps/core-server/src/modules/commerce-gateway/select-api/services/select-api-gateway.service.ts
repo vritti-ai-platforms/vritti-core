@@ -14,7 +14,6 @@ import type { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@commerce/parties/
 import type { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/party-address-select-query.dto';
 import type { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import type { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
-import type { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/request/party-tax-registration-select-query.dto';
 import type { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
 import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
@@ -269,7 +268,7 @@ export class SelectApiGatewayService {
   }
 
   // Returns tax registration options of a party for select dropdowns, optionally only active GSTIN/VAT ones
-  selectPartyTaxRegistrations(query: PartyTaxRegistrationSelectQueryDto): Promise<SelectQueryResult> {
+  selectPartyTaxRegistrations(query: PartySelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.partyTaxRegistrations');
     return this.nats.send<SelectQueryResult>('commerce', 'select.partyTaxRegistrations', query);
   }

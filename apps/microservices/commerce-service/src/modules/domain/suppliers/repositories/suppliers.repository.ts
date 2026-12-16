@@ -42,7 +42,6 @@ import {
   suppliers,
   suppliesItem,
   TaxIdIdentifierTypes,
-  TaxRegistrationTypeValues,
 } from '@/db/schema';
 import type { SupplyingSiteDto } from '../dto/entity/supplying-site.dto';
 
@@ -248,7 +247,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return result[0];
   }
 
-  // Loads a supplier with its party's name, type and tax ID, whether the party holds an active GSTIN or VAT registration,
+  // Loads a supplier with its party's name, type and tax ID, whether the party holds an active tax registration,
   // and its purchasing org, legal entity and item counts
   async findDetail(id: string): Promise<SupplierDetailRow | undefined> {
     const [row] = await this.db
@@ -262,16 +261,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           this.db
             .select({ one: sql`1` })
             .from(partyTaxRegistrations)
-            .where(
-              and(
-                eq(partyTaxRegistrations.partyId, suppliers.partyId),
-                eq(partyTaxRegistrations.isActive, true),
-                inArray(partyTaxRegistrations.registrationType, [
-                  TaxRegistrationTypeValues.GSTIN,
-                  TaxRegistrationTypeValues.VAT,
-                ]),
-              ),
-            ),
+            .where(and(eq(partyTaxRegistrations.partyId, suppliers.partyId), eq(partyTaxRegistrations.isActive, true))),
         )}`,
         purchasingOrgCount: this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.supplierId, suppliers.id)),
         legalEntityCount: this.db.$count(supplierLeEnrollments, eq(supplierLeEnrollments.supplierId, suppliers.id)),

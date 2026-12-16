@@ -10,12 +10,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-import {
-  type TaxRegistrationScheme,
-  type TaxRegistrationType,
-  taxRegistrationSchemeEnum,
-  taxRegistrationTypeEnum,
-} from '@/db/schema';
+import { type TaxRegistrationScheme, taxRegistrationSchemeEnum } from '@/db/schema';
 
 export class UpdateCompanyRegistrationDto {
   @IsUUID('7')
@@ -37,9 +32,12 @@ export class UpdateCompanyRegistrationDto {
   @MaxLength(50)
   registrationNumber?: string;
 
+  @Trim({ nullify: false })
   @IsOptional()
-  @IsIn(taxRegistrationTypeEnum.enumValues)
-  registrationType?: TaxRegistrationType;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  registrationType?: string;
 
   @IsOptional()
   @IsIn(taxRegistrationSchemeEnum.enumValues)

@@ -11,7 +11,6 @@ import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@commerce/parties/dto/r
 import { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/party-address-select-query.dto';
 import { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
-import { PartyTaxRegistrationSelectQueryDto } from '@commerce/parties/dto/request/party-tax-registration-select-query.dto';
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
@@ -375,9 +374,9 @@ export class SelectApiController {
     return this.service.selectCompanies(query);
   }
 
-  // Returns tax registration options of a party for select dropdowns, optionally only active GSTIN/VAT ones
+  // Returns the active tax registration options of a party for select dropdowns
   @Get('party-tax-registrations')
-  selectPartyTaxRegistrations(@Query() query: PartyTaxRegistrationSelectQueryDto): Promise<SelectQueryResult> {
+  selectPartyTaxRegistrations(@Query() query: PartySelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/party-tax-registrations');
     return this.service.selectPartyTaxRegistrations(query);
   }

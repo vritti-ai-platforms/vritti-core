@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import {
   IsBoolean,
-  IsEnum,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
@@ -12,8 +11,6 @@ import {
   MaxLength,
 } from 'class-validator';
 
-const REGISTRATION_TYPES = ['GSTIN', 'VAT', 'TIN', 'OTHER'] as const;
-
 export class CreateTaxRegistrationDto {
   @ApiProperty({ description: 'Uppercase ISO 3166-1 alpha-2 country the registration is issued in', example: 'IN' })
   @IsISO31661Alpha2()
@@ -22,7 +19,7 @@ export class CreateTaxRegistrationDto {
 
   @ApiPropertyOptional({
     description:
-      'Jurisdiction in that country the registration is issued in — required (a state) for a GSTIN; omit for a national registration such as a VAT number',
+      'Jurisdiction in that country the registration is issued in. A number whose format names its region (a GSTIN its state) is placed there, so it may be omitted; omit it for a national registration',
     nullable: true,
   })
   @IsOptional()
@@ -36,9 +33,17 @@ export class CreateTaxRegistrationDto {
   @MaxLength(50)
   registrationNumber: string;
 
-  @ApiProperty({ enum: REGISTRATION_TYPES })
-  @IsEnum(REGISTRATION_TYPES)
-  registrationType: (typeof REGISTRATION_TYPES)[number];
+  @ApiProperty({
+    description:
+      'Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed',
+    example: 'GSTIN',
+    maxLength: 30,
+  })
+  @Trim({ nullify: false })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  registrationType: string;
 
   @ApiPropertyOptional({ description: 'At most one per legal entity; setting this clears the others' })
   @IsOptional()

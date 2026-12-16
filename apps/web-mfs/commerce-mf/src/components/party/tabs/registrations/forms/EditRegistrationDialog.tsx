@@ -9,13 +9,16 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import {
+  OTHER_REGISTRATION_TYPE,
   type PartyRegistrationFormData,
   type PartyTaxRegistrationRow,
   partyRegistrationSchema,
   REGISTRATION_SCHEME_OPTIONS,
-  REGISTRATION_TYPE_OPTIONS,
+  registrationFormat,
+  registrationTypeOptions,
 } from '@/schemas/party-registrations';
 import { JurisdictionSelector } from '@/selectors/jurisdiction';
+import { RegistrationTypeSelector } from '@/selectors/registration-type';
 import type { RegistrationsBinding } from '../../../bindings';
 
 interface EditRegistrationDialogProps {
@@ -45,6 +48,9 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
     },
   });
   const countryCode = useWatch({ control: form.control, name: 'countryCode' });
+  const registrationType = useWatch({ control: form.control, name: 'registrationType' });
+  const format = registrationType ? registrationFormat(countryCode, registrationType) : undefined;
+  const isOther = registrationType === OTHER_REGISTRATION_TYPE;
 
   const updateMutation = binding.useUpdate(partyId, { onSuccess });
 
@@ -55,7 +61,10 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
       onCancel={onCancel}
       transformSubmit={(data: PartyRegistrationFormData) => ({
         registrationId: registration.id,
-        data: { ...data, jurisdictionId: data.jurisdictionId ?? null },
+        data: {
+          ...data,
+          jurisdictionId: data.registrationType === OTHER_REGISTRATION_TYPE ? (data.jurisdictionId ?? null) : null,
+        },
       })}
     >
       <div className="flex flex-col gap-6">
@@ -63,24 +72,22 @@ export const EditRegistrationDialog: React.FC<EditRegistrationDialogProps> = ({
           <ISOCountrySelector
             name="countryCode"
             onOptionSelect={(option) => {
-              // The state belongs to the old country; null replaces the default so it cannot come back
-              if (option?.value !== countryCode) form.resetField('jurisdictionId', { defaultValue: null });
+              if (!option || option.value === countryCode) return;
+              // The type and jurisdiction belong to the old country; the new country's first type takes over, and null
+              // replaces the default jurisdiction so it cannot come back
+              form.setValue('registrationType', String(registrationTypeOptions(String(option.value))[0].value));
+              form.resetField('jurisdictionId', { defaultValue: null });
             }}
           />
-          <JurisdictionSelector
-            name="jurisdictionId"
-            label="State"
-            country={countryCode}
-            clearable
-            description="Required for a GSTIN; empty for a national registration"
+          <RegistrationTypeSelector name="registrationType" countryCode={countryCode} />
+          <TextField
+            name="registrationNumber"
+            label="Registration Number"
+            placeholder={format ? `e.g. ${format.example}` : undefined}
           />
-          <TextField name="registrationNumber" label="Registration Number" placeholder="e.g. 29AABCT1332L1ZP" />
-          <Select
-            name="registrationType"
-            label="Registration Type"
-            placeholder="Select type"
-            options={REGISTRATION_TYPE_OPTIONS}
-          />
+          {isOther && (
+            <JurisdictionSelector name="jurisdictionId" label="Jurisdiction" country={countryCode} clearable />
+          )}
           <Select
             name="scheme"
             label="Scheme"

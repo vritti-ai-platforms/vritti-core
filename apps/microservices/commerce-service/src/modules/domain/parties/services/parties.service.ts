@@ -39,6 +39,7 @@ import {
   PersonSelectModeValues,
 } from '../dto/request/parties-select-query.dto';
 import type { UpdateCompanyRegistrationDto } from '../dto/request/update-company-registration.dto';
+import { type CheckedRegistrationNumber, checkRegistrationNumber } from '../registration-numbers';
 import {
   emailComm,
   PartiesDomainRepository,
@@ -46,7 +47,10 @@ import {
   PartyDetailValues,
   phoneComm,
 } from '../repositories/parties.repository';
-import { PartyTaxRegistrationsDomainRepository } from '../repositories/party-tax-registrations.repository';
+import {
+  type PartyRegistrationPlacement,
+  PartyTaxRegistrationsDomainRepository,
+} from '../repositories/party-tax-registrations.repository';
 
 export interface CreatePartyInput {
   partyType: PartyType;
@@ -189,8 +193,8 @@ export class PartiesDomainService {
     return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UPDATED };
   }
 
-  // Creates a tax registration for a party in a country and, optionally, one of its jurisdictions; a GSTIN must name a
-  // state
+  // Creates a tax registration for a party in a country and, optionally, one of its jurisdictions; a number whose format
+  // names its region is placed in that region's jurisdiction
   async createRegistration(
     partyId: string,
     data: CreatePartyRegistrationDto,
@@ -276,10 +280,24 @@ export class PartiesDomainService {
       registrationNumber: data.registrationNumber ?? existing.registrationNumber,
       registrationType: data.registrationType ?? existing.registrationType,
     };
-    const jurisdiction = await this.repository.findRegistrationJurisdictionOrThrow(registration);
-    await this.registrationsRepository.assertNoConflicts(registration, jurisdiction, id);
+    const checked = checkRegistrationNumber(
+      registration.countryCode,
+      registration.registrationType,
+      registration.registrationNumber,
+    );
+    const jurisdiction = await this.placeRegistration(registration, checked);
+    const placed = {
+      ...registration,
+      registrationNumber: checked.registrationNumber,
+      jurisdictionId: jurisdiction?.id ?? null,
+    };
+    await this.registrationsRepository.assertNoConflicts(placed, jurisdiction, id);
 
-    await this.registrationsRepository.update(id, data);
+    await this.registrationsRepository.update(id, {
+      ...data,
+      registrationNumber: placed.registrationNumber,
+      jurisdictionId: placed.jurisdictionId,
+    });
 
     this.logger.log(`Updated tax registration: ${id}`);
     return { success: true, message: 'Tax registration updated successfully.' };
@@ -502,13 +520,9 @@ export class PartiesDomainService {
     }
   }
 
-  // Returns paginated active tax registration options of a party for select dropdowns; salesTaxOnly keeps GSTIN and VAT
-  findRegistrationsForSelect(
-    query: SelectOptionsQueryDto,
-    partyId: string,
-    options?: { salesTaxOnly?: boolean },
-  ): Promise<SelectQueryResult> {
-    return this.registrationsRepository.findOptionsForSelect(partyId, query, options);
+  // Returns paginated active tax registration options of a party for select dropdowns
+  findRegistrationsForSelect(query: SelectOptionsQueryDto, partyId: string): Promise<SelectQueryResult> {
+    return this.registrationsRepository.findOptionsForSelect(partyId, query);
   }
 
   // Deletes a party by ID.
@@ -617,11 +631,21 @@ export class PartiesDomainService {
       registrationNumber: data.registrationNumber,
       registrationType: data.registrationType,
     };
-    const jurisdiction = await this.repository.findRegistrationJurisdictionOrThrow(registration);
-    await this.registrationsRepository.assertNoConflicts(registration, jurisdiction);
+    const checked = checkRegistrationNumber(
+      registration.countryCode,
+      registration.registrationType,
+      registration.registrationNumber,
+    );
+    const jurisdiction = await this.placeRegistration(registration, checked);
+    const placed = {
+      ...registration,
+      registrationNumber: checked.registrationNumber,
+      jurisdictionId: jurisdiction?.id ?? null,
+    };
+    await this.registrationsRepository.assertNoConflicts(placed, jurisdiction);
 
     const entity = await this.registrationsRepository.create({
-      ...registration,
+      ...placed,
       scheme: data.scheme,
       isPrimary,
       isActive,
@@ -645,6 +669,36 @@ export class PartiesDomainService {
   }
 
   // Loads a party by ID, throwing if not found
+  // The jurisdiction a registration is placed in, one of its country's. A number that names its region (a GSTIN its
+  // state) is placed in the jurisdiction with that region code: filled in when none was picked, refused when another was
+  private async placeRegistration(
+    registration: PartyRegistrationPlacement,
+    checked: CheckedRegistrationNumber,
+  ): Promise<TaxJurisdiction | null> {
+    const picked = await this.repository.findJurisdictionInCountryOrThrow(
+      registration.jurisdictionId,
+      registration.countryCode,
+    );
+    if (checked.regionCode === null) return picked;
+
+    const named = await this.repository.findJurisdictionByRegionCode(registration.countryCode, checked.regionCode);
+    if (!named) {
+      throw new BadRequestException({
+        label: 'Region Not Set Up',
+        detail: `This ${checked.formatName} is registered in region ${checked.regionCode}, and no tax jurisdiction in ${registration.countryCode} has that region code. Add the jurisdiction first.`,
+        errors: [{ field: 'registrationNumber', message: `No jurisdiction for region ${checked.regionCode}` }],
+      });
+    }
+    if (picked && picked.id !== named.id) {
+      throw new BadRequestException({
+        label: 'Registered In Another Region',
+        detail: `This ${checked.formatName} is registered in ${named.name}, not ${picked.name}. Pick ${named.name}, or leave the jurisdiction empty.`,
+        errors: [{ field: 'jurisdictionId', message: `Registered in ${named.name}` }],
+      });
+    }
+    return named;
+  }
+
   private async requireById(id: string, message = 'Party not found.'): Promise<Party> {
     const entity = await this.repository.findById(id);
     if (!entity) throw new NotFoundException(message);
