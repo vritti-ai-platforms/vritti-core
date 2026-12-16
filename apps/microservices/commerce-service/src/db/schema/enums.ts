@@ -740,15 +740,6 @@ export function isIdentifierTypeApplicable(partyType: PartyType, idType: PartyId
   return applicable.includes(idType);
 }
 
-export const taxRegistrationTypeEnum = commerceSchema.enum('tax_registration_type', ['GSTIN', 'VAT', 'TIN', 'OTHER']);
-export const TaxRegistrationTypeValues = {
-  GSTIN: 'GSTIN' as const,
-  VAT: 'VAT' as const,
-  TIN: 'TIN' as const,
-  OTHER: 'OTHER' as const,
-};
-export type TaxRegistrationType = (typeof taxRegistrationTypeEnum.enumValues)[number];
-
 export const taxRegistrationSchemeEnum = commerceSchema.enum('tax_registration_scheme', [
   'REGULAR',
   'COMPOSITION',

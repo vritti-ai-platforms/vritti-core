@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."party_tax_registrations" ALTER COLUMN "registration_type" SET DATA TYPE varchar(30) USING "registration_type"::varchar(30);--> statement-breakpoint
+DROP TYPE "commerce"."tax_registration_type";

@@ -24,7 +24,6 @@ import {
   partyTypeEnum,
   socialPlatformEnum,
   taxRegistrationSchemeEnum,
-  taxRegistrationTypeEnum,
 } from './enums';
 import { taxJurisdictions } from './tax-jurisdictions';
 
@@ -160,6 +159,10 @@ export const partyRelationships = commerceSchema.table(
 export type PartyRelationship = typeof partyRelationships.$inferSelect;
 export type NewPartyRelationship = typeof partyRelationships.$inferInsert;
 
+// The registration type of a number no format in @vritti/standard-numbers covers yet, kept as typed; every other type is
+// a tax registration format code of the registration's country (GSTIN, VAT, ABN, TRN, …)
+export const OTHER_TAX_REGISTRATION_TYPE = 'OTHER';
+
 export const partyTaxRegistrations = commerceSchema.table(
   'party_tax_registrations',
   {
@@ -171,7 +174,7 @@ export const partyTaxRegistrations = commerceSchema.table(
     countryCode: varchar('country_code', { length: 2 }).notNull(),
     jurisdictionId: uuid('jurisdiction_id').references(() => taxJurisdictions.id),
     registrationNumber: varchar('registration_number', { length: 50 }).notNull(),
-    registrationType: taxRegistrationTypeEnum('registration_type').notNull(),
+    registrationType: varchar('registration_type', { length: 30 }).notNull(),
     scheme: taxRegistrationSchemeEnum('scheme').notNull().default('REGULAR'),
     isPrimary: boolean('is_primary').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),

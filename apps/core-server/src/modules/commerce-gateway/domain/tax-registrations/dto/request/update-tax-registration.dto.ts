@@ -2,7 +2,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import {
   IsBoolean,
-  IsEnum,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,
@@ -11,8 +10,6 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator';
-
-const REGISTRATION_TYPES = ['GSTIN', 'VAT', 'TIN', 'OTHER'] as const;
 
 export class UpdateTaxRegistrationDto {
   @ApiPropertyOptional({
@@ -25,7 +22,8 @@ export class UpdateTaxRegistrationDto {
   countryCode?: string;
 
   @ApiPropertyOptional({
-    description: 'Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)',
+    description:
+      'Jurisdiction in that country; null makes the registration national, or places it in the region its number names',
     nullable: true,
   })
   @IsOptional()
@@ -40,10 +38,18 @@ export class UpdateTaxRegistrationDto {
   @MaxLength(50)
   registrationNumber?: string;
 
-  @ApiPropertyOptional({ enum: REGISTRATION_TYPES })
+  @ApiPropertyOptional({
+    description:
+      'Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed',
+    example: 'GSTIN',
+    maxLength: 30,
+  })
+  @Trim({ nullify: false })
   @IsOptional()
-  @IsEnum(REGISTRATION_TYPES)
-  registrationType?: (typeof REGISTRATION_TYPES)[number];
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  registrationType?: string;
 
   @ApiPropertyOptional()
   @IsOptional()

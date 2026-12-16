@@ -21,12 +21,12 @@ const legalEntityParty = {
 };
 const outsideParty = { ...legalEntityParty, id: 'party-out', legalEntityId: null };
 
-function serviceWith(repository: Record<string, jest.Mock>) {
+function serviceWith(repository: Record<string, jest.Mock>, registrations: Record<string, jest.Mock> = {}) {
   const database = { runInTransaction: jest.fn((run: () => Promise<unknown>) => run()) };
   return new PartiesDomainService(
     database as unknown as PrimaryDatabaseService,
     repository as unknown as PartiesDomainRepository,
-    {} as PartyTaxRegistrationsDomainRepository,
+    registrations as unknown as PartyTaxRegistrationsDomainRepository,
     { upsertPrimary: jest.fn() } as unknown as PartyCommunicationsDomainService,
     { upsertWebsite: jest.fn() } as unknown as PartySocialProfilesDomainService,
   );
@@ -164,5 +164,111 @@ describe('PartiesDomainService legal entity party guards', () => {
   it('refuses a profile detail of another party as missing', async () => {
     const service = serviceWith({ ownsDetail: jest.fn().mockResolvedValue(false) });
     await expect(service.assertOwnsDetail('party-le', 'ADDRESS', 'addr-1')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('PartiesDomainService tax registrations', () => {
+  const telangana = { id: 'jur-ts', name: 'Telangana', countryCode: 'IN', regionCode: '36' };
+  const karnataka = { id: 'jur-ka', name: 'Karnataka', countryCode: 'IN', regionCode: '29' };
+
+  // A service whose party exists, with the jurisdiction picked (if any) and the ones found by region code
+  function registering(picked: object | null, byRegion: Record<string, object>) {
+    const create = jest.fn((row: object) =>
+      Promise.resolve({ id: 'reg-1', createdAt: new Date(), updatedAt: new Date(), ...row }),
+    );
+    const service = serviceWith(
+      {
+        findById: jest.fn().mockResolvedValue(outsideParty),
+        findJurisdictionInCountryOrThrow: jest.fn().mockResolvedValue(picked),
+        findJurisdictionByRegionCode: jest.fn((_country: string, region: string) => Promise.resolve(byRegion[region])),
+      },
+      { assertNoConflicts: jest.fn(), create },
+    );
+    return { service, create };
+  }
+
+  it("stores a GSTIN in its tidy form, placed in its state's jurisdiction when none was picked", async () => {
+    const { service, create } = registering(null, { '36': telangana });
+    await service.createRegistration('party-out', {
+      countryCode: 'IN',
+      registrationType: 'GSTIN',
+      registrationNumber: '36 aazfp5239k1zd',
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ registrationNumber: '36AAZFP5239K1ZD', jurisdictionId: 'jur-ts' }),
+    );
+  });
+
+  it('refuses a GSTIN placed in a state other than the one it names', async () => {
+    const { service, create } = registering(karnataka, { '36': telangana });
+    await expect(
+      service.createRegistration('party-out', {
+        countryCode: 'IN',
+        jurisdictionId: 'jur-ka',
+        registrationType: 'GSTIN',
+        registrationNumber: '36AAZFP5239K1ZD',
+      }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Registered In Another Region' }) });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a GSTIN whose state has no jurisdiction yet', async () => {
+    const { service } = registering(null, {});
+    await expect(
+      service.createRegistration('party-out', {
+        countryCode: 'IN',
+        registrationType: 'GSTIN',
+        registrationNumber: '36AAZFP5239K1ZD',
+      }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Region Not Set Up' }) });
+  });
+
+  it('refuses a number with a typo on the number', async () => {
+    const { service } = registering(null, { '36': telangana });
+    await expect(
+      service.createRegistration('party-out', {
+        countryCode: 'IN',
+        registrationType: 'GSTIN',
+        registrationNumber: '36AAZFP5239K1ZE',
+      }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Invalid Registration Number',
+        errors: [expect.objectContaining({ field: 'registrationNumber' })],
+      }),
+    });
+  });
+
+  it("refuses a type that is not one of the country's tax registrations", async () => {
+    const { service } = registering(null, {});
+    await expect(
+      service.createRegistration('party-out', {
+        countryCode: 'DE',
+        registrationType: 'GSTIN',
+        registrationNumber: '36AAZFP5239K1ZD',
+      }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Unknown Registration Type' }) });
+  });
+
+  it('stores a national VAT number with no jurisdiction, prefix kept', async () => {
+    const { service, create } = registering(null, {});
+    await service.createRegistration('party-out', {
+      countryCode: 'DE',
+      registrationType: 'VAT',
+      registrationNumber: '136 695 976',
+    });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ registrationNumber: 'DE136695976', jurisdictionId: null }),
+    );
+  });
+
+  it('keeps an Other number as typed', async () => {
+    const { service, create } = registering(null, {});
+    await service.createRegistration('party-out', {
+      countryCode: 'KE',
+      registrationType: 'OTHER',
+      registrationNumber: ' P051234567X ',
+    });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ registrationNumber: 'P051234567X' }));
   });
 });

@@ -8,9 +8,17 @@ export class TaxRegistrationResponseDto {
   jurisdictionId: string | null;
   @ApiPropertyOptional({ nullable: true }) jurisdictionName: string | null;
   @ApiPropertyOptional({ nullable: true }) jurisdictionCode: string | null;
-  @ApiProperty({ description: 'GSTIN / VAT number as issued', example: '36ABCDE1234F1Z5' })
+  @ApiProperty({
+    description: 'Registration number in its stored form (separators dropped, upper-cased)',
+    example: '36ABCDE1234F1Z5',
+  })
   registrationNumber: string;
-  @ApiProperty({ enum: ['GSTIN', 'VAT', 'TIN', 'OTHER'] }) registrationType: string;
+  @ApiProperty({
+    description:
+      'Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed',
+    example: 'GSTIN',
+  })
+  registrationType: string;
   @ApiProperty({ description: 'The entity files under this one by default' }) isPrimary: boolean;
   @ApiProperty() isActive: boolean;
   @ApiProperty() createdAt: string;

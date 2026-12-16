@@ -37,8 +37,6 @@ import {
   SocialPlatformValues,
   suppliers,
   type TaxJurisdiction,
-  TaxJurisdictionLevelValues,
-  TaxRegistrationTypeValues,
   taxJurisdictions,
   wishlistItems,
 } from '@/db/schema';
@@ -394,27 +392,13 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
     return jurisdiction;
   }
 
-  // A GSTIN is issued per state, so it must name a state of its country; VAT, TIN and other numbers may be national
-  async findRegistrationJurisdictionOrThrow(registration: PartyRegistrationPlacement): Promise<TaxJurisdiction | null> {
-    const isGstin = registration.registrationType === TaxRegistrationTypeValues.GSTIN;
-    if (isGstin && !registration.jurisdictionId) {
-      throw new BadRequestException({
-        label: 'State Required',
-        detail: 'A GSTIN is issued per state. Choose the state this GSTIN is registered in.',
-        errors: [{ field: 'jurisdictionId', message: 'Choose a state' }],
-      });
-    }
-    const jurisdiction = await this.findJurisdictionInCountryOrThrow(
-      registration.jurisdictionId,
-      registration.countryCode,
-    );
-    if (isGstin && jurisdiction && jurisdiction.level !== TaxJurisdictionLevelValues.STATE) {
-      throw new BadRequestException({
-        label: 'State Required',
-        detail: `A GSTIN is issued per state, and ${jurisdiction.name} is a ${jurisdiction.level.toLowerCase()}. Choose its state.`,
-        errors: [{ field: 'jurisdictionId', message: 'Choose a state' }],
-      });
-    }
+  // Finds the jurisdiction of a country with a region code (a GSTIN's state code 36)
+  async findJurisdictionByRegionCode(countryCode: string, regionCode: string): Promise<TaxJurisdiction | undefined> {
+    const [jurisdiction] = await this.db
+      .select()
+      .from(taxJurisdictions)
+      .where(and(eq(taxJurisdictions.countryCode, countryCode), eq(taxJurisdictions.regionCode, regionCode)))
+      .limit(1);
     return jurisdiction;
   }
 

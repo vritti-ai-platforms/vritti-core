@@ -1,4 +1,4 @@
-import type { PartyTaxRegistration, TaxRegistrationScheme, TaxRegistrationType } from '@/db/schema';
+import type { PartyTaxRegistration, TaxRegistrationScheme } from '@/db/schema';
 
 export class PartyTaxRegistrationDto {
   id: string;
@@ -7,7 +7,8 @@ export class PartyTaxRegistrationDto {
   jurisdictionId: string | null;
   jurisdictionName: string | null;
   registrationNumber: string;
-  registrationType: TaxRegistrationType;
+  // A tax registration format code of the country (GSTIN, VAT, ABN, …) or OTHER
+  registrationType: string;
   scheme: TaxRegistrationScheme;
   isPrimary: boolean;
   isActive: boolean;

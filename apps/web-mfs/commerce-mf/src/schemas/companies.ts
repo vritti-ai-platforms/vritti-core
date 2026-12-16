@@ -15,8 +15,6 @@ import {
 } from './party-registrations';
 import { countryCodeField } from './tax-jurisdictions';
 
-export { REGISTRATION_TYPE_LABELS, REGISTRATION_TYPE_OPTIONS, type RegistrationType } from './party-registrations';
-
 export const ContactFunctionValues = {
   ACCOUNTS: 'ACCOUNTS',
   LOGISTICS: 'LOGISTICS',

@@ -10,9 +10,10 @@ import { FileText, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
+  displayRegistrationNumber,
   type PartyTaxRegistrationRow,
   REGISTRATION_SCHEME_LABELS,
-  REGISTRATION_TYPE_LABELS,
+  registrationTypeLabel,
 } from '@/schemas/party-registrations';
 import type { RegistrationsBinding } from '../../bindings';
 import { AddRegistrationDialog } from './forms/AddRegistrationDialog';
@@ -48,12 +49,25 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
       {
         accessorKey: 'registrationNumber',
         header: 'Number',
-        cell: ({ row }) => <StringCell value={row.original.registrationNumber} mono />,
+        cell: ({ row }) => (
+          <StringCell
+            value={displayRegistrationNumber(
+              row.original.countryCode,
+              row.original.registrationType,
+              row.original.registrationNumber,
+            )}
+            mono
+          />
+        ),
       },
       {
         accessorKey: 'registrationType',
         header: 'Type',
-        cell: ({ row }) => <Badge variant="outline">{REGISTRATION_TYPE_LABELS[row.original.registrationType]}</Badge>,
+        cell: ({ row }) => (
+          <Badge variant="outline">
+            {registrationTypeLabel(row.original.countryCode, row.original.registrationType)}
+          </Badge>
+        ),
       },
       {
         accessorKey: 'scheme',
@@ -113,7 +127,7 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
                 permission: binding.permissions.delete,
                 confirm: {
                   title: 'Delete registration?',
-                  description: `Delete the "${REGISTRATION_TYPE_LABELS[row.original.registrationType]}" registration ${row.original.registrationNumber}?`,
+                  description: `Delete the ${registrationTypeLabel(row.original.countryCode, row.original.registrationType)} ${row.original.registrationNumber}?`,
                   confirmLabel: 'Delete',
                   variant: 'destructive',
                 },

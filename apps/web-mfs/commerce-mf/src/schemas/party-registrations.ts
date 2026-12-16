@@ -1,29 +1,40 @@
+import type { SelectOption } from '@vritti/quantum-ui/Select';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z } from '@vritti/quantum-ui/zod';
+import { type NumberFormat, NumberKindValues, numberFormat, numberFormats } from '@vritti/standard-numbers';
 import { countryCodeField } from './tax-jurisdictions';
 
-// The commerce `tax_registration_type` enum — every registration form offers exactly these
-export const REGISTRATION_TYPES = ['GSTIN', 'VAT', 'TIN', 'OTHER'] as const;
-export type RegistrationType = (typeof REGISTRATION_TYPES)[number];
+// The registration type of a number no format covers yet, kept as typed; every other type is one of the country's tax
+// registration formats in @vritti/standard-numbers (GSTIN, VAT, ABN, TRN, …). The server checks the same
+export const OTHER_REGISTRATION_TYPE = 'OTHER';
 
-export const REGISTRATION_TYPE_LABELS: Record<RegistrationType, string> = {
-  GSTIN: 'GSTIN',
-  VAT: 'VAT',
-  TIN: 'TIN',
-  OTHER: 'Other',
-};
+// The country's format of a registration type, for its name, example and check; none for Other or an unknown type
+export function registrationFormat(countryCode: string, registrationType: string): NumberFormat | undefined {
+  if (registrationType === OTHER_REGISTRATION_TYPE) return undefined;
+  const format = numberFormat(countryCode, registrationType);
+  return format?.kinds.includes(NumberKindValues.TAX_REGISTRATION) ? format : undefined;
+}
 
-export const REGISTRATION_TYPE_OPTIONS = REGISTRATION_TYPES.map((value) => ({
-  value,
-  label: REGISTRATION_TYPE_LABELS[value],
-}));
+// The tax registration types of a country to pick from, Other last
+export function registrationTypeOptions(countryCode: string | undefined): SelectOption[] {
+  const formats = countryCode ? numberFormats(countryCode, NumberKindValues.TAX_REGISTRATION) : [];
+  return [
+    ...formats.map((format) => ({ value: format.code, label: format.name, description: format.localName })),
+    { value: OTHER_REGISTRATION_TYPE, label: 'Other', description: 'Kept as typed' },
+  ];
+}
 
-// A GSTIN is issued per state, so it names one; VAT, TIN and other numbers may be national
-const gstinNamesState = {
-  check: (data: { registrationType: RegistrationType; jurisdictionId?: string | null }) =>
-    data.registrationType !== 'GSTIN' || !!data.jurisdictionId,
-  params: { path: ['jurisdictionId'], message: 'A GSTIN is issued per state — select the state' },
-};
+// The name a registration type is shown under: its format's name, or Other
+export function registrationTypeLabel(countryCode: string, registrationType: string): string {
+  if (registrationType === OTHER_REGISTRATION_TYPE) return 'Other';
+  return registrationFormat(countryCode, registrationType)?.name ?? registrationType;
+}
+
+// A stored registration number in its format's grouping (CHE-107.787.577 MWST, 91-1144442); Other as stored
+export function displayRegistrationNumber(countryCode: string, registrationType: string, number: string): string {
+  const format = registrationFormat(countryCode, registrationType);
+  return format ? format.format(number) : number;
+}
 
 // The commerce `tax_registration_scheme` enum — how the party is registered under its number
 export const REGISTRATION_SCHEMES = ['REGULAR', 'COMPOSITION', 'SEZ'] as const;
@@ -43,16 +54,19 @@ export const REGISTRATION_SCHEME_OPTIONS = REGISTRATION_SCHEMES.map((value) => (
 export const partyRegistrationSchema = z
   .object({
     countryCode: countryCodeField,
-    jurisdictionId: z.uuid('Select a valid state').nullish(),
+    jurisdictionId: z.uuid('Select a valid jurisdiction').nullish(),
     registrationNumber: z
       .string({ error: 'Registration number is required' })
       .min(1, 'Registration number is required')
       .max(50, 'Registration number cannot exceed 50 characters'),
-    registrationType: z.enum(REGISTRATION_TYPES),
+    registrationType: z.string({ error: 'Registration type is required' }).min(1, 'Registration type is required'),
     scheme: z.enum(REGISTRATION_SCHEMES),
     isPrimary: z.boolean(),
   })
-  .refine(gstinNamesState.check, gstinNamesState.params);
+  .superRefine((data, ctx) => {
+    const check = registrationFormat(data.countryCode, data.registrationType)?.validate(data.registrationNumber);
+    if (check && !check.valid) ctx.addIssue({ code: 'custom', path: ['registrationNumber'], message: check.message });
+  });
 
 export type PartyRegistrationFormData = z.infer<typeof partyRegistrationSchema>;
 
@@ -60,7 +74,7 @@ export interface PartyRegistrationPayload {
   countryCode: string;
   jurisdictionId: string | null;
   registrationNumber: string;
-  registrationType: RegistrationType;
+  registrationType: string;
   scheme: RegistrationScheme;
   isPrimary: boolean;
 }
@@ -71,7 +85,7 @@ export interface PartyTaxRegistrationRow {
   jurisdictionId: string | null;
   jurisdictionName: string | null;
   registrationNumber: string;
-  registrationType: RegistrationType;
+  registrationType: string;
   scheme: RegistrationScheme;
   isPrimary: boolean;
   // Inactive registrations stay on record but cannot be picked for a supplier's site enrollment
@@ -86,5 +100,5 @@ export type PartyTaxRegistrationSelectSort = 'primary' | 'number';
 
 export interface PartyTaxRegistrationSelectFields {
   isPrimary: boolean;
-  registrationType: RegistrationType;
+  registrationType: string;
 }

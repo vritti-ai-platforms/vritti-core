@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, inArray, isNotNull, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, isNotNull, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -8,8 +8,6 @@ import {
   parties,
   partyTaxRegistrations,
   type TaxJurisdiction,
-  type TaxRegistrationType,
-  TaxRegistrationTypeValues,
   taxJurisdictions,
 } from '@/db/schema';
 
@@ -28,7 +26,7 @@ export interface PartyRegistrationPlacement {
   countryCode: string;
   jurisdictionId: string | null;
   registrationNumber: string;
-  registrationType: TaxRegistrationType;
+  registrationType: string;
 }
 
 @Injectable()
@@ -132,21 +130,8 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
     }
   }
 
-  // Returns a party's active tax registrations as select options, primary first; salesTaxOnly keeps GSTIN and VAT
-  findOptionsForSelect(
-    partyId: string,
-    query: SelectOptionsQueryDto,
-    options?: { salesTaxOnly?: boolean },
-  ): Promise<SelectQueryResult> {
-    const conditions: SQL[] = [];
-    if (options?.salesTaxOnly) {
-      conditions.push(
-        inArray(partyTaxRegistrations.registrationType, [
-          TaxRegistrationTypeValues.GSTIN,
-          TaxRegistrationTypeValues.VAT,
-        ]),
-      );
-    }
+  // Returns a party's active tax registrations as select options, primary first
+  findOptionsForSelect(partyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: partyTaxRegistrations.id } },
@@ -176,7 +161,6 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
         },
       },
       where: { partyId, isActive: true },
-      conditions,
     });
   }
 

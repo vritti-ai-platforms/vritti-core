@@ -12,8 +12,6 @@ import {
   MaxLength,
 } from 'class-validator';
 
-const TAX_REGISTRATION_TYPES = ['GSTIN', 'VAT', 'TIN', 'OTHER'] as const;
-type TaxRegistrationTypeValue = (typeof TAX_REGISTRATION_TYPES)[number];
 const TAX_REGISTRATION_SCHEMES = ['REGULAR', 'COMPOSITION', 'SEZ'] as const;
 type TaxRegistrationSchemeValue = (typeof TAX_REGISTRATION_SCHEMES)[number];
 
@@ -28,7 +26,8 @@ export class UpdatePersonRegistrationDto {
   countryCode?: string;
 
   @ApiPropertyOptional({
-    description: 'Jurisdiction in that country; null makes the registration national (not allowed for a GSTIN)',
+    description:
+      'Jurisdiction in that country; null makes the registration national, or places it in the region its number names',
     nullable: true,
   })
   @IsOptional()
@@ -43,10 +42,18 @@ export class UpdatePersonRegistrationDto {
   @MaxLength(50)
   registrationNumber?: string;
 
-  @ApiPropertyOptional({ description: 'Registration type', enum: TAX_REGISTRATION_TYPES })
+  @ApiPropertyOptional({
+    description:
+      'Tax registration type: a format code of the country (GSTIN, VAT, ABN, TRN, …), or OTHER for a number no format covers yet, kept as typed',
+    example: 'GSTIN',
+    maxLength: 30,
+  })
+  @Trim({ nullify: false })
   @IsOptional()
-  @IsIn(TAX_REGISTRATION_TYPES)
-  registrationType?: TaxRegistrationTypeValue;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(30)
+  registrationType?: string;
 
   @ApiPropertyOptional({
     description: 'How the party is registered — regular, composition scheme or SEZ unit',
