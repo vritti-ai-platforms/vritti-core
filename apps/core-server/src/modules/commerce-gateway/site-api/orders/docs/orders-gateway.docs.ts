@@ -1,12 +1,17 @@
 import { AddOrderItemsDto } from '@commerce/orders/dto/request/add-order-items.dto';
 import { AddOrderPackageMaterialDto } from '@commerce/orders/dto/request/add-order-package-material.dto';
 import { AddOrderPackageMaterialsDto } from '@commerce/orders/dto/request/add-order-package-materials.dto';
+import { CreateDelhiveryOrderShipmentDto } from '@commerce/orders/dto/request/create-delhivery-order-shipment.dto';
 import { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
 import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
+import { ORDER_SHIPMENT_DTOS } from '@commerce/orders/dto/request/create-provider-order-shipment.dto';
+import { CreateShadowfaxOrderShipmentDto } from '@commerce/orders/dto/request/create-shadowfax-order-shipment.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
+import { UndoOrderPickListDto } from '@commerce/orders/dto/request/undo-order-pick-list.dto';
 import { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
 import { UpdateOrderItemDto } from '@commerce/orders/dto/request/update-order-item.dto';
 import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
@@ -24,9 +29,18 @@ import {
   OrderShipmentLabelsResponseDto,
   OrderShipmentTrackingResponseDto,
 } from '@commerce/orders/dto/response/order-shipment-tracking-response.dto';
+import { OrderShipmentResponseDto } from '@commerce/orders/dto/response/order-shipping-response.dto';
 import { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiProduces, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiExtraModels,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 const ID = { name: 'id', description: 'Order ID' };
@@ -305,6 +319,49 @@ export function ApiMoveOrderPackage() {
   );
 }
 
+export function ApiUndoOrderPickList() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Undo the pick list of an order',
+      description:
+        'Takes the order back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the order is freed.',
+    }),
+    ApiParam(ID),
+    ApiBody({ type: UndoOrderPickListDto }),
+    ApiResponse({ status: 200, description: 'Pick list undone.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'A material return is malformed, or names a location that is not a storage location at the order’s site (`Not A Storage Location`).',
+    }),
+    ApiResponse({
+      status: 404,
+      description: 'Order not found, or a material named for return is not in the order’s packages.',
+    }),
+    ApiResponse({ status: 409, description: 'The order is on hold, or does not stand where this undo starts.' }),
+  );
+}
+
+export function ApiUndoOrderPacking() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Undo the packing of an order',
+      description:
+        'Reopens packing before the courier picks the order up: the order goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.',
+    }),
+    ApiParam(ID),
+    ApiBody({ type: UndoOrderPackingDto }),
+    ApiResponse({ status: 200, description: 'Packing reopened.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the order’s site (`Not A Storage Location`).',
+    }),
+    ApiResponse({ status: 404, description: 'Order not found.' }),
+    ApiResponse({ status: 409, description: 'The order is on hold, or does not stand where this undo starts.' }),
+  );
+}
+
 export function ApiAddOrderPackageMaterial() {
   return applyDecorators(
     ApiOperation({
@@ -440,6 +497,38 @@ export function ApiGetShipmentTracking() {
     ApiParam(SHIPMENT_ID),
     ApiResponse({ status: 200, description: 'Tracking retrieved.', type: OrderShipmentTrackingResponseDto }),
     ApiResponse(SHIPMENT_NOT_FOUND),
+  );
+}
+
+export function ApiCreateShipment() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Book an order's sealed packages with a courier",
+      description:
+        "Books the pickup with the courier named in the path. The body is that courier's own: Shadowfax takes the pickup and return types, Delhivery the pickup date, time and contact email.",
+    }),
+    ApiParam(ID),
+    ApiParam({ name: 'provider', description: 'The courier to book with', enum: Object.keys(ORDER_SHIPMENT_DTOS) }),
+    ApiExtraModels(CreateShadowfaxOrderShipmentDto, CreateDelhiveryOrderShipmentDto),
+    ApiBody({
+      schema: {
+        oneOf: [
+          { $ref: getSchemaPath(CreateShadowfaxOrderShipmentDto) },
+          { $ref: getSchemaPath(CreateDelhiveryOrderShipmentDto) },
+        ],
+      },
+    }),
+    ApiResponse({ status: 201, description: 'Pickup booked.', type: OrderShipmentResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        'The body does not fit the courier, the account is not enabled for the site or belongs to another courier, or the courier refused the booking.',
+    }),
+    ApiResponse({ status: 404, description: 'Order not found.' }),
+    ApiResponse({
+      status: 409,
+      description: 'The order is not packed, is on hold, has unsealed packages, or already has a live shipment.',
+    }),
   );
 }
 

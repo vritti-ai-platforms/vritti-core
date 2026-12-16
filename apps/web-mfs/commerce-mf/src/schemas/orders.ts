@@ -86,7 +86,9 @@ export type OrderAction =
   | 'MARK_RETURNED'
   | 'CANCEL'
   | 'HOLD'
-  | 'RELEASE_HOLD';
+  | 'RELEASE_HOLD'
+  | 'UNDO_PICK_LIST'
+  | 'UNDO_PACKING';
 
 export interface OrderItemData {
   id: string;
@@ -1025,16 +1027,81 @@ export function restockMaterialDefaults(sourceLocationId: string | null): Restoc
   return { outcome: 'RESTOCK', ...(sourceLocationId && { restockLocationId: sourceLocationId }) };
 }
 
+const materialReturnRows = z.array(
+  z.object({ materialId: z.string(), ...materialReturnFields }).refine(needsRestockLocation, RESTOCK_LOCATION_ISSUE),
+);
+
 // Cancelling an order with package material says, for each material, where it goes
-export const cancelOrderSchema = z.object({
-  materials: z.array(
-    z.object({ materialId: z.string(), ...materialReturnFields }).refine(needsRestockLocation, RESTOCK_LOCATION_ISSUE),
-  ),
-});
+export const cancelOrderSchema = z.object({ materials: materialReturnRows });
 
 export type CancelOrderFormData = z.infer<typeof cancelOrderSchema>;
 
-export function toMaterialReturns(data: CancelOrderFormData): MaterialReturn[] {
+export const undoOrderPickListSchema = z.object({ materials: materialReturnRows });
+
+export type UndoOrderPickListFormData = z.infer<typeof undoOrderPickListSchema>;
+
+export interface UndoOrderPickListPayload {
+  materialReturns?: MaterialReturn[];
+}
+
+export interface UndoOrderPickListVars extends UndoOrderPickListPayload {
+  id: string;
+}
+
+export const UndoPackingStockValues = {
+  KEEP: 'KEEP',
+  MOVE: 'MOVE',
+} as const;
+
+export type UndoPackingStock = (typeof UndoPackingStockValues)[keyof typeof UndoPackingStockValues];
+
+export const UNDO_PACKING_STOCK_OPTIONS = [
+  {
+    value: UndoPackingStockValues.KEEP,
+    label: 'Keep in the shipping area',
+    description: 'The packed stock stays where it waits now, held for the order.',
+  },
+  {
+    value: UndoPackingStockValues.MOVE,
+    label: 'Move to a location',
+    description: 'The packed stock moves to a storage location at this site and stays held for the order.',
+  },
+];
+
+export const undoOrderPackingSchema = z
+  .object({
+    stock: z.enum([UndoPackingStockValues.KEEP, UndoPackingStockValues.MOVE]),
+    locationId: z.uuid().nullable().optional(),
+    clearShippingArea: z.boolean(),
+  })
+  .refine((data) => data.stock === UndoPackingStockValues.KEEP || !!data.locationId, {
+    path: ['locationId'],
+    message: 'Choose the storage location the packed stock moves to',
+  });
+
+export type UndoOrderPackingFormData = z.infer<typeof undoOrderPackingSchema>;
+
+export interface UndoOrderPackingPayload {
+  stock: UndoPackingStock;
+  locationId?: string;
+  clearShippingArea?: boolean;
+}
+
+export interface UndoOrderPackingVars extends UndoOrderPackingPayload {
+  id: string;
+}
+
+// Builds the reopen as the API takes it: a location and the shipping area choice only for packed stock that moves
+export function toUndoOrderPackingPayload(data: UndoOrderPackingFormData): UndoOrderPackingPayload {
+  if (data.stock === UndoPackingStockValues.KEEP) return { stock: data.stock };
+  return {
+    stock: data.stock,
+    ...(data.locationId && { locationId: data.locationId }),
+    clearShippingArea: data.clearShippingArea,
+  };
+}
+
+export function toMaterialReturns(data: CancelOrderFormData | UndoOrderPickListFormData): MaterialReturn[] {
   return data.materials.map((material) => ({
     materialId: material.materialId,
     restockLocationId: toRestockLocationId(material),
@@ -1253,12 +1320,10 @@ export function isLiveShipment(shipment: OrderShipment): boolean {
   return shipment.status !== 'CANCELLED';
 }
 
-const PICKUP_REQUEST_PROVIDERS = ['delhivery'];
-
-// True when the courier must be told when to collect
-export function needsPickupRequest(providerCode: string): boolean {
-  return PICKUP_REQUEST_PROVIDERS.includes(providerCode);
-}
+export const ShipmentProviderValues = {
+  SHADOWFAX: 'shadowfax',
+  DELHIVERY: 'delhivery',
+} as const;
 
 export const ShipmentPickupTypeValues = {
   SELLER: 'SELLER',
@@ -1298,13 +1363,6 @@ export const SHIPMENT_RETURN_TYPE_OPTIONS = [
   },
 ];
 
-const PICKUP_AND_RETURN_TYPE_PROVIDERS = ['shadowfax'];
-
-// True when the courier lets the booking choose who hands the parcel over and where an undelivered one goes back
-export function offersPickupAndReturnTypes(providerCode: string): boolean {
-  return PICKUP_AND_RETURN_TYPE_PROVIDERS.includes(providerCode);
-}
-
 // The parts of an address a courier needs beyond those its country requires
 const COURIER_PARTS = ['city', 'region', 'postalCode'] as const;
 
@@ -1314,10 +1372,10 @@ export function needsDeliveryAddress(order: Pick<OrderDetail, 'shipmentAddress' 
   return !address || COURIER_PARTS.some((part) => !address[part]) || !order.customerPhone;
 }
 
-// What a courier is booked with beyond the packages: when it should collect and an email, for a courier that collects
-// only when asked, and an address and phone when the order has none a courier can use
-export function buildCreateShipmentSchema(askAddress: boolean) {
-  const deliveryAddress = z
+// The phone and address a courier delivers to, asked only when the order has none a courier can use
+function courierDeliveryAddressSchema(askAddress: boolean) {
+  if (!askAddress) return z.undefined();
+  return z
     .object({ phone: z.string().trim().min(1, 'Phone is required'), address: zodAddressField() })
     .superRefine((data, ctx) => {
       for (const part of COURIER_PARTS) {
@@ -1325,38 +1383,59 @@ export function buildCreateShipmentSchema(askAddress: boolean) {
           ctx.addIssue({ code: 'custom', path: ['address', part], message: 'Required by the courier' });
       }
     });
-  return z
-    .object({
-      askPickup: z.boolean(),
-      pickupAt: z.string().nullable(),
-      pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
-      askTypes: z.boolean(),
-      pickupType: z.enum(ShipmentPickupTypeValues, 'Choose a pickup type'),
-      returnType: z.enum(ShipmentReturnTypeValues, 'Choose a return type'),
-      deliveryAddress: askAddress ? deliveryAddress : z.undefined(),
-    })
-    .superRefine((data, ctx) => {
-      if (data.askPickup && (!data.pickupAt || Number.isNaN(Date.parse(data.pickupAt)))) {
-        ctx.addIssue({ code: 'custom', path: ['pickupAt'], message: 'Pickup date and time are required' });
-      }
-    });
 }
 
-export type CreateShipmentFormValues = z.input<ReturnType<typeof buildCreateShipmentSchema>>;
-export type CreateShipmentFormData = z.output<ReturnType<typeof buildCreateShipmentSchema>>;
+// What Shadowfax is booked with beyond the packages: who hands the parcel over and where an undelivered one goes back
+export function buildShadowfaxShipmentSchema(askAddress: boolean) {
+  return z.object({
+    pickupType: z.enum(ShipmentPickupTypeValues, 'Choose a pickup type'),
+    returnType: z.enum(ShipmentReturnTypeValues, 'Choose a return type'),
+    deliveryAddress: courierDeliveryAddressSchema(askAddress),
+  });
+}
 
-export interface CreateOrderShipmentPayload {
+export type ShadowfaxShipmentFormValues = z.input<ReturnType<typeof buildShadowfaxShipmentSchema>>;
+export type ShadowfaxShipmentFormData = z.output<ReturnType<typeof buildShadowfaxShipmentSchema>>;
+
+// What Delhivery is booked with beyond the packages: when it should collect, and an email for a site it does not know yet
+export function buildDelhiveryShipmentSchema(askAddress: boolean) {
+  return z.object({
+    pickupAt: z
+      .string()
+      .nullable()
+      .transform((value, ctx) => {
+        if (value && !Number.isNaN(Date.parse(value))) return value;
+        ctx.addIssue({ code: 'custom', message: 'Pickup date and time are required' });
+        return z.NEVER;
+      }),
+    pickupEmail: z.union([z.literal(''), z.email('Enter a valid email')]),
+    deliveryAddress: courierDeliveryAddressSchema(askAddress),
+  });
+}
+
+export type DelhiveryShipmentFormValues = z.input<ReturnType<typeof buildDelhiveryShipmentSchema>>;
+export type DelhiveryShipmentFormData = z.output<ReturnType<typeof buildDelhiveryShipmentSchema>>;
+
+interface OrderShipmentPayload {
   accountId: string;
-  // Where to deliver instead of the order's own address, and the receiver's phone
   deliveryAddress?: { phone: string; address: Address };
-  // For a courier that must be asked to collect: the day and the time, on the site's clock
-  pickupDate?: string;
-  pickupTime?: string;
-  // Needed the first time a courier registers the site as a pickup place
-  pickupEmail?: string;
-  pickupType?: ShipmentPickupType;
-  returnType?: ShipmentReturnType;
 }
+
+export interface ShadowfaxShipmentPayload extends OrderShipmentPayload {
+  pickupType: ShipmentPickupType;
+  returnType: ShipmentReturnType;
+}
+
+export interface DelhiveryShipmentPayload extends OrderShipmentPayload {
+  pickupDate: string;
+  pickupTime: string;
+  pickupEmail?: string;
+}
+
+export type CreateOrderShipmentVars = { id: string } & (
+  | { provider: typeof ShipmentProviderValues.SHADOWFAX; data: ShadowfaxShipmentPayload }
+  | { provider: typeof ShipmentProviderValues.DELHIVERY; data: DelhiveryShipmentPayload }
+);
 
 // Reads a moment as the day and time on the site's clock, which the couriers take a pickup in; the browser's clock when
 // the workspace has no timezone
@@ -1377,23 +1456,30 @@ function siteClock(instant: string, timeZone: string | null): { pickupDate: stri
   };
 }
 
-// The booking form as the API takes it: the pickup request only when it was asked for
-export function toCreateShipmentPayload(
+// The Shadowfax booking form as the API takes it; a warehouse pickup always returns to the origin
+export function toShadowfaxShipmentPayload(
   accountId: string,
-  data: CreateShipmentFormData,
-  timeZone: string | null,
-): CreateOrderShipmentPayload {
+  data: ShadowfaxShipmentFormData,
+): ShadowfaxShipmentPayload {
   return {
     accountId,
     ...(data.deliveryAddress ? { deliveryAddress: data.deliveryAddress } : {}),
-    ...(data.askPickup && data.pickupAt ? siteClock(data.pickupAt, timeZone) : {}),
-    ...(data.askPickup && data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
-    ...(data.askTypes
-      ? {
-          pickupType: data.pickupType,
-          returnType:
-            data.pickupType === ShipmentPickupTypeValues.WAREHOUSE ? ShipmentReturnTypeValues.ORIGIN : data.returnType,
-        }
-      : {}),
+    pickupType: data.pickupType,
+    returnType:
+      data.pickupType === ShipmentPickupTypeValues.WAREHOUSE ? ShipmentReturnTypeValues.ORIGIN : data.returnType,
+  };
+}
+
+// The Delhivery booking form as the API takes it, the pickup moment read on the site's clock
+export function toDelhiveryShipmentPayload(
+  accountId: string,
+  data: DelhiveryShipmentFormData,
+  timeZone: string | null,
+): DelhiveryShipmentPayload {
+  return {
+    accountId,
+    ...(data.deliveryAddress ? { deliveryAddress: data.deliveryAddress } : {}),
+    ...siteClock(data.pickupAt, timeZone),
+    ...(data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
   };
 }

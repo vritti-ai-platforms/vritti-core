@@ -88,6 +88,11 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
     await this.db.update(orderPackageItems).set({ allocationId }).where(eq(orderPackageItems.id, id));
   }
 
+  // Clears the shipping area of every package of the order
+  async clearShippingLocations(orderId: string): Promise<void> {
+    await this.updateMany(eq(orderPackages.orderId, orderId), { shippingLocationId: null });
+  }
+
   // Returns one package of the order with its type name and item count, locked for the caller's transaction
   async findForUpdate(orderId: string, id: string): Promise<OrderPackageRow | undefined> {
     const rows = await this.db

@@ -19,6 +19,7 @@ import {
   type ProviderServiceabilityRoute,
   type ProviderShipmentUpdate,
   type ProviderTracking,
+  type ShadowfaxBookingOptions,
   type WebhookTestResult,
 } from '../provider-transport';
 import { clip, fingerprint, isRecord, parseJsonObject, readText } from '../webhook-payload';
@@ -104,7 +105,7 @@ const RATE_CURRENCY = 'INR';
 const ITEM_CATEGORY = 'General';
 
 // Shadowfax's forward logistics API (developer.shadowfax.in), authenticated with the account's static API token
-export class ShadowfaxTransport implements LogisticsProviderTransport {
+export class ShadowfaxTransport implements LogisticsProviderTransport<ShadowfaxBookingOptions> {
   readonly code = ProviderCodeValues.SHADOWFAX;
   readonly credentialFields = [API_TOKEN_FIELD] as const;
 
@@ -186,8 +187,11 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
+    options: ShadowfaxBookingOptions,
   ): Promise<ProviderBooking> {
-    if (shipment.packages.length > 1) return this.bookMultiPackage(this.auth(credentials, mode), mode, shipment);
+    if (shipment.packages.length > 1) {
+      return this.bookMultiPackage(this.auth(credentials, mode), mode, shipment, options);
+    }
 
     const body = {
       order_details: {
@@ -199,16 +203,16 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         actual_weight: toKilograms(shipment.weightGrams),
       },
       customer_details: toShadowfaxAddress(shipment.deliveryAddress),
-      pickup_details: { pickup_type: shipment.pickupType.toLowerCase(), ...toShadowfaxAddress(shipment.pickupAddress) },
-      return_details: { return_type: shipment.returnType.toLowerCase(), ...toShadowfaxAddress(shipment.returnAddress) },
+      pickup_details: { pickup_type: options.pickupType.toLowerCase(), ...toShadowfaxAddress(shipment.pickupAddress) },
+      return_details: { return_type: options.returnType.toLowerCase(), ...toShadowfaxAddress(shipment.returnAddress) },
       product_details: shipment.items.map((item, index) => ({
         sku_name: item.name,
         sku_id: item.sku ?? `ITEM-${index + 1}`,
         price: toRupees(BigInt(item.price)),
-        quantity: item.quantity,
         category: ITEM_CATEGORY,
         ...(item.commodityCode ? { hsn_code: item.commodityCode } : {}),
         invoice_no: shipment.invoiceNumber,
+        additional_details: { quantity: item.quantity },
       })),
     };
     console.log(`[Shadowfax] booking ${shipment.reference} POST ${SHADOWFAX_API_HOSTS[mode]}/v3/clients/orders/`);
@@ -249,6 +253,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     auth: ShadowfaxAuth,
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
+    options: ShadowfaxBookingOptions,
   ): Promise<ProviderBooking> {
     if (shipment.paymentMode === 'COD') {
       throw new BadRequestException({
@@ -278,8 +283,8 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         package_count: boxes.length,
       },
       customer_details: toShadowfaxAddress(shipment.deliveryAddress),
-      pickup_details: { pickup_type: shipment.pickupType.toLowerCase(), ...toShadowfaxAddress(shipment.pickupAddress) },
-      return_details: { return_type: shipment.returnType.toLowerCase(), ...toShadowfaxAddress(shipment.returnAddress) },
+      pickup_details: { pickup_type: options.pickupType.toLowerCase(), ...toShadowfaxAddress(shipment.pickupAddress) },
+      return_details: { return_type: options.returnType.toLowerCase(), ...toShadowfaxAddress(shipment.returnAddress) },
       product_details: shipment.items.map((item, index) => ({
         sku_name: item.name,
         sku_id: item.sku ?? `ITEM-${index + 1}`,

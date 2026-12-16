@@ -23,6 +23,7 @@ import {
   inventoryItems,
   LocationRoleValues,
   locations,
+  type NewOrder,
   type NewOrderItem,
   type NewOrderItemComponent,
   type NewOrderItemQuantAllocation,
@@ -168,6 +169,24 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return rows[0];
   }
 
+  // Updates an order only while it still has the status, shipment status and hold given, saying whether it did
+  async updateInState(
+    id: string,
+    state: Pick<Order, 'status' | 'shipmentStatus' | 'onHold'>,
+    data: Partial<NewOrder>,
+  ): Promise<boolean> {
+    const { count } = await this.updateMany(
+      and(
+        eq(orders.id, id),
+        eq(orders.status, state.status),
+        state.shipmentStatus ? eq(orders.shipmentStatus, state.shipmentStatus) : isNull(orders.shipmentStatus),
+        eq(orders.onHold, state.onHold),
+      ) as SQL,
+      data,
+    );
+    return count > 0;
+  }
+
   // Returns all line items for an order
   async findItemsByOrderId(orderId: string): Promise<OrderItem[]> {
     return this.db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
@@ -284,6 +303,11 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
       .where(eq(orderItems.orderId, orderId));
   }
 
+  // Marks every line of the order packed for none, keeping the stock set aside for it
+  async unfulfilItems(orderId: string): Promise<void> {
+    await this.db.update(orderItems).set({ fulfilledQuantity: 0 }).where(eq(orderItems.orderId, orderId));
+  }
+
   // Takes every line of the order back to nothing set aside and nothing packed
   async resetItemsStock(orderId: string): Promise<void> {
     await this.db
@@ -322,6 +346,14 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     await this.db
       .update(orderItemQuantAllocations)
       .set({ quantId, packedAt })
+      .where(eq(orderItemQuantAllocations.id, id));
+  }
+
+  // Takes an allocation out of its packed state, still held for the order, pointing it at the quant its stock sits in
+  async unpackQuantAllocation(id: string, quantId: string): Promise<void> {
+    await this.db
+      .update(orderItemQuantAllocations)
+      .set({ quantId, packedAt: null })
       .where(eq(orderItemQuantAllocations.id, id));
   }
 

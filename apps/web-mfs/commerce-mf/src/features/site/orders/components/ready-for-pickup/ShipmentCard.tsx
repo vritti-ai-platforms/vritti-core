@@ -108,10 +108,10 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, cou
   // Asks before cancelling, since the courier drops the pickup at once
   const cancel = () => {
     void confirm({
-      title: 'Cancel shipment?',
-      description: `${provider} will not collect ${order.orderNumber}. The order goes back to Create Shipment with the packages still packed, so you can book again.`,
-      confirmLabel: 'Cancel Shipment',
-      cancelLabel: 'Keep Shipment',
+      title: 'Cancel pickup?',
+      description: `${provider} will not collect ${order.orderNumber}. The order goes back to Create Shipment with the packages still packed, so you can create a pickup again.`,
+      confirmLabel: 'Cancel Pickup',
+      cancelLabel: 'Keep Pickup',
       variant: 'destructive',
       onConfirm: () => cancelMutation.mutateAsync({ id: order.id, shipmentId: shipment.id }),
     });
@@ -242,7 +242,7 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, cou
             variant="outline"
             size="sm"
             className="text-destructive-ink"
-            permission={SITE_ORDERS.edit}
+            permission={SITE_ORDERS.cancelPickup}
             disabled={readOnly || !isCancellable || cancelMutation.isPending}
             disabledTip={
               !isCancellable
@@ -253,7 +253,7 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ order, shipment, cou
             }
             onClick={cancel}
           >
-            Cancel Shipment
+            Cancel Pickup
           </Button>
           {shipment.trackingUrl && (
             <Button variant="outline" size="sm" asChild>

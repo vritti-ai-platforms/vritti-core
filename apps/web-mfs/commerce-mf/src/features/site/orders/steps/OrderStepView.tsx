@@ -40,13 +40,16 @@ export const OrderStepView = ({ order, viewed }: OrderStepViewProps) => {
       <PackingStep
         order={order}
         editable={isCurrent}
-        actions={<OrderStepActions order={order} only={['MARK_PACKED', 'HAND_OVER']} disabled={!isCurrent} />}
+        actions={
+          <OrderStepActions order={order} only={['MARK_PACKED', 'HAND_OVER', 'UNDO_PICK_LIST']} disabled={!isCurrent} />
+        }
       />
     );
   }
   if (viewed === 'SHIPMENT_PENDING') {
     return (
-      <div ref={fill.ref} style={{ minHeight: fill.height }}>
+      <div ref={fill.ref} style={{ minHeight: fill.height }} className="flex flex-col gap-4">
+        <OrderStepActions order={order} only={['UNDO_PACKING']} disabled={!isCurrent} />
         <CreateShipmentStep order={order} readOnly={!isCurrent} />
       </div>
     );

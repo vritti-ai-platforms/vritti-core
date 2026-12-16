@@ -5,13 +5,18 @@ import { AddOrderPackagingDto } from '@commerce/orders/dto/request/add-order-pac
 import { ChangeOrderAllocationDto } from '@commerce/orders/dto/request/change-order-allocation.dto';
 import { CreateOrderDto } from '@commerce/orders/dto/request/create-order.dto';
 import { CreateOrderPackageDto } from '@commerce/orders/dto/request/create-order-package.dto';
-import { CreateOrderShipmentDto } from '@commerce/orders/dto/request/create-order-shipment.dto';
+import {
+  type CreateProviderOrderShipmentDto,
+  ORDER_SHIPMENT_DTOS,
+} from '@commerce/orders/dto/request/create-provider-order-shipment.dto';
 import { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
+import { UndoOrderPickListDto } from '@commerce/orders/dto/request/undo-order-pick-list.dto';
 import { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
 import { UpdateOrderItemDto } from '@commerce/orders/dto/request/update-order-item.dto';
 import { UpdateOrderPackageMaterialDto } from '@commerce/orders/dto/request/update-order-package-material.dto';
@@ -65,6 +70,7 @@ import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import type { FastifyReply } from 'fastify';
+import { DiscriminatedParamBody } from '@/common/decorators/discriminated-param-body.decorator';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { SiteId } from '@/security/decorators';
@@ -75,6 +81,7 @@ import {
   ApiCreateOrder,
   ApiCreateOrderManualPayment,
   ApiCreateOrderPackage,
+  ApiCreateShipment,
   ApiDeleteOrderManualPayment,
   ApiDeleteOrderPackage,
   ApiFindOrderCounts,
@@ -90,6 +97,8 @@ import {
   ApiReopenOrderPackage,
   ApiSealOrderPackage,
   ApiSetOrderPaymentStatus,
+  ApiUndoOrderPacking,
+  ApiUndoOrderPickList,
   ApiUnpackOrderPackageItem,
   ApiUpdateOrderCharges,
   ApiUpdateOrderItem,
@@ -281,6 +290,26 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.releaseHold(id);
   }
 
+  // Takes the order back to unfulfilled, deleting its packages and freeing the stock set aside for it
+  @Post(':id/undo/pick-list')
+  @RequirePermission(SITE_ORDERS.undoPickList)
+  @HttpCode(HttpStatus.OK)
+  @ApiUndoOrderPickList()
+  undoPickList(@Param('id') id: string, @Body() dto: UndoOrderPickListDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/undo/pick-list`);
+    return this.ordersGatewayService.undoPickList(id, dto);
+  }
+
+  // Reopens the packing of an order before pickup, keeping its packed stock in the shipping area or moving it to storage
+  @Post(':id/undo/packing')
+  @RequirePermission(SITE_ORDERS.undoPacking)
+  @HttpCode(HttpStatus.OK)
+  @ApiUndoOrderPacking()
+  undoPacking(@Param('id') id: string, @Body() dto: UndoOrderPackingDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/undo/packing`);
+    return this.ordersGatewayService.undoPacking(id, dto);
+  }
+
   // Moves one pick of the order to other stock of the same item, before it is packed
   @Post(':id/allocations/:allocationId/change')
   @RequirePermission(SITE_ORDERS.edit)
@@ -391,21 +420,23 @@ export class OrdersGatewayController {
     return this.ordersGatewayService.checkRefund(id, paymentIntentId);
   }
 
-  // Books the order's one sealed package with one of the site's couriers
-  @Post(':id/shipments')
+  // Books the order's sealed packages with the courier named in the path, the body checked against that courier's DTO
+  @Post(':id/shipments/:provider')
   @RequirePermission(SITE_ORDERS.edit)
   @HttpCode(HttpStatus.CREATED)
+  @ApiCreateShipment()
   createShipment(
     @Param('id') id: string,
     @SiteId() siteId: string,
-    @Body() dto: CreateOrderShipmentDto,
+    @DiscriminatedParamBody('provider', ORDER_SHIPMENT_DTOS) dto: CreateProviderOrderShipmentDto,
   ): Promise<OrderShipmentResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/shipments/${dto.provider}`);
     return this.orderShipmentsService.createShipment(id, siteId, dto);
   }
 
   // Cancels the order's parcel at its courier before pickup
   @Post(':id/shipments/:shipmentId/cancel')
-  @RequirePermission(SITE_ORDERS.edit)
+  @RequirePermission(SITE_ORDERS.cancelPickup)
   @HttpCode(HttpStatus.OK)
   cancelShipment(@Param('id') id: string, @Param('shipmentId') shipmentId: string): Promise<OrderShipmentResponseDto> {
     return this.orderShipmentsService.cancelShipment(id, shipmentId);

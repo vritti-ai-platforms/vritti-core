@@ -30993,6 +30993,120 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/undo/pick-list": {
+      "post": {
+        "description": "Takes the order back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the order is freed.",
+        "operationId": "OrdersGatewayController_undoPickList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoOrderPickListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pick list undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A material return is malformed, or names a location that is not a storage location at the order’s site (`Not A Storage Location`)."
+          },
+          "404": {
+            "description": "Order not found, or a material named for return is not in the order’s packages."
+          },
+          "409": {
+            "description": "The order is on hold, or does not stand where this undo starts."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo the pick list of an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/undo/packing": {
+      "post": {
+        "description": "Reopens packing before the courier picks the order up: the order goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.",
+        "operationId": "OrdersGatewayController_undoPacking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoOrderPackingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Packing reopened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the order’s site (`Not A Storage Location`)."
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The order is on hold, or does not stand where this undo starts."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo the packing of an order",
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/allocations/{allocationId}/change": {
       "post": {
         "operationId": "OrdersGatewayController_changeAllocation",
@@ -31438,15 +31552,30 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/shipments": {
+    "/commerce-api/site/orders/{id}/shipments/{provider}": {
       "post": {
+        "description": "Books the pickup with the courier named in the path. The body is that courier's own: Shadowfax takes the pickup and return types, Delhivery the pickup date, time and contact email.",
         "operationId": "OrdersGatewayController_createShipment",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
+            "description": "Order ID",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "description": "The courier to book with",
+            "schema": {
+              "enum": [
+                "shadowfax",
+                "delhivery"
+              ],
               "type": "string"
             }
           }
@@ -31456,14 +31585,37 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateOrderShipmentDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateShadowfaxOrderShipmentDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateDelhiveryOrderShipmentDto"
+                  }
+                ]
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "Pickup booked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderShipmentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body does not fit the courier, the account is not enabled for the site or belongs to another courier, or the courier refused the booking."
+          },
+          "404": {
+            "description": "Order not found."
+          },
+          "409": {
+            "description": "The order is not packed, is on hold, has unsealed packages, or already has a live shipment."
           }
         },
         "security": [
@@ -31471,6 +31623,7 @@
             "bearer": []
           }
         ],
+        "summary": "Book an order's sealed packages with a courier",
         "tags": [
           "Commerce - Orders"
         ]
@@ -83043,6 +83196,44 @@
           "reason"
         ]
       },
+      "UndoOrderPickListDto": {
+        "type": "object",
+        "properties": {
+          "materialReturns": {
+            "description": "Where each listed package material goes as the order’s packages are deleted; material not listed goes back to where it came from",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialReturnDto"
+            }
+          }
+        }
+      },
+      "UndoOrderPackingDto": {
+        "type": "object",
+        "properties": {
+          "stock": {
+            "type": "string",
+            "description": "What happens to the packed stock: KEEP leaves it in the shipping area, MOVE takes it to the storage location in locationId",
+            "enum": [
+              "KEEP",
+              "MOVE"
+            ],
+            "example": "KEEP"
+          },
+          "locationId": {
+            "type": "string",
+            "description": "Storage location at the order’s site the packed stock moves to. Required when stock is MOVE",
+            "format": "uuid"
+          },
+          "clearShippingArea": {
+            "type": "boolean",
+            "description": "With MOVE, also clear the packages' shipping area; ignored with KEEP"
+          }
+        },
+        "required": [
+          "stock"
+        ]
+      },
       "ChangeOrderAllocationDto": {
         "type": "object",
         "properties": {
@@ -83168,7 +83359,45 @@
           "address"
         ]
       },
-      "CreateOrderShipmentDto": {
+      "CreateShadowfaxOrderShipmentDto": {
+        "type": "object",
+        "properties": {
+          "accountId": {
+            "type": "string",
+            "description": "The courier account to book with, one of those enabled for the site"
+          },
+          "deliveryAddress": {
+            "description": "Where to deliver instead of the order's own address, for an order whose address a courier can't use",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShipmentDeliveryAddressDto"
+              }
+            ]
+          },
+          "pickupType": {
+            "type": "string",
+            "description": "Who hands the parcel to Shadowfax: a rider collects from the store, or it is handed over at a warehouse",
+            "enum": [
+              "SELLER",
+              "WAREHOUSE"
+            ]
+          },
+          "returnType": {
+            "type": "string",
+            "description": "Where an undelivered parcel goes back; a warehouse pickup always goes back to the origin",
+            "enum": [
+              "SELLER",
+              "ORIGIN"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "pickupType",
+          "returnType"
+        ]
+      },
+      "CreateDelhiveryOrderShipmentDto": {
         "type": "object",
         "properties": {
           "accountId": {
@@ -83185,7 +83414,7 @@
           },
           "pickupDate": {
             "type": "string",
-            "description": "The day the courier is asked to collect, for a courier that must be asked (Delhivery)",
+            "description": "The day Delhivery is asked to collect, on the site’s clock",
             "example": "2026-11-28"
           },
           "pickupTime": {
@@ -83195,27 +83424,299 @@
           },
           "pickupEmail": {
             "type": "string",
-            "description": "A contact email for the site, needed the first time a courier registers it as a pickup place"
-          },
-          "pickupType": {
-            "type": "string",
-            "description": "Who hands the parcel to the courier: the store or a warehouse, for a courier that offers the choice (Shadowfax)",
-            "enum": [
-              "SELLER",
-              "WAREHOUSE"
-            ]
-          },
-          "returnType": {
-            "type": "string",
-            "description": "Where an undelivered parcel goes back: the store or the origin warehouse (Shadowfax)",
-            "enum": [
-              "SELLER",
-              "ORIGIN"
-            ]
+            "description": "A contact email for the site, needed the first time Delhivery registers it as a pickup place"
           }
         },
         "required": [
-          "accountId"
+          "accountId",
+          "pickupDate",
+          "pickupTime"
+        ]
+      },
+      "ShipmentAddressResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Who hands over or receives the parcel there"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "address": {
+            "$ref": "#/components/schemas/AddressDto"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "address"
+        ]
+      },
+      "ShipmentEventResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "Where the parcel stood, in our words",
+            "example": "IN_TRANSIT"
+          },
+          "providerStatus": {
+            "type": "string",
+            "description": "The courier's own status code",
+            "example": "picked"
+          },
+          "providerStatusText": {
+            "type": "object",
+            "description": "The courier's wording",
+            "nullable": true
+          },
+          "remarks": {
+            "type": "object",
+            "nullable": true
+          },
+          "location": {
+            "type": "object",
+            "nullable": true
+          },
+          "occurredAt": {
+            "type": "string",
+            "description": "ISO timestamp of when it happened at the courier"
+          },
+          "packageSequence": {
+            "type": "number",
+            "description": "The number of the package the update is about; null for a shipment without packages recorded",
+            "nullable": true,
+            "example": 1
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "providerStatus",
+          "occurredAt"
+        ]
+      },
+      "OrderShipmentPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Shipment package ID"
+          },
+          "packageId": {
+            "type": "string",
+            "description": "The order package it carries"
+          },
+          "sequence": {
+            "type": "number",
+            "description": "The package’s number within the order, from 1",
+            "example": 1
+          },
+          "awbNumber": {
+            "type": "string",
+            "description": "The package’s own tracking number",
+            "nullable": true
+          },
+          "weightGrams": {
+            "type": "number",
+            "description": "What the package weighs, in grams",
+            "example": 800
+          },
+          "lengthCm": {
+            "type": "number",
+            "description": "Length in whole cm",
+            "nullable": true
+          },
+          "widthCm": {
+            "type": "number",
+            "description": "Width in whole cm",
+            "nullable": true
+          },
+          "heightCm": {
+            "type": "number",
+            "description": "Height in whole cm",
+            "nullable": true
+          },
+          "chargedWeightGrams": {
+            "type": "number",
+            "description": "The greater of the weight and the volumetric weight, in grams",
+            "example": 1200
+          },
+          "status": {
+            "type": "string",
+            "description": "Where this package stands: PICKUP_PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNING, RETURNED, CANCELLED or LOST",
+            "example": "PICKUP_PENDING"
+          },
+          "statusAt": {
+            "type": "string",
+            "description": "ISO timestamp of the courier update the status comes from; null before the first one",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "packageId",
+          "sequence",
+          "weightGrams",
+          "chargedWeightGrams",
+          "status"
+        ]
+      },
+      "OrderShipmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "The courier account it was booked with"
+          },
+          "providerCode": {
+            "type": "string",
+            "example": "shadowfax"
+          },
+          "mode": {
+            "type": "string",
+            "example": "TEST"
+          },
+          "status": {
+            "type": "string",
+            "description": "PICKUP_PENDING, IN_TRANSIT, OUT_FOR_DELIVERY, DELIVERED, DELIVERY_FAILED, RETURNING, RETURNED, CANCELLED or LOST"
+          },
+          "awbNumber": {
+            "type": "object",
+            "description": "The tracking number",
+            "nullable": true
+          },
+          "clientOrderId": {
+            "type": "string",
+            "description": "Our reference for the booking, which the courier keeps as its client order id",
+            "nullable": true,
+            "example": "ORD-00066-1"
+          },
+          "paymentMode": {
+            "type": "string",
+            "example": "PREPAID"
+          },
+          "codAmount": {
+            "type": "string",
+            "description": "Cash to collect, in minor units"
+          },
+          "weightGrams": {
+            "type": "number",
+            "example": 800
+          },
+          "pickupAddress": {
+            "$ref": "#/components/schemas/ShipmentAddressResponseDto"
+          },
+          "deliveryAddress": {
+            "$ref": "#/components/schemas/ShipmentAddressResponseDto"
+          },
+          "labelUrl": {
+            "type": "object",
+            "nullable": true
+          },
+          "trackingUrl": {
+            "type": "object",
+            "nullable": true
+          },
+          "remarks": {
+            "type": "object",
+            "description": "What the courier said when the parcel was booked",
+            "nullable": true
+          },
+          "expectedDeliveryAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "charge": {
+            "description": "The courier's estimate at booking with its tax, in major units; null when it gave no price",
+            "nullable": true,
+            "example": {
+              "currency": "INR",
+              "value": "69.62"
+            },
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "chargeTax": {
+            "description": "The tax inside the charge, in major units; null when unknown",
+            "nullable": true,
+            "example": {
+              "currency": "INR",
+              "value": "10.62"
+            },
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "bookedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "pickedUpAt": {
+            "type": "string",
+            "description": "ISO timestamp of the first package pickup",
+            "nullable": true
+          },
+          "deliveredAt": {
+            "type": "string",
+            "description": "ISO timestamp of when the last package was delivered",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lastCourierUpdateAt": {
+            "type": "string",
+            "description": "ISO timestamp of the last update the courier sent us about this shipment; null when none came yet",
+            "nullable": true
+          },
+          "events": {
+            "description": "Oldest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShipmentEventResponseDto"
+            }
+          },
+          "packages": {
+            "description": "The packages it carries, by sequence; empty for a shipment booked before packages were recorded",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderShipmentPackageResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "providerCode",
+          "mode",
+          "status",
+          "paymentMode",
+          "codAmount",
+          "weightGrams",
+          "pickupAddress",
+          "deliveryAddress",
+          "createdAt",
+          "events",
+          "packages"
         ]
       },
       "PackageMaterialCandidateRowResponseDto": {
@@ -83497,53 +83998,6 @@
           "method",
           "paidAt",
           "createdAt"
-        ]
-      },
-      "ShipmentEventResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "description": "Where the parcel stood, in our words",
-            "example": "IN_TRANSIT"
-          },
-          "providerStatus": {
-            "type": "string",
-            "description": "The courier's own status code",
-            "example": "picked"
-          },
-          "providerStatusText": {
-            "type": "object",
-            "description": "The courier's wording",
-            "nullable": true
-          },
-          "remarks": {
-            "type": "object",
-            "nullable": true
-          },
-          "location": {
-            "type": "object",
-            "nullable": true
-          },
-          "occurredAt": {
-            "type": "string",
-            "description": "ISO timestamp of when it happened at the courier"
-          },
-          "packageSequence": {
-            "type": "number",
-            "description": "The number of the package the update is about; null for a shipment without packages recorded",
-            "nullable": true,
-            "example": 1
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "providerStatus",
-          "occurredAt"
         ]
       },
       "OrderShipmentTrackingPackageResponseDto": {

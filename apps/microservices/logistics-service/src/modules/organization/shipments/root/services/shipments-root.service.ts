@@ -1,4 +1,9 @@
 import { ProviderRegistry } from '@domain/providers/provider-registry';
+import {
+  type DelhiveryBookingOptions,
+  ProviderCodeValues,
+  type ShadowfaxBookingOptions,
+} from '@domain/providers/provider-transport';
 import type { ShipmentPackageDto } from '@domain/shipment-packages/dto/entity/shipment-package.dto';
 import { ShipmentPackagesDomainService } from '@domain/shipment-packages/services/shipment-packages.service';
 import { ShipmentDto } from '@domain/shipments/dto/entity/shipment.dto';
@@ -9,7 +14,8 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type Shipment, type ShipmentAddress, ShipmentStatusValues } from '@/db/schema';
 import { ShipmentHistoryService } from '../../tracking/services/shipment-history.service';
-import type { CancelShipmentDto, CreateShipmentDto, ShipmentAddressDto } from '../dto/request/shipment-requests.dto';
+import type { CreateProviderShipmentDto } from '../dto/request/create-provider-shipment.dto';
+import type { CancelShipmentDto, ShipmentAddressDto } from '../dto/request/shipment-requests.dto';
 
 // The provider status code our own cancel is recorded under
 const CANCELLED_PROVIDER_STATUS = 'cancelled';
@@ -31,7 +37,7 @@ export class ShipmentsRootService {
   // Books a parcel. Idempotent per organization and key: a repeat returns the shipment already opened. A record that
   // already has a parcel booked or on its way is refused. A refusal by the provider is thrown with its reason, and
   // no shipment is kept for it, so the same booking can be tried again
-  async create(dto: CreateShipmentDto): Promise<ShipmentDto> {
+  async create(dto: CreateProviderShipmentDto): Promise<ShipmentDto> {
     const transport = this.registry.resolve(dto.providerCode);
 
     const repeat = await this.shipments.findByIdempotencyKey(dto.idempotencyKey);
@@ -85,37 +91,37 @@ export class ShipmentsRootService {
 
     let booking: Awaited<ReturnType<typeof transport.bookShipment>>;
     try {
-      booking = await transport.bookShipment(dto.credentials, dto.mode, {
-        reference: created.clientOrderId ?? created.idempotencyKey,
-        invoiceNumber: dto.invoiceNumber,
-        paymentMode: created.paymentMode,
-        codAmount: created.codAmount,
-        declaredValue: created.declaredValue,
-        currency: created.currency,
-        weightGrams: created.weightGrams,
-        lengthCm: created.lengthCm,
-        widthCm: created.widthCm,
-        heightCm: created.heightCm,
-        pickupAddress: created.pickupAddress,
-        deliveryAddress: created.deliveryAddress,
-        returnAddress: created.returnAddress,
-        items: created.items,
-        siteId: created.siteId,
-        pickupDate: dto.pickupDate ?? null,
-        pickupTime: dto.pickupTime ?? null,
-        pickupEmail: dto.pickupEmail ?? null,
-        pickupType: dto.pickupType ?? 'SELLER',
-        returnType: dto.returnType ?? 'SELLER',
-        packages: packages.map((item) => ({
-          packageId: item.packageId,
-          sequence: item.sequence,
-          weightGrams: item.weightGrams,
-          lengthCm: item.lengthCm ?? null,
-          widthCm: item.widthCm ?? null,
-          heightCm: item.heightCm ?? null,
-          chargedWeightGrams: item.chargedWeightGrams,
-        })),
-      });
+      booking = await transport.bookShipment(
+        dto.credentials,
+        dto.mode,
+        {
+          reference: created.clientOrderId ?? created.idempotencyKey,
+          invoiceNumber: dto.invoiceNumber,
+          paymentMode: created.paymentMode,
+          codAmount: created.codAmount,
+          declaredValue: created.declaredValue,
+          currency: created.currency,
+          weightGrams: created.weightGrams,
+          lengthCm: created.lengthCm,
+          widthCm: created.widthCm,
+          heightCm: created.heightCm,
+          pickupAddress: created.pickupAddress,
+          deliveryAddress: created.deliveryAddress,
+          returnAddress: created.returnAddress,
+          items: created.items,
+          siteId: created.siteId,
+          packages: packages.map((item) => ({
+            packageId: item.packageId,
+            sequence: item.sequence,
+            weightGrams: item.weightGrams,
+            lengthCm: item.lengthCm ?? null,
+            widthCm: item.widthCm ?? null,
+            heightCm: item.heightCm ?? null,
+            chargedWeightGrams: item.chargedWeightGrams,
+          })),
+        },
+        bookingOptionsOf(dto),
+      );
     } catch (error) {
       // The row only held the booking's place while the provider was asked; its packages go with it
       await this.shipments.delete(created.id);
@@ -211,6 +217,16 @@ export class ShipmentsRootService {
 function standingOf(shipment: Shipment, packages: ShipmentPackageDto[]): ShipmentPackageDto[] {
   if (packages.length !== 1) return packages;
   return [{ ...packages[0], status: shipment.status, statusAt: shipment.statusAt ?? null }];
+}
+
+// Reads the options only the parcel's provider takes off that provider's own request
+function bookingOptionsOf(dto: CreateProviderShipmentDto): ShadowfaxBookingOptions | DelhiveryBookingOptions {
+  switch (dto.providerCode) {
+    case ProviderCodeValues.SHADOWFAX:
+      return { pickupType: dto.pickupType, returnType: dto.returnType };
+    case ProviderCodeValues.DELHIVERY:
+      return { pickupDate: dto.pickupDate, pickupTime: dto.pickupTime, pickupEmail: dto.pickupEmail ?? null };
+  }
 }
 
 // Converts a minor-units string to the stored bigint; null when the caller sent none

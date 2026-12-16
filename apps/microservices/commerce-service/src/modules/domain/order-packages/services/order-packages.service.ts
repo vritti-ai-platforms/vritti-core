@@ -129,6 +129,11 @@ export class OrderPackagesDomainService {
     }
   }
 
+  // Clears the shipping area of every package of the order, once its stock no longer waits there
+  async clearShippingLocations(orderId: string): Promise<void> {
+    await this.repository.clearShippingLocations(orderId);
+  }
+
   // Sets the whole quantity of one material in a package
   async setMaterialQuantity(material: OrderPackageInventoryItem, quantity: number): Promise<void> {
     await this.repository.setMaterialQuantity(material.id, quantity);

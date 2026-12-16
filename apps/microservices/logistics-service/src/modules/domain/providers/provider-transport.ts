@@ -22,7 +22,7 @@ export interface ProviderDescriptor {
 
 // One logistics provider behind the service. It grows with the shipment flow — booking, cancelling, tracking,
 // labels and webhooks join here once the generic flow is settled; today a provider can only prove an account works
-export interface LogisticsProviderTransport {
+export interface LogisticsProviderTransport<TBookingOptions = unknown> {
   readonly code: string;
   readonly credentialFields: readonly string[];
   // Proves the credentials work on the given system; throws the provider's rejection as a problem
@@ -33,11 +33,13 @@ export interface LogisticsProviderTransport {
   // Reads the updates a webhook delivery carries. A body the provider's format does not explain yields none, and
   // never throws: the delivery is still kept as received
   parseWebhook(rawBody: string, headers: Record<string, string>): ProviderShipmentUpdate[];
-  // Books one parcel. A refusal is thrown as the provider's problem, and nothing is booked
+  // Books one parcel with the options only this provider takes. A refusal is thrown as the provider's problem, and
+  // nothing is booked
   bookShipment(
     credentials: Record<string, string>,
     mode: ProviderAccountMode,
     shipment: ProviderBookingInput,
+    options: TBookingOptions,
   ): Promise<ProviderBooking>;
   // Cancels a parcel the provider has not picked up yet
   cancelShipment(credentials: Record<string, string>, mode: ProviderAccountMode, awbNumber: string): Promise<void>;
@@ -130,15 +132,18 @@ export interface ProviderBookingInput {
   items: ShipmentItem[];
   // The site the parcel is collected from, for a provider that keeps its own record of pickup places
   siteId: string | null;
-  // When the provider is asked to collect, as India's wall clock (YYYY-MM-DD and HH:mm); null when the provider
-  // collects without being asked
-  pickupDate: string | null;
-  pickupTime: string | null;
-  // A contact email for the pickup place, for a provider that needs one to register it
-  pickupEmail: string | null;
+  packages: ProviderBookingPackage[];
+}
+
+export interface ShadowfaxBookingOptions {
   pickupType: ShipmentPickupType;
   returnType: ShipmentReturnType;
-  packages: ProviderBookingPackage[];
+}
+
+export interface DelhiveryBookingOptions {
+  pickupDate: string;
+  pickupTime: string;
+  pickupEmail: string | null;
 }
 
 export interface ProviderBookingPackage {

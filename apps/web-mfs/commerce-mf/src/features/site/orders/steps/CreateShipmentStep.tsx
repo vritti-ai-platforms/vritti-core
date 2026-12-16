@@ -14,11 +14,13 @@ import {
   type OrderDetail,
   type OrderShipment,
   type ShipmentAddress,
+  ShipmentProviderValues,
 } from '@/schemas/orders';
 import { courierLabel, courierName } from '../components/CourierEstimate';
 import { CourierCard } from '../components/create-shipment/CourierCard';
 import { CourierCardsSkeleton } from '../components/create-shipment/CourierCardsSkeleton';
-import { CreateShipmentDialog } from '../forms/create-shipment/CreateShipmentDialog';
+import { DelhiveryShipmentDialog } from '../forms/create-shipment/DelhiveryShipmentDialog';
+import { ShadowfaxShipmentDialog } from '../forms/create-shipment/ShadowfaxShipmentDialog';
 
 // Shows the site's couriers and what each would charge for the order's packages, with the booked one marked
 export const CreateShipmentStep = ({ order, readOnly = false }: { order: OrderDetail; readOnly?: boolean }) => {
@@ -94,10 +96,10 @@ const CourierCards = ({ order, couriers, pickupAddress, booked, readOnly }: Cour
   const cancelBooking = () => {
     if (!booked) return;
     void confirm({
-      title: 'Cancel booking?',
-      description: `${bookedProvider} will not collect ${order.orderNumber}. The packages stay packed, so you can book again with any courier.`,
-      confirmLabel: 'Cancel Booking',
-      cancelLabel: 'Keep Booking',
+      title: 'Cancel pickup?',
+      description: `${bookedProvider} will not collect ${order.orderNumber}. The packages stay packed, so you can create a pickup again with any courier.`,
+      confirmLabel: 'Cancel Pickup',
+      cancelLabel: 'Keep Pickup',
       variant: 'destructive',
       onConfirm: () => cancelMutation.mutateAsync({ id: order.id, shipmentId: booked.id }),
     });
@@ -157,7 +159,7 @@ const CourierCards = ({ order, couriers, pickupAddress, booked, readOnly }: Cour
         <Alert
           variant="info"
           title={`${bookedProvider} picked up this order`}
-          description="The booking can no longer be changed."
+          description="The pickup can no longer be changed."
         />
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -183,16 +185,23 @@ const CourierCards = ({ order, couriers, pickupAddress, booked, readOnly }: Cour
         description={`Book the pickup for ${order.orderNumber} with this courier.`}
         render={(close, chosen) => {
           const chosenEstimate = estimates.estimates.find((estimate) => estimate.accountId === chosen.accountId);
-          return chosenEstimate && pickupAddress ? (
-            <CreateShipmentDialog
-              order={order}
-              courier={chosen}
-              estimate={chosenEstimate}
-              pickupAddress={pickupAddress}
-              onSuccess={close}
-              onCancel={close}
-            />
-          ) : null;
+          if (!chosenEstimate || !pickupAddress) return null;
+          const props = {
+            order,
+            courier: chosen,
+            estimate: chosenEstimate,
+            pickupAddress,
+            onSuccess: close,
+            onCancel: close,
+          };
+          switch (chosen.providerCode) {
+            case ShipmentProviderValues.SHADOWFAX:
+              return <ShadowfaxShipmentDialog {...props} />;
+            case ShipmentProviderValues.DELHIVERY:
+              return <DelhiveryShipmentDialog {...props} />;
+            default:
+              return null;
+          }
         }}
       />
     </div>
