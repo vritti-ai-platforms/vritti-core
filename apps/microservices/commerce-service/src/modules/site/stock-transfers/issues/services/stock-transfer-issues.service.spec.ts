@@ -5,8 +5,10 @@ import type { TransferSiteContextDto } from '@domain/stock-transfers/dto/request
 import type { StockTransferItemRow } from '@domain/stock-transfers/repositories/stock-transfer-items.repository';
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
+import type { TransportDocumentRequirement } from '@domain/transport-document-rules/services/transport-document-rules.service';
 import { Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import {
@@ -15,7 +17,12 @@ import {
   InventoryTrackingValues,
   StockTransferDocumentTypeValues,
 } from '@/db/schema';
-import { reachesThreshold, StockTransferIssuesService, valueAtCostOf } from './stock-transfer-issues.service';
+import {
+  reachesThreshold,
+  StockTransferIssuesService,
+  transferUnitPrice,
+  valueAtCostOf,
+} from './stock-transfer-issues.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
@@ -30,8 +37,11 @@ const headers = {
 const context = (siteId: string): TransferSiteContextDto => ({
   siteId,
   legalEntityId: 'le-1',
+  currencyCode: 'INR',
+  countryCode: 'IN',
+  fiscalYearStartMonth: 4,
   registrationId: null,
-  address: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', pincode: '500001', country: null },
+  address: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', postalCode: '500001', country: null },
   stateJurisdictionId: null,
 });
 
@@ -41,9 +51,13 @@ const transferRow = (overrides: Partial<StockTransferRow> = {}): StockTransferRo
     transferNumber: 'ST-202612-0001',
     siteId: 'site-receive',
     legalEntityId: 'le-1',
+    supplierId: 'sup-internal',
     supplyingSiteId: 'site-supply',
+    supplyingLegalEntityId: 'le-1',
     supplyingRegistrationId: 'reg-1',
     receivingRegistrationId: 'reg-1',
+    transferMarkupPercent: null,
+    paymentTermId: null,
     ...overrides,
   }) as StockTransferRow;
 
@@ -95,13 +109,13 @@ function setup({
   transfer = transferRow(),
   items = [item()],
   quants = [quant({})],
-  threshold = { threshold: 5_000_000n, currencyCode: 'INR' },
+  transportRule = { documentName: 'Transport permit', threshold: 5_000_000n, currencyCode: 'INR' },
   invoiceTotal = 0n,
 }: {
   transfer?: StockTransferRow;
   items?: StockTransferItemRow[];
   quants?: PickQuantRow[];
-  threshold?: { threshold: bigint; currencyCode: string };
+  transportRule?: TransportDocumentRequirement | null;
   invoiceTotal?: bigint;
 } = {}) {
   const calls: string[] = [];
@@ -141,11 +155,32 @@ function setup({
     createEntry: jest.fn().mockImplementation(async (entry) => calls.push(`ledger:${entry.type}:${entry.quantity}`)),
   };
   const locationsService = { findOrCreateTransit: jest.fn().mockResolvedValue('loc-transit') };
-  const eWayBillThresholdsService = { resolve: jest.fn().mockResolvedValue(threshold) };
+  const transportDocumentRulesService = { resolve: jest.fn().mockResolvedValue(transportRule) };
   const salesInvoicesService = {
     createForTransferIssue: jest.fn().mockImplementation(async () => {
       calls.push('invoice');
-      return { id: 'inv-1', invoiceNumber: 'ST/26-27/00001', subtotal: 0n, taxAmount: 0n, totalAmount: invoiceTotal };
+      return {
+        id: 'inv-1',
+        invoiceNumber: 'ST/26-27/00001',
+        subtotal: 6600n,
+        taxAmount: 330n,
+        totalAmount: invoiceTotal,
+        lines: [{ unitPrice: 220n, taxableValue: 6600n, taxAmount: 330n }],
+      };
+    }),
+  };
+  const paymentTermsService = { findByIdOrThrow: jest.fn().mockResolvedValue({ id: 'pt-30' }) };
+  const paymentTermRulesService = { findFinalDueDate: jest.fn().mockResolvedValue('2027-01-14') };
+  const supplierBillingService = {
+    createIntercompany: jest.fn().mockImplementation(async () => {
+      calls.push('billing');
+      return { id: 'bill-1', documentNumber: 'ST/26-27/00001' };
+    }),
+  };
+  const supplierBillingHoldsService = {
+    sync: jest.fn().mockImplementation(async () => {
+      calls.push('holds');
+      return 1;
     }),
   };
   const orderingService = { todayAt: jest.fn().mockReturnValue('2026-12-15') };
@@ -159,8 +194,12 @@ function setup({
     quantsRepository as never,
     ledgerService as never,
     locationsService as never,
-    eWayBillThresholdsService as never,
+    transportDocumentRulesService as never,
     salesInvoicesService as never,
+    paymentTermsService as never,
+    paymentTermRulesService as never,
+    supplierBillingService as never,
+    supplierBillingHoldsService as never,
     orderingService as never,
   );
   return {
@@ -171,20 +210,23 @@ function setup({
     quantsService,
     quantsRepository,
     ledgerService,
-    eWayBillThresholdsService,
+    transportDocumentRulesService,
     salesInvoicesService,
+    supplierBillingService,
+    supplierBillingHoldsService,
+    paymentTermRulesService,
   };
 }
 
 describe('StockTransferIssuesService.create', () => {
-  it('moves part of an item at cost from the supplying site into the receiving site’s transit location on a challan', async () => {
+  it('moves part of an item at cost from the supplying site into the receiving site’s transit location on a delivery note', async () => {
     const { service, calls, quantsService, linesRepository, salesInvoicesService } = setup();
     const response = await service.create(issueDto(), headers, INR);
 
     expect(response.data).toEqual({
       id: 'iss-1',
       issueNumber: 'STI-202612-0001',
-      documentType: StockTransferDocumentTypeValues.DELIVERY_CHALLAN,
+      documentType: StockTransferDocumentTypeValues.DELIVERY_NOTE,
       salesInvoiceId: null,
       salesInvoiceNumber: null,
     });
@@ -283,29 +325,44 @@ describe('StockTransferIssuesService.create', () => {
     });
   });
 
-  it('requires an e-way bill once a challan reaches the sending state’s threshold (400)', async () => {
-    const { service, issuesRepository, eWayBillThresholdsService } = setup({
-      threshold: { threshold: 6000n, currencyCode: 'INR' },
+  it('requires the transport document once a delivery note reaches the sending region’s threshold (400)', async () => {
+    const { service, issuesRepository, transportDocumentRulesService } = setup({
+      transportRule: { documentName: 'Transport permit', threshold: 6000n, currencyCode: 'INR' },
     });
     await expect(service.create(issueDto(), headers, INR)).rejects.toMatchObject({
       status: 400,
-      response: { label: 'E-Way Bill Required', errors: [{ field: 'eWayBill.number' }] },
+      response: { label: 'Transport permit Required', errors: [{ field: 'transportDocument.number' }] },
     });
-    expect(eWayBillThresholdsService.resolve).toHaveBeenCalledWith('jur-ts');
+    expect(transportDocumentRulesService.resolve).toHaveBeenCalledWith('IN', 'jur-ts');
     expect(issuesRepository.create).not.toHaveBeenCalled();
   });
 
-  it('takes the e-way bill on the issue when one is given', async () => {
-    const { service, issuesRepository } = setup({ threshold: { threshold: 6000n, currencyCode: 'INR' } });
-    const eWayBill = { number: '341012345678', date: '2026-12-15', vehicleNumber: 'TS09EA1234' };
-    await service.create(issueDto({ eWayBill }), headers, INR);
+  it('takes the transport document on the issue under the name the rule gives it', async () => {
+    const { service, issuesRepository } = setup({
+      transportRule: { documentName: 'Transport permit', threshold: 6000n, currencyCode: 'INR' },
+    });
+    const transportDocument = { number: '341012345678', date: '2026-12-15', vehicleNumber: 'TS09EA1234' };
+    await service.create(issueDto({ transportDocument }), headers, INR);
     expect(issuesRepository.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        eWayBillNumber: '341012345678',
-        eWayBillDate: '2026-12-15',
+        transportDocumentName: 'Transport permit',
+        transportDocumentNumber: '341012345678',
+        transportDocumentDate: '2026-12-15',
         vehicleNumber: 'TS09EA1234',
       }),
     );
+  });
+
+  it('needs no transport document where no rule names one, and refuses one given there (400)', async () => {
+    const { service, issuesRepository } = setup({ transportRule: null });
+    await service.create(issueDto(), headers, INR);
+    expect(issuesRepository.create).toHaveBeenCalledWith(
+      expect.not.objectContaining({ transportDocumentNumber: expect.anything() }),
+    );
+    const transportDocument = { number: 'X-1', date: '2026-12-15' };
+    await expect(service.create(issueDto({ transportDocument }), headers, INR)).rejects.toMatchObject({
+      response: { label: 'No Transport Document Here' },
+    });
   });
 
   it('raises a tax invoice in the stock unit at cost between two registrations, in the supplying site', async () => {
@@ -323,7 +380,7 @@ describe('StockTransferIssuesService.create', () => {
         sourceId: 'iss-1',
         invoiceDate: '2026-12-15',
         lines: [{ inventoryItemId: 'item-1', uomId: 'uom-tab', unitQty: '30', stockQty: '30', taxableValue: 6000n }],
-        sellerAddress: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', pincode: '500001' },
+        sellerAddress: { address: '1 Main Rd', city: 'Hyderabad', state: 'Telangana', postalCode: '500001' },
         createdBy: 'user-1',
       }),
     );
@@ -339,11 +396,11 @@ describe('StockTransferIssuesService.create', () => {
   it('checks a tax invoice’s total, not its cost, against the threshold (400)', async () => {
     const { service } = setup({
       transfer: transferRow({ supplyingRegistrationId: 'reg-ts', receivingRegistrationId: 'reg-ka' }),
-      threshold: { threshold: 7000n, currencyCode: 'INR' },
+      transportRule: { documentName: 'Transport permit', threshold: 7000n, currencyCode: 'INR' },
       invoiceTotal: 7080n,
     });
     await expect(service.create(issueDto(), headers, INR)).rejects.toMatchObject({
-      response: { label: 'E-Way Bill Required' },
+      response: { label: 'Transport permit Required' },
     });
   });
 
@@ -384,14 +441,124 @@ describe('StockTransferIssuesService.findPlan', () => {
       ['q-late', 100, 20],
     ]);
     expect(plan.valueAtCost).toEqual({ currency: 'INR', value: '120.00' });
-    expect(plan.documentType).toBe(StockTransferDocumentTypeValues.DELIVERY_CHALLAN);
-    expect(plan.eWayBillRequiredAtCost).toBe(false);
+    expect(plan.documentType).toBe(StockTransferDocumentTypeValues.DELIVERY_NOTE);
+    expect(plan.transportDocument).toEqual({
+      name: 'Transport permit',
+      threshold: { currency: 'INR', value: '50000.00' },
+      requiredAtCost: false,
+    });
+  });
+
+  it('never offers the same stock to two lines of one item, the earlier line taking first', async () => {
+    const { service } = setup({
+      items: [item({ id: 'sti-1', stockQty: 60 }), item({ id: 'sti-2', stockQty: 50 })],
+      quants: [
+        quant({ quantId: 'q-late', lotId: 'lot-late', expiryDate: '2027-12-31', quantity: 100 }),
+        quant({ quantId: 'q-early', lotId: 'lot-early', expiryDate: '2027-01-31', quantity: 50 }),
+      ],
+    });
+    const plan = await service.findPlan({ id: 'st-1', supplyingSite: context('site-supply') }, 'site-supply', INR);
+
+    expect(
+      plan.items.map((line) => line.picks.map((pick) => [pick.quantId, pick.availableStockQty, pick.stockQty])),
+    ).toEqual([
+      [
+        ['q-early', 50, 50],
+        ['q-late', 100, 10],
+      ],
+      [['q-late', 90, 50]],
+    ]);
+    expect(plan.valueAtCost).toEqual({ currency: 'INR', value: '220.00' });
+  });
+});
+
+describe('transfer to another legal entity', () => {
+  const intercompany = transferRow({
+    legalEntityId: 'le-2',
+    supplyingRegistrationId: 'reg-ts',
+    receivingRegistrationId: 'reg-ka',
+    transferMarkupPercent: '10.00',
+    paymentTermId: 'pt-30',
+  });
+
+  it('sells each quant at its cost marked up, which becomes its cost at the receiving site', async () => {
+    const { service, quantsService, linesRepository, salesInvoicesService } = setup({ transfer: intercompany });
+    await service.create(issueDto(), headers, INR);
+    expect(quantsService.createQuantScoped).toHaveBeenCalledWith(expect.objectContaining({ unitCost: 220n }));
+    expect(linesRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ unitCost: 200n, unitPrice: 220n, stockQty: 30 }),
+    ]);
+    expect(salesInvoicesService.createForTransferIssue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buyerLegalEntityId: 'le-2',
+        lines: [expect.objectContaining({ taxableValue: 6600n })],
+        payment: { paymentTermId: 'pt-30', dueDate: '2027-01-14' },
+      }),
+    );
+  });
+
+  it('books the invoice at the receiving legal entity, held until the site receives it, and comes back', async () => {
+    const { service, calls, issuesRepository, supplierBillingService, supplierBillingHoldsService } = setup({
+      transfer: intercompany,
+    });
+    await service.create(issueDto(), headers, INR);
+    expect(calls.slice(calls.indexOf('invoice'))).toEqual([
+      'invoice',
+      'enter:site-receive',
+      'billing',
+      'holds',
+      'enter:site-supply',
+    ]);
+    expect(issuesRepository.enterSite).toHaveBeenCalledWith('site-receive', 'le-2');
+    expect(supplierBillingService.createIntercompany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        siteId: 'site-receive',
+        legalEntityId: 'le-2',
+        supplierId: 'sup-internal',
+        salesInvoiceId: 'inv-1',
+        partyTaxRegistrationId: 'reg-ts',
+        documentNumber: 'ST/26-27/00001',
+        dueDate: '2027-01-14',
+        lines: [
+          expect.objectContaining({
+            stockTransferItemId: 'sti-1',
+            primaryQty: '30',
+            unitPrice: 220n,
+            taxAmount: 330n,
+            lineTotal: 6930n,
+          }),
+        ],
+      }),
+    );
+    expect(supplierBillingHoldsService.sync).toHaveBeenCalledWith('bill-1', 'INR');
+  });
+
+  it('books nothing at the receiving site within one legal entity', async () => {
+    const { service, supplierBillingService, paymentTermRulesService } = setup({
+      transfer: transferRow({ supplyingRegistrationId: 'reg-ts', receivingRegistrationId: 'reg-ka' }),
+    });
+    await service.create(issueDto(), headers, INR);
+    expect(supplierBillingService.createIntercompany).not.toHaveBeenCalled();
+    expect(paymentTermRulesService.findFinalDueDate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a transfer to another legal entity requested without its terms', async () => {
+    const { service } = setup({ transfer: { ...intercompany, transferMarkupPercent: null, paymentTermId: null } });
+    await expect(service.create(issueDto(), headers, INR)).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('transferUnitPrice', () => {
+  it('marks the cost up and rounds half up to minor units', () => {
+    expect(transferUnitPrice(200n, '5')).toBe(210n);
+    expect(transferUnitPrice(333n, '7.5')).toBe(358n);
+    expect(transferUnitPrice(200n, '0')).toBe(200n);
   });
 });
 
 describe('valueAtCostOf', () => {
   it('rounds the exact value to whole minor units', () => {
-    const value = valueAtCostOf([{ quant: quant({ unitCost: 333n }), quantity: new Decimal('0.5') }]);
+    const value = valueAtCostOf([{ quant: quant({ unitCost: 333n }), quantity: new Decimal('0.5'), unitPrice: null }]);
     expect(value).toBe(167n);
   });
 });

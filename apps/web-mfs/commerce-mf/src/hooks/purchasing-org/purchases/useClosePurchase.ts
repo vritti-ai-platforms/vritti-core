@@ -16,6 +16,8 @@ export function useClosePurchase(
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [
         Tables.purchases,
+        Tables.stockTransfers,
+        Tables.stockTransferItems,
         Tables.purchaseOrders,
         Tables.purchaseOrderItems,
         Tables.inboundDeliveries,

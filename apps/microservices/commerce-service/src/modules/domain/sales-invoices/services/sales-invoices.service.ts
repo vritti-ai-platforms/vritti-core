@@ -40,8 +40,8 @@ export class SalesInvoicesDomainService {
 
   private static readonly SEARCH_FIELD_MAP: FieldMap = {
     invoiceNumber: { column: salesInvoices.invoiceNumber, type: 'string' },
-    sellerGstin: { column: salesInvoices.sellerRegistrationNumber, type: 'string' },
-    buyerGstin: { column: salesInvoices.buyerRegistrationNumber, type: 'string' },
+    sellerRegistrationNumber: { column: salesInvoices.sellerRegistrationNumber, type: 'string' },
+    buyerRegistrationNumber: { column: salesInvoices.buyerRegistrationNumber, type: 'string' },
   };
 
   private static readonly FILTER_FIELD_MAP: FieldMap = {
@@ -61,7 +61,8 @@ export class SalesInvoicesDomainService {
   ) {}
 
   // Raises the supplying site's tax invoice for a stock transfer issue to a site under another registration: taxes each
-  // line, numbers it in the seller registration's series and writes it in the caller's transaction
+  // line, numbers it in the seller registration's series and writes it in the caller's transaction; to another legal
+  // entity it is a sale, owed by its due date
   async createForTransferIssue(input: CreateTransferIssueInvoiceInput): Promise<CreatedTransferIssueInvoice> {
     this.assertLines(input);
     const { seller, buyer } = await this.requireParties(input);
@@ -96,7 +97,7 @@ export class SalesInvoicesDomainService {
     return this.repository.transaction(async () => {
       const invoiceNumber = await this.invoiceNumbers.next({
         sellerRegistrationId: seller.id,
-        countryCode: seller.countryCode,
+        fiscalYearStartMonth: input.fiscalYearStartMonth,
         sourceType: SalesInvoiceSourceTypeValues.STOCK_TRANSFER_ISSUE,
         invoiceDate: input.invoiceDate,
       });
@@ -123,11 +124,24 @@ export class SalesInvoicesDomainService {
         subtotal,
         taxAmount,
         totalAmount,
+        paymentTermId: input.payment ? input.payment.paymentTermId : null,
+        dueDate: input.payment ? input.payment.dueDate : null,
         createdBy: input.createdBy,
       });
       await this.createLines(invoice.id, input, items, units, unitPrices, resolved);
       this.logger.log(`Raised sales invoice ${invoiceNumber} for transfer issue ${input.sourceId}`);
-      return { id: invoice.id, invoiceNumber, subtotal, taxAmount, totalAmount };
+      return {
+        id: invoice.id,
+        invoiceNumber,
+        subtotal,
+        taxAmount,
+        totalAmount,
+        lines: resolved.map((line, index) => ({
+          unitPrice: unitPrices[index],
+          taxableValue: line.taxableValue,
+          taxAmount: line.taxAmount,
+        })),
+      };
     });
   }
 
@@ -185,7 +199,7 @@ export class SalesInvoicesDomainService {
           inventoryItemId: item.id,
           itemName: item.name,
           itemSku: item.sku,
-          hsnCode: item.hsnCode,
+          commodityCode: item.commodityCode,
           uomId: line.uomId,
           uomSymbol: (units.get(line.uomId) as InvoiceUnit).symbol,
           unitQty: line.unitQty,

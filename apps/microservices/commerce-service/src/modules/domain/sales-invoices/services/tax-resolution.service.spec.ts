@@ -98,7 +98,7 @@ async function refusal(promise: Promise<unknown>): Promise<BadRequestException> 
 }
 
 describe('TaxResolutionDomainService', () => {
-  it('charges IGST when the seller and the place of supply are in different states', async () => {
+  it('charges the components for a different jurisdiction when the seller and the place of supply differ', async () => {
     const { service } = setup({});
     const [resolved] = await service.resolve(input());
     expect(resolved.taxes.map((tax) => [tax.componentName, tax.rate, tax.taxAmount])).toEqual([
@@ -108,7 +108,7 @@ describe('TaxResolutionDomainService', () => {
     expect(resolved.taxGroupId).toBe('group-gst-5');
   });
 
-  it('charges CGST and SGST when both are in the same state', async () => {
+  it('charges the components for the same jurisdiction when both are in one', async () => {
     const { service } = setup({});
     const [resolved] = await service.resolve(input({ placeOfSupplyJurisdictionId: TELANGANA, sameJurisdiction: true }));
     expect(resolved.taxes.map((tax) => [tax.componentName, tax.rate, tax.taxAmount])).toEqual([

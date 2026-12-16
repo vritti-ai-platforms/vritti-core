@@ -25,6 +25,7 @@ export class SupplierBillingDto {
   correctsBillingId: string | null;
   settlesBillingId: string | null;
   purchaseOrderId: string | null;
+  salesInvoiceId: string | null;
   documentNumber: string;
   documentDate: string;
   taxDate: string;
@@ -52,11 +53,13 @@ export class SupplierBillingDto {
   createdAt: string;
   updatedAt: string;
 
-  // Shapes an invoice header; it is payable once posted, with no open blocking hold and the supplier's payments not blocked
+  // Shapes an invoice header; it is payable once posted, with no open blocking hold and the supplier's payments not
+  // blocked; another legal entity's invoice for a stock transfer is never edited or cancelled here
   static from(row: SupplierBillingRow): SupplierBillingDto {
     const dto = new SupplierBillingDto();
     const isDraft = row.status === SupplierBillingStatusValues.DRAFT;
     const isCancelled = row.status === SupplierBillingStatusValues.CANCELLED;
+    const isIntercompany = row.source === SupplierBillingSourceValues.INTERCOMPANY;
     dto.id = row.id;
     dto.legalEntityId = row.legalEntityId;
     dto.siteId = row.siteId;
@@ -70,6 +73,7 @@ export class SupplierBillingDto {
     dto.correctsBillingId = row.correctsBillingId;
     dto.settlesBillingId = row.settlesBillingId;
     dto.purchaseOrderId = row.purchaseOrderId;
+    dto.salesInvoiceId = row.salesInvoiceId;
     dto.documentNumber = row.documentNumber;
     dto.documentDate = row.documentDate;
     dto.taxDate = row.taxDate;
@@ -91,10 +95,10 @@ export class SupplierBillingDto {
     dto.postedAt = row.postedAt?.toISOString() ?? null;
     dto.isPayable =
       row.status === SupplierBillingStatusValues.POSTED && row.openHoldCount === 0 && !row.isSupplierPaymentBlocked;
-    dto.canEdit = !isCancelled;
+    dto.canEdit = !isCancelled && !isIntercompany;
     dto.canPost = isDraft && row.lineCount > 0;
     const isSelfInvoiceDraft = isDraft && row.source === SupplierBillingSourceValues.SELF_INVOICED;
-    dto.canCancel = !isCancelled && !isSelfInvoiceDraft;
+    dto.canCancel = !isCancelled && !isSelfInvoiceDraft && !isIntercompany;
     dto.canDelete = isDraft && !isSelfInvoiceDraft;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();

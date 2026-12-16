@@ -4,7 +4,8 @@ import type { StockTransferIssueLineRow } from '../../repositories/stock-transfe
 import type { StockTransferIssueRow } from '../../repositories/stock-transfer-issues.repository';
 import { type StockTransferSalesInvoiceRef, salesInvoiceOf } from './stock-transfer-issue-row.dto';
 
-export type StockTransferEWayBillDto = {
+export type StockTransferTransportDocumentDto = {
+  name: string;
   number: string;
   date: string;
   validUntil: string | null;
@@ -19,6 +20,7 @@ export class StockTransferIssueLineDto {
   inventoryItemId: string;
   inventoryItemName: string;
   sku: string;
+  commodityCode: string | null;
   stockUomSymbol: string;
   // Null where the receiving site reads it: it doesn't see the supplying site's locations
   locationName: string | null;
@@ -26,6 +28,8 @@ export class StockTransferIssueLineDto {
   expiryDate: string | null;
   stockQty: number;
   unitCost: CurrencyAmountDto;
+  // The price per stock unit sold to another legal entity: cost plus the transfer's markup; none within one
+  unitPrice: CurrencyAmountDto | null;
 
   // Shapes one line of an issue
   static from(row: StockTransferIssueLineRow, currencyCode: string): StockTransferIssueLineDto {
@@ -34,12 +38,14 @@ export class StockTransferIssueLineDto {
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.itemName;
     dto.sku = row.itemSku;
+    dto.commodityCode = row.commodityCode;
     dto.stockUomSymbol = row.stockUomSymbol;
     dto.locationName = row.locationName;
     dto.lotNumber = row.lotNumber;
     dto.expiryDate = row.expiryDate;
     dto.stockQty = row.stockQty;
     dto.unitCost = CurrencyAmountDto.from(row.unitCost, currencyCode);
+    dto.unitPrice = row.unitPrice === null ? null : CurrencyAmountDto.from(row.unitPrice, currencyCode);
     return dto;
   }
 }
@@ -54,7 +60,7 @@ export class StockTransferIssueDto {
   issueDate: string;
   documentType: StockTransferDocumentType;
   valueAtCost: CurrencyAmountDto;
-  eWayBill: StockTransferEWayBillDto | null;
+  transportDocument: StockTransferTransportDocumentDto | null;
   salesInvoice: StockTransferSalesInvoiceRef | null;
   senderAddress: StockTransferAddress;
   receiverAddress: StockTransferAddress;
@@ -63,7 +69,7 @@ export class StockTransferIssueDto {
   createdAt: Date;
   lines: StockTransferIssueLineDto[];
 
-  // Shapes an issue with its lines, for its page and its delivery challan
+  // Shapes an issue with its lines, for its page and its delivery note
   static from(row: StockTransferIssueRow, lines: StockTransferIssueLineRow[]): StockTransferIssueDto {
     const dto = new StockTransferIssueDto();
     dto.id = row.id;
@@ -75,12 +81,13 @@ export class StockTransferIssueDto {
     dto.issueDate = row.issueDate;
     dto.documentType = row.documentType;
     dto.valueAtCost = CurrencyAmountDto.from(row.value, row.currencyCode);
-    dto.eWayBill =
-      row.eWayBillNumber && row.eWayBillDate
+    dto.transportDocument =
+      row.transportDocumentName && row.transportDocumentNumber && row.transportDocumentDate
         ? {
-            number: row.eWayBillNumber,
-            date: row.eWayBillDate,
-            validUntil: row.eWayBillValidUntil,
+            name: row.transportDocumentName,
+            number: row.transportDocumentNumber,
+            date: row.transportDocumentDate,
+            validUntil: row.transportDocumentValidUntil,
             vehicleNumber: row.vehicleNumber,
             transporterName: row.transporterName,
             transporterId: row.transporterId,

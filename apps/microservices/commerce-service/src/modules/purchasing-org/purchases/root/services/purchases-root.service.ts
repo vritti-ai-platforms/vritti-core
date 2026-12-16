@@ -24,6 +24,7 @@ import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
+import { StockTransferOrderingService } from '@/modules/site/purchase-ordering/services/stock-transfer-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchasesQuotationsService } from '../../quotations/services/purchases-quotations.service';
 
@@ -39,6 +40,7 @@ export class PurchasesService {
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly transferOrderingService: StockTransferOrderingService,
     private readonly progressService: PurchaseProgressService,
     private readonly purchaseQuotationsService: PurchasesQuotationsService,
   ) {}
@@ -82,15 +84,22 @@ export class PurchasesService {
 
   // Closes a purchase for receiving once something is received: what it still has on draft POs comes off them and what is
   // open on sent ones is cancelled, allocations never ordered go and every item is lowered to what is ordered of it; it
-  // completes once what it received is invoiced
-  async close(dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
+  // completes once what it received is invoiced. Its lines come off draft stock transfers and what is left to issue on
+  // requested ones is cancelled alike
+  async close(dto: ClosePurchaseDto, userId: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const blockers = await this.findBlockers(purchase);
     this.purchasesRepository.assertClosable(blockers);
     const scheduleLines = await this.scheduleLinesService.findForPurchase(purchase.id);
+    const allocationIds = await this.allocationIdsOf(purchase.id);
     await this.database.runInTransaction(async () => {
       await this.purchasesService.close(purchase, dto.reason ?? null, blockers);
       const change = await this.orderingService.withdrawScheduleLines(scheduleLines);
+      await this.transferOrderingService.withdraw(
+        allocationIds,
+        `Purchase ${purchase.purchaseNumber} closed for receiving.`,
+        userId,
+      );
       await this.allocationsService.removeUnscheduled(purchase.id);
       await this.itemsService.lowerToOrdered(purchase.id);
       await this.progressService.completeIfDone({ ...purchase, receivingClosedAt: new Date() });
@@ -100,15 +109,22 @@ export class PurchasesService {
     return { success: true, message: `Purchase "${purchase.purchaseNumber}" closed; nothing more is expected.` };
   }
 
-  // Cancels an open purchase nothing of which is received or invoiced, with a reason: what it has on draft POs comes off
-  // them and what is open on sent ones is cancelled, leaving other purchases' lines on the same POs as they are
-  async cancel(dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
+  // Cancels an open purchase nothing of which is received or invoiced, with a reason: what it has on draft POs and draft
+  // stock transfers comes off them and what is open on sent POs and requested transfers is cancelled, leaving other
+  // purchases' lines on the same documents as they are
+  async cancel(dto: CancelPurchaseDto, userId: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const blockers = await this.findBlockers(purchase);
     const scheduleLines = await this.scheduleLinesService.findForPurchase(purchase.id);
+    const allocationIds = await this.allocationIdsOf(purchase.id);
     await this.database.runInTransaction(async () => {
       await this.purchasesService.cancel(purchase, dto.reason, blockers);
       const change = await this.orderingService.withdrawScheduleLines(scheduleLines);
+      await this.transferOrderingService.withdraw(
+        allocationIds,
+        `Purchase ${purchase.purchaseNumber} cancelled.`,
+        userId,
+      );
       await this.progressService.notifyOrderLines(change.purchaseOrderItemIds);
     });
     this.logger.log(`purchases.cancel — ${purchase.purchaseNumber}, schedule lines: ${scheduleLines.length}`);
@@ -161,5 +177,10 @@ export class PurchasesService {
     await this.purchasesService.delete(purchase, blockers);
     this.logger.log(`purchases.delete — ${purchase.purchaseNumber}`);
     return { success: true, message: `Purchase "${purchase.purchaseNumber}" deleted.` };
+  }
+
+  // The ids of a purchase's allocations
+  private async allocationIdsOf(purchaseId: string): Promise<string[]> {
+    return (await this.allocationsService.findForOrdering({ purchaseId })).map((allocation) => allocation.id);
   }
 }

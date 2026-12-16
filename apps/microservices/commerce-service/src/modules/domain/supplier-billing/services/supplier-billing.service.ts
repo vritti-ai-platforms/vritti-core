@@ -32,6 +32,7 @@ import { SupplierBillingDetailDto, SupplierBillingDto } from '../dto/entity/supp
 import { SupplierBillingCountsDto } from '../dto/entity/supplier-billing-counts.dto';
 import { SupplierBillingHoldDto } from '../dto/entity/supplier-billing-hold.dto';
 import { SupplierBillingLineDto } from '../dto/entity/supplier-billing-line.dto';
+import type { CreateIntercompanyBillingInput } from '../dto/request/create-intercompany-billing.dto';
 import type { CreateSupplierBillingDto } from '../dto/request/create-supplier-billing.dto';
 import type { UpdateSupplierBillingDto } from '../dto/request/update-supplier-billing.dto';
 import {
@@ -129,6 +130,57 @@ export class SupplierBillingDomainService {
       message: `Invoice "${entity.documentNumber}" created as a draft.`,
       data: SupplierBillingDto.from(await this.findDetailOrThrow(entity.id)),
     };
+  }
+
+  // Books another legal entity's tax invoice for a transfer issue to one of the legal entity's sites, posted as it stands
+  // in the caller's transaction: the same number, dates, due date, totals and tax line by line, each line on the transfer
+  // item it bills; it is matched against what the site receives, never edited
+  async createIntercompany(input: CreateIntercompanyBillingInput): Promise<{ id: string; documentNumber: string }> {
+    await this.assertDocumentNumberFree(
+      input.supplierId,
+      SupplierBillingDocumentTypeValues.INVOICE,
+      input.documentNumber,
+    );
+    const billing = await this.repository.create({
+      legalEntityId: input.legalEntityId,
+      siteId: input.siteId,
+      supplierId: input.supplierId,
+      partyTaxRegistrationId: input.partyTaxRegistrationId,
+      documentType: SupplierBillingDocumentTypeValues.INVOICE,
+      source: SupplierBillingSourceValues.INTERCOMPANY,
+      salesInvoiceId: input.salesInvoiceId,
+      documentNumber: input.documentNumber,
+      documentDate: input.documentDate,
+      taxDate: input.documentDate,
+      currencyCode: input.currencyCode,
+      exchangeRate: 1,
+      paymentTermId: input.paymentTermId,
+      dueDate: input.dueDate,
+      status: SupplierBillingStatusValues.POSTED,
+      subtotal: input.subtotal,
+      taxAmount: input.taxAmount,
+      totalAmount: input.totalAmount,
+      postedBy: input.postedBy,
+      postedAt: new Date(),
+    });
+    await this.linesRepository.createMany(
+      input.lines.map((line) => ({
+        supplierBillingId: billing.id,
+        lineType: SupplierBillingLineTypeValues.ITEM,
+        stockTransferItemId: line.stockTransferItemId,
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        invoicedQty: Number(line.primaryQty),
+        freeQty: 0,
+        invoicedPrimaryQty: Number(line.primaryQty),
+        freePrimaryQty: 0,
+        unitPrice: line.unitPrice,
+        taxAmount: line.taxAmount,
+        lineTotal: line.lineTotal,
+      })),
+    );
+    this.logger.log(`Booked intercompany invoice ${input.documentNumber} (${billing.id}) at site ${input.siteId}`);
+    return { id: billing.id, documentNumber: billing.documentNumber };
   }
 
   // Updates the header of a draft or posted invoice with the due date its new date gives, in the caller's transaction
@@ -333,6 +385,11 @@ export class SupplierBillingDomainService {
     return PurchaseOrderBillingSummaryDto.from(await this.repository.findPurchaseOrderSummary(purchaseOrderId));
   }
 
+  // The posted invoices another legal entity raised for the transfer issues, as booked at this legal entity
+  findIntercompanyIdsForIssues(issueIds: string[]): Promise<string[]> {
+    return this.repository.findIntercompanyIdsForIssues(issueIds);
+  }
+
   // Loads an invoice in the scope with its names and line count, throwing when it is out of reach
   async findDetailOrThrow(id: string, scope: SupplierBillingScope = {}): Promise<SupplierBillingRow> {
     const invoice = await this.repository.findDetail(id, scope);
@@ -340,9 +397,16 @@ export class SupplierBillingDomainService {
     return invoice;
   }
 
-  // A cancelled invoice is history: its lines, holds and costs no longer change
+  // A cancelled invoice is history: its lines, holds and costs no longer change; another legal entity's invoice is
+  // booked as it was raised, and changes only through that entity's credit notes
   async findEditableOrThrow(id: string): Promise<SupplierBillingRow> {
     const invoice = await this.findDetailOrThrow(id);
+    if (invoice.source === SupplierBillingSourceValues.INTERCOMPANY) {
+      throw new BadRequestException({
+        label: 'Intercompany Invoice',
+        detail: `Invoice "${invoice.documentNumber}" is another of our companies' invoice for a stock transfer; it can't be changed here.`,
+      });
+    }
     if (invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;
     throw new BadRequestException({
       label: 'Invoice cancelled',

@@ -91,7 +91,7 @@ export function getStockTransfersTable(view: StockTransferView): Promise<StockTr
   return axios.get<StockTransfersTableResponse>(`${BASE}/table`, { params: { view } }).then((r) => r.data);
 }
 
-// Fetches a transfer with both sites and their GST numbers
+// Fetches a transfer with both sites and their tax registration numbers
 export function getStockTransfer(id: string): Promise<StockTransferDetail> {
   return axios.get<StockTransferDetail>(`${BASE}/${id}`).then((r) => r.data);
 }
@@ -131,14 +131,14 @@ export function issueStockTransfer({
     .then((r) => r.data);
 }
 
-// Fetches one issue with its batches and e-way bill
+// Fetches one issue with its batches and transport document
 export function getStockTransferIssue(issueId: string): Promise<StockTransferIssueDetail> {
   return axios.get<StockTransferIssueDetail>(`${BASE}/issues/${issueId}`).then((r) => r.data);
 }
 
-// Downloads an issue's delivery challan as a PDF
-export function downloadStockTransferChallanPdf(issueId: string): Promise<Blob> {
-  return axios.get<Blob>(`${BASE}/issues/${issueId}/challan.pdf`, { responseType: 'blob' }).then((r) => r.data);
+// Downloads an issue's delivery note as a PDF
+export function downloadStockTransferDeliveryNotePdf(issueId: string): Promise<Blob> {
+  return axios.get<Blob>(`${BASE}/issues/${issueId}/delivery-note.pdf`, { responseType: 'blob' }).then((r) => r.data);
 }
 
 // Fetches what is in transit to the site against a transfer, line by issued batch

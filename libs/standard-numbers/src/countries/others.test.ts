@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { numberFormat, numberFormats, supportedCountries } from '../index.ts';
+import { NumberKindValues } from '../types.ts';
+import { aeTrn, bhVat, omVat, saVat } from './gcc.ts';
+import { duns, lei } from './international.ts';
+import { ein } from './us.ts';
+
+describe('US EIN', () => {
+  it('accepts an EIN from an IRS prefix and displays it XX-XXXXXXX', () => {
+    assert.deepEqual(ein.validate('91-1144442'), { valid: true, value: '911144442' });
+    assert.equal(ein.format('911144442'), '91-1144442');
+  });
+
+  it('refuses a prefix the IRS does not assign', () => {
+    const check = ein.validate('07-1144442');
+    assert.equal(!check.valid && check.error, 'COMPONENT');
+  });
+});
+
+describe('Gulf VAT numbers', () => {
+  it('Oman: keeps the OM prefix, adds it when left out, accepts a final X', () => {
+    assert.deepEqual(omVat.validate('OM 1100 0060 83'), { valid: true, value: 'OM1100006083' });
+    assert.deepEqual(omVat.validate('1100006083'), { valid: true, value: 'OM1100006083' });
+    assert.equal(omVat.validate('OM110000378X').valid, true);
+    assert.equal(omVat.validate('OM11000060AB').valid, false);
+  });
+
+  it('Saudi Arabia: 15 digits starting and ending with 3', () => {
+    assert.equal(saVat.validate('300000000000003').valid, true);
+    const check = saVat.validate('310000000000002');
+    assert.equal(!check.valid && check.error, 'COMPONENT');
+  });
+
+  it('UAE and Bahrain: 15 digits', () => {
+    assert.equal(aeTrn.validate('100 0000 0000 0003').valid, true);
+    assert.equal(aeTrn.validate('10000000000000').valid, false);
+    assert.equal(bhVat.validate('200000000000002').valid, true);
+  });
+});
+
+describe('international numbers', () => {
+  it('LEI: refuses a typo', () => {
+    assert.equal(lei.validate('213800KUD8LAJWSQ9D15').valid, true);
+    assert.equal(lei.validate('213800KUD8LXJWSQ9D15').valid, false);
+  });
+
+  it('D-U-N-S: 9 digits', () => {
+    assert.equal(duns.validate('12-345-6789').valid, true);
+    assert.equal(duns.validate('12345678').valid, false);
+  });
+});
+
+describe('registry', () => {
+  it('finds formats by country, code and kind, international ones in every country', () => {
+    assert.equal(numberFormat('DE', 'VAT')?.country, 'DE');
+    assert.equal(numberFormat('OM', 'GSTIN'), undefined);
+    assert.equal(numberFormat('IN', 'LEI'), lei);
+    assert.deepEqual(
+      numberFormats('IN', NumberKindValues.TAX_REGISTRATION).map((format) => format.code),
+      ['GSTIN'],
+    );
+  });
+
+  it('lists the countries it covers', () => {
+    assert.equal(supportedCountries().length, 46);
+  });
+});
+
+describe('refusals beyond the EU', () => {
+  const typos: [string, string, string][] = [
+    ['CH', 'VAT', 'CHE-107.787.578 IVA'],
+    ['CH', 'UID', 'CHE-100.155.213'],
+    ['NO', 'VAT', 'NO 995 525 829 MVA'],
+    ['CA', 'BN', '123456783'],
+    ['AU', 'ABN', '99 999 999 999'],
+    ['NZ', 'IRD', '136410133'],
+    ['JP', 'CN', '2-8356-7825-6246'],
+    ['CN', 'USCC', 'A1110000600037341L'],
+    ['BR', 'CNPJ', '16.727.230/0001-98'],
+    ['TR', 'VKN', '4540536921'],
+    ['SG', 'UEN', '123456'],
+    ['ZA', 'VAT', '3000000000'],
+    ['ZA', 'TIN', '2449/494/16/0'],
+    ['MX', 'RFC', 'GODE 561331 GR8'],
+  ];
+  for (const [country, code, number] of typos) {
+    it(`refuses ${country} ${code} ${number}`, () => {
+      assert.equal(numberFormat(country, code)?.validate(number).valid, false);
+    });
+  }
+
+  it('stores Swiss and Norwegian VAT numbers with their prefix and suffix', () => {
+    assert.deepEqual(numberFormat('CH', 'VAT')?.validate('CHE-107.787.577 IVA'), {
+      valid: true,
+      value: 'CHE107787577IVA',
+    });
+    assert.equal(numberFormat('CH', 'VAT')?.format('CHE107787577MWST'), 'CHE-107.787.577 MWST');
+    assert.deepEqual(numberFormat('NO', 'VAT')?.validate('995 525 828 MVA'), { valid: true, value: 'NO995525828MVA' });
+  });
+});

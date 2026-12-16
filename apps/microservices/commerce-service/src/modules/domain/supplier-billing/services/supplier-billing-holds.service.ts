@@ -23,6 +23,7 @@ import {
   type HoldInvoiceFacts,
   type HoldLineFacts,
   SupplierBillingHoldsDomainRepository,
+  type TransferHoldLineFacts,
 } from '../repositories/supplier-billing-holds.repository';
 
 export const MIN_SHELF_LIFE_DAYS = 180;
@@ -52,8 +53,12 @@ export class SupplierBillingHoldsDomainService {
   async sync(supplierBillingId: string, leCurrencyCode: string): Promise<number> {
     const invoice = await this.findInvoiceFactsOrThrow(supplierBillingId);
     const lines = await this.repository.findLineFacts(supplierBillingId);
+    const transferLines = await this.repository.findTransferLineFacts(supplierBillingId);
     const existing = await this.repository.findByInvoice(supplierBillingId);
-    const { inserts, updates } = this.plan(supplierBillingId, existing, this.evaluate(invoice, lines, leCurrencyCode));
+    const { inserts, updates } = this.plan(supplierBillingId, existing, [
+      ...this.evaluate(invoice, lines, leCurrencyCode),
+      ...this.evaluateTransfers(transferLines),
+    ]);
 
     await this.repository.insertMany(inserts);
     for (const update of updates) await this.repository.update(update.id, update.changes);
@@ -200,6 +205,24 @@ export class SupplierBillingHoldsDomainService {
       }
     }
     return holds;
+  }
+
+  // Holds each line of another legal entity's invoice for a transfer issue until the receiving site has received or
+  // written off all it bills from that issue; the price is ours, so nothing else is checked
+  evaluateTransfers(lines: TransferHoldLineFacts[]): ComputedHold[] {
+    return lines.flatMap((line) => {
+      const settled = new Decimal(line.settledPrimaryQty);
+      if (settled.gte(line.invoicedPrimaryQty)) return [];
+      const unit = line.uomSymbol ? ` ${line.uomSymbol}` : '';
+      return [
+        {
+          supplierBillingLineId: line.supplierBillingLineId,
+          code: SupplierBillingHoldCodeValues.QTY_NOT_RECEIVED,
+          detail: `${settled.toString()} of ${new Decimal(line.invoicedPrimaryQty).toString()}${unit} of ${line.inventoryItemName ?? 'the item'} from issue ${line.issueNumber} received or written off so far.`,
+          blocksPayment: true,
+        },
+      ];
+    });
   }
 
   // Plans the writes that bring an invoice's holds to the computed causes: a new cause opens a hold, a resolved one

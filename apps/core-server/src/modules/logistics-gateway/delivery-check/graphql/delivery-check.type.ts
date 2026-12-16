@@ -18,7 +18,7 @@ export class DeliveryCheck {
   siteId: string;
 
   @Field(() => String)
-  pincode: string;
+  postalCode: string;
 
   @Field(() => DeliveryStatus)
   status: DeliveryStatus;

@@ -25,7 +25,7 @@ export interface ShipmentAddress {
   line2?: string;
   city: string;
   state: string;
-  pincode: string;
+  postalCode: string;
   country: string;
 }
 
@@ -35,7 +35,7 @@ export interface ShipmentItem {
   quantity: number;
   // Unit price in the shipment's currency, in minor units
   price: number;
-  hsnCode?: string;
+  commodityCode?: string;
 }
 
 // One parcel booked with a logistics provider

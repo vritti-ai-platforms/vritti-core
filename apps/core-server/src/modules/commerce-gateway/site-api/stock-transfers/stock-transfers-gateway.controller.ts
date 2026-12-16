@@ -57,7 +57,7 @@ import {
   ApiCreateWriteOff,
   ApiDelete,
   ApiDeleteItem,
-  ApiDownloadChallanPdf,
+  ApiDownloadDeliveryNotePdf,
   ApiFindActions,
   ApiFindById,
   ApiFindCounts,
@@ -208,7 +208,7 @@ export class StockTransfersGatewayController {
     return this.service.cancelItem(id, itemId, dto);
   }
 
-  // Returns one transfer with both sites, their GSTINs, the supplier and the purchasing organization
+  // Returns one transfer with both sites, their tax registration numbers, the supplier and the purchasing organization
   @Get(':id')
   @RequirePermission(SITE_STOCK_TRANSFERS.view)
   @ApiFindById()
@@ -217,7 +217,7 @@ export class StockTransfersGatewayController {
     return this.service.findById(id, orgId);
   }
 
-  // Returns one issue with its batches, e-way bill and tax invoice
+  // Returns one issue with its batches, transport document and tax invoice
   @Get('issues/:issueId')
   @RequirePermission(SITE_STOCK_TRANSFERS.view)
   @ApiFindIssueById()
@@ -317,17 +317,17 @@ export class StockTransfersGatewayController {
     return this.service.findReceiptPlan(id);
   }
 
-  // Streams a challan issue as its delivery challan PDF
-  @Get('issues/:issueId/challan.pdf')
+  // Streams a delivery note issue as its PDF
+  @Get('issues/:issueId/delivery-note.pdf')
   @RequirePermission(SITE_STOCK_TRANSFERS.view)
-  @ApiDownloadChallanPdf()
-  async downloadChallanPdf(
+  @ApiDownloadDeliveryNotePdf()
+  async downloadDeliveryNotePdf(
     @Param('issueId', new ParseUUIDPipe()) issueId: string,
     @OrgId() orgId: string,
     @Res() reply: FastifyReply,
   ): Promise<void> {
-    this.logger.log(`GET /commerce-api/site/stock-transfers/issues/${issueId}/challan.pdf`);
-    const { buffer, filename } = await this.service.downloadChallanPdf(issueId, orgId);
+    this.logger.log(`GET /commerce-api/site/stock-transfers/issues/${issueId}/delivery-note.pdf`);
+    const { buffer, filename } = await this.service.downloadDeliveryNotePdf(issueId, orgId);
     void reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)

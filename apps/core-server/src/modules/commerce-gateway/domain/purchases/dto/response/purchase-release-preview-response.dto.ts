@@ -1,6 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 
-export class PurchaseReleaseDraftResponseDto {
+export const PurchaseReleaseDraftKindValues = {
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
+} as const;
+
+export class PurchaseReleaseOrderDraftResponseDto {
+  @ApiProperty({ enum: [PurchaseReleaseDraftKindValues.PURCHASE_ORDER], description: 'A draft purchase order' })
+  kind: typeof PurchaseReleaseDraftKindValues.PURCHASE_ORDER;
+
   @ApiProperty({ description: 'Site the draft PO orders for' })
   siteId: string;
 
@@ -49,6 +57,49 @@ export class PurchaseReleaseDraftResponseDto {
   itemIds: string[];
 }
 
+export class PurchaseReleaseTransferDraftResponseDto {
+  @ApiProperty({
+    enum: [PurchaseReleaseDraftKindValues.STOCK_TRANSFER],
+    description: 'A draft stock transfer from one of our sites',
+  })
+  kind: typeof PurchaseReleaseDraftKindValues.STOCK_TRANSFER;
+
+  @ApiProperty({ description: 'Site the draft transfer brings stock to' })
+  siteId: string;
+
+  @ApiProperty({ description: 'Internal supplier the draft transfer is from' })
+  supplierId: string;
+
+  @ApiProperty({ description: 'Supplier name' })
+  supplierName: string;
+
+  @ApiProperty({ description: "Site the stock is sent from, the internal supplier's" })
+  supplyingSiteId: string;
+
+  @ApiProperty({ description: 'Purchasing group (desk) of the draft transfer', format: 'uuid' })
+  purchasingGroupId: string;
+
+  @ApiPropertyOptional({
+    description: "The site's open draft transfer from the supplier the release joins; null when it opens a new one",
+    type: String,
+    nullable: true,
+  })
+  stockTransferId: string | null;
+
+  @ApiPropertyOptional({ description: 'Number of that draft transfer', type: String, nullable: true })
+  transferNumber: string | null;
+
+  @ApiProperty({ description: 'Whether the release opens a new draft transfer' })
+  isNew: boolean;
+
+  @ApiProperty({ type: [String], description: 'Purchase items the draft transfer receives' })
+  itemIds: string[];
+}
+
+export type PurchaseReleaseDraftResponseDto =
+  | PurchaseReleaseOrderDraftResponseDto
+  | PurchaseReleaseTransferDraftResponseDto;
+
 export class PurchaseReleaseRateResponseDto {
   @ApiProperty({ description: 'Currency the rate converts (ISO 4217)', example: 'USD' })
   currencyCode: string;
@@ -84,8 +135,22 @@ export class PurchaseReleaseBlockerResponseDto {
 
 export class PurchaseReleasePreviewResponseDto {
   @ApiProperty({
-    type: [PurchaseReleaseDraftResponseDto],
-    description: 'The draft POs the release joins or opens, one per site, supplier, purchasing group and currency',
+    description:
+      'The drafts the release joins or opens: a draft PO per site, supplier, purchasing group and currency, and a draft stock transfer per site, internal supplier and purchasing group',
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(PurchaseReleaseOrderDraftResponseDto) },
+        { $ref: getSchemaPath(PurchaseReleaseTransferDraftResponseDto) },
+      ],
+      discriminator: {
+        propertyName: 'kind',
+        mapping: {
+          [PurchaseReleaseDraftKindValues.PURCHASE_ORDER]: getSchemaPath(PurchaseReleaseOrderDraftResponseDto),
+          [PurchaseReleaseDraftKindValues.STOCK_TRANSFER]: getSchemaPath(PurchaseReleaseTransferDraftResponseDto),
+        },
+      },
+    },
   })
   drafts: PurchaseReleaseDraftResponseDto[];
 

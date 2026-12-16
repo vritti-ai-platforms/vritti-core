@@ -40,7 +40,7 @@ export class LegalEntityRegistrationsService {
     return this.partiesService.findLegalEntityRegistrationsForTable(legalEntityId, page);
   }
 
-  // Lists a legal entity's registrations — the origin GSTIN/VAT set tax resolution reads from
+  // Lists a legal entity's registrations — the origin registrations tax resolution reads from
   list(legalEntityId: string): Promise<LegalEntityTaxRegistrationDto[]> {
     return this.partiesService.listLegalEntityRegistrations(legalEntityId);
   }

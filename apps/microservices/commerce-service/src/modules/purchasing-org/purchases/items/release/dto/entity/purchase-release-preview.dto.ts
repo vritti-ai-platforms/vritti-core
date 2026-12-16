@@ -1,4 +1,10 @@
-export class PurchaseReleaseDraftDto {
+export const PurchaseReleaseDraftKindValues = {
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+  STOCK_TRANSFER: 'STOCK_TRANSFER',
+} as const;
+
+export class PurchaseReleaseOrderDraftDto {
+  kind: typeof PurchaseReleaseDraftKindValues.PURCHASE_ORDER;
   siteId: string;
   legalEntityId: string;
   supplierId: string;
@@ -12,6 +18,21 @@ export class PurchaseReleaseDraftDto {
   needsRate: boolean;
   itemIds: string[];
 }
+
+export class PurchaseReleaseTransferDraftDto {
+  kind: typeof PurchaseReleaseDraftKindValues.STOCK_TRANSFER;
+  siteId: string;
+  supplierId: string;
+  supplierName: string;
+  supplyingSiteId: string;
+  purchasingGroupId: string;
+  stockTransferId: string | null;
+  transferNumber: string | null;
+  isNew: boolean;
+  itemIds: string[];
+}
+
+export type PurchaseReleaseDraftDto = PurchaseReleaseOrderDraftDto | PurchaseReleaseTransferDraftDto;
 
 export class PurchaseReleaseRateDto {
   currencyCode: string;

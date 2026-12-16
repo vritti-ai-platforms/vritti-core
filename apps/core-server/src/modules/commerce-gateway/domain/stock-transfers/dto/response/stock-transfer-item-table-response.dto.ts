@@ -52,6 +52,15 @@ export class StockTransferItemRowResponseDto {
 
   @ApiProperty({ description: 'Why the remainder was cancelled', type: String, nullable: true })
   cancelReason: string | null;
+
+  @ApiProperty({
+    description:
+      'The purchase item allocation a release put the item on the transfer for, changed only on its purchase; null when added by hand',
+    type: String,
+    nullable: true,
+    format: 'uuid',
+  })
+  purchaseItemAllocationId: string | null;
 }
 
 export class StockTransferItemTableResponseDto extends TableResponseDto<StockTransferItemRowResponseDto> {

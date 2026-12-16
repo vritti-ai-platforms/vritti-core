@@ -36,7 +36,7 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
               type="string"
               value={inventoryPickStrategyConfig[item.pickStrategy].label}
             />
-            <DetailField label="HSN Code" type="string" value={item.hsnCode} mono />
+            <DetailField label="Commodity Code" type="string" value={item.commodityCode} mono />
             <DetailField label="Tax Class" type="string" value={item.taxClassName} />
             <DetailField label="Description" type="string" value={item.description} className="col-span-full" />
           </div>

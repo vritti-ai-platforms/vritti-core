@@ -22,7 +22,7 @@ function setup(start = 0n) {
 
 const request = (overrides: Partial<InvoiceNumberRequest> = {}): InvoiceNumberRequest => ({
   sellerRegistrationId: 'reg-ts',
-  countryCode: 'IN',
+  fiscalYearStartMonth: 4,
   sourceType: 'STOCK_TRANSFER_ISSUE',
   invoiceDate: '2026-12-15',
   ...overrides,
@@ -37,7 +37,7 @@ describe('InvoiceNumbersDomainService', () => {
     expect(await service.next(request())).toBe('ST/26-27/00003');
   });
 
-  it('starts a new series on 1 April, the Indian financial year', async () => {
+  it('starts a new series when the fiscal year starts, here in April', async () => {
     const { service, repository } = setup();
     expect(await service.next(request({ invoiceDate: '2027-03-31' }))).toBe('ST/26-27/00001');
     expect(await service.next(request({ invoiceDate: '2027-04-01' }))).toBe('ST/27-28/00001');
@@ -54,7 +54,7 @@ describe('InvoiceNumbersDomainService', () => {
     expect(await service.next(request({ invoiceDate: '2000-01-10' }))).toBe('ST/99-00/00001');
   });
 
-  it('keeps numbers within the 16-character GST limit and grows past five digits', async () => {
+  it('keeps numbers within 16 characters and grows past five digits', async () => {
     const { service } = setup(999_999n);
     const invoiceNumber = await service.next(request());
     expect(invoiceNumber).toBe('ST/26-27/1000000');
@@ -66,9 +66,9 @@ describe('InvoiceNumbersDomainService', () => {
     await expect(service.next(request())).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('refuses a country whose financial year is not known', async () => {
-    const { service, repository } = setup();
-    await expect(service.next(request({ countryCode: 'OM' }))).rejects.toBeInstanceOf(BadRequestException);
-    expect(repository.next).not.toHaveBeenCalled();
+  it('numbers a calendar fiscal year by its year alone', async () => {
+    const { service } = setup();
+    expect(await service.next(request({ fiscalYearStartMonth: 1, invoiceDate: '2026-12-15' }))).toBe('ST/26/00001');
+    expect(await service.next(request({ fiscalYearStartMonth: 1, invoiceDate: '2027-01-01' }))).toBe('ST/27/00001');
   });
 });

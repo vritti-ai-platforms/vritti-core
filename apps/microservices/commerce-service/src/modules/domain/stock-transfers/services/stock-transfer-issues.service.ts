@@ -95,19 +95,19 @@ export class StockTransferIssuesDomainService {
     return this.repository.count(eq(stockTransferIssues.stockTransferId, transferId));
   }
 
-  // The document an issue travels on: a delivery challan between sites under one registration, or both under none; a
+  // The document an issue travels on: a delivery note between sites under one registration, or both under none; a
   // tax invoice between two registrations, or one and none
   documentTypeOf(
     supplyingRegistrationId: string | null,
     receivingRegistrationId: string | null,
   ): StockTransferDocumentType {
     return supplyingRegistrationId === receivingRegistrationId
-      ? StockTransferDocumentTypeValues.DELIVERY_CHALLAN
+      ? StockTransferDocumentTypeValues.DELIVERY_NOTE
       : StockTransferDocumentTypeValues.TAX_INVOICE;
   }
 
-  // The state whose e-way bill threshold applies to what a site sends: its registration's jurisdiction, else the
-  // state the platform sets for the site, else none
+  // The region whose transport document rule applies to what a site sends: its registration's jurisdiction, else the
+  // region the platform sets for the site, else none
   async sendingJurisdictionOf(
     registrationId: string | null,
     stateJurisdictionId: string | null,
@@ -121,8 +121,8 @@ export class StockTransferIssuesDomainService {
     return this.repository.lockTransfer(transferId);
   }
 
-  // Moves the rest of the transaction to another site of the same legal entity
-  enterSite(siteId: string): Promise<void> {
-    return this.repository.enterSite(siteId);
+  // Moves the rest of the transaction to another site and its legal entity
+  enterSite(siteId: string, legalEntityId: string): Promise<void> {
+    return this.repository.enterSite(siteId, legalEntityId);
   }
 }

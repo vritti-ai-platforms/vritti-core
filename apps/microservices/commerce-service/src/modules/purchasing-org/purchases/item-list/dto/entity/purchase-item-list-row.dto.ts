@@ -43,8 +43,11 @@ export class PurchaseItemListStockDto {
   safetyStock: number | null;
   maxStock: number | null;
   locations: SiteStockLocation[];
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   display: SiteStockDisplayDto;
 }
 
@@ -71,6 +74,7 @@ export class PurchaseItemListRowDto {
   currencyCode: string | null;
   state: PurchaseItemListState;
   poNumbers: string[];
+  transferNumbers: string[];
   released: boolean;
   fullyAllocated: boolean;
   itemPrimaryQty: number;
@@ -115,6 +119,7 @@ export class PurchaseItemListRowDto {
     dto.currencyCode = row.currencyCode;
     dto.state = PurchaseItemListRowDto.stateOf(row);
     dto.poNumbers = row.poNumbers;
+    dto.transferNumbers = row.transferNumbers;
     dto.released = row.releasedAt !== null;
     dto.fullyAllocated = new Decimal(row.itemAllocatedPrimaryQty).gte(row.itemPrimaryQty);
     Object.assign(dto, quantities);
@@ -156,6 +161,7 @@ export class PurchaseItemListRowDto {
         received: row.receivedPrimaryQty,
         invoiced: row.invoicedPrimaryQty,
         poNumbers: row.poNumbers,
+        transferNumbers: row.transferNumbers,
       },
     });
   }

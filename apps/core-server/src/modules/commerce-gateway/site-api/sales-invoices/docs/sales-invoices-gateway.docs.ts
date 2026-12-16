@@ -34,7 +34,7 @@ export function ApiDownloadPdf() {
     ApiOperation({
       summary: 'Download a tax invoice PDF',
       description:
-        "Streams the sales invoice as an A4 tax invoice: both parties' GSTIN, legal name and address, place of supply, and per line the HSN, quantity, unit, rate, taxable value and tax per component.",
+        "Streams the sales invoice as an A4 tax invoice: both parties' tax registration number, legal name and address, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
     }),
     ApiParam({ name: 'id', description: 'Sales invoice ID' }),
     ApiProduces('application/pdf'),

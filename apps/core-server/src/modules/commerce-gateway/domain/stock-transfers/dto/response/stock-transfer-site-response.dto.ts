@@ -13,12 +13,13 @@ export class StockTransferSiteResponseDto {
 
 export class StockTransferPartySiteResponseDto extends StockTransferSiteResponseDto {
   @ApiProperty({
-    description: "The site's GSTIN as the transfer took it when requested; null before that or when it has none",
+    description:
+      "The site's tax registration number as the transfer took it when requested; null before that or when it has none",
     type: String,
     nullable: true,
     example: '36AAZFP5239K1ZD',
   })
-  gstin: string | null;
+  registrationNumber: string | null;
 }
 
 export class StockTransferSupplierResponseDto {

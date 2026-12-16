@@ -84,9 +84,9 @@ export const CourierCard: React.FC<CourierCardProps> = ({
               {estimate.taxAmount !== null && <p className="text-muted-foreground text-xs">incl. tax</p>}
             </>
           ) : isNotServiceable ? (
-            <p className="mt-1 text-destructive-ink text-sm">Not serviceable to {estimates.deliveryPincode}</p>
-          ) : !estimates.deliveryPincode ? (
-            <p className="mt-1 text-muted-foreground text-sm">Add the shipment pincode to see an estimate</p>
+            <p className="mt-1 text-destructive-ink text-sm">Not serviceable to {estimates.deliveryPostalCode}</p>
+          ) : !estimates.deliveryPostalCode ? (
+            <p className="mt-1 text-muted-foreground text-sm">Add the shipment postal code to see an estimate</p>
           ) : (
             <p className="mt-1 text-muted-foreground text-sm">Estimate not available</p>
           )}
@@ -168,24 +168,24 @@ export const CourierCard: React.FC<CourierCardProps> = ({
           {isNotServiceable ? (
             <span className="flex items-center gap-1">
               <CircleX className="size-3.5 text-destructive-ink" />
-              {estimates.pickupPincode} to {estimates.deliveryPincode} not serviceable
+              {estimates.pickupPostalCode} to {estimates.deliveryPostalCode} not serviceable
             </span>
           ) : isEstimated ? (
             <>
               <span className="flex items-center gap-1">
                 <CircleCheck className="size-3.5 text-success-ink" />
-                Pickup {estimates.pickupPincode} serviceable
+                Pickup {estimates.pickupPostalCode} serviceable
               </span>
               <span className="flex items-center gap-1">
                 <CircleCheck className="size-3.5 text-success-ink" />
-                Delivery {estimates.deliveryPincode} serviceable
+                Delivery {estimates.deliveryPostalCode} serviceable
               </span>
             </>
           ) : (
-            estimates.pickupPincode &&
-            estimates.deliveryPincode && (
+            estimates.pickupPostalCode &&
+            estimates.deliveryPostalCode && (
               <span>
-                Pickup {estimates.pickupPincode}, delivery {estimates.deliveryPincode}
+                Pickup {estimates.pickupPostalCode}, delivery {estimates.deliveryPostalCode}
               </span>
             )
           )}

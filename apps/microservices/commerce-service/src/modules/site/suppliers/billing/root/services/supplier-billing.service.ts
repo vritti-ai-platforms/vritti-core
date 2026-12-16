@@ -52,7 +52,7 @@ export class SupplierBillingService {
 
   // Records a draft invoice of a supplier at the legal entity — for one of its sites when named — in the currencies of the
   // supplier's terms in force there, on the LE record's term for invoices without a PO (the PO's term replaces it once
-  // its lines are known) and from the supplier GSTIN that bills the site
+  // its lines are known) and from the supplier's tax registration that bills the site
   async create(
     dto: CreateSupplierBillingDto,
     site: SupplierBillingSite,

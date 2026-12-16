@@ -1,7 +1,3 @@
-import {
-  type EWayBillThresholdAmount,
-  EWayBillThresholdsDomainService,
-} from '@domain/e-way-bill-thresholds/services/e-way-bill-thresholds.service';
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import {
   InventoryItemQuantsDomainRepository,
@@ -10,6 +6,12 @@ import {
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import { planFefoPicks } from '@domain/order-allocations/order-stock-plan';
+import { PaymentTermRulesDomainService } from '@domain/payment-term-rules/services/payment-term-rules.service';
+import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
+import type {
+  CreatedTransferIssueInvoice,
+  CreatedTransferIssueInvoiceLine,
+} from '@domain/sales-invoices/dto/request/create-transfer-issue-invoice.dto';
 import { SalesInvoicesDomainService } from '@domain/sales-invoices/services/sales-invoices.service';
 import type { StockTransferIssueDto } from '@domain/stock-transfers/dto/entity/stock-transfer-issue.dto';
 import type { StockTransferIssuePlanDto } from '@domain/stock-transfers/dto/entity/stock-transfer-issue-plan.dto';
@@ -18,8 +20,8 @@ import { remainingOf } from '@domain/stock-transfers/dto/entity/stock-transfer-i
 import { StockTransferPlanItemDto } from '@domain/stock-transfers/dto/entity/stock-transfer-plan-item.dto';
 import type {
   CreateStockTransferIssueDto,
-  StockTransferEWayBillDto,
   StockTransferIssueLineDto,
+  StockTransferTransportDocumentDto,
 } from '@domain/stock-transfers/dto/request/create-stock-transfer-issue.dto';
 import type { StockTransferIssuePlanQueryDto } from '@domain/stock-transfers/dto/request/stock-transfer-issue-plan-query.dto';
 import type {
@@ -30,8 +32,14 @@ import type { StockTransferItemRow } from '@domain/stock-transfers/repositories/
 import type { StockTransferRow } from '@domain/stock-transfers/repositories/stock-transfers.repository';
 import { StockTransferIssuesDomainService } from '@domain/stock-transfers/services/stock-transfer-issues.service';
 import { StockTransferItemsDomainService } from '@domain/stock-transfers/services/stock-transfer-items.service';
-import { StockTransfersDomainService } from '@domain/stock-transfers/services/stock-transfers.service';
+import { isIntercompany, StockTransfersDomainService } from '@domain/stock-transfers/services/stock-transfers.service';
 import { transferTracking } from '@domain/stock-transfers/transfer-tracking';
+import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
+import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
+import {
+  type TransportDocumentRequirement,
+  TransportDocumentRulesDomainService,
+} from '@domain/transport-document-rules/services/transport-document-rules.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -60,11 +68,22 @@ export type CreatedStockTransferIssue = {
   salesInvoiceNumber: string | null;
 };
 
-// Stock taken from one quant for one transfer item, in the item's stock unit
-type IssueTake = { quant: PickQuantRow; quantity: Decimal };
+// Stock taken from one quant for one transfer item, in the item's stock unit; sold to another legal entity, at the
+// quant's cost marked up, per stock unit in minor units
+type IssueTake = { quant: PickQuantRow; quantity: Decimal; unitPrice: bigint | null };
 
-// One transfer item's part of an issue: the quants it is taken from and their value at cost in minor units
-type IssueItemPart = { item: StockTransferItemRow; takes: IssueTake[]; quantity: Decimal; value: bigint };
+// One transfer item's part of an issue: the quants it is taken from, their value at cost and, sold to another legal
+// entity, at the transfer price, in minor units
+type IssueItemPart = {
+  item: StockTransferItemRow;
+  takes: IssueTake[];
+  quantity: Decimal;
+  value: bigint;
+  saleValue: bigint | null;
+};
+
+// What a transfer to another legal entity is sold on, as it was snapshotted when it was requested
+type IntercompanySale = { markupPercent: string; paymentTermId: string };
 
 @Injectable()
 export class StockTransferIssuesService {
@@ -79,15 +98,22 @@ export class StockTransferIssuesService {
     private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly ledgerService: InventoryItemLedgerDomainService,
     private readonly locationsService: LocationsDomainService,
-    private readonly eWayBillThresholdsService: EWayBillThresholdsDomainService,
+    private readonly transportDocumentRulesService: TransportDocumentRulesDomainService,
     private readonly salesInvoicesService: SalesInvoicesDomainService,
+    private readonly paymentTermsService: PaymentTermsDomainService,
+    private readonly paymentTermRulesService: PaymentTermRulesDomainService,
+    private readonly supplierBillingService: SupplierBillingDomainService,
+    private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
     private readonly orderingService: PurchaseOrderingService,
   ) {}
 
   // Issues stock of a requested transfer from the supplying site, in one transaction: takes it out of the picked quants
   // there, puts it into the receiving site's transit location keeping each quant's lot, supplier and unit cost, and
-  // raises a tax invoice when the sites are under different registrations. An issue may cover part of what is left, and
-  // never more; an e-way bill is required once the consignment reaches the sending state's threshold
+  // raises a tax invoice when the sites are under different registrations. To another legal entity it is a sale: each
+  // quant goes at its cost marked up, which becomes its cost at the receiving site, the invoice is owed under the
+  // enrolled payment term, and the receiving legal entity books it at once, held until the site receives the stock. An
+  // issue may cover part of what is left, and never more; the transport document the sending region's rule names is
+  // required once the consignment reaches its threshold
   async create(
     dto: CreateStockTransferIssueDto,
     headers: NatsHeaders,
@@ -107,7 +133,9 @@ export class StockTransferIssuesService {
     const today = this.orderingService.todayAt(headers.siteTimezone);
     const issueDate = dto.issueDate ? dto.issueDate : today;
     this.assertNotAhead(issueDate, today);
-    const threshold = await this.thresholdOf(transfer, dto.supplyingSite);
+    const transportRule = await this.transportRuleOf(transfer, dto.supplyingSite);
+    const sale = intercompanySaleOf(transfer);
+    const payment = sale ? await this.paymentOf(sale, issueDate) : null;
 
     const created = await this.database.runInTransaction(async () => {
       await this.issuesService.lockTransfer(transfer.id);
@@ -116,10 +144,10 @@ export class StockTransferIssuesService {
         items.map((item) => item.inventoryItemId),
         true,
       );
-      const parts = this.partsOf(dto.lines, items, quants);
+      const parts = this.partsOf(dto.lines, items, quants, sale);
       const value = parts.reduce((sum, part) => sum + part.value, 0n);
-      if (documentType === StockTransferDocumentTypeValues.DELIVERY_CHALLAN) {
-        this.assertEWayBill(value, currencyCode, threshold, dto.eWayBill);
+      if (documentType === StockTransferDocumentTypeValues.DELIVERY_NOTE) {
+        this.assertTransportDocument(value, currencyCode, transportRule, dto.transportDocument);
       }
 
       const issue = await this.issuesService.create({
@@ -131,7 +159,7 @@ export class StockTransferIssuesService {
         documentType,
         currencyCode,
         value,
-        ...this.eWayBillColumnsOf(dto.eWayBill),
+        ...this.transportDocumentColumnsOf(transportRule, dto.transportDocument),
         senderAddress: addressOf(dto.supplyingSite.address),
         receiverAddress: addressOf(dto.receivingSite.address),
         postedBy: headers.userId,
@@ -148,7 +176,7 @@ export class StockTransferIssuesService {
         await this.writeLedger(transfer.id, part, InventoryItemLedgerTypeValues.TRANSFER_OUT, -1, notes);
       }
 
-      await this.issuesService.enterSite(transfer.siteId);
+      await this.issuesService.enterSite(transfer.siteId, transfer.legalEntityId);
       const transitLocationId = await this.locationsService.findOrCreateTransit();
       const lines: NewStockTransferIssueLine[] = [];
       for (const part of parts) {
@@ -158,7 +186,7 @@ export class StockTransferIssuesService {
             locationId: transitLocationId,
             tracking: transferTracking(part.item.tracking),
             quantity: take.quantity.toNumber(),
-            unitCost: take.quant.unitCost,
+            unitCost: take.unitPrice ?? take.quant.unitCost,
             lotId: take.quant.lotId,
             supplierId: take.quant.supplierId,
             costCurrency: currencyCode,
@@ -174,12 +202,13 @@ export class StockTransferIssuesService {
             supplierId: take.quant.supplierId,
             stockQty: take.quantity.toNumber(),
             unitCost: take.quant.unitCost,
+            unitPrice: take.unitPrice,
             transitQuantId: transit.id,
           });
         }
         await this.writeLedger(transfer.id, part, InventoryItemLedgerTypeValues.TRANSFER_IN, 1, notes);
       }
-      await this.issuesService.enterSite(headers.siteId);
+      await this.issuesService.enterSite(headers.siteId, headers.legalEntityId);
       await this.issuesService.addLines(lines);
 
       if (!registrations) {
@@ -194,20 +223,30 @@ export class StockTransferIssuesService {
         buyerRegistrationId: registrations.buyer,
         sourceId: issue.id,
         invoiceDate: issueDate,
+        fiscalYearStartMonth: dto.supplyingSite.fiscalYearStartMonth,
         currencyCode,
         lines: parts.map((part) => ({
           inventoryItemId: part.item.inventoryItemId,
           uomId: part.item.stockUomId,
           unitQty: part.quantity.toString(),
           stockQty: part.quantity.toString(),
-          taxableValue: part.value,
+          taxableValue: part.saleValue ?? part.value,
         })),
+        payment,
         sellerAddress: invoiceAddressOf(dto.supplyingSite.address),
         buyerAddress: invoiceAddressOf(dto.receivingSite.address),
         createdBy: headers.userId,
       });
       await this.issuesService.setSalesInvoice(issue.id, invoice.id);
-      this.assertEWayBill(invoice.totalAmount, currencyCode, threshold, dto.eWayBill);
+      this.assertTransportDocument(invoice.totalAmount, currencyCode, transportRule, dto.transportDocument);
+      if (payment) {
+        await this.bookAtReceivingLegalEntity(transfer, parts, invoice, payment, {
+          issueDate,
+          currencyCode,
+          receivingCurrencyCode: dto.receivingSite.currencyCode,
+          headers,
+        });
+      }
       return { issue, salesInvoice: invoice };
     });
 
@@ -237,7 +276,7 @@ export class StockTransferIssuesService {
   }
 
   // Proposes how to issue what is left of each item, earliest expiry first from the supplying site's free stock, with
-  // the document the issue travels on, its value at cost and whether that reaches the e-way bill threshold
+  // the document the issue travels on, its value at cost and whether that reaches the transport document threshold
   async findPlan(
     dto: StockTransferIssuePlanQueryDto,
     siteId: string,
@@ -250,15 +289,21 @@ export class StockTransferIssuesService {
       remainingOf(item).greaterThan(0),
     );
     const quants = await this.quantsRepository.findPickQuants(open.map((item) => item.inventoryItemId));
-    const threshold = await this.thresholdOf(transfer, dto.supplyingSite);
+    const transportRule = await this.transportRuleOf(transfer, dto.supplyingSite);
+    const taken = new Map<string, Decimal>();
+    const sale = intercompanySaleOf(transfer);
     let valueAtCost = 0n;
+    let valueAtTransferPrice = 0n;
     const items = open.map((item) => {
       const remaining = remainingOf(item);
       const picks = planFefoPicks(
         quants.filter((quant) => quant.inventoryItemId === item.inventoryItemId),
         remaining,
+        taken,
       );
-      valueAtCost += valueAtCostOf(picks.map((pick) => ({ quant: pick.quant, quantity: pick.take })));
+      const takes = picks.map((pick) => ({ quant: pick.quant, quantity: pick.take, unitPrice: null }));
+      valueAtCost += valueAtCostOf(takes);
+      if (sale) valueAtTransferPrice += valueAtPriceOf(withTransferPrices(takes, sale.markupPercent));
       return {
         transferItemId: item.id,
         item: StockTransferPlanItemDto.from(item),
@@ -283,8 +328,15 @@ export class StockTransferIssuesService {
         transfer.receivingRegistrationId,
       ),
       valueAtCost: CurrencyAmountDto.from(valueAtCost, currencyCode),
-      eWayBillThreshold: CurrencyAmountDto.from(threshold.threshold, threshold.currencyCode),
-      eWayBillRequiredAtCost: reachesThreshold(valueAtCost, currencyCode, threshold),
+      transferMarkupPercent: sale ? Number(sale.markupPercent) : null,
+      valueAtTransferPrice: sale ? CurrencyAmountDto.from(valueAtTransferPrice, currencyCode) : null,
+      transportDocument: transportRule
+        ? {
+            name: transportRule.documentName,
+            threshold: CurrencyAmountDto.from(transportRule.threshold, transportRule.currencyCode),
+            requiredAtCost: reachesThreshold(valueAtCost, currencyCode, transportRule),
+          }
+        : null,
     };
   }
 
@@ -295,6 +347,7 @@ export class StockTransferIssuesService {
     lines: StockTransferIssueLineDto[],
     items: StockTransferItemRow[],
     quants: PickQuantRow[],
+    sale: IntercompanySale | null,
   ): IssueItemPart[] {
     const freeOf = new Map(
       quants.map((quant) => [quant.quantId, new Decimal(quant.quantity).minus(quant.reservedQuantity)]),
@@ -340,7 +393,7 @@ export class StockTransferIssuesService {
           });
         }
         freeOf.set(pick.quantId, free.minus(quantity));
-        return { quant, quantity };
+        return { quant, quantity, unitPrice: null };
       });
       const quantity = takes.reduce((sum, take) => sum.plus(take.quantity), new Decimal(0));
       const remaining = remainingOf(item);
@@ -351,8 +404,73 @@ export class StockTransferIssuesService {
           errors: [{ field: `${field}.picks`, message: `At most ${remaining.toString()}` }],
         });
       }
-      return { item, takes, quantity, value: valueAtCostOf(takes) };
+      const priced = sale ? withTransferPrices(takes, sale.markupPercent) : takes;
+      return {
+        item,
+        takes: priced,
+        quantity,
+        value: valueAtCostOf(priced),
+        saleValue: sale ? valueAtPriceOf(priced) : null,
+      };
     });
+  }
+
+  // The payment term a sale to another legal entity is owed under and the day it falls due from the issue date
+  private async paymentOf(
+    sale: IntercompanySale,
+    issueDate: string,
+  ): Promise<{ paymentTermId: string; dueDate: string }> {
+    const term = await this.paymentTermsService.findByIdOrThrow(sale.paymentTermId);
+    return { paymentTermId: term.id, dueDate: await this.paymentTermRulesService.findFinalDueDate(term, issueDate) };
+  }
+
+  // Books the sale at the receiving legal entity as its supplier invoice, line by line as invoiced, and holds it until
+  // the site receives what it bills; runs at the receiving site and returns to the supplying one
+  private async bookAtReceivingLegalEntity(
+    transfer: StockTransferRow,
+    parts: IssueItemPart[],
+    invoice: CreatedTransferIssueInvoice,
+    payment: { paymentTermId: string; dueDate: string },
+    context: { issueDate: string; currencyCode: CurrencyCode; receivingCurrencyCode: string; headers: NatsHeaders },
+  ): Promise<void> {
+    if (!transfer.supplyingRegistrationId) {
+      throw new BadRequestException({
+        label: 'Tax Registration Needed',
+        detail:
+          "The supplying site had no tax registration when the transfer was requested, so it can't invoice another company.",
+      });
+    }
+    await this.issuesService.enterSite(transfer.siteId, transfer.legalEntityId);
+    const billing = await this.supplierBillingService.createIntercompany({
+      siteId: transfer.siteId,
+      legalEntityId: transfer.legalEntityId,
+      supplierId: transfer.supplierId,
+      salesInvoiceId: invoice.id,
+      partyTaxRegistrationId: transfer.supplyingRegistrationId,
+      documentNumber: invoice.invoiceNumber,
+      documentDate: context.issueDate,
+      currencyCode: context.currencyCode,
+      paymentTermId: payment.paymentTermId,
+      dueDate: payment.dueDate,
+      subtotal: invoice.subtotal,
+      taxAmount: invoice.taxAmount,
+      totalAmount: invoice.totalAmount,
+      lines: parts.map((part, index) => {
+        const line = invoice.lines[index] as CreatedTransferIssueInvoiceLine;
+        return {
+          stockTransferItemId: part.item.id,
+          inventoryItemId: part.item.inventoryItemId,
+          uomId: part.item.stockUomId,
+          primaryQty: part.quantity.toString(),
+          unitPrice: line.unitPrice,
+          taxAmount: line.taxAmount,
+          lineTotal: line.taxableValue + line.taxAmount,
+        };
+      }),
+      postedBy: context.headers.userId,
+    });
+    await this.supplierBillingHoldsService.sync(billing.id, context.receivingCurrencyCode);
+    await this.issuesService.enterSite(context.headers.siteId, context.headers.legalEntityId);
   }
 
   // Refuses sites the gateway named that aren't the transfer's
@@ -368,12 +486,12 @@ export class StockTransferIssuesService {
   }
 
   // The registrations a tax invoice is raised between, refusing one for a site without a registration; none for a
-  // delivery challan
+  // delivery note
   private invoiceRegistrationsOf(
     transfer: StockTransferRow,
     documentType: StockTransferDocumentType,
   ): { seller: string; buyer: string } | null {
-    if (documentType === StockTransferDocumentTypeValues.DELIVERY_CHALLAN) return null;
+    if (documentType === StockTransferDocumentTypeValues.DELIVERY_NOTE) return null;
     if (transfer.supplyingRegistrationId && transfer.receivingRegistrationId) {
       return { seller: transfer.supplyingRegistrationId, buyer: transfer.receivingRegistrationId };
     }
@@ -384,30 +502,40 @@ export class StockTransferIssuesService {
     });
   }
 
-  // The e-way bill threshold of the state the supplying site sends from
-  private async thresholdOf(
+  // The transport document rule of the place the supplying site sends from: its region's, else its country's; none
+  // where neither has one
+  private async transportRuleOf(
     transfer: StockTransferRow,
     supplyingSite: TransferSiteContextDto,
-  ): Promise<EWayBillThresholdAmount> {
+  ): Promise<TransportDocumentRequirement | null> {
     const jurisdictionId = await this.issuesService.sendingJurisdictionOf(
       transfer.supplyingRegistrationId,
       supplyingSite.stateJurisdictionId,
     );
-    return this.eWayBillThresholdsService.resolve(jurisdictionId);
+    return this.transportDocumentRulesService.resolve(supplyingSite.countryCode, jurisdictionId);
   }
 
-  // Refuses an issue whose consignment reaches the threshold without an e-way bill
-  private assertEWayBill(
+  // Refuses a consignment that reaches the rule's threshold without its transport document, and a document where no
+  // rule names one
+  private assertTransportDocument(
     consignmentValue: bigint,
     currencyCode: string,
-    threshold: EWayBillThresholdAmount,
-    eWayBill: StockTransferEWayBillDto | null | undefined,
+    rule: TransportDocumentRequirement | null,
+    document: StockTransferTransportDocumentDto | null | undefined,
   ): void {
-    if (eWayBill || !reachesThreshold(consignmentValue, currencyCode, threshold)) return;
+    if (!rule) {
+      if (!document) return;
+      throw new BadRequestException({
+        label: 'No Transport Document Here',
+        detail: "Goods sent from this site's region need no transport document; leave it out.",
+        errors: [{ field: 'transportDocument', message: 'Not used here' }],
+      });
+    }
+    if (document || !reachesThreshold(consignmentValue, currencyCode, rule)) return;
     throw new BadRequestException({
-      label: 'E-Way Bill Required',
-      detail: 'This consignment reaches the sending state’s e-way bill threshold; enter its e-way bill.',
-      errors: [{ field: 'eWayBill.number', message: 'E-way bill required' }],
+      label: `${rule.documentName} Required`,
+      detail: `This consignment reaches the ${rule.documentName} threshold of the region it is sent from; enter its ${rule.documentName}.`,
+      errors: [{ field: 'transportDocument.number', message: `${rule.documentName} required` }],
     });
   }
 
@@ -421,17 +549,21 @@ export class StockTransferIssuesService {
     });
   }
 
-  // The e-way bill's columns on the issue, all empty without one
-  private eWayBillColumnsOf(eWayBill: StockTransferEWayBillDto | null | undefined) {
-    if (!eWayBill) return {};
+  // The transport document's columns on the issue, named as the rule names it; all empty without one
+  private transportDocumentColumnsOf(
+    rule: TransportDocumentRequirement | null,
+    document: StockTransferTransportDocumentDto | null | undefined,
+  ) {
+    if (!rule || !document) return {};
     return {
-      eWayBillNumber: eWayBill.number,
-      eWayBillDate: eWayBill.date,
-      eWayBillValidUntil: eWayBill.validUntil,
-      vehicleNumber: eWayBill.vehicleNumber,
-      transporterName: eWayBill.transporterName,
-      transporterId: eWayBill.transporterId,
-      distanceKm: eWayBill.distanceKm,
+      transportDocumentName: rule.documentName,
+      transportDocumentNumber: document.number,
+      transportDocumentDate: document.date,
+      transportDocumentValidUntil: document.validUntil,
+      vehicleNumber: document.vehicleNumber,
+      transporterName: document.transporterName,
+      transporterId: document.transporterId,
+      distanceKm: document.distanceKm,
     };
   }
 
@@ -463,8 +595,49 @@ export function valueAtCostOf(takes: IssueTake[]): bigint {
   return BigInt(exact.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
 }
 
+// What the takes are worth at their transfer prices, in whole minor units
+export function valueAtPriceOf(takes: IssueTake[]): bigint {
+  const exact = takes.reduce(
+    (sum, take) => sum.plus(take.quantity.times((take.unitPrice ?? take.quant.unitCost).toString())),
+    new Decimal(0),
+  );
+  return BigInt(exact.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+}
+
+// Prices each take at its quant's cost marked up by the percentage, per stock unit rounded half up to minor units
+export function withTransferPrices(takes: IssueTake[], markupPercent: string): IssueTake[] {
+  return takes.map((take) => ({ ...take, unitPrice: transferUnitPrice(take.quant.unitCost, markupPercent) }));
+}
+
+// One stock unit's transfer price: its cost marked up by the percentage, rounded half up to minor units
+export function transferUnitPrice(unitCost: bigint, markupPercent: string): bigint {
+  return BigInt(
+    new Decimal(unitCost.toString())
+      .times(new Decimal(100).plus(markupPercent))
+      .div(100)
+      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+      .toFixed(0),
+  );
+}
+
+// What a transfer to another legal entity is sold on, as snapshotted at its request; none within one legal entity
+function intercompanySaleOf(transfer: StockTransferRow): IntercompanySale | null {
+  if (!isIntercompany(transfer)) return null;
+  if (transfer.transferMarkupPercent === null || transfer.paymentTermId === null) {
+    throw new BadRequestException({
+      label: 'Transfer Terms Missing',
+      detail: `${transfer.transferNumber} goes to another legal entity but was requested without its markup and payment term.`,
+    });
+  }
+  return { markupPercent: transfer.transferMarkupPercent, paymentTermId: transfer.paymentTermId };
+}
+
 // Whether a consignment reaches the threshold; a threshold in another currency never applies
-export function reachesThreshold(value: bigint, currencyCode: string, threshold: EWayBillThresholdAmount): boolean {
+export function reachesThreshold(
+  value: bigint,
+  currencyCode: string,
+  threshold: Pick<TransportDocumentRequirement, 'threshold' | 'currencyCode'>,
+): boolean {
   return currencyCode === threshold.currencyCode && value >= threshold.threshold;
 }
 
@@ -474,7 +647,7 @@ function addressOf(address: TransferSiteAddressDto): StockTransferAddress {
     address: address.address,
     city: address.city,
     state: address.state,
-    pincode: address.pincode,
+    postalCode: address.postalCode,
     country: address.country,
   };
 }

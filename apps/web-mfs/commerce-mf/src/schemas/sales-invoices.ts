@@ -57,8 +57,8 @@ export interface SalesInvoiceTableRow {
   sourceId: string;
   sellerSite: SalesInvoiceSite;
   buyerSite: SalesInvoiceSite;
-  sellerGstin: string;
-  buyerGstin: string;
+  sellerRegistrationNumber: string;
+  buyerRegistrationNumber: string;
   subtotal: CurrencyValue;
   taxAmount: CurrencyValue;
   totalAmount: CurrencyValue;
@@ -71,7 +71,7 @@ export interface SalesInvoiceAddress {
   address?: string;
   city?: string;
   state?: string;
-  pincode?: string;
+  postalCode?: string;
   country?: string;
 }
 
@@ -96,7 +96,7 @@ export interface SalesInvoiceLine {
   inventoryItemId: string;
   itemName: string;
   itemSku: string;
-  hsnCode: string | null;
+  commodityCode: string | null;
   uomId: string;
   uomSymbol: string;
   unitQty: string;
@@ -121,11 +121,11 @@ export interface SalesInvoiceDetail {
   invoiceNumber: string;
   invoiceDate: string;
   sellerRegistrationId: string;
-  sellerGstin: string;
+  sellerRegistrationNumber: string;
   sellerLegalName: string;
   sellerAddress: SalesInvoiceAddress | null;
   buyerRegistrationId: string;
-  buyerGstin: string;
+  buyerRegistrationNumber: string;
   buyerLegalName: string;
   buyerAddress: SalesInvoiceAddress | null;
   placeOfSupply: SalesInvoicePlaceOfSupply | null;
@@ -133,9 +133,9 @@ export interface SalesInvoiceDetail {
   subtotal: CurrencyValue;
   taxAmount: CurrencyValue;
   totalAmount: CurrencyValue;
-  irn: string | null;
-  ackNumber: string | null;
-  ackDate: string | null;
+  eInvoiceReference: string | null;
+  eInvoiceAckNumber: string | null;
+  eInvoiceAckDate: string | null;
   createdBy: string | null;
   createdAt: string;
   lines: SalesInvoiceLine[];
@@ -144,7 +144,7 @@ export interface SalesInvoiceDetail {
 
 // An address as one line, its parts in order
 export function formatSalesInvoiceAddress(address: SalesInvoiceAddress): string {
-  return [address.address, address.city, address.state, address.pincode, address.country].filter(Boolean).join(', ');
+  return [address.address, address.city, address.state, address.postalCode, address.country].filter(Boolean).join(', ');
 }
 
 // The place of supply as on the invoice: the state with its GST state code

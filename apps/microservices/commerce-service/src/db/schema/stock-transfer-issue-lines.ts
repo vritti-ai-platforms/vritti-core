@@ -30,6 +30,7 @@ export const stockTransferIssueLines = commerceSchema.table(
     supplierId: uuid('supplier_id').references(() => suppliers.id, { onDelete: 'restrict' }),
     stockQty: decimal('stock_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     unitCost: bigint('unit_cost', { mode: 'bigint' }).notNull(),
+    unitPrice: bigint('unit_price', { mode: 'bigint' }),
     transitQuantId: uuid('transit_quant_id')
       .notNull()
       .references(() => inventoryItemQuants.id, { onDelete: 'restrict' }),
@@ -41,6 +42,7 @@ export const stockTransferIssueLines = commerceSchema.table(
     index('idx_stock_transfer_issue_lines_transit_quant').on(table.transitQuantId),
     check('stock_transfer_issue_lines_qty_chk', sql`${table.stockQty} > 0`),
     check('stock_transfer_issue_lines_unit_cost_chk', sql`${table.unitCost} > 0`),
+    check('stock_transfer_issue_lines_unit_price_chk', sql`${table.unitPrice} is null or ${table.unitPrice} > 0`),
     ...scopeFromOwnerPolicies({ owner: stockTransferIssues, fk: table.issueId, ownerIs: 'siteDocument' }),
   ],
 );

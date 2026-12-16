@@ -41,15 +41,15 @@ export class StockTransferIssueLineDto {
   picks: StockTransferIssuePickDto[];
 }
 
-export class StockTransferEWayBillDto {
-  @ApiProperty({ description: 'E-way bill number', maxLength: 20, example: '341012345678' })
+export class StockTransferTransportDocumentDto {
+  @ApiProperty({ description: 'Document number', maxLength: 50, example: '341012345678' })
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
-  @MaxLength(20)
+  @MaxLength(50)
   number: string;
 
-  @ApiProperty({ description: 'Date generated (YYYY-MM-DD)', example: '2026-12-15' })
+  @ApiProperty({ description: 'Date issued (YYYY-MM-DD)', example: '2026-12-15' })
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date must be YYYY-MM-DD' })
   date: string;
@@ -74,11 +74,11 @@ export class StockTransferEWayBillDto {
   @MaxLength(255)
   transporterName?: string | null;
 
-  @ApiPropertyOptional({ description: 'Transporter ID (GSTIN or enrolment ID)', maxLength: 20, nullable: true })
+  @ApiPropertyOptional({ description: "Transporter's registration or ID", maxLength: 50, nullable: true })
   @Trim()
   @IsOptional()
   @IsString()
-  @MaxLength(20)
+  @MaxLength(50)
   transporterId?: string | null;
 
   @ApiPropertyOptional({ description: 'Approximate distance in km', nullable: true, example: 140 })
@@ -103,11 +103,12 @@ export class CreateStockTransferIssueDto {
   lines: StockTransferIssueLineDto[];
 
   @ApiPropertyOptional({
-    type: StockTransferEWayBillDto,
-    description: "Required once the consignment's value reaches the sending state's threshold",
+    type: StockTransferTransportDocumentDto,
+    description:
+      "The document the consignment travels with; required once its value reaches the threshold of the supplying site's country or region",
   })
   @IsOptional()
   @ValidateNested()
-  @Type(() => StockTransferEWayBillDto)
-  eWayBill?: StockTransferEWayBillDto | null;
+  @Type(() => StockTransferTransportDocumentDto)
+  transportDocument?: StockTransferTransportDocumentDto | null;
 }

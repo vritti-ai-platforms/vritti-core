@@ -1,0 +1,11 @@
+DROP POLICY "reach_read_po_sg" ON "commerce"."stock_transfer_issues";--> statement-breakpoint
+CREATE POLICY "reach_read_po" ON "commerce"."stock_transfer_issues" AS RESTRICTIVE FOR SELECT TO "vritti_ws_purchasing_org" USING (((site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[])) or ((cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and receiving_site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)))) or ((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and receiving_site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[]))));--> statement-breakpoint
+CREATE POLICY "reach_read_sg" ON "commerce"."stock_transfer_issues" AS RESTRICTIVE FOR SELECT TO "vritti_ws_site_group" USING ((site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[])) or ((cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and receiving_site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid))));--> statement-breakpoint
+ALTER POLICY "reach_read" ON "commerce"."stock_transfer_issues" TO public USING (coalesce(
+  case
+    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)
+    when (cast(nullif(current_setting('app.site_group_id', true), '') as uuid) is not null or cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null) then site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[])
+    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then legal_entity_id = cast(nullif(current_setting('app.le_id', true), '') as uuid)
+    when cast(nullif(current_setting('app.org_id', true), '') as uuid) is not null then true
+    else false
+  end, false) or (cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and receiving_site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and receiving_site_id = any(string_to_array(nullif(current_setting('app.site_ids', true), ''), ',')::uuid[])));

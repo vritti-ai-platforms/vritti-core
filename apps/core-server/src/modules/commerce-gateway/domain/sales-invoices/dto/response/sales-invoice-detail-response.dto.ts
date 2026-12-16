@@ -19,7 +19,7 @@ export class SalesInvoiceAddressResponseDto {
   state?: string;
 
   @ApiPropertyOptional({ description: 'Postal code', example: '500072' })
-  pincode?: string;
+  postalCode?: string;
 
   @ApiPropertyOptional({ description: 'Country' })
   country?: string;
@@ -33,7 +33,7 @@ export class SalesInvoicePlaceOfSupplyResponseDto {
   name: string;
 
   @ApiPropertyOptional({
-    description: 'Region code, the GST state code in India',
+    description: 'Region code of the jurisdiction',
     type: String,
     nullable: true,
     example: '29',
@@ -78,12 +78,12 @@ export class SalesInvoiceLineResponseDto {
   itemSku: string;
 
   @ApiPropertyOptional({
-    description: 'HSN code, as on the invoice',
+    description: 'Commodity code (HS or a national tariff code), as on the invoice',
     type: String,
     nullable: true,
     example: '30049099',
   })
-  hsnCode: string | null;
+  commodityCode: string | null;
 
   @ApiProperty({ description: 'Unit of the line' })
   uomId: string;
@@ -119,6 +119,22 @@ export class SalesInvoiceLineResponseDto {
   taxes: SalesInvoiceLineTaxResponseDto[];
 }
 
+export class SalesInvoicePaymentTermResponseDto {
+  @ApiProperty({ description: 'Payment term ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Payment term name', example: 'Net 30' })
+  name: string;
+}
+
+export class SalesInvoicePaymentResponseDto {
+  @ApiProperty({ description: 'Date the invoice falls due (YYYY-MM-DD)', example: '2027-01-14' })
+  dueDate: string;
+
+  @ApiProperty({ type: SalesInvoicePaymentTermResponseDto })
+  paymentTerm: SalesInvoicePaymentTermResponseDto;
+}
+
 export class SalesInvoiceDetailResponseDto {
   @ApiProperty({ description: 'Sales invoice ID' })
   id: string;
@@ -150,11 +166,18 @@ export class SalesInvoiceDetailResponseDto {
   @ApiProperty({ description: 'Invoice date (YYYY-MM-DD)', example: '2026-12-15' })
   invoiceDate: string;
 
+  @ApiProperty({
+    type: SalesInvoicePaymentResponseDto,
+    nullable: true,
+    description: 'When an invoice to another of our legal entities falls due and on what term; null within one',
+  })
+  payment: SalesInvoicePaymentResponseDto | null;
+
   @ApiProperty({ description: "Seller's tax registration ID" })
   sellerRegistrationId: string;
 
-  @ApiProperty({ description: "Seller's GSTIN, as on the invoice", example: '36AAZFP5239K1ZD' })
-  sellerGstin: string;
+  @ApiProperty({ description: "Seller's tax registration number, as on the invoice", example: '36AAZFP5239K1ZD' })
+  sellerRegistrationNumber: string;
 
   @ApiProperty({ description: "Seller's legal name, as on the invoice" })
   sellerLegalName: string;
@@ -169,8 +192,8 @@ export class SalesInvoiceDetailResponseDto {
   @ApiProperty({ description: "Buyer's tax registration ID" })
   buyerRegistrationId: string;
 
-  @ApiProperty({ description: "Buyer's GSTIN, as on the invoice", example: '29AAZFP5239K1ZB' })
-  buyerGstin: string;
+  @ApiProperty({ description: "Buyer's tax registration number, as on the invoice", example: '29AAZFP5239K1ZB' })
+  buyerRegistrationNumber: string;
 
   @ApiProperty({ description: "Buyer's legal name, as on the invoice" })
   buyerLegalName: string;
@@ -202,13 +225,13 @@ export class SalesInvoiceDetailResponseDto {
   totalAmount: CurrencyAmountDto;
 
   @ApiPropertyOptional({ description: 'E-invoice reference number, once registered', type: String, nullable: true })
-  irn: string | null;
+  eInvoiceReference: string | null;
 
   @ApiPropertyOptional({ description: 'E-invoice acknowledgement number', type: String, nullable: true })
-  ackNumber: string | null;
+  eInvoiceAckNumber: string | null;
 
   @ApiPropertyOptional({ description: 'ISO timestamp of the e-invoice acknowledgement', type: String, nullable: true })
-  ackDate: string | null;
+  eInvoiceAckDate: string | null;
 
   @ApiPropertyOptional({ description: 'User who raised the invoice', type: String, nullable: true })
   createdBy: string | null;

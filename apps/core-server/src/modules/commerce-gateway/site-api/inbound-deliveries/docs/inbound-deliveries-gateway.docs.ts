@@ -39,7 +39,7 @@ export function ApiCreate() {
     ApiOperation({
       summary: 'Create an inbound delivery',
       description:
-        "Creates a PLANNED delivery of one supplier at the site, without lines yet, with the supplier's delivery note (challan) number and date when known.",
+        "Creates a PLANNED delivery of one supplier at the site, without lines yet, with the supplier's delivery note number and date when known.",
     }),
     ApiBody({ type: CreateInboundDeliveryDto }),
     ApiResponse({ status: 201, description: 'Inbound delivery created.', type: InboundDeliveryResponseDto }),

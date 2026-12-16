@@ -29,6 +29,7 @@ import {
   type PurchaseItemBucket,
   PurchaseItemBucketValues,
   type PurchaseItemListRow,
+  PurchaseTypeValues,
   purchaseItemBucketConfig,
 } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
@@ -158,7 +159,10 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         size: 170,
         meta: { label: 'State' },
         cell: ({ row }) => {
-          const { label, variant } = allocationState(row.original);
+          const { label, variant } = allocationState(
+            row.original,
+            row.original.purchaseType === PurchaseTypeValues.STOCK_TRANSFER,
+          );
           return <Badge variant={variant}>{label}</Badge>;
         },
       },

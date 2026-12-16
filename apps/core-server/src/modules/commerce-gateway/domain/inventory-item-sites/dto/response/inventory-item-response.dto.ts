@@ -56,8 +56,11 @@ export class SiteInventoryItemResponseDto {
   @ApiProperty()
   taxClassName: string;
 
-  @ApiPropertyOptional({ description: 'HSN sku for tax reporting', nullable: true })
-  hsnCode: string | null;
+  @ApiPropertyOptional({
+    description: 'Commodity code (HS or a national tariff code) for tax reporting',
+    nullable: true,
+  })
+  commodityCode: string | null;
 
   @ApiPropertyOptional({ type: () => CurrencyAmountDto, description: 'Default MRP (site currency)', nullable: true })
   defaultMrp: CurrencyAmountDto | null;

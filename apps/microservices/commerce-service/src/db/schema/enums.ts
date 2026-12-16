@@ -402,11 +402,16 @@ export const SupplierBillingStatusValues = {
 };
 export type SupplierBillingStatus = (typeof supplierBillingStatusEnum.enumValues)[number];
 
-export const supplierBillingSourceEnum = commerceSchema.enum('supplier_billing_source', ['ENTERED', 'SELF_INVOICED']);
+export const supplierBillingSourceEnum = commerceSchema.enum('supplier_billing_source', [
+  'ENTERED',
+  'SELF_INVOICED',
+  'INTERCOMPANY',
+]);
 export type SupplierBillingSource = (typeof supplierBillingSourceEnum.enumValues)[number];
 export const SupplierBillingSourceValues = {
   ENTERED: 'ENTERED',
   SELF_INVOICED: 'SELF_INVOICED',
+  INTERCOMPANY: 'INTERCOMPANY',
 } as const satisfies Record<SupplierBillingSource, SupplierBillingSource>;
 
 export const supplierBillingPaymentStatusEnum = commerceSchema.enum('supplier_billing_payment_status', [
@@ -565,12 +570,12 @@ export const StockTransferStatusValues = {
 } as const satisfies Record<StockTransferStatus, StockTransferStatus>;
 
 export const stockTransferDocumentTypeEnum = commerceSchema.enum('stock_transfer_document_type', [
-  'DELIVERY_CHALLAN',
+  'DELIVERY_NOTE',
   'TAX_INVOICE',
 ]);
 export type StockTransferDocumentType = (typeof stockTransferDocumentTypeEnum.enumValues)[number];
 export const StockTransferDocumentTypeValues = {
-  DELIVERY_CHALLAN: 'DELIVERY_CHALLAN',
+  DELIVERY_NOTE: 'DELIVERY_NOTE',
   TAX_INVOICE: 'TAX_INVOICE',
 } as const satisfies Record<StockTransferDocumentType, StockTransferDocumentType>;
 

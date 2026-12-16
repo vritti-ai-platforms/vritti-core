@@ -49,14 +49,14 @@ export function ApiCreateOrder() {
     ApiOperation({
       summary: 'Take an order for a customer',
       description:
-        "Opens an unfulfilled order staff take for a saved customer — by phone or message — with no items and nothing paid (UNPAID). The order keeps the customer's display name, the number of the phone picked and, for a DELIVERY order, the address picked (which needs a 6-digit pincode for the courier), as they are now.",
+        "Opens an unfulfilled order staff take for a saved customer — by phone or message — with no items and nothing paid (UNPAID). The order keeps the customer's display name, the number of the phone picked and, for a DELIVERY order, the address picked (which needs a postal code for the courier), as they are now.",
     }),
     ApiBody({ type: CreateOrderDto }),
     ApiResponse({ status: 201, description: 'Order created.', type: CreatedOrderResponseDto }),
     ApiResponse({
       status: 400,
       description:
-        'The phone is an email or switched off, the address is switched off or has no 6-digit pincode, a DELIVERY order has no address, or a pickup order names one.',
+        'The phone is an email or switched off, the address is switched off or has no postal code, a DELIVERY order has no address, or a pickup order names one.',
     }),
     ApiResponse({
       status: 404,

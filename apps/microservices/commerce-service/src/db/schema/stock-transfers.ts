@@ -1,5 +1,15 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { check, index, text, timestamp, unique, uniqueIndex, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  check,
+  decimal,
+  index,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+  varchar,
+} from '@vritti/api-sdk/drizzle-pg-core';
 import {
   organizationIdColumn,
   purchasingOrganizationIdColumn,
@@ -10,6 +20,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { StockTransferStatusValues, stockTransferStatusEnum } from './enums';
 import { partyTaxRegistrations } from './parties';
+import { paymentTerms } from './payment-terms';
 import { purchasingGroups } from './purchasing-groups';
 import { suppliers } from './suppliers';
 
@@ -35,6 +46,8 @@ export const stockTransfers = commerceSchema.table(
     receivingRegistrationId: uuid('receiving_registration_id').references(() => partyTaxRegistrations.id, {
       onDelete: 'restrict',
     }),
+    transferMarkupPercent: decimal('transfer_markup_percent', { precision: 5, scale: 2, mode: 'string' }),
+    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     requestedAt: timestamp('requested_at', { withTimezone: true }),
     requestedBy: uuid('requested_by'),
     completedAt: timestamp('completed_at', { withTimezone: true }),
@@ -60,6 +73,10 @@ export const stockTransfers = commerceSchema.table(
     check(
       'stock_transfers_requested_chk',
       sql`${table.status} = ${sql.raw(`'${StockTransferStatusValues.DRAFT}'`)} or ${table.status} = ${sql.raw(`'${StockTransferStatusValues.CANCELLED}'`)} or ${table.requestedAt} is not null`,
+    ),
+    check(
+      'stock_transfers_intercompany_terms_chk',
+      sql`(${table.transferMarkupPercent} is null) = (${table.paymentTermId} is null) and (${table.paymentTermId} is null or ${table.supplyingLegalEntityId} <> ${table.legalEntityId})`,
     ),
     check(
       'stock_transfers_cancelled_chk',

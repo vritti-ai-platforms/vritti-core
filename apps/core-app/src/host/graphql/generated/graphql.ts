@@ -2,20 +2,188 @@ export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
-  ID: { input: string; output: string };
-  String: { input: string; output: string };
-  Boolean: { input: boolean; output: boolean };
-  Int: { input: number; output: number };
-  Float: { input: number; output: number };
+  ID: { input: string; output: string; }
+  String: { input: string; output: string; }
+  Boolean: { input: boolean; output: boolean; }
+  Int: { input: number; output: number; }
+  Float: { input: number; output: number; }
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
-  DateTime: { input: string; output: string };
+  DateTime: { input: string; output: string; }
   /** Arbitrary JSON value (used for Select option `additionals`). */
-  JSON: { input: unknown; output: unknown };
+  JSON: { input: unknown; output: unknown; }
+};
+
+export type AppLegalEntity = {
+  __typename?: 'AppLegalEntity';
+  code: Scalars['String']['output'];
+  /** ISO 3166-1 alpha-2 */
+  country: Scalars['String']['output'];
+  /** ISO 4217. The currency a session in this entity prices in — the only place it is stated, so a storefront never configures one of its own. */
+  currencyCode: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+};
+
+export type AppSite = {
+  __typename?: 'AppSite';
+  code: Scalars['String']['output'];
+  /** The legal entity's currency, resolved so one choice carries it */
+  currencyCode: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** The entity this store belongs to — picking a store picks this too */
+  legalEntityId: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+  /** IANA zone, for rendering this store's own dates */
+  timezone: Scalars['String']['output'];
+  /** Only OUTLET sites sell to the public; a storefront switcher should offer those alone. */
+  type: AppSiteType;
+};
+
+export enum AppSiteType {
+  Outlet = 'OUTLET',
+  Production = 'PRODUCTION',
+  Warehouse = 'WAREHOUSE'
+}
+
+export type Cart = {
+  __typename?: 'Cart';
+  checkout: CartCheckout;
+  currencyCode: Scalars['String']['output'];
+  /** Each gateway the cart can be paid through, with its logo. */
+  gatewayLogos: Array<CartGatewayLogo>;
+  itemCount: Scalars['Int']['output'];
+  sites: Array<CartSite>;
+  subtotal: Money;
+};
+
+export type CartCheckout = {
+  __typename?: 'CartCheckout';
+  /** Gateway codes that pay for every store in one payment. Empty when the stores share none. */
+  gateways: Array<Scalars['String']['output']>;
+};
+
+export type CartGatewayLogo = {
+  __typename?: 'CartGatewayLogo';
+  /** The gateway code, e.g. razorpay. */
+  gatewayCode: Scalars['String']['output'];
+  /** Its logo for light backgrounds; null when none is uploaded. */
+  logoUrl?: Maybe<Scalars['String']['output']>;
+};
+
+export type CartItem = {
+  __typename?: 'CartItem';
+  catalogListingId?: Maybe<Scalars['ID']['output']>;
+  code: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isAvailable: Scalars['Boolean']['output'];
+  lineTotal?: Maybe<Money>;
+  name: Scalars['String']['output'];
+  quantity: Scalars['Int']['output'];
+  unitPrice?: Maybe<Money>;
+};
+
+export type CartQuantity = {
+  __typename?: 'CartQuantity';
+  code: Scalars['String']['output'];
+  quantity: Scalars['Int']['output'];
+};
+
+export type CartSite = {
+  __typename?: 'CartSite';
+  /** Gateway codes this store accepts, e.g. razorpay. */
+  gateways: Array<Scalars['String']['output']>;
+  itemCount: Scalars['Int']['output'];
+  items: Array<CartItem>;
+  siteId: Scalars['ID']['output'];
+  siteName: Scalars['String']['output'];
+  subtotal: Money;
+};
+
+export type CatalogListing = {
+  __typename?: 'CatalogListing';
+  attributes: Array<VariantFacet>;
+  code: Scalars['String']['output'];
+  dimensions: Array<VariantFacet>;
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  price: Money;
+};
+
+export type CatalogListingDetail = {
+  __typename?: 'CatalogListingDetail';
+  /** Only axes and values an available sibling carries — never an option the shop cannot fulfil */
+  axes: Array<VariantAxis>;
+  listing: CatalogListing;
+};
+
+export type CatalogListings = {
+  __typename?: 'CatalogListings';
+  filters: Array<ListingFilter>;
+  items: Array<CatalogListing>;
+  page: Scalars['Int']['output'];
+  perPage: Scalars['Int']['output'];
+  /** Matching listings across every page */
+  total: Scalars['Int']['output'];
 };
 
 export type ChangePasswordInput = {
   currentPassword: Scalars['String']['input'];
   newPassword: Scalars['String']['input'];
+};
+
+export type Checkout = {
+  __typename?: 'Checkout';
+  currencyCode: Scalars['String']['output'];
+  /** Who the orders are for; the gateway’s page is prefilled from this. */
+  customer: CheckoutCustomer;
+  /** Whether every store delivers to the checkout’s address; the worst of its stores. UNKNOWN without an address, and once the checkout is no longer OPEN. */
+  deliveryStatus: DeliveryStatus;
+  /** ISO 8601. When the checkout closes if it is not paid; once closed (EXPIRED, CANCELLED, PAID), when it did. */
+  expiresAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  orders: Array<CheckoutStoreOrder>;
+  /** ISO 8601. When it was paid. */
+  paidAt?: Maybe<Scalars['String']['output']>;
+  /** The party’s saved address the orders are delivered to; null for takeaway. */
+  partyAddressId?: Maybe<Scalars['ID']['output']>;
+  /** The payment that paid it, else the latest one opened for it; null until Pay is pressed. */
+  paymentIntent?: Maybe<PaymentIntent>;
+  sites: Array<CheckoutStoreShare>;
+  status: CheckoutStatus;
+  total: Money;
+};
+
+export type CheckoutCustomer = {
+  __typename?: 'CheckoutCustomer';
+  email?: Maybe<Scalars['String']['output']>;
+  name?: Maybe<Scalars['String']['output']>;
+  /** In international form, e.g. +919876543210. */
+  phone?: Maybe<Scalars['String']['output']>;
+};
+
+/** OPEN: awaiting payment. PAID: the payment landed, orders being made. CONVERTED: one order per store exists. EXPIRED: its 30-minute window closed unpaid. CANCELLED: the shopper cancelled it. */
+export enum CheckoutStatus {
+  Cancelled = 'CANCELLED',
+  Converted = 'CONVERTED',
+  Expired = 'EXPIRED',
+  Open = 'OPEN',
+  Paid = 'PAID'
+}
+
+export type CheckoutStoreOrder = {
+  __typename?: 'CheckoutStoreOrder';
+  orderId: Scalars['ID']['output'];
+  orderNumber: Scalars['String']['output'];
+  siteId: Scalars['ID']['output'];
+};
+
+export type CheckoutStoreShare = {
+  __typename?: 'CheckoutStoreShare';
+  legalEntityId: Scalars['ID']['output'];
+  siteId: Scalars['ID']['output'];
+  subtotal: Money;
 };
 
 export type CostCategory = {
@@ -37,20 +205,20 @@ export type CreateCostCategoryInput = {
 
 export type CreateInventoryItemInput = {
   categoryId: Scalars['String']['input'];
+  commodityCode?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
-  hsnCode?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   pickStrategy?: InputMaybe<Scalars['String']['input']>;
-  purchaseTaxGroupId: Scalars['String']['input'];
   sku: Scalars['String']['input'];
+  taxClassId: Scalars['String']['input'];
   tracking: Scalars['String']['input'];
   type: Scalars['String']['input'];
   uomId: Scalars['String']['input'];
 };
 
 export type CreateInventoryItemLocationInput = {
+  isBlocked?: InputMaybe<Scalars['Boolean']['input']>;
   locationId: Scalars['ID']['input'];
-  reorderLevel: Scalars['Float']['input'];
 };
 
 export type CreateInventoryItemUomConversionInput = {
@@ -59,19 +227,15 @@ export type CreateInventoryItemUomConversionInput = {
   uomQty: Scalars['Int']['input'];
 };
 
-export type CreateTaxGroupInput = {
-  name: Scalars['String']['input'];
-  taxRates: Array<TaxRateInput>;
-};
-
 export type CreateUomDimensionInput = {
   code: Scalars['String']['input'];
   description?: InputMaybe<Scalars['String']['input']>;
+  isPhysical?: InputMaybe<Scalars['Boolean']['input']>;
   name: Scalars['String']['input'];
 };
 
 export type CreateUomInput = {
-  allowDecimal?: InputMaybe<Scalars['Boolean']['input']>;
+  allowDecimal: Scalars['Boolean']['input'];
   baseUnitId?: InputMaybe<Scalars['ID']['input']>;
   baseUomQty?: InputMaybe<Scalars['Int']['input']>;
   dimensionId: Scalars['ID']['input'];
@@ -79,6 +243,22 @@ export type CreateUomInput = {
   symbol: Scalars['String']['input'];
   uomQty?: InputMaybe<Scalars['Int']['input']>;
 };
+
+export type DeliveryCheck = {
+  __typename?: 'DeliveryCheck';
+  /** Whether a courier of the store takes cash on delivery there. */
+  codAvailable: Scalars['Boolean']['output'];
+  postalCode: Scalars['String']['output'];
+  siteId: Scalars['ID']['output'];
+  status: DeliveryStatus;
+};
+
+/** DELIVERABLE: a courier of the store delivers there. NOT_DELIVERABLE: none does. UNKNOWN: the couriers could not be asked; never blocks a shopper. */
+export enum DeliveryStatus {
+  Deliverable = 'DELIVERABLE',
+  NotDeliverable = 'NOT_DELIVERABLE',
+  Unknown = 'UNKNOWN'
+}
 
 export type FeedFilterInput = {
   field: Scalars['String']['input'];
@@ -96,20 +276,35 @@ export type FeedSortInput = {
   field: Scalars['String']['input'];
 };
 
+export enum FilterKind {
+  Attribute = 'ATTRIBUTE',
+  Dimension = 'DIMENSION'
+}
+
 export type GoodsReceipt = {
   __typename?: 'GoodsReceipt';
+  carrier?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['String']['output'];
-  exchangeRate: Scalars['Float']['output'];
+  deliveryNumber: Scalars['String']['output'];
+  deliverySource: Scalars['String']['output'];
+  expectedDeliveryDate?: Maybe<Scalars['String']['output']>;
   grNumber: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  inboundDeliveryId: Scalars['ID']['output'];
+  isPostable: Scalars['Boolean']['output'];
+  itemCount: Scalars['Int']['output'];
+  legalEntityId: Scalars['ID']['output'];
   notes?: Maybe<Scalars['String']['output']>;
-  po?: Maybe<GoodsReceiptPo>;
-  publishedAt?: Maybe<Scalars['String']['output']>;
+  poNumbers: Array<Scalars['String']['output']>;
+  postedAt?: Maybe<Scalars['String']['output']>;
   receivedDate: Scalars['String']['output'];
+  siteId: Scalars['ID']['output'];
   status: Scalars['String']['output'];
-  supplierCurrencyCode: Scalars['String']['output'];
+  supplierDeliveryNoteDate?: Maybe<Scalars['String']['output']>;
+  supplierDeliveryNoteNumber?: Maybe<Scalars['String']['output']>;
   supplierId: Scalars['String']['output'];
   supplierName: Scalars['String']['output'];
+  trackingNumber?: Maybe<Scalars['String']['output']>;
 };
 
 export type GoodsReceiptConnection = {
@@ -124,44 +319,30 @@ export type GoodsReceiptEdge = {
   node: GoodsReceipt;
 };
 
-export type GoodsReceiptMoney = {
-  __typename?: 'GoodsReceiptMoney';
-  currency: Scalars['String']['output'];
-  value: Scalars['String']['output'];
-};
-
 export type GoodsReceiptPageInfo = {
   __typename?: 'GoodsReceiptPageInfo';
   endCursor?: Maybe<Scalars['String']['output']>;
   hasNextPage: Scalars['Boolean']['output'];
 };
 
-export type GoodsReceiptPo = {
-  __typename?: 'GoodsReceiptPo';
-  expectedBy?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  orderDate: Scalars['String']['output'];
-  poNumber: Scalars['String']['output'];
-  totalAmount: GoodsReceiptMoney;
-};
-
 export type InventoryItem = {
   __typename?: 'InventoryItem';
   canDelete: Scalars['Boolean']['output'];
   categoryId: Scalars['String']['output'];
-  categoryName?: Maybe<Scalars['String']['output']>;
+  categoryName: Scalars['String']['output'];
+  commodityCode?: Maybe<Scalars['String']['output']>;
   createdAt: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
-  hsnCode?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
   pickStrategy: Scalars['String']['output'];
-  purchaseTaxGroupId?: Maybe<Scalars['String']['output']>;
   sku: Scalars['String']['output'];
+  taxClassId: Scalars['String']['output'];
+  taxClassName: Scalars['String']['output'];
   tracking: Scalars['String']['output'];
   type: Scalars['String']['output'];
   uomId: Scalars['String']['output'];
-  uomSymbol?: Maybe<Scalars['String']['output']>;
+  uomSymbol: Scalars['String']['output'];
   updatedAt: Scalars['String']['output'];
 };
 
@@ -211,10 +392,10 @@ export type InventoryItemLocation = {
   __typename?: 'InventoryItemLocation';
   id: Scalars['ID']['output'];
   inventoryItemId: Scalars['ID']['output'];
+  isBlocked: Scalars['Boolean']['output'];
   locationId: Scalars['ID']['output'];
   locationName?: Maybe<Scalars['String']['output']>;
   locationPath?: Maybe<Scalars['String']['output']>;
-  reorderLevel: Scalars['Float']['output'];
 };
 
 export type InventoryItemLocationConnection = {
@@ -282,7 +463,6 @@ export type InventoryItemStockLevel = {
   locationId: Scalars['ID']['output'];
   locationName?: Maybe<Scalars['String']['output']>;
   locationPath?: Maybe<Scalars['String']['output']>;
-  reorderLevel?: Maybe<Scalars['Float']['output']>;
   reservedQuantity: Scalars['Float']['output'];
   stockedQuantity: Scalars['Float']['output'];
 };
@@ -308,7 +488,6 @@ export type InventoryItemStockLevelPageInfo = {
 export type InventoryItemSupplier = {
   __typename?: 'InventoryItemSupplier';
   id: Scalars['ID']['output'];
-  isActive: Scalars['Boolean']['output'];
   isPreferred: Scalars['Boolean']['output'];
   leadTimeDays?: Maybe<Scalars['Int']['output']>;
   minOrderQuantity?: Maybe<Scalars['Float']['output']>;
@@ -356,6 +535,24 @@ export type InventoryItemUomConversion = {
   updatedAt: Scalars['String']['output'];
 };
 
+export type ListingFilter = {
+  __typename?: 'ListingFilter';
+  code: Scalars['String']['output'];
+  /** Ordering and presentation only — both kinds filter identically */
+  kind: FilterKind;
+  name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+  values: Array<ListingFilterValue>;
+};
+
+export type ListingFilterValue = {
+  __typename?: 'ListingFilterValue';
+  code: Scalars['String']['output'];
+  /** Listings carrying this value. Zero renders disabled rather than hidden. */
+  count: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+};
+
 export type LookupOrganization = {
   __typename?: 'LookupOrganization';
   id: Scalars['ID']['output'];
@@ -396,6 +593,12 @@ export type MobileTokens = {
   refreshToken: Scalars['String']['output'];
 };
 
+export type Money = {
+  __typename?: 'Money';
+  currency: Scalars['String']['output'];
+  value: Scalars['String']['output'];
+};
+
 export type Mutation = {
   __typename?: 'Mutation';
   changePassword: MessageResponse;
@@ -403,14 +606,12 @@ export type Mutation = {
   createInventoryItem: InventoryItem;
   createInventoryItemLocation: InventoryItemLocation;
   createInventoryItemUomConversion: InventoryItemUomConversion;
-  createTaxGroup: TaxGroup;
   createUom: Uom;
   createUomDimension: UomDimension;
   deleteCostCategory: MutationResult;
   deleteInventoryItem: MutationResult;
   deleteInventoryItemLocation: MutationResult;
   deleteInventoryItemUomConversion: MutationResult;
-  deleteTaxGroup: MutationResult;
   deleteUom: MutationResult;
   deleteUomDimension: MutationResult;
   mobileLogin: MobileAuthSession;
@@ -422,114 +623,122 @@ export type Mutation = {
   updateInventoryItem: InventoryItem;
   updateInventoryItemLocation: MutationResult;
   updateInventoryItemUomConversion: MutationResult;
-  updateTaxGroup: TaxGroup;
   updateUom: Uom;
   updateUomDimension: UomDimension;
 };
+
 
 export type MutationChangePasswordArgs = {
   input: ChangePasswordInput;
 };
 
+
 export type MutationCreateCostCategoryArgs = {
   input: CreateCostCategoryInput;
 };
 
+
 export type MutationCreateInventoryItemArgs = {
   input: CreateInventoryItemInput;
 };
+
 
 export type MutationCreateInventoryItemLocationArgs = {
   input: CreateInventoryItemLocationInput;
   inventoryItemId: Scalars['ID']['input'];
 };
 
+
 export type MutationCreateInventoryItemUomConversionArgs = {
   input: CreateInventoryItemUomConversionInput;
   inventoryItemId: Scalars['ID']['input'];
 };
 
-export type MutationCreateTaxGroupArgs = {
-  input: CreateTaxGroupInput;
-};
 
 export type MutationCreateUomArgs = {
   input: CreateUomInput;
 };
 
+
 export type MutationCreateUomDimensionArgs = {
   input: CreateUomDimensionInput;
 };
+
 
 export type MutationDeleteCostCategoryArgs = {
   id: Scalars['ID']['input'];
 };
 
+
 export type MutationDeleteInventoryItemArgs = {
   id: Scalars['ID']['input'];
 };
+
 
 export type MutationDeleteInventoryItemLocationArgs = {
   id: Scalars['ID']['input'];
 };
 
+
 export type MutationDeleteInventoryItemUomConversionArgs = {
   id: Scalars['ID']['input'];
 };
 
-export type MutationDeleteTaxGroupArgs = {
-  id: Scalars['ID']['input'];
-};
 
 export type MutationDeleteUomArgs = {
   id: Scalars['ID']['input'];
 };
 
+
 export type MutationDeleteUomDimensionArgs = {
   id: Scalars['ID']['input'];
 };
+
 
 export type MutationMobileLoginArgs = {
   input: MobileLoginInput;
 };
 
+
 export type MutationMobileRefreshTokensArgs = {
   input: MobileRefreshInput;
 };
 
+
 export type MutationRevokeSessionArgs = {
   sessionId: Scalars['ID']['input'];
 };
+
 
 export type MutationUpdateCostCategoryArgs = {
   id: Scalars['ID']['input'];
   input: UpdateCostCategoryInput;
 };
 
+
 export type MutationUpdateInventoryItemArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemInput;
 };
+
 
 export type MutationUpdateInventoryItemLocationArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemLocationInput;
 };
 
+
 export type MutationUpdateInventoryItemUomConversionArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemUomConversionInput;
 };
 
-export type MutationUpdateTaxGroupArgs = {
-  id: Scalars['ID']['input'];
-  input: UpdateTaxGroupInput;
-};
 
 export type MutationUpdateUomArgs = {
   id: Scalars['ID']['input'];
   input: UpdateUomInput;
 };
+
 
 export type MutationUpdateUomDimensionArgs = {
   id: Scalars['ID']['input'];
@@ -542,13 +751,92 @@ export type MutationResult = {
   success: Scalars['Boolean']['output'];
 };
 
+export type OfferingVariantOption = {
+  __typename?: 'OfferingVariantOption';
+  code: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+};
+
+export type OfferingVariantOptions = {
+  __typename?: 'OfferingVariantOptions';
+  items: Array<OfferingVariantOption>;
+  /** Matching variants across every page, after excludeIds */
+  total: Scalars['Int']['output'];
+};
+
+export type PartyAddress = {
+  __typename?: 'PartyAddress';
+  city?: Maybe<Scalars['String']['output']>;
+  countryCode: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isDefault: Scalars['Boolean']['output'];
+  line1: Scalars['String']['output'];
+  line2?: Maybe<Scalars['String']['output']>;
+  postalCode?: Maybe<Scalars['String']['output']>;
+  region?: Maybe<Scalars['String']['output']>;
+};
+
+export type PaymentCheckout = {
+  __typename?: 'PaymentCheckout';
+  /** Path on the core API the gateway's checkout posts its result to. Prefix it with the core origin. */
+  callbackPath?: Maybe<Scalars['String']['output']>;
+  /** Path on the core API the gateway's checkout sends a cancelled payment to. Prefix it with the core origin. */
+  cancelPath?: Maybe<Scalars['String']['output']>;
+  gateway: Scalars['String']['output'];
+  payload: Scalars['String']['output'];
+};
+
+export type PaymentFailure = {
+  __typename?: 'PaymentFailure';
+  code?: Maybe<Scalars['String']['output']>;
+  message?: Maybe<Scalars['String']['output']>;
+};
+
+export type PaymentIntent = {
+  __typename?: 'PaymentIntent';
+  amount: Money;
+  checkout?: Maybe<PaymentCheckout>;
+  /** The checkout this payment is for, when it pays one. */
+  checkoutId?: Maybe<Scalars['ID']['output']>;
+  createdAt: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  expiresAt?: Maybe<Scalars['String']['output']>;
+  failure?: Maybe<PaymentFailure>;
+  /** The gateway the payment goes through, e.g. razorpay. */
+  gatewayCode: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  /** The payment method: the one the shopper chose before paying, then the one they actually paid with. */
+  method?: Maybe<Scalars['String']['output']>;
+  paidAt?: Maybe<Scalars['String']['output']>;
+  reference: PaymentReference;
+  status: PaymentIntentStatus;
+};
+
+export enum PaymentIntentStatus {
+  Canceled = 'CANCELED',
+  Created = 'CREATED',
+  Expired = 'EXPIRED',
+  Failed = 'FAILED',
+  Processing = 'PROCESSING',
+  Refunded = 'REFUNDED',
+  RefundFailed = 'REFUND_FAILED',
+  RefundPending = 'REFUND_PENDING',
+  RequiresAction = 'REQUIRES_ACTION',
+  Succeeded = 'SUCCEEDED'
+}
+
+export type PaymentReference = {
+  __typename?: 'PaymentReference';
+  id: Scalars['String']['output'];
+  type: Scalars['String']['output'];
+};
+
 export type Person = {
   __typename?: 'Person';
   displayName: Scalars['String']['output'];
   email?: Maybe<Scalars['String']['output']>;
   firstName?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
-  isActive: Scalars['Boolean']['output'];
   lastName?: Maybe<Scalars['String']['output']>;
   phone?: Maybe<Scalars['String']['output']>;
 };
@@ -599,40 +887,49 @@ export type Query = {
   inventoryItemsOptions: SelectOptions;
   locationsOptions: SelectOptions;
   organizationsByEmail: Array<LookupOrganization>;
+  paymentTermsOptions: SelectOptions;
   profile: Profile;
   purchaseOrderItemsOptions: SelectOptions;
   purchaseOrdersOptions: SelectOptions;
+  purchasesOptions: SelectOptions;
   sessions: Array<UserSession>;
   supplierItemsOptions: SelectOptions;
   suppliersOptions: SelectOptions;
-  taxGroups: Array<TaxGroup>;
+  taxClassesOptions: SelectOptions;
   taxGroupsOptions: SelectOptions;
   uom: Uom;
   uomDimension: UomDimension;
   uomDimensions: Array<UomDimension>;
   uomOptions: SelectOptions;
   uomsFeed: UomConnection;
+  usersOptions: SelectOptions;
 };
+
 
 export type QueryCategoriesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
+
 export type QueryCostCategoriesArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
 
 export type QueryCostCategoriesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
+
 export type QueryCustomersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
+
 export type QueryGoodsReceiptArgs = {
   id: Scalars['ID']['input'];
 };
+
 
 export type QueryGoodsReceiptsFeedArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -640,9 +937,11 @@ export type QueryGoodsReceiptsFeedArgs = {
   search?: InputMaybe<FeedSearchInput>;
 };
 
+
 export type QueryInventoryItemArgs = {
   id: Scalars['ID']['input'];
 };
+
 
 export type QueryInventoryItemLedgerArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -650,16 +949,19 @@ export type QueryInventoryItemLedgerArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
 
+
 export type QueryInventoryItemLocationsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   inventoryItemId: Scalars['ID']['input'];
 };
 
+
 export type QueryInventoryItemLotsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   inventoryItemId?: InputMaybe<Scalars['ID']['input']>;
 };
+
 
 export type QueryInventoryItemQuantsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -667,15 +969,18 @@ export type QueryInventoryItemQuantsArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
 
+
 export type QueryInventoryItemQuantsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   inventoryItemId?: InputMaybe<Scalars['ID']['input']>;
 };
 
+
 export type QueryInventoryItemSerialsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   quantId?: InputMaybe<Scalars['ID']['input']>;
 };
+
 
 export type QueryInventoryItemStockLevelsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -683,15 +988,19 @@ export type QueryInventoryItemStockLevelsArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
 
+
 export type QueryInventoryItemSuppliersArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   inventoryItemId: Scalars['ID']['input'];
+  purchasingOrganizationId?: InputMaybe<Scalars['ID']['input']>;
 };
+
 
 export type QueryInventoryItemUomConversionsArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
+
 
 export type QueryInventoryItemsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -701,10 +1010,12 @@ export type QueryInventoryItemsArgs = {
   sort?: InputMaybe<Array<FeedSortInput>>;
 };
 
+
 export type QueryInventoryItemsOptionsArgs = {
   excludeOnSupplierId?: InputMaybe<Scalars['ID']['input']>;
   input?: InputMaybe<SelectOptionsInput>;
 };
+
 
 export type QueryLocationsOptionsArgs = {
   excludeUsedOnGoodsReceiptItemId?: InputMaybe<Scalars['ID']['input']>;
@@ -714,15 +1025,22 @@ export type QueryLocationsOptionsArgs = {
   locationRoles?: InputMaybe<Scalars['String']['input']>;
 };
 
+
 export type QueryOrganizationsByEmailArgs = {
   email: Scalars['String']['input'];
 };
 
+
+export type QueryPaymentTermsOptionsArgs = {
+  input?: InputMaybe<SelectOptionsInput>;
+};
+
+
 export type QueryPurchaseOrderItemsOptionsArgs = {
-  excludeOnGoodsReceiptId?: InputMaybe<Scalars['String']['input']>;
   input?: InputMaybe<SelectOptionsInput>;
   purchaseOrderId: Scalars['String']['input'];
 };
+
 
 export type QueryPurchaseOrdersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
@@ -730,36 +1048,49 @@ export type QueryPurchaseOrdersOptionsArgs = {
   supplierId?: InputMaybe<Scalars['ID']['input']>;
 };
 
+
+export type QueryPurchasesOptionsArgs = {
+  input?: InputMaybe<SelectOptionsInput>;
+};
+
+
 export type QuerySupplierItemsOptionsArgs = {
   excludeOnGoodsReceiptId?: InputMaybe<Scalars['String']['input']>;
-  excludeOnPurchaseOrderId?: InputMaybe<Scalars['String']['input']>;
   input?: InputMaybe<SelectOptionsInput>;
+  purchaseOrderId?: InputMaybe<Scalars['String']['input']>;
   supplierId?: InputMaybe<Scalars['String']['input']>;
 };
+
 
 export type QuerySuppliersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
-export type QueryTaxGroupsArgs = {
-  search?: InputMaybe<Scalars['String']['input']>;
+
+export type QueryTaxClassesOptionsArgs = {
+  input?: InputMaybe<SelectOptionsInput>;
 };
+
 
 export type QueryTaxGroupsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
+
 export type QueryUomArgs = {
   id: Scalars['ID']['input'];
 };
+
 
 export type QueryUomDimensionArgs = {
   id: Scalars['ID']['input'];
 };
 
+
 export type QueryUomDimensionsArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
+
 
 export type QueryUomOptionsArgs = {
   baseOnly?: InputMaybe<Scalars['Boolean']['input']>;
@@ -768,10 +1099,16 @@ export type QueryUomOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
+
 export type QueryUomsFeedArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   dimensionId: Scalars['ID']['input'];
   first?: InputMaybe<Scalars['Int']['input']>;
+};
+
+
+export type QueryUsersOptionsArgs = {
+  input?: InputMaybe<SelectOptionsInput>;
 };
 
 export type SelectGroup = {
@@ -810,10 +1147,12 @@ export type SelectOptionsInput = {
   search?: InputMaybe<Scalars['String']['input']>;
   valueKey?: InputMaybe<Scalars['String']['input']>;
   values?: InputMaybe<Scalars['String']['input']>;
+  withTotalCount?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
 export type SendSmsOtpResult = {
   __typename?: 'SendSmsOtpResult';
+  codeLength: Scalars['Int']['output'];
   expiresAt: Scalars['DateTime']['output'];
   resendAvailableAt: Scalars['DateTime']['output'];
   sent: Scalars['Boolean']['output'];
@@ -821,6 +1160,7 @@ export type SendSmsOtpResult = {
 
 export type SendWhatsappOtpResult = {
   __typename?: 'SendWhatsappOtpResult';
+  codeLength: Scalars['Int']['output'];
   expiresAt: Scalars['DateTime']['output'];
   resendAvailableAt: Scalars['DateTime']['output'];
   sent: Scalars['Boolean']['output'];
@@ -830,28 +1170,6 @@ export type SupplierUnitPrice = {
   __typename?: 'SupplierUnitPrice';
   currency: Scalars['String']['output'];
   value: Scalars['String']['output'];
-};
-
-export type TaxGroup = {
-  __typename?: 'TaxGroup';
-  canDelete: Scalars['Boolean']['output'];
-  id: Scalars['ID']['output'];
-  isActive: Scalars['Boolean']['output'];
-  name: Scalars['String']['output'];
-  taxRates: Array<TaxRate>;
-};
-
-export type TaxRate = {
-  __typename?: 'TaxRate';
-  id: Scalars['ID']['output'];
-  name: Scalars['String']['output'];
-  rate: Scalars['Float']['output'];
-  sortOrder: Scalars['Int']['output'];
-};
-
-export type TaxRateInput = {
-  name: Scalars['String']['input'];
-  rate: Scalars['Float']['input'];
 };
 
 export type Uom = {
@@ -883,6 +1201,7 @@ export type UomDimension = {
   createdAt: Scalars['String']['output'];
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
+  isPhysical: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
   updatedAt: Scalars['String']['output'];
 };
@@ -906,18 +1225,18 @@ export type UpdateCostCategoryInput = {
 
 export type UpdateInventoryItemInput = {
   categoryId?: InputMaybe<Scalars['String']['input']>;
+  commodityCode?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
-  hsnCode?: InputMaybe<Scalars['String']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   pickStrategy?: InputMaybe<Scalars['String']['input']>;
-  purchaseTaxGroupId: Scalars['String']['input'];
   sku?: InputMaybe<Scalars['String']['input']>;
+  taxClassId?: InputMaybe<Scalars['String']['input']>;
   type?: InputMaybe<Scalars['String']['input']>;
   uomId?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdateInventoryItemLocationInput = {
-  reorderLevel: Scalars['Float']['input'];
+  isBlocked: Scalars['Boolean']['input'];
 };
 
 export type UpdateInventoryItemUomConversionInput = {
@@ -925,23 +1244,16 @@ export type UpdateInventoryItemUomConversionInput = {
   uomQty: Scalars['Int']['input'];
 };
 
-export type UpdateTaxGroupInput = {
-  isActive?: InputMaybe<Scalars['Boolean']['input']>;
-  name?: InputMaybe<Scalars['String']['input']>;
-  taxRates?: InputMaybe<Array<TaxRateInput>>;
-};
-
 export type UpdateUomDimensionInput = {
   code?: InputMaybe<Scalars['String']['input']>;
   description?: InputMaybe<Scalars['String']['input']>;
+  isPhysical?: InputMaybe<Scalars['Boolean']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type UpdateUomInput = {
   allowDecimal?: InputMaybe<Scalars['Boolean']['input']>;
-  baseUnitId?: InputMaybe<Scalars['ID']['input']>;
   baseUomQty?: InputMaybe<Scalars['Int']['input']>;
-  dimensionId?: InputMaybe<Scalars['ID']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   symbol?: InputMaybe<Scalars['String']['input']>;
   uomQty?: InputMaybe<Scalars['Int']['input']>;
@@ -956,6 +1268,37 @@ export type UserSession = {
   sessionId: Scalars['ID']['output'];
 };
 
+export type VariantAxis = {
+  __typename?: 'VariantAxis';
+  /** The dimension code, e.g. pack-size */
+  code: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  options: Array<VariantOption>;
+  sortOrder: Scalars['Int']['output'];
+};
+
+export type VariantFacet = {
+  __typename?: 'VariantFacet';
+  code: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+  values: Array<VariantFacetValue>;
+};
+
+export type VariantFacetValue = {
+  __typename?: 'VariantFacetValue';
+  code: Scalars['String']['output'];
+  value: Scalars['String']['output'];
+};
+
+export type VariantOption = {
+  __typename?: 'VariantOption';
+  code: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  selected: Scalars['Boolean']['output'];
+  /** The sibling this option leads to, holding every other axis where it is. Null when that combination is not sold here — render it disabled rather than hiding it, or the range looks smaller than it is. */
+  variantCode?: Maybe<Scalars['String']['output']>;
+};
+
 export type VerifySmsOtpResult = {
   __typename?: 'VerifySmsOtpResult';
   verified: Scalars['Boolean']['output'];
@@ -964,4 +1307,21 @@ export type VerifySmsOtpResult = {
 export type VerifyWhatsappOtpResult = {
   __typename?: 'VerifyWhatsappOtpResult';
   verified: Scalars['Boolean']['output'];
+};
+
+export type WishlistAddResult = {
+  __typename?: 'WishlistAddResult';
+  alreadyExists: Scalars['Boolean']['output'];
+  wishlist: Array<WishlistItem>;
+};
+
+export type WishlistItem = {
+  __typename?: 'WishlistItem';
+  catalogListingId?: Maybe<Scalars['ID']['output']>;
+  code: Scalars['String']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isAvailable: Scalars['Boolean']['output'];
+  name: Scalars['String']['output'];
+  price?: Maybe<Money>;
 };

@@ -49,7 +49,11 @@ import {
   PurchaseItemViewResponseDto,
 } from '@commerce/purchases/dto/response/purchase-item-view-response.dto';
 import { PurchaseQuotationTableResponseDto } from '@commerce/purchases/dto/response/purchase-quotation-response.dto';
-import { PurchaseReleasePreviewResponseDto } from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
+import {
+  PurchaseReleaseOrderDraftResponseDto,
+  PurchaseReleasePreviewResponseDto,
+  PurchaseReleaseTransferDraftResponseDto,
+} from '@commerce/purchases/dto/response/purchase-release-preview-response.dto';
 import { PurchaseResponseDto } from '@commerce/purchases/dto/response/purchase-response.dto';
 import { PurchaseSettingsRowResponseDto } from '@commerce/purchases/dto/response/purchase-settings-response.dto';
 import {
@@ -59,7 +63,7 @@ import {
 import { PurchaseTableResponseDto } from '@commerce/purchases/dto/response/purchase-table-response.dto';
 import { RequestedPurchaseQuotationResponseDto } from '@commerce/purchases/dto/response/requested-purchase-quotation-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiBody, ApiExtraModels, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 export function ApiGetTable() {
   return applyDecorators(
@@ -167,7 +171,7 @@ export function ApiCancel() {
     ApiOperation({
       summary: 'Cancel a purchase',
       description:
-        'Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and what is open on sent ones is cancelled.',
+        'Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and its lines off draft stock transfers, and what is open on sent POs and still to issue on requested transfers is cancelled.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: CancelPurchaseDto }),
@@ -385,7 +389,7 @@ export function ApiReleaseItems() {
     ApiOperation({
       summary: 'Release items for ordering',
       description:
-        "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
+        "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; allocations to one of our sites join the site's open draft stock transfer from it for the purchasing group the same way, for the purchasing org to request; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: ReleasePurchaseItemsDto }),
@@ -404,13 +408,13 @@ export function ApiUnreleaseItems() {
     ApiOperation({
       summary: 'Unrelease items',
       description:
-        'Takes the selected released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.',
+        'Takes the selected released items back to allocating while nothing of them is past a draft PO or a draft stock transfer: their schedule lines and transfer lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: PurchaseItemIdsDto }),
     ApiResponse({ status: 200, description: 'Items unreleased.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
-    ApiResponse({ status: 409, description: 'An item is on a purchase order past its draft.' }),
+    ApiResponse({ status: 409, description: 'An item is on a purchase order or stock transfer past its draft.' }),
   );
 }
 
@@ -419,10 +423,11 @@ export function ApiFindReleasePreview() {
     ApiOperation({
       summary: 'Preview releasing items',
       description:
-        "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
+        "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency) and the draft stock transfers for items allocated to one of our sites (per site, internal supplier and purchasing group), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: PurchaseItemIdsDto }),
+    ApiExtraModels(PurchaseReleaseOrderDraftResponseDto, PurchaseReleaseTransferDraftResponseDto),
     ApiResponse({ status: 200, description: 'Preview retrieved.', type: PurchaseReleasePreviewResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
     ApiResponse({ status: 409, description: 'The purchase is not open or closed for receiving.' }),
@@ -447,7 +452,7 @@ export function ApiClose() {
     ApiOperation({
       summary: 'Close a purchase',
       description:
-        'Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders, what is open on sent ones is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.',
+        'Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders and lines off draft stock transfers, what is open on sent POs and still to issue on requested transfers is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: ClosePurchaseDto }),
@@ -709,7 +714,7 @@ export function ApiReleaseListedItems() {
     ApiOperation({
       summary: 'Release items across purchases',
       description:
-        "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
+        "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency, allocations to one of our sites the site's open draft stock transfer from it; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
     }),
     ApiBody({ type: ReleaseListedPurchaseItemsDto }),
     ApiResponse({ status: 200, description: 'Items released.', type: SuccessResponseDto }),
@@ -725,9 +730,9 @@ export function ApiReleaseListedItems() {
 export function ApiOrderListedItems() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Put released allocations on draft POs',
+      summary: 'Put released allocations on draft POs and transfers',
       description:
-        "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate). Refused whole when any allocation is not released, is not of a type that orders on purchase orders, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
+        "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate); allocations to one of our sites go onto the site's open draft stock transfer from it. Refused whole when any allocation is not released, is of a type received directly, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
     }),
     ApiBody({ type: OrderPurchaseAllocationsDto }),
     ApiResponse({ status: 200, description: 'Allocations put on draft purchase orders.', type: SuccessResponseDto }),

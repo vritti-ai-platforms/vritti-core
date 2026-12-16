@@ -22,7 +22,6 @@ import { CompaniesGatewayController } from './org-api/companies/companies-gatewa
 import { CostCategoriesGatewayController } from './org-api/cost-categories/cost-categories-gateway.controller';
 import { CostCategoriesResolver } from './org-api/cost-categories/cost-categories-gateway.resolver';
 import { OrgDimensionTemplatesGatewayController } from './org-api/dimension-templates/dimension-templates-gateway.controller';
-import { EWayBillThresholdsGatewayController } from './org-api/e-way-bill-thresholds/e-way-bill-thresholds-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
 import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
@@ -37,6 +36,7 @@ import { TaxClassesGatewayController } from './org-api/tax-classes/tax-classes-g
 import { TaxComponentsGatewayController } from './org-api/tax-components/tax-components-gateway.controller';
 import { TaxGroupsGatewayController } from './org-api/tax-groups/tax-groups-gateway.controller';
 import { TaxJurisdictionsGatewayController } from './org-api/tax-jurisdictions/tax-jurisdictions-gateway.controller';
+import { TransportDocumentRulesGatewayController } from './org-api/transport-document-rules/transport-document-rules-gateway.controller';
 import { UomGatewayController } from './org-api/uom/uom-gateway.controller';
 import { UomResolver } from './org-api/uom/uom-gateway.resolver';
 import { PoApiModule } from './po-api/po-api.module';
@@ -119,7 +119,7 @@ import { StockTransfersGatewayController } from './site-api/stock-transfers/stoc
     PurchasingGroupsGatewayController,
     StorageTypesGatewayController,
     PackagingTypesGatewayController,
-    EWayBillThresholdsGatewayController,
+    TransportDocumentRulesGatewayController,
     TaxClassesGatewayController,
     TaxComponentsGatewayController,
     TaxGroupsGatewayController,

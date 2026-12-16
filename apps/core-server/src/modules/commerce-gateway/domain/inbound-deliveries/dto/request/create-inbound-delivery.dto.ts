@@ -33,7 +33,7 @@ export class CreateInboundDeliveryDto {
   @Trim()
   @ApiPropertyOptional({
     description:
-      "Number on the supplier's delivery note (challan); unique per supplier across non-cancelled deliveries, case-insensitive",
+      "Number on the supplier's delivery note; unique per supplier across non-cancelled deliveries, case-insensitive",
     nullable: true,
     maxLength: 100,
   })

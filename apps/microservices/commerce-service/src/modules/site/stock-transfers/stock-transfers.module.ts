@@ -1,11 +1,14 @@
-import { EWayBillThresholdsDomainModule } from '@domain/e-way-bill-thresholds/e-way-bill-thresholds.module';
 import { InventoryItemLedgerDomainModule } from '@domain/inventory-item-ledger/inventory-item-ledger.module';
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { LocationsDomainModule } from '@domain/locations/locations.module';
+import { PaymentTermRulesDomainModule } from '@domain/payment-term-rules/payment-term-rules.module';
+import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.module';
 import { SalesInvoicesDomainModule } from '@domain/sales-invoices/sales-invoices.module';
 import { StockTransfersDomainModule } from '@domain/stock-transfers/stock-transfers.module';
+import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
+import { TransportDocumentRulesDomainModule } from '@domain/transport-document-rules/transport-document-rules.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SitePurchaseOrderingModule } from '../purchase-ordering/purchase-ordering.module';
@@ -27,8 +30,11 @@ import { StockTransfersRootController } from './root/stock-transfers-root.contro
     InventoryItemQuantsDomainModule,
     InventoryItemLedgerDomainModule,
     LocationsDomainModule,
-    EWayBillThresholdsDomainModule,
+    TransportDocumentRulesDomainModule,
     SalesInvoicesDomainModule,
+    PaymentTermsDomainModule,
+    PaymentTermRulesDomainModule,
+    SupplierBillingDomainModule,
     SitePurchaseOrderingModule,
   ],
   controllers: [

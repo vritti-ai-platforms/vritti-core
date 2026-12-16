@@ -227,7 +227,7 @@ export class SuppliersDomainService {
   }
 
   // Rejects an internal supplier that cannot supply the item to the site: the site itself, a site of another legal
-  // entity, or one that does not carry the item in the unit
+  // entity without an agreement to supply it, or one that does not carry the item in the unit
   async assertInternalSupplies(
     internal: InternalSupplier,
     to: { siteId: string; legalEntityId: string; inventoryItemId: string; uomId: string },
@@ -241,11 +241,7 @@ export class SuppliersDomainService {
       });
     }
     if (internal.legalEntityId !== to.legalEntityId) {
-      throw new BadRequestException({
-        label: 'Transfers Between Legal Entities',
-        detail: "Transfers between legal entities aren't set up yet.",
-        errors: [{ field, message: 'Another legal entity' }],
-      });
+      await this.assertSuppliesLegalEntity(internal, to.legalEntityId, field);
     }
     const offered = await this.repository.findOfferedUomIds(internal.id, to.inventoryItemId);
     if (offered === null) {
@@ -290,6 +286,28 @@ export class SuppliersDomainService {
   }
 
   // Rejects a party that is already a supplier of the caller's organization
+  // Rejects one of our sites supplying another legal entity that hasn't enrolled it with a payment term and markup, or
+  // holds it inactive or blocked for posting
+  async assertSuppliesLegalEntity(internal: InternalSupplier, legalEntityId: string, field: string): Promise<void> {
+    const enrollment = await this.repository.findLeEnrollmentState(internal.id, legalEntityId);
+    if (!enrollment) {
+      throw new BadRequestException({
+        label: 'Not Enrolled in the Legal Entity',
+        detail: `${internal.code} is a site of another legal entity; enroll it in this legal entity with a payment term and transfer markup first.`,
+        errors: [{ field, message: 'Not enrolled in this legal entity' }],
+      });
+    }
+    if (!enrollment.isActive || enrollment.postingBlocked) {
+      throw new BadRequestException({
+        label: enrollment.isActive ? 'Posting Blocked' : 'Supplier Inactive',
+        detail: enrollment.isActive
+          ? `This legal entity has blocked posting invoices of ${internal.code}.`
+          : `${internal.code} is inactive in this legal entity.`,
+        errors: [{ field, message: enrollment.isActive ? 'Posting blocked' : 'Inactive here' }],
+      });
+    }
+  }
+
   private async assertPartyFree(partyId: string): Promise<void> {
     const isSupplier = await this.repository.isPartySupplier(partyId);
     if (!isSupplier) return;

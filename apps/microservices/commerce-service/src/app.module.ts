@@ -30,7 +30,6 @@ import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.m
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
 import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
 import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
-import { OrgEWayBillThresholdsModule } from './modules/organization/e-way-bill-thresholds/e-way-bill-thresholds.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
 import { OrgOfferingsModule } from './modules/organization/offerings/offerings.module';
@@ -45,12 +44,14 @@ import { OrgTaxClassesModule } from './modules/organization/tax-classes/tax-clas
 import { OrgTaxComponentsModule } from './modules/organization/tax-components/tax-components.module';
 import { OrgTaxGroupsModule } from './modules/organization/tax-groups/tax-groups.module';
 import { OrgTaxJurisdictionsModule } from './modules/organization/tax-jurisdictions/tax-jurisdictions.module';
+import { OrgTransportDocumentRulesModule } from './modules/organization/transport-document-rules/transport-document-rules.module';
 import { OrgUomModule } from './modules/organization/uom/uom.module';
 import { OrgWishlistModule } from './modules/organization/wishlist/wishlist.module';
 import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items/inventory-items.module';
 import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
 import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.module';
 import { PoQuotationsModule } from './modules/purchasing-org/quotations/quotations.module';
+import { PoStockTransfersModule } from './modules/purchasing-org/stock-transfers/stock-transfers.module';
 import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SelectModule } from './modules/select/select.module';
@@ -171,7 +172,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgSuppliersModule,
     OrgStorageTypesModule,
     OrgPackagingTypesModule,
-    OrgEWayBillThresholdsModule,
+    OrgTransportDocumentRulesModule,
     OrgTaxClassesModule,
     OrgTaxComponentsModule,
     OrgTaxGroupsModule,
@@ -209,6 +210,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     PoPurchaseOrdersModule,
     PoSupplierPricingModule,
     PoQuotationsModule,
+    PoStockTransfersModule,
     PoSuppliersModule,
     SiteGoodsReceiptsModule,
     SiteInboundDeliveriesModule,

@@ -53,18 +53,18 @@ export class ProvidersService {
   // Asks the provider what a parcel would cost to carry; nothing is booked or persisted here
   async estimateCharge(dto: EstimateProviderChargeDto): Promise<EstimateProviderChargeResult> {
     return this.registry.resolve(dto.providerCode).estimateCharge(dto.credentials, dto.mode, {
-      pickupPincode: dto.pickupPincode,
-      deliveryPincode: dto.deliveryPincode,
+      pickupPostalCode: dto.pickupPostalCode,
+      deliveryPostalCode: dto.deliveryPostalCode,
       weightGrams: dto.weightGrams,
       paymentMode: dto.paymentMode,
     });
   }
 
-  // Asks the provider whether it carries a parcel between two pincodes; nothing is booked or persisted here
+  // Asks the provider whether it carries a parcel between two postal codes; nothing is booked or persisted here
   async checkServiceability(dto: CheckProviderServiceabilityDto): Promise<CheckProviderServiceabilityResult> {
     return this.registry.resolve(dto.providerCode).checkServiceability(dto.credentials, dto.mode, {
-      pickupPincode: dto.pickupPincode,
-      deliveryPincode: dto.deliveryPincode,
+      pickupPostalCode: dto.pickupPostalCode,
+      deliveryPostalCode: dto.deliveryPostalCode,
     });
   }
 }

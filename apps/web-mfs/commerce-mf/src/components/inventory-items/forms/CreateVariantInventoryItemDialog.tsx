@@ -43,7 +43,7 @@ export const CreateVariantInventoryItemDialog: React.FC<CreateVariantInventoryIt
       pickStrategy: 'NONE',
       uomId: variant.salesUomId,
       description: '',
-      hsnCode: '',
+      commodityCode: '',
     },
   });
 
@@ -64,7 +64,7 @@ export const CreateVariantInventoryItemDialog: React.FC<CreateVariantInventoryIt
         categoryId: data.categoryId,
         uomId: data.uomId,
         description: data.description || null,
-        hsnCode: data.hsnCode || null,
+        commodityCode: data.commodityCode || null,
       })}
     >
       <div className="flex flex-col gap-6">
@@ -102,7 +102,7 @@ export const CreateVariantInventoryItemDialog: React.FC<CreateVariantInventoryIt
             <div className="col-span-2">
               <TextArea name="description" label="Description" placeholder="Optional" />
             </div>
-            <TextField name="hsnCode" label="HSN Code" placeholder="e.g. 1006" />
+            <TextField name="commodityCode" label="Commodity Code" placeholder="e.g. 1006" />
           </div>
         </FormSection>
       </div>

@@ -2,7 +2,7 @@ export type DeliveryStatusValue = 'DELIVERABLE' | 'NOT_DELIVERABLE' | 'UNKNOWN';
 
 export interface DeliveryCheckResponseDto {
   siteId: string;
-  pincode: string;
+  postalCode: string;
   status: DeliveryStatusValue;
   codAvailable: boolean;
 }

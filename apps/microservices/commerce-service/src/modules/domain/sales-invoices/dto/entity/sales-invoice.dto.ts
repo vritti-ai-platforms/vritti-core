@@ -11,6 +11,7 @@ export type SalesInvoiceRow = Pick<
   | 'sourceId'
   | 'invoiceNumber'
   | 'invoiceDate'
+  | 'dueDate'
   | 'sellerRegistrationNumber'
   | 'buyerRegistrationNumber'
   | 'currencyCode'
@@ -29,8 +30,9 @@ export class SalesInvoiceDto {
   sourceId: string;
   invoiceNumber: string;
   invoiceDate: string;
-  sellerGstin: string;
-  buyerGstin: string;
+  dueDate: string | null;
+  sellerRegistrationNumber: string;
+  buyerRegistrationNumber: string;
   subtotal: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   totalAmount: CurrencyAmountDto;
@@ -47,8 +49,9 @@ export class SalesInvoiceDto {
     dto.sourceId = row.sourceId;
     dto.invoiceNumber = row.invoiceNumber;
     dto.invoiceDate = row.invoiceDate;
-    dto.sellerGstin = row.sellerRegistrationNumber;
-    dto.buyerGstin = row.buyerRegistrationNumber;
+    dto.dueDate = row.dueDate;
+    dto.sellerRegistrationNumber = row.sellerRegistrationNumber;
+    dto.buyerRegistrationNumber = row.buyerRegistrationNumber;
     dto.subtotal = CurrencyAmountDto.from(row.subtotal, row.currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, row.currencyCode);
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);

@@ -15,7 +15,12 @@ export interface SalesInvoicePlaceOfSupply {
   regionCode: string | null;
 }
 
-export type SalesInvoiceDetailRow = SalesInvoice & { placeOfSupply: SalesInvoicePlaceOfSupply | null };
+export type SalesInvoiceDetailRow = SalesInvoice & {
+  placeOfSupply: SalesInvoicePlaceOfSupply | null;
+  paymentTermName: string | null;
+};
+
+export type SalesInvoicePaymentDto = { dueDate: string; paymentTerm: { id: string; name: string } };
 
 export class SalesInvoiceLineTaxDto {
   taxComponentId: string;
@@ -47,7 +52,7 @@ export class SalesInvoiceLineDto {
   inventoryItemId: string;
   itemName: string;
   itemSku: string;
-  hsnCode: string | null;
+  commodityCode: string | null;
   uomId: string;
   uomSymbol: string;
   unitQty: string;
@@ -67,7 +72,7 @@ export class SalesInvoiceLineDto {
     dto.inventoryItemId = row.inventoryItemId;
     dto.itemName = row.itemName;
     dto.itemSku = row.itemSku;
-    dto.hsnCode = row.hsnCode;
+    dto.commodityCode = row.commodityCode;
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
     dto.unitQty = new Decimal(row.unitQty).toString();
@@ -93,12 +98,13 @@ export class SalesInvoiceDetailDto {
   sourceId: string;
   invoiceNumber: string;
   invoiceDate: string;
+  payment: SalesInvoicePaymentDto | null;
   sellerRegistrationId: string;
-  sellerGstin: string;
+  sellerRegistrationNumber: string;
   sellerLegalName: string;
   sellerAddress: SalesInvoiceAddress | null;
   buyerRegistrationId: string;
-  buyerGstin: string;
+  buyerRegistrationNumber: string;
   buyerLegalName: string;
   buyerAddress: SalesInvoiceAddress | null;
   placeOfSupply: SalesInvoicePlaceOfSupply | null;
@@ -106,9 +112,9 @@ export class SalesInvoiceDetailDto {
   subtotal: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   totalAmount: CurrencyAmountDto;
-  irn: string | null;
-  ackNumber: string | null;
-  ackDate: string | null;
+  eInvoiceReference: string | null;
+  eInvoiceAckNumber: string | null;
+  eInvoiceAckDate: string | null;
   createdBy: string | null;
   createdAt: string;
   lines: SalesInvoiceLineDto[];
@@ -131,12 +137,13 @@ export class SalesInvoiceDetailDto {
     dto.sourceId = row.sourceId;
     dto.invoiceNumber = row.invoiceNumber;
     dto.invoiceDate = row.invoiceDate;
+    dto.payment = paymentOf(row);
     dto.sellerRegistrationId = row.sellerRegistrationId;
-    dto.sellerGstin = row.sellerRegistrationNumber;
+    dto.sellerRegistrationNumber = row.sellerRegistrationNumber;
     dto.sellerLegalName = row.sellerLegalName;
     dto.sellerAddress = row.sellerAddress;
     dto.buyerRegistrationId = row.buyerRegistrationId;
-    dto.buyerGstin = row.buyerRegistrationNumber;
+    dto.buyerRegistrationNumber = row.buyerRegistrationNumber;
     dto.buyerLegalName = row.buyerLegalName;
     dto.buyerAddress = row.buyerAddress;
     dto.placeOfSupply = row.placeOfSupply;
@@ -144,9 +151,9 @@ export class SalesInvoiceDetailDto {
     dto.subtotal = CurrencyAmountDto.from(row.subtotal, row.currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, row.currencyCode);
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
-    dto.irn = row.irn;
-    dto.ackNumber = row.ackNumber;
-    dto.ackDate = row.ackDate ? row.ackDate.toISOString() : null;
+    dto.eInvoiceReference = row.eInvoiceReference;
+    dto.eInvoiceAckNumber = row.eInvoiceAckNumber;
+    dto.eInvoiceAckDate = row.eInvoiceAckDate ? row.eInvoiceAckDate.toISOString() : null;
     dto.createdBy = row.createdBy;
     dto.createdAt = row.createdAt.toISOString();
     dto.lines = lines.map((line) =>
@@ -181,4 +188,10 @@ export class SalesInvoiceDetailDto {
     }
     return [...byComponentRate.values()];
   }
+}
+
+// When an invoice to another legal entity falls due and on what term; none on an invoice within one
+function paymentOf(row: SalesInvoiceDetailRow): SalesInvoicePaymentDto | null {
+  if (row.dueDate === null || row.paymentTermId === null || row.paymentTermName === null) return null;
+  return { dueDate: row.dueDate, paymentTerm: { id: row.paymentTermId, name: row.paymentTermName } };
 }

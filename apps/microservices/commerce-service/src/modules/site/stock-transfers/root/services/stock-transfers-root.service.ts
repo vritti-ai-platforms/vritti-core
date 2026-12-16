@@ -29,8 +29,8 @@ export class StockTransfersRootService {
     private readonly suppliersService: SuppliersDomainService,
   ) {}
 
-  // Raises a draft transfer at the site from another site of its legal entity, through an internal supplier enrolled for
-  // stock transfers in a purchasing organization serving the site
+  // Raises a draft transfer at the site from another site of ours, through an internal supplier enrolled for stock
+  // transfers in a purchasing organization serving the site — and, from another legal entity, enrolled in the site's
   async create(
     dto: CreateStockTransferDto,
     headers: NatsHeaders,
@@ -52,11 +52,7 @@ export class StockTransfersRootService {
       });
     }
     if (internal.legalEntityId !== headers.legalEntityId) {
-      throw new BadRequestException({
-        label: 'Transfers Between Legal Entities',
-        detail: "Transfers between legal entities aren't set up yet.",
-        errors: [{ field: 'supplierId', message: 'Another legal entity' }],
-      });
+      await this.suppliersService.assertSuppliesLegalEntity(internal, headers.legalEntityId, 'supplierId');
     }
     await this.transfersService.assertEnrolledForTransfers(dto.supplierId, dto.purchasingOrganizationId);
     const transfer = await this.transfersService.create({
@@ -66,6 +62,7 @@ export class StockTransfersRootService {
       supplyingSiteId: internal.siteId,
       supplyingLegalEntityId: internal.legalEntityId,
       purchasingOrganizationId: dto.purchasingOrganizationId,
+      purchasingGroupId: null,
       notes: dto.notes,
     });
     this.logger.log(`site.stockTransfers.create — ${transfer.transferNumber}, site: ${headers.siteId}`);
@@ -94,6 +91,8 @@ export class StockTransfersRootService {
       {
         supplyingRegistrationId: dto.supplyingSite.registrationId,
         receivingRegistrationId: dto.receivingSite.registrationId,
+        supplyingCurrencyCode: dto.supplyingSite.currencyCode,
+        receivingCurrencyCode: dto.receivingSite.currencyCode,
       },
       headers.userId,
       this.transfersService.blockersOf(transfer, headers.siteId),

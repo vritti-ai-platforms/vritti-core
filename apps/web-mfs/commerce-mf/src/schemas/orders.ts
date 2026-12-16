@@ -134,7 +134,7 @@ export interface OrderData {
   updatedAt: string;
 }
 
-// Where a delivery order goes. A courier needs the city, state and pincode; an order placed before they were kept holds
+// Where a delivery order goes. A courier needs the city, state, postal code and country; an order placed before they were kept holds
 // its whole address in line1
 export interface OrderAddress {
   name?: string | null;
@@ -143,14 +143,16 @@ export interface OrderAddress {
   line2?: string | null;
   city?: string | null;
   state?: string | null;
-  pincode?: string | null;
+  postalCode?: string | null;
   country?: string | null;
 }
 
-// The address as one line to read: the street lines, then "City, State Pincode"
+// The address as one line to read: the street lines, then "City, State PostalCode"
 export function formatOrderAddress(address: OrderAddress | null): string | null {
   if (!address) return null;
-  const place = [address.city, [address.state, address.pincode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  const place = [address.city, [address.state, address.postalCode].filter(Boolean).join(' ')]
+    .filter(Boolean)
+    .join(', ');
   return [address.line1, address.line2, place].filter(Boolean).join(', ');
 }
 
@@ -1104,13 +1106,13 @@ export interface ShipmentAddress {
   line2?: string;
   city: string;
   state: string;
-  pincode: string;
+  postalCode: string;
   country: string;
 }
 
 // A courier's address on one line, as the courier holds it
 export function formatShipmentAddress(address: ShipmentAddress): string {
-  return [address.name, address.line1, address.line2, address.city, address.state, address.pincode]
+  return [address.name, address.line1, address.line2, address.city, address.state, address.postalCode]
     .filter(Boolean)
     .join(', ');
 }
@@ -1186,7 +1188,7 @@ export interface OrderShipping {
   couriers: OrderCourierOption[];
   // The site, once its address is complete
   pickupAddress: ShipmentAddress | null;
-  // What the site's address still lacks, e.g. ['pincode']
+  // What the site's address still lacks, e.g. ['postal code']
   pickupMissing: string[];
   // Newest first
   shipments: OrderShipment[];
@@ -1229,9 +1231,9 @@ export interface OrderEstimatePackage {
 }
 
 export interface OrderShippingEstimates {
-  // The site's pincode and the order's shipment pincode; null while one is missing, and then nothing is priced
-  pickupPincode: string | null;
-  deliveryPincode: string | null;
+  // The site's postal code and the order's shipment postal code; null while one is missing, and then nothing is priced
+  pickupPostalCode: string | null;
+  deliveryPostalCode: string | null;
   paymentMode: 'COD' | 'PREPAID';
   packages: OrderEstimatePackage[];
   unsealedCount: number;
@@ -1339,7 +1341,12 @@ export function offersPickupAndReturnTypes(providerCode: string): boolean {
 export function needsDeliveryAddress(order: Pick<OrderDetail, 'shipmentAddress' | 'customerPhone'>): boolean {
   const address = order.shipmentAddress;
   return (
-    !address?.line1 || !address.city || !address.state || !address.pincode || !(address.phone || order.customerPhone)
+    !address?.line1 ||
+    !address.city ||
+    !address.state ||
+    !address.postalCode ||
+    !address.country ||
+    !(address.phone || order.customerPhone)
   );
 }
 
@@ -1358,7 +1365,8 @@ export const createShipmentSchema = z
       line1: z.string().trim(),
       city: z.string().trim(),
       state: z.string().trim(),
-      pincode: z.string().trim(),
+      postalCode: z.string().trim().max(20, 'Postal code must be at most 20 characters'),
+      country: z.string().optional(),
       phone: z.string().trim(),
     }),
   })
@@ -1373,13 +1381,12 @@ export const createShipmentSchema = z
       ['line1', 'Address is required'],
       ['city', 'City is required'],
       ['state', 'State is required'],
+      ['postalCode', 'Postal code is required'],
+      ['country', 'Country is required'],
       ['phone', 'Phone is required'],
     ] as const;
     for (const [field, message] of required) {
       if (!data.deliveryAddress[field]) ctx.addIssue({ code: 'custom', path: ['deliveryAddress', field], message });
-    }
-    if (!/^\d{6}$/.test(data.deliveryAddress.pincode)) {
-      ctx.addIssue({ code: 'custom', path: ['deliveryAddress', 'pincode'], message: 'Pincode must be 6 digits' });
     }
   });
 
@@ -1388,7 +1395,7 @@ export type CreateShipmentFormData = z.infer<typeof createShipmentSchema>;
 export interface CreateOrderShipmentPayload {
   accountId: string;
   deliveryAddress?: OrderAddress;
-  // For a courier that must be asked to collect: the day and the time, on India's clock
+  // For a courier that must be asked to collect: the day and the time, on the site's clock
   pickupDate?: string;
   pickupTime?: string;
   // Needed the first time a courier registers the site as a pickup place
@@ -1397,20 +1404,35 @@ export interface CreateOrderShipmentPayload {
   returnType?: ShipmentReturnType;
 }
 
-const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-// Reads a moment as the day and time on India's clock, which the couriers take a pickup in
-function indiaClock(instant: string): { pickupDate: string; pickupTime: string } {
-  const shifted = new Date(Date.parse(instant) + INDIA_OFFSET_MS).toISOString();
-  return { pickupDate: shifted.slice(0, 10), pickupTime: shifted.slice(11, 16) };
+// Reads a moment as the day and time on the site's clock, which the couriers take a pickup in; the browser's clock when
+// the workspace has no timezone
+function siteClock(instant: string, timeZone: string | null): { pickupDate: string; pickupTime: string } {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    ...(timeZone ? { timeZone } : {}),
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((entry) => entry.type === type)?.value;
+  return {
+    pickupDate: `${part('year')}-${part('month')}-${part('day')}`,
+    pickupTime: `${part('hour')}:${part('minute')}`,
+  };
 }
 
 // The booking form as the API takes it: the address and the pickup request only when they were asked for
-export function toCreateShipmentPayload(accountId: string, data: CreateShipmentFormData): CreateOrderShipmentPayload {
+export function toCreateShipmentPayload(
+  accountId: string,
+  data: CreateShipmentFormData,
+  timeZone: string | null,
+): CreateOrderShipmentPayload {
   return {
     accountId,
-    ...(data.askAddress ? { deliveryAddress: { ...data.deliveryAddress, country: 'IN' } } : {}),
-    ...(data.askPickup && data.pickupAt ? indiaClock(data.pickupAt) : {}),
+    ...(data.askAddress ? { deliveryAddress: data.deliveryAddress } : {}),
+    ...(data.askPickup && data.pickupAt ? siteClock(data.pickupAt, timeZone) : {}),
     ...(data.askPickup && data.pickupEmail ? { pickupEmail: data.pickupEmail } : {}),
     ...(data.askTypes
       ? {

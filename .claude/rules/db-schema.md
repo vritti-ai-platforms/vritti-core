@@ -115,6 +115,9 @@ Options:
 - `siteDocumentPolicies({ legalEntityRows })` — a row may leave `site_id` empty to stand for the whole LE: the LE writes
   it, and every workspace reading the LE's rows reads it.
 - `siteDocumentPolicies({ readByOwnerSite: column })` — a site also reads (never writes) rows whose `column` names it.
+- `siteDocumentPolicies({ purchasingOrgReadsBy: column })` — a purchasing org also reads (never writes) rows whose
+  `column` names one of its sites (a transfer's issues, read by the receiving site's purchasing org). Only the
+  purchasing-org branch widens, so its role policy splits from the site group's (`reach_read_po` / `reach_read_sg`).
 - `siteDocumentPolicies({ legalEntityWritesOnly })` — only the LE writes; each site only reads its own.
 - `siteDocumentPolicies({ purchasingOrgWrites, purchasingGroups })` — the purchasing org also writes the documents of its
   sites raised in it (POs), only in the caller's groups when grouped.

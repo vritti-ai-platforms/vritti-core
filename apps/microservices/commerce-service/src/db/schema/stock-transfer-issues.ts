@@ -21,7 +21,7 @@ export type StockTransferAddress = {
   address: string | null;
   city: string | null;
   state: string | null;
-  pincode: string | null;
+  postalCode: string | null;
   country: string | null;
 };
 
@@ -40,12 +40,13 @@ export const stockTransferIssues = commerceSchema.table(
     documentType: stockTransferDocumentTypeEnum('document_type').notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     value: bigint('value', { mode: 'bigint' }).notNull(),
-    eWayBillNumber: varchar('e_way_bill_number', { length: 20 }),
-    eWayBillDate: date('e_way_bill_date', { mode: 'string' }),
-    eWayBillValidUntil: date('e_way_bill_valid_until', { mode: 'string' }),
+    transportDocumentName: varchar('transport_document_name', { length: 100 }),
+    transportDocumentNumber: varchar('transport_document_number', { length: 50 }),
+    transportDocumentDate: date('transport_document_date', { mode: 'string' }),
+    transportDocumentValidUntil: date('transport_document_valid_until', { mode: 'string' }),
     vehicleNumber: varchar('vehicle_number', { length: 20 }),
     transporterName: varchar('transporter_name', { length: 255 }),
-    transporterId: varchar('transporter_id', { length: 20 }),
+    transporterId: varchar('transporter_id', { length: 50 }),
     distanceKm: integer('distance_km'),
     senderAddress: jsonb('sender_address').$type<StockTransferAddress>().notNull(),
     receiverAddress: jsonb('receiver_address').$type<StockTransferAddress>().notNull(),
@@ -67,14 +68,14 @@ export const stockTransferIssues = commerceSchema.table(
     check('stock_transfer_issues_value_chk', sql`${table.value} >= 0`),
     check('stock_transfer_issues_distance_chk', sql`${table.distanceKm} is null or ${table.distanceKm} > 0`),
     check(
-      'stock_transfer_issues_e_way_bill_chk',
-      sql`${table.eWayBillNumber} is not null or (${table.eWayBillDate} is null and ${table.eWayBillValidUntil} is null)`,
+      'stock_transfer_issues_transport_document_chk',
+      sql`(${table.transportDocumentNumber} is null) = (${table.transportDocumentName} is null) and (${table.transportDocumentNumber} is not null or (${table.transportDocumentDate} is null and ${table.transportDocumentValidUntil} is null))`,
     ),
     check(
-      'stock_transfer_issues_challan_invoice_chk',
+      'stock_transfer_issues_invoice_document_chk',
       sql`${table.documentType} = ${sql.raw(`'${StockTransferDocumentTypeValues.TAX_INVOICE}'`)} or ${table.salesInvoiceId} is null`,
     ),
-    ...siteDocumentPolicies({ readByOwnerSite: table.receivingSiteId }),
+    ...siteDocumentPolicies({ readByOwnerSite: table.receivingSiteId, purchasingOrgReadsBy: table.receivingSiteId }),
   ],
 );
 

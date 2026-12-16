@@ -19,13 +19,17 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { PurchaseStatusValues, transfersStock } from '@/db/schema';
+import { PurchaseStatusValues } from '@/db/schema';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import {
   type DraftOrderRef,
   type OrderingSite,
   PurchaseOrderingService,
 } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
+import {
+  StockTransferOrderingService,
+  type TransferDraftRef,
+} from '@/modules/site/purchase-ordering/services/stock-transfer-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import {
   type PurchaseReleaseContext,
@@ -46,16 +50,18 @@ export class PurchasesItemListService {
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly transferOrderingService: StockTransferOrderingService,
     private readonly progressService: PurchaseProgressService,
     private readonly releaseService: PurchasesItemsReleaseService,
   ) {}
 
   // Puts what the picked allocations still have to order onto the open draft PO of their item's site, supplier,
-  // purchasing group and currency, refused whole naming each allocation that cannot go and why: its item is released,
-  // its purchase is open and still receiving, its supplier is orderable at the item's site, enrolled in the site's legal
-  // entity and orders on purchase orders, the site has not blocked the item and something is left to order. In one
-  // transaction they join the drafts site by site (a new foreign-currency draft needs its rate into the site's legal
-  // entity's currency) and their purchases hear of it
+  // purchasing group and currency — or, for one of our own sites, the draft stock transfer of their item's site, supplier
+  // and purchasing group — refused whole naming each allocation that cannot go and why: its item is released, its
+  // purchase is open and still receiving, its supplier is orderable at the item's site, enrolled in the site's legal
+  // entity and orders on purchase orders or supplies by transfer, the site has not blocked the item and something is
+  // left to order. In one transaction they join the drafts site by site (a new foreign-currency draft PO needs its rate
+  // into the site's legal entity's currency) and their purchases hear of it
   async order(dto: OrderPurchaseAllocationsDto, context: PurchaseReleaseContext): Promise<SuccessResponseDto> {
     const allocations = await this.allocationsService.findForOrdering({ allocationIds: dto.allocationIds });
     if (allocations.length < dto.allocationIds.length) throw new NotFoundException('Allocation not found.');
@@ -63,14 +69,17 @@ export class PurchasesItemListService {
     if (errors.length > 0) {
       throw new ConflictException({
         label: 'Allocations Need Attention',
-        detail: `${pluralize('selected allocation', errors.length, true)} cannot be put on a draft purchase order; untick them and try again.`,
+        detail: `${pluralize('selected allocation', errors.length, true)} cannot be put on a draft purchase order or transfer; untick them and try again.`,
         errors,
       });
     }
     const orderings = Object.entries(_.groupBy(allocations, 'siteId')).map(([siteId, ofSite]) => {
       const site = this.purchasesRepository.requireSiteOf(context.sites, siteId, 'allocationIds');
       return {
-        allocations: ofSite,
+        allocations: ofSite.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseType)),
+        transferred: ofSite.filter((allocation) =>
+          this.transferOrderingService.transfersStock(allocation.purchaseType),
+        ),
         ordering: {
           siteId,
           legalEntityId: site.legalEntityId,
@@ -96,18 +105,34 @@ export class PurchasesItemListService {
     }
 
     const drafts = await this.database.runInTransaction(async () => {
-      const joined: DraftOrderRef[] = [];
-      for (const { allocations: ofSite, ordering } of orderings) {
-        joined.push(...(await this.orderingService.addAllocations(ofSite, ordering)));
+      const orders: DraftOrderRef[] = [];
+      const transfers: TransferDraftRef[] = [];
+      for (const { allocations: ofSite, transferred, ordering } of orderings) {
+        orders.push(...(await this.orderingService.addAllocations(ofSite, ordering)));
+        transfers.push(...(await this.transferOrderingService.addAllocations(transferred, ordering)));
       }
       await this.progressService.notifyPurchases(allocations.map((allocation) => allocation.purchaseId));
-      return joined;
+      return { orders, transfers };
     });
-    this.logger.log(`purchases.itemList.order — allocations: ${allocations.length}, drafts: ${drafts.length}`);
-    const draftNumbers = _.uniq(drafts.map((draft) => (draft.isNew ? `${draft.poNumber} (new)` : draft.poNumber)));
+    this.logger.log(
+      `purchases.itemList.order — allocations: ${allocations.length}, draft POs: ${drafts.orders.length}, draft transfers: ${drafts.transfers.length}`,
+    );
+    const draftNumbers = _.uniq(
+      drafts.orders.map((draft) => (draft.isNew ? `${draft.poNumber} (new)` : draft.poNumber)),
+    );
+    const transferNumbers = _.uniq(
+      drafts.transfers.map((draft) => (draft.isNew ? `${draft.transferNumber} (new)` : draft.transferNumber)),
+    );
+    const onto: string[] = [];
+    if (draftNumbers.length > 0) {
+      onto.push(`draft ${pluralize('purchase order', draftNumbers.length)} ${draftNumbers.join(', ')}`);
+    }
+    if (transferNumbers.length > 0) {
+      onto.push(`draft ${pluralize('stock transfer', transferNumbers.length)} ${transferNumbers.join(', ')}`);
+    }
     return {
       success: true,
-      message: `${pluralize('allocation', allocations.length, true)} put on draft ${pluralize('purchase order', draftNumbers.length)} ${draftNumbers.join(', ')}.`,
+      message: `${pluralize('allocation', allocations.length, true)} put on ${onto.join(' and ')}.`,
     };
   }
 
@@ -167,9 +192,10 @@ export class PurchasesItemListService {
         snapshotOf.get(`${allocation.supplierId}|${allocation.siteId}`),
       );
       if (supplierProblem) problems.push(`${allocation.supplierName}: ${supplierProblem}`);
-      else if (allocation.purchaseType !== null && transfersStock(allocation.purchaseType)) {
-        problems.push(`${allocation.supplierName}: Stock transfers come in the next step`);
-      } else if (!this.orderingService.ordersFirst(allocation.purchaseType)) {
+      else if (
+        !this.orderingService.ordersFirst(allocation.purchaseType) &&
+        !this.transferOrderingService.transfersStock(allocation.purchaseType)
+      ) {
         problems.push(`${allocation.supplierName} is received directly, not ordered`);
       }
       if (allocation.purchasingBlockedReason !== null) problems.push('Purchasing blocked at its site');
@@ -191,8 +217,11 @@ export class PurchasesItemListService {
       safetyStock: row.safetyStock,
       maxStock: row.maxStock,
       locations: row.locations,
+      inTransit: row.inTransit,
       onPoPrimaryQty: row.onPoPrimaryQty,
       requestedPrimaryQty: row.requestedPrimaryQty,
+      incomingTransferPrimaryQty: row.incomingTransferPrimaryQty,
+      committedPrimaryQty: row.committedPrimaryQty,
       display: toSiteStockDisplay(row, toDisplay),
     };
     return PurchaseItemListRowDto.from(

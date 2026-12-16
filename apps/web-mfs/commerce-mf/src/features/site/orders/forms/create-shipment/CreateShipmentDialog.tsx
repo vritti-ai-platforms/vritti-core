@@ -3,8 +3,9 @@ import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { useFormatters } from '@vritti/quantum-ui/hooks';
+import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { Select } from '@vritti/quantum-ui/Select';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -56,6 +57,7 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
   const askAddress = needsDeliveryAddress(order);
   const askTypes = offersPickupAndReturnTypes(courier.providerCode);
   const provider = courierName(courier.providerCode);
+  const timeZone = useWorkspaceTimeZone();
   const form = useForm<CreateShipmentFormData>({
     resolver: zodResolver(createShipmentSchema),
     defaultValues: {
@@ -70,7 +72,8 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
         line1: order.shipmentAddress?.line1 ?? '',
         city: order.shipmentAddress?.city ?? '',
         state: order.shipmentAddress?.state ?? '',
-        pincode: order.shipmentAddress?.pincode ?? '',
+        postalCode: order.shipmentAddress?.postalCode ?? '',
+        country: order.shipmentAddress?.country ?? undefined,
         phone: order.shipmentAddress?.phone ?? order.customerPhone ?? '',
       },
     },
@@ -89,7 +92,7 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
       form={form}
       mutation={createMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ id: order.id, data: toCreateShipmentPayload(courier.accountId, data) })}
+      transformSubmit={(data) => ({ id: order.id, data: toCreateShipmentPayload(courier.accountId, data, timeZone) })}
     >
       <div className="grid grid-cols-2 gap-4">
         <DetailField
@@ -175,7 +178,8 @@ export const CreateShipmentDialog: React.FC<CreateShipmentDialogProps> = ({
           </div>
           <TextField name="deliveryAddress.city" label="City" />
           <TextField name="deliveryAddress.state" label="State" />
-          <TextField name="deliveryAddress.pincode" label="Pincode" inputMode="numeric" maxLength={6} />
+          <TextField name="deliveryAddress.postalCode" label="Postal Code" maxLength={20} />
+          <ISOCountrySelector name="deliveryAddress.country" />
           <TextField name="deliveryAddress.phone" label="Phone" inputMode="tel" />
         </div>
       )}

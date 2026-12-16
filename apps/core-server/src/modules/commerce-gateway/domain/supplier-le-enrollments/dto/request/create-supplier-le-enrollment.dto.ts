@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import { SUPPLIER_PAYMENT_METHODS, type SupplierPaymentMethod } from '../../constants/supplier-le-enrollment.constants';
 
 export class CreateSupplierLeEnrollmentDto {
@@ -43,4 +43,17 @@ export class CreateSupplierLeEnrollmentDto {
   @ApiProperty({ description: 'Whether the supplier is active in this legal entity', example: true })
   @IsBoolean()
   isActive: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier',
+    example: 5,
+    minimum: 0,
+    maximum: 999.99,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Markup allows up to 2 decimal places' })
+  @Min(0)
+  @Max(999.99)
+  transferMarkupPercent?: number;
 }

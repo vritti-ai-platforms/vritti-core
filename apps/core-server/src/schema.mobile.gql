@@ -512,7 +512,7 @@ type InventoryItem {
   uomSymbol: String!
   taxClassId: String!
   taxClassName: String!
-  hsnCode: String
+  commodityCode: String
   canDelete: Boolean!
   createdAt: String!
   updatedAt: String!
@@ -625,7 +625,7 @@ enum AppSiteType {
 
 type DeliveryCheck {
   siteId: ID!
-  pincode: String!
+  postalCode: String!
   status: DeliveryStatus!
 
   """Whether a courier of the store takes cash on delivery there."""
@@ -886,7 +886,7 @@ input CreateInventoryItemInput {
   description: String
   uomId: String!
   taxClassId: String!
-  hsnCode: String
+  commodityCode: String
 }
 
 input UpdateInventoryItemInput {
@@ -898,7 +898,7 @@ input UpdateInventoryItemInput {
   uomId: String
   pickStrategy: String
   taxClassId: String
-  hsnCode: String
+  commodityCode: String
 }
 
 input CreateInventoryItemLocationInput {

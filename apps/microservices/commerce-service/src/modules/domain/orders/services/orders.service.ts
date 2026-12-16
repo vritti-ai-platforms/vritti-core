@@ -96,8 +96,8 @@ export class OrdersDomainService {
   ): Promise<CreateResponseDto<{ id: string; orderNumber: string }>> {
     const shipment =
       data.type === OrderTypeValues.DELIVERY
-        ? { shipmentAddress: data.shipmentAddress, shipmentPincode: data.shipmentAddress.pincode }
-        : { shipmentAddress: null, shipmentPincode: null };
+        ? { shipmentAddress: data.shipmentAddress, shipmentPostalCode: data.shipmentAddress.postalCode }
+        : { shipmentAddress: null, shipmentPostalCode: null };
 
     const orderNumber = await this.repository.generateOrderNumber();
     const entity = await this.repository.create({
@@ -441,7 +441,7 @@ export class OrdersDomainService {
         customerName: input.customerName,
         customerPhone: input.customerPhone,
         shipmentAddress: input.shipmentAddress,
-        shipmentPincode: input.shipmentAddress?.pincode ?? null,
+        shipmentPostalCode: input.shipmentAddress?.postalCode ?? null,
         notes: input.notes,
         checkoutId: input.checkoutId,
         currencyCode: input.currencyCode,
@@ -697,7 +697,7 @@ function orderMinor(amount: CurrencyAmountDto, currencyCode: string, field: stri
   return majorToMinor(amount.value, currencyCode as CurrencyCode, field);
 }
 
-// The address a delivery order goes to, with the city, state and pincode a courier needs
+// The address a delivery order goes to, with the city, state and postalCode a courier needs
 // A delivery order starts with its shipment not yet handed to a courier; any other order has no shipment
 function initialShipmentStatus(type: OrderType): OrderShipmentStatus | null {
   return type === OrderTypeValues.DELIVERY ? OrderShipmentStatusValues.NOT_SHIPPED : null;

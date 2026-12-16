@@ -24,35 +24,51 @@ export class SiteStockDisplayDto {
   maxStockGap: DisplayUomQuantityDto | null;
   // The locations in the order given, largest first
   locations: SiteStockLocationDisplayDto[];
-  // What is on order: open on purchase orders, still only requested on open purchases, and both together
+  // What is on its way to the site on stock transfers already issued; part of incomingTransfer, never on hand
+  inTransit: DisplayUomQuantityDto;
+  // What is on order: open on purchase orders, still only requested on open purchases, still coming on stock transfers,
+  // and all three together
   onPo: DisplayUomQuantityDto;
   requested: DisplayUomQuantityDto;
+  incomingTransfer: DisplayUomQuantityDto;
   onOrder: DisplayUomQuantityDto;
-  // Where the stock lands once everything on order arrives
+  // What the site still has to issue on stock transfers it was asked for, which leaves its stock on hand
+  committed: DisplayUomQuantityDto;
+  // Where the stock lands once everything on order arrives and what is committed has left
   withOrders: DisplayUomQuantityDto;
-  // How much more reaches the maximum once everything on order arrives, never below 0; null without a maximum
+  // How much more reaches the maximum from where the stock lands, never below 0; null without a maximum
   upToMax: DisplayUomQuantityDto | null;
 }
 
 export type SiteStockDisplaySource = Record<SiteStockQuantityKey, number | null> & {
   locations?: SiteStockLocation[];
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
 };
 
-// Where the stock lands once everything on order arrives, in primary units
-export function withOrdersOf(stock: SiteStockDisplaySource): Decimal {
-  return new Decimal(stock.onHand ?? 0).plus(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty);
+// What is on order, in primary units: open on purchase orders, still requested and still coming on stock transfers
+export function onOrderOf(stock: SiteStockDisplaySource): Decimal {
+  return new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty).plus(stock.incomingTransferPrimaryQty);
 }
 
-// How much more reaches the maximum once everything on order arrives, never below 0; null without a maximum
+// Where the stock lands once everything on order arrives and what is committed has left, in primary units — the
+// will-have figure needsOrderingSql reads
+export function withOrdersOf(stock: SiteStockDisplaySource): Decimal {
+  return new Decimal(stock.onHand ?? 0).plus(onOrderOf(stock)).minus(stock.committedPrimaryQty);
+}
+
+// How much more reaches the maximum from where the stock lands, never below 0; null without a maximum
 export function upToMaxOf(stock: SiteStockDisplaySource): number | null {
   if (stock.maxStock === null) return null;
   return Decimal.max(new Decimal(stock.maxStock).minus(withOrdersOf(stock)), 0).toNumber();
 }
 
 // An item's stock at a site in its display unit, through the item's conversion: the stock on hand and levels, how far
-// the stock is from each level, each location's stock alone and with the smaller ones after it, and what is on order
+// the stock is from each level, each location's stock alone and with the smaller ones after it, what is on order and
+// in transit, and what is committed
 export function toSiteStockDisplay(
   stock: SiteStockDisplaySource,
   toDisplay: (primaryUomQty: number) => DisplayUomQuantityDto,
@@ -80,9 +96,12 @@ export function toSiteStockDisplay(
       quantity: toDisplay(location.quantity),
       withSmaller: toDisplay(withSmaller[index]),
     })),
+    inTransit: toDisplay(stock.inTransit),
     onPo: toDisplay(stock.onPoPrimaryQty),
     requested: toDisplay(stock.requestedPrimaryQty),
-    onOrder: toDisplay(new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty).toNumber()),
+    incomingTransfer: toDisplay(stock.incomingTransferPrimaryQty),
+    onOrder: toDisplay(onOrderOf(stock).toNumber()),
+    committed: toDisplay(stock.committedPrimaryQty),
     withOrders: toDisplay(withOrdersOf(stock).toNumber()),
     upToMax: inDisplay(upToMaxOf(stock)),
   };

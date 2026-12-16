@@ -7,6 +7,25 @@ import {
   StockTransferSupplierResponseDto,
 } from './stock-transfer-site-response.dto';
 
+export class StockTransferPaymentTermResponseDto {
+  @ApiProperty({ description: 'Payment term ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Payment term name', example: 'Net 30' })
+  name: string;
+}
+
+export class StockTransferIntercompanyResponseDto {
+  @ApiProperty({ description: 'Markup on cost, in percent, the stock is sold at', example: 5 })
+  markupPercent: number;
+
+  @ApiProperty({
+    type: StockTransferPaymentTermResponseDto,
+    description: "The supplying legal entity's invoices fall due on",
+  })
+  paymentTerm: StockTransferPaymentTermResponseDto;
+}
+
 export class StockTransferResponseDto {
   @ApiProperty({ description: 'Stock transfer ID' })
   id: string;
@@ -28,6 +47,14 @@ export class StockTransferResponseDto {
 
   @ApiProperty({ type: StockTransferPurchasingOrganizationResponseDto, description: 'Bought through' })
   purchasingOrganization: StockTransferPurchasingOrganizationResponseDto;
+
+  @ApiProperty({
+    type: StockTransferIntercompanyResponseDto,
+    nullable: true,
+    description:
+      'Between legal entities: the markup and payment term taken from the receiving legal entity when the transfer was requested; null within one legal entity or before the request',
+  })
+  intercompany: StockTransferIntercompanyResponseDto | null;
 
   @ApiProperty({ type: String, nullable: true })
   notes: string | null;

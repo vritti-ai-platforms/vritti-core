@@ -74,11 +74,25 @@ export class SiteStockTableRowDto extends SiteInventoryItemResponseDto {
   })
   locations: SiteStockLocationResponseDto[];
 
+  @ApiProperty({ description: 'In transit to the site on stock transfers already issued, in the primary unit' })
+  inTransit: number;
+
   @ApiProperty({ description: 'Open on purchase orders at the site and not yet received, in the primary unit' })
   onPoPrimaryQty: number;
 
   @ApiProperty({ description: "Still only requested on the site's open purchases, in the primary unit" })
   requestedPrimaryQty: number;
+
+  @ApiProperty({
+    description:
+      'Still coming to the site on draft and requested stock transfers, in transit included, in the primary unit',
+  })
+  incomingTransferPrimaryQty: number;
+
+  @ApiProperty({
+    description: 'Still to issue on requested stock transfers the site supplies, in the primary unit',
+  })
+  committedPrimaryQty: number;
 
   @ApiProperty({
     description: 'The purchasing group buying the item for the site; null when the site does not carry it',

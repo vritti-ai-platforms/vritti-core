@@ -27,6 +27,7 @@ import {
   siteOnOrderJoin,
   siteRequiresSourcingRules,
   siteStockByItem,
+  siteStockInTransit,
   siteStockLocations,
   siteStockOnHand,
   siteStockStatus,
@@ -86,8 +87,11 @@ export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
   stockStatus: StockStatus;
   locations: SiteStockLocation[];
   displayUnitRatios: DisplayUnitRatios;
+  inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
+  incomingTransferPrimaryQty: number;
+  committedPrimaryQty: number;
   matchesFilter: boolean;
 };
 
@@ -228,8 +232,11 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         stockStatus: sql<StockStatus>`${siteStockStatus}`,
         locations: siteStockLocations,
         displayUnitRatios: displayUnitRatios(),
+        inTransit: sql<number>`${siteStockInTransit}`.mapWith(Number),
         onPoPrimaryQty: siteItemOnOrder.onPo,
         requestedPrimaryQty: siteItemOnOrder.requested,
+        incomingTransferPrimaryQty: siteItemOnOrder.incomingTransfer,
+        committedPrimaryQty: siteItemOnOrder.committed,
         matchesFilter: filter ? sql<boolean>`coalesce(${filter}, false)` : sql<boolean>`true`,
       })
       .from(inventoryItemSites)
@@ -330,8 +337,11 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         stockStatus: sql<StockStatus>`${stockStatusSql(stock.onHand)}`,
         locations: stock.locations,
         displayUnitRatios: displayUnitRatios(),
+        inTransit: sql<number>`${stock.inTransit}`.mapWith(Number),
         onPoPrimaryQty: siteItemOnOrder.onPo,
         requestedPrimaryQty: siteItemOnOrder.requested,
+        incomingTransferPrimaryQty: siteItemOnOrder.incomingTransfer,
+        committedPrimaryQty: siteItemOnOrder.committed,
       })
       .from(inventoryItemSites)
       .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemSites.inventoryItemId))

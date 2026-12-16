@@ -41,7 +41,7 @@ export const inventoryItems = commerceSchema.table(
     // Quantities read through every pack between the display and primary unit (9 box + 5 strip + 2 tab) instead of
     // the display unit and the primary units left over (9 box + 52 tab)
     cascadeUnits: boolean('cascade_units').notNull().default(false),
-    hsnCode: varchar('hsn_code', { length: 20 }),
+    commodityCode: varchar('commodity_code', { length: 20 }),
     taxClassId: uuid('tax_class_id')
       .notNull()
       .references(() => taxClasses.id),

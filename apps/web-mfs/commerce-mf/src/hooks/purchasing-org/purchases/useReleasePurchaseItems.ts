@@ -16,6 +16,8 @@ export function useReleasePurchaseItems(
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [
         Tables.purchases,
+        Tables.stockTransfers,
+        Tables.stockTransferItems,
         Tables.purchaseItems,
         Tables.purchaseItemAllocations,
         Tables.purchaseOrders,

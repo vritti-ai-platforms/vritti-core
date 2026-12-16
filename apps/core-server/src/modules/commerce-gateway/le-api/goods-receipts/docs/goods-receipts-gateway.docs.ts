@@ -50,7 +50,7 @@ export function ApiUpdate() {
     ApiOperation({
       summary: 'Update a goods receipt',
       description:
-        "Changes a draft receipt's notes. The supplier's delivery note (challan) number and date are edited on the inbound delivery.",
+        "Changes a draft receipt's notes. The supplier's delivery note number and date are edited on the inbound delivery.",
     }),
     ApiParam({ name: 'id', description: 'Goods receipt ID' }),
     ApiBody({ type: UpdateGoodsReceiptDto }),

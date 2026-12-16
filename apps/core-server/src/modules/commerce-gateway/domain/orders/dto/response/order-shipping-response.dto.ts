@@ -21,7 +21,7 @@ export class ShipmentAddressResponseDto {
   state: string;
 
   @ApiProperty()
-  pincode: string;
+  postalCode: string;
 
   @ApiProperty({ example: 'IN' })
   country: string;
@@ -251,7 +251,7 @@ export class OrderShippingResponseDto {
   })
   pickupAddress: ShipmentAddressResponseDto | null;
 
-  @ApiProperty({ description: "The parts of the site's address still missing", example: ['pincode'] })
+  @ApiProperty({ description: "The parts of the site's address still missing", example: ['postal code'] })
   pickupMissing: string[];
 
   @ApiProperty({ description: 'Every shipment opened for the order, newest first', type: [OrderShipmentResponseDto] })
@@ -307,7 +307,7 @@ export class OrderCourierEstimateDto {
 
   @ApiProperty({
     description:
-      'ESTIMATED with a price, NOT_SERVICEABLE when the courier does not pick up from the site pincode or deliver to the order pincode, UNAVAILABLE when it gave no price',
+      'ESTIMATED with a price, NOT_SERVICEABLE when the courier does not pick up from the site postal code or deliver to the order postal code, UNAVAILABLE when it gave no price',
     enum: ['ESTIMATED', 'UNAVAILABLE', 'NOT_SERVICEABLE'],
     example: 'ESTIMATED',
   })
@@ -373,14 +373,14 @@ export class OrderCourierEstimateDto {
 
 export class OrderShippingEstimatesResponseDto {
   @ApiPropertyOptional({
-    description: "The site's pincode, where the parcel is collected",
+    description: "The site's postal code, where the parcel is collected",
     type: String,
     nullable: true,
   })
-  pickupPincode: string | null;
+  pickupPostalCode: string | null;
 
-  @ApiPropertyOptional({ description: "The order's shipment pincode", type: String, nullable: true })
-  deliveryPincode: string | null;
+  @ApiPropertyOptional({ description: "The order's shipment postal code", type: String, nullable: true })
+  deliveryPostalCode: string | null;
 
   @ApiProperty({ description: 'COD or PREPAID', example: 'PREPAID' })
   paymentMode: string;
@@ -393,7 +393,7 @@ export class OrderShippingEstimatesResponseDto {
 
   @ApiProperty({
     description:
-      'One per courier of the site; empty while either pincode is missing, a package is unsealed or the order has no packages',
+      'One per courier of the site; empty while either postal code is missing, a package is unsealed or the order has no packages',
     type: [OrderCourierEstimateDto],
   })
   estimates: OrderCourierEstimateDto[];

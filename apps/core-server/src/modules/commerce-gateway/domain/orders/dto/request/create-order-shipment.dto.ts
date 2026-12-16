@@ -12,7 +12,8 @@ export class CreateOrderShipmentDto {
   accountId: string;
 
   @ApiPropertyOptional({
-    description: 'The delivery address to ship to, for an order whose own address lacks a city, state or pincode',
+    description:
+      'The delivery address to ship to, for an order whose own address lacks a city, state, postal code or country',
     type: OrderAddressDto,
   })
   @IsOptional()

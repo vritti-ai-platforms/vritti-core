@@ -42,7 +42,7 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
       uomId: item.uomId,
       displayUomId: item.displayUomId,
       cascadeUnits: item.cascadeUnits,
-      hsnCode: item.hsnCode ?? '',
+      commodityCode: item.commodityCode ?? '',
       taxClassId: item.taxClassId,
     },
   });
@@ -106,7 +106,7 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
 
         <FormSection title="Compliance" contentClassName="block">
           <div className="grid grid-cols-2 gap-4">
-            <TextField name="hsnCode" label="HSN Code" placeholder="e.g. 1006" />
+            <TextField name="commodityCode" label="Commodity Code" placeholder="e.g. 1006" />
             <TaxClassSelector name="taxClassId" />
           </div>
         </FormSection>

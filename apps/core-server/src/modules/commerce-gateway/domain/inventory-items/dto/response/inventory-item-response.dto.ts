@@ -54,8 +54,11 @@ export class InventoryItemResponseDto {
     nullable: true,
   })
 
-  @ApiPropertyOptional({ description: 'HSN code for tax reporting', nullable: true })
-  hsnCode: string | null;
+  @ApiPropertyOptional({
+    description: 'Commodity code (HS or a national tariff code) for tax reporting',
+    nullable: true,
+  })
+  commodityCode: string | null;
 
   @ApiProperty({ description: 'Tax class the goods are bought under' })
   taxClassId: string;

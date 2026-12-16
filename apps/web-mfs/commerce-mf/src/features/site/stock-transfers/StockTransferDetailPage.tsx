@@ -3,15 +3,16 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
+import { StockTransferOverview } from '@/components/stock-transfers/StockTransferOverview';
+import { StockTransferReceiptsTable } from '@/components/stock-transfers/StockTransferReceiptsTable';
 import { useStockTransfer, useStockTransferCounts } from '@/hooks/site/stock-transfers';
 import { useSiteId } from '@/hooks/site/useSiteId';
 import { StockTransferStatusValues, stockTransferStatusConfig } from '@/schemas/stock-transfers';
+import { binding } from './binding';
 import { StockTransferDangerZone } from './StockTransferDangerZone';
 import { StockTransferHeaderActions } from './StockTransferHeaderActions';
 import { IssuesTab } from './tabs/IssuesTab';
 import { ItemsTab } from './tabs/ItemsTab';
-import { OverviewTab } from './tabs/OverviewTab';
-import { ReceiptsTab } from './tabs/ReceiptsTab';
 
 // `…/stock-transfers/:transferSlug` — one transfer as the site sees it: the receiving site changes, requests, receives,
 // writes off and cancels it; the supplying site issues against it
@@ -40,7 +41,7 @@ export const StockTransferDetailPage = () => {
             value: 'overview',
             label: 'Overview',
             permission: SITE_STOCK_TRANSFERS.view,
-            content: <OverviewTab transfer={transfer} />,
+            content: <StockTransferOverview transfer={transfer} />,
           },
           {
             value: 'items',
@@ -64,7 +65,7 @@ export const StockTransferDetailPage = () => {
             count: counts?.receipts,
             countLoading: countsLoading,
             permission: SITE_STOCK_TRANSFERS.view,
-            content: <ReceiptsTab transferId={transfer.id} />,
+            content: <StockTransferReceiptsTable binding={binding} transferId={transfer.id} />,
           },
         ]}
       />

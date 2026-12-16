@@ -27,7 +27,7 @@ export function InventoryItemCreate() {
       uomId: '',
       taxClassId: '',
       description: '',
-      hsnCode: '',
+      commodityCode: '',
       hasMrp: false,
     },
   });

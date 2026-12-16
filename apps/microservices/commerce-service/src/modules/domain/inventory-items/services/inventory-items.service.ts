@@ -152,7 +152,7 @@ export class InventoryItemsDomainService {
       uomId: data.uomId,
       displayUomId: data.uomId,
       cascadeUnits: data.cascadeUnits ?? false,
-      hsnCode: data.hsnCode,
+      commodityCode: data.commodityCode,
       taxClassId: data.taxClassId,
     });
     this.logger.log(`Created inventory item: ${entity.name} (${entity.sku})`);
@@ -302,8 +302,11 @@ export class InventoryItemsDomainService {
         stockStatus: row.stockStatus,
         locations: row.locations,
         displayUnitRatios: row.displayUnitRatios,
+        inTransit: row.inTransit,
         onPoPrimaryQty: row.onPoPrimaryQty,
         requestedPrimaryQty: row.requestedPrimaryQty,
+        incomingTransferPrimaryQty: row.incomingTransferPrimaryQty,
+        committedPrimaryQty: row.committedPrimaryQty,
         purchasingGroupId: row.purchasingGroupId,
         purchasingGroupName: row.purchasingGroupName,
         purchasingGroupCode: row.purchasingGroupCode,

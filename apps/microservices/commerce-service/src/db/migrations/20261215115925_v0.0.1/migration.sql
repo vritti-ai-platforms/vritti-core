@@ -1,0 +1,21 @@
+ALTER TYPE "commerce"."supplier_billing_source" ADD VALUE 'INTERCOMPANY';--> statement-breakpoint
+ALTER TABLE "commerce"."sales_invoices" ADD COLUMN "payment_term_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."sales_invoices" ADD COLUMN "due_date" date;--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfer_issue_lines" ADD COLUMN "unit_price" bigint;--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfers" ADD COLUMN "transfer_markup_percent" numeric(5,2);--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfers" ADD COLUMN "payment_term_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing" ADD COLUMN "sales_invoice_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing_lines" ADD COLUMN "stock_transfer_item_id" uuid;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_le_enrollments" ADD COLUMN "transfer_markup_percent" numeric(5,2) DEFAULT '0' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing" ADD CONSTRAINT "uq_supplier_billing_sales_invoice" UNIQUE("sales_invoice_id","document_type");--> statement-breakpoint
+CREATE INDEX "idx_supplier_billing_lines_transfer_item" ON "commerce"."supplier_billing_lines" ("stock_transfer_item_id");--> statement-breakpoint
+ALTER TABLE "commerce"."sales_invoices" ADD CONSTRAINT "sales_invoices_payment_term_id_payment_terms_id_fkey" FOREIGN KEY ("payment_term_id") REFERENCES "commerce"."payment_terms"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfers" ADD CONSTRAINT "stock_transfers_payment_term_id_payment_terms_id_fkey" FOREIGN KEY ("payment_term_id") REFERENCES "commerce"."payment_terms"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing" ADD CONSTRAINT "supplier_billing_sales_invoice_id_sales_invoices_id_fkey" FOREIGN KEY ("sales_invoice_id") REFERENCES "commerce"."sales_invoices"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing_lines" ADD CONSTRAINT "supplier_billing_lines_YVLfLC4qV0T7_fkey" FOREIGN KEY ("stock_transfer_item_id") REFERENCES "commerce"."stock_transfer_items"("id") ON DELETE RESTRICT;--> statement-breakpoint
+ALTER TABLE "commerce"."sales_invoices" ADD CONSTRAINT "sales_invoices_payment_term_chk" CHECK (("payment_term_id" is null) = ("due_date" is null) and ("payment_term_id" is null or "buyer_legal_entity_id" <> "legal_entity_id"));--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfer_issue_lines" ADD CONSTRAINT "stock_transfer_issue_lines_unit_price_chk" CHECK ("unit_price" is null or "unit_price" > 0);--> statement-breakpoint
+ALTER TABLE "commerce"."stock_transfers" ADD CONSTRAINT "stock_transfers_intercompany_terms_chk" CHECK (("transfer_markup_percent" is null) = ("payment_term_id" is null) and ("payment_term_id" is null or "supplying_legal_entity_id" <> "legal_entity_id"));--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_le_enrollments" ADD CONSTRAINT "supplier_le_enrollments_transfer_markup_chk" CHECK ("transfer_markup_percent" >= 0);--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing_lines" DROP CONSTRAINT "supplier_billing_lines_item_chk", ADD CONSTRAINT "supplier_billing_lines_item_chk" CHECK ("line_type" <> 'ITEM' OR (("purchase_order_item_id" IS NOT NULL) <> ("stock_transfer_item_id" IS NOT NULL) AND "inventory_item_id" IS NOT NULL AND "uom_id" IS NOT NULL AND "invoiced_qty" IS NOT NULL AND "free_qty" IS NOT NULL AND "invoiced_primary_qty" IS NOT NULL AND "free_primary_qty" IS NOT NULL AND "cost_category_id" IS NULL));--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing_lines" DROP CONSTRAINT "supplier_billing_lines_charge_chk", ADD CONSTRAINT "supplier_billing_lines_charge_chk" CHECK ("line_type" <> 'CHARGE' OR ("cost_category_id" IS NOT NULL AND "purchase_order_item_id" IS NULL AND "stock_transfer_item_id" IS NULL AND "goods_receipt_item_id" IS NULL AND "goods_receipt_lot_id" IS NULL AND "inventory_item_id" IS NULL));

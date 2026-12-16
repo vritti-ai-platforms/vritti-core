@@ -19,6 +19,10 @@ import { ArrowLeftRight, Eye, Plus } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import {
+  StockTransferProgressCell,
+  StockTransferProgressHeader,
+} from '@/components/stock-transfers/StockTransferProgressCell';
 import { STOCK_TRANSFERS_TABLE_KEY, useStockTransfersTable } from '@/hooks/site/stock-transfers';
 import {
   type StockTransferSite,
@@ -29,7 +33,6 @@ import {
   stockTransferViewConfig,
 } from '@/schemas/stock-transfers';
 import { SupplierFilter } from '@/selectors/supplier';
-import { StockTransferProgressCell, StockTransferProgressHeader } from './components/StockTransferProgressCell';
 import { CreateStockTransferDialog } from './forms/CreateStockTransferDialog';
 
 const STATUS_OPTIONS = Object.entries(stockTransferStatusConfig).map(([value, { label }]) => ({ label, value }));

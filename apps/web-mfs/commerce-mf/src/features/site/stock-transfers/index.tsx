@@ -3,8 +3,8 @@ import { Empty } from '@vritti/quantum-ui/Empty';
 import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/PermissionGate';
 import { Suspense } from 'react';
 import type { RouteObject } from 'react-router-dom';
+import { StockTransferDetailPageSkeleton } from '@/components/stock-transfers/StockTransferDetailPageSkeleton';
 import { StockTransferDetailPage } from './StockTransferDetailPage';
-import { StockTransferDetailPageSkeleton } from './StockTransferDetailPageSkeleton';
 import { StockTransfersPage } from './StockTransfersPage';
 
 const routes: RouteObject[] = [

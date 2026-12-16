@@ -26,12 +26,12 @@ interface PartyCardProps {
   title: string;
   siteName: string;
   legalName: string;
-  gstin: string;
+  registrationNumber: string;
   address: SalesInvoiceAddress | null;
 }
 
 // A party to the invoice as printed on it
-const PartyCard: React.FC<PartyCardProps> = ({ title, siteName, legalName, gstin, address }) => (
+const PartyCard: React.FC<PartyCardProps> = ({ title, siteName, legalName, registrationNumber, address }) => (
   <Card>
     <CardHeader>
       <CardTitle>{title}</CardTitle>
@@ -40,7 +40,7 @@ const PartyCard: React.FC<PartyCardProps> = ({ title, siteName, legalName, gstin
       <div className="grid grid-cols-2 gap-6">
         <DetailField label="Legal Name" type="string" value={legalName} />
         <DetailField label="Site" type="string" value={siteName} />
-        <DetailField label="GSTIN" type="string" value={gstin} mono />
+        <DetailField label="Tax Reg. No." type="string" value={registrationNumber} mono />
         <DetailField label="Address" type="string" value={address ? formatSalesInvoiceAddress(address) : null} />
       </div>
     </CardContent>
@@ -54,8 +54,8 @@ function taxComponents(taxSummary: SalesInvoiceTax[]): { code: string; name: str
   return [...seen].map(([code, name]) => ({ code, name }));
 }
 
-// `…/sales-invoices/:invoiceSlug` — a tax invoice as printed: seller and buyer with GSTINs and place of supply, its lines
-// with HSN and tax per component, the tax summary and totals; the PDF prints it and the transfer it was raised on opens
+// `…/sales-invoices/:invoiceSlug` — a tax invoice as printed: seller and buyer with tax registration numbers and place of supply, its
+// lines with commodity code and tax per component, the tax summary and totals; the PDF prints it and the transfer it was raised on opens
 export const SalesInvoiceDetailPage = () => {
   const { id } = useSlugParams('invoiceSlug');
   const fmt = useFormatters();
@@ -78,7 +78,11 @@ export const SalesInvoiceDetailPage = () => {
         ),
         meta: { grow: true },
       },
-      { accessorKey: 'hsnCode', header: 'HSN', cell: ({ row }) => <StringCell value={row.original.hsnCode} mono /> },
+      {
+        accessorKey: 'commodityCode',
+        header: 'Code',
+        cell: ({ row }) => <StringCell value={row.original.commodityCode} mono />,
+      },
       {
         accessorKey: 'unitQty',
         header: 'Quantity',
@@ -180,9 +184,9 @@ export const SalesInvoiceDetailPage = () => {
               value={invoice.placeOfSupply ? formatPlaceOfSupply(invoice.placeOfSupply) : null}
             />
             <DetailField label="Raised" type="dateTime" value={invoice.createdAt} />
-            <DetailField label="IRN" type="string" value={invoice.irn} mono />
-            <DetailField label="Ack. Number" type="string" value={invoice.ackNumber} mono />
-            <DetailField label="Ack. Date" type="dateTime" value={invoice.ackDate} />
+            <DetailField label="E-Invoice Reference" type="string" value={invoice.eInvoiceReference} mono />
+            <DetailField label="E-Invoice Ack. Number" type="string" value={invoice.eInvoiceAckNumber} mono />
+            <DetailField label="E-Invoice Ack. Date" type="dateTime" value={invoice.eInvoiceAckDate} />
           </div>
         </CardContent>
       </Card>
@@ -192,14 +196,14 @@ export const SalesInvoiceDetailPage = () => {
           title="Seller"
           siteName={invoice.sellerSite.name}
           legalName={invoice.sellerLegalName}
-          gstin={invoice.sellerGstin}
+          registrationNumber={invoice.sellerRegistrationNumber}
           address={invoice.sellerAddress}
         />
         <PartyCard
           title="Buyer"
           siteName={invoice.buyerSite.name}
           legalName={invoice.buyerLegalName}
-          gstin={invoice.buyerGstin}
+          registrationNumber={invoice.buyerRegistrationNumber}
           address={invoice.buyerAddress}
         />
       </div>

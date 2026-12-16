@@ -4,7 +4,7 @@ import { type OrderAddress, OrderTypeValues } from '@/db/schema';
 export const STAFF_ORDER_TYPES = [OrderTypeValues.DELIVERY, OrderTypeValues.TAKEAWAY] as const;
 export type StaffOrderType = (typeof STAFF_ORDER_TYPES)[number];
 
-export type DeliveryAddressInput = OrderAddress & { pincode: string };
+export type DeliveryAddressInput = OrderAddress & { postalCode: string };
 
 interface StaffOrderCustomerInput {
   partyId: string;

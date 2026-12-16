@@ -6,7 +6,7 @@ import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { Site } from '@/db/schema';
 import { SiteCourierAccountsService } from '../../couriers/services/site-courier-accounts.service';
-import { pincodeOf } from '../../pincode';
+import { postalCodeOf } from '../../postal-code';
 import type {
   DeliveryCheckResponseDto,
   DeliveryStatusValue,
@@ -30,15 +30,15 @@ export class DeliveryCheckService {
     private readonly cache: ServiceabilityCacheService,
   ) {}
 
-  // Checks whether one site's couriers deliver to a pincode
-  async check(siteId: string, pincode: string): Promise<DeliveryCheckResponseDto> {
+  // Checks whether one site's couriers deliver to a postal code
+  async check(siteId: string, postalCode: string): Promise<DeliveryCheckResponseDto> {
     const site = await this.siteRepository.findById(siteId);
     if (!site) throw new NotFoundException('Site not found.');
-    return this.checkSite(site, pincode);
+    return this.checkSite(site, postalCode);
   }
 
-  // Checks whether each of an organization's given sites delivers to a pincode, refusing a site that is not its own
-  async findForOrg(orgId: string, siteIds: string[], pincode: string): Promise<DeliveryCheckResponseDto[]> {
+  // Checks whether each of an organization's given sites delivers to a postal code, refusing a site that is not its own
+  async findForOrg(orgId: string, siteIds: string[], postalCode: string): Promise<DeliveryCheckResponseDto[]> {
     const ids = [...new Set(siteIds)];
     const sites = await this.siteRepository.findByIds(orgId, ids);
     if (sites.length !== ids.length) {
@@ -49,28 +49,28 @@ export class DeliveryCheckService {
     }
     return this.checkSites(
       ids.flatMap((id) => sites.filter((site) => site.id === id)),
-      pincode,
+      postalCode,
     );
   }
 
-  // Checks whether each site's couriers deliver to a pincode, in the order the sites are given
-  checkSites(sites: DeliveryCheckSite[], pincode: string): Promise<DeliveryCheckResponseDto[]> {
-    return Promise.all(sites.map((site) => this.checkSite(site, pincode)));
+  // Checks whether each site's couriers deliver to a postal code, in the order the sites are given
+  checkSites(sites: DeliveryCheckSite[], postalCode: string): Promise<DeliveryCheckResponseDto[]> {
+    return Promise.all(sites.map((site) => this.checkSite(site, postalCode)));
   }
 
   // Asks every courier the site ships with about the route and folds their answers into one status
-  private async checkSite(site: DeliveryCheckSite, pincode: string): Promise<DeliveryCheckResponseDto> {
-    const pickupPincode = pincodeOf(site.metadata?.pincode);
-    const accounts = pickupPincode ? await this.courierAccounts.findActiveForSite(site) : [];
-    if (!pickupPincode || accounts.length === 0) {
-      return { siteId: site.id, pincode, status: 'NOT_DELIVERABLE', codAvailable: false };
+  private async checkSite(site: DeliveryCheckSite, postalCode: string): Promise<DeliveryCheckResponseDto> {
+    const pickupPostalCode = postalCodeOf(site.metadata?.postalCode);
+    const accounts = pickupPostalCode ? await this.courierAccounts.findActiveForSite(site) : [];
+    if (!pickupPostalCode || accounts.length === 0) {
+      return { siteId: site.id, postalCode, status: 'NOT_DELIVERABLE', codAvailable: false };
     }
     const answers = await Promise.all(
-      accounts.map((account) => this.serviceabilityFor(account, pickupPincode, pincode)),
+      accounts.map((account) => this.serviceabilityFor(account, pickupPostalCode, postalCode)),
     );
     return {
       siteId: site.id,
-      pincode,
+      postalCode,
       status: statusOf(answers),
       codAvailable: answers.some((answer) => answer.pickup !== false && answer.cod === true),
     };
@@ -79,10 +79,10 @@ export class DeliveryCheckService {
   // Reads one courier's answer for a route from the cache, else from the courier; an answer that fails is unread
   private async serviceabilityFor(
     account: LogisticsProviderAccountDetail,
-    pickupPincode: string,
-    deliveryPincode: string,
+    pickupPostalCode: string,
+    deliveryPostalCode: string,
   ): Promise<ProviderServiceabilityResponseDto> {
-    const cached = await this.cache.get(account.id, pickupPincode, deliveryPincode);
+    const cached = await this.cache.get(account.id, pickupPostalCode, deliveryPostalCode);
     if (cached) return cached;
     try {
       const credentials = this.accountService.decryptCredentials(account);
@@ -94,11 +94,11 @@ export class DeliveryCheckService {
           providerCode: account.providerCode,
           mode: account.mode,
           credentials,
-          pickupPincode,
-          deliveryPincode,
+          pickupPostalCode,
+          deliveryPostalCode,
         }),
       );
-      await this.cache.set(account.id, pickupPincode, deliveryPincode, answer);
+      await this.cache.set(account.id, pickupPostalCode, deliveryPostalCode, answer);
       return answer;
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : 'unknown error';

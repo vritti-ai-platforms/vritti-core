@@ -1,6 +1,7 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, type PgTable, pgPolicy } from '@vritti/api-sdk/drizzle-pg-core';
-import { anyOf, namedSiteSql, orFalse, qualifiedName } from './building-blocks';
+import { WorkspaceRoleValues } from '@vritti/platform/tenancy';
+import { anyOf, namedSiteSql, orFalse, purchasingOrgNamedSiteSql, qualifiedName } from './building-blocks';
 import {
   legalEntityReadCondition,
   type PurchasingOrgRowOptions,
@@ -10,7 +11,7 @@ import {
   treeReadCondition,
   upwardReadCondition,
 } from './read-conditions';
-import { combineConditions, workspaceReadPolicies } from './workspace-condition';
+import { combineConditions, type WorkspaceCondition, workspaceReadPolicies } from './workspace-condition';
 import {
   legalEntityWriteSql,
   legalEntityWritesSitesSql,
@@ -154,6 +155,7 @@ export const legalEntityDocumentPolicies = () => {
 export const siteDocumentPolicies = (options?: {
   legalEntityRows?: boolean;
   readByOwnerSite?: AnyPgColumn;
+  purchasingOrgReadsBy?: AnyPgColumn;
   legalEntityWritesOnly?: boolean;
   purchasingOrgWrites?: boolean;
   purchasingOrgWritesOnly?: boolean;
@@ -167,18 +169,33 @@ export const siteDocumentPolicies = (options?: {
     : write;
   // With readByOwnerSite, a site also reads the rows whose column names it, whatever their owner columns say
   const namedSite = options?.readByOwnerSite ? namedSiteSql(options.readByOwnerSite.name) : undefined;
+  // With purchasingOrgReadsBy, a purchasing org also reads the rows whose column names one of its sites
+  const purchasingOrgNamed = options?.purchasingOrgReadsBy
+    ? purchasingOrgNamedSiteSql(options.purchasingOrgReadsBy.name)
+    : undefined;
+  const ownerRead = namedSite ? combineConditions((siteRead) => anyOf(siteRead, namedSite), read) : read;
+  const ownerWhole = namedSite ? `${orFalse(read.sql)} or ${namedSite}` : orFalse(read.sql);
 
   return [
     orgIsolationPolicy(),
-    ...(namedSite
+    ...(purchasingOrgNamed
       ? workspaceReadPolicies(
           'reach_read',
-          `${orFalse(read.sql)} or ${namedSite}`,
-          combineConditions((siteRead) => anyOf(siteRead, namedSite), read),
+          `${ownerWhole} or ${purchasingOrgNamed}`,
+          withPurchasingOrgRead(ownerRead, purchasingOrgNamed),
         )
-      : workspaceReadPolicies('reach_read', orFalse(read.sql), read)),
+      : workspaceReadPolicies('reach_read', ownerWhole, ownerRead)),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
     pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: update, withCheck: update }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
   ];
 };
+
+// Widens only the purchasing org role's branch of a read condition by another condition, every other role's unchanged
+const withPurchasingOrgRead = (condition: WorkspaceCondition, also: string): WorkspaceCondition => ({
+  sql: condition.sql,
+  byRole: {
+    ...condition.byRole,
+    [WorkspaceRoleValues.PURCHASING_ORG]: anyOf(condition.byRole[WorkspaceRoleValues.PURCHASING_ORG], also),
+  },
+});

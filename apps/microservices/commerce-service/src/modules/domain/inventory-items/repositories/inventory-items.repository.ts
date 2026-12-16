@@ -67,6 +67,7 @@ import {
   siteOnOrderByItem,
   siteOnOrderJoin,
   siteStockByItem,
+  siteStockInTransit,
   siteStockLocations,
   siteStockOnHand,
   siteStockStatus,
@@ -137,8 +138,11 @@ export type PurchaseCandidateRow = TableRow &
     stockStatus: StockStatus;
     locations: SiteStockLocation[];
     displayUnitRatios: DisplayUnitRatios;
+    inTransit: number;
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
+    incomingTransferPrimaryQty: number;
+    committedPrimaryQty: number;
   };
 
 export type SiteItemCandidateRow = Pick<InventoryItem, 'id' | 'name' | 'sku' | 'type'> & {
@@ -251,8 +255,11 @@ export type SiteStockTableRow = TableRow &
     stockStatus: StockStatus | null;
     locations: SiteStockLocation[];
     displayUnitRatios: DisplayUnitRatios;
+    inTransit: number;
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
+    incomingTransferPrimaryQty: number;
+    committedPrimaryQty: number;
     purchasingGroupId: string | null;
     canDelete: boolean;
   };
@@ -620,8 +627,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         stockStatus: siteStockStatus,
         locations: siteStockLocations,
         displayUnitRatios: displayUnitRatios(),
+        inTransit: sql<number>`${siteStockInTransit}`.mapWith(Number),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
+        incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
+        committedPrimaryQty: itemSiteOnOrder.committed,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
         canDelete: sql<boolean>`(${inventoryItemSites.id} is not null and ${siteItemRemovableSql(
@@ -657,8 +667,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         stockStatus: purchaseCandidateStock.status,
         locations: siteItemStock.locations,
         displayUnitRatios: displayUnitRatios(),
+        inTransit: sql<number>`${siteItemStock.inTransit}`.mapWith(Number),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
+        incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
+        committedPrimaryQty: itemSiteOnOrder.committed,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
       },
@@ -982,8 +995,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       stockValueMinor: siteItemStock.value,
       stockValue: computedAdditional<CurrencyAmountDto>({ needs: ['stockValueMinor'] }),
       locations: siteItemStock.locations,
+      inTransit: sql<number>`${siteItemStock.inTransit}`.mapWith(Number),
       onPoPrimaryQty: itemSiteOnOrder.onPo,
       requestedPrimaryQty: itemSiteOnOrder.requested,
+      incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
+      committedPrimaryQty: itemSiteOnOrder.committed,
       displayUnitRatios: displayUnitRatios(),
       display: computedAdditional<object>({
         needs: [
@@ -993,8 +1009,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           'reorderPoint',
           'maxStock',
           'locations',
+          'inTransit',
           'onPoPrimaryQty',
           'requestedPrimaryQty',
+          'incomingTransferPrimaryQty',
+          'committedPrimaryQty',
         ],
       }),
     };

@@ -62,8 +62,10 @@ export class ShipmentAddressDto {
   @MaxLength(120)
   state: string;
 
-  @Matches(/^\d{6}$/)
-  pincode: string;
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(20)
+  postalCode: string;
 
   @IsString()
   @Length(2, 2)
@@ -93,7 +95,7 @@ export class ShipmentItemDto {
   @IsOptional()
   @IsString()
   @MaxLength(20)
-  hsnCode?: string;
+  commodityCode?: string;
 }
 
 export class CreateShipmentDto {

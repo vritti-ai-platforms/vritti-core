@@ -1,4 +1,5 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { ArrowUp, Plus, Truck } from 'lucide-react';
 import type React from 'react';
@@ -23,16 +24,27 @@ export const StockOrderChip: React.FC<{
     return null;
   }
   const thisPurchase = adding?.primaryQty ?? 0;
-  const onOrder = stock.onPoPrimaryQty + stock.requestedPrimaryQty + thisPurchase;
-  // What is coming, named by where it sits: on POs, on open purchases not on a PO yet, on this purchase, or several
+  const onOrder = new Decimal(stock.onPoPrimaryQty)
+    .plus(stock.requestedPrimaryQty)
+    .plus(stock.incomingTransferPrimaryQty)
+    .plus(thisPurchase)
+    .toNumber();
+  // What is coming, named by where it sits: on POs, on open purchases not on a PO yet, on stock transfers, on this
+  // purchase, or several
   const sources = [
     stock.onPoPrimaryQty > 0 && 'POs',
     stock.requestedPrimaryQty > 0 && (onOtherPurchases ? 'other purchases' : 'purchases'),
+    stock.incomingTransferPrimaryQty > 0 && 'transfers',
     thisPurchase > 0 && 'this purchase',
   ]
     .filter(Boolean)
     .join(' & ');
-  const lands = onHand + onOrder;
+  // Where the stock lands once all of it arrives and what other sites' transfers commit has left
+  const lands = new Decimal(onHand).plus(onOrder).minus(stock.committedPrimaryQty).toNumber();
+  const committed =
+    stock.committedPrimaryQty > 0 && display.committed
+      ? `, less ${fmt.quantity(display.committed).primary} committed to transfers`
+      : '';
   const landsAt = fmt.quantity(adding ? adding.lands : display.withOrders).primary;
   const toMax = fmt.quantity(adding ? adding.toMax : display.upToMax).primary;
 
@@ -54,7 +66,7 @@ export const StockOrderChip: React.FC<{
     return (
       <Badge
         variant="notice"
-        title={`On hand${sources ? `, ${sources}` : ''} come to ${landsAt}, at or below the reorder point; ${toMax} more reaches the maximum`}
+        title={`On hand${sources ? `, ${sources}` : ''}${committed} come to ${landsAt}, at or below the reorder point; ${toMax} more reaches the maximum`}
       >
         <Plus />
         Needs Purchase
@@ -68,7 +80,7 @@ export const StockOrderChip: React.FC<{
       <Badge
         variant="excess"
         appearance="outline"
-        title={`Lands at ${landsAt} once ${sources} arrive, past the maximum`}
+        title={`Lands at ${landsAt} once ${sources} arrive${committed}, past the maximum`}
       >
         <ArrowUp />
         {`Over max with ${sources}`}
@@ -80,7 +92,7 @@ export const StockOrderChip: React.FC<{
       <Badge
         variant="notice"
         appearance="outline"
-        title={`Lifted to ${landsAt} by ${sources}, above the reorder point`}
+        title={`Lifted to ${landsAt} by ${sources}${committed}, above the reorder point`}
       >
         <Truck />
         {`Covered by ${sources}`}

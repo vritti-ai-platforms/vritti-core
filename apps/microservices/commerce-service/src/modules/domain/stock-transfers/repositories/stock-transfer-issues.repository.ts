@@ -69,10 +69,13 @@ export class StockTransferIssuesDomainRepository extends PrimaryBaseRepository<t
     await this.db.execute(sql`select pg_advisory_xact_lock(hashtextextended(${transferId}, 0))`);
   }
 
-  // Moves the rest of the transaction to another site of the same legal entity, as that site's own request would run:
-  // what it writes is stamped with that site and its policies test it. Transaction-local, so it ends with the commit
-  async enterSite(siteId: string): Promise<void> {
-    await this.db.execute(sql`select set_config('app.site_id', ${siteId}, true)`);
+  // Moves the rest of the transaction to another site and its legal entity, as that site's own request would run: what
+  // it writes is stamped with that site and legal entity and their policies test it. Transaction-local, so it ends with
+  // the commit
+  async enterSite(siteId: string, legalEntityId: string): Promise<void> {
+    await this.db.execute(
+      sql`select set_config('app.site_id', ${siteId}, true), set_config('app.le_id', ${legalEntityId}, true)`,
+    );
   }
 
   // What every read of an issue selects

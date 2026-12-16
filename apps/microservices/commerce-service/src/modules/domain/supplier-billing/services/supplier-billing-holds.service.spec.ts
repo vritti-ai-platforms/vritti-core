@@ -254,11 +254,39 @@ describe('SupplierBillingHoldsDomainService.plan', () => {
   });
 });
 
+describe('SupplierBillingHoldsDomainService.evaluateTransfers', () => {
+  const service = new SupplierBillingHoldsDomainService({} as never, {} as never);
+  const transferLine = (settledPrimaryQty: number) => ({
+    supplierBillingLineId: 'line-1',
+    inventoryItemName: 'Paracetamol 500mg',
+    uomSymbol: 'tab',
+    invoicedPrimaryQty: 30,
+    issueNumber: 'STI-202612-0001',
+    settledPrimaryQty,
+  });
+
+  it('holds payment on a line until all the issue billed is received or written off', () => {
+    expect(service.evaluateTransfers([transferLine(20)])).toEqual([
+      {
+        supplierBillingLineId: 'line-1',
+        code: 'QTY_NOT_RECEIVED',
+        detail: '20 of 30 tab of Paracetamol 500mg from issue STI-202612-0001 received or written off so far.',
+        blocksPayment: true,
+      },
+    ]);
+  });
+
+  it('holds nothing once it is all received or written off', () => {
+    expect(service.evaluateTransfers([transferLine(30)])).toEqual([]);
+  });
+});
+
 describe('SupplierBillingHoldsDomainService.sync and release', () => {
   it('writes the planned holds and caches the open blocking count on the invoice', async () => {
     const repository = {
       findInvoiceFacts: jest.fn().mockResolvedValue(invoice()),
       findLineFacts: jest.fn().mockResolvedValue([line({ unitPrice: 5500n, lotExpiryDate: '2027-01-01 00:00:00+00' })]),
+      findTransferLineFacts: jest.fn().mockResolvedValue([]),
       findByInvoice: jest.fn().mockResolvedValue([hold({ id: 'stale', code: 'RATE_DIFFERS' })]),
       insertMany: jest.fn(),
       update: jest.fn(),

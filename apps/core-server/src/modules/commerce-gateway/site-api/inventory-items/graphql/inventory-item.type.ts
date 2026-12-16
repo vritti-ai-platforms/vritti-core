@@ -42,7 +42,7 @@ export class InventoryItem {
   taxClassName: string;
 
   @Field(() => String, { nullable: true })
-  hsnCode: string | null;
+  commodityCode: string | null;
 
   @Field(() => Boolean)
   canDelete: boolean;

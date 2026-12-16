@@ -1,5 +1,15 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, check, foreignKey, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  boolean,
+  check,
+  decimal,
+  foreignKey,
+  index,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from '@vritti/api-sdk/drizzle-pg-core';
 import { legalEntityIdColumn, legalEntityOwnedPolicies, organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { partyBankAccounts } from './parties';
@@ -23,6 +33,9 @@ export const supplierLeEnrollments = commerceSchema.table(
     paymentBlocked: boolean('payment_blocked').notNull().default(false),
     postingBlocked: boolean('posting_blocked').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
+    transferMarkupPercent: decimal('transfer_markup_percent', { precision: 5, scale: 2, mode: 'string' })
+      .notNull()
+      .default('0'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -41,6 +54,7 @@ export const supplierLeEnrollments = commerceSchema.table(
       'supplier_le_enrollments_preferred_payment_chk',
       sql`${table.preferredPaymentMethod} IS NULL OR ${table.preferredBankAccountId} IS NOT NULL`,
     ),
+    check('supplier_le_enrollments_transfer_markup_chk', sql`${table.transferMarkupPercent} >= 0`),
     ...legalEntityOwnedPolicies({ orgWrites: true }),
   ],
 );

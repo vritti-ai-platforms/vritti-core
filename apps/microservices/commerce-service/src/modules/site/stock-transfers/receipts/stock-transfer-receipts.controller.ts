@@ -32,9 +32,10 @@ export class StockTransferReceiptsController {
   writeOff(
     @Payload() dto: CreateStockTransferWriteOffDto,
     @RpcNatsHeaders() headers: NatsHeaders,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
   ): Promise<CreateResponseDto<{ id: string; receiptNumber: string }>> {
     this.logger.log(`site.stockTransfers.receipts.writeOff — id: ${dto.id}, lines: ${dto.lines.length}`);
-    return this.service.writeOff(dto, headers);
+    return this.service.writeOff(dto, headers, leCurrencyCode);
   }
 
   // Returns one page of a transfer's receipts and write-offs

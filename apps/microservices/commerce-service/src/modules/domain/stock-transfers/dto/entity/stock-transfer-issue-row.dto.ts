@@ -10,7 +10,7 @@ export class StockTransferIssueRowDto {
   issueDate: string;
   documentType: StockTransferDocumentType;
   valueAtCost: CurrencyAmountDto;
-  eWayBillNumber: string | null;
+  transportDocumentNumber: string | null;
   salesInvoice: StockTransferSalesInvoiceRef | null;
   lineCount: number;
   createdAt: Date;
@@ -23,7 +23,7 @@ export class StockTransferIssueRowDto {
     dto.issueDate = row.issueDate;
     dto.documentType = row.documentType;
     dto.valueAtCost = CurrencyAmountDto.from(row.value, row.currencyCode);
-    dto.eWayBillNumber = row.eWayBillNumber;
+    dto.transportDocumentNumber = row.transportDocumentNumber;
     dto.salesInvoice = salesInvoiceOf(row);
     dto.lineCount = row.lineCount;
     dto.createdAt = row.createdAt;
@@ -31,7 +31,7 @@ export class StockTransferIssueRowDto {
   }
 }
 
-// The tax invoice raised for an issue, or none for a challan
+// The tax invoice raised for an issue, or none for a delivery note
 export function salesInvoiceOf(
   row: Pick<StockTransferIssueRow, 'salesInvoiceId' | 'salesInvoiceNumber'>,
 ): StockTransferSalesInvoiceRef | null {

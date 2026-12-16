@@ -207,7 +207,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         price: toRupees(BigInt(item.price)),
         quantity: item.quantity,
         category: ITEM_CATEGORY,
-        ...(item.hsnCode ? { hsn_code: item.hsnCode } : {}),
+        ...(item.commodityCode ? { hsn_code: item.commodityCode } : {}),
         invoice_no: shipment.invoiceNumber,
       })),
     };
@@ -285,7 +285,7 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
         sku_id: item.sku ?? `ITEM-${index + 1}`,
         price: toRupees(BigInt(item.price)),
         category: ITEM_CATEGORY,
-        ...(item.hsnCode ? { hsn_code: item.hsnCode } : {}),
+        ...(item.commodityCode ? { hsn_code: item.commodityCode } : {}),
         invoice_no: shipment.invoiceNumber,
         additional_details: { quantity: item.quantity },
       })),
@@ -381,8 +381,8 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
   ): Promise<ProviderEstimate> {
     const auth = this.auth(credentials, mode);
     const rateBody = {
-      origin_pincode: Number(parcel.pickupPincode),
-      destination_pincode: Number(parcel.deliveryPincode),
+      origin_pincode: Number(parcel.pickupPostalCode),
+      destination_pincode: Number(parcel.deliveryPostalCode),
       service: RATE_SERVICE,
       weight: toKilograms(parcel.weightGrams),
       payment_mode: parcel.paymentMode === 'COD' ? 'cod' : 'prepaid',
@@ -390,9 +390,9 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
     console.log(`[Shadowfax] estimate POST ${SHADOWFAX_API_HOSTS[mode]}/v1/clients/rate_calculator/`);
     console.log('[Shadowfax] estimate request', JSON.stringify(rateBody, null, 2));
     const [delivers, rate, picksUp] = await Promise.all([
-      this.readServed(auth, VERIFY_SERVICE, parcel.deliveryPincode),
+      this.readServed(auth, VERIFY_SERVICE, parcel.deliveryPostalCode),
       this.http.post<ShadowfaxRateResponse>(auth, '/v1/clients/rate_calculator/', rateBody),
-      this.picksUpFrom(auth, parcel.pickupPincode),
+      this.picksUpFrom(auth, parcel.pickupPostalCode),
     ]);
     console.log('[Shadowfax] estimate response', JSON.stringify(rate, null, 2));
 
@@ -421,8 +421,8 @@ export class ShadowfaxTransport implements LogisticsProviderTransport {
   ): Promise<ProviderServiceability> {
     const auth = this.auth(credentials, mode);
     const [pickup, delivers] = await Promise.all([
-      this.tryReadServed(auth, PICKUP_SERVICE, route.pickupPincode),
-      this.tryReadServed(auth, VERIFY_SERVICE, route.deliveryPincode),
+      this.tryReadServed(auth, PICKUP_SERVICE, route.pickupPostalCode),
+      this.tryReadServed(auth, VERIFY_SERVICE, route.deliveryPostalCode),
     ]);
     return { pickup, prepaid: delivers, cod: delivers };
   }
@@ -702,7 +702,7 @@ function toShadowfaxAddress(address: ShipmentAddress) {
     ...(address.line2 ? { address_line_2: address.line2 } : {}),
     city: address.city,
     state: address.state,
-    pincode: Number(address.pincode),
+    pincode: Number(address.postalCode),
   };
 }
 
