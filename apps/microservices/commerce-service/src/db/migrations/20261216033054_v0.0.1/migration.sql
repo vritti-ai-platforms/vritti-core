@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."orders" DROP COLUMN "shipment_postal_code";--> statement-breakpoint
+ALTER TABLE "commerce"."orders" ADD COLUMN "shipment_postal_code" varchar(20) GENERATED ALWAYS AS (("commerce"."orders"."shipment_address" ->> 'postalCode')) STORED;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_orders" ALTER COLUMN "order_address" SET DATA TYPE jsonb USING "order_address"::jsonb;

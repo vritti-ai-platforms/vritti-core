@@ -1,5 +1,6 @@
+import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { StockTransferAddress, StockTransferDocumentType } from '@/db/schema';
+import type { StockTransferDocumentType } from '@/db/schema';
 import type { StockTransferIssueLineRow } from '../../repositories/stock-transfer-issue-lines.repository';
 import type { StockTransferIssueRow } from '../../repositories/stock-transfer-issues.repository';
 import { type StockTransferSalesInvoiceRef, salesInvoiceOf } from './stock-transfer-issue-row.dto';
@@ -62,8 +63,8 @@ export class StockTransferIssueDto {
   valueAtCost: CurrencyAmountDto;
   transportDocument: StockTransferTransportDocumentDto | null;
   salesInvoice: StockTransferSalesInvoiceRef | null;
-  senderAddress: StockTransferAddress;
-  receiverAddress: StockTransferAddress;
+  senderAddress: Address;
+  receiverAddress: Address;
   postedBy: string;
   postedAt: Date;
   createdAt: Date;

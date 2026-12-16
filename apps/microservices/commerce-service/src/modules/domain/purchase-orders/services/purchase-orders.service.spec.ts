@@ -127,7 +127,7 @@ const contact = {
   orderContactName: 'Ann Lee',
   orderEmail: 'orders@acme.test',
   orderPhone: '+1 555 0100',
-  orderAddress: '1 Main St, Springfield, IL 62701, US',
+  orderAddress: { countryCode: 'US', line1: '1 Main St', city: 'Springfield', region: 'IL', postalCode: '62701' },
 };
 
 const supplier = {

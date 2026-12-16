@@ -1,6 +1,7 @@
 import type { PartyFunctionAssignmentInput } from '@domain/party-functions/dto/request/party-function-assignment-input.dto';
 import { PartyFunctionsDomainService } from '@domain/party-functions/services/party-functions.service';
 import { Injectable, Logger } from '@nestjs/common';
+import { requireAddress } from '@vritti/api-sdk/address';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -9,7 +10,6 @@ import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import { type PartyAddress, PartyFunctionTypeValues, partyAddresses } from '@/db/schema';
-import { assertAddressComplete } from '../address-rules';
 import { PartyAddressDto } from '../dto/entity/party-address.dto';
 import { AddPartyAddressDto } from '../dto/request/add-party-address.dto';
 import { UpdatePartyAddressDto } from '../dto/request/update-party-address.dto';
@@ -39,22 +39,12 @@ export class PartyAddressesDomainService {
 
   // Adds an address to a party.
   async add(partyId: string, data: AddPartyAddressDto): Promise<CreateResponseDto<PartyAddressDto>> {
-    const { functions, ...address } = data;
-    assertAddressComplete(address);
+    const address = requireAddress(data.address);
     const isFirst = (await this.repository.countByParty(partyId)) === 0;
 
     const entity = await this.database.runInTransaction(async () => {
-      const created = await this.repository.add({
-        partyId,
-        line1: address.line1,
-        line2: address.line2,
-        // Checked above: every address has a city
-        city: address.city as string,
-        region: address.region,
-        postalCode: address.postalCode,
-        countryCode: address.countryCode,
-      });
-      const seed = isFirst ? FIRST_ADDRESS_FUNCTIONS : functions;
+      const created = await this.repository.add({ partyId, address });
+      const seed = isFirst ? FIRST_ADDRESS_FUNCTIONS : data.functions;
       if (seed?.length) {
         await this.functionsService.syncEntityFunctions({
           partyId,
@@ -74,18 +64,10 @@ export class PartyAddressesDomainService {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Address not found.');
 
-    const { functions, ...address } = data;
-    // The address as it will stand: what is being changed over what is saved
-    if (Object.keys(address).length > 0) {
-      assertAddressComplete({
-        city: address.city !== undefined ? address.city : existing.city,
-        region: address.region !== undefined ? address.region : existing.region,
-        postalCode: address.postalCode !== undefined ? address.postalCode : existing.postalCode,
-        countryCode: address.countryCode ?? existing.countryCode,
-      });
-    }
+    const { functions } = data;
+    const address = data.address ? requireAddress(data.address) : undefined;
     await this.database.runInTransaction(async () => {
-      if (Object.keys(address).length > 0) await this.repository.update(id, address);
+      if (address) await this.repository.update(id, { address });
       if (functions) {
         await this.functionsService.syncEntityFunctions({
           partyId: existing.partyId,
@@ -103,8 +85,7 @@ export class PartyAddressesDomainService {
   async upsertPrimary(partyId: string, data: AddPartyAddressDto): Promise<PartyAddressDto> {
     const existing = await this.repository.findPrimaryRegisteredByPartyId(partyId);
     if (existing) {
-      const { functions: _functions, ...address } = data;
-      await this.update(existing.id, address);
+      await this.update(existing.id, { address: data.address });
       const updated = await this.repository.findById(existing.id);
       return PartyAddressDto.from(updated as NonNullable<typeof updated>);
     }

@@ -1,3 +1,4 @@
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -11,7 +12,6 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { CompanyAddressInputDto } from './company-address-input.dto';
 
 export class CreatePersonDto {
   @Trim({ nullify: false })
@@ -57,6 +57,6 @@ export class CreatePersonDto {
 
   @IsOptional()
   @ValidateNested()
-  @Type(() => CompanyAddressInputDto)
-  address?: CompanyAddressInputDto;
+  @Type(() => AddressDto)
+  address?: AddressDto;
 }

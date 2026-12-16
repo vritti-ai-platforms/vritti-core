@@ -36,7 +36,7 @@ export class PeopleService {
       });
     }
     if (dto.address) {
-      await this.addressesService.upsertPrimary(result.data.id, { ...dto.address });
+      await this.addressesService.upsertPrimary(result.data.id, { address: dto.address });
     }
     return result;
   }

@@ -6,10 +6,10 @@ import type { CheckoutCustomerDto } from '@domain/orders/dto/entity/order-checko
 import type { CheckoutOrderInput } from '@domain/orders/dto/request/paid-order-input.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { PartiesDomainRepository } from '@domain/parties/repositories/parties.repository';
-import { addressGaps } from '@domain/party-addresses/address-rules';
 import { PartyAddressesDomainRepository } from '@domain/party-addresses/repositories/party-addresses.repository';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable, Logger } from '@nestjs/common';
+import { type Address, checkAddress } from '@vritti/api-sdk/address';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -20,7 +20,6 @@ import {
   type CheckoutLine,
   CheckoutStatusValues,
   type Order,
-  type OrderAddress,
   OrderTypeValues,
   PartyCommunicationChannelValues,
   variantLabel,
@@ -470,11 +469,12 @@ export class CheckoutsDomainService {
         errors: [{ field: 'addressId', message: 'Address not found' }],
       });
     }
-    // An address saved before these were required may lack what a courier needs
-    if (addressGaps(address).length > 0) {
+    // An address saved before its country's rules were checked may lack what a courier needs
+    if (!checkAddress(address.address).valid || !address.postalCode) {
       throw new BadRequestException({
         label: 'Address Incomplete',
-        detail: 'Add the city, state and 6-digit PIN code to this address, then choose it again.',
+        detail:
+          'Complete this address with everything its country needs, including the postal code, then choose it again.',
         errors: [{ field: 'addressId', message: 'Address incomplete' }],
       });
     }
@@ -483,18 +483,10 @@ export class CheckoutsDomainService {
   // The checkout's shipment address, for the orders it becomes — the saved address as it stands now, even if the party
   // has since retired it, since it is the one they chose. None when the checkout is for takeaway, or the address row is
   // gone
-  private async shipmentAddressOf(checkout: Checkout): Promise<OrderAddress | null> {
+  private async shipmentAddressOf(checkout: Checkout): Promise<Address | null> {
     if (!checkout.partyAddressId) return null;
-    const address = await this.addressesRepository.findById(checkout.partyAddressId);
-    if (!address) return null;
-    return {
-      line1: address.line1,
-      line2: address.line2,
-      city: address.city,
-      state: address.region,
-      postalCode: address.postalCode,
-      country: address.countryCode,
-    };
+    const row = await this.addressesRepository.findById(checkout.partyAddressId);
+    return row ? row.address : null;
   }
 }
 

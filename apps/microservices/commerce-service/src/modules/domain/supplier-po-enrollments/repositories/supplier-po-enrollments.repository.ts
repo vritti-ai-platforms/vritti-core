@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
@@ -43,7 +44,7 @@ export type SupplierPoEnrollmentRecord = SupplierPoEnrollment & {
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
 };
 
 export type SupplierPoEnrollmentSupplier = { supplyingSiteId: string | null };
@@ -262,7 +263,7 @@ export class SupplierPoEnrollmentsDomainRepository extends PrimaryBaseRepository
       orderContactName: orderParty.displayName,
       orderEmail: orderEmail.value,
       orderPhone: orderPhone.value,
-      orderAddress: partyAddressLine(orderAddress),
+      orderAddress: orderAddress.address,
     };
   }
 

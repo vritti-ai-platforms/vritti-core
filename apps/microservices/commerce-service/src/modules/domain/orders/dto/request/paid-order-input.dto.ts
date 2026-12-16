@@ -1,4 +1,5 @@
-import type { OrderAddress, OrderType } from '@/db/schema';
+import type { Address } from '@vritti/api-sdk/address';
+import type { OrderType } from '@/db/schema';
 
 // One line of a paid order, priced as the checkout froze it
 export interface PaidOrderLine {
@@ -16,7 +17,7 @@ export interface CheckoutOrderInput {
   type: OrderType;
   customerName: string | null;
   customerPhone: string | null;
-  shipmentAddress: OrderAddress | null;
+  shipmentAddress: Address | null;
   notes: string | null;
   lines: PaidOrderLine[];
   checkoutId: string;

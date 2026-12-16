@@ -1,3 +1,4 @@
+import type { Address } from '@vritti/api-sdk/address';
 import type { PurchaseType } from '@/db/schema';
 import type {
   SupplierPurchasingOrgTerms,
@@ -37,7 +38,7 @@ export class SupplierEffectiveTermsDto {
   orderPhoneCommunicationId: string | null;
   orderPhone: string | null;
   orderAddressId: string | null;
-  orderAddress: string | null;
+  orderAddress: Address | null;
   partyTaxRegistrationId: string | null;
   preferredBankAccountId: string | null;
   incoterms: string | null;

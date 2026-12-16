@@ -1,3 +1,4 @@
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -11,33 +12,6 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-
-export class TransferSiteAddressDto {
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  address: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  city: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  state: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  postalCode: string | null;
-
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  country: string | null;
-}
 
 // One site's tax context as the gateway reads it from the platform: its legal entity with that entity's country,
 // currency and fiscal year, the site's tax registration, address and the region its address is in
@@ -68,9 +42,11 @@ export class TransferSiteContextDto {
   @IsUUID('7')
   registrationId: string | null;
 
+  // The site's address, or null when it has none set
+  @IsOptional()
   @ValidateNested()
-  @Type(() => TransferSiteAddressDto)
-  address: TransferSiteAddressDto;
+  @Type(() => AddressDto)
+  address: AddressDto | null;
 
   // The tax jurisdiction of the site's region, or null when the site has none set
   @IsOptional()

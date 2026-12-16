@@ -19,7 +19,7 @@ export class LeEntityDetailsService {
     const { address, ...payload } = dto;
     const result = await this.partiesService.update(partyId, payload);
     if (address) {
-      await this.addressesService.upsertPrimary(partyId, { ...address });
+      await this.addressesService.upsertPrimary(partyId, { address });
     }
     return result;
   }
