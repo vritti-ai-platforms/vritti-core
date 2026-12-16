@@ -156,7 +156,8 @@ See `.claude/rules/` for detailed pattern documentation:
 - `frontend-conventions.md` — Frontend patterns and component usage
 - `frontend-hook.md` — TanStack Query hook conventions
 - `frontend-service.md` — Axios service conventions
-- `value-formatting.md` — DetailField / DataTable cells / useFormatters for dates, currency, numbers
+- `value-formatting.md` — DetailField / DataTable cells / useFormatters for dates, currency, numbers, addresses
+- `address-standard.md` — one `Address` shape in a role-named jsonb column; `requireAddress` / `zodAddressField` on writes; `type="address"` / `addressText` to show
 - `money-handling.md` — money as `bigint` minor units + `{currency,value}` wire shape; never `Number(majorToMinor(...))`
 - `select-filter-conventions.md` — app-local selectors on the quantum-ui selector toolkit: source union + field map mirroring the server, defaults a usage can replace (keys + rendering), `mode` sent to the server, named inputs instead of `params`
 - `pluralize.md` — use `pluralize` from `@vritti/quantum-ui/pluralize`; never hand-roll `${n === 1 ? '' : 's'}`
