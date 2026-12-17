@@ -208,9 +208,9 @@ export class InventoryItemMrpsDomainService {
     return this.repository.findById(id);
   }
 
-  // Returns true when the uom shares the item's primary-uom family
-  isUomInItemFamily(inventoryItemId: string, uomId: string): Promise<boolean> {
-    return this.repository.isUomInItemFamily(inventoryItemId, uomId);
+  // Returns whether the unit is one the item can use, its own conversions included
+  isItemUnit(inventoryItemId: string, uomId: string): Promise<boolean> {
+    return this.repository.isItemUnit(inventoryItemId, uomId);
   }
 
   // Deletes an MRP row by id; resolves the deleted row or undefined when none matched
