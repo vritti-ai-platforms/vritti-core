@@ -20,11 +20,11 @@ export class InventoryItemsMrpService {
     this.logger.log(
       `add — inventoryItemId=${dto.inventoryItemId}, uomId=${dto.uomId}, currency=${dto.amount.currency}`,
     );
-    const inFamily = await this.mrpsService.isUomInItemFamily(dto.inventoryItemId, dto.uomId);
-    if (!inFamily) {
+    const isItemUnit = await this.mrpsService.isItemUnit(dto.inventoryItemId, dto.uomId);
+    if (!isItemUnit) {
       throw new ValidationException({
-        detail: "MRP unit must belong to the item's unit family.",
-        errors: [{ field: 'uomId', message: "Pick a unit in the item's unit family." }],
+        detail: "The MRP's unit must be one the item uses: its stock unit or a unit it converts to.",
+        errors: [{ field: 'uomId', message: 'Not a unit of this item' }],
       });
     }
     const row = await this.mrpsService.create(dto);

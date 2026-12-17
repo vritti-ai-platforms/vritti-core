@@ -10,6 +10,7 @@ import {
   inventoryItemMrps,
   inventoryItems,
   itemMrpOnQuotation,
+  itemUnits,
   offeringBom,
   quotationCurrencyCode,
   rowIsReferenced,
@@ -324,19 +325,16 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     });
   }
 
-  // Returns true when the uom shares the item's primary-uom family (same COALESCE(base_unit_id, id))
-  async isUomInItemFamily(inventoryItemId: string, uomId: string): Promise<boolean> {
-    const result = await this.db.execute<{ ok: boolean }>(sql`
-      SELECT EXISTS (
-        WITH p AS (
-          SELECT COALESCE(base_unit_id, id) AS family_root
-          FROM ${uom}
-          WHERE id = (SELECT uom_id FROM ${inventoryItems} WHERE id = ${inventoryItemId})
-        )
-        SELECT 1 FROM ${uom} u, p WHERE u.id = ${uomId} AND COALESCE(u.base_unit_id, u.id) = p.family_root
-      ) AS ok;
-    `);
-    return ((result as unknown as { rows: { ok: boolean }[] }).rows ?? [])[0]?.ok ?? false;
+  // Returns whether the unit is one the item can use: its stock unit's group, its own conversions and their groups
+  async isItemUnit(inventoryItemId: string, uomId: string): Promise<boolean> {
+    const units = itemUnits().as('item_units');
+    const [row] = await this.db
+      .select({ uomId: units.uomId })
+      .from(inventoryItems)
+      .crossJoinLateral(units)
+      .where(and(eq(inventoryItems.id, inventoryItemId), eq(units.uomId, uomId)))
+      .limit(1);
+    return row !== undefined;
   }
 
   // What every MRP picker lists by: the MRP's amount in minor units, whether it is the one printed now, and its
