@@ -161,7 +161,7 @@ export const taxGroupRateSchema = z
     jurisdictionCheck: z.enum(TAX_JURISDICTION_CHECKS).nullish(),
     calculation: z.enum(TAX_CALCULATIONS, { error: 'Calculation is required' }),
     rate: zodNumericField({ nullable: true, min: 0, max: 999.9999 }).optional(),
-    amount: zodCurrencyField({ optional: true, positive: true }),
+    amount: zodCurrencyField({ optional: true, positive: true }).optional(),
     measure: z.enum(TAX_MEASURES).optional(),
     base: z.enum(TAX_BASES, { error: 'Base is required' }),
     sequence: zodNumericField({ required: 'Sequence is required', min: 0, integer: true }),
