@@ -25,7 +25,7 @@ import {
   orderItems,
   orders,
 } from '@/db/schema';
-import { OrderDetailDto, OrderDto, OrderItemDto } from '../dto/entity/order.dto';
+import { OrderDetailDto, OrderDto, OrderItemDto, OrderTableRowDto } from '../dto/entity/order.dto';
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { AddOrderItemLineDto, AddOrderItemsDto } from '../dto/request/add-order-items.dto';
@@ -559,21 +559,21 @@ export class OrdersDomainService {
   }
 
   // Returns paginated orders for the data table
-  async findForTable(state: TableState): Promise<{ result: OrderDto[]; count: number }> {
+  async findForTable(state: TableState): Promise<{ result: OrderTableRowDto[]; count: number }> {
     const filterWhere = FilterProcessor.buildWhere(state.filters, OrdersDomainService.FILTER_FIELD_MAP);
     const searchWhere = FilterProcessor.buildSearch(state.search, OrdersDomainService.SEARCH_FIELD_MAP);
     const where = and(filterWhere, searchWhere);
     const orderBy = FilterProcessor.buildOrderBy(state.sort, OrdersDomainService.FILTER_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
 
-    const { result: rows, count } = await this.repository.findAllAndCount({
+    const { result: rows, count } = await this.repository.findTablePage({
       where: where || undefined,
       orderBy: orderBy.length > 0 ? orderBy : [desc(orders.createdAt)],
       limit,
       offset,
     });
 
-    return { result: rows.map(OrderDto.from), count };
+    return { result: rows.map(OrderTableRowDto.fromRow), count };
   }
 
   // Returns one page of the order's picks that still have units to pack, in the order a packer walks the store unless

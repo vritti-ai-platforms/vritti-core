@@ -340,7 +340,16 @@ export interface OrderCounts {
   manualPaymentCount: number;
 }
 
-export type OrdersTableResponse = TableResponse<OrderData>;
+// An order as the orders table lists it
+export interface OrderRow extends OrderData {
+  packageCount: number;
+  // Units ordered across its lines
+  itemQuantity: number;
+  // Grams across its packages; null until it has packages and every one of them is sealed
+  packedWeightGrams: number | null;
+}
+
+export type OrdersTableResponse = TableResponse<OrderRow>;
 
 // The order types staff take an order for: delivered to the customer, or picked up at the store
 export const StaffOrderTypeValues = {

@@ -20,7 +20,7 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { ORDERS_TABLE_KEY, useOrderLabelsFile, useOrdersTable } from '@/hooks/site/orders';
-import { type OrderData, OrderStatusValues } from '@/schemas/orders';
+import { type OrderRow, OrderStatusValues } from '@/schemas/orders';
 import { printLabelFile, toastLabelRefusal } from './components/label-files';
 import { OrderAmount } from './components/OrderAmount';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
@@ -38,9 +38,9 @@ export const OrdersPage = () => {
   const fmt = useFormatters();
   const exportConfig = useMemo(() => orderExport(fmt), [fmt]);
 
-  const columns = useMemo<ColumnDef<OrderData>[]>(
+  const columns = useMemo<ColumnDef<OrderRow>[]>(
     () => [
-      getSelectionColumn<OrderData>(),
+      getSelectionColumn<OrderRow>(),
       {
         accessorKey: 'orderNumber',
         header: 'Order #',

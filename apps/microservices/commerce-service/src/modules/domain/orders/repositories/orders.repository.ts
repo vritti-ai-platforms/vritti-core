@@ -83,6 +83,15 @@ export type OrderWithState = Order & {
   paidAmount: bigint;
 };
 
+// An order as the orders table lists it: how many packages it has, how many units were ordered, and its packed weight
+// once every package is sealed
+export type OrderTableRow = Order & {
+  packageCount: number;
+  itemQuantity: number;
+  // Grams across its packages; null until it has packages and every one of them is sealed
+  packedWeightGrams: number | null;
+};
+
 // An inventory item a site carries, as a line copies it
 export interface SiteInventoryItem {
   id: string;
@@ -161,6 +170,16 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   // Returns an order with the stock set aside for it, its packages and what was paid towards it by hand
   async findWithState(id: string): Promise<OrderWithState | undefined> {
     return this.findById<OrderWithState>(id, { select: this.stateSelection() });
+  }
+
+  // Returns one page of orders with their package count, units ordered and packed weight
+  async findTablePage(options: {
+    where?: SQL;
+    orderBy: SQL[];
+    limit: number;
+    offset: number;
+  }): Promise<{ result: OrderTableRow[]; count: number }> {
+    return this.findAllAndCount<OrderTableRow>({ select: this.tableSelection(), ...options });
   }
 
   // Returns one order locked for the caller's transaction
@@ -511,6 +530,24 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     return {
       itemCount: this.db.$count(orderItems, eq(orderItems.orderId, orders.id)),
       manualPaymentCount: this.db.$count(orderManualPayments, eq(orderManualPayments.orderId, orders.id)),
+    };
+  }
+
+  // The order's columns with its package count, the units on its lines, and its packages' weight once all are sealed
+  private tableSelection() {
+    return {
+      ...getColumns(orders),
+      packageCount: this.db.$count(orderPackages, eq(orderPackages.orderId, orders.id)),
+      itemQuantity: sql<number>`coalesce((${new QueryBuilder()
+        .select({ quantity: sql`sum(${orderItems.quantity})` })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, orders.id))}), 0)`.mapWith(Number),
+      packedWeightGrams: sql<number | null>`(${new QueryBuilder()
+        .select({
+          weight: sql`case when count(*) > 0 and count(*) = count(${orderPackages.sealedAt}) then sum(${orderPackages.weightGrams}) end`,
+        })
+        .from(orderPackages)
+        .where(eq(orderPackages.orderId, orders.id))})`.mapWith((value) => (value === null ? null : Number(value))),
     };
   }
 

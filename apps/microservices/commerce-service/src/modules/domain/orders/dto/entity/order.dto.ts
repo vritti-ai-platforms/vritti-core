@@ -3,7 +3,7 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { Order, OrderItem } from '@/db/schema';
 import type { OrderEditLock } from '../../order-editing';
 import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
-import type { OrderWithState } from '../../repositories/orders.repository';
+import type { OrderTableRow, OrderWithState } from '../../repositories/orders.repository';
 
 export class OrderItemDto {
   id: string;
@@ -97,6 +97,23 @@ export class OrderDto {
     dto.placedAt = entity.placedAt.toISOString();
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
+    return dto;
+  }
+}
+
+export class OrderTableRowDto extends OrderDto {
+  packageCount: number;
+  // Units ordered across its lines
+  itemQuantity: number;
+  // Grams across its packages; null until it has packages and every one of them is sealed
+  packedWeightGrams: number | null;
+
+  static fromRow(row: OrderTableRow): OrderTableRowDto {
+    const dto = new OrderTableRowDto();
+    Object.assign(dto, OrderDto.from(row));
+    dto.packageCount = row.packageCount;
+    dto.itemQuantity = row.itemQuantity;
+    dto.packedWeightGrams = row.packedWeightGrams;
     return dto;
   }
 }
