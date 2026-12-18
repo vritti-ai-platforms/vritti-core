@@ -12,7 +12,7 @@ import {
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
-import { useDialog } from '@vritti/quantum-ui/hooks';
+import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Printer, ShoppingCart } from 'lucide-react';
@@ -25,6 +25,7 @@ import { printLabelFile, toastLabelRefusal } from './components/label-files';
 import { OrderAmount } from './components/OrderAmount';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
 import { OrderStepBadge } from './components/OrderStepBadge';
+import { orderExport } from './components/order-export';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
 import { CreateOrderDialog } from './forms/CreateOrderDialog';
 
@@ -34,6 +35,8 @@ export const OrdersPage = () => {
   const ordersTableQuery = useOrdersTable();
   const addDialog = useDialog();
   const labelsMutation = useOrderLabelsFile({ onError: toastLabelRefusal });
+  const fmt = useFormatters();
+  const exportConfig = useMemo(() => orderExport(fmt), [fmt]);
 
   const columns = useMemo<ColumnDef<OrderData>[]>(
     () => [
@@ -146,6 +149,7 @@ export const OrdersPage = () => {
           ],
           searchAll: true,
         }}
+        importExport={exportConfig}
         toolbarActions={{
           actions: (
             <Button shortcut="n" size="sm" permission={SITE_ORDERS.add} onClick={addDialog.open}>
