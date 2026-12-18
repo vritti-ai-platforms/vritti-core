@@ -12,6 +12,7 @@ import {
   SourcingRuleValues,
   supplierItems,
   suppliers,
+  suppliesFromSite,
   suppliesItem,
 } from '@/db/schema';
 
@@ -100,8 +101,8 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
       );
   }
 
-  // Returns the given suppliers that sell the item: an outside supplier with a supplier item for it, an internal one
-  // whose site carries it
+  // Returns the given suppliers that sell the item to the request's site: one of our sites in its legal entity carrying it,
+  // any other supplier with a supplier item for it
   async findSuppliersSellingItem(inventoryItemId: string, supplierIds: string[]): Promise<string[]> {
     const rows = await this.db
       .select({ supplierId: suppliers.id })
@@ -149,17 +150,19 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
       );
   }
 
-  // Returns the allowed rules for the items at a site with their order keys, each of a supplier that sells the item:
-  // an outside supplier with its oldest supplier item for the item — the unit an order through it defaults to — an
-  // internal one (no supplier item) in the item's stock unit; the caller picks the first in force on a day
-  findAllowedAtSite(siteId: string, inventoryItemIds: string[]): Promise<AllowedSourcingRow[]> {
+  // Returns the allowed rules for the items at a site of the legal entity with their order keys, each of a supplier that
+  // sells the item there: one of our sites in that legal entity in the item's stock unit (no supplier item), any other
+  // supplier with its oldest supplier item for the item — the unit an order through it defaults to; the caller picks the
+  // first in force on a day
+  findAllowedAtSite(siteId: string, legalEntityId: string, inventoryItemIds: string[]): Promise<AllowedSourcingRow[]> {
+    const fromSite = suppliesFromSite(inventoryItemSourcingRules.supplierId, legalEntityId);
     return this.db
       .selectDistinctOn([inventoryItemSourcingRules.id], {
         inventoryItemId: inventoryItemSourcingRules.inventoryItemId,
         supplierId: inventoryItemSourcingRules.supplierId,
         sortKey: inventoryItemSourcingRules.sortKey,
-        supplierItemId: supplierItems.id,
-        uomId: sql<string>`coalesce(${supplierItems.uomId}, ${inventoryItems.uomId})`,
+        supplierItemId: sql<string | null>`case when ${fromSite} then null else ${supplierItems.id} end`,
+        uomId: sql<string>`case when ${fromSite} then ${inventoryItems.uomId} else ${supplierItems.uomId} end`,
         validFrom: inventoryItemSourcingRules.validFrom,
         validTo: inventoryItemSourcingRules.validTo,
       })
@@ -171,7 +174,11 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
           eq(inventoryItemSourcingRules.siteId, siteId),
           inArray(inventoryItemSourcingRules.inventoryItemId, inventoryItemIds),
           eq(inventoryItemSourcingRules.rule, SourcingRuleValues.ALLOWED),
-          suppliesItem(inventoryItemSourcingRules.supplierId, inventoryItemSourcingRules.inventoryItemId),
+          suppliesItem(
+            inventoryItemSourcingRules.supplierId,
+            inventoryItemSourcingRules.inventoryItemId,
+            legalEntityId,
+          ),
         ),
       )
       .orderBy(inventoryItemSourcingRules.id, asc(supplierItems.createdAt));

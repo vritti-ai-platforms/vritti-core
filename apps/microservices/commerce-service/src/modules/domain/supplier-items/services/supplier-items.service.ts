@@ -561,15 +561,20 @@ export class SupplierItemsDomainService {
     });
   }
 
-  // Returns the rule each item is preferred by at the site on its date — the first allowed one in force then, by the
-  // item's order — keyed by inventory item
+  // Returns the rule each item is preferred by at the site of the legal entity on its date — the first allowed one in
+  // force then, by the item's order — keyed by inventory item
   async findPreferredAtSite(
     siteId: string,
+    legalEntityId: string,
     items: { inventoryItemId: string; onDate?: string | null }[],
   ): Promise<Map<string, AllowedSourcingRow>> {
     if (items.length === 0) return new Map();
     const today = formatISO(new Date(), { representation: 'date' });
-    const rules = await this.sourcingRules.findAllowedAtSite(siteId, _.uniq(items.map((item) => item.inventoryItemId)));
+    const rules = await this.sourcingRules.findAllowedAtSite(
+      siteId,
+      legalEntityId,
+      _.uniq(items.map((item) => item.inventoryItemId)),
+    );
     return new Map(
       items.flatMap((item) => {
         const day = item.onDate ?? today;

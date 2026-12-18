@@ -231,14 +231,15 @@ export class SourcingRulesDomainService {
     return { changes, notOrderableSupplierNames: _.map(notOrderable, 'supplierName') };
   }
 
-  // Refuses a supplier that does not sell the item: an outside supplier needs a supplier item for the unit, price and
-  // lead time an order through it takes, an internal one a site that carries the item
+  // Refuses a supplier that does not sell the item to the request's site: one of our sites in its legal entity must carry
+  // it, any other supplier needs a supplier item for the unit, price and lead time an order through it takes
   private async requireSuppliersSellingItem(inventoryItemId: string, supplierIds: string[]): Promise<void> {
     const selling = await this.sourcingRules.findSuppliersSellingItem(inventoryItemId, supplierIds);
     if (selling.length === supplierIds.length) return;
     throw new BadRequestException({
       label: "Supplier Doesn't Sell the Item",
-      detail: 'Pick suppliers that have a supplier item for this item, or sites of ours that carry it.',
+      detail:
+        'Pick suppliers that have a supplier item for this item, or sites of ours in this legal entity that carry it.',
       errors: [{ field: 'supplierIds', message: "Doesn't sell this item" }],
     });
   }

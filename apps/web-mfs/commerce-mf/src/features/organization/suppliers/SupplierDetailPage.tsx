@@ -120,10 +120,6 @@ export const SupplierDetailPage = () => {
             count: counts?.itemCount,
             countLoading: countsLoading,
             permission: ORG_SUPPLIERS.items.view,
-            disabled: !!supplier.supplyingSite,
-            lockTip: supplier.supplyingSite
-              ? `A site of ours has no supplier items: it supplies every item ${supplier.supplyingSite.name} carries`
-              : undefined,
             content: <ItemsTab supplierId={supplier.id} />,
           },
           {

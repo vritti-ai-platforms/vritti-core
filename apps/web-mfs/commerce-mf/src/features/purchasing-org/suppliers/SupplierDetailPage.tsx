@@ -35,9 +35,8 @@ export const SupplierDetailPage = () => {
   const setActiveMutation = useSetSupplierPoEnrollmentActive();
   const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
   const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('..', { relative: 'path' }) });
-  // A site of ours has no supplier items, prices or quotations: it supplies every item it carries, in any of its units
   const internalTip = terms.supplyingSite
-    ? `A site of ours supplies every item ${terms.supplyingSite.name} carries, by stock transfer and unpriced`
+    ? `${terms.supplyingSite.name} is a site of ours: it supplies by stock transfer, unpriced`
     : undefined;
   const isInternal = !!terms.supplyingSite;
 
@@ -109,8 +108,6 @@ export const SupplierDetailPage = () => {
             value: 'items',
             label: 'Items',
             permission: PO_SUPPLIERS.items.view,
-            disabled: isInternal,
-            lockTip: internalTip,
             count: counts?.itemCount,
             countLoading: countsLoading,
             content: <ItemsTab supplierId={id} />,
@@ -139,8 +136,6 @@ export const SupplierDetailPage = () => {
             value: 'sourcing-rules',
             label: 'Sourcing Rules',
             permission: PO_SUPPLIERS.sourcingRules.view,
-            disabled: isInternal,
-            lockTip: internalTip,
             count: counts?.sourcingRuleCount,
             countLoading: countsLoading,
             content: <SourcingRulesTab supplierId={id} />,

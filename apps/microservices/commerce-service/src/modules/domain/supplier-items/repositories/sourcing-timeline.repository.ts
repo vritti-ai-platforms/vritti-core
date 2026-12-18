@@ -52,7 +52,8 @@ export type SourcingTimelineRow = {
 
 export type SourcingStanding = ReturnType<SourcingTimelineRepository['standingOn']>;
 
-// The supplier offers the item: an outside supplier's supplier item, an internal supplier's site carrying it
+// The supplier sells the item to the request's site: one of our sites in its legal entity carrying it, any other supplier
+// with a supplier item for it; in a purchasing org, either
 const sells = suppliesItem(suppliers.id, inventoryItems.id);
 
 // The units the supplier sells the item in, in the order it added them

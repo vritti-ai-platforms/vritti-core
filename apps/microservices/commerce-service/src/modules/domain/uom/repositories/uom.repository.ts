@@ -93,8 +93,8 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     });
   }
 
-  // Returns the unit options a supplier sells an item in: an outside supplier's supplier items' units, an internal one's
-  // every unit the item can use when its site carries it
+  // Returns the unit options a supplier sells an item in to the request's site: from one of our sites in its legal entity
+  // every unit the item can use, from any other supplier its supplier items' units
   findForSupplierUnitSelectOptions(page: SelectPageOptions, inventoryItemId: string, supplierId: string) {
     return this.findForPlainUnits(page, [
       this.allowedForItemCondition(inventoryItemId),
