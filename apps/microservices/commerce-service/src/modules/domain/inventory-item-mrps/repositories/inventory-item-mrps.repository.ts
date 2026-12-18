@@ -123,13 +123,16 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     return (await this.findOrInsertNoting(inventoryItemId, uomId, currencyCode, amount)).mrp;
   }
 
-  // Records an MRP unless an equal one exists; returns the MRP and whether this call recorded it
+  // Records an MRP unless an equal one exists; returns the MRP and whether this call recorded it. An existing one is read
+  // first: the insert policy checks an ON CONFLICT DO NOTHING row too, refusing a purchasing org barred from new MRPs
   async findOrInsertNoting(
     inventoryItemId: string,
     uomId: string,
     currencyCode: string,
     amount: bigint,
   ): Promise<{ mrp: InventoryItemMrp; inserted: boolean }> {
+    const found = await this.findByAmount(inventoryItemId, uomId, currencyCode, amount);
+    if (found) return { mrp: found, inserted: false };
     const [inserted] = await this.db
       .insert(inventoryItemMrps)
       .values({ inventoryItemId, uomId, currencyCode, amount })
