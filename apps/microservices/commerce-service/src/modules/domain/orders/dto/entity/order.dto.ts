@@ -56,6 +56,8 @@ export class OrderDto {
   availableActions: OrderAction[];
   customerName: string | null;
   customerPhone: string | null;
+  // Where a delivery order goes, as it read when the order was placed
+  shipmentAddress: Address | null;
   subtotal: string;
   taxAmount: string;
   serviceCharge: string;
@@ -83,6 +85,7 @@ export class OrderDto {
     dto.availableActions = orderActions(entity);
     dto.customerName = entity.customerName ?? null;
     dto.customerPhone = entity.customerPhone ?? null;
+    dto.shipmentAddress = entity.shipmentAddress ?? null;
     dto.subtotal = entity.subtotal.toString();
     dto.taxAmount = entity.taxAmount.toString();
     dto.serviceCharge = entity.serviceCharge.toString();
@@ -99,7 +102,6 @@ export class OrderDto {
 }
 
 export class OrderDetailDto extends OrderDto {
-  shipmentAddress: Address | null;
   notes: string | null;
   holdReason: string | null;
   fulfilledAt: string | null;
@@ -126,7 +128,6 @@ export class OrderDetailDto extends OrderDto {
   ): OrderDetailDto {
     const dto = new OrderDetailDto();
     Object.assign(dto, OrderDto.from(entity));
-    dto.shipmentAddress = entity.shipmentAddress ?? null;
     dto.notes = entity.notes ?? null;
     dto.holdReason = entity.holdReason ?? null;
     dto.fulfilledAt = entity.fulfilledAt?.toISOString() ?? null;

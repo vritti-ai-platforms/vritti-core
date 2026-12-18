@@ -98,6 +98,13 @@ export class OrderResponseDto {
   @ApiPropertyOptional({ description: 'Customer phone', nullable: true })
   customerPhone: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Where a delivery order goes, as it read when the order was placed',
+    type: AddressDto,
+    nullable: true,
+  })
+  shipmentAddress: AddressDto | null;
+
   @ApiProperty({ description: 'Subtotal before tax and charges, in minor units (bigint serialized as string)' })
   subtotal: string;
 
@@ -135,9 +142,6 @@ export class OrderResponseDto {
 }
 
 export class OrderDetailResponseDto extends OrderResponseDto {
-  @ApiPropertyOptional({ description: 'Where a delivery order goes', type: AddressDto, nullable: true })
-  shipmentAddress: AddressDto | null;
-
   @ApiPropertyOptional({ description: 'Order notes', nullable: true })
   notes: string | null;
 

@@ -123,6 +123,8 @@ export interface OrderData {
   availableActions: OrderAction[];
   customerName: string | null;
   customerPhone: string | null;
+  // Where a delivery order goes, as it read when the order was placed
+  shipmentAddress: Address | null;
   subtotal: string;
   taxAmount: string;
   serviceCharge: string;
@@ -153,7 +155,6 @@ export interface OrderDetail extends OrderData {
   // Why staff cannot change its items, or its delivery charge and discount, now; null while they can
   itemsLock: OrderEditLock | null;
   chargesLock: OrderEditLock | null;
-  shipmentAddress: Address | null;
   notes: string | null;
   holdReason: string | null;
   fulfilledAt: string | null;
