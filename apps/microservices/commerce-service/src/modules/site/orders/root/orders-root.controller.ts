@@ -1,4 +1,4 @@
-import type { OrderDetailDto, OrderDto } from '@domain/orders/dto/entity/order.dto';
+import type { OrderDetailDto, OrderDto, OrderTableRowDto } from '@domain/orders/dto/entity/order.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
 import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
 import { UndoOrderPackingDto } from '@domain/orders/dto/request/undo-order-packing.dto';
@@ -116,7 +116,7 @@ export class OrdersRootController {
   }
 
   @MessagePattern({ cmd: 'site.orders.table' })
-  async table(@Payload() state: TableState): Promise<{ result: OrderDto[]; count: number }> {
+  async table(@Payload() state: TableState): Promise<{ result: OrderTableRowDto[]; count: number }> {
     this.logger.log('orders.table');
     return this.service.findForTable(state);
   }

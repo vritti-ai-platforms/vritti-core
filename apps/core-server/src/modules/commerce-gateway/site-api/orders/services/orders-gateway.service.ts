@@ -35,7 +35,10 @@ import type {
 } from '@commerce/orders/dto/response/order-payment-response.dto';
 import type { OrderPickListResponseDto } from '@commerce/orders/dto/response/order-pick-list-response.dto';
 import type { OrderDetailResponseDto, OrderResponseDto } from '@commerce/orders/dto/response/order-response.dto';
-import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
+import type {
+  OrderTableResponseDto,
+  OrderTableRowResponseDto,
+} from '@commerce/orders/dto/response/order-table-response.dto';
 import type { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
@@ -264,7 +267,7 @@ export class OrdersGatewayService {
     this.logger.log('site.orders.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-site-orders');
 
-    const { result, count } = await this.nats.send<{ result: OrderResponseDto[]; count: number }>(
+    const { result, count } = await this.nats.send<{ result: OrderTableRowResponseDto[]; count: number }>(
       'commerce',
       'site.orders.table',
       state,
