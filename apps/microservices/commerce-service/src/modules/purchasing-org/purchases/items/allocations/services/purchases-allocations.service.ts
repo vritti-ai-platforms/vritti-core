@@ -298,6 +298,7 @@ export class PurchasesAllocationsService {
           this.inventoryItemSitesRepository.findBlockedItemIds(_.map(ofSite, 'inventoryItemId'), siteId),
           this.supplierItemsService.findPreferredAtSite(
             siteId,
+            this.purchasesRepository.requireSiteOf(sites, siteId, 'purchaseItemIds').legalEntityId,
             ofSite.map((item) => ({ inventoryItemId: item.inventoryItemId, onDate: dayOf.get(item.id) })),
           ),
         ]);

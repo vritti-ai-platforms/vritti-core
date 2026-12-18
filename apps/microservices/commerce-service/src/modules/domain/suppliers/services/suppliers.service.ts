@@ -227,7 +227,8 @@ export class SuppliersDomainService {
   }
 
   // Rejects an internal supplier that cannot supply the item to the site: the site itself, a site of another legal
-  // entity without an agreement to supply it, or one that does not carry the item in the unit
+  // entity without an agreement to supply it, or one that does not offer the item in the unit: from its site within
+  // its legal entity, through a supplier item to another
   async assertInternalSupplies(
     internal: InternalSupplier,
     to: { siteId: string; legalEntityId: string; inventoryItemId: string; uomId: string },
@@ -243,18 +244,30 @@ export class SuppliersDomainService {
     if (internal.legalEntityId !== to.legalEntityId) {
       await this.assertSuppliesLegalEntity(internal, to.legalEntityId, field);
     }
-    const offered = await this.repository.findOfferedUomIds(internal.id, to.inventoryItemId);
+    const sameLegalEntity = internal.legalEntityId === to.legalEntityId;
+    const offered = await this.repository.findOfferedUomIds(internal.id, to.inventoryItemId, to.legalEntityId);
     if (offered === null) {
-      throw new BadRequestException({
-        label: "Site Doesn't Carry the Item",
-        detail: 'The supplying site does not carry this item, or has blocked it.',
-        errors: [{ field, message: "Doesn't carry this item" }],
-      });
+      throw new BadRequestException(
+        sameLegalEntity
+          ? {
+              label: "Site Doesn't Carry the Item",
+              detail: 'The supplying site does not carry this item, or has blocked it.',
+              errors: [{ field, message: "Doesn't carry this item" }],
+            }
+          : {
+              label: 'No Supplier Item',
+              detail:
+                'This site of ours is in another legal entity, so it supplies only the items it has a supplier item for; add one on the supplier first.',
+              errors: [{ field, message: 'No supplier item for this item' }],
+            },
+      );
     }
     if (!offered.includes(to.uomId)) {
       throw new BadRequestException({
         label: 'Unit Not Offered',
-        detail: 'The supplying site transfers this item only in the units the item can use exactly.',
+        detail: sameLegalEntity
+          ? 'The supplying site transfers this item only in the units the item can use exactly.'
+          : 'This site of ours supplies another legal entity only in the units of its supplier items.',
         errors: [{ field: 'uomId', message: 'Not offered in this unit' }],
       });
     }
@@ -263,17 +276,6 @@ export class SuppliersDomainService {
   // Returns the sites that already are internal suppliers
   findSupplyingSiteIds(): Promise<string[]> {
     return this.repository.findSupplyingSiteIds();
-  }
-
-  // Rejects an internal supplier where only an outside supplier fits: it supplies by stock transfer, so it has no
-  // supplier items, prices or quotations
-  async assertExternal(id: string, what: string): Promise<void> {
-    if (!(await this.repository.findInternal(id))) return;
-    throw new BadRequestException({
-      label: 'Internal Supplier',
-      detail: `This supplier is one of our sites; it supplies every item its site carries by stock transfer, so it has no ${what}.`,
-      errors: [{ field: 'supplierId', message: 'One of our sites' }],
-    });
   }
 
   // Deletes a supplier that nothing references

@@ -3,8 +3,7 @@
 --   * an internal supplier's site never changes once it is created (an outside supplier never becomes one, nor the
 --     other way round);
 --   * an internal supplier's party is a legal entity's party (parties.legal_entity_id set), and stays one;
---   * an internal supplier's purchasing-org records are all STOCK_TRANSFER, and only an internal supplier's are;
---   * an internal supplier has no supplier items: it offers whatever its site carries.
+--   * an internal supplier's purchasing-org records are all STOCK_TRANSFER, and only an internal supplier's are.
 --
 -- The site change is refused at once; the other checks run when the transaction commits, on the rows as they stand then.
 -- The services refuse each of these with a clear message first; this is the backstop for any other writer.
@@ -121,29 +120,5 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION commerce.check_supplier_po_enrollment_transfer();
 
-CREATE OR REPLACE FUNCTION commerce.check_supplier_item_not_internal() RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog, commerce
-AS $$
-DECLARE
-  supplier_code text;
-BEGIN
-  SELECT s.code INTO supplier_code
-  FROM commerce.supplier_items si
-  JOIN commerce.suppliers s ON s.id = si.supplier_id
-  WHERE si.id = NEW.id AND s.supplying_site_id IS NOT NULL;
-  IF FOUND THEN
-    RAISE EXCEPTION 'Internal supplier % offers what its site carries, so it has no supplier items', supplier_code
-      USING ERRCODE = 'check_violation';
-  END IF;
-  RETURN NULL;
-END
-$$;
-
 DROP TRIGGER IF EXISTS trg_supplier_items_check_not_internal ON commerce.supplier_items;
-CREATE CONSTRAINT TRIGGER trg_supplier_items_check_not_internal
-AFTER INSERT OR UPDATE OF supplier_id ON commerce.supplier_items
-DEFERRABLE INITIALLY DEFERRED
-FOR EACH ROW
-EXECUTE FUNCTION commerce.check_supplier_item_not_internal();
+DROP FUNCTION IF EXISTS commerce.check_supplier_item_not_internal();

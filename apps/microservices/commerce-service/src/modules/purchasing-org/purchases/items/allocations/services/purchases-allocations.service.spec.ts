@@ -439,7 +439,7 @@ describe('PurchasesAllocationsService.createFromPreferred', () => {
   it('allocates what each item still needs to its preferred supplier on its needed-by date, at the price there', async () => {
     const { service, allocationsRepository, findPreferredAtSite, resolvePriceForOrderLine } = setup();
     const result = await service.createFromPreferred(fromPreferred, sites);
-    expect(findPreferredAtSite).toHaveBeenCalledWith('site-3', [
+    expect(findPreferredAtSite).toHaveBeenCalledWith('site-3', 'le-b', [
       { inventoryItemId: 'item-1', onDate: '2027-02-01' },
       { inventoryItemId: 'item-2', onDate: '2027-02-01' },
     ]);

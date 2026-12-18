@@ -326,9 +326,10 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
-  // A site's inventory item options for a supplier: the site's fields, whether the supplier offers the item (a supplier
-  // item, or its site carrying it for an internal supplier) and whether the site buys it only from suppliers set up for it, leaving out the others where the site's
-  // rules require them — every item while the site's own rule is on, else the ones it ties to it
+  // A site's inventory item options for a supplier: the site's fields, whether the supplier sells the item to the site
+  // (one of our sites in its legal entity carrying it, any other supplier a supplier item) and whether the site buys it
+  // only from suppliers set up for it, leaving out the others where the site's rules require them — every item while the
+  // site's own rule is on, else the ones it ties to it
   findForSupplierSiteSelectOptions(page: SelectPageOptions, filters: SupplierSiteInventoryItemSelectFilters) {
     const supplied = suppliesItem(filters.supplierId, inventoryItems.id);
     return this.findForSelect({

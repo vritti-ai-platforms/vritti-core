@@ -326,10 +326,10 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return row;
   }
 
-  // Returns the units the supplier offers the item in, or null when it does not offer the item
-  async findOfferedUomIds(id: string, inventoryItemId: string): Promise<string[] | null> {
+  // Returns the units the supplier offers the item in to a buyer in the legal entity, or null when it does not offer it
+  async findOfferedUomIds(id: string, inventoryItemId: string, legalEntityId: string): Promise<string[] | null> {
     const [row] = await this.db
-      .select({ uomIds: supplierOfferedUomIds(suppliers.id, inventoryItemId) })
+      .select({ uomIds: supplierOfferedUomIds(suppliers.id, inventoryItemId, legalEntityId) })
       .from(suppliers)
       .where(eq(suppliers.id, id))
       .limit(1);
