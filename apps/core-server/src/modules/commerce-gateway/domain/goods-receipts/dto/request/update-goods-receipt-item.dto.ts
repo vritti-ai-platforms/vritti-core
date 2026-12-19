@@ -13,4 +13,13 @@ export class UpdateGoodsReceiptItemDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   rejectedQuantity?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Part of the received quantity lost or damaged on its way from another of our sites, written off on posting',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  writtenOffQuantity?: number;
 }

@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
@@ -12,14 +13,18 @@ import { useForm } from 'react-hook-form';
 import { useCreateSupplier } from '@/hooks/organization/suppliers';
 import { CompanyPickerModeValues } from '@/schemas/companies';
 import { PersonPickerModeValues } from '@/schemas/people';
+import { SitePickerModeValues } from '@/schemas/sites';
 import {
   type CreateSupplierFormData,
   createSupplierSchema,
-  SUPPLIER_PARTY_TYPE_OPTIONS,
-  type SupplierPartyType,
+  NEW_SUPPLIER_TYPE_OPTIONS,
+  type NewSupplierType,
+  NewSupplierTypeValues,
+  SupplierKindValues,
 } from '@/schemas/suppliers';
-import { CompanySelector } from '@/selectors/company';
+import { CompanySelector, type LegalEntityCompanyOption } from '@/selectors/company';
 import { PersonSelector } from '@/selectors/person';
+import { SiteSelector } from '@/selectors/site';
 
 interface AddSupplierDialogProps {
   onSuccess: () => void;
@@ -30,6 +35,7 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
   const form = useForm<CreateSupplierFormData>({
     resolver: zodResolver(createSupplierSchema),
     defaultValues: {
+      kind: SupplierKindValues.EXTERNAL,
       code: '',
       notes: '',
       purchasingBlocked: false,
@@ -38,8 +44,12 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
     },
   });
 
-  // Which party picker shows; UI state only, the API takes just the party
-  const [partyType, setPartyType] = useState<SupplierPartyType>('COMPANY');
+  // Which picker shows; a company or person is an outside supplier, a site of ours an internal one
+  const [supplierType, setSupplierType] = useState<NewSupplierType>(NewSupplierTypeValues.COMPANY);
+  const isSite = supplierType === NewSupplierTypeValues.SITE;
+  // The legal entity whose company is picked, whose sites the site picker offers
+  const companyPicker = useContextState<LegalEntityCompanyOption>({});
+  const legalEntityId = companyPicker.selectedOption?.additionals.legalEntityId;
   const createMutation = useCreateSupplier({ onSuccess });
 
   return (
@@ -50,24 +60,53 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
             <RadioGroup
               label="Supplier Type"
               orientation="horizontal"
-              options={SUPPLIER_PARTY_TYPE_OPTIONS}
-              value={partyType}
+              options={NEW_SUPPLIER_TYPE_OPTIONS}
+              value={supplierType}
               onValueChange={(value) => {
-                setPartyType(value === 'PERSON' ? 'PERSON' : 'COMPANY');
+                const type = NEW_SUPPLIER_TYPE_OPTIONS.find((option) => option.value === value);
+                if (!type) return;
+                setSupplierType(type.value);
+                form.setValue(
+                  'kind',
+                  type.value === NewSupplierTypeValues.SITE ? SupplierKindValues.INTERNAL : SupplierKindValues.EXTERNAL,
+                );
                 form.resetField('partyId');
+                form.resetField('siteId');
               }}
             />
-            {partyType === 'COMPANY' ? (
+            {supplierType === NewSupplierTypeValues.COMPANY && (
               <CompanySelector name="partyId" mode={CompanyPickerModeValues.NOT_SUPPLIER} />
-            ) : (
+            )}
+            {supplierType === NewSupplierTypeValues.PERSON && (
               <PersonSelector name="partyId" mode={PersonPickerModeValues.NOT_SUPPLIER} />
+            )}
+            {isSite && (
+              <CompanySelector
+                name="partyId"
+                mode={CompanyPickerModeValues.LEGAL_ENTITY}
+                context={companyPicker}
+                onChange={() => form.resetField('siteId')}
+              />
+            )}
+            {isSite && (
+              <SiteSelector
+                key={legalEntityId}
+                name="siteId"
+                mode={SitePickerModeValues.ORGANIZATION}
+                notInternalSupplier
+                legalEntityId={legalEntityId}
+                disabled={!legalEntityId}
+                label="Site"
+                placeholder={legalEntityId ? 'Select site' : 'Pick the legal entity first'}
+                description="Supplies our other sites by stock transfer, under the site's code"
+              />
             )}
           </div>
         </FormSection>
 
         <FormSection title="Details" contentClassName="block">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />
+            {!isSite && <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />}
             <Switch name="isActive" label="Active" description="Inactive suppliers are hidden from procurement" />
             <div className="sm:col-span-2">
               <TextArea name="notes" label="Notes" placeholder="Optional notes" />

@@ -16,7 +16,7 @@ export function ApiSelectSites() {
     ApiOperation({
       summary: 'Site options',
       description:
-        "Mode workspace (the default): the session workspace's active sites — a purchasing organization's, else the legal entity's — ordered by sort order; `ids` keeps only the given sites, `notCarrying` keeps the legal entity's sites that do not carry an item yet. Mode organization: every active site of the organization, in the organization workspace only; `notInternalSupplier=true` leaves out the sites that already are internal suppliers.",
+        "Mode workspace (the default): the session workspace's active sites — a purchasing organization's, else the legal entity's — ordered by sort order; `ids` keeps only the given sites, `notCarrying` keeps the legal entity's sites that do not carry an item yet. Mode organization: every active site of the organization, in the organization workspace only; `notInternalSupplier=true` leaves out the sites that already are internal suppliers, `legalEntityId` keeps one legal entity's sites and `types` the sites of those types.",
     }),
     ApiResponse({ status: 200, description: 'Select options.' }),
     ApiResponse({ status: 400, description: 'Enrollment filters without a supplier or item, or conflicting ones.' }),

@@ -131,8 +131,32 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
     }
   }
 
-  // Whether any document names the registration (an invoice, a supplier invoice, a stock transfer), past row-level
-  // security
+  // A party's active registration for a region of a country: the one placed in that region before one for the whole
+  // country, none when it holds neither
+  async findActiveForRegion(
+    partyId: string,
+    countryCode: string,
+    region: string | undefined,
+  ): Promise<PartyTaxRegistration | undefined> {
+    const national = isNull(partyTaxRegistrations.jurisdictionId);
+    const [registration] = await this.db
+      .select(getColumns(partyTaxRegistrations))
+      .from(partyTaxRegistrations)
+      .leftJoin(taxJurisdictions, eq(taxJurisdictions.id, partyTaxRegistrations.jurisdictionId))
+      .where(
+        and(
+          eq(partyTaxRegistrations.partyId, partyId),
+          eq(partyTaxRegistrations.countryCode, countryCode),
+          eq(partyTaxRegistrations.isActive, true),
+          region === undefined ? national : or(national, eq(taxJurisdictions.name, region)),
+        ),
+      )
+      .orderBy(national)
+      .limit(1);
+    return registration;
+  }
+
+  // Whether any document names the registration (a customer or supplier billing), past row-level security
   async isOnDocuments(id: string): Promise<boolean> {
     const [row] = await this.db
       .select({ referenced: sql<boolean>`${rowIsReferenced(partyTaxRegistrations, id)}` })

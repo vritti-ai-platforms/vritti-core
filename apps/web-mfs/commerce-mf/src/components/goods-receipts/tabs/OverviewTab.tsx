@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import type React from 'react';
-import type { GoodsReceiptData } from '@/schemas/goods-receipts';
+import { type GoodsReceiptData, TRANSIT_LOSS_BEARER_LABELS } from '@/schemas/goods-receipts';
 import { inboundDeliverySourceConfig } from '@/schemas/inbound-deliveries';
 import type { GoodsReceiptsBinding } from '../bindings';
 import { GoodsReceiptStatusBadge } from '../GoodsReceiptStatusBadge';
@@ -49,6 +49,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, receipt }) =>
             <DetailField label="Created At" type="dateTime" value={receipt.createdAt} />
             <DetailField label="Posted At" type="dateTime" value={receipt.postedAt} />
             <DetailField label="Notes" type="string" value={receipt.notes} className="col-span-2" />
+            {receipt.writeOffReason !== null && (
+              <DetailField
+                label="Write-off Reason"
+                type="string"
+                value={receipt.writeOffReason}
+                className="col-span-2"
+              />
+            )}
+            {receipt.transitLossBorneBy !== null && (
+              <DetailField
+                label="Whose Loss"
+                type="string"
+                value={TRANSIT_LOSS_BEARER_LABELS[receipt.transitLossBorneBy]}
+              />
+            )}
           </div>
         </CardContent>
       </Card>

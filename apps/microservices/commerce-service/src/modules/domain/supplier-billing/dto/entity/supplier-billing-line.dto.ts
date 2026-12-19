@@ -10,9 +10,6 @@ export class SupplierBillingLineDto {
   purchaseOrderItemId: string | null;
   purchaseOrderId: string | null;
   poNumber: string | null;
-  stockTransferItemId: string | null;
-  stockTransferId: string | null;
-  transferNumber: string | null;
   goodsReceiptItemId: string | null;
   goodsReceiptId: string | null;
   grNumber: string | null;
@@ -53,9 +50,6 @@ export class SupplierBillingLineDto {
     dto.purchaseOrderItemId = row.purchaseOrderItemId;
     dto.purchaseOrderId = row.purchaseOrderId;
     dto.poNumber = row.poNumber;
-    dto.stockTransferItemId = row.stockTransferItemId;
-    dto.stockTransferId = row.stockTransferId;
-    dto.transferNumber = row.transferNumber;
     dto.goodsReceiptItemId = row.goodsReceiptItemId;
     dto.goodsReceiptId = row.goodsReceiptId;
     dto.grNumber = row.grNumber;

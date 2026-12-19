@@ -38,7 +38,10 @@ export type PurchaseOrderLineCounters = Pick<
   | 'cancelledPrimaryQty'
 >;
 
-export type PurchaseOrderProgress = Pick<PurchaseOrder, 'id' | 'poNumber' | 'receiptStatus' | 'invoiceStatus'>;
+export type PurchaseOrderProgress = Pick<
+  PurchaseOrder,
+  'id' | 'poNumber' | 'receiptStatus' | 'invoiceStatus' | 'invoiceExpected'
+>;
 
 export type PurchaseOrderCounts = {
   itemCount: number;
@@ -50,6 +53,9 @@ export type PurchaseOrderCounts = {
 export type PurchaseOrderRow = PurchaseOrder & {
   supplierName: string | null;
   supplierPartyId: string;
+  // The site of ours the supplier is and that site's legal entity; null for an outside supplier
+  supplyingSiteId: string | null;
+  supplyingLegalEntityId: string | null;
   purchases: PurchaseRef[];
   itemCount: number;
   hasPostedGoodsReceipt: boolean;
@@ -229,6 +235,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
         poNumber: purchaseOrders.poNumber,
         receiptStatus: purchaseOrders.receiptStatus,
         invoiceStatus: purchaseOrders.invoiceStatus,
+        invoiceExpected: purchaseOrders.invoiceExpected,
       },
       where: inArray(purchaseOrders.id, ids),
     });
@@ -283,6 +290,10 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
       ...getColumns(purchaseOrders),
       supplierName: parties.displayName,
       supplierPartyId: sql<string>`${suppliers.partyId}`,
+      supplyingSiteId: sql<string | null>`${suppliers.supplyingSiteId}`,
+      supplyingLegalEntityId: sql<
+        string | null
+      >`case when ${suppliers.supplyingSiteId} is null then null else ${parties.legalEntityId} end`,
       purchases: orderLinePurchases.refs(this.ownLineIds()),
       itemCount: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.purchaseOrderId, purchaseOrders.id)),
       hasPostedGoodsReceipt: sql<boolean>`${exists(postedGoodsReceiptItem)}`,

@@ -6,17 +6,16 @@ import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
 import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
+import { CustomerBillingDocumentsService } from './domain/customer-billing/services/customer-billing-documents.service';
+import { CustomerBillingNamesService } from './domain/customer-billing/services/customer-billing-names.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
-import { SalesInvoiceDocumentsService } from './domain/sales-invoices/services/sales-invoice-documents.service';
-import { SalesInvoiceNamesService } from './domain/sales-invoices/services/sales-invoice-names.service';
-import { StockTransferDeliveryNoteService } from './domain/stock-transfers/services/stock-transfer-delivery-note.service';
-import { StockTransferNamesService } from './domain/stock-transfers/services/stock-transfer-names.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
 import { LeAttributeTemplatesGatewayService } from './le-api/attribute-templates/services/attribute-templates-gateway.service';
 import { LeCartsGatewayService } from './le-api/carts/services/carts-gateway.service';
 import { LeCatalogChannelsGatewayService } from './le-api/catalog-channels/services/catalog-channels-gateway.service';
 import { LeCatalogsGatewayService } from './le-api/catalogs/services/catalogs-gateway.service';
+import { LeCustomerBillingGatewayService } from './le-api/customer-billing/services/le-customer-billing-gateway.service';
 import { LeDimensionTemplatesGatewayService } from './le-api/dimension-templates/services/dimension-templates-gateway.service';
 import { LeEntityDetailsGatewayService } from './le-api/entity-details/services/entity-details-gateway.service';
 import { LeGoodsReceiptsGatewayService } from './le-api/goods-receipts/services/goods-receipts-gateway.service';
@@ -25,7 +24,6 @@ import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/se
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LeOfferingsGatewayService } from './le-api/offerings/services/offerings-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
-import { LeSalesInvoicesGatewayService } from './le-api/sales-invoices/services/le-sales-invoices-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
 import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templates/services/attribute-templates-gateway.service';
@@ -35,6 +33,7 @@ import { CategoriesGatewayService } from './org-api/categories/services/categori
 import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-gateway.service';
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
+import { OrgCustomerBillingGatewayService } from './org-api/customer-billing/services/org-customer-billing-gateway.service';
 import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -43,9 +42,9 @@ import { PackagingTypesGatewayService } from './org-api/packaging-types/services
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
-import { OrgSalesInvoicesGatewayService } from './org-api/sales-invoices/services/org-sales-invoices-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
 import { StructureReferencesGatewayService } from './org-api/structure-references/services/structure-references-gateway.service';
+import { InternalSupplierCodesGatewayService } from './org-api/suppliers/services/internal-supplier-codes-gateway.service';
 import { OrgSuppliersGatewayService } from './org-api/suppliers/services/org-suppliers-gateway.service';
 import { OrgSupplierSettingsGatewayService } from './org-api/suppliers/settings/services/org-supplier-settings-gateway.service';
 import { TaxClassesGatewayService } from './org-api/tax-classes/services/tax-classes-gateway.service';
@@ -63,6 +62,7 @@ import { SiteAttributeTemplatesGatewayService } from './site-api/attribute-templ
 import { CartsGatewayService } from './site-api/carts/services/carts-gateway.service';
 import { SiteCatalogChannelsGatewayService } from './site-api/catalog-channels/services/catalog-channels-gateway.service';
 import { SiteCatalogsGatewayService } from './site-api/catalogs/services/catalogs-gateway.service';
+import { CustomerBillingGatewayService } from './site-api/customer-billing/services/customer-billing-gateway.service';
 import { CustomersGatewayService } from './site-api/customers/services/customers-gateway.service';
 import { SiteDimensionTemplatesGatewayService } from './site-api/dimension-templates/services/dimension-templates-gateway.service';
 import { GoodsReceiptsGatewayService } from './site-api/goods-receipts/services/goods-receipts-gateway.service';
@@ -77,9 +77,7 @@ import { OrdersGatewayService } from './site-api/orders/services/orders-gateway.
 import { PosTerminalsGatewayService } from './site-api/pos-terminals/services/pos-terminals-gateway.service';
 import { PurchaseOrdersGatewayService } from './site-api/purchase-orders/services/purchase-orders-gateway.service';
 import { PurchasesGatewayService } from './site-api/purchases/services/purchases-gateway.service';
-import { SalesInvoicesGatewayService } from './site-api/sales-invoices/services/sales-invoices-gateway.service';
 import { StockAdjustmentsGatewayService } from './site-api/stock-adjustments/services/stock-adjustments-gateway.service';
-import { StockTransfersGatewayService } from './site-api/stock-transfers/services/stock-transfers-gateway.service';
 
 const services = [
   CategoriesGatewayService,
@@ -114,17 +112,14 @@ const services = [
   LePurchaseOrdersGatewayService,
   PurchaseOrderDocumentsService,
   SupplierBillingDocumentsService,
-  SalesInvoiceDocumentsService,
-  SalesInvoiceNamesService,
-  LeSalesInvoicesGatewayService,
-  OrgSalesInvoicesGatewayService,
-  SalesInvoicesGatewayService,
+  CustomerBillingDocumentsService,
+  CustomerBillingNamesService,
+  LeCustomerBillingGatewayService,
+  OrgCustomerBillingGatewayService,
+  CustomerBillingGatewayService,
   PurchasesGatewayService,
   PurchaseNamesService,
   StockAdjustmentsGatewayService,
-  StockTransfersGatewayService,
-  StockTransferDeliveryNoteService,
-  StockTransferNamesService,
   PoSupplierPricesGatewayService,
   PoSupplierItemsGatewayService,
   PoSupplierSourcingRulesGatewayService,
@@ -138,6 +133,7 @@ const services = [
   LeEntityDetailsGatewayService,
   PaymentTermsGatewayService,
   OrgSuppliersGatewayService,
+  InternalSupplierCodesGatewayService,
   OrgSupplierSettingsGatewayService,
   PurchasingGroupsGatewayService,
   StructureReferencesGatewayService,

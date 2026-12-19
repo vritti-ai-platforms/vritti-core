@@ -10,7 +10,6 @@ import type { PurchaseItemsDomainService } from '@domain/purchase-items/services
 import type { OrderedScheduleLine } from '@domain/purchase-order-items/repositories/purchase-order-schedule-lines.repository';
 import type { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
-import type { AllocatedTransferLine } from '@domain/stock-transfers/repositories/stock-transfer-items.repository';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
@@ -19,10 +18,6 @@ import {
   type DraftOrderPlan,
   PurchaseOrderingService,
 } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
-import {
-  StockTransferOrderingService,
-  type TransferDraftPlan,
-} from '@/modules/site/purchase-ordering/services/stock-transfer-ordering.service';
 import type { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchasesItemsReleaseService } from './purchases-items-release.service';
 
@@ -130,9 +125,7 @@ interface SetupOptions {
   unsourced?: Set<string>;
   quoting?: Map<string, number>;
   plans?: DraftOrderPlan[];
-  transferPlans?: TransferDraftPlan[];
   scheduleLines?: OrderedScheduleLine[];
-  transferLines?: AllocatedTransferLine[];
   suppliedItems?: { inventoryItemId: string; siteItemStatus: 'ACTIVE' | 'BLOCKED' | null }[];
 }
 
@@ -147,18 +140,6 @@ const internal = (id: string, itemId: string, overrides: Partial<OrderingAllocat
     supplyingLegalEntityId: 'le-a',
     ...overrides,
   });
-
-const transferLine = (overrides: Partial<AllocatedTransferLine> = {}): AllocatedTransferLine => ({
-  id: 'sti-1',
-  stockTransferId: 'st-1',
-  purchaseItemAllocationId: 'alloc-1',
-  stockQty: 10,
-  cancelledStockQty: 0,
-  transferNumber: 'ST-202612-0001',
-  status: 'DRAFT',
-  issuedQty: 0,
-  ...overrides,
-});
 
 function setup(options: SetupOptions = {}) {
   const purchasesRepository = {
@@ -210,14 +191,6 @@ function setup(options: SetupOptions = {}) {
     addAllocations: jest.fn().mockResolvedValue([]),
     removeScheduleLines: jest.fn().mockResolvedValue({ purchaseOrderItemIds: [], deletedOrderNumbers: [] }),
   };
-  const transferOrderingService = {
-    transfersStock: StockTransferOrderingService.prototype.transfersStock,
-    isPastDraft: StockTransferOrderingService.prototype.isPastDraft,
-    planDrafts: jest.fn().mockResolvedValue(options.transferPlans ?? []),
-    addAllocations: jest.fn().mockResolvedValue([]),
-    findAllocatedLines: jest.fn().mockResolvedValue(options.transferLines ?? []),
-    removeDraftLines: jest.fn().mockResolvedValue({ transferIds: [], deletedTransferNumbers: [] }),
-  };
   const service = new PurchasesItemsReleaseService(
     { runInTransaction: jest.fn((fn: () => unknown) => fn()) } as unknown as PrimaryDatabaseService,
     purchasesRepository as unknown as PurchasesDomainRepository,
@@ -230,13 +203,11 @@ function setup(options: SetupOptions = {}) {
     inventoryItemSitesRepository as unknown as InventoryItemSitesDomainRepository,
     purchasingRulesService as unknown as PurchasingRulesService,
     orderingService as unknown as PurchaseOrderingService,
-    transferOrderingService as unknown as StockTransferOrderingService,
   );
   return {
     service,
     itemsService,
     orderingService,
-    transferOrderingService,
     supplierQuotationsService,
     purchasingRulesService,
     inventoryItemSitesRepository,
@@ -377,40 +348,25 @@ describe('PurchasesItemsReleaseService.release', () => {
     expect(result.message).toContain('1 item wait to be received directly');
   });
 
-  it('puts allocations to our own sites on draft stock transfers and the rest on draft POs, each at its site', async () => {
+  it('puts allocations to our own sites on draft POs with the rest, each at its site', async () => {
     const standard = allocation('alloc-1', 'pi-1');
     const transfer = internal('alloc-2', 'pi-2');
-    const { service, orderingService, transferOrderingService } = setup({
+    const { service, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [standard, transfer],
       snapshots: { 'sup-wh': snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }) },
     });
-    transferOrderingService.addAllocations.mockResolvedValue([
-      {
-        id: 'st-1',
-        transferNumber: 'ST-202612-0001',
-        siteId: 'site-1',
-        supplierId: 'sup-wh',
-        purchasingGroupId: 'pg-ph',
-        isNew: true,
-      },
-    ]);
 
-    const result = await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
+    await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
 
     expect(orderingService.addAllocations).toHaveBeenCalledWith(
-      [standard],
-      expect.objectContaining({ siteId: 'site-1' }),
-    );
-    expect(transferOrderingService.addAllocations).toHaveBeenCalledWith(
-      [transfer],
+      [standard, transfer],
       expect.objectContaining({ siteId: 'site-1', legalEntityId: 'le-a' }),
     );
-    expect(result.message).toContain('On draft stock transfer ST-202612-0001 (new).');
   });
 
   it('refuses a transfer from a site that no longer carries the item, or has blocked it', async () => {
-    const { service, transferOrderingService } = setup({
+    const { service, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [internal('alloc-1', 'pi-1'), internal('alloc-2', 'pi-2')],
       snapshots: { 'sup-wh': snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }) },
@@ -428,7 +384,7 @@ describe('PurchasesItemsReleaseService.release', () => {
         ],
       },
     });
-    expect(transferOrderingService.addAllocations).not.toHaveBeenCalled();
+    expect(orderingService.addAllocations).not.toHaveBeenCalled();
   });
 
   it('requires a rate for each currency whose new draft is not in the legal entity currency', async () => {
@@ -640,43 +596,6 @@ describe('PurchasesItemsReleaseService.unrelease', () => {
     );
   });
 
-  it('refuses an item whose transfer line is already requested, but not one whose line was cancelled', async () => {
-    const { service, transferOrderingService, itemsService } = setup({
-      items: [released, item('pi-2', { releasedAt: new Date() })],
-      allocations: [internal('alloc-1', 'pi-1'), internal('alloc-2', 'pi-2')],
-      transferLines: [
-        transferLine({ status: 'REQUESTED' }),
-        transferLine({ id: 'sti-2', purchaseItemAllocationId: 'alloc-2', status: 'REQUESTED', cancelledStockQty: 10 }),
-      ],
-    });
-
-    await expect(service.unrelease({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] })).rejects.toMatchObject({
-      response: { errors: [{ field: 'itemIds.pi-1', message: 'On ST-202612-0001, already requested' }] },
-    });
-    expect(transferOrderingService.removeDraftLines).not.toHaveBeenCalled();
-    expect(itemsService.unrelease).not.toHaveBeenCalled();
-  });
-
-  it('takes draft transfer lines off their transfers and names a draft left empty', async () => {
-    const lines = [transferLine()];
-    const { service, transferOrderingService, itemsService } = setup({
-      items: [released],
-      allocations: [internal('alloc-1', 'pi-1')],
-      transferLines: lines,
-    });
-    transferOrderingService.removeDraftLines.mockResolvedValue({
-      transferIds: ['st-1'],
-      deletedTransferNumbers: ['ST-202612-0001'],
-    });
-
-    const result = await service.unrelease({ id: 'pur-1', itemIds: ['pi-1'] });
-
-    expect(transferOrderingService.findAllocatedLines).toHaveBeenCalledWith(['alloc-1']);
-    expect(transferOrderingService.removeDraftLines).toHaveBeenCalledWith(lines);
-    expect(itemsService.unrelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'pur-1' }), ['pi-1']);
-    expect(result.message).toContain('Draft stock transfer ST-202612-0001 left empty and deleted.');
-  });
-
   it('takes the draft schedule lines off their POs and clears the release', async () => {
     const draft = scheduleLine({ poStatus: 'DRAFT' });
     const other = scheduleLine({ id: 'sl-9', purchaseItemAllocationId: 'alloc-9' });
@@ -693,43 +612,6 @@ describe('PurchasesItemsReleaseService.unrelease', () => {
 });
 
 describe('PurchasesItemsReleaseService.findReleasePreview', () => {
-  it('shows a draft stock transfer joined or made for allocations to our own sites', async () => {
-    const { service, transferOrderingService } = setup({
-      items: [item('pi-1')],
-      allocations: [internal('alloc-1', 'pi-1')],
-      snapshots: { 'sup-wh': snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }) },
-      transferPlans: [
-        {
-          siteId: 'site-1',
-          supplierId: 'sup-wh',
-          supplyingSiteId: 'site-9',
-          purchasingGroupId: 'pg-ph',
-          draft: { id: 'st-1', transferNumber: 'ST-202612-0001' },
-          allocationIds: ['alloc-1'],
-        },
-      ],
-    });
-
-    const preview = await service.findReleasePreview({ id: 'pur-1', itemIds: ['pi-1'] }, site);
-
-    expect(transferOrderingService.planDrafts).toHaveBeenCalledWith([expect.objectContaining({ id: 'alloc-1' })]);
-    expect(preview.drafts).toEqual([
-      {
-        kind: 'STOCK_TRANSFER',
-        siteId: 'site-1',
-        supplierId: 'sup-wh',
-        supplierName: 'Kompally Warehouse',
-        supplyingSiteId: 'site-9',
-        purchasingGroupId: 'pg-ph',
-        stockTransferId: 'st-1',
-        transferNumber: 'ST-202612-0001',
-        isNew: false,
-        itemIds: ['pi-1'],
-      },
-    ]);
-    expect(preview.blockers).toEqual([]);
-  });
-
   it('shows the drafts joined or made, the rates needed, the items that wait and the blockers', async () => {
     const plans: DraftOrderPlan[] = [
       plan({ draft: { id: 'po-1', poNumber: 'PO-202611-0001' } }),

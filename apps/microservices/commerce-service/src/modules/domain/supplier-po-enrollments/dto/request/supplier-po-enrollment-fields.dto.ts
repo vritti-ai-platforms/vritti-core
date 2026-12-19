@@ -17,13 +17,15 @@ import {
 import { type PurchaseType, PurchaseTypeValues } from '@/db/schema';
 
 export class SupplierPoEnrollmentFieldsDto {
+  @IsOptional()
   @IsCurrencyCode()
-  currencyCode: string;
+  currencyCode?: string;
 
+  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @IsCurrencyCode({ each: true })
-  currencyCodes: string[];
+  currencyCodes?: string[];
 
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('7')
@@ -62,8 +64,9 @@ export class SupplierPoEnrollmentFieldsDto {
   @Max(999.99)
   qtyTolerancePct: number;
 
+  @IsOptional()
   @IsCurrency()
-  amountTolerance: CurrencyAmountDto;
+  amountTolerance?: CurrencyAmountDto;
 
   @IsOptional()
   @IsUUID('7')

@@ -63,10 +63,12 @@ export const ORDER_TYPE_LABELS: Record<OrderType, string> = {
   DINE_IN: 'Dine In',
   TAKEAWAY: 'Takeaway',
   DELIVERY: 'Delivery',
+  B2B: 'B2B',
 };
 
 export const ORDER_CHANNEL_LABELS: Record<OrderChannel, string> = {
   ONLINE: 'Online',
   WALK_IN: 'Walk-in',
   STAFF: 'Staff',
+  PURCHASE_ORDER: 'Purchase Order',
 };

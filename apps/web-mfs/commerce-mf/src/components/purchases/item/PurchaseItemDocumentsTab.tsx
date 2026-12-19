@@ -28,18 +28,7 @@ import {
   purchaseItemDocumentTypeConfig,
   purchaseItemDocumentTypeOptions,
 } from '@/schemas/purchases';
-import {
-  stockTransferDocumentTypeConfig,
-  stockTransferReceiptLineTypeConfig,
-  stockTransferStatusConfig,
-} from '@/schemas/stock-transfers';
-import {
-  type FeaturePaths,
-  goodsReceiptPath,
-  inboundDeliveryPath,
-  purchaseOrderPath,
-  stockTransferPath,
-} from '@/utils/featurePaths';
+import { type FeaturePaths, goodsReceiptPath, inboundDeliveryPath, purchaseOrderPath } from '@/utils/featurePaths';
 import type { PurchasesBinding } from '../bindings';
 
 interface PurchaseItemDocumentsTabProps {
@@ -67,24 +56,6 @@ const DocumentStatusBadge = ({ document }: { document: PurchaseItemDocument }) =
       );
     case PurchaseItemDocumentTypeValues.SUPPLIER_BILLING:
       return <SupplierBillingStatusBadge status={document.status} />;
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER:
-      return (
-        <Badge variant={stockTransferStatusConfig[document.status].variant}>
-          {stockTransferStatusConfig[document.status].label}
-        </Badge>
-      );
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER_ISSUE:
-      return (
-        <Badge variant={stockTransferDocumentTypeConfig[document.status].variant}>
-          {stockTransferDocumentTypeConfig[document.status].label}
-        </Badge>
-      );
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER_RECEIPT:
-      return (
-        <Badge variant={stockTransferReceiptLineTypeConfig[document.status].variant}>
-          {stockTransferReceiptLineTypeConfig[document.status].label}
-        </Badge>
-      );
   }
 };
 
@@ -109,17 +80,10 @@ function documentPath(
         supplierId: document.supplierId,
         supplierName: document.supplierName,
       });
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER:
-      return stockTransferPath(featurePaths, { id, transferNumber: documentNumber });
-    // An issue and a receipt open on their transfer, which the row does not name
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER_ISSUE:
-    case PurchaseItemDocumentTypeValues.STOCK_TRANSFER_RECEIPT:
-      return undefined;
   }
 }
 
-// The document lines that move the item a page at a time — its PO lines, deliveries, receipts and invoices, and its
-// stock transfer lines with their issues and receipts — narrowed
+// The document lines that move the item a page at a time — its PO lines, deliveries, receipts and invoices — narrowed
 // to one kind by the context bar, each opening in its own feature
 export const PurchaseItemDocumentsTab: React.FC<PurchaseItemDocumentsTabProps> = ({ binding, purchase, item }) => {
   const { permissions } = binding;

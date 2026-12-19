@@ -71,6 +71,7 @@ describe('LegalEntityService (legal entity parties)', () => {
       legalEntityId: LE_ID,
       name: 'Acme Retail Private Limited',
       countryCode: 'IN',
+      fiscalYearStartMonth: 4,
       tradeName: 'Acme Retail',
     });
     expect(created).toMatchObject({ id: LE_ID, tradeName: 'Acme Retail' });
@@ -111,6 +112,7 @@ describe('LegalEntityService (legal entity parties)', () => {
       legalEntityId: LE_ID,
       name: 'Acme Retail Limited',
       countryCode: 'IN',
+      fiscalYearStartMonth: 4,
       tradeName: undefined,
     });
     expect(parties.listTradeNames).not.toHaveBeenCalled();
@@ -123,6 +125,7 @@ describe('LegalEntityService (legal entity parties)', () => {
       legalEntityId: LE_ID,
       name: 'Acme Retail Private Limited',
       countryCode: 'IN',
+      fiscalYearStartMonth: 4,
       tradeName: 'Acme Stores',
     });
   });
@@ -148,14 +151,32 @@ describe('LegalEntityService (legal entity parties)', () => {
       legalEntityId: LE_ID,
       name: 'Acme Retail Private Limited',
       countryCode: 'IN',
+      fiscalYearStartMonth: 4,
       tradeName: 'Acme Retail',
     });
   });
 
-  it('leaves the party alone when neither the legal name, the country nor the trade name changes', async () => {
-    await service.update(LE_ID, { fiscalYearStart: 4 });
+  it('gives the party the fiscal year start the legal entity now has', async () => {
+    domain.update.mockImplementation(async (_id, dto, afterUpdate) => {
+      await afterUpdate({ ...LEGAL_ENTITY, ...dto });
+      return { success: true };
+    });
 
-    expect(domain.update).toHaveBeenCalledWith(LE_ID, { fiscalYearStart: 4 });
+    await service.update(LE_ID, { fiscalYearStart: 1 });
+
+    expect(parties.ensure).toHaveBeenCalledWith({
+      legalEntityId: LE_ID,
+      name: 'Acme Retail Private Limited',
+      countryCode: 'IN',
+      fiscalYearStartMonth: 1,
+      tradeName: undefined,
+    });
+  });
+
+  it('leaves the party alone when neither the legal name, the country, the fiscal year nor the trade name changes', async () => {
+    await service.update(LE_ID, { currencyCode: 'inr' });
+
+    expect(domain.update).toHaveBeenCalledWith(LE_ID, { currencyCode: 'inr' });
     expect(parties.ensure).not.toHaveBeenCalled();
   });
 

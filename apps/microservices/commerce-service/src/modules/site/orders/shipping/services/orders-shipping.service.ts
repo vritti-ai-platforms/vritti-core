@@ -3,12 +3,12 @@ import { OrderPackagesDomainService } from '@domain/order-packages/services/orde
 import type { FindOrderShippingDto } from '@domain/orders/dto/request/find-order-shipping.dto';
 import type { OrderPickupDto } from '@domain/orders/dto/request/order-pickup.dto';
 import { OrdersDomainRepository } from '@domain/orders/repositories/orders.repository';
+import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { LogisticsClientService } from '@/common/clients/logistics-client.service';
 import { type Order, OrderStatusValues } from '@/db/schema';
-import { OrdersStockService } from '../../packing/services/orders-stock.service';
 import {
   chargedWeightOf,
   currentShipmentOf,
@@ -42,7 +42,7 @@ export class OrdersShippingService {
     private readonly logistics: LogisticsClientService,
     private readonly ordersRepository: OrdersDomainRepository,
     private readonly packagesService: OrderPackagesDomainService,
-    private readonly stockService: OrdersStockService,
+    private readonly ordersService: OrdersDomainService,
   ) {}
 
   // Moves the order to ready for pickup once a courier is booked and back once the booking is off; a failure is logged
@@ -52,7 +52,7 @@ export class OrdersShippingService {
     const status = booked ? OrderStatusValues.READY_FOR_PICKUP : OrderStatusValues.SHIPMENT_PENDING;
     // The booking stands even when this move fails: the next read of the order's shipping makes the move again
     try {
-      await this.stockService.updateStatus(order.id, status);
+      await this.ordersService.updateStatus(order.id, status);
       this.logger.log(`Order ${order.orderNumber} ${from} → ${status}, following its courier booking`);
     } catch (error: unknown) {
       this.logger.warn(

@@ -14,8 +14,10 @@ import { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-pac
 import { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
 import { PrintOrderLabelsDto } from '@commerce/orders/dto/request/print-order-labels.dto';
 import { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
+import { ReverseOrderDeliveryDto } from '@commerce/orders/dto/request/reverse-order-delivery.dto';
 import { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import { SetOrderTransportDocumentDto } from '@commerce/orders/dto/request/set-order-transport-document.dto';
 import { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
 import { UndoOrderPickListDto } from '@commerce/orders/dto/request/undo-order-pick-list.dto';
 import { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
@@ -29,6 +31,7 @@ import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dt
 import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { CreatedOrderResponseDto } from '@commerce/orders/dto/response/created-order-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import type { OrderDeliveryResponseDto } from '@commerce/orders/dto/response/order-delivery-response.dto';
 import type {
   CreatedOrderManualPaymentResponseDto,
   OrderManualPaymentResponseDto,
@@ -50,6 +53,7 @@ import type {
   OrderShippingResponseDto,
 } from '@commerce/orders/dto/response/order-shipping-response.dto';
 import type { OrderTableResponseDto } from '@commerce/orders/dto/response/order-table-response.dto';
+import type { OrderTransportDocumentResponseDto } from '@commerce/orders/dto/response/order-transport-document-response.dto';
 import type { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
 import {
   Body,
@@ -63,6 +67,7 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
 } from '@nestjs/common';
@@ -205,16 +210,48 @@ export class OrdersGatewayController {
   @Post(':id/status')
   @RequirePermission(SITE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
-  updateStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
-    return this.ordersGatewayService.updateStatus(id, dto);
+  updateStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderStatusDto,
+    @SiteId() siteId: string,
+  ): Promise<OrderResponseDto> {
+    return this.ordersGatewayService.updateStatus(id, dto, siteId);
   }
 
   // Moves the order's shipment to its next shipment status; the order follows it
   @Post(':id/shipment-status')
   @RequirePermission(SITE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
-  updateShipmentStatus(@Param('id') id: string, @Body() dto: UpdateOrderShipmentStatusDto): Promise<OrderResponseDto> {
-    return this.ordersGatewayService.updateShipmentStatus(id, dto);
+  updateShipmentStatus(
+    @Param('id') id: string,
+    @Body() dto: UpdateOrderShipmentStatusDto,
+    @SiteId() siteId: string,
+  ): Promise<OrderResponseDto> {
+    return this.ordersGatewayService.updateShipmentStatus(id, dto, siteId);
+  }
+
+  // Records the transport document a B2B order's next delivery travels with
+  @Put(':id/transport-document')
+  @RequirePermission(SITE_ORDERS.edit)
+  setTransportDocument(
+    @Param('id') id: string,
+    @Body() dto: SetOrderTransportDocumentDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/site/orders/${id}/transport-document`);
+    return this.ordersGatewayService.setTransportDocument(id, dto);
+  }
+
+  // Takes a delivery to another of our sites back after it left, while that site has not started receiving it
+  @Post(':id/deliveries/:deliveryId/reverse')
+  @RequirePermission(SITE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  reverseDelivery(
+    @Param('id') id: string,
+    @Param('deliveryId') deliveryId: string,
+    @Body() dto: ReverseOrderDeliveryDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/orders/${id}/deliveries/${deliveryId}/reverse`);
+    return this.ordersGatewayService.reverseDelivery(id, deliveryId, dto);
   }
 
   // Sets the delivery charge and discount of an order staff placed
@@ -507,6 +544,23 @@ export class OrdersGatewayController {
   @RequirePermission(SITE_ORDERS.view)
   getPickList(@Param('id') id: string): Promise<OrderPickListResponseDto> {
     return this.ordersGatewayService.getPickList(id);
+  }
+
+  // The transport document a B2B order's next delivery travels with and whether its rule asks for one; null where none
+  // applies
+  @Get(':id/transport-document')
+  @RequirePermission(SITE_ORDERS.view)
+  findTransportDocument(@Param('id') id: string): Promise<OrderTransportDocumentResponseDto | null> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/transport-document`);
+    return this.ordersGatewayService.findTransportDocument(id);
+  }
+
+  // Lists the deliveries the order left in, with the customer invoice each was billed on
+  @Get(':id/deliveries')
+  @RequirePermission(SITE_ORDERS.view)
+  listDeliveries(@Param('id') id: string): Promise<OrderDeliveryResponseDto[]> {
+    this.logger.log(`GET /commerce-api/site/orders/${id}/deliveries`);
+    return this.ordersGatewayService.listDeliveries(id);
   }
 
   // Lists the payments of the order's checkout: the one the order uses, and any second payment to refund

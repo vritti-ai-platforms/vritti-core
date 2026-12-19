@@ -1333,7 +1333,7 @@
     },
     "/select-api/sites": {
       "get": {
-        "description": "Mode workspace (the default): the session workspace's active sites — a purchasing organization's, else the legal entity's — ordered by sort order; `ids` keeps only the given sites, `notCarrying` keeps the legal entity's sites that do not carry an item yet. Mode organization: every active site of the organization, in the organization workspace only; `notInternalSupplier=true` leaves out the sites that already are internal suppliers.",
+        "description": "Mode workspace (the default): the session workspace's active sites — a purchasing organization's, else the legal entity's — ordered by sort order; `ids` keeps only the given sites, `notCarrying` keeps the legal entity's sites that do not carry an item yet. Mode organization: every active site of the organization, in the organization workspace only; `notInternalSupplier=true` leaves out the sites that already are internal suppliers, `legalEntityId` keeps one legal entity's sites and `types` the sites of those types.",
         "operationId": "CoreSelectApiController_selectSites",
         "parameters": [
           {
@@ -30723,6 +30723,116 @@
         ]
       }
     },
+    "/commerce-api/site/orders/{id}/transport-document": {
+      "put": {
+        "operationId": "OrdersGatewayController_setTransportDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetOrderTransportDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      },
+      "get": {
+        "operationId": "OrdersGatewayController_findTransportDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/deliveries/{deliveryId}/reverse": {
+      "post": {
+        "operationId": "OrdersGatewayController_reverseDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "deliveryId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseOrderDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
     "/commerce-api/site/orders/{id}/charges": {
       "patch": {
         "description": "Only while the order is unfulfilled and not on hold. The order's total is worked out again.",
@@ -32193,6 +32303,34 @@
     "/commerce-api/site/orders/{id}/pick-list": {
       "get": {
         "operationId": "OrdersGatewayController_getPickList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Orders"
+        ]
+      }
+    },
+    "/commerce-api/site/orders/{id}/deliveries": {
+      "get": {
+        "operationId": "OrdersGatewayController_listDeliveries",
         "parameters": [
           {
             "name": "id",
@@ -36127,16 +36265,16 @@
         ]
       }
     },
-    "/commerce-api/site/sales-invoices/{id}": {
+    "/commerce-api/site/customer-billing/{id}": {
       "get": {
-        "description": "Returns a sales invoice the site issued or received: its parties as on the invoice, place of supply, lines with their tax per component, and its tax totalled per component and rate. The source document is named by sourceType and sourceId.",
-        "operationId": "SalesInvoicesGatewayController_findById",
+        "description": "Returns a customer invoice the site issued or received: its parties as on the invoice, place of supply, lines with their tax per component, and its tax totalled per component and rate. The source document is named by sourceType and sourceId.",
+        "operationId": "CustomerBillingGatewayController_findById",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36144,17 +36282,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Sales invoice retrieved.",
+            "description": "Customer invoice retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SalesInvoiceDetailResponseDto"
+                  "$ref": "#/components/schemas/CustomerBillingDetailResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36162,16 +36300,16 @@
             "bearer": []
           }
         ],
-        "summary": "Get a sales invoice",
+        "summary": "Get a customer invoice",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/site/sales-invoices/table": {
+    "/commerce-api/site/customer-billing/table": {
       "get": {
-        "description": "Returns a page of the sales invoices the site issued (view=ISSUED) or received (view=RECEIVED), newest first by default, using the user's saved table state for that view.",
-        "operationId": "SalesInvoicesGatewayController_getTable",
+        "description": "Returns a page of the customer invoices the site issued (view=ISSUED) or received (view=RECEIVED), newest first by default, using the user's saved table state for that view.",
+        "operationId": "CustomerBillingGatewayController_getTable",
         "parameters": [
           {
             "name": "view",
@@ -36202,11 +36340,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Sales invoices retrieved.",
+            "description": "Customer invoices retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SalesInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/CustomerBillingTableResponseDto"
                 }
               }
             }
@@ -36217,22 +36355,22 @@
             "bearer": []
           }
         ],
-        "summary": "List sales invoices",
+        "summary": "List customer invoices",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/site/sales-invoices/{id}/invoice.pdf": {
+    "/commerce-api/site/customer-billing/{id}/invoice.pdf": {
       "get": {
-        "description": "Streams the sales invoice as an A4 tax invoice: both parties' tax registration number, legal name and address, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
-        "operationId": "SalesInvoicesGatewayController_downloadPdf",
+        "description": "Streams the customer invoice as an A4 tax invoice: both parties' tax registration number, legal name and address, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
+        "operationId": "CustomerBillingGatewayController_downloadPdf",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36243,7 +36381,7 @@
             "description": "PDF streamed."
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36253,20 +36391,20 @@
         ],
         "summary": "Download a tax invoice PDF",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/le/sales-invoices/{id}/settlements": {
+    "/commerce-api/le/customer-billing/{id}/settlements": {
       "post": {
         "description": "Records what another of our legal entities paid against one of the legal entity's invoices, on both companies' books in one transaction: the payment received against the invoice here, and the payment made against the buyer's copy of it. Part of what is outstanding may be settled, never more; refused while the buyer's copy is held or payments to the supplier are blocked. Both payment statuses follow.",
-        "operationId": "LeSalesInvoicesGatewayController_createSettlement",
+        "operationId": "LeCustomerBillingGatewayController_createSettlement",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36277,7 +36415,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/RecordSalesInvoiceSettlementDto"
+                "$ref": "#/components/schemas/RecordCustomerBillingSettlementDto"
               }
             }
           }
@@ -36288,7 +36426,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreatedSalesInvoiceSettlementResponseDto"
+                  "$ref": "#/components/schemas/CreatedCustomerBillingSettlementResponseDto"
                 }
               }
             }
@@ -36297,7 +36435,7 @@
             "description": "Not an invoice owed by another of our companies, raised by another company, in another currency, more than is outstanding, dated before the invoice, or the buyer's copy is held or blocked."
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36307,20 +36445,20 @@
         ],
         "summary": "Record a settlement",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/le/sales-invoices/{id}/e-invoice": {
+    "/commerce-api/le/customer-billing/{id}/e-invoice": {
       "patch": {
         "description": "Records the reference, acknowledgement number and acknowledgement time the tax authority's e-invoice system gave one of the legal entity's invoices or credit notes. The document leaves the E_INVOICE_PENDING view; entering it again corrects it.",
-        "operationId": "LeSalesInvoicesGatewayController_setEInvoice",
+        "operationId": "LeCustomerBillingGatewayController_setEInvoice",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36331,7 +36469,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetSalesInvoiceEInvoiceDto"
+                "$ref": "#/components/schemas/SetCustomerBillingEInvoiceDto"
               }
             }
           }
@@ -36344,7 +36482,7 @@
             "description": "Raised by another company, or under a registration that doesn't issue e-invoices."
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36354,20 +36492,20 @@
         ],
         "summary": "Record the e-invoice reference",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/le/sales-invoices/{id}": {
+    "/commerce-api/le/customer-billing/{id}": {
       "get": {
-        "description": "Returns a sales invoice or credit note the legal entity issued or received: its parties as on the document, place of supply, lines with their tax per component, its tax totalled per component and rate, the credit notes raised on it, what was settled and what is still outstanding.",
-        "operationId": "LeSalesInvoicesGatewayController_findById",
+        "description": "Returns a customer invoice or credit note the legal entity issued or received: its parties as on the document, place of supply, lines with their tax per component, its tax totalled per component and rate, the credit notes raised on it, what was settled and what is still outstanding.",
+        "operationId": "LeCustomerBillingGatewayController_findById",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36375,17 +36513,17 @@
         ],
         "responses": {
           "200": {
-            "description": "Sales invoice retrieved.",
+            "description": "Customer invoice retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LeSalesInvoiceDetailResponseDto"
+                  "$ref": "#/components/schemas/LeCustomerBillingDetailResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36393,16 +36531,16 @@
             "bearer": []
           }
         ],
-        "summary": "Get a sales invoice",
+        "summary": "Get a customer invoice",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/le/sales-invoices/table": {
+    "/commerce-api/le/customer-billing/table": {
       "get": {
         "description": "Returns a page of the legal entity's invoices and credit notes (view=ISSUED), those other legal entities raised to it (view=RECEIVED), or its own still waiting for an e-invoice reference (view=E_INVOICE_PENDING), newest first by default, using the user's saved table state for that view.",
-        "operationId": "LeSalesInvoicesGatewayController_getTable",
+        "operationId": "LeCustomerBillingGatewayController_getTable",
         "parameters": [
           {
             "name": "view",
@@ -36435,11 +36573,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Sales invoices retrieved.",
+            "description": "Customer invoices retrieved.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SalesInvoiceTableResponseDto"
+                  "$ref": "#/components/schemas/CustomerBillingTableResponseDto"
                 }
               }
             }
@@ -36450,22 +36588,22 @@
             "bearer": []
           }
         ],
-        "summary": "List sales invoices",
+        "summary": "List customer invoices",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/le/sales-invoices/{id}/invoice.pdf": {
+    "/commerce-api/le/customer-billing/{id}/invoice.pdf": {
       "get": {
         "description": "Streams the invoice as an A4 tax invoice, or a credit note with the invoice it corrects: both parties as on the document, place of supply, and per line the commodity code, quantity, unit, rate, taxable value and tax per component.",
-        "operationId": "LeSalesInvoicesGatewayController_downloadPdf",
+        "operationId": "LeCustomerBillingGatewayController_downloadPdf",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Sales invoice ID",
+            "description": "Customer invoice ID",
             "schema": {
               "type": "string"
             }
@@ -36476,7 +36614,7 @@
             "description": "PDF streamed."
           },
           "404": {
-            "description": "Sales invoice not found."
+            "description": "Customer invoice not found."
           }
         },
         "security": [
@@ -36484,16 +36622,16 @@
             "bearer": []
           }
         ],
-        "summary": "Download a sales invoice PDF",
+        "summary": "Download a customer invoice PDF",
         "tags": [
-          "Commerce - Sales Invoices"
+          "Commerce - Customer Billing"
         ]
       }
     },
-    "/commerce-api/org/sales-invoices/intercompany-balances": {
+    "/commerce-api/org/customer-billing/intercompany-balances": {
       "get": {
         "description": "Returns, for each pair of the organization's legal entities and each currency, what the invoices between them came to, what credit notes took back, what was settled and what the buyer still owes the seller.",
-        "operationId": "OrgSalesInvoicesGatewayController_findIntercompanyBalances",
+        "operationId": "OrgCustomerBillingGatewayController_findIntercompanyBalances",
         "parameters": [],
         "responses": {
           "200": {
@@ -36517,1161 +36655,7 @@
         ],
         "summary": "List intercompany balances",
         "tags": [
-          "Commerce - Sales Invoices"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers": {
-      "post": {
-        "description": "Raises a draft transfer at the site from an internal supplier — another site of the same legal entity — enrolled in a purchasing organization serving the site. One draft per supplier and purchasing organization at a time.",
-        "operationId": "StockTransfersGatewayController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStockTransferDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Stock transfer raised.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedStockTransferResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The supplier is not one of our sites, is the site itself or of another legal entity, or is not enrolled in the purchasing organization."
-          },
-          "409": {
-            "description": "A draft for the supplier exists, or purchasing from it is blocked."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Raise a stock transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/items": {
-      "post": {
-        "description": "Adds an item both sites carry to a draft transfer, in a unit it converts to exactly; the quantity is kept in its stock unit too. Serial-tracked items are not transferred.",
-        "operationId": "StockTransfersGatewayController_addItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddStockTransferItemDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Item added.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedStockTransferItemResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The item is not carried by both sites, the unit does not convert, or the quantity is inexact."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The item is already on the transfer, or the transfer is not a draft."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add an item",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/issues": {
-      "post": {
-        "description": "The supplying site issues stock from its batches against a requested transfer, in part or in full. Stock moves at cost to the receiving site's In Transit location. Between sites under one tax registration it goes on a delivery note; between two, a tax invoice is raised. A transport document is required where a rule for the supplying site's country or region sets one and the value reaches its threshold (a tax invoice is checked against its total).",
-        "operationId": "StockTransfersGatewayController_createIssue",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStockTransferIssueDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Stock issued.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedStockTransferIssueResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A batch is not free, more than is free or left to issue, a fraction of a whole unit, a future date, a site with no tax registration for a tax invoice, a transport document missing where one is required (field transportDocument.number), or one given where none is."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not requested, or the site does not supply it."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Issue stock",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/receipts": {
-      "post": {
-        "description": "The receiving site receives stock in transit, in part or in full, into its storage locations at the cost it was issued at. The transfer completes once everything issued is received or written off and nothing is left to issue.",
-        "operationId": "StockTransfersGatewayController_createReceipt",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStockTransferReceiptDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Stock received.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedStockTransferReceiptResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A line is not in transit, more than is in transit, a fraction of a whole unit, a future date, or not a storage location of the site."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The site does not receive this transfer."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Receive stock",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/write-offs": {
-      "post": {
-        "description": "The receiving site writes off stock in transit that will not arrive, with a reason. It is posted as a receipt of written-off lines and leaves the In Transit location. Between two legal entities lossBorneBy says whose loss it is: SUPPLYING raises the supplying company's credit note on its invoice at the transfer price and books it against the receiving company's copy; RECEIVING leaves the invoice as it stands.",
-        "operationId": "StockTransfersGatewayController_createWriteOff",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateStockTransferWriteOffDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Stock written off.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedStockTransferReceiptResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A line is not in transit, more than is in transit, or lossBorneBy missing between legal entities or given within one."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The site does not receive this transfer."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Write off stock in transit",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/items/{itemId}": {
-      "patch": {
-        "description": "Changes a draft transfer item's unit, quantity or needed-by date.",
-        "operationId": "StockTransfersGatewayController_updateItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Transfer item ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateStockTransferItemDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Item updated.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The unit does not convert, or the quantity is inexact."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not a draft."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Update an item",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      },
-      "delete": {
-        "description": "Removes an item from a draft transfer.",
-        "operationId": "StockTransfersGatewayController_deleteItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Transfer item ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Item removed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not a draft."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove an item",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/notes": {
-      "patch": {
-        "description": "Changes the notes on a transfer the site receives.",
-        "operationId": "StockTransfersGatewayController_changeNotes",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangeStockTransferNotesDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Notes changed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change the notes",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/request": {
-      "post": {
-        "description": "Sends a draft transfer with items to its supplying site, taking both sites' tax registrations as they are now; they decide whether its issues go on a delivery note or a tax invoice.",
-        "operationId": "StockTransfersGatewayController_request",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfer requested.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not a draft, or has no items."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Request a stock transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/issues/{issueId}/reverse": {
-      "post": {
-        "description": "The supplying site takes back an issue nothing of which has arrived: the stock returns to the batches it was picked from at their cost, leaves the receiving site's In Transit location, and both ledgers record it. A tax invoice is credited in full by a credit note, booked against the receiving company's copy when the sites belong to two legal entities.",
-        "operationId": "StockTransfersGatewayController_reverseIssue",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "issueId",
-            "required": true,
-            "in": "path",
-            "description": "Issue ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseStockTransferIssueDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Issue reversed."
-          },
-          "400": {
-            "description": "The site does not supply this transfer, the issue is already reversed, something of it has arrived, or the transfer is no longer open."
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Reverse an issue",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/cancel": {
-      "post": {
-        "description": "Cancels a whole transfer nothing of which is issued yet, saving why.",
-        "operationId": "StockTransfersGatewayController_cancel",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelStockTransferDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Stock transfer cancelled.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "Something is issued, or the transfer changed meanwhile."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cancel a stock transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/items/{itemId}/cancel": {
-      "post": {
-        "description": "Cancels what of a requested item is not issued yet, saving why. A transfer with every item cancelled and nothing issued is cancelled.",
-        "operationId": "StockTransfersGatewayController_cancelItem",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "itemId",
-            "required": true,
-            "in": "path",
-            "description": "Transfer item ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelStockTransferDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Item remainder cancelled.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "Nothing is left to issue, or the transfer is not requested."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cancel what is left of an item",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}": {
-      "get": {
-        "description": "Returns a transfer either of its sites sees: both sites with their tax registration numbers as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.",
-        "operationId": "StockTransfersGatewayController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfer retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a stock transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      },
-      "delete": {
-        "description": "Deletes a draft transfer with its items.",
-        "operationId": "StockTransfersGatewayController_delete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfer deleted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not a draft."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Delete a stock transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/issues/{issueId}": {
-      "get": {
-        "description": "Returns one issue with its batches, value at cost, transport document and tax invoice. The receiving site does not see the locations it left from.",
-        "operationId": "StockTransfersGatewayController_findIssueById",
-        "parameters": [
-          {
-            "name": "issueId",
-            "required": true,
-            "in": "path",
-            "description": "Issue ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Issue retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferIssueResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Issue not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get an issue",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/table": {
-      "get": {
-        "description": "Returns a page of the transfers to the site (view=INCOMING, every status) or of those it supplies (view=OUTGOING, requested and completed), using the user's saved table state.",
-        "operationId": "StockTransfersGatewayController_getTable",
-        "parameters": [
-          {
-            "name": "view",
-            "required": true,
-            "in": "query",
-            "description": "INCOMING lists the transfers to the site; OUTGOING those it supplies, once requested",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "INCOMING",
-                "OUTGOING"
-              ]
-            }
-          },
-          {
-            "description": "INCOMING lists the transfers to the site; OUTGOING those it supplies, once requested",
-            "name": "view",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "INCOMING",
-                "OUTGOING"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfers retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List stock transfers",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/items/table": {
-      "get": {
-        "description": "Returns a page of the items with how much of each is issued, in transit, received, written off, cancelled and left, in its stock unit.",
-        "operationId": "StockTransfersGatewayController_getItemsTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Items retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferItemTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s items",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/issues/table": {
-      "get": {
-        "description": "Returns a page of the issues made against it.",
-        "operationId": "StockTransfersGatewayController_getIssuesTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Issues retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferIssueTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s issues",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/receipts/table": {
-      "get": {
-        "description": "Returns a page of the receipts and write-offs posted against it.",
-        "operationId": "StockTransfersGatewayController_getReceiptsTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Receipts retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferReceiptTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s receipts",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/counts": {
-      "get": {
-        "description": "Returns how many rows each tab of the transfer page holds.",
-        "operationId": "StockTransfersGatewayController_findCounts",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Counts retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferCountsResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Count a transfer’s items, issues and receipts",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/actions": {
-      "get": {
-        "description": "Returns the actions open to the site now — the receiving site edits, requests, cancels, deletes and receives; the supplying site issues — and why each other one is blocked.",
-        "operationId": "StockTransfersGatewayController_findActions",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Actions retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferActionsResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get what the site can do with a transfer",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/issue-plan": {
-      "get": {
-        "description": "Returns, per item left to issue, every batch of the supplying site with free stock, earliest expiry first, with what the plan takes from each; the document an issue makes, its value at cost and the transport document the supplying site's country or region requires, if any, and whether the value reaches its threshold.",
-        "operationId": "StockTransfersGatewayController_findIssuePlan",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Issue plan retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferIssuePlanResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Propose an issue",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/{id}/receipt-plan": {
-      "get": {
-        "description": "Returns every issued batch still on its way to the site, with what of it is in transit.",
-        "operationId": "StockTransfersGatewayController_findReceiptPlan",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Receipt plan retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/StockTransferReceiptPlanLineResponseDto"
-                  }
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List what is in transit",
-        "tags": [
-          "Commerce - Stock Transfers"
-        ]
-      }
-    },
-    "/commerce-api/site/stock-transfers/issues/{issueId}/delivery-note.pdf": {
-      "get": {
-        "description": "Streams a delivery note issue as an A4 delivery note: consigner and consignee with their tax registration number and address, the note's number and date, the transport document, and per batch the item, commodity code, batch, expiry, quantity and cost.",
-        "operationId": "StockTransfersGatewayController_downloadDeliveryNotePdf",
-        "parameters": [
-          {
-            "name": "issueId",
-            "required": true,
-            "in": "path",
-            "description": "Issue ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "PDF streamed."
-          },
-          "400": {
-            "description": "The issue went out on a tax invoice."
-          },
-          "404": {
-            "description": "Issue not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Download a delivery note PDF",
-        "tags": [
-          "Commerce - Stock Transfers"
+          "Commerce - Customer Billing"
         ]
       }
     },
@@ -46141,7 +45125,7 @@
     },
     "/commerce-api/org/suppliers": {
       "post": {
-        "description": "The supplier master, kept once for the organization: party, code and central blocks. Buying terms are set per purchasing organization and money data per legal entity.",
+        "description": "The supplier master, kept once for the organization: central blocks and notes, and by kind either another business or person (its party and a code) or one of our sites (picked with its legal entity's company, under the site's code, which follows the site). A site of ours offers its own legal entity every item the site carries and has no prices or quotations. Buying terms are set per purchasing organization and money data per legal entity.",
         "operationId": "OrgSuppliersGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -46149,48 +45133,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSupplierDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedSupplierResponseDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateExternalSupplierDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateInternalSupplierDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "EXTERNAL": "#/components/schemas/CreateExternalSupplierDto",
+                    "INTERNAL": "#/components/schemas/CreateInternalSupplierDto"
+                  }
                 }
-              }
-            }
-          },
-          "409": {
-            "description": "The party is already a supplier, or the code is taken."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Create a supplier of the organization",
-        "tags": [
-          "Commerce - Org Suppliers"
-        ]
-      }
-    },
-    "/commerce-api/org/suppliers/internal": {
-      "post": {
-        "description": "One of the organization's sites supplies the others by stock transfer: the supplier is its legal entity's party under the site's code, enrolled in each purchasing organization named with purchase type STOCK_TRANSFER in the legal entity's currency and no payment term. It offers every item the site carries, in any unit the item can use; it has no supplier items, prices or quotations.",
-        "operationId": "OrgSuppliersGatewayController_createInternal",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateInternalSupplierDto"
               }
             }
           }
@@ -46207,13 +45164,13 @@
             }
           },
           "400": {
-            "description": "The site or a purchasing organization is inactive, or the legal entity's party isn't set up."
+            "description": "The site is inactive, or isn't one of the company's legal entity."
           },
           "404": {
-            "description": "The site or a purchasing organization was not found."
+            "description": "The site was not found."
           },
           "409": {
-            "description": "The site already is an internal supplier, or another supplier has the site's code."
+            "description": "The party or the site already is a supplier, or the code is taken."
           }
         },
         "security": [
@@ -46221,7 +45178,7 @@
             "bearer": []
           }
         ],
-        "summary": "Make a site an internal supplier",
+        "summary": "Create a supplier of the organization",
         "tags": [
           "Commerce - Org Suppliers"
         ]
@@ -56644,11 +55601,12 @@
             "name": "mode",
             "required": false,
             "in": "query",
-            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto.",
+            "description": "The picker mode; plain when none. Each mode takes the inputs of its own DTO: plain → PartiesSelectQueryDto, notSupplier → NotSupplierPartiesSelectQueryDto, legalEntity → LegalEntityCompaniesSelectQueryDto.",
             "schema": {
               "enum": [
                 "plain",
-                "notSupplier"
+                "notSupplier",
+                "legalEntity"
               ],
               "type": "string"
             }
@@ -59937,7 +58895,7 @@
     },
     "/commerce-api/po/purchases/{id}/cancel": {
       "post": {
-        "description": "Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and its lines off draft stock transfers, and what is open on sent POs and still to issue on requested transfers is cancelled.",
+        "description": "Cancels the purchase with a reason while nothing of it is received or invoiced: its schedule lines come off draft purchase orders and what is open on sent ones is cancelled.",
         "operationId": "PoPurchasesGatewayController_cancel",
         "parameters": [
           {
@@ -59991,7 +58949,7 @@
     },
     "/commerce-api/po/purchases/{id}/close": {
       "post": {
-        "description": "Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders and lines off draft stock transfers, what is open on sent POs and still to issue on requested transfers is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.",
+        "description": "Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders, what is open on sent ones is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.",
         "operationId": "PoPurchasesGatewayController_close",
         "parameters": [
           {
@@ -60045,7 +59003,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/release": {
       "post": {
-        "description": "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; allocations to one of our sites join the site's open draft stock transfer from it for the purchasing group the same way, for the purchasing org to request; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
+        "description": "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
         "operationId": "PoPurchasesGatewayController_releaseItems",
         "parameters": [
           {
@@ -60102,7 +59060,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/unrelease": {
       "post": {
-        "description": "Takes the selected released items back to allocating while nothing of them is past a draft PO or a draft stock transfer: their schedule lines and transfer lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.",
+        "description": "Takes the selected released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted. Refused whole otherwise — each named in `errors` as `itemIds.<itemId>`.",
         "operationId": "PoPurchasesGatewayController_unreleaseItems",
         "parameters": [
           {
@@ -60140,7 +59098,7 @@
             "description": "Purchase not found, or an item is not on it."
           },
           "409": {
-            "description": "An item is on a purchase order or stock transfer past its draft."
+            "description": "An item is on a purchase order past its draft."
           }
         },
         "security": [
@@ -60156,7 +59114,7 @@
     },
     "/commerce-api/po/purchases/items/release": {
       "post": {
-        "description": "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency, allocations to one of our sites the site's open draft stock transfer from it; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
+        "description": "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
         "operationId": "PoPurchasesGatewayController_releaseListedItems",
         "parameters": [],
         "requestBody": {
@@ -60203,7 +59161,7 @@
     },
     "/commerce-api/po/purchases/items/order": {
       "post": {
-        "description": "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate); allocations to one of our sites go onto the site's open draft stock transfer from it. Refused whole when any allocation is not released, is of a type received directly, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
+        "description": "Puts what the selected allocations (at most 500) still have to order onto their suppliers' open draft PO at each item's site in their currency, a new draft being made when none is open (a foreign-currency one needs its rate). Refused whole when any allocation is not released, is not of a type that orders on purchase orders, has nothing left to order, or its supplier or item cannot be bought — each named in `errors` as `allocationIds.<allocationId>`.",
         "operationId": "PoPurchasesGatewayController_orderListedItems",
         "parameters": [],
         "requestBody": {
@@ -60242,7 +59200,7 @@
             "bearer": []
           }
         ],
-        "summary": "Put released allocations on draft POs and transfers",
+        "summary": "Put released allocations on draft POs",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -61265,7 +60223,7 @@
     },
     "/commerce-api/po/purchases/{id}/items/release-preview": {
       "post": {
-        "description": "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency) and the draft stock transfers for items allocated to one of our sites (per site, internal supplier and purchasing group), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
+        "description": "Returns, for the selected items, the draft POs the release joins or opens (per site, supplier, purchasing group and currency), the currency pairs that need an exchange rate into a legal entity's currency, the items that wait for a direct receipt and what keeps each item from being released — including suppliers not set up at the legal entity of an item's site. A POST because it carries the item list; it changes nothing.",
         "operationId": "PoPurchasesGatewayController_findReleasePreview",
         "parameters": [
           {
@@ -63580,369 +62538,6 @@
         "summary": "Where a quotation can be posted",
         "tags": [
           "Commerce - Purchasing Org Quotations"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/request": {
-      "post": {
-        "description": "Sends one of the purchasing organization's draft transfers to its supplying site, taking both sites' tax registrations as they are now.",
-        "operationId": "PoStockTransfersGatewayController_request",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfer requested.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "The transfer is not a draft, has no items, or is another purchasing organization's or group's."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Request a stock transfer",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/cancel": {
-      "post": {
-        "description": "Cancels one of the purchasing organization's transfers nothing of which is issued yet, saving why; the purchase items its allocations came from go back to allocating where nothing else holds them.",
-        "operationId": "PoStockTransfersGatewayController_cancel",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CancelStockTransferDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Stock transfer cancelled.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          },
-          "409": {
-            "description": "Something is issued, or the transfer changed meanwhile."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Cancel a stock transfer",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}": {
-      "get": {
-        "description": "Returns a transfer to one of the purchasing organization’s sites: both sites with their tax registration numbers as taken on request, the supplier, the purchasing organization, notes, progress and timestamps.",
-        "operationId": "PoStockTransfersGatewayController_findById",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Stock transfer retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get a stock transfer",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/table": {
-      "get": {
-        "description": "Returns a page of the purchasing organization's transfers in the caller's purchasing groups, filtered by status, receiving site and supplier from the user's saved table state.",
-        "operationId": "PoStockTransfersGatewayController_getTable",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "Stock transfers retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List stock transfers",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/items/table": {
-      "get": {
-        "description": "Returns a page of the items with how much of each is issued, in transit, received, written off, cancelled and left, in its stock unit.",
-        "operationId": "PoStockTransfersGatewayController_getItemsTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Items retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferItemTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s items",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/issues/table": {
-      "get": {
-        "description": "Returns a page of the issues made against it.",
-        "operationId": "PoStockTransfersGatewayController_getIssuesTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Issues retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferIssueTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s issues",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/receipts/table": {
-      "get": {
-        "description": "Returns a page of the receipts and write-offs posted against it.",
-        "operationId": "PoStockTransfersGatewayController_getReceiptsTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Receipts retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferReceiptTableResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "List a transfer’s receipts",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/counts": {
-      "get": {
-        "description": "Returns how many rows each tab of the transfer page holds.",
-        "operationId": "PoStockTransfersGatewayController_findCounts",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Counts retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferCountsResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Count a transfer’s items, issues and receipts",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
-        ]
-      }
-    },
-    "/po/stock-transfers/{id}/actions": {
-      "get": {
-        "description": "Returns the actions open to the purchasing organization now — it requests its drafts and cancels its transfers nothing of which is issued; the sites do the rest — and why each other one is blocked.",
-        "operationId": "PoStockTransfersGatewayController_findActions",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Stock transfer ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Actions retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StockTransferActionsResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Stock transfer not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get what the purchasing organization can do with a transfer",
-        "tags": [
-          "Commerce - Purchasing Org Stock Transfers"
         ]
       }
     },
@@ -69073,6 +67668,22 @@
             "type": "boolean",
             "description": "When true, leaves out the sites that already are internal suppliers — the ones that can still become one",
             "example": true
+          },
+          "legalEntityId": {
+            "type": "string",
+            "description": "Only this legal entity's sites"
+          },
+          "types": {
+            "type": "array",
+            "description": "Only sites of these types (comma-separated or repeated); every type when omitted",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OUTLET",
+                "WAREHOUSE",
+                "PRODUCTION"
+              ]
+            }
           }
         },
         "required": [
@@ -79540,6 +78151,20 @@
             "type": "object",
             "description": "Notes of the receipt; null clears them",
             "nullable": true
+          },
+          "transitLossBorneBy": {
+            "type": "string",
+            "description": "From another of our companies: whose loss what the receipt writes off is; null clears it",
+            "enum": [
+              "SUPPLYING",
+              "RECEIVING"
+            ],
+            "nullable": true
+          },
+          "writeOffReason": {
+            "type": "object",
+            "description": "Why stock from another of our sites is written off; null clears it",
+            "nullable": true
           }
         }
       },
@@ -79553,6 +78178,10 @@
           "rejectedQuantity": {
             "type": "number",
             "description": "Part of the received quantity rejected on arrival"
+          },
+          "writtenOffQuantity": {
+            "type": "number",
+            "description": "Part of the received quantity lost or damaged on its way from another of our sites, written off on posting"
           }
         }
       },
@@ -79767,6 +78396,24 @@
             "description": "Notes",
             "nullable": true
           },
+          "writeOffReason": {
+            "type": "object",
+            "description": "Why stock from another of our sites is written off",
+            "nullable": true
+          },
+          "transitLossBorneBy": {
+            "type": "string",
+            "description": "From another of our companies: whose loss what is written off is",
+            "enum": [
+              "SUPPLYING",
+              "RECEIVING"
+            ],
+            "nullable": true
+          },
+          "suppliedByOtherCompany": {
+            "type": "boolean",
+            "description": "Shipped by a site of another of our companies"
+          },
           "postedAt": {
             "type": "object",
             "description": "ISO timestamp of posting",
@@ -79794,6 +78441,7 @@
           "deliverySource",
           "poNumbers",
           "receivedDate",
+          "suppliedByOtherCompany",
           "createdAt"
         ]
       },
@@ -79915,6 +78563,14 @@
             "type": "number",
             "description": "Quantity rejected, in the item's primary unit"
           },
+          "writtenOffQuantity": {
+            "type": "number",
+            "description": "Quantity lost or damaged on its way from another of our sites, written off on posting"
+          },
+          "writtenOffPrimaryQty": {
+            "type": "number",
+            "description": "Quantity written off, in the item's primary unit"
+          },
           "acceptedQty": {
             "type": "number",
             "description": "Received less rejected — what goes into stock"
@@ -79993,6 +78649,8 @@
           "rejectedQuantity",
           "receivedPrimaryQty",
           "rejectedPrimaryQty",
+          "writtenOffQuantity",
+          "writtenOffPrimaryQty",
           "acceptedQty",
           "distributedQty",
           "orderedQty",
@@ -83935,6 +82593,38 @@
           "shipmentStatus"
         ]
       },
+      "SetOrderTransportDocumentDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Number of the transport document, e.g. an e-way bill number",
+            "example": "331009876543"
+          },
+          "date": {
+            "type": "string",
+            "description": "Date of the transport document",
+            "example": "2026-12-19"
+          }
+        },
+        "required": [
+          "number",
+          "date"
+        ]
+      },
+      "ReverseOrderDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "description": "Where at this site the stock taken back goes",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "returnLocationId"
+        ]
+      },
       "UpdateOrderChargesDto": {
         "type": "object",
         "properties": {
@@ -85309,7 +83999,18 @@
           },
           "paymentTermId": {
             "type": "string",
-            "description": "Payment term, from the supplier's enrollment at the order's site"
+            "description": "Payment term, from the supplier's enrollment at the order's site; null for a PO to one of our sites, which has none",
+            "nullable": true
+          },
+          "supplyingSiteId": {
+            "type": "string",
+            "description": "The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoiceExpected": {
+            "type": "boolean",
+            "description": "Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration"
           },
           "purchases": {
             "description": "Purchases whose allocations are scheduled on its lines; empty for a manual order",
@@ -85486,7 +84187,7 @@
           "status",
           "receiptStatus",
           "invoiceStatus",
-          "paymentTermId",
+          "invoiceExpected",
           "purchases",
           "currencyCode",
           "exchangeRate",
@@ -85611,7 +84312,18 @@
           },
           "paymentTermId": {
             "type": "string",
-            "description": "Payment term, from the supplier's enrollment at the order's site"
+            "description": "Payment term, from the supplier's enrollment at the order's site; null for a PO to one of our sites, which has none",
+            "nullable": true
+          },
+          "supplyingSiteId": {
+            "type": "string",
+            "description": "The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoiceExpected": {
+            "type": "boolean",
+            "description": "Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration"
           },
           "purchases": {
             "description": "Purchases whose allocations are scheduled on its lines; empty for a manual order",
@@ -85753,7 +84465,7 @@
           "status",
           "receiptStatus",
           "invoiceStatus",
-          "paymentTermId",
+          "invoiceExpected",
           "purchases",
           "currencyCode",
           "exchangeRate",
@@ -86272,16 +84984,16 @@
           },
           "source": {
             "type": "string",
-            "description": "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
+            "description": "Entered from the supplier's document, self-invoiced, or made with the tax invoice of what another of our companies' sites shipped",
             "enum": [
               "ENTERED",
               "SELF_INVOICED",
               "INTERCOMPANY"
             ]
           },
-          "salesInvoiceId": {
+          "customerBillingId": {
             "type": "string",
-            "description": "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+            "description": "The supplying legal entity's customer invoice an INTERCOMPANY invoice was made with; null otherwise",
             "nullable": true
           },
           "currencyCode": {
@@ -86380,7 +85092,7 @@
           },
           "canEdit": {
             "type": "boolean",
-            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)"
+            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany customer invoice)"
           },
           "canPost": {
             "type": "boolean",
@@ -86388,7 +85100,7 @@
           },
           "canCancel": {
             "type": "boolean",
-            "description": "Whether the invoice can be cancelled; never one made with an intercompany sales invoice"
+            "description": "Whether the invoice can be cancelled; never one made with an intercompany customer invoice"
           },
           "canDelete": {
             "type": "boolean",
@@ -90850,7 +89562,7 @@
           "lotCount"
         ]
       },
-      "SalesInvoiceSiteResponseDto": {
+      "CustomerBillingSiteResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -90874,12 +89586,31 @@
           "code"
         ]
       },
-      "SalesInvoiceRefResponseDto": {
+      "CustomerBillingSourceResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderNumber": {
+            "type": "string",
+            "description": "Number of the order billed",
+            "example": "ORD-00042"
+          },
+          "deliveryNumber": {
+            "type": "string",
+            "description": "Number of the delivery billed",
+            "example": "DLV-00007"
+          }
+        },
+        "required": [
+          "orderNumber",
+          "deliveryNumber"
+        ]
+      },
+      "CustomerBillingRefResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Sales invoice ID"
+            "description": "Customer invoice ID"
           },
           "invoiceNumber": {
             "type": "string",
@@ -90898,7 +89629,7 @@
           "invoiceDate"
         ]
       },
-      "SalesInvoicePaymentTermResponseDto": {
+      "CustomerBillingPaymentTermResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -90916,7 +89647,7 @@
           "name"
         ]
       },
-      "SalesInvoicePaymentResponseDto": {
+      "CustomerBillingPaymentResponseDto": {
         "type": "object",
         "properties": {
           "dueDate": {
@@ -90925,7 +89656,7 @@
             "example": "2027-01-14"
           },
           "paymentTerm": {
-            "$ref": "#/components/schemas/SalesInvoicePaymentTermResponseDto"
+            "$ref": "#/components/schemas/CustomerBillingPaymentTermResponseDto"
           },
           "status": {
             "type": "string",
@@ -90952,7 +89683,7 @@
           "outstanding"
         ]
       },
-      "SalesInvoicePlaceOfSupplyResponseDto": {
+      "CustomerBillingPlaceOfSupplyResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -90976,7 +89707,7 @@
           "name"
         ]
       },
-      "SalesInvoiceLineTaxResponseDto": {
+      "CustomerBillingLineTaxResponseDto": {
         "type": "object",
         "properties": {
           "taxComponentId": {
@@ -91024,7 +89755,7 @@
           "taxAmount"
         ]
       },
-      "SalesInvoiceLineResponseDto": {
+      "CustomerBillingLineResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -91041,9 +89772,23 @@
             "nullable": true,
             "description": "On a credit note, the invoice line it corrects"
           },
+          "lineType": {
+            "type": "string",
+            "description": "ITEM, a line of the order; or CHARGE, a delivery or service charge or a discount",
+            "enum": [
+              "ITEM",
+              "CHARGE"
+            ]
+          },
+          "orderItemId": {
+            "type": "string",
+            "description": "The order line it bills; null on a charge",
+            "nullable": true
+          },
           "inventoryItemId": {
             "type": "string",
-            "description": "Inventory item ID"
+            "description": "The stocked item on a B2B order's line; null on a shop order's line and on a charge",
+            "nullable": true
           },
           "itemName": {
             "type": "string",
@@ -91052,8 +89797,9 @@
           },
           "itemSku": {
             "type": "string",
-            "description": "Item SKU, as on the invoice",
-            "example": "dolo-650"
+            "description": "Item code, as on the invoice",
+            "example": "dolo-650",
+            "nullable": true
           },
           "commodityCode": {
             "type": "string",
@@ -91063,12 +89809,14 @@
           },
           "uomId": {
             "type": "string",
-            "description": "Unit of the line"
+            "description": "Unit of a B2B order's line",
+            "nullable": true
           },
           "uomSymbol": {
             "type": "string",
             "description": "Unit symbol, as on the invoice",
-            "example": "strip"
+            "example": "strip",
+            "nullable": true
           },
           "unitQty": {
             "type": "string",
@@ -91078,7 +89826,8 @@
           "stockQty": {
             "type": "string",
             "description": "Quantity in the item's stock unit",
-            "example": "30"
+            "example": "30",
+            "nullable": true
           },
           "unitPrice": {
             "description": "Price of one line unit: taxable value over quantity, rounded half up",
@@ -91114,13 +89863,14 @@
           },
           "taxClassId": {
             "type": "string",
-            "description": "Tax class that taxed the line"
+            "description": "Tax class that taxed a B2B order's line",
+            "nullable": true
           },
           "taxes": {
             "description": "Tax per component",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceLineTaxResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingLineTaxResponseDto"
             }
           }
         },
@@ -91128,18 +89878,13 @@
           "id",
           "lineNumber",
           "correctsLineId",
-          "inventoryItemId",
+          "lineType",
           "itemName",
-          "itemSku",
-          "uomId",
-          "uomSymbol",
           "unitQty",
-          "stockQty",
           "unitPrice",
           "taxableValue",
           "taxAmount",
           "lineTotal",
-          "taxClassId",
           "taxes"
         ]
       },
@@ -91160,17 +89905,10 @@
             "description": "Credit note date (YYYY-MM-DD)",
             "example": "2026-12-16"
           },
-          "sourceType": {
+          "orderDeliveryId": {
             "type": "string",
-            "description": "Document it was raised for",
-            "enum": [
-              "STOCK_TRANSFER_ISSUE",
-              "STOCK_TRANSFER_RECEIPT"
-            ]
-          },
-          "sourceId": {
-            "type": "string",
-            "description": "ID of the source document"
+            "description": "The order delivery it was raised for",
+            "format": "uuid"
           },
           "totalAmount": {
             "description": "Credited, tax included",
@@ -91185,12 +89923,11 @@
           "id",
           "invoiceNumber",
           "invoiceDate",
-          "sourceType",
-          "sourceId",
+          "orderDeliveryId",
           "totalAmount"
         ]
       },
-      "SalesInvoiceSettlementResponseDto": {
+      "CustomerBillingSettlementResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -91235,12 +89972,12 @@
           "createdAt"
         ]
       },
-      "SalesInvoiceDetailResponseDto": {
+      "CustomerBillingDetailResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Sales invoice ID"
+            "description": "Customer invoice ID"
           },
           "legalEntityId": {
             "type": "string",
@@ -91250,19 +89987,22 @@
             "description": "Site that issued the invoice",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
           "buyerLegalEntityId": {
-            "type": "string",
-            "description": "Buyer's legal entity"
+            "type": "object",
+            "description": "Buyer's legal entity; null on a shop sale",
+            "nullable": true
           },
           "buyerSite": {
-            "description": "Site the invoice is addressed to",
+            "description": "Site of ours the invoice is addressed to; null on a shop sale",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
@@ -91274,17 +90014,30 @@
               "CREDIT_NOTE"
             ]
           },
-          "sourceType": {
+          "partyId": {
             "type": "string",
-            "description": "Document it was raised for",
-            "enum": [
-              "STOCK_TRANSFER_ISSUE",
-              "STOCK_TRANSFER_RECEIPT"
-            ]
+            "description": "The buyer's party",
+            "format": "uuid"
           },
-          "sourceId": {
+          "orderId": {
             "type": "string",
-            "description": "ID of the source document"
+            "description": "The order it bills",
+            "format": "uuid"
+          },
+          "orderDeliveryId": {
+            "type": "string",
+            "description": "The delivery of the order it bills",
+            "format": "uuid"
+          },
+          "source": {
+            "description": "Numbers of the order and delivery billed; null where the viewer can't read the seller's orders",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBillingSourceResponseDto"
+              }
+            ]
           },
           "correctsInvoice": {
             "nullable": true,
@@ -91292,7 +90045,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceRefResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingRefResponseDto"
               }
             ]
           },
@@ -91312,18 +90065,20 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoicePaymentResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingPaymentResponseDto"
               }
             ]
           },
           "sellerRegistrationId": {
-            "type": "string",
-            "description": "Seller's tax registration ID"
+            "type": "object",
+            "description": "Seller's tax registration ID; null where that side is not registered",
+            "nullable": true
           },
           "sellerRegistrationNumber": {
-            "type": "string",
-            "description": "Seller's tax registration number, as on the invoice",
-            "example": "36AAZFP5239K1ZD"
+            "type": "object",
+            "description": "Seller's tax registration number, as on the invoice; null where that side is not registered",
+            "example": "36AAZFP5239K1ZD",
+            "nullable": true
           },
           "sellerLegalName": {
             "type": "string",
@@ -91340,13 +90095,15 @@
             ]
           },
           "buyerRegistrationId": {
-            "type": "string",
-            "description": "Buyer's tax registration ID"
+            "type": "object",
+            "description": "Buyer's tax registration ID; null where that side is not registered",
+            "nullable": true
           },
           "buyerRegistrationNumber": {
-            "type": "string",
-            "description": "Buyer's tax registration number, as on the invoice",
-            "example": "29AAZFP5239K1ZB"
+            "type": "object",
+            "description": "Buyer's tax registration number, as on the invoice; null where that side is not registered",
+            "example": "29AAZFP5239K1ZB",
+            "nullable": true
           },
           "buyerLegalName": {
             "type": "string",
@@ -91368,7 +90125,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoicePlaceOfSupplyResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingPlaceOfSupplyResponseDto"
               }
             ]
           },
@@ -91432,14 +90189,14 @@
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceLineResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingLineResponseDto"
             }
           },
           "taxSummary": {
             "description": "Tax totalled per component and rate",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceLineTaxResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingLineTaxResponseDto"
             }
           },
           "creditNotes": {
@@ -91453,7 +90210,7 @@
             "description": "Payments recorded against the invoice, oldest first",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceSettlementResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingSettlementResponseDto"
             }
           }
         },
@@ -91461,20 +90218,15 @@
           "id",
           "legalEntityId",
           "sellerSite",
-          "buyerLegalEntityId",
-          "buyerSite",
           "documentType",
-          "sourceType",
-          "sourceId",
+          "partyId",
+          "orderId",
+          "orderDeliveryId",
           "correctsInvoice",
           "invoiceNumber",
           "invoiceDate",
           "payment",
-          "sellerRegistrationId",
-          "sellerRegistrationNumber",
           "sellerLegalName",
-          "buyerRegistrationId",
-          "buyerRegistrationNumber",
           "buyerLegalName",
           "currencyCode",
           "subtotal",
@@ -91488,12 +90240,12 @@
           "settlements"
         ]
       },
-      "SalesInvoiceResponseDto": {
+      "CustomerBillingResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Sales invoice ID"
+            "description": "Customer invoice ID"
           },
           "invoiceNumber": {
             "type": "string",
@@ -91538,51 +90290,63 @@
             "nullable": true,
             "description": "The invoice a credit note corrects; null on an invoice"
           },
-          "sourceType": {
+          "partyId": {
             "type": "string",
-            "description": "Document it was raised for: an issue (invoice, or credit note on reversing it) or a receipt (credit note on a write-off)",
-            "enum": [
-              "STOCK_TRANSFER_ISSUE",
-              "STOCK_TRANSFER_RECEIPT"
-            ]
+            "description": "The buyer's party",
+            "format": "uuid"
           },
-          "sourceId": {
+          "buyerLegalName": {
             "type": "string",
-            "description": "ID of the source document"
+            "description": "The buyer's name as on the invoice"
+          },
+          "orderId": {
+            "type": "string",
+            "description": "The order it bills",
+            "format": "uuid"
+          },
+          "orderDeliveryId": {
+            "type": "string",
+            "description": "The delivery of the order it bills",
+            "format": "uuid"
           },
           "legalEntityId": {
             "type": "string",
             "description": "Seller's legal entity"
           },
           "buyerLegalEntityId": {
-            "type": "string",
-            "description": "Buyer's legal entity"
+            "type": "object",
+            "description": "Buyer's legal entity; null on a shop sale",
+            "nullable": true
           },
           "sellerSite": {
             "description": "Site that issued the invoice",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
           "buyerSite": {
-            "description": "Site the invoice is addressed to",
+            "description": "Site of ours the invoice is addressed to; null on a shop sale",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
           "sellerRegistrationNumber": {
             "type": "string",
-            "description": "Seller's tax registration number, as on the invoice",
-            "example": "36AAZFP5239K1ZD"
+            "description": "Seller's tax registration number, as on the invoice; null for a site without one",
+            "example": "36AAZFP5239K1ZD",
+            "nullable": true
           },
           "buyerRegistrationNumber": {
             "type": "string",
-            "description": "Buyer's tax registration number, as on the invoice",
-            "example": "29AAZFP5239K1ZB"
+            "description": "Buyer's tax registration number, as on the invoice; null for a customer without one",
+            "example": "29AAZFP5239K1ZB",
+            "nullable": true
           },
           "subtotal": {
             "description": "Taxable value of all lines",
@@ -91622,27 +90386,25 @@
           "eInvoicePending",
           "documentType",
           "correctsInvoiceId",
-          "sourceType",
-          "sourceId",
+          "partyId",
+          "buyerLegalName",
+          "orderId",
+          "orderDeliveryId",
           "legalEntityId",
-          "buyerLegalEntityId",
           "sellerSite",
-          "buyerSite",
-          "sellerRegistrationNumber",
-          "buyerRegistrationNumber",
           "subtotal",
           "taxAmount",
           "totalAmount",
           "createdAt"
         ]
       },
-      "SalesInvoiceTableResponseDto": {
+      "CustomerBillingTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingResponseDto"
             }
           },
           "count": {
@@ -91663,7 +90425,7 @@
           "state"
         ]
       },
-      "RecordSalesInvoiceSettlementDto": {
+      "RecordCustomerBillingSettlementDto": {
         "type": "object",
         "properties": {
           "amount": {
@@ -91701,7 +90463,7 @@
           "method"
         ]
       },
-      "CreatedSalesInvoiceSettlementResponseDto": {
+      "CreatedCustomerBillingSettlementResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -91713,7 +90475,7 @@
           "id"
         ]
       },
-      "SetSalesInvoiceEInvoiceDto": {
+      "SetCustomerBillingEInvoiceDto": {
         "type": "object",
         "properties": {
           "reference": {
@@ -91740,12 +90502,12 @@
           "ackDate"
         ]
       },
-      "LeSalesInvoiceDetailResponseDto": {
+      "LeCustomerBillingDetailResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "Sales invoice ID"
+            "description": "Customer invoice ID"
           },
           "legalEntityId": {
             "type": "string",
@@ -91755,19 +90517,22 @@
             "description": "Site that issued the invoice",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
           "buyerLegalEntityId": {
-            "type": "string",
-            "description": "Buyer's legal entity"
+            "type": "object",
+            "description": "Buyer's legal entity; null on a shop sale",
+            "nullable": true
           },
           "buyerSite": {
-            "description": "Site the invoice is addressed to",
+            "description": "Site of ours the invoice is addressed to; null on a shop sale",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceSiteResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingSiteResponseDto"
               }
             ]
           },
@@ -91779,17 +90544,30 @@
               "CREDIT_NOTE"
             ]
           },
-          "sourceType": {
+          "partyId": {
             "type": "string",
-            "description": "Document it was raised for",
-            "enum": [
-              "STOCK_TRANSFER_ISSUE",
-              "STOCK_TRANSFER_RECEIPT"
-            ]
+            "description": "The buyer's party",
+            "format": "uuid"
           },
-          "sourceId": {
+          "orderId": {
             "type": "string",
-            "description": "ID of the source document"
+            "description": "The order it bills",
+            "format": "uuid"
+          },
+          "orderDeliveryId": {
+            "type": "string",
+            "description": "The delivery of the order it bills",
+            "format": "uuid"
+          },
+          "source": {
+            "description": "Numbers of the order and delivery billed; null where the viewer can't read the seller's orders",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBillingSourceResponseDto"
+              }
+            ]
           },
           "correctsInvoice": {
             "nullable": true,
@@ -91797,7 +90575,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoiceRefResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingRefResponseDto"
               }
             ]
           },
@@ -91817,18 +90595,20 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoicePaymentResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingPaymentResponseDto"
               }
             ]
           },
           "sellerRegistrationId": {
-            "type": "string",
-            "description": "Seller's tax registration ID"
+            "type": "object",
+            "description": "Seller's tax registration ID; null where that side is not registered",
+            "nullable": true
           },
           "sellerRegistrationNumber": {
-            "type": "string",
-            "description": "Seller's tax registration number, as on the invoice",
-            "example": "36AAZFP5239K1ZD"
+            "type": "object",
+            "description": "Seller's tax registration number, as on the invoice; null where that side is not registered",
+            "example": "36AAZFP5239K1ZD",
+            "nullable": true
           },
           "sellerLegalName": {
             "type": "string",
@@ -91845,13 +90625,15 @@
             ]
           },
           "buyerRegistrationId": {
-            "type": "string",
-            "description": "Buyer's tax registration ID"
+            "type": "object",
+            "description": "Buyer's tax registration ID; null where that side is not registered",
+            "nullable": true
           },
           "buyerRegistrationNumber": {
-            "type": "string",
-            "description": "Buyer's tax registration number, as on the invoice",
-            "example": "29AAZFP5239K1ZB"
+            "type": "object",
+            "description": "Buyer's tax registration number, as on the invoice; null where that side is not registered",
+            "example": "29AAZFP5239K1ZB",
+            "nullable": true
           },
           "buyerLegalName": {
             "type": "string",
@@ -91873,7 +90655,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SalesInvoicePlaceOfSupplyResponseDto"
+                "$ref": "#/components/schemas/CustomerBillingPlaceOfSupplyResponseDto"
               }
             ]
           },
@@ -91937,14 +90719,14 @@
           "lines": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceLineResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingLineResponseDto"
             }
           },
           "taxSummary": {
             "description": "Tax totalled per component and rate",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceLineTaxResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingLineTaxResponseDto"
             }
           },
           "creditNotes": {
@@ -91958,7 +90740,7 @@
             "description": "Payments recorded against the invoice, oldest first",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SalesInvoiceSettlementResponseDto"
+              "$ref": "#/components/schemas/CustomerBillingSettlementResponseDto"
             }
           },
           "issuedHere": {
@@ -91970,20 +90752,15 @@
           "id",
           "legalEntityId",
           "sellerSite",
-          "buyerLegalEntityId",
-          "buyerSite",
           "documentType",
-          "sourceType",
-          "sourceId",
+          "partyId",
+          "orderId",
+          "orderDeliveryId",
           "correctsInvoice",
           "invoiceNumber",
           "invoiceDate",
           "payment",
-          "sellerRegistrationId",
-          "sellerRegistrationNumber",
           "sellerLegalName",
-          "buyerRegistrationId",
-          "buyerRegistrationNumber",
           "buyerLegalName",
           "currencyCode",
           "subtotal",
@@ -92081,1752 +90858,6 @@
           "creditedAmount",
           "paidAmount",
           "outstandingAmount"
-        ]
-      },
-      "CreateStockTransferDto": {
-        "type": "object",
-        "properties": {
-          "supplierId": {
-            "type": "string",
-            "description": "An internal supplier: the site of ours the stock comes from"
-          },
-          "purchasingOrganizationId": {
-            "type": "string",
-            "description": "A purchasing organization serving the site, in which the internal supplier is enrolled"
-          },
-          "notes": {
-            "type": "object",
-            "description": "Notes for the supplying site",
-            "maxLength": 2000,
-            "nullable": true
-          }
-        },
-        "required": [
-          "supplierId",
-          "purchasingOrganizationId"
-        ]
-      },
-      "CreatedStockTransferResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new transfer"
-          },
-          "transferNumber": {
-            "type": "string",
-            "example": "ST-202612-0001"
-          }
-        },
-        "required": [
-          "id",
-          "transferNumber"
-        ]
-      },
-      "AddStockTransferItemDto": {
-        "type": "object",
-        "properties": {
-          "inventoryItemId": {
-            "type": "string",
-            "description": "An inventory item both sites carry"
-          },
-          "uomId": {
-            "type": "string",
-            "description": "A unit the item can use exactly"
-          },
-          "unitQty": {
-            "type": "number",
-            "description": "Quantity in uomId, up to 3 decimals",
-            "example": 10
-          },
-          "neededBy": {
-            "type": "object",
-            "description": "Date the receiving site needs it by (YYYY-MM-DD)",
-            "example": "2026-12-20"
-          }
-        },
-        "required": [
-          "inventoryItemId",
-          "uomId",
-          "unitQty"
-        ]
-      },
-      "CreatedStockTransferItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new transfer item"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      },
-      "StockTransferIssuePickDto": {
-        "type": "object",
-        "properties": {
-          "quantId": {
-            "type": "string",
-            "description": "A stock record (batch at a location) of the supplying site"
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "Quantity taken from it, in the item's stock unit",
-            "example": 5
-          }
-        },
-        "required": [
-          "quantId",
-          "stockQty"
-        ]
-      },
-      "StockTransferIssueLineDto": {
-        "type": "object",
-        "properties": {
-          "transferItemId": {
-            "type": "string",
-            "description": "The transfer item issued"
-          },
-          "picks": {
-            "description": "The batches it is issued from",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssuePickDto"
-            }
-          }
-        },
-        "required": [
-          "transferItemId",
-          "picks"
-        ]
-      },
-      "StockTransferTransportDocumentDto": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "string",
-            "description": "Document number",
-            "maxLength": 50,
-            "example": "341012345678"
-          },
-          "date": {
-            "type": "string",
-            "description": "Date issued (YYYY-MM-DD)",
-            "example": "2026-12-15"
-          },
-          "validUntil": {
-            "type": "object",
-            "description": "Valid until (YYYY-MM-DD)",
-            "nullable": true
-          },
-          "vehicleNumber": {
-            "type": "object",
-            "description": "Vehicle number",
-            "maxLength": 20,
-            "nullable": true,
-            "example": "TS09EA1234"
-          },
-          "transporterName": {
-            "type": "object",
-            "description": "Transporter name",
-            "maxLength": 255,
-            "nullable": true
-          },
-          "transporterId": {
-            "type": "object",
-            "description": "Transporter's registration or ID",
-            "maxLength": 50,
-            "nullable": true
-          },
-          "distanceKm": {
-            "type": "object",
-            "description": "Approximate distance in km",
-            "nullable": true,
-            "example": 140
-          }
-        },
-        "required": [
-          "number",
-          "date"
-        ]
-      },
-      "CreateStockTransferIssueDto": {
-        "type": "object",
-        "properties": {
-          "issueDate": {
-            "type": "object",
-            "description": "Issue date (YYYY-MM-DD); today at the supplying site when left out"
-          },
-          "lines": {
-            "description": "The items issued and the batches each comes from",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssueLineDto"
-            }
-          },
-          "transportDocument": {
-            "description": "The document the consignment travels with; required once its value reaches the threshold of the supplying site's country or region",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferTransportDocumentDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "lines"
-        ]
-      },
-      "CreatedStockTransferIssueResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new issue"
-          },
-          "issueNumber": {
-            "type": "string",
-            "example": "STI-202612-0001"
-          },
-          "documentType": {
-            "type": "string",
-            "enum": [
-              "DELIVERY_NOTE",
-              "TAX_INVOICE"
-            ]
-          },
-          "salesInvoiceId": {
-            "type": "string",
-            "description": "The tax invoice raised for it; null for a delivery note",
-            "nullable": true
-          },
-          "salesInvoiceNumber": {
-            "type": "string",
-            "nullable": true,
-            "example": "ST/26-27/00001"
-          }
-        },
-        "required": [
-          "id",
-          "issueNumber",
-          "documentType",
-          "salesInvoiceId",
-          "salesInvoiceNumber"
-        ]
-      },
-      "StockTransferReceiptLineDto": {
-        "type": "object",
-        "properties": {
-          "issueLineId": {
-            "type": "string",
-            "description": "The issue line (batch) received"
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "Quantity received, in the item's stock unit",
-            "example": 5
-          },
-          "locationId": {
-            "type": "string",
-            "description": "A storage location of the receiving site to put it away at"
-          }
-        },
-        "required": [
-          "issueLineId",
-          "stockQty",
-          "locationId"
-        ]
-      },
-      "CreateStockTransferReceiptDto": {
-        "type": "object",
-        "properties": {
-          "receiptDate": {
-            "type": "object",
-            "description": "Receipt date (YYYY-MM-DD); today at the receiving site when left out"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferReceiptLineDto"
-            }
-          }
-        },
-        "required": [
-          "lines"
-        ]
-      },
-      "CreatedStockTransferReceiptResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new receipt (or write-off)"
-          },
-          "receiptNumber": {
-            "type": "string",
-            "example": "STR-202612-0001"
-          }
-        },
-        "required": [
-          "id",
-          "receiptNumber"
-        ]
-      },
-      "StockTransferWriteOffLineDto": {
-        "type": "object",
-        "properties": {
-          "issueLineId": {
-            "type": "string",
-            "description": "The issue line (batch) written off"
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "Quantity written off, in the item's stock unit",
-            "example": 2
-          }
-        },
-        "required": [
-          "issueLineId",
-          "stockQty"
-        ]
-      },
-      "CreateStockTransferWriteOffDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "description": "Why the stock never arrived",
-            "maxLength": 1000,
-            "example": "Damaged on the way"
-          },
-          "lossBorneBy": {
-            "type": "string",
-            "description": "Between two legal entities, whose loss it is: SUPPLYING credits it on the supplying company's invoice, RECEIVING keeps the invoice as it stands. Required between legal entities, refused within one",
-            "enum": [
-              "SUPPLYING",
-              "RECEIVING"
-            ]
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferWriteOffLineDto"
-            }
-          }
-        },
-        "required": [
-          "reason",
-          "lines"
-        ]
-      },
-      "UpdateStockTransferItemDto": {
-        "type": "object",
-        "properties": {
-          "uomId": {
-            "type": "string",
-            "description": "A unit the item can use exactly"
-          },
-          "unitQty": {
-            "type": "number",
-            "description": "Quantity in the unit, up to 3 decimals",
-            "example": 10
-          },
-          "neededBy": {
-            "type": "object",
-            "description": "Needed-by date (YYYY-MM-DD); null clears it",
-            "nullable": true
-          }
-        }
-      },
-      "ChangeStockTransferNotesDto": {
-        "type": "object",
-        "properties": {
-          "notes": {
-            "type": "object",
-            "description": "The new notes; null or empty clears them",
-            "maxLength": 2000,
-            "nullable": true
-          }
-        },
-        "required": [
-          "notes"
-        ]
-      },
-      "ReverseStockTransferIssueDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "description": "Why the stock is taken back",
-            "maxLength": 1000,
-            "example": "Sent by mistake"
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "CancelStockTransferDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string",
-            "description": "Why it is cancelled",
-            "maxLength": 1000,
-            "example": "Bought locally instead"
-          }
-        },
-        "required": [
-          "reason"
-        ]
-      },
-      "StockTransferSupplierResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Internal supplier ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Supplier name",
-            "example": "Kukatpally Warehouse"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "StockTransferPartySiteResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Site ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Site name",
-            "example": "Kukatpally Warehouse"
-          },
-          "code": {
-            "type": "string",
-            "description": "Site code",
-            "example": "kkp-wh"
-          },
-          "registrationNumber": {
-            "type": "string",
-            "description": "The site's tax registration number as the transfer took it when requested; null before that or when it has none",
-            "nullable": true,
-            "example": "36AAZFP5239K1ZD"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "code",
-          "registrationNumber"
-        ]
-      },
-      "StockTransferPurchasingOrganizationResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Purchasing organization ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Purchasing organization name",
-            "example": "Central Purchasing"
-          },
-          "code": {
-            "type": "string",
-            "description": "Purchasing organization code",
-            "example": "central"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "code"
-        ]
-      },
-      "StockTransferPaymentTermResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Payment term ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Payment term name",
-            "example": "Net 30"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "StockTransferIntercompanyResponseDto": {
-        "type": "object",
-        "properties": {
-          "markupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, the stock is sold at",
-            "example": 5
-          },
-          "paymentTerm": {
-            "description": "The supplying legal entity's invoices fall due on",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferPaymentTermResponseDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "markupPercent",
-          "paymentTerm"
-        ]
-      },
-      "StockTransferProgressResponseDto": {
-        "type": "object",
-        "properties": {
-          "requestedQty": {
-            "type": "number",
-            "description": "Requested, summed over the items in their stock units",
-            "example": 120
-          },
-          "issuedQty": {
-            "type": "number",
-            "description": "Issued by the supplying site",
-            "example": 80
-          },
-          "inTransitQty": {
-            "type": "number",
-            "description": "Issued and neither received nor written off",
-            "example": 20
-          },
-          "receivedQty": {
-            "type": "number",
-            "description": "Received at the receiving site",
-            "example": 58
-          },
-          "writtenOffQty": {
-            "type": "number",
-            "description": "Written off on the way",
-            "example": 2
-          },
-          "cancelledQty": {
-            "type": "number",
-            "description": "Cancelled before it was issued",
-            "example": 10
-          }
-        },
-        "required": [
-          "requestedQty",
-          "issuedQty",
-          "inTransitQty",
-          "receivedQty",
-          "writtenOffQty",
-          "cancelledQty"
-        ]
-      },
-      "StockTransferResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Stock transfer ID"
-          },
-          "transferNumber": {
-            "type": "string",
-            "description": "Transfer number",
-            "example": "ST-202612-0001"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "REQUESTED",
-              "COMPLETED",
-              "CANCELLED"
-            ]
-          },
-          "supplier": {
-            "description": "The internal supplier",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSupplierResponseDto"
-              }
-            ]
-          },
-          "supplyingSite": {
-            "description": "The site the stock comes from",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferPartySiteResponseDto"
-              }
-            ]
-          },
-          "receivingSite": {
-            "description": "The site that raised it and receives it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferPartySiteResponseDto"
-              }
-            ]
-          },
-          "purchasingOrganization": {
-            "description": "Bought through",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferPurchasingOrganizationResponseDto"
-              }
-            ]
-          },
-          "intercompany": {
-            "nullable": true,
-            "description": "Between legal entities: the markup and payment term taken from the receiving legal entity when the transfer was requested; null within one legal entity or before the request",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferIntercompanyResponseDto"
-              }
-            ]
-          },
-          "notes": {
-            "type": "string",
-            "nullable": true
-          },
-          "cancelReason": {
-            "type": "string",
-            "description": "Why it was cancelled",
-            "nullable": true
-          },
-          "itemCount": {
-            "type": "number",
-            "description": "Number of items",
-            "example": 4
-          },
-          "progress": {
-            "$ref": "#/components/schemas/StockTransferProgressResponseDto"
-          },
-          "requestedAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "completedAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "cancelledAt": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "updatedAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "transferNumber",
-          "status",
-          "supplier",
-          "supplyingSite",
-          "receivingSite",
-          "purchasingOrganization",
-          "intercompany",
-          "notes",
-          "cancelReason",
-          "itemCount",
-          "progress",
-          "requestedAt",
-          "completedAt",
-          "cancelledAt",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "StockTransferIssueTransferResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "transferNumber": {
-            "type": "string",
-            "example": "ST-202612-0001"
-          }
-        },
-        "required": [
-          "id",
-          "transferNumber"
-        ]
-      },
-      "StockTransferSiteResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Site ID"
-          },
-          "name": {
-            "type": "string",
-            "description": "Site name",
-            "example": "Kukatpally Warehouse"
-          },
-          "code": {
-            "type": "string",
-            "description": "Site code",
-            "example": "kkp-wh"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "code"
-        ]
-      },
-      "StockTransferTransportDocumentResponseDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The document, as named by the rule it was issued under",
-            "example": "E-way bill"
-          },
-          "number": {
-            "type": "string",
-            "example": "341012345678"
-          },
-          "date": {
-            "type": "string",
-            "description": "YYYY-MM-DD"
-          },
-          "validUntil": {
-            "type": "string",
-            "nullable": true
-          },
-          "vehicleNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "transporterName": {
-            "type": "string",
-            "nullable": true
-          },
-          "transporterId": {
-            "type": "string",
-            "nullable": true
-          },
-          "distanceKm": {
-            "type": "number",
-            "nullable": true
-          }
-        },
-        "required": [
-          "name",
-          "number",
-          "date",
-          "validUntil",
-          "vehicleNumber",
-          "transporterName",
-          "transporterId",
-          "distanceKm"
-        ]
-      },
-      "StockTransferSalesInvoiceResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Sales invoice ID"
-          },
-          "invoiceNumber": {
-            "type": "string",
-            "description": "Invoice number",
-            "example": "ST/26-27/00001"
-          }
-        },
-        "required": [
-          "id",
-          "invoiceNumber"
-        ]
-      },
-      "StockTransferIssueReversalResponseDto": {
-        "type": "object",
-        "properties": {
-          "reversedAt": {
-            "type": "string",
-            "description": "ISO timestamp the issue was taken back"
-          },
-          "reason": {
-            "type": "string",
-            "description": "Why it was taken back",
-            "example": "Sent by mistake"
-          }
-        },
-        "required": [
-          "reversedAt",
-          "reason"
-        ]
-      },
-      "StockTransferIssueLineResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Issue line ID"
-          },
-          "inventoryItemId": {
-            "type": "string"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "example": "Paracetamol 500mg"
-          },
-          "sku": {
-            "type": "string",
-            "example": "para-500"
-          },
-          "commodityCode": {
-            "type": "string",
-            "description": "The item's commodity code (HS or a national tariff code); null when it has none",
-            "example": "30049099",
-            "nullable": true
-          },
-          "stockUomSymbol": {
-            "type": "string",
-            "example": "tab"
-          },
-          "locationName": {
-            "type": "string",
-            "description": "The supplying site's location it left from; null where the receiving site reads it",
-            "nullable": true
-          },
-          "lotNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "expiryDate": {
-            "type": "string",
-            "description": "YYYY-MM-DD",
-            "nullable": true
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "Quantity issued, in the stock unit",
-            "example": 40
-          },
-          "unitCost": {
-            "description": "Cost per stock unit",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "unitPrice": {
-            "nullable": true,
-            "description": "Price per stock unit sold to another legal entity: the cost plus the markup; null within one",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "inventoryItemId",
-          "inventoryItemName",
-          "sku",
-          "commodityCode",
-          "stockUomSymbol",
-          "locationName",
-          "lotNumber",
-          "expiryDate",
-          "stockQty",
-          "unitCost",
-          "unitPrice"
-        ]
-      },
-      "StockTransferIssueResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Issue ID"
-          },
-          "issueNumber": {
-            "type": "string",
-            "example": "STI-202612-0001"
-          },
-          "transfer": {
-            "$ref": "#/components/schemas/StockTransferIssueTransferResponseDto"
-          },
-          "supplyingSite": {
-            "description": "The site that issued it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSiteResponseDto"
-              }
-            ]
-          },
-          "receivingSite": {
-            "description": "The site it is sent to",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSiteResponseDto"
-              }
-            ]
-          },
-          "issueDate": {
-            "type": "string",
-            "description": "YYYY-MM-DD"
-          },
-          "documentType": {
-            "type": "string",
-            "enum": [
-              "DELIVERY_NOTE",
-              "TAX_INVOICE"
-            ]
-          },
-          "valueAtCost": {
-            "$ref": "#/components/schemas/CurrencyAmountDto"
-          },
-          "transportDocument": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferTransportDocumentResponseDto"
-              }
-            ]
-          },
-          "salesInvoice": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSalesInvoiceResponseDto"
-              }
-            ]
-          },
-          "reversal": {
-            "nullable": true,
-            "description": "When and why the issue was taken back; null while it stands",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferIssueReversalResponseDto"
-              }
-            ]
-          },
-          "senderAddress": {
-            "description": "The supplying site's address, as issued",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AddressDto"
-              }
-            ]
-          },
-          "receiverAddress": {
-            "description": "The receiving site's address, as issued",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/AddressDto"
-              }
-            ]
-          },
-          "postedAt": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssueLineResponseDto"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "issueNumber",
-          "transfer",
-          "supplyingSite",
-          "receivingSite",
-          "issueDate",
-          "documentType",
-          "valueAtCost",
-          "transportDocument",
-          "salesInvoice",
-          "reversal",
-          "senderAddress",
-          "receiverAddress",
-          "postedAt",
-          "createdAt",
-          "lines"
-        ]
-      },
-      "StockTransferTableRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Stock transfer ID"
-          },
-          "transferNumber": {
-            "type": "string",
-            "description": "Transfer number",
-            "example": "ST-202612-0001"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "DRAFT",
-              "REQUESTED",
-              "COMPLETED",
-              "CANCELLED"
-            ]
-          },
-          "supplier": {
-            "description": "The internal supplier",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSupplierResponseDto"
-              }
-            ]
-          },
-          "supplyingSite": {
-            "description": "The site the stock comes from",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSiteResponseDto"
-              }
-            ]
-          },
-          "receivingSite": {
-            "description": "The site that raised the transfer and receives it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSiteResponseDto"
-              }
-            ]
-          },
-          "itemCount": {
-            "type": "number",
-            "description": "Number of items",
-            "example": 4
-          },
-          "requestedAt": {
-            "type": "string",
-            "description": "When it was requested",
-            "nullable": true
-          },
-          "progress": {
-            "$ref": "#/components/schemas/StockTransferProgressResponseDto"
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "When it was raised"
-          }
-        },
-        "required": [
-          "id",
-          "transferNumber",
-          "status",
-          "supplier",
-          "supplyingSite",
-          "receivingSite",
-          "itemCount",
-          "requestedAt",
-          "progress",
-          "createdAt"
-        ]
-      },
-      "StockTransferTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferTableRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "StockTransferItemRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Transfer item ID"
-          },
-          "inventoryItemId": {
-            "type": "string",
-            "description": "Inventory item ID"
-          },
-          "inventoryItemName": {
-            "type": "string",
-            "description": "Inventory item name",
-            "example": "Paracetamol 500mg"
-          },
-          "sku": {
-            "type": "string",
-            "description": "Inventory item SKU",
-            "example": "para-500"
-          },
-          "uomId": {
-            "type": "string",
-            "description": "Unit it was requested in"
-          },
-          "uomSymbol": {
-            "type": "string",
-            "example": "box"
-          },
-          "stockUomSymbol": {
-            "type": "string",
-            "description": "The item's stock unit",
-            "example": "tab"
-          },
-          "unitQty": {
-            "type": "number",
-            "description": "Quantity requested, in uomId",
-            "example": 10
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "Quantity requested, in the stock unit; every quantity below is too",
-            "example": 100
-          },
-          "issuedQty": {
-            "type": "number",
-            "example": 60
-          },
-          "inTransitQty": {
-            "type": "number",
-            "example": 20
-          },
-          "receivedQty": {
-            "type": "number",
-            "example": 38
-          },
-          "writtenOffQty": {
-            "type": "number",
-            "example": 2
-          },
-          "cancelledQty": {
-            "type": "number",
-            "example": 0
-          },
-          "remainingQty": {
-            "type": "number",
-            "description": "Requested less cancelled less issued",
-            "example": 40
-          },
-          "neededBy": {
-            "type": "string",
-            "description": "Needed-by date (YYYY-MM-DD)",
-            "nullable": true
-          },
-          "cancelReason": {
-            "type": "string",
-            "description": "Why the remainder was cancelled",
-            "nullable": true
-          },
-          "purchaseItemAllocationId": {
-            "type": "string",
-            "description": "The purchase item allocation a release put the item on the transfer for, changed only on its purchase; null when added by hand",
-            "nullable": true,
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "id",
-          "inventoryItemId",
-          "inventoryItemName",
-          "sku",
-          "uomId",
-          "uomSymbol",
-          "stockUomSymbol",
-          "unitQty",
-          "stockQty",
-          "issuedQty",
-          "inTransitQty",
-          "receivedQty",
-          "writtenOffQty",
-          "cancelledQty",
-          "remainingQty",
-          "neededBy",
-          "cancelReason",
-          "purchaseItemAllocationId"
-        ]
-      },
-      "StockTransferItemTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferItemRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "StockTransferIssueRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Issue ID"
-          },
-          "issueNumber": {
-            "type": "string",
-            "description": "Issue number",
-            "example": "STI-202612-0001"
-          },
-          "issueDate": {
-            "type": "string",
-            "description": "Issue date (YYYY-MM-DD)",
-            "example": "2026-12-15"
-          },
-          "documentType": {
-            "type": "string",
-            "description": "DELIVERY_NOTE between sites under one tax registration; TAX_INVOICE between two",
-            "enum": [
-              "DELIVERY_NOTE",
-              "TAX_INVOICE"
-            ]
-          },
-          "valueAtCost": {
-            "description": "What the issued stock is worth at cost",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "transportDocumentNumber": {
-            "type": "string",
-            "description": "Number of the transport document it travelled with; null when none was needed",
-            "nullable": true,
-            "example": "341012345678"
-          },
-          "salesInvoice": {
-            "nullable": true,
-            "description": "The tax invoice raised for it; null for a delivery note",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferSalesInvoiceResponseDto"
-              }
-            ]
-          },
-          "reversal": {
-            "nullable": true,
-            "description": "When and why the issue was taken back before anything of it arrived; null while it stands",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferIssueReversalResponseDto"
-              }
-            ]
-          },
-          "lineCount": {
-            "type": "number",
-            "description": "Number of batches issued",
-            "example": 3
-          },
-          "createdAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "issueNumber",
-          "issueDate",
-          "documentType",
-          "valueAtCost",
-          "transportDocumentNumber",
-          "salesInvoice",
-          "reversal",
-          "lineCount",
-          "createdAt"
-        ]
-      },
-      "StockTransferIssueTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssueRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "StockTransferReceiptRowResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Receipt ID; a write-off is a receipt of written-off lines"
-          },
-          "receiptNumber": {
-            "type": "string",
-            "description": "Receipt number",
-            "example": "STR-202612-0001"
-          },
-          "receiptDate": {
-            "type": "string",
-            "description": "Receipt date (YYYY-MM-DD)",
-            "example": "2026-12-16"
-          },
-          "lineCount": {
-            "type": "number",
-            "description": "Number of lines",
-            "example": 2
-          },
-          "createdAt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "receiptNumber",
-          "receiptDate",
-          "lineCount",
-          "createdAt"
-        ]
-      },
-      "StockTransferReceiptTableResponseDto": {
-        "type": "object",
-        "properties": {
-          "result": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferReceiptRowResponseDto"
-            }
-          },
-          "count": {
-            "type": "number"
-          },
-          "state": {
-            "type": "object",
-            "description": "Current active filter/sort/visibility state"
-          },
-          "activeViewId": {
-            "type": "object",
-            "nullable": true
-          }
-        },
-        "required": [
-          "result",
-          "count",
-          "state"
-        ]
-      },
-      "StockTransferCountsResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "number",
-            "description": "Items on the transfer",
-            "example": 4
-          },
-          "issues": {
-            "type": "number",
-            "description": "Issues made against it",
-            "example": 2
-          },
-          "receipts": {
-            "type": "number",
-            "description": "Receipts and write-offs posted against it",
-            "example": 1
-          }
-        },
-        "required": [
-          "items",
-          "issues",
-          "receipts"
-        ]
-      },
-      "StockTransferBlockersResponseDto": {
-        "type": "object",
-        "properties": {
-          "edit": {
-            "type": "string",
-            "description": "Why the site may not edit it, or null",
-            "nullable": true
-          },
-          "request": {
-            "type": "string",
-            "description": "Why the site may not request it, or null",
-            "nullable": true
-          },
-          "cancel": {
-            "type": "string",
-            "description": "Why the site may not cancel it, or null",
-            "nullable": true
-          },
-          "delete": {
-            "type": "string",
-            "description": "Why the site may not delete it, or null",
-            "nullable": true
-          },
-          "receive": {
-            "type": "string",
-            "description": "Why the site may not receive against it, or null",
-            "nullable": true
-          },
-          "issue": {
-            "type": "string",
-            "description": "Why the site may not issue against it, or null",
-            "nullable": true
-          }
-        },
-        "required": [
-          "edit",
-          "request",
-          "cancel",
-          "delete",
-          "receive",
-          "issue"
-        ]
-      },
-      "StockTransferActionsResponseDto": {
-        "type": "object",
-        "properties": {
-          "availableActions": {
-            "type": "array",
-            "description": "What the site may do now: the receiving site edits, requests, cancels, deletes and receives; the supplying site issues",
-            "items": {
-              "type": "string",
-              "enum": [
-                "EDIT",
-                "REQUEST",
-                "CANCEL",
-                "DELETE",
-                "RECEIVE",
-                "ISSUE"
-              ]
-            }
-          },
-          "blockers": {
-            "$ref": "#/components/schemas/StockTransferBlockersResponseDto"
-          }
-        },
-        "required": [
-          "availableActions",
-          "blockers"
-        ]
-      },
-      "StockTransferPlanItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Inventory item ID"
-          },
-          "name": {
-            "type": "string",
-            "example": "Paracetamol 500mg"
-          },
-          "sku": {
-            "type": "string",
-            "example": "para-500"
-          },
-          "stockUomSymbol": {
-            "type": "string",
-            "description": "The item's stock unit",
-            "example": "tab"
-          },
-          "allowDecimal": {
-            "type": "boolean",
-            "description": "Whether the stock unit takes parts of a unit"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "sku",
-          "stockUomSymbol",
-          "allowDecimal"
-        ]
-      },
-      "StockTransferIssuePickResponseDto": {
-        "type": "object",
-        "properties": {
-          "quantId": {
-            "type": "string",
-            "description": "Stock record (batch at a location) of the supplying site"
-          },
-          "locationId": {
-            "type": "string"
-          },
-          "locationName": {
-            "type": "string",
-            "nullable": true,
-            "example": "Rack A1"
-          },
-          "lotId": {
-            "type": "string",
-            "nullable": true
-          },
-          "lotNumber": {
-            "type": "string",
-            "nullable": true,
-            "example": "B2026-11"
-          },
-          "expiryDate": {
-            "type": "string",
-            "description": "YYYY-MM-DD",
-            "nullable": true
-          },
-          "availableStockQty": {
-            "type": "number",
-            "description": "What it holds beyond what is reserved, in the stock unit",
-            "example": 50
-          },
-          "stockQty": {
-            "type": "number",
-            "description": "What the plan takes from it, earliest expiry first",
-            "example": 40
-          },
-          "unitCost": {
-            "description": "Cost per stock unit",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "quantId",
-          "locationId",
-          "locationName",
-          "lotId",
-          "lotNumber",
-          "expiryDate",
-          "availableStockQty",
-          "stockQty",
-          "unitCost"
-        ]
-      },
-      "StockTransferIssuePlanItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "transferItemId": {
-            "type": "string"
-          },
-          "item": {
-            "$ref": "#/components/schemas/StockTransferPlanItemResponseDto"
-          },
-          "remainingStockQty": {
-            "type": "number",
-            "description": "What is left to issue, in the stock unit",
-            "example": 40
-          },
-          "picks": {
-            "description": "Every batch with free stock, FEFO",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssuePickResponseDto"
-            }
-          }
-        },
-        "required": [
-          "transferItemId",
-          "item",
-          "remainingStockQty",
-          "picks"
-        ]
-      },
-      "StockTransferIssuePlanTransportDocumentResponseDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "The document the consignment travels with",
-            "example": "E-way bill"
-          },
-          "threshold": {
-            "description": "Consignments worth this much or more need it",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "requiredAtCost": {
-            "type": "boolean",
-            "description": "Whether the planned picks at cost reach it; a tax invoice is checked against its total once raised"
-          }
-        },
-        "required": [
-          "name",
-          "threshold",
-          "requiredAtCost"
-        ]
-      },
-      "StockTransferIssuePlanResponseDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/StockTransferIssuePlanItemResponseDto"
-            }
-          },
-          "documentType": {
-            "type": "string",
-            "enum": [
-              "DELIVERY_NOTE",
-              "TAX_INVOICE"
-            ]
-          },
-          "valueAtCost": {
-            "description": "What the planned picks are worth at cost",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "transferMarkupPercent": {
-            "type": "number",
-            "nullable": true,
-            "description": "Markup on cost, in percent, a transfer to another legal entity is sold at; null within one",
-            "example": 5
-          },
-          "valueAtTransferPrice": {
-            "nullable": true,
-            "description": "What the planned picks sell for before tax, each batch at its cost plus the markup; null within one legal entity",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
-          },
-          "transportDocument": {
-            "nullable": true,
-            "description": "The document goods sent from the supplying site's country or region travel with above a value; null where none is required",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StockTransferIssuePlanTransportDocumentResponseDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "documentType",
-          "valueAtCost",
-          "transferMarkupPercent",
-          "valueAtTransferPrice",
-          "transportDocument"
-        ]
-      },
-      "StockTransferReceiptPlanLineResponseDto": {
-        "type": "object",
-        "properties": {
-          "issueLineId": {
-            "type": "string",
-            "description": "Issue line (batch) still on its way"
-          },
-          "issueNumber": {
-            "type": "string",
-            "example": "STI-202612-0001"
-          },
-          "item": {
-            "$ref": "#/components/schemas/StockTransferPlanItemResponseDto"
-          },
-          "lotNumber": {
-            "type": "string",
-            "nullable": true
-          },
-          "expiryDate": {
-            "type": "string",
-            "description": "YYYY-MM-DD",
-            "nullable": true
-          },
-          "inTransitStockQty": {
-            "type": "number",
-            "description": "Issued less received and written off, in the stock unit",
-            "example": 20
-          }
-        },
-        "required": [
-          "issueLineId",
-          "issueNumber",
-          "item",
-          "lotNumber",
-          "expiryDate",
-          "inTransitStockQty"
         ]
       },
       "LeCreateSupplierBillingDto": {
@@ -94062,22 +91093,6 @@
             "description": "Receipt lot invoiced",
             "nullable": true
           },
-          "stockTransferItemId": {
-            "type": "string",
-            "description": "Stock transfer line invoiced, on an INTERCOMPANY invoice",
-            "nullable": true
-          },
-          "stockTransferId": {
-            "type": "string",
-            "description": "Stock transfer of that line",
-            "nullable": true
-          },
-          "transferNumber": {
-            "type": "string",
-            "description": "Stock transfer number",
-            "nullable": true,
-            "example": "ST-202612-0001"
-          },
           "lotNumber": {
             "type": "string",
             "description": "Batch number, the receipt lot's",
@@ -94305,16 +91320,16 @@
           },
           "source": {
             "type": "string",
-            "description": "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
+            "description": "Entered from the supplier's document, self-invoiced, or made with the tax invoice of what another of our companies' sites shipped",
             "enum": [
               "ENTERED",
               "SELF_INVOICED",
               "INTERCOMPANY"
             ]
           },
-          "salesInvoiceId": {
+          "customerBillingId": {
             "type": "string",
-            "description": "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+            "description": "The supplying legal entity's customer invoice an INTERCOMPANY invoice was made with; null otherwise",
             "nullable": true
           },
           "currencyCode": {
@@ -94413,7 +91428,7 @@
           },
           "canEdit": {
             "type": "boolean",
-            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)"
+            "description": "Whether the header and lines can be edited (not cancelled, and not made with an intercompany customer invoice)"
           },
           "canPost": {
             "type": "boolean",
@@ -94421,7 +91436,7 @@
           },
           "canCancel": {
             "type": "boolean",
-            "description": "Whether the invoice can be cancelled; never one made with an intercompany sales invoice"
+            "description": "Whether the invoice can be cancelled; never one made with an intercompany customer invoice"
           },
           "canDelete": {
             "type": "boolean",
@@ -95124,7 +92139,18 @@
           },
           "paymentTermId": {
             "type": "string",
-            "description": "Payment term, from the supplier's enrollment at the order's site"
+            "description": "Payment term, from the supplier's enrollment at the order's site; null for a PO to one of our sites, which has none",
+            "nullable": true
+          },
+          "supplyingSiteId": {
+            "type": "string",
+            "description": "The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoiceExpected": {
+            "type": "boolean",
+            "description": "Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration"
           },
           "purchases": {
             "description": "Purchases whose allocations are scheduled on its lines; empty for a manual order",
@@ -95309,7 +92335,7 @@
           "status",
           "receiptStatus",
           "invoiceStatus",
-          "paymentTermId",
+          "invoiceExpected",
           "purchases",
           "currencyCode",
           "exchangeRate",
@@ -95436,7 +92462,18 @@
           },
           "paymentTermId": {
             "type": "string",
-            "description": "Payment term, from the supplier's enrollment at the order's site"
+            "description": "Payment term, from the supplier's enrollment at the order's site; null for a PO to one of our sites, which has none",
+            "nullable": true
+          },
+          "supplyingSiteId": {
+            "type": "string",
+            "description": "The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier",
+            "format": "uuid",
+            "nullable": true
+          },
+          "invoiceExpected": {
+            "type": "boolean",
+            "description": "Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration"
           },
           "purchases": {
             "description": "Purchases whose allocations are scheduled on its lines; empty for a manual order",
@@ -95586,7 +92623,7 @@
           "status",
           "receiptStatus",
           "invoiceStatus",
-          "paymentTermId",
+          "invoiceExpected",
           "purchases",
           "currencyCode",
           "exchangeRate",
@@ -95813,6 +92850,24 @@
             "description": "Notes",
             "nullable": true
           },
+          "writeOffReason": {
+            "type": "object",
+            "description": "Why stock from another of our sites is written off",
+            "nullable": true
+          },
+          "transitLossBorneBy": {
+            "type": "string",
+            "description": "From another of our companies: whose loss what is written off is",
+            "enum": [
+              "SUPPLYING",
+              "RECEIVING"
+            ],
+            "nullable": true
+          },
+          "suppliedByOtherCompany": {
+            "type": "boolean",
+            "description": "Shipped by a site of another of our companies"
+          },
           "postedAt": {
             "type": "object",
             "description": "ISO timestamp of posting",
@@ -95848,6 +92903,7 @@
           "deliverySource",
           "poNumbers",
           "receivedDate",
+          "suppliedByOtherCompany",
           "createdAt",
           "siteName",
           "siteCode"
@@ -98102,18 +95158,9 @@
           "isActive"
         ]
       },
-      "CreateSupplierDto": {
+      "CreateExternalSupplierDto": {
         "type": "object",
         "properties": {
-          "partyId": {
-            "type": "string",
-            "description": "The party (COMPANY or PERSON) this supplier represents"
-          },
-          "code": {
-            "type": "string",
-            "description": "Supplier code, unique in the organization",
-            "example": "sup-001"
-          },
           "notes": {
             "type": "object",
             "description": "Additional notes",
@@ -98133,14 +95180,79 @@
             "type": "boolean",
             "description": "Whether the supplier is active",
             "example": true
+          },
+          "kind": {
+            "type": "string",
+            "description": "Another business or person",
+            "enum": [
+              "EXTERNAL"
+            ]
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The party (COMPANY or PERSON) this supplier represents"
+          },
+          "code": {
+            "type": "string",
+            "description": "Supplier code, unique in the organization",
+            "example": "sup-001"
           }
         },
         "required": [
-          "partyId",
-          "code",
           "purchasingBlocked",
           "postingBlocked",
-          "isActive"
+          "isActive",
+          "kind",
+          "partyId",
+          "code"
+        ]
+      },
+      "CreateInternalSupplierDto": {
+        "type": "object",
+        "properties": {
+          "notes": {
+            "type": "object",
+            "description": "Additional notes",
+            "nullable": true
+          },
+          "purchasingBlocked": {
+            "type": "boolean",
+            "description": "Stop buying from the supplier in every purchasing organization",
+            "example": false
+          },
+          "postingBlocked": {
+            "type": "boolean",
+            "description": "Stop posting the supplier's invoices and payments in every legal entity",
+            "example": false
+          },
+          "isActive": {
+            "type": "boolean",
+            "description": "Whether the supplier is active",
+            "example": true
+          },
+          "kind": {
+            "type": "string",
+            "description": "A site of ours, supplying the others by stock transfer under its legal entity's company and its code",
+            "enum": [
+              "INTERNAL"
+            ]
+          },
+          "partyId": {
+            "type": "string",
+            "description": "The company of the site's legal entity"
+          },
+          "siteId": {
+            "type": "string",
+            "description": "The active site of the organization that supplies, one of that legal entity"
+          }
+        },
+        "required": [
+          "purchasingBlocked",
+          "postingBlocked",
+          "isActive",
+          "kind",
+          "partyId",
+          "siteId"
         ]
       },
       "CreatedSupplierResponseDto": {
@@ -98158,26 +95270,6 @@
         "required": [
           "id",
           "code"
-        ]
-      },
-      "CreateInternalSupplierDto": {
-        "type": "object",
-        "properties": {
-          "siteId": {
-            "type": "string",
-            "description": "The site of the organization that supplies the others by stock transfer"
-          },
-          "purchasingOrganizationIds": {
-            "description": "The purchasing organizations it supplies in (1–20), each an active one of the organization",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteId",
-          "purchasingOrganizationIds"
         ]
       },
       "AddOrgSupplierItemDto": {
@@ -98224,11 +95316,11 @@
         "properties": {
           "currencyCode": {
             "type": "string",
-            "description": "Order currency new quotations and POs start in (ISO 4217)",
+            "description": "Order currency new quotations and POs start in (ISO 4217); required, except left out for a stock transfer, which is kept in the supplying site's legal entity's currency",
             "example": "INR"
           },
           "currencyCodes": {
-            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
+            "description": "Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for a stock transfer",
             "example": [
               "INR",
               "USD"
@@ -98299,7 +95391,7 @@
             "description": "Percent an invoice quantity may exceed the received quantity before it is held"
           },
           "amountTolerance": {
-            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
+            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for a stock transfer",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -98368,15 +95460,12 @@
           }
         },
         "required": [
-          "currencyCode",
-          "currencyCodes",
           "purchaseType",
           "approvalEnabled",
           "approverUserIds",
           "qualityCheckEnabled",
           "priceTolerancePct",
           "qtyTolerancePct",
-          "amountTolerance",
           "confirmationRequired",
           "purchasingOrganizationId"
         ]
@@ -98532,11 +95621,11 @@
         "properties": {
           "currencyCode": {
             "type": "string",
-            "description": "Order currency new quotations and POs start in (ISO 4217)",
+            "description": "Order currency new quotations and POs start in (ISO 4217); required, except left out for a stock transfer, which is kept in the supplying site's legal entity's currency",
             "example": "INR"
           },
           "currencyCodes": {
-            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
+            "description": "Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for a stock transfer",
             "example": [
               "INR",
               "USD"
@@ -98607,7 +95696,7 @@
             "description": "Percent an invoice quantity may exceed the received quantity before it is held"
           },
           "amountTolerance": {
-            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
+            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for a stock transfer",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -98662,15 +95751,12 @@
           }
         },
         "required": [
-          "currencyCode",
-          "currencyCodes",
           "purchaseType",
           "approvalEnabled",
           "approverUserIds",
           "qualityCheckEnabled",
           "priceTolerancePct",
           "qtyTolerancePct",
-          "amountTolerance",
           "confirmationRequired"
         ]
       },
@@ -103931,6 +101017,92 @@
           "companyId"
         ]
       },
+      "LegalEntityCompaniesSelectQueryDto": {
+        "type": "object",
+        "properties": {
+          "search": {
+            "type": "string",
+            "description": "Search term to filter by label",
+            "example": "united"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Maximum number of results",
+            "example": 20,
+            "default": 20
+          },
+          "withTotalCount": {
+            "type": "boolean",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "default": false
+          },
+          "offset": {
+            "type": "number",
+            "description": "Number of results to skip",
+            "example": 0,
+            "default": 0
+          },
+          "values": {
+            "type": "string",
+            "description": "Comma-separated values to fetch specific options",
+            "example": "1,2,3"
+          },
+          "excludeIds": {
+            "type": "string",
+            "description": "Comma-separated IDs to exclude from results (already selected)",
+            "example": "5,10"
+          },
+          "valueKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "example": "id"
+          },
+          "labelKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "example": "name"
+          },
+          "descriptionKey": {
+            "type": "string",
+            "description": "Key of the source the select allows for the option description",
+            "example": "description"
+          },
+          "additionalKeys": {
+            "type": "string",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "example": "locationName,availableQuantity"
+          },
+          "groupIdKey": {
+            "type": "string",
+            "description": "Key of the grouping the select allows",
+            "example": "regionId"
+          },
+          "orderByKey": {
+            "type": "string",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "example": "name"
+          },
+          "orderDirection": {
+            "type": "string",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "example": "asc",
+            "enum": [
+              "asc",
+              "desc"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "legalEntity"
+            ],
+            "description": "Only the companies that are the organization's legal entities, each with its legalEntityId"
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
       "PartyCommunicationSelectQueryDto": {
         "type": "object",
         "properties": {
@@ -104616,11 +101788,11 @@
         "properties": {
           "currencyCode": {
             "type": "string",
-            "description": "Order currency new quotations and POs start in (ISO 4217)",
+            "description": "Order currency new quotations and POs start in (ISO 4217); required, except left out for a stock transfer, which is kept in the supplying site's legal entity's currency",
             "example": "INR"
           },
           "currencyCodes": {
-            "description": "Every currency the purchasing org orders from the supplier in, the order currency included",
+            "description": "Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for a stock transfer",
             "example": [
               "INR",
               "USD"
@@ -104691,7 +101863,7 @@
             "description": "Percent an invoice quantity may exceed the received quantity before it is held"
           },
           "amountTolerance": {
-            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency",
+            "description": "Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for a stock transfer",
             "allOf": [
               {
                 "$ref": "#/components/schemas/CurrencyAmountDto"
@@ -104756,15 +101928,12 @@
           }
         },
         "required": [
-          "currencyCode",
-          "currencyCodes",
           "purchaseType",
           "approvalEnabled",
           "approverUserIds",
           "qualityCheckEnabled",
           "priceTolerancePct",
           "qtyTolerancePct",
-          "amountTolerance",
           "confirmationRequired"
         ]
       },
@@ -106955,16 +104124,9 @@
           "state"
         ]
       },
-      "PurchaseReleaseOrderDraftResponseDto": {
+      "PurchaseReleaseDraftResponseDto": {
         "type": "object",
         "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "PURCHASE_ORDER"
-            ],
-            "description": "A draft purchase order"
-          },
           "siteId": {
             "type": "string",
             "description": "Site the draft PO orders for"
@@ -107023,7 +104185,6 @@
           }
         },
         "required": [
-          "kind",
           "siteId",
           "legalEntityId",
           "supplierId",
@@ -107032,70 +104193,6 @@
           "currencyCode",
           "isNew",
           "needsRate",
-          "itemIds"
-        ]
-      },
-      "PurchaseReleaseTransferDraftResponseDto": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "type": "string",
-            "enum": [
-              "STOCK_TRANSFER"
-            ],
-            "description": "A draft stock transfer from one of our sites"
-          },
-          "siteId": {
-            "type": "string",
-            "description": "Site the draft transfer brings stock to"
-          },
-          "supplierId": {
-            "type": "string",
-            "description": "Internal supplier the draft transfer is from"
-          },
-          "supplierName": {
-            "type": "string",
-            "description": "Supplier name"
-          },
-          "supplyingSiteId": {
-            "type": "string",
-            "description": "Site the stock is sent from, the internal supplier's"
-          },
-          "purchasingGroupId": {
-            "type": "string",
-            "description": "Purchasing group (desk) of the draft transfer",
-            "format": "uuid"
-          },
-          "stockTransferId": {
-            "type": "string",
-            "description": "The site's open draft transfer from the supplier the release joins; null when it opens a new one",
-            "nullable": true
-          },
-          "transferNumber": {
-            "type": "string",
-            "description": "Number of that draft transfer",
-            "nullable": true
-          },
-          "isNew": {
-            "type": "boolean",
-            "description": "Whether the release opens a new draft transfer"
-          },
-          "itemIds": {
-            "description": "Purchase items the draft transfer receives",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "kind",
-          "siteId",
-          "supplierId",
-          "supplierName",
-          "supplyingSiteId",
-          "purchasingGroupId",
-          "isNew",
           "itemIds"
         ]
       },
@@ -107172,24 +104269,10 @@
         "type": "object",
         "properties": {
           "drafts": {
+            "description": "The draft POs the release joins or opens, one per site, supplier, purchasing group and currency",
             "type": "array",
-            "description": "The drafts the release joins or opens: a draft PO per site, supplier, purchasing group and currency, and a draft stock transfer per site, internal supplier and purchasing group",
             "items": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PurchaseReleaseOrderDraftResponseDto"
-                },
-                {
-                  "$ref": "#/components/schemas/PurchaseReleaseTransferDraftResponseDto"
-                }
-              ],
-              "discriminator": {
-                "propertyName": "kind",
-                "mapping": {
-                  "PURCHASE_ORDER": "#/components/schemas/PurchaseReleaseOrderDraftResponseDto",
-                  "STOCK_TRANSFER": "#/components/schemas/PurchaseReleaseTransferDraftResponseDto"
-                }
-              }
+              "$ref": "#/components/schemas/PurchaseReleaseDraftResponseDto"
             }
           },
           "ratesNeeded": {

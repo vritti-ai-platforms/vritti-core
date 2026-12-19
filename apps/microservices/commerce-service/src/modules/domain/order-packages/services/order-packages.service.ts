@@ -118,6 +118,11 @@ export class OrderPackagesDomainService {
     this.logger.log(`Order ${pkg.orderId} — package ${pkg.sequence} reopened`);
   }
 
+  // Points the packages of the delivery being packed at the delivery they left in, in the caller's transaction
+  async tagDelivery(orderId: string, orderDeliveryId: string): Promise<void> {
+    await this.repository.tagDelivery(orderId, orderDeliveryId);
+  }
+
   // Points each packed row at the allocation row its stock sits in once packed stock is split across shipping areas
   async setItemAllocations(moves: { packageItemId: string; allocationId: string }[]): Promise<void> {
     for (const move of moves) await this.repository.setItemAllocation(move.packageItemId, move.allocationId);

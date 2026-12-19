@@ -39,8 +39,8 @@ function setup(components: OrderItemComponent[]) {
   const ordersRepository = {
     findById: jest.fn().mockResolvedValue({ id: 'order-1', status: OrderStatusValues.UNFULFILLED }),
     findItemsByOrderId: jest.fn().mockResolvedValue([
-      { id: 'line-1', quantity: 2, allocatedQuantity: 0 },
-      { id: 'line-2', quantity: 1, allocatedQuantity: 0 },
+      { id: 'line-1', quantity: 2, shippedQuantity: 0, allocatedQuantity: 0 },
+      { id: 'line-2', quantity: 1, shippedQuantity: 0, allocatedQuantity: 0 },
     ]),
     findItemComponentsByOrderId,
     setItemAllocatedQuantity,

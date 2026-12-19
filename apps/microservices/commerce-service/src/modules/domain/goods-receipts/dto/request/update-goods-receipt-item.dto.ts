@@ -16,4 +16,10 @@ export class UpdateGoodsReceiptItemDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   rejectedQuantity?: number;
+
+  // Lost or damaged on its way from another of our sites, written off when the receipt is posted
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @Min(0)
+  writtenOffQuantity?: number;
 }

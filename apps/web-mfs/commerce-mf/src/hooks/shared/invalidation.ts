@@ -3,6 +3,7 @@ import { ATTRIBUTE_TEMPLATES_KEY as LE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/l
 import { LE_CARTS_KEY } from '@/hooks/legal-entity/carts/keys';
 import { CATALOG_CHANNELS_KEY as LE_CATALOG_CHANNELS_KEY } from '@/hooks/legal-entity/catalog-channels/keys';
 import { CATALOGS_KEY as LE_CATALOGS_KEY } from '@/hooks/legal-entity/catalogs/keys';
+import { LE_CUSTOMER_BILLING_KEY } from '@/hooks/legal-entity/customer-billing/keys';
 import { DIMENSION_TEMPLATES_KEY as LE_DIMENSION_TEMPLATES_KEY } from '@/hooks/legal-entity/dimension-templates/keys';
 import { LE_ENTITY_DETAILS_KEY } from '@/hooks/legal-entity/entity-details/keys';
 import { GOODS_RECEIPTS_KEY as LE_GOODS_RECEIPTS_KEY } from '@/hooks/legal-entity/goods-receipts/keys';
@@ -10,7 +11,6 @@ import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/leg
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
 import { OFFERINGS_KEY as LE_OFFERINGS_KEY } from '@/hooks/legal-entity/offerings/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
-import { LE_SALES_INVOICES_KEY } from '@/hooks/legal-entity/sales-invoices/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as ORG_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/organization/attribute-templates/keys';
@@ -19,6 +19,7 @@ import { CATALOGS_KEY as ORG_CATALOGS_KEY } from '@/hooks/organization/catalogs/
 import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
+import { ORG_CUSTOMER_BILLING_KEY } from '@/hooks/organization/customer-billing/keys';
 import { DIMENSION_TEMPLATES_KEY as ORG_DIMENSION_TEMPLATES_KEY } from '@/hooks/organization/dimension-templates/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
@@ -27,7 +28,6 @@ import { PARTY_TAX_REGISTRATIONS_KEY } from '@/hooks/organization/party-tax-regi
 import { PAYMENT_TERMS_KEY } from '@/hooks/organization/payment-terms/keys';
 import { PEOPLE_KEY } from '@/hooks/organization/people/keys';
 import { PURCHASING_GROUPS_KEY } from '@/hooks/organization/purchasing-groups/keys';
-import { ORG_SALES_INVOICES_KEY } from '@/hooks/organization/sales-invoices/keys';
 import { STORAGE_TYPES_KEY } from '@/hooks/organization/storage-types/keys';
 import { ORG_SUPPLIERS_KEY } from '@/hooks/organization/suppliers/keys';
 import { TAX_CLASSES_KEY } from '@/hooks/organization/tax-classes/keys';
@@ -39,12 +39,12 @@ import { UOM_KEY } from '@/hooks/organization/uom/keys';
 import { UOM_DIMENSIONS_KEY } from '@/hooks/organization/uom-dimensions/keys';
 import { PURCHASES_KEY as PO_PURCHASES_KEY } from '@/hooks/purchasing-org/purchases/keys';
 import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
-import { PO_STOCK_TRANSFERS_KEY } from '@/hooks/purchasing-org/stock-transfers/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as SITE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/site/attribute-templates/keys';
 import { CARTS_KEY as SITE_CARTS_KEY } from '@/hooks/site/carts/keys';
 import { CATALOG_CHANNELS_KEY as SITE_CATALOG_CHANNELS_KEY } from '@/hooks/site/catalog-channels/keys';
 import { CATALOGS_KEY as SITE_CATALOGS_KEY } from '@/hooks/site/catalogs/keys';
+import { CUSTOMER_BILLING_KEY } from '@/hooks/site/customer-billing/keys';
 import { CUSTOMERS_KEY } from '@/hooks/site/customers/keys';
 import { DIMENSION_TEMPLATES_KEY as SITE_DIMENSION_TEMPLATES_KEY } from '@/hooks/site/dimension-templates/keys';
 import { GOODS_RECEIPTS_KEY as SITE_GOODS_RECEIPTS_KEY } from '@/hooks/site/goods-receipts/keys';
@@ -57,9 +57,7 @@ import { ORDERS_KEY } from '@/hooks/site/orders/keys';
 import { POS_TERMINALS_KEY } from '@/hooks/site/pos-terminals/keys';
 import { PURCHASE_ORDERS_KEY as SITE_PURCHASE_ORDERS_KEY } from '@/hooks/site/purchase-orders/keys';
 import { PURCHASES_KEY as SITE_PURCHASES_KEY } from '@/hooks/site/purchases/keys';
-import { SALES_INVOICES_KEY } from '@/hooks/site/sales-invoices/keys';
 import { STOCK_ADJUSTMENTS_KEY } from '@/hooks/site/stock-adjustments/keys';
-import { STOCK_TRANSFERS_KEY } from '@/hooks/site/stock-transfers/keys';
 
 export const Tables = {
   attributeTemplateValues: 'attributeTemplateValues',
@@ -142,19 +140,13 @@ export const Tables = {
   purchases: 'purchases',
   purchasingGroups: 'purchasingGroups',
   purchasingOrgSupplierSettings: 'purchasingOrgSupplierSettings',
-  salesInvoiceLines: 'salesInvoiceLines',
-  salesInvoices: 'salesInvoices',
+  customerBillingLines: 'customerBillingLines',
+  customerBilling: 'customerBilling',
   sitePurchasingSettings: 'sitePurchasingSettings',
   stockAdjustmentLineItems: 'stockAdjustmentLineItems',
   stockAdjustmentLines: 'stockAdjustmentLines',
   stockAdjustmentLots: 'stockAdjustmentLots',
   stockAdjustments: 'stockAdjustments',
-  stockTransferIssueLines: 'stockTransferIssueLines',
-  stockTransferIssues: 'stockTransferIssues',
-  stockTransferItems: 'stockTransferItems',
-  stockTransferReceiptLines: 'stockTransferReceiptLines',
-  stockTransferReceipts: 'stockTransferReceipts',
-  stockTransfers: 'stockTransfers',
   storageTypes: 'storageTypes',
   supplierEnrollments: 'supplierEnrollments',
   supplierBillingHolds: 'supplierBillingHolds',
@@ -360,7 +352,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.dimensionTemplates,
   ],
   [Tables.documentCounters]: [],
-  [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY, STOCK_TRANSFERS_KEY],
+  [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY],
   [Tables.goodsReceiptItems]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -448,7 +440,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     PICKERS.inventoryItemLots,
     PICKERS.inventoryItemQuants,
@@ -480,7 +471,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     PICKERS.inventoryItemQuants,
     PICKERS.inventoryItems,
@@ -515,7 +505,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     UOM_KEY,
     PICKERS.inventoryItems,
@@ -540,7 +529,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     ORG_OFFERINGS_KEY,
     LE_OFFERINGS_KEY,
@@ -568,7 +556,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     STORAGE_TYPES_KEY,
     POS_TERMINALS_KEY,
@@ -793,8 +780,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.purchasingGroups,
   ],
   [Tables.purchasingOrgSupplierSettings]: [ORG_SUPPLIERS_KEY],
-  [Tables.salesInvoiceLines]: [SALES_INVOICES_KEY],
-  [Tables.salesInvoices]: [SALES_INVOICES_KEY, LE_SALES_INVOICES_KEY, ORG_SALES_INVOICES_KEY, STOCK_TRANSFERS_KEY],
+  [Tables.customerBillingLines]: [CUSTOMER_BILLING_KEY],
+  [Tables.customerBilling]: [CUSTOMER_BILLING_KEY, LE_CUSTOMER_BILLING_KEY, ORG_CUSTOMER_BILLING_KEY],
   [Tables.purchases]: [
     PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,
@@ -825,44 +812,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-  ],
-  [Tables.stockTransferIssueLines]: [
-    SITE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
-    PO_STOCK_TRANSFERS_KEY,
-    SALES_INVOICES_KEY,
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-  ],
-  [Tables.stockTransferIssues]: [
-    STOCK_TRANSFERS_KEY,
-    PO_STOCK_TRANSFERS_KEY,
-    SALES_INVOICES_KEY,
-    LE_SALES_INVOICES_KEY,
-    ORG_SALES_INVOICES_KEY,
-  ],
-  [Tables.stockTransferItems]: [
-    SITE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
-    PO_STOCK_TRANSFERS_KEY,
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-  ],
-  [Tables.stockTransferReceiptLines]: [
-    SITE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
-    PO_STOCK_TRANSFERS_KEY,
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-  ],
-  [Tables.stockTransferReceipts]: [STOCK_TRANSFERS_KEY, PO_STOCK_TRANSFERS_KEY],
-  [Tables.stockTransfers]: [
-    SITE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
-    PO_STOCK_TRANSFERS_KEY,
-    SALES_INVOICES_KEY,
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
   ],
   [Tables.storageTypes]: [ORG_INVENTORY_ITEMS_KEY, LOCATIONS_KEY, STORAGE_TYPES_KEY, PICKERS.storageTypes],
   [Tables.supplierEnrollments]: [
@@ -984,7 +933,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     PAYMENT_TERMS_KEY,
-    STOCK_TRANSFERS_KEY,
     PICKERS.receivableInboundDeliveries,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
@@ -1037,7 +985,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_INVENTORY_ITEMS_KEY,
     INVENTORY_ITEM_QUANTS_KEY,
     STOCK_ADJUSTMENTS_KEY,
-    STOCK_TRANSFERS_KEY,
     LOCATIONS_KEY,
     ORG_OFFERINGS_KEY,
     LE_OFFERINGS_KEY,
@@ -1124,7 +1071,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     LE_INVENTORY_ITEMS_KEY,
-    STOCK_TRANSFERS_KEY,
     ORG_OFFERINGS_KEY,
     LE_OFFERINGS_KEY,
     SITE_OFFERINGS_KEY,

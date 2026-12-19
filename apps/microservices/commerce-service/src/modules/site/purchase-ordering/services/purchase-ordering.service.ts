@@ -42,7 +42,9 @@ import {
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
   ordersFirst as purchaseTypeOrdersFirst,
+  transfersStock,
 } from '@/db/schema';
+import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 
 export interface PurchaseReceiptInput {
@@ -154,6 +156,7 @@ export class PurchaseOrderingService {
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
     private readonly mrpsService: InventoryItemMrpsDomainService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Puts what each allocation still has to order onto its supplier's open draft PO at its item's site for its item's
@@ -316,8 +319,8 @@ export class PurchaseOrderingService {
 
   // Cancels what the given schedule lines still have open on POs past their draft — waiting for approval, approved, sent
   // or confirmed — so their allocations are ready to order again; a PO left with nothing open is cancelled when nothing
-  // of it was received and marked delivery completed otherwise. In the caller's transaction; returns the PO lines it
-  // changed
+  // of it was received and marked delivery completed otherwise, and the order a site of ours keeps for a PO to it
+  // follows. In the caller's transaction; returns the PO lines it changed
   async cancelOpen(scheduleLines: OrderedScheduleLine[]): Promise<ScheduleLinesChange> {
     const changedLineIds: string[] = [];
     for (const [purchaseOrderId, ofOrder] of Object.entries(_.groupBy(scheduleLines, 'purchaseOrderId'))) {
@@ -334,6 +337,7 @@ export class PurchaseOrderingService {
       if (cancelled <= 0) continue;
       for (const lineId of lineIds) await this.purchaseOrderItemsService.syncFromScheduleLines(lineId);
       await this.closeIfNothingOpen(po.id);
+      await this.internalSupplyService.followPurchaseOrder(po.id);
       changedLineIds.push(...lineIds);
     }
     return { purchaseOrderItemIds: changedLineIds, deletedOrderNumbers: [] };
@@ -549,7 +553,7 @@ export class PurchaseOrderingService {
   private async joinDraft(
     group: DraftGroup,
     enrollment: PurchaseOrderEnrollmentSnapshot &
-      PurchaseOrderContactSnapshot & { paymentTermId: string; terms: Map<string, SupplierItemTerms> },
+      PurchaseOrderContactSnapshot & { paymentTermId: string | null; terms: Map<string, SupplierItemTerms> },
     site: OrderingSite,
   ): Promise<DraftOrderRef> {
     await this.purchaseOrdersRepository.lockOpenDraft(group.key);
@@ -586,7 +590,10 @@ export class PurchaseOrderingService {
         inventoryItemId: allocation.inventoryItemId,
         uomId: allocation.uomId,
         mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(allocation)) ?? null,
-        unitPrice: this.allocationsRepository.requireUnitPrice(allocation),
+        unitPrice:
+          allocation.unitPrice === null && allocation.purchaseType !== null && transfersStock(allocation.purchaseType)
+            ? 0n
+            : this.allocationsRepository.requireUnitPrice(allocation),
         scheme: this.schemeOf(allocation),
         scheduleLines: [
           {

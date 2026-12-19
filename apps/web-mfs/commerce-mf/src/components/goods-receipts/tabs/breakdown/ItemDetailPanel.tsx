@@ -18,6 +18,7 @@ interface ItemDetailPanelProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   isDraft: boolean;
+  shipped: boolean;
   selection: Extract<TreeSelection, { kind: 'item' }>;
   onSelectionChange: (selection: TreeSelection | null) => void;
 }
@@ -38,6 +39,7 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
   binding,
   goodsReceiptId,
   isDraft,
+  shipped,
   selection,
   onSelectionChange,
   item,
@@ -119,12 +121,21 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
             type="number"
             value={item.receivedQty}
           />
-          <DetailField
-            className="px-4 py-2"
-            label={`Rejected (${item.uomSymbol})`}
-            type="number"
-            value={item.rejectedQuantity}
-          />
+          {shipped ? (
+            <DetailField
+              className="px-4 py-2"
+              label={`Written Off (${item.uomSymbol})`}
+              type="number"
+              value={item.writtenOffQuantity}
+            />
+          ) : (
+            <DetailField
+              className="px-4 py-2"
+              label={`Rejected (${item.uomSymbol})`}
+              type="number"
+              value={item.rejectedQuantity}
+            />
+          )}
           <DetailField
             className="px-4 py-2"
             label={`Accepted (${item.uomSymbol})`}
@@ -174,7 +185,13 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
         />
       )}
 
-      <EditItemDialog binding={binding} goodsReceiptId={goodsReceiptId} item={item} handle={editItemDialog} />
+      <EditItemDialog
+        binding={binding}
+        goodsReceiptId={goodsReceiptId}
+        item={item}
+        shipped={shipped}
+        handle={editItemDialog}
+      />
     </div>
   );
 };

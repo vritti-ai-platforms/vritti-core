@@ -49,7 +49,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
   return (
     <div className="flex flex-col gap-2">
       {allocations.map((allocation) => {
-        const state = allocationState(allocation, allocation.supplyingSite !== null);
+        const state = allocationState(allocation);
         return (
           <div key={allocation.id} className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">{allocation.supplierName}</Badge>

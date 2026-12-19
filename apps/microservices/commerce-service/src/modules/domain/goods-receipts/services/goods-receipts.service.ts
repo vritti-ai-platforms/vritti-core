@@ -11,7 +11,15 @@ import { and, asc, desc, or } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type GoodsReceipt, GoodsReceiptStatusValues, goodsReceipts, inboundDeliveries, parties } from '@/db/schema';
+import {
+  type GoodsReceipt,
+  GoodsReceiptStatusValues,
+  goodsReceipts,
+  InboundDeliverySourceValues,
+  inboundDeliveries,
+  parties,
+  type TransitLossBearer,
+} from '@/db/schema';
 import { GoodsReceiptDto } from '../dto/entity/goods-receipt.dto';
 import { GoodsReceiptCountsDto } from '../dto/entity/goods-receipt-counts.dto';
 import {
@@ -105,6 +113,29 @@ export class GoodsReceiptsDomainService {
   async updateNotes(receipt: GoodsReceiptRow, notes: string | null): Promise<void> {
     await this.repository.update(receipt.id, { notes });
     this.logger.log(`Updated the notes of goods receipt ${receipt.grNumber}`);
+  }
+
+  // Sets why stock from another of our sites is written off on a draft receipt and, from another of our companies, whose
+  // loss it is; only such a receipt writes stock off
+  async setTransitWriteOff(
+    receipt: GoodsReceiptRow,
+    writeOff: { transitLossBorneBy: TransitLossBearer | null; writeOffReason: string | null },
+  ): Promise<void> {
+    if (receipt.deliverySource !== InboundDeliverySourceValues.SHIPPED) {
+      throw new BadRequestException({
+        label: 'Nothing in Transit',
+        detail: `"${receipt.grNumber}" receives a supplier's delivery; only stock from our own sites is written off.`,
+      });
+    }
+    if (writeOff.transitLossBorneBy !== null && writeOff.writeOffReason === null) {
+      throw new BadRequestException({
+        label: 'Reason Required',
+        detail: 'Say why the stock is written off before saying whose loss it is.',
+        errors: [{ field: 'writeOffReason', message: 'Required' }],
+      });
+    }
+    await this.repository.update(receipt.id, writeOff);
+    this.logger.log(`Set the write-off of goods receipt ${receipt.grNumber}`);
   }
 
   // Marks a draft receipt posted once its stock has landed

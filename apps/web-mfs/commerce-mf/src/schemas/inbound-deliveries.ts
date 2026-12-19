@@ -18,6 +18,7 @@ export const InboundDeliverySourceValues = {
   ANNOUNCED: 'ANNOUNCED',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   SUPPLIER_BILLING: 'SUPPLIER_BILLING',
+  SHIPPED: 'SHIPPED',
 } as const;
 export type InboundDeliverySource = (typeof InboundDeliverySourceValues)[keyof typeof InboundDeliverySourceValues];
 
@@ -25,6 +26,7 @@ export const inboundDeliverySourceConfig: Record<InboundDeliverySource, { label:
   ANNOUNCED: { label: 'Announced' },
   GOODS_RECEIPT: { label: 'From Goods Receipt' },
   SUPPLIER_BILLING: { label: 'From Supplier Invoice' },
+  SHIPPED: { label: 'Shipped by Our Site' },
 };
 
 export type ManualInboundDeliveryStatus = Extract<InboundDeliveryStatus, 'IN_TRANSIT' | 'ARRIVED' | 'CANCELLED'>;

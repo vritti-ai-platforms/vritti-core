@@ -110,9 +110,9 @@ export class PoPurchaseOrdersGatewayController {
   @RequirePermission(PO_PURCHASE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
   @ApiSend()
-  send(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+  send(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/send`);
-    return this.service.send(id);
+    return this.service.send(id, orgId);
   }
 
   // Approves a purchase order waiting for approval
@@ -377,9 +377,13 @@ export class PoPurchaseOrdersGatewayController {
   @RequirePermission(PO_PURCHASE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
   @ApiSendEmail()
-  sendEmail(@Param('id') id: string, @Body() dto: SendPurchaseOrderEmailDto): Promise<SuccessResponseDto> {
+  sendEmail(
+    @Param('id') id: string,
+    @Body() dto: SendPurchaseOrderEmailDto,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/send-email`);
-    return this.service.sendEmail(id, dto);
+    return this.service.sendEmail(id, dto, orgId);
   }
   // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
   @Get(':id/items/defaults')

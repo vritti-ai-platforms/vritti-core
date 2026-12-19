@@ -13,8 +13,6 @@ import {
   purchaseOrders,
   type SupplierBillingLine,
   SupplierBillingLineTypeValues,
-  stockTransferItems,
-  stockTransfers,
   supplierBillingLines,
   uom,
 } from '@/db/schema';
@@ -27,8 +25,6 @@ export type SupplierBillingLineRow = SupplierBillingLine & {
   primaryUomSymbol: string | null;
   purchaseOrderId: string | null;
   poNumber: string | null;
-  stockTransferId: string | null;
-  transferNumber: string | null;
   goodsReceiptId: string | null;
   grNumber: string | null;
   lotNumber: string | null;
@@ -48,8 +44,7 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
     super(database, supplierBillingLines);
   }
 
-  // Returns an invoice's lines in entry order with the item, units, order or transfer, receipt lot and cost category they
-  // name
+  // Returns an invoice's lines in entry order with the item, units, order, receipt lot and cost category they name
   findByInvoice(supplierBillingId: string): Promise<SupplierBillingLineRow[]> {
     return this.findAllWithSelect<SupplierBillingLineRow>({
       select: {
@@ -59,8 +54,6 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         primaryUomSymbol: primaryUom.symbol,
         purchaseOrderId: purchaseOrders.id,
         poNumber: purchaseOrders.poNumber,
-        stockTransferId: stockTransfers.id,
-        transferNumber: stockTransfers.transferNumber,
         goodsReceiptId: goodsReceipts.id,
         grNumber: goodsReceipts.grNumber,
         lotNumber: goodsReceiptLots.lotNumber,
@@ -74,8 +67,6 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         { table: primaryUom, on: eq(primaryUom.id, inventoryItems.uomId) },
         { table: purchaseOrderItems, on: eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId) },
         { table: purchaseOrders, on: eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId) },
-        { table: stockTransferItems, on: eq(stockTransferItems.id, supplierBillingLines.stockTransferItemId) },
-        { table: stockTransfers, on: eq(stockTransfers.id, stockTransferItems.stockTransferId) },
         { table: goodsReceiptItems, on: eq(goodsReceiptItems.id, supplierBillingLines.goodsReceiptItemId) },
         { table: goodsReceipts, on: eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId) },
         { table: goodsReceiptLots, on: eq(goodsReceiptLots.id, supplierBillingLines.goodsReceiptLotId) },

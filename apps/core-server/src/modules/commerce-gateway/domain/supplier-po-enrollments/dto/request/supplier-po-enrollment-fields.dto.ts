@@ -18,19 +18,26 @@ import {
 } from 'class-validator';
 
 export class SupplierPoEnrollmentFieldsDto {
-  @ApiProperty({ description: 'Order currency new quotations and POs start in (ISO 4217)', example: 'INR' })
+  @ApiPropertyOptional({
+    description:
+      "Order currency new quotations and POs start in (ISO 4217); required, except left out for a stock transfer, which is kept in the supplying site's legal entity's currency",
+    example: 'INR',
+  })
+  @IsOptional()
   @IsCurrencyCode()
-  currencyCode: string;
+  currencyCode?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: [String],
-    description: 'Every currency the purchasing org orders from the supplier in, the order currency included',
+    description:
+      'Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for a stock transfer',
     example: ['INR', 'USD'],
   })
+  @IsOptional()
   @IsArray()
   @ArrayMinSize(1)
   @IsCurrencyCode({ each: true })
-  currencyCodes: string[];
+  currencyCodes?: string[];
 
   @ApiPropertyOptional({
     description: 'Published payment term POs to the supplier carry; required, except null for STOCK_TRANSFER',
@@ -95,12 +102,14 @@ export class SupplierPoEnrollmentFieldsDto {
   @Max(999.99)
   qtyTolerancePct: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: CurrencyAmountDto,
-    description: 'Amount an invoice line may exceed its expected amount before it is held, in the order currency',
+    description:
+      'Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for a stock transfer',
   })
+  @IsOptional()
   @IsCurrency()
-  amountTolerance: CurrencyAmountDto;
+  amountTolerance?: CurrencyAmountDto;
 
   @ApiPropertyOptional({
     description:

@@ -16,6 +16,7 @@ const legalEntityParty = {
   legalName: 'Acme Retail Pvt Ltd',
   countryCode: 'IN',
   legalEntityId: 'le-1',
+  fiscalYearStartMonth: 4,
   firstName: null,
   lastName: null,
 };
@@ -33,7 +34,7 @@ function serviceWith(repository: Record<string, jest.Mock>, registrations: Recor
 }
 
 describe('PartiesDomainService legal entity party ensure', () => {
-  const ensure = { legalEntityId: 'le-1', name: 'Acme Retail Pvt Ltd', countryCode: 'IN' };
+  const ensure = { legalEntityId: 'le-1', name: 'Acme Retail Pvt Ltd', countryCode: 'IN', fiscalYearStartMonth: 4 };
 
   it('creates the party with the legal entity name as its legal name and the trade name as its name', async () => {
     const create = jest.fn().mockResolvedValue({ id: 'party-new' });
@@ -48,6 +49,7 @@ describe('PartiesDomainService legal entity party ensure', () => {
       legalName: 'Acme Retail Pvt Ltd',
       countryCode: 'IN',
       legalEntityId: 'le-1',
+      fiscalYearStartMonth: 4,
     });
   });
 
@@ -87,7 +89,11 @@ describe('PartiesDomainService legal entity party ensure', () => {
       partyId: 'party-le',
       outcome: LegalEntityPartyOutcomeValues.UPDATED,
     });
-    expect(update).toHaveBeenCalledWith('party-le', { legalName: 'Acme Retail Limited', countryCode: 'IN' });
+    expect(update).toHaveBeenCalledWith('party-le', {
+      legalName: 'Acme Retail Limited',
+      countryCode: 'IN',
+      fiscalYearStartMonth: 4,
+    });
     expect(update.mock.calls[0][1]).not.toHaveProperty('displayName');
   });
 
@@ -101,8 +107,63 @@ describe('PartiesDomainService legal entity party ensure', () => {
     expect(update).toHaveBeenCalledWith('party-le', {
       legalName: 'Acme Retail Pvt Ltd',
       countryCode: 'IN',
+      fiscalYearStartMonth: 4,
       displayName: 'Acme Stores',
     });
+  });
+
+  it('follows a legal entity whose fiscal year now starts in another month', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), update });
+    await expect(service.ensureLegalEntityParty({ ...ensure, fiscalYearStartMonth: 1 })).resolves.toEqual({
+      partyId: 'party-le',
+      outcome: LegalEntityPartyOutcomeValues.UPDATED,
+    });
+    expect(update).toHaveBeenCalledWith('party-le', {
+      legalName: 'Acme Retail Pvt Ltd',
+      countryCode: 'IN',
+      fiscalYearStartMonth: 1,
+    });
+  });
+});
+
+describe('PartiesDomainService legal entity seller', () => {
+  const siteAddress = { countryCode: 'IN', line1: '1 Main Road', city: 'Hyderabad', region: 'Telangana' };
+
+  it("sells under the registration and address it holds in the site's region", async () => {
+    const findActiveForRegion = jest.fn().mockResolvedValue({ id: 'reg-ts' });
+    const findActiveAddressInRegion = jest.fn().mockResolvedValue({ address: { countryCode: 'IN', line1: 'HQ' } });
+    const service = serviceWith(
+      { findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty), findActiveAddressInRegion },
+      { findActiveForRegion },
+    );
+    await expect(service.findLegalEntitySeller('le-1', siteAddress)).resolves.toEqual({
+      partyId: 'party-le',
+      fiscalYearStartMonth: 4,
+      registrationId: 'reg-ts',
+      address: { countryCode: 'IN', line1: 'HQ' },
+    });
+    expect(findActiveForRegion).toHaveBeenCalledWith('party-le', 'IN', 'Telangana');
+    expect(findActiveAddressInRegion).toHaveBeenCalledWith('party-le', 'IN', 'Telangana');
+  });
+
+  it('sells without a registration or address where it holds none', async () => {
+    const service = serviceWith(
+      {
+        findByLegalEntityId: jest.fn().mockResolvedValue(legalEntityParty),
+        findActiveAddressInRegion: jest.fn().mockResolvedValue(undefined),
+      },
+      { findActiveForRegion: jest.fn().mockResolvedValue(undefined) },
+    );
+    await expect(service.findLegalEntitySeller('le-1', siteAddress)).resolves.toMatchObject({
+      registrationId: null,
+      address: null,
+    });
+  });
+
+  it('refuses a legal entity whose business details are not set up', async () => {
+    const service = serviceWith({ findByLegalEntityId: jest.fn().mockResolvedValue(undefined) });
+    await expect(service.findLegalEntitySeller('le-1', siteAddress)).rejects.toMatchObject({ status: 404 });
   });
 });
 

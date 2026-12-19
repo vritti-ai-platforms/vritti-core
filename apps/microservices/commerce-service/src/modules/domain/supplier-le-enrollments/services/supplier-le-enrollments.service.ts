@@ -212,6 +212,31 @@ export class SupplierLeEnrollmentsDomainService {
     };
   }
 
+  // The terms a site of ours sells to another legal entity on: the markup and the payment term of its record there;
+  // refused when it has none there, it is inactive there or posting its invoices is blocked
+  async requireIntercompanyTerms(
+    supplierId: string,
+    legalEntityId: string,
+  ): Promise<{ transferMarkupPercent: string; paymentTermId: string }> {
+    const row = await this.repository.findRow(supplierId, legalEntityId);
+    if (!row) {
+      throw new BadRequestException({
+        label: 'Not Enrolled in the Legal Entity',
+        detail:
+          'The supplier is a site of another of our companies; enroll it in the receiving legal entity with a payment term and transfer markup first.',
+      });
+    }
+    if (!row.isActive || row.postingBlocked) {
+      throw new BadRequestException({
+        label: row.isActive ? 'Posting Blocked' : 'Supplier Inactive',
+        detail: row.isActive
+          ? `The receiving legal entity has blocked posting invoices of ${row.supplierCode}.`
+          : `${row.supplierCode} is inactive in the receiving legal entity.`,
+      });
+    }
+    return { transferMarkupPercent: row.transferMarkupPercent, paymentTermId: row.defaultPaymentTermId };
+  }
+
   // Returns the supplier's record at the request's legal entity with its supplier, party, term and account
   async findById(supplierId: string): Promise<SupplierLeEnrollmentDto> {
     const row = await this.repository.findRow(supplierId);

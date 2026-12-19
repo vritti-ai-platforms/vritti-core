@@ -58,7 +58,6 @@ function previewDisplay(data: InventoryItemUnitsData, quantities: PreviewQuantit
     inTransit: null,
     onPo: null,
     requested: null,
-    incomingTransfer: null,
     onOrder: null,
     committed: null,
     withOrders: null,

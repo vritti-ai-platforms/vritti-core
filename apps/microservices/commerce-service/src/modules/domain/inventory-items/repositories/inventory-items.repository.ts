@@ -76,7 +76,6 @@ import {
   stockAdjustments,
   stockStatusReadsOnOrder,
   stockStatusSql,
-  stockTransferItems,
   supplierItemPrices,
   supplierItems,
   suppliesItem,
@@ -141,7 +140,6 @@ export type PurchaseCandidateRow = TableRow &
     inTransit: number;
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
-    incomingTransferPrimaryQty: number;
     committedPrimaryQty: number;
   };
 
@@ -258,7 +256,6 @@ export type SiteStockTableRow = TableRow &
     inTransit: number;
     onPoPrimaryQty: number;
     requestedPrimaryQty: number;
-    incomingTransferPrimaryQty: number;
     committedPrimaryQty: number;
     purchasingGroupId: string | null;
     canDelete: boolean;
@@ -631,7 +628,6 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         inTransit: sql<number>`${siteStockInTransit}`.mapWith(Number),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
-        incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
         committedPrimaryQty: itemSiteOnOrder.committed,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
@@ -671,7 +667,6 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         inTransit: sql<number>`${siteItemStock.inTransit}`.mapWith(Number),
         onPoPrimaryQty: itemSiteOnOrder.onPo,
         requestedPrimaryQty: itemSiteOnOrder.requested,
-        incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
         committedPrimaryQty: itemSiteOnOrder.committed,
         purchasingGroupId: inventoryItemSites.purchasingGroupId,
         ...purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId),
@@ -786,22 +781,18 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // Returns a set of inventory item IDs that have at least one non-cascading reference
   async findReferencedIds(ids: string[]): Promise<Set<string>> {
     if (ids.length === 0) return new Set();
-    const [adj, transfers, poItems] = await Promise.all([
+    const [adj, poItems] = await Promise.all([
       this.db
         .select({ id: stockAdjustments.inventoryItemId })
         .from(stockAdjustments)
         .where(inArray(stockAdjustments.inventoryItemId, ids)),
-      this.db
-        .select({ id: stockTransferItems.inventoryItemId })
-        .from(stockTransferItems)
-        .where(inArray(stockTransferItems.inventoryItemId, ids)),
       this.db
         .select({ id: purchaseOrderItems.inventoryItemId })
         .from(purchaseOrderItems)
         .where(inArray(purchaseOrderItems.inventoryItemId, ids)),
     ]);
     const referenced = new Set<string>();
-    for (const row of [...adj, ...transfers, ...poItems]) {
+    for (const row of [...adj, ...poItems]) {
       if (row.id) referenced.add(row.id);
     }
     return referenced;
@@ -838,20 +829,18 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // Counts non-cascading references for a specific inventory item
   async countReferences(id: string): Promise<{
     stockAdjustments: number;
-    stockTransferItems: number;
     purchaseOrderItems: number;
     packagingTypeItems: number;
   }> {
     const [row] = await this.db
       .select({
         stockAdjustments: this.db.$count(stockAdjustments, eq(stockAdjustments.inventoryItemId, id)),
-        stockTransferItems: this.db.$count(stockTransferItems, eq(stockTransferItems.inventoryItemId, id)),
         purchaseOrderItems: this.db.$count(purchaseOrderItems, eq(purchaseOrderItems.inventoryItemId, id)),
         packagingTypeItems: this.db.$count(packagingTypeItems, eq(packagingTypeItems.inventoryItemId, id)),
       })
       .from(inventoryItems)
       .where(eq(inventoryItems.id, id));
-    return row ?? { stockAdjustments: 0, stockTransferItems: 0, purchaseOrderItems: 0, packagingTypeItems: 0 };
+    return row ?? { stockAdjustments: 0, purchaseOrderItems: 0, packagingTypeItems: 0 };
   }
 
   // Returns the symbols of the item's units whose conversions would not come exactly to the given primary unit: to 3
@@ -999,7 +988,6 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       inTransit: sql<number>`${siteItemStock.inTransit}`.mapWith(Number),
       onPoPrimaryQty: itemSiteOnOrder.onPo,
       requestedPrimaryQty: itemSiteOnOrder.requested,
-      incomingTransferPrimaryQty: itemSiteOnOrder.incomingTransfer,
       committedPrimaryQty: itemSiteOnOrder.committed,
       displayUnitRatios: displayUnitRatios(),
       display: computedAdditional<object>({
@@ -1013,7 +1001,6 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
           'inTransit',
           'onPoPrimaryQty',
           'requestedPrimaryQty',
-          'incomingTransferPrimaryQty',
           'committedPrimaryQty',
         ],
       }),

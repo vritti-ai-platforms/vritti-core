@@ -56,13 +56,13 @@ export class PurchasingPickersService {
   // another line for
   findInventoryItems(
     query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
-    leCurrencyCode: CurrencyCode,
+    sites: NatsSiteContext[],
   ): Promise<SelectQueryResult> {
     switch (query.mode) {
       case InventoryItemSelectModeValues.AT_SITE:
-        return this.findSiteInventoryItems(query, leCurrencyCode);
+        return this.findSiteInventoryItems(query, this.siteCurrencyOf(sites, query.atSiteId));
       case InventoryItemSelectModeValues.FOR_SUPPLIER:
-        return this.findSupplierSiteInventoryItems(query, leCurrencyCode);
+        return this.findSupplierSiteInventoryItems(query, this.siteCurrencyOf(sites, query.atSiteId));
       case InventoryItemSelectModeValues.QUOTATION:
         return this.findQuotationInventoryItems(query);
       default:
@@ -251,7 +251,6 @@ export class PurchasingPickersService {
           inTransit: additionals.inTransit ?? 0,
           onPoPrimaryQty: additionals.onPoPrimaryQty ?? 0,
           requestedPrimaryQty: additionals.requestedPrimaryQty ?? 0,
-          incomingTransferPrimaryQty: additionals.incomingTransferPrimaryQty ?? 0,
           committedPrimaryQty: additionals.committedPrimaryQty ?? 0,
         };
         return {
@@ -288,5 +287,10 @@ export class PurchasingPickersService {
   private findQuotationSupplierItems(query: QuotationSupplierItemsSelectQueryDto): Promise<SelectQueryResult> {
     const { mode, quotationId, ...page } = query;
     return this.supplierItemsService.findForQuotationSelect(page, quotationId);
+  }
+
+  // The currency of a site's legal entity, which its stock is valued in, from the request's site contexts
+  private siteCurrencyOf(sites: NatsSiteContext[], siteId: string): CurrencyCode {
+    return this.purchasesRepository.requireSiteOf(sites, siteId, 'atSiteId').currencyCode as CurrencyCode;
   }
 }

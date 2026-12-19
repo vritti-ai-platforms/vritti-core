@@ -36,7 +36,11 @@ export const OrderPaymentsPage = () => {
               variant="outline"
               permission={SITE_ORDERS.payments.edit}
               disabled={!isStaffPaymentStatus(order.paymentStatus)}
-              disabledTip="The gateway payment of this order is being refunded, so its status follows the refund."
+              disabledTip={
+                order.paymentStatus === null
+                  ? 'A B2B order is settled on its billing, not paid here.'
+                  : 'The gateway payment of this order is being refunded, so its status follows the refund.'
+              }
               startAdornment={<Wallet className="size-4" />}
               onClick={statusDialog.open}
             >

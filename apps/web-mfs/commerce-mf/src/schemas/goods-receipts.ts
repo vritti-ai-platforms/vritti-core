@@ -56,9 +56,29 @@ export interface GoodsReceiptData {
   expectedDeliveryDate: string | null;
   receivedDate: string;
   notes: string | null;
+  // On a receipt from another of our sites: why stock is written off and, from another of our companies, whose loss it is
+  writeOffReason: string | null;
+  transitLossBorneBy: TransitLossBearer | null;
+  suppliedByOtherCompany: boolean;
   postedAt: string | null;
   createdAt: string;
 }
+
+export const TransitLossBearerValues = {
+  SUPPLYING: 'SUPPLYING',
+  RECEIVING: 'RECEIVING',
+} as const;
+export type TransitLossBearer = (typeof TransitLossBearerValues)[keyof typeof TransitLossBearerValues];
+
+export const TRANSIT_LOSS_BEARER_LABELS: Record<TransitLossBearer, string> = {
+  SUPPLYING: 'The supplying company',
+  RECEIVING: 'Our company',
+};
+
+export const TRANSIT_LOSS_BEARER_OPTIONS = Object.entries(TRANSIT_LOSS_BEARER_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
 
 export type GoodsReceiptItemFlagCode = 'OVER_RECEIVED' | 'SHORT_EXPIRY' | 'REJECTED' | 'MRP_DIFFERS';
 
@@ -90,6 +110,9 @@ export interface GoodsReceiptItemData {
   rejectedQuantity: number;
   receivedPrimaryQty: number;
   rejectedPrimaryQty: number;
+  // Lost or damaged on its way from another of our sites, written off when the receipt is posted
+  writtenOffQuantity: number;
+  writtenOffPrimaryQty: number;
   acceptedQty: number;
   distributedQty: number;
   orderedQty: number;
@@ -204,11 +227,14 @@ export interface CreateGoodsReceiptFromDeliveryPayload {
 
 export interface UpdateGoodsReceiptPayload {
   notes?: string | null;
+  writeOffReason?: string | null;
+  transitLossBorneBy?: TransitLossBearer | null;
 }
 
 export interface UpdateGoodsReceiptItemPayload {
   receivedQty?: number;
   rejectedQuantity?: number;
+  writtenOffQuantity?: number;
 }
 
 export interface AddGoodsReceiptLotPayload {
@@ -252,6 +278,8 @@ export type CreateGoodsReceiptFromDeliveryFormData = z.infer<typeof createGoodsR
 
 export const updateGoodsReceiptSchema = z.object({
   notes: z.string(),
+  writeOffReason: z.string().max(500, 'Reason must be at most 500 characters'),
+  transitLossBorneBy: z.enum([TransitLossBearerValues.SUPPLYING, TransitLossBearerValues.RECEIVING]).nullish(),
 });
 export type UpdateGoodsReceiptFormData = z.infer<typeof updateGoodsReceiptSchema>;
 
@@ -273,9 +301,28 @@ function enforceRejectedWithinReceived(data: { receivedQty: number; rejectedQuan
   });
 }
 
-// Whole numbers unless the item's unit allows decimals
+// Whole numbers unless the item's unit allows decimals. Stock from another of our sites is never rejected — what was
+// lost or damaged on its way is written off instead — and a supplier's delivery writes nothing off; the form shows only
+// the field that applies, the other staying at 0
 export function buildUpdateGoodsReceiptItemSchema({ allowDecimal }: { allowDecimal: boolean }) {
-  return z.object(receivedCountsShape(allowDecimal)).superRefine(enforceRejectedWithinReceived);
+  return z
+    .object({
+      ...receivedCountsShape(allowDecimal),
+      writtenOffQuantity: zodNumericField({
+        required: 'Written-off quantity is required',
+        min: 0,
+        integer: !allowDecimal,
+      }),
+    })
+    .superRefine(enforceRejectedWithinReceived)
+    .superRefine((data, ctx) => {
+      if (data.writtenOffQuantity <= data.receivedQty) return;
+      ctx.addIssue({
+        code: 'custom',
+        path: ['writtenOffQuantity'],
+        message: 'Cannot be more than the received quantity.',
+      });
+    });
 }
 export type UpdateGoodsReceiptItemFormData = z.infer<ReturnType<typeof buildUpdateGoodsReceiptItemSchema>>;
 

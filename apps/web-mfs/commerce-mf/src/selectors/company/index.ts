@@ -1,1 +1,1 @@
-export { CompanySelector, type CompanySelectorProps } from './CompanySelector';
+export { CompanySelector, type CompanySelectorProps, type LegalEntityCompanyOption } from './CompanySelector';

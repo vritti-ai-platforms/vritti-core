@@ -156,10 +156,17 @@ export type CompanySelectSource = 'id' | 'displayName';
 
 export type CompanySelectSort = 'displayName';
 
-// The companies select's modes, matching the server's: notSupplier leaves out those that already have a supplier record
+// The companies select's modes, matching the server's: notSupplier leaves out those that already have a supplier record,
+// legalEntity lists the companies that are the organization's legal entities
 export const CompanyPickerModeValues = {
   PLAIN: 'plain',
   NOT_SUPPLIER: 'notSupplier',
+  LEGAL_ENTITY: 'legalEntity',
 } as const;
+
+// What a legalEntity-mode company option carries: the legal entity the company is
+export interface LegalEntityCompanySelectFields {
+  legalEntityId: string;
+}
 
 export type CompanyPickerMode = (typeof CompanyPickerModeValues)[keyof typeof CompanyPickerModeValues];

@@ -2,6 +2,7 @@ import { PageContent } from '@vritti/quantum-ui/PageContent';
 import type React from 'react';
 import { useState } from 'react';
 import type { GoodsReceiptData } from '@/schemas/goods-receipts';
+import { InboundDeliverySourceValues } from '@/schemas/inbound-deliveries';
 import type { GoodsReceiptsBinding } from '../../bindings';
 import type { TreeSelection } from '../../types';
 import { BreakdownDetails } from './BreakdownDetails';
@@ -30,6 +31,7 @@ export const BreakdownTab: React.FC<BreakdownTabProps> = ({ binding, receipt, is
         binding={binding}
         goodsReceiptId={receipt.id}
         isDraft={isDraft}
+        shipped={receipt.deliverySource === InboundDeliverySourceValues.SHIPPED}
         selection={selection}
         onSelectionChange={setSelection}
       />

@@ -1,6 +1,7 @@
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { PartySocialProfilesDomainService } from '@domain/party-social-profiles/services/party-social-profiles.service';
 import { Injectable, Logger } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TablePageRequest, type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -33,6 +34,8 @@ import { PersonCountsDto } from '../dto/entity/person-counts.dto';
 import type { CreatePartyRegistrationDto } from '../dto/request/create-party-registration.dto';
 import type { EnsureLegalEntityPartyDto } from '../dto/request/ensure-legal-entity-party.dto';
 import {
+  COMPANY_SELECT_MODES,
+  CompanySelectModeValues,
   PARTY_SELECT_MODES,
   PartySelectModeValues,
   PERSON_SELECT_MODES,
@@ -82,6 +85,15 @@ export const LegalEntityPartyOutcomeValues = {
 } as const;
 export type LegalEntityPartyOutcome =
   (typeof LegalEntityPartyOutcomeValues)[keyof typeof LegalEntityPartyOutcomeValues];
+
+// What a legal entity sells under at one of its sites: its party, the month its fiscal year starts, its registration for
+// the site's region (none when it holds none there) and its address there (none when it keeps none)
+export interface LegalEntitySeller {
+  partyId: string;
+  fiscalYearStartMonth: number;
+  registrationId: string | null;
+  address: Address | null;
+}
 
 export interface EnsuredLegalEntityParty {
   partyId: string;
@@ -176,17 +188,23 @@ export class PartiesDomainService {
         legalName: data.name,
         countryCode: data.countryCode,
         legalEntityId: data.legalEntityId,
+        fiscalYearStartMonth: data.fiscalYearStartMonth,
       });
       this.logger.log(`Created the party of legal entity ${data.legalEntityId}: ${party.id}`);
       return { partyId: party.id, outcome: LegalEntityPartyOutcomeValues.CREATED };
     }
     const tradeNameKept = data.tradeName === undefined || existing.displayName === data.tradeName;
-    if (existing.legalName === data.name && existing.countryCode === data.countryCode && tradeNameKept) {
+    const kept =
+      existing.legalName === data.name &&
+      existing.countryCode === data.countryCode &&
+      existing.fiscalYearStartMonth === data.fiscalYearStartMonth;
+    if (kept && tradeNameKept) {
       return { partyId: existing.id, outcome: LegalEntityPartyOutcomeValues.UNCHANGED };
     }
     await this.repository.update(existing.id, {
       legalName: data.name,
       countryCode: data.countryCode,
+      fiscalYearStartMonth: data.fiscalYearStartMonth,
       ...(data.tradeName !== undefined && { displayName: data.tradeName }),
     });
     this.logger.log(`Updated the party of legal entity ${data.legalEntityId} to "${data.name}" (${data.countryCode})`);
@@ -478,6 +496,42 @@ export class PartiesDomainService {
     return party.id;
   }
 
+  // The jurisdiction a tax registration is placed in; null for one covering its whole country
+  async findRegistrationJurisdictionId(registrationId: string): Promise<string | null> {
+    const registration = await this.registrationsRepository.findById(registrationId);
+    if (!registration) throw new NotFoundException('Tax registration not found.');
+    return registration.jurisdictionId;
+  }
+
+  // The month a legal entity's fiscal year starts in, which its invoices and credit notes are numbered within
+  async findLegalEntityFiscalYearStart(legalEntityId: string): Promise<number> {
+    const party = await this.repository.findByLegalEntityId(legalEntityId);
+    if (!party || party.fiscalYearStartMonth === null) {
+      throw new NotFoundException("This legal entity's business details aren't set up yet.");
+    }
+    return party.fiscalYearStartMonth;
+  }
+
+  // The legal entity's seller details for a site at this address: its registration placed in the site's region before
+  // one for its whole country, and its address in that region
+  async findLegalEntitySeller(legalEntityId: string, siteAddress: Address): Promise<LegalEntitySeller> {
+    const party = await this.repository.findByLegalEntityId(legalEntityId);
+    if (!party || party.fiscalYearStartMonth === null) {
+      throw new NotFoundException("This legal entity's business details aren't set up yet.");
+    }
+    const { countryCode, region } = siteAddress;
+    const [registration, address] = await Promise.all([
+      this.registrationsRepository.findActiveForRegion(party.id, countryCode, region),
+      this.repository.findActiveAddressInRegion(party.id, countryCode, region),
+    ]);
+    return {
+      partyId: party.id,
+      fiscalYearStartMonth: party.fiscalYearStartMonth,
+      registrationId: registration ? registration.id : null,
+      address: address ? address.address : null,
+    };
+  }
+
   // Refuses a detail row of another party, as a 404 so it reads the same as a missing one
   async assertOwnsDetail(partyId: string, detail: PartyDetail, detailId: string): Promise<void> {
     if (!(await this.repository.ownsDetail(partyId, detail, detailId))) {
@@ -509,6 +563,17 @@ export class PartiesDomainService {
         return this.repository.findForNotSupplierSelectOptions(selectPageOptions(query), partyType);
       default:
         return this.repository.findForSelectOptions(selectPageOptions(query), partyType);
+    }
+  }
+
+  // Returns paginated company options for select dropdowns: every company, those not yet a supplier, or the companies
+  // that are the organization's legal entities
+  findForCompanySelect(query: SelectModeQueryOf<typeof COMPANY_SELECT_MODES>): Promise<SelectQueryResult> {
+    switch (query.mode) {
+      case CompanySelectModeValues.LEGAL_ENTITY:
+        return this.repository.findForLegalEntitySelectOptions(selectPageOptions(query));
+      default:
+        return this.findForSelect(query, PartyTypeValues.COMPANY);
     }
   }
 

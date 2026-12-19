@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Equals, IsArray, IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { type SiteType, SiteTypeValues } from '@/db/schema';
 
 export const SiteSelectModeValues = {
   WORKSPACE: 'workspace',
@@ -45,6 +46,21 @@ export class OrganizationSiteSelectQueryDto extends SelectOptionsQueryDto {
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   notInternalSupplier?: boolean;
+
+  @ApiPropertyOptional({ description: "Only this legal entity's sites" })
+  @IsOptional()
+  @IsUUID('7')
+  legalEntityId?: string;
+  @ApiPropertyOptional({
+    type: [String],
+    enum: Object.values(SiteTypeValues),
+    description: 'Only sites of these types (comma-separated or repeated); every type when omitted',
+  })
+  @IsOptional()
+  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
+  @IsArray()
+  @IsIn(Object.values(SiteTypeValues), { each: true })
+  types?: SiteType[];
 }
 
 export const SITE_SELECT_MODES = {

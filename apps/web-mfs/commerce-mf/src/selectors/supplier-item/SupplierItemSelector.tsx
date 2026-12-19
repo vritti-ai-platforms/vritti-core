@@ -91,13 +91,16 @@ function labelSupplierItem(_label: string, option: SupplierItemOption): string {
 }
 
 // The closed field's and the option's text in plain mode: "Item (uom)"
-function labelPlainSupplierItem(label: string, option: PlainSupplierItemOption): string {
+export function labelPlainSupplierItem(
+  label: string,
+  option: { additionals: Pick<SupplierItemSelectFields, 'symbol'> },
+): string {
   const uom = option.additionals.symbol.trim();
   return uom ? `${label} (${uom})` : label;
 }
 
 // Humanises the inventory_items.tracking enum served as the option description
-function describeTracking(value: string): string {
+export function describeTracking(value: string): string {
   switch (value) {
     case 'QUANTITY':
       return 'Quantity';

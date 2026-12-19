@@ -18,7 +18,7 @@ import {
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { ORG_STOCK_TRANSFERS } from '@vritti/commerce-permissions/stock-transfers';
+import { ORG_TRANSPORT_DOCUMENTS } from '@vritti/commerce-permissions/transport-documents';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { ApiCreate, ApiDelete, ApiGetTable, ApiUpdate } from './docs/transport-document-rules-gateway.docs';
@@ -27,7 +27,7 @@ import { TransportDocumentRulesGatewayService } from './services/transport-docum
 @ApiTags('Commerce - Transport Document Rules')
 @ApiBearerAuth()
 @Require(AuthType.Session, SessionTypeValues.WEB)
-@RequireFeature(ORG_STOCK_TRANSFERS.featureCode)
+@RequireFeature(ORG_TRANSPORT_DOCUMENTS.featureCode)
 @Controller('org/transport-document-rules')
 export class TransportDocumentRulesGatewayController {
   private readonly logger = new Logger(TransportDocumentRulesGatewayController.name);
@@ -36,7 +36,7 @@ export class TransportDocumentRulesGatewayController {
 
   // Sets the document goods sent from a country or one of its regions travel with
   @Post()
-  @RequirePermission(ORG_STOCK_TRANSFERS.settings.edit)
+  @RequirePermission(ORG_TRANSPORT_DOCUMENTS.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreate()
   create(
@@ -48,7 +48,7 @@ export class TransportDocumentRulesGatewayController {
 
   // Changes a rule's document name and threshold
   @Patch(':id')
-  @RequirePermission(ORG_STOCK_TRANSFERS.settings.edit)
+  @RequirePermission(ORG_TRANSPORT_DOCUMENTS.edit)
   @ApiUpdate()
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -60,7 +60,7 @@ export class TransportDocumentRulesGatewayController {
 
   // Returns one page of the rules
   @Get('table')
-  @RequirePermission(ORG_STOCK_TRANSFERS.settings.view)
+  @RequirePermission(ORG_TRANSPORT_DOCUMENTS.view)
   @ApiGetTable()
   getTable(@UserId() userId: string): Promise<TransportDocumentRuleTableResponseDto> {
     this.logger.log('GET /commerce-api/org/transport-document-rules/table');
@@ -69,7 +69,7 @@ export class TransportDocumentRulesGatewayController {
 
   // Removes a rule
   @Delete(':id')
-  @RequirePermission(ORG_STOCK_TRANSFERS.settings.edit)
+  @RequirePermission(ORG_TRANSPORT_DOCUMENTS.delete)
   @ApiDelete()
   delete(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/org/transport-document-rules/${id}`);

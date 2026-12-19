@@ -16,6 +16,9 @@ import {
 import { alias, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  type B2bOrderTerms,
+  b2bOrderTerms,
+  type InventoryTracking,
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItemSerials,
@@ -23,6 +26,7 @@ import {
   inventoryItems,
   LocationRoleValues,
   locations,
+  type NewB2bOrderTerms,
   type NewOrder,
   type NewOrderItem,
   type NewOrderItemComponent,
@@ -98,6 +102,20 @@ export interface SiteInventoryItem {
   name: string;
   sku: string;
   uomId: string;
+  tracking: InventoryTracking;
+}
+
+// Stock a B2B delivery took: the quant it left, how much, and what moves with it to the other site
+export interface ShippedStockRow {
+  orderItemId: string;
+  inventoryItemId: string;
+  uomId: string;
+  tracking: InventoryTracking;
+  quantId: string;
+  quantity: number;
+  lotId: string | null;
+  supplierId: string | null;
+  unitCost: bigint;
 }
 
 // One pick of an order that still has units to pack, as the Not packed table lists it
@@ -265,6 +283,7 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
         name: inventoryItems.name,
         sku: inventoryItems.sku,
         uomId: inventoryItems.uomId,
+        tracking: inventoryItems.tracking,
       })
       .from(inventoryItems)
       .innerJoin(
@@ -335,6 +354,76 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
       .where(eq(orderItems.orderId, orderId));
   }
 
+  // Moves what the delivery being packed counted onto the shipped quantity of each line, leaving nothing set aside or
+  // packed for the next delivery of a B2B order
+  async shipFulfilledItems(orderId: string): Promise<void> {
+    await this.db
+      .update(orderItems)
+      .set({
+        shippedQuantity: sql`${orderItems.shippedQuantity} + ${orderItems.fulfilledQuantity}`,
+        fulfilledQuantity: 0,
+        allocatedQuantity: 0,
+      })
+      .where(eq(orderItems.orderId, orderId));
+  }
+
+  // Points the order's stock taken out of stock and not yet on a delivery at the delivery it left in
+  async tagIssuedAllocations(orderId: string, orderDeliveryId: string): Promise<void> {
+    await this.db
+      .update(orderItemQuantAllocations)
+      .set({ orderDeliveryId })
+      .where(
+        and(
+          eq(orderItemQuantAllocations.orderId, orderId),
+          isNull(orderItemQuantAllocations.orderDeliveryId),
+          isNotNull(orderItemQuantAllocations.issuedAt),
+        ),
+      );
+  }
+
+  // Records what a B2B order was placed on
+  async createB2bTerms(data: NewB2bOrderTerms): Promise<void> {
+    await this.db.insert(b2bOrderTerms).values(data);
+  }
+
+  // What a B2B order was placed on
+  async findB2bTerms(orderId: string): Promise<B2bOrderTerms | undefined> {
+    const [row] = await this.db.select().from(b2bOrderTerms).where(eq(b2bOrderTerms.orderId, orderId)).limit(1);
+    return row;
+  }
+
+  // The stock a B2B delivery took, quant by quant, with its lot, supplier and cost
+  findShippedStock(orderDeliveryId: string): Promise<ShippedStockRow[]> {
+    return this.db
+      .select({
+        orderItemId: sql<string>`${orderItemQuantAllocations.orderItemId}`,
+        inventoryItemId: orderItemQuantAllocations.inventoryItemId,
+        uomId: inventoryItems.uomId,
+        tracking: inventoryItems.tracking,
+        quantId: orderItemQuantAllocations.quantId,
+        quantity: orderItemQuantAllocations.quantity,
+        lotId: inventoryItemQuants.lotId,
+        supplierId: inventoryItemQuants.supplierId,
+        unitCost: inventoryItemQuants.unitCost,
+      })
+      .from(orderItemQuantAllocations)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, orderItemQuantAllocations.inventoryItemId))
+      .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, orderItemQuantAllocations.quantId))
+      .where(
+        and(
+          eq(orderItemQuantAllocations.orderDeliveryId, orderDeliveryId),
+          isNotNull(orderItemQuantAllocations.orderItemId),
+        ),
+      )
+      .orderBy(asc(orderItemQuantAllocations.createdAt));
+  }
+
+  // The B2B order a site of ours keeps for a PO, if it placed one
+  async findByPurchaseOrderId(purchaseOrderId: string): Promise<Order | undefined> {
+    const [row] = await this.db.select().from(orders).where(eq(orders.purchaseOrderId, purchaseOrderId)).limit(1);
+    return row;
+  }
+
   // Records the stock set aside for the order from each quant
   async createQuantAllocations(data: NewOrderItemQuantAllocation[]): Promise<OrderItemQuantAllocation[]> {
     if (data.length === 0) return [];
@@ -342,8 +431,26 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   }
 
   // The stock set aside for the order: held, or already off the shelf
+  // What the order's current delivery carries: its lines' stock set aside and not yet on a delivery, with each quant's cost
+  findRoundStock(orderId: string): Promise<{ quantity: number; unitCost: bigint }[]> {
+    return this.db
+      .select({ quantity: orderItemQuantAllocations.quantity, unitCost: inventoryItemQuants.unitCost })
+      .from(orderItemQuantAllocations)
+      .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, orderItemQuantAllocations.quantId))
+      .where(
+        and(
+          eq(orderItemQuantAllocations.orderId, orderId),
+          isNull(orderItemQuantAllocations.orderDeliveryId),
+          isNotNull(orderItemQuantAllocations.orderItemId),
+        ),
+      );
+  }
+
   async findQuantAllocations(orderId: string): Promise<OrderItemQuantAllocation[]> {
-    return this.db.select().from(orderItemQuantAllocations).where(eq(orderItemQuantAllocations.orderId, orderId));
+    return this.db
+      .select()
+      .from(orderItemQuantAllocations)
+      .where(and(eq(orderItemQuantAllocations.orderId, orderId), isNull(orderItemQuantAllocations.orderDeliveryId)));
   }
 
   // Stamps the order's packed allocations as taken out of stock
@@ -381,7 +488,13 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
     const rows = await this.db
       .select()
       .from(orderItemQuantAllocations)
-      .where(and(eq(orderItemQuantAllocations.id, id), eq(orderItemQuantAllocations.orderId, orderId)))
+      .where(
+        and(
+          eq(orderItemQuantAllocations.id, id),
+          eq(orderItemQuantAllocations.orderId, orderId),
+          isNull(orderItemQuantAllocations.orderDeliveryId),
+        ),
+      )
       .for('update');
     return rows[0];
   }
@@ -457,7 +570,7 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
       .leftJoin(zone, eq(zone.id, sql`(${nearestZoneId})`))
       .leftJoin(inventoryItemLots, eq(inventoryItemQuants.lotId, inventoryItemLots.id))
       .leftJoin(inventoryItemSerials, eq(orderItemQuantAllocations.serialId, inventoryItemSerials.id))
-      .where(eq(orderItemQuantAllocations.orderId, orderId))
+      .where(and(eq(orderItemQuantAllocations.orderId, orderId), isNull(orderItemQuantAllocations.orderDeliveryId)))
       .orderBy(asc(orderItemQuantAllocations.createdAt), asc(orderItemQuantAllocations.id));
   }
 
@@ -488,7 +601,11 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
         leftQuantity: notPackedLeftQuantity,
       },
       joins: [
-        { table: orderItemQuantAllocations, on: eq(orderItemQuantAllocations.orderId, orders.id), type: 'inner' },
+        {
+          table: orderItemQuantAllocations,
+          on: and(eq(orderItemQuantAllocations.orderId, orders.id), isNull(orderItemQuantAllocations.orderDeliveryId)),
+          type: 'inner',
+        },
         { table: orderItems, on: eq(orderItemQuantAllocations.orderItemId, orderItems.id), type: 'inner' },
         { table: inventoryItems, on: eq(orderItemQuantAllocations.inventoryItemId, inventoryItems.id), type: 'inner' },
         { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },
@@ -555,8 +672,15 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   private stateSelection() {
     return {
       ...getColumns(orders),
-      allocationCount: this.db.$count(orderItemQuantAllocations, eq(orderItemQuantAllocations.orderId, orders.id)),
-      packageCount: this.db.$count(orderPackages, eq(orderPackages.orderId, orders.id)),
+      // Of the delivery being packed: what earlier deliveries of a B2B order took is theirs
+      allocationCount: this.db.$count(
+        orderItemQuantAllocations,
+        and(eq(orderItemQuantAllocations.orderId, orders.id), isNull(orderItemQuantAllocations.orderDeliveryId)),
+      ),
+      packageCount: this.db.$count(
+        orderPackages,
+        and(eq(orderPackages.orderId, orders.id), isNull(orderPackages.orderDeliveryId)),
+      ),
       paidAmount: sql<bigint>`coalesce((${new QueryBuilder()
         .select({ paid: sql`sum(${orderManualPayments.amount})` })
         .from(orderManualPayments)

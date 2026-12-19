@@ -65,7 +65,6 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         cell: ({ row }) => (
           <span className="flex flex-col">
             <StringCell value={row.original.grNumber} mono />
-            {row.original.transferNumber && <StringCell value={row.original.transferNumber} mono />}
             {row.original.poNumber && (
               <span className="text-xs text-muted-foreground">
                 <StringCell value={row.original.poNumber} mono />

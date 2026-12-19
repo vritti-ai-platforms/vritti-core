@@ -90,6 +90,10 @@ export interface PurchaseOrderData {
   supplierName: string;
   // The supplier's company (or person) whose people, emails, phones and addresses its orders can go to
   supplierPartyId: string;
+  // The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier
+  supplyingSiteId: string | null;
+  // Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration
+  invoiceExpected: boolean;
   // Whom and where the order goes to, copied from the supplier's terms when it was raised
   orderContactName: string | null;
   orderEmail: string | null;
@@ -99,7 +103,8 @@ export interface PurchaseOrderData {
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
   invoiceStatus: PurchaseOrderBillingStatus;
-  paymentTermId: string;
+  // Null on a PO to one of our sites, which has no term
+  paymentTermId: string | null;
   purchases: PurchaseRef[];
   currencyCode: CurrencyCode;
   exchangeRate: number;

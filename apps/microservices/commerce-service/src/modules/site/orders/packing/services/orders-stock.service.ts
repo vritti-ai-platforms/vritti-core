@@ -18,8 +18,10 @@ import {
 } from '@domain/orders/dto/request/undo-order-packing.dto';
 import type { UndoOrderPickListDto } from '@domain/orders/dto/request/undo-order-pick-list.dto';
 import { OrderActionValues } from '@domain/orders/order-flow';
+import { BEFORE_FULFILLMENT_STATUSES } from '@domain/orders/order-transitions';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Injectable } from '@nestjs/common';
+import type { Address } from '@vritti/api-sdk/address';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -29,7 +31,9 @@ import {
   OrderShipmentStatusValues,
   type OrderStatus,
   OrderStatusValues,
+  OrderTypeValues,
 } from '@/db/schema';
+import { OrderHandOversService } from '../../deliveries/services/order-hand-overs.service';
 import { OrdersDamageService } from './orders-damage.service';
 
 interface ShippingAreas {
@@ -47,6 +51,7 @@ export class OrdersStockService {
     private readonly allocationsService: OrderAllocationsDomainService,
     private readonly packagesService: OrderPackagesDomainService,
     private readonly damageService: OrdersDamageService,
+    private readonly handOversService: OrderHandOversService,
   ) {}
 
   // Moves the order's status. Starting to pack sets aside whatever stock the order still lacks, so the pick list shows
@@ -57,6 +62,7 @@ export class OrdersStockService {
   async updateStatus(
     id: string,
     status: OrderStatus,
+    siteAddress: Address,
     damagedPicks: DamagedOrderPickDto[] = [],
     leCurrencyCode = '',
     materialReturns: OrderMaterialReturnDto[] = [],
@@ -72,6 +78,7 @@ export class OrdersStockService {
         await this.allocationsService.deduct(id);
       }
       const order = await this.ordersService.updateStatus(id, status);
+      if (status === OrderStatusValues.FULFILLED) await this.handOversService.record(id, null, siteAddress);
       if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) await this.release(id, returns, leCurrencyCode);
       return order;
     });
@@ -84,6 +91,7 @@ export class OrdersStockService {
   async updateShipmentStatus(
     id: string,
     shipmentStatus: OrderShipmentStatus,
+    siteAddress: Address,
     damagedPicks: DamagedOrderPickDto[] = [],
     leCurrencyCode = '',
     shippingLocationId?: string,
@@ -101,19 +109,32 @@ export class OrdersStockService {
         const areas = await this.planShippingAreas(packages, shippingLocationId, packageLocations);
         await this.pack(id, damagedPicks, leCurrencyCode, packages, areas);
       }
-      if (shipmentStatus === OrderShipmentStatusValues.IN_TRANSIT) await this.allocationsService.deduct(id);
       if (shipmentStatus === OrderShipmentStatusValues.CANCELLED) await this.release(id, returns, leCurrencyCode);
-      return order;
+      if (shipmentStatus !== OrderShipmentStatusValues.IN_TRANSIT) return order;
+      await this.allocationsService.deduct(id);
+      const handOver = await this.handOversService.record(id, null, siteAddress);
+      return handOver.reopened ? this.ordersService.findById(id) : order;
     });
   }
 
-  // Sets the shipment status the courier reports. Once the courier has the parcel its packed stock is out of
-  // stock, whichever report says so first. False when the report changed nothing
-  async applyCourierStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<boolean> {
+  // Sets the shipment status the courier reports on its booking. Once the courier has the parcel its packed stock is out
+  // of stock, whichever report says so first, and the order leaves as a delivery on that booking. A report on a booking
+  // that already left as a delivery speaks no more for the order — a B2B order has opened again for its next one. False
+  // when the report changed nothing
+  async applyCourierStatus(
+    id: string,
+    shipmentStatus: OrderShipmentStatus,
+    shipmentId: string,
+    siteAddress: Address,
+  ): Promise<boolean> {
     return this.database.runInTransaction(async () => {
+      const before = await this.ordersService.findRowOrThrow(id);
+      if (before.type === OrderTypeValues.B2B && (await this.handOversService.isLeftDelivery(shipmentId))) return false;
       const order = await this.ordersService.applyCourierStatus(id, shipmentStatus);
       if (!order) return false;
       await this.allocationsService.deduct(id);
+      if (BEFORE_FULFILLMENT_STATUSES.includes(before.status))
+        await this.handOversService.record(id, shipmentId, siteAddress);
       return true;
     });
   }

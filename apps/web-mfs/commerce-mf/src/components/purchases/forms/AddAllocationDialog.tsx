@@ -6,7 +6,7 @@ import { DatePicker } from '@vritti/quantum-ui/DatePicker';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
-import type { FilterResult } from '@vritti/quantum-ui/Select';
+import { type FilterResult, SelectOptionRow } from '@vritti/quantum-ui/Select';
 import { Switch, SwitchFilter } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
@@ -289,6 +289,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
                   inventoryItemId={item.inventoryItemId}
                   supplierId={supplierUnitsOnly ? selectedSupplier?.id : undefined}
                   fieldKeys={{ labelKey: 'symbol', descriptionKey: 'name' }}
+                  renderOption={(row) => <SelectOptionRow {...row} />}
                   value={uomId}
                   onChange={handlePickerUnitChange}
                   clearable={false}

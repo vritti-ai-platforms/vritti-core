@@ -1,13 +1,21 @@
+import { Badge } from '@vritti/quantum-ui/Badge';
 import {
-  type NoAdditionalKeys,
   SelectFilter,
+  SelectOptionRow,
   type SelectorDefaults,
   type SelectorFilterProps,
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
 import type { SupplierItemSelectFields, SupplierItemSelectSort, SupplierItemSelectSource } from '@/schemas/suppliers';
-import { type SupplierItemInputs, supplierItemParams } from './SupplierItemSelector';
+import {
+  describeTracking,
+  labelPlainSupplierItem,
+  type SupplierItemInputs,
+  supplierItemParams,
+} from './SupplierItemSelector';
+
+const ADDITIONAL_KEYS = 'symbol' as const;
 
 export type SupplierItemFilterProps<
   TKeys extends string = never,
@@ -16,7 +24,7 @@ export type SupplierItemFilterProps<
   SupplierItemSelectFields,
   TKeys,
   SupplierItemSelectSource,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   TClearable,
   SupplierItemSelectSort
 > &
@@ -24,14 +32,35 @@ export type SupplierItemFilterProps<
 
 const DEFAULTS: SelectorDefaults<
   SupplierItemSelectFields,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   SupplierItemSelectSource,
   SupplierItemSelectSort
 > = {
-  fieldKeys: { valueKey: 'id', labelKey: 'name', groupIdKey: 'categoryId' },
+  fieldKeys: {
+    valueKey: 'id',
+    labelKey: 'name',
+    descriptionKey: 'tracking',
+    groupIdKey: 'categoryId',
+    additionalKeys: ADDITIONAL_KEYS,
+  },
+  rendering: {
+    transformLabel: labelPlainSupplierItem,
+    renderOption: (row) => (
+      <SelectOptionRow
+        {...row}
+        description={row.option.description && describeTracking(row.option.description)}
+        endAdornment={
+          <Badge variant="outline" className="font-mono">
+            {row.option.additionals.symbol}
+          </Badge>
+        }
+      />
+    ),
+  },
 };
 
-// A filter by supplier item, taking SupplierItemSelector's inputs
+// A filter by supplier item, taking SupplierItemSelector's inputs; an item sold in several units is one row per unit,
+// each with its unit and tracking
 export function SupplierItemFilter<TKeys extends string = never, TClearable extends boolean = true>({
   supplierId,
   purchaseOrderId,
@@ -42,7 +71,7 @@ export function SupplierItemFilter<TKeys extends string = never, TClearable exte
   return (
     <SelectFilter<
       SupplierItemSelectFields,
-      SelectorKeys<TKeys, NoAdditionalKeys>,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       SupplierItemSelectSource,
       TClearable,
       SupplierItemSelectSort

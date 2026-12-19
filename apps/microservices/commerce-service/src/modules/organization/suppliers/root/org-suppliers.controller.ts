@@ -3,6 +3,7 @@ import type { SupplierCountsDto } from '@domain/suppliers/dto/entity/supplier-co
 import { BulkSetSupplierActiveDto } from '@domain/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { CreateInternalSupplierDto } from '@domain/suppliers/dto/request/create-internal-supplier.dto';
 import { CreateSupplierDto } from '@domain/suppliers/dto/request/create-supplier.dto';
+import { SetInternalSupplierCodeDto } from '@domain/suppliers/dto/request/set-internal-supplier-code.dto';
 import { SetSupplierActiveDto } from '@domain/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@domain/suppliers/dto/request/set-supplier-posting-blocked.dto';
 import { SetSupplierPurchasingBlockedDto } from '@domain/suppliers/dto/request/set-supplier-purchasing-blocked.dto';
@@ -30,7 +31,7 @@ export class OrgSuppliersController {
     return this.service.create(dto);
   }
 
-  // Makes one of our sites an internal supplier enrolled in the purchasing orgs named
+  // Makes one of our sites an internal supplier under its legal entity's party and its code
   @MessagePattern({ cmd: 'org.suppliers.createInternal' })
   createInternal(@Payload() dto: CreateInternalSupplierDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
     this.logger.log(`org.suppliers.createInternal — siteId: ${dto.siteId}, code: ${dto.siteCode}`);
@@ -43,6 +44,13 @@ export class OrgSuppliersController {
     const { id, ...data } = dto;
     this.logger.log(`org.suppliers.update — id: ${id}`);
     return this.service.update(id, data);
+  }
+
+  // Gives a site's internal supplier the site's new code
+  @MessagePattern({ cmd: 'org.suppliers.setSiteCode' })
+  setSiteCode(@Payload() dto: SetInternalSupplierCodeDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.suppliers.setSiteCode — siteId: ${dto.siteId}, code: ${dto.code}`);
+    return this.service.setSiteCode(dto.siteId, dto.code);
   }
 
   // Activates or deactivates a supplier
@@ -99,6 +107,13 @@ export class OrgSuppliersController {
   findSupplyingSiteIds(): Promise<string[]> {
     this.logger.log('org.suppliers.findSupplyingSiteIds');
     return this.service.findSupplyingSiteIds();
+  }
+
+  // Refuses a new site code another supplier has while the site is an internal supplier, asked before the site changes
+  @MessagePattern({ cmd: 'org.suppliers.assertSiteCodeFree' })
+  assertSiteCodeFree(@Payload() dto: SetInternalSupplierCodeDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.suppliers.assertSiteCodeFree — siteId: ${dto.siteId}, code: ${dto.code}`);
+    return this.service.assertSiteCodeFree(dto.siteId, dto.code);
   }
 
   // Counts a supplier's items, party people, purchasing orgs and legal entities, one per tab of its detail page

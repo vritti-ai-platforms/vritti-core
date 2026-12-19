@@ -80,6 +80,8 @@ export const SupplierDetailPage = () => {
             size="sm"
             permission={PO_SUPPLIERS.edit}
             startAdornment={<Pencil className="size-4" />}
+            disabled={isInternal}
+            disabledTip="A site of ours transfers at cost, with no buying terms to edit"
             onClick={editDialog.open}
           >
             Edit Terms

@@ -23,6 +23,7 @@ import {
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { costCategories } from './cost-categories';
+import { customerBilling, customerBillingPayments } from './customer-billing';
 import {
   settlementMethodEnum,
   supplierBillingDocumentTypeEnum,
@@ -39,8 +40,6 @@ import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
-import { salesInvoicePayments, salesInvoices } from './sales-invoices';
-import { stockTransferItems } from './stock-transfer-items';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 
@@ -65,19 +64,18 @@ export const supplierBilling = commerceSchema.table(
       onDelete: 'restrict',
     }),
     purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
-    salesInvoiceId: uuid('sales_invoice_id').references(() => salesInvoices.id, { onDelete: 'restrict' }),
+    customerBillingId: uuid('customer_billing_id').references(() => customerBilling.id, { onDelete: 'restrict' }),
     documentNumber: varchar('document_number', { length: 100 }).notNull(),
     documentDate: date('document_date', { mode: 'string' }).notNull(),
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
     source: supplierBillingSourceEnum('source').notNull().default('ENTERED'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     exchangeRate: decimal('exchange_rate', { precision: 18, scale: 6, mode: 'number' }).notNull().default(1),
-    paymentTermId: uuid('payment_term_id')
-      .notNull()
-      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
-    dueDate: date('due_date', { mode: 'string' }).notNull(),
+    // All three empty only on a billing between sites of one of our companies, which owes nothing
+    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    dueDate: date('due_date', { mode: 'string' }),
     status: supplierBillingStatusEnum('status').notNull().default('DRAFT'),
-    paymentStatus: supplierBillingPaymentStatusEnum('payment_status').notNull().default('UNPAID'),
+    paymentStatus: supplierBillingPaymentStatusEnum('payment_status').default('UNPAID'),
     subtotal: bigint('subtotal', { mode: 'bigint' }).notNull().default(0n),
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull().default(0n),
@@ -94,13 +92,17 @@ export const supplierBilling = commerceSchema.table(
   },
   (table) => [
     unique('uq_supplier_billing_supplier_type_number').on(table.supplierId, table.documentType, table.documentNumber),
+    check(
+      'supplier_billing_payment_chk',
+      sql`(${table.paymentTermId} is null) = (${table.dueDate} is null) and (${table.paymentTermId} is null) = (${table.paymentStatus} is null) and (${table.paymentTermId} is not null or ${table.source}::text = 'INTERCOMPANY')`,
+    ),
     index('idx_supplier_billing_le').on(table.legalEntityId),
     index('idx_supplier_billing_site').on(table.siteId),
     index('idx_supplier_billing_supplier').on(table.supplierId),
     index('idx_supplier_billing_corrects').on(table.correctsBillingId),
     index('idx_supplier_billing_settles').on(table.settlesBillingId),
     index('idx_supplier_billing_purchase_order').on(table.purchaseOrderId),
-    unique('uq_supplier_billing_sales_invoice').on(table.salesInvoiceId, table.documentType),
+    unique('uq_supplier_billing_customer_billing').on(table.customerBillingId, table.documentType),
     check(
       'supplier_billing_corrects_chk',
       sql`(${table.correctsBillingId} IS NOT NULL) = (${table.documentType} IN ('CREDIT_NOTE', 'DEBIT_NOTE'))`,
@@ -130,9 +132,6 @@ export const supplierBillingLines = commerceSchema.table(
       .references((): AnyPgColumn => supplierBilling.id, { onDelete: 'cascade' }),
     lineType: supplierBillingLineTypeEnum('line_type').notNull().default('ITEM'),
     purchaseOrderItemId: uuid('purchase_order_item_id').references(() => purchaseOrderItems.id),
-    stockTransferItemId: uuid('stock_transfer_item_id').references(() => stockTransferItems.id, {
-      onDelete: 'restrict',
-    }),
     goodsReceiptItemId: uuid('goods_receipt_item_id').references(() => goodsReceiptItems.id),
     goodsReceiptLotId: uuid('goods_receipt_lot_id').references(() => goodsReceiptLots.id),
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id),
@@ -157,16 +156,15 @@ export const supplierBillingLines = commerceSchema.table(
   (table) => [
     index('idx_supplier_billing_lines_invoice').on(table.supplierBillingId),
     index('idx_supplier_billing_lines_po_item').on(table.purchaseOrderItemId),
-    index('idx_supplier_billing_lines_transfer_item').on(table.stockTransferItemId),
     index('idx_supplier_billing_lines_gr_item').on(table.goodsReceiptItemId),
     index('idx_supplier_billing_lines_gr_lot').on(table.goodsReceiptLotId),
     check(
       'supplier_billing_lines_item_chk',
-      sql`${table.lineType} <> 'ITEM' OR ((${table.purchaseOrderItemId} IS NOT NULL) <> (${table.stockTransferItemId} IS NOT NULL) AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL AND ${table.costCategoryId} IS NULL)`,
+      sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL AND ${table.costCategoryId} IS NULL)`,
     ),
     check(
       'supplier_billing_lines_charge_chk',
-      sql`${table.lineType} <> 'CHARGE' OR (${table.costCategoryId} IS NOT NULL AND ${table.purchaseOrderItemId} IS NULL AND ${table.stockTransferItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
+      sql`${table.lineType} <> 'CHARGE' OR (${table.costCategoryId} IS NOT NULL AND ${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
     ),
     check(
       'supplier_billing_lines_receipt_chk',
@@ -235,7 +233,7 @@ export const supplierBillingPayments = commerceSchema.table(
     supplierBillingId: uuid('supplier_billing_id')
       .notNull()
       .references(() => supplierBilling.id, { onDelete: 'restrict' }),
-    salesInvoicePaymentId: uuid('sales_invoice_payment_id').references(() => salesInvoicePayments.id, {
+    customerBillingPaymentId: uuid('customer_billing_payment_id').references(() => customerBillingPayments.id, {
       onDelete: 'restrict',
     }),
     amount: bigint('amount', { mode: 'bigint' }).notNull(),
@@ -247,7 +245,7 @@ export const supplierBillingPayments = commerceSchema.table(
   },
   (table) => [
     index('idx_supplier_billing_payments_billing').on(table.supplierBillingId),
-    unique('uq_supplier_billing_payments_sales_invoice_payment').on(table.salesInvoicePaymentId),
+    unique('uq_supplier_billing_payments_customer_billing_payment').on(table.customerBillingPaymentId),
     check('supplier_billing_payments_amount_chk', sql`${table.amount} > 0`),
     ...scopeFromOwnerPolicies({
       owner: supplierBilling,

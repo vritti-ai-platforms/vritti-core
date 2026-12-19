@@ -38,7 +38,7 @@ export class SupplierBillingPaymentsDomainService {
     }
     const payment = await this.repository.createOne({
       supplierBillingId: billing.id,
-      salesInvoicePaymentId: input.salesInvoicePaymentId,
+      customerBillingPaymentId: input.customerBillingPaymentId,
       amount: input.amount,
       paymentDate: input.paymentDate,
       method: input.method,

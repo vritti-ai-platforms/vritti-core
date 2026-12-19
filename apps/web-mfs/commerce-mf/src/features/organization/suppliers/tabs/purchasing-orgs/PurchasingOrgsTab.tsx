@@ -150,6 +150,8 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
                 icon: Pencil,
                 label: 'Edit',
                 permission: ORG_SUPPLIERS.poEnrollments.edit,
+                disabled: row.original.supplyingSite !== null,
+                disabledTip: 'A site of ours transfers at cost, with no buying terms to edit',
                 dialog: {
                   title: 'Edit Buying Terms',
                   description: `Update the terms the supplier is bought on in ${row.original.purchasingOrganizationName}.`,

@@ -15,9 +15,11 @@ import {
 import {
   type InboundDelivery,
   type InboundDeliveryLine,
+  type InboundDeliveryLineQuant,
   InboundDeliverySourceValues,
   inboundDeliveryLines,
   inventoryItems,
+  type NewInboundDeliveryLineQuant,
   PurchaseOrderReceiptStatusValues,
   PurchaseOrderStatusValues,
   purchaseOrders,
@@ -30,6 +32,7 @@ import {
 } from '../repositories/deliverable-purchase-order-items.repository';
 import type { InboundDeliveryRow } from '../repositories/inbound-deliveries.repository';
 import {
+  type InboundDeliveryLineLot,
   type InboundDeliveryLineRow,
   InboundDeliveryLinesDomainRepository,
 } from '../repositories/inbound-delivery-lines.repository';
@@ -126,6 +129,26 @@ export class InboundDeliveryLinesDomainService {
     );
     this.logger.log(`Added ${lines.length} lines to inbound delivery ${delivery.deliveryNumber} of its purchase`);
     return created;
+  }
+
+  // Records which stock in transit each line of a shipped delivery carries, in the caller's transaction
+  async addLineQuants(rows: NewInboundDeliveryLineQuant[]): Promise<void> {
+    await this.repository.insertLineQuants(rows);
+  }
+
+  // The stock in transit each line of a shipped delivery carries
+  findLineQuants(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineQuant[]> {
+    return this.repository.findLineQuants(inboundDeliveryLineIds);
+  }
+
+  // The stock in transit every line of a shipped delivery carries
+  findDeliveryLineQuants(inboundDeliveryId: string): Promise<InboundDeliveryLineQuant[]> {
+    return this.repository.findDeliveryLineQuants(inboundDeliveryId);
+  }
+
+  // The lots the stock in transit of each line of a shipped delivery is in
+  findLineLots(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineLot[]> {
+    return this.repository.findLineLots(inboundDeliveryLineIds);
   }
 
   // Changes a line's quantity, never below what is accepted against the delivery nor above what its order has left

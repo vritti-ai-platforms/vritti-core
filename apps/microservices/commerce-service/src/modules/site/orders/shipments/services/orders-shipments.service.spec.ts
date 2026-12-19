@@ -30,6 +30,7 @@ function build(shipmentsByOrder: Record<string, { id: string; status: string }[]
     {} as never,
     shipping as unknown as OrdersShippingService,
     {} as never,
+    {} as never,
   );
   return { service, logistics };
 }

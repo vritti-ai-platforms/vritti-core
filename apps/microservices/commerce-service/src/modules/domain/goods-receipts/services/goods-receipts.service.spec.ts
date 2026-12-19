@@ -29,6 +29,7 @@ const context = (overrides: Partial<GoodsReceiptItemContext> = {}): GoodsReceipt
   uomId: 'uom-1',
   receivedQty: 10,
   rejectedQuantity: 0,
+  writtenOffQuantity: 0,
   receiptStatus: 'DRAFT',
   tracking: 'LOT',
   deliverySource: 'ANNOUNCED',

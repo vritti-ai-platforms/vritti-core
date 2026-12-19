@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { decimal, index, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { check, decimal, index, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { goodsReceipts } from './goods-receipts';
@@ -37,6 +37,12 @@ export const goodsReceiptItems = commerceSchema.table(
     rejectedPrimaryQty: decimal('rejected_primary_qty', { precision: 12, scale: 3, mode: 'number' })
       .notNull()
       .default(0),
+    writtenOffQuantity: decimal('written_off_quantity', { precision: 12, scale: 3, mode: 'number' })
+      .notNull()
+      .default(0),
+    writtenOffPrimaryQty: decimal('written_off_primary_qty', { precision: 12, scale: 3, mode: 'number' })
+      .notNull()
+      .default(0),
     metadata: jsonb('metadata').notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -51,6 +57,10 @@ export const goodsReceiptItems = commerceSchema.table(
     index('idx_goods_receipt_items_receipt').on(table.goodsReceiptId),
     index('idx_goods_receipt_items_inventory').on(table.inventoryItemId),
     index('idx_goods_receipt_items_uom').on(table.uomId),
+    check(
+      'goods_receipt_items_written_off_chk',
+      sql`${table.writtenOffQuantity} >= 0 AND ${table.writtenOffQuantity} <= ${table.receivedQty} - ${table.rejectedQuantity}`,
+    ),
     ...scopeFromOwnerPolicies({ owner: goodsReceipts, fk: table.goodsReceiptId, ownerIs: 'siteDocument' }),
   ],
 );

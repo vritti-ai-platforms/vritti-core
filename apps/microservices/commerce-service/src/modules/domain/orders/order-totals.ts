@@ -28,9 +28,12 @@ export const STAFF_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = [
   OrderPaymentStatusValues.COD_PAID,
 ];
 
-// Prices one line: the unit price times the quantity, and the tax on that at the rate, rounded half up to a minor unit
+// Prices one line: the unit price times the quantity, and the tax on that at the rate, each rounded half up to a minor
+// unit
 export function lineAmounts(unitPrice: bigint, quantity: number, taxRate: number): OrderLineAmounts {
-  const subtotal = unitPrice * BigInt(quantity);
+  const subtotal = BigInt(
+    new Decimal(unitPrice.toString()).times(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
+  );
   const taxAmount = BigInt(
     new Decimal(subtotal.toString()).times(taxRate).dividedBy(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
   );

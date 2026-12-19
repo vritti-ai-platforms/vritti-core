@@ -22,16 +22,21 @@ export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, on
   });
 
   const updateMutation = useUpdateSupplier({ onSuccess });
+  const isInternal = supplier.supplyingSite !== null;
 
   return (
     <Form
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ id: supplier.id, data })}
+      transformSubmit={(data) => ({ id: supplier.id, data: isInternal ? { notes: data.notes } : data })}
     >
       <div className="grid grid-cols-1 gap-4">
-        <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />
+        {isInternal ? (
+          <TextField name="code" label="Code" disabled description="Follows the site's code" />
+        ) : (
+          <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />
+        )}
         <TextArea name="notes" label="Notes" placeholder="Optional notes" rows={3} />
       </div>
       <DialogActions>

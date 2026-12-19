@@ -8,7 +8,7 @@ import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders } from '@vritti/platform/tenancy';
-import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import { GoodsReceiptsPostService } from '@/modules/site/goods-receipts/root/services/goods-receipts-post.service';
 import { GoodsReceiptsService } from '@/modules/site/goods-receipts/root/services/goods-receipts-root.service';
 
@@ -26,9 +26,10 @@ export class LeGoodsReceiptsRootController {
   @MessagePattern({ cmd: 'le.goodsReceipts.createFromDelivery' })
   createFromDelivery(
     @Payload() dto: CreateGoodsReceiptFromDeliveryDto,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     this.logger.log(`le.goodsReceipts.createFromDelivery — delivery: ${dto.inboundDeliveryId}`);
-    return this.service.createFromDelivery(dto);
+    return this.service.createFromDelivery(dto, leCurrencyCode);
   }
 
   // Changes a draft goods receipt's notes

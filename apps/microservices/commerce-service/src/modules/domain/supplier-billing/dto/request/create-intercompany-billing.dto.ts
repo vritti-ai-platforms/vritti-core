@@ -1,7 +1,7 @@
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 
 export interface IntercompanyBillingLineInput {
-  stockTransferItemId: string;
+  purchaseOrderItemId: string;
   inventoryItemId: string;
   uomId: string;
   primaryQty: string;
@@ -10,29 +10,29 @@ export interface IntercompanyBillingLineInput {
   lineTotal: bigint;
 }
 
-// The supplying company's tax invoice for a transfer issue, as the receiving legal entity books it
+// The tax invoice another of our companies' sites raised for what it shipped, as the receiving legal entity books it
 export interface CreateIntercompanyBillingInput {
   siteId: string;
   legalEntityId: string;
   supplierId: string;
-  salesInvoiceId: string;
+  customerBillingId: string;
   partyTaxRegistrationId: string;
   documentNumber: string;
   documentDate: string;
   currencyCode: CurrencyCode;
-  paymentTermId: string;
-  dueDate: string;
+  // Owed under the term by the date to another of our companies; neither between sites of one company
+  payment: { paymentTermId: string; dueDate: string } | null;
   subtotal: bigint;
   taxAmount: bigint;
   totalAmount: bigint;
   lines: IntercompanyBillingLineInput[];
-  postedBy: string;
+  postedBy: string | null;
 }
 
 // The supplying company's credit note on its invoice, as the receiving legal entity books it against its own copy
 export interface CreateIntercompanyCreditNoteInput {
   correctsBillingId: string;
-  salesInvoiceId: string;
+  customerBillingId: string;
   documentNumber: string;
   documentDate: string;
   subtotal: bigint;

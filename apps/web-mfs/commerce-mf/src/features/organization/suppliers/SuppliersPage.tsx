@@ -16,7 +16,7 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
-import { CircleCheck, CircleSlash, Eye, Plus, Settings2, Truck, Warehouse } from 'lucide-react';
+import { CircleCheck, CircleSlash, Eye, Plus, Settings2, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
@@ -30,7 +30,6 @@ import {
 } from '@/hooks/organization/suppliers';
 import { SUPPLIER_KIND_OPTIONS, type SupplierData } from '@/schemas/suppliers';
 import { InventoryItemFilter } from '@/selectors/inventory-item';
-import { AddInternalSupplierDialog } from './forms/AddInternalSupplierDialog';
 import { AddSupplierDialog } from './forms/AddSupplierDialog';
 
 export const SuppliersPage = () => {
@@ -38,7 +37,6 @@ export const SuppliersPage = () => {
   const queryClient = useQueryClient();
   const suppliersTableQuery = useSuppliersTable();
   const addDialog = useDialog();
-  const addInternalDialog = useDialog();
   const setActiveMutation = useSetSupplierActive();
   const setPurchasingBlockedMutation = useSetSupplierPurchasingBlocked();
   const setPostingBlockedMutation = useSetSupplierPostingBlocked();
@@ -53,7 +51,7 @@ export const SuppliersPage = () => {
         enableSorting: true,
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <StringCell value={row.original.partyName} />
               {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
             </div>
@@ -226,21 +224,10 @@ export const SuppliersPage = () => {
         ]}
         toolbarActions={{
           actions: (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                permission={ORG_SUPPLIERS.add}
-                startAdornment={<Warehouse className="size-4" />}
-                onClick={addInternalDialog.open}
-              >
-                Add Internal Supplier
-              </Button>
-              <Button shortcut="n" size="sm" permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
-                <Plus className="mr-2 size-4" />
-                Add Supplier
-              </Button>
-            </>
+            <Button shortcut="n" size="sm" permission={ORG_SUPPLIERS.add} onClick={addDialog.open}>
+              <Plus className="mr-2 size-4" />
+              Add Supplier
+            </Button>
           ),
         }}
         emptyStateConfig={{
@@ -263,14 +250,6 @@ export const SuppliersPage = () => {
         description="Create a new supplier in your directory."
         className="max-w-3xl"
         content={(close) => <AddSupplierDialog onSuccess={close} onCancel={close} />}
-      />
-
-      <Dialog
-        handle={addInternalDialog}
-        icon={Warehouse}
-        title="Add Internal Supplier"
-        description="Let a site of ours supply our other sites by stock transfer."
-        content={(close) => <AddInternalSupplierDialog onSuccess={close} onCancel={close} />}
       />
     </div>
   );

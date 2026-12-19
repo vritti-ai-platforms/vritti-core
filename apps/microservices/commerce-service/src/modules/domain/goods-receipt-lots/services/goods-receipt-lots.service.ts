@@ -11,6 +11,15 @@ import {
   GoodsReceiptLotsDomainRepository,
 } from '../repositories/goods-receipt-lots.repository';
 
+// A lot the stock coming in from another of our sites is already in
+export interface TransitLot {
+  lotNumber: string;
+  manufacturingDate: string | null;
+  expiryDate: string;
+  mrp: bigint | null;
+  mrpCurrencyCode: string | null;
+}
+
 export interface GoodsReceiptLotItem {
   id: string;
   siteId: string;
@@ -53,6 +62,23 @@ export class GoodsReceiptLotsDomainService {
       message: `Lot "${dto.lotNumber}" added successfully.`,
       data: GoodsReceiptLotDto.from(await this.findOnItemOrThrow(item.id, created.id), leCurrencyCode),
     };
+  }
+
+  // Adds the lots the stock in transit is in to a lot-tracked item of a draft receipt, each with its dates and its MRP when
+  // printed in the legal entity's currency; an item not tracked by lot gets none. In the caller's transaction
+  async addTransitLots(item: GoodsReceiptLotItem, lots: TransitLot[], leCurrencyCode: string): Promise<void> {
+    if (!GoodsReceiptLotsDomainService.LOT_TRACKINGS.includes(item.tracking) || lots.length === 0) return;
+    await this.repository.createMany(
+      lots.map((lot) => ({
+        goodsReceiptItemId: item.id,
+        siteId: item.siteId,
+        lotNumber: lot.lotNumber,
+        manufacturingDate: lot.manufacturingDate,
+        expiryDate: lot.expiryDate,
+        mrp: lot.mrpCurrencyCode === leCurrencyCode ? lot.mrp : null,
+      })),
+    );
+    this.logger.log(`Added ${lots.length} lots in transit to goods receipt item ${item.id}`);
   }
 
   // Changes a lot's number, dates or MRP on a draft receipt

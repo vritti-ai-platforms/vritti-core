@@ -35,7 +35,6 @@ import {
   purchaseOrderScheduleLines,
   purchases,
   SiteItemStatusValues,
-  stockTransferItems,
   supplierOfferedUomIds,
   supplierQuotationItems,
   supplierQuotations,
@@ -269,8 +268,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
-  // Deletes the allocations of a purchase's items that no schedule line ever put on a PO nor any line on a stock transfer,
-  // returning them
+  // Deletes the allocations of a purchase's items that no schedule line ever put on a PO, returning them
   async deleteUnscheduledForPurchase(purchaseId: string): Promise<PurchaseItemAllocation[]> {
     const itemsOfPurchase = this.db
       .select({ id: purchaseItems.id })
@@ -280,19 +278,9 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       .select({ one: sql`1` })
       .from(purchaseOrderScheduleLines)
       .where(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, purchaseItemAllocations.id));
-    const transferLine = this.db
-      .select({ one: sql`1` })
-      .from(stockTransferItems)
-      .where(eq(stockTransferItems.purchaseItemAllocationId, purchaseItemAllocations.id));
     return this.db
       .delete(purchaseItemAllocations)
-      .where(
-        and(
-          inArray(purchaseItemAllocations.purchaseItemId, itemsOfPurchase),
-          notExists(scheduleLine),
-          notExists(transferLine),
-        ),
-      )
+      .where(and(inArray(purchaseItemAllocations.purchaseItemId, itemsOfPurchase), notExists(scheduleLine)))
       .returning();
   }
 

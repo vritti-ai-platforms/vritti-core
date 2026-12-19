@@ -1,10 +1,12 @@
-import type { NoAdditionalKeys, SelectorKeys } from '@vritti/quantum-ui/Select';
+import type { SelectorKeys } from '@vritti/quantum-ui/Select';
 import {
   SelectFilter,
+  SelectOptionRow,
   type SelectorDefaults,
   type SelectorFilterProps,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
+import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import {
   type LeSupplierSelectFields,
   SupplierPickerModeValues,
@@ -12,22 +14,38 @@ import {
   type SupplierSelectSource,
 } from '@/schemas/suppliers';
 
+const ADDITIONAL_KEYS = 'supplyingSite' as const;
+
 export type SupplierFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
   LeSupplierSelectFields,
   TKeys,
   SupplierSelectSource,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   TClearable,
   SupplierSelectSort
 > & {
   inventoryItemId?: string;
 };
 
-const DEFAULTS: SelectorDefaults<LeSupplierSelectFields, NoAdditionalKeys, SupplierSelectSource, SupplierSelectSort> = {
-  fieldKeys: { valueKey: 'id', labelKey: 'displayName' },
+const DEFAULTS: SelectorDefaults<
+  LeSupplierSelectFields,
+  typeof ADDITIONAL_KEYS,
+  SupplierSelectSource,
+  SupplierSelectSort
+> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+  rendering: {
+    renderOption: (row) => {
+      const { supplyingSite } = row.option.additionals;
+      return (
+        <SelectOptionRow {...row} endAdornment={supplyingSite && <InternalSupplierBadge site={supplyingSite} />} />
+      );
+    },
+  },
 };
 
-// A filter by supplier; `inventoryItemId` keeps the suppliers of one item
+// A filter by supplier, each with its code and, for a site of ours, the site; `inventoryItemId` keeps the suppliers of
+// one item
 export function SupplierFilter<TKeys extends string = never, TClearable extends boolean = true>({
   inventoryItemId,
   fieldKeys,
@@ -36,7 +54,7 @@ export function SupplierFilter<TKeys extends string = never, TClearable extends 
   return (
     <SelectFilter<
       LeSupplierSelectFields,
-      SelectorKeys<TKeys, NoAdditionalKeys>,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
       SupplierSelectSource,
       TClearable,
       SupplierSelectSort

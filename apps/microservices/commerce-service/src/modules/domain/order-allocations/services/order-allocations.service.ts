@@ -114,8 +114,11 @@ export class OrderAllocationsDomainService {
 
       const items = await this.ordersRepository.findItemsByOrderId(orderId);
       const open = items
-        .filter((item) => item.allocatedQuantity < item.quantity)
-        .map((item) => ({ ...item, quantity: item.quantity - item.allocatedQuantity }));
+        .map((item) => ({
+          ...item,
+          quantity: new Decimal(item.quantity).minus(item.shippedQuantity).minus(item.allocatedQuantity).toNumber(),
+        }))
+        .filter((item) => item.quantity > 0);
       if (open.length === 0) return;
 
       const components = await this.ordersRepository.findItemComponentsByOrderId(orderId);
@@ -159,7 +162,7 @@ export class OrderAllocationsDomainService {
         if (line.sendableQuantity === 0) continue;
         await this.ordersRepository.setItemAllocatedQuantity(
           line.itemId,
-          (alreadyAllocated.get(line.itemId) ?? 0) + line.sendableQuantity,
+          new Decimal(alreadyAllocated.get(line.itemId) ?? 0).plus(line.sendableQuantity).toNumber(),
         );
         const rows: NewOrderItemQuantAllocation[] = [];
         for (const take of line.takes) {

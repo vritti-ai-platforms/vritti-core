@@ -12,15 +12,17 @@ interface BreakdownDetailsProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   isDraft: boolean;
+  // Receiving what another of our sites shipped, whose losses are written off rather than rejected
+  shipped: boolean;
   selection: TreeSelection | null;
   onSelectionChange: (selection: TreeSelection | null) => void;
 }
 
 // The details column of the breakdown, by the kind of node picked; each panel owns its own fetch and skeleton
-export const BreakdownDetails: React.FC<BreakdownDetailsProps> = ({ selection, ...props }) => {
+export const BreakdownDetails: React.FC<BreakdownDetailsProps> = ({ selection, shipped, ...props }) => {
   switch (selection?.kind) {
     case 'item':
-      return <ItemDetailPanel {...props} selection={selection} />;
+      return <ItemDetailPanel {...props} shipped={shipped} selection={selection} />;
     case 'lot':
       return <LotDetailPanel {...props} selection={selection} />;
     case 'line':

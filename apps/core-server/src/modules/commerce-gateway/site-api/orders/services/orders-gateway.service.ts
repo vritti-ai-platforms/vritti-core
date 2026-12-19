@@ -9,8 +9,10 @@ import type { HoldOrderDto } from '@commerce/orders/dto/request/hold-order.dto';
 import type { MoveOrderPackageDto } from '@commerce/orders/dto/request/move-order-package.dto';
 import type { OrderManualPaymentDto } from '@commerce/orders/dto/request/order-manual-payment.dto';
 import type { RestockQueryDto } from '@commerce/orders/dto/request/restock-query.dto';
+import type { ReverseOrderDeliveryDto } from '@commerce/orders/dto/request/reverse-order-delivery.dto';
 import type { SealOrderPackageDto } from '@commerce/orders/dto/request/seal-order-package.dto';
 import type { SetOrderPaymentStatusDto } from '@commerce/orders/dto/request/set-order-payment-status.dto';
+import type { SetOrderTransportDocumentDto } from '@commerce/orders/dto/request/set-order-transport-document.dto';
 import type { UndoOrderPackingDto } from '@commerce/orders/dto/request/undo-order-packing.dto';
 import type { UndoOrderPickListDto } from '@commerce/orders/dto/request/undo-order-pick-list.dto';
 import type { UpdateOrderChargesDto } from '@commerce/orders/dto/request/update-order-charges.dto';
@@ -24,6 +26,7 @@ import type { CreatedOrderPackageMaterialResponseDto } from '@commerce/orders/dt
 import type { CreatedOrderPackageResponseDto } from '@commerce/orders/dto/response/created-order-package-response.dto';
 import type { CreatedOrderResponseDto } from '@commerce/orders/dto/response/created-order-response.dto';
 import type { OrderCountsResponseDto } from '@commerce/orders/dto/response/order-counts-response.dto';
+import type { OrderDeliveryResponseDto } from '@commerce/orders/dto/response/order-delivery-response.dto';
 import type {
   CreatedOrderManualPaymentResponseDto,
   OrderManualPaymentResponseDto,
@@ -39,7 +42,9 @@ import type {
   OrderTableResponseDto,
   OrderTableRowResponseDto,
 } from '@commerce/orders/dto/response/order-table-response.dto';
+import type { OrderTransportDocumentResponseDto } from '@commerce/orders/dto/response/order-transport-document-response.dto';
 import type { PackageMaterialCandidateTableResponseDto } from '@commerce/orders/dto/response/package-material-candidate-table-response.dto';
+import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
@@ -53,6 +58,7 @@ export class OrdersGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
+    private readonly siteService: SiteDomainService,
   ) {}
 
   // Opens an order staff take for a customer, with no items yet
@@ -107,15 +113,33 @@ export class OrdersGatewayService {
   }
 
   // Updates order status
-  async updateStatus(id: string, dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
+  async updateStatus(id: string, dto: UpdateOrderStatusDto, siteId: string): Promise<OrderResponseDto> {
     this.logger.log(`orders.updateStatus — id: ${id}, status: ${dto.status}`);
-    return this.nats.send('commerce', 'site.orders.updateStatus', { id, ...dto });
+    const { address: siteAddress } = await this.siteService.findById(siteId);
+    return this.nats.send('commerce', 'site.orders.updateStatus', { id, ...dto, siteAddress });
   }
 
   // Moves the order's shipment to its next shipment status; commerce moves the order with it
-  async updateShipmentStatus(id: string, dto: UpdateOrderShipmentStatusDto): Promise<OrderResponseDto> {
+  async updateShipmentStatus(id: string, dto: UpdateOrderShipmentStatusDto, siteId: string): Promise<OrderResponseDto> {
     this.logger.log(`orders.updateShipmentStatus — id: ${id}, shipmentStatus: ${dto.shipmentStatus}`);
-    return this.nats.send('commerce', 'site.orders.updateShipmentStatus', { id, ...dto });
+    const { address: siteAddress } = await this.siteService.findById(siteId);
+    return this.nats.send('commerce', 'site.orders.updateShipmentStatus', { id, ...dto, siteAddress });
+  }
+
+  // Records the transport document a B2B order's next delivery travels with
+  async setTransportDocument(id: string, dto: SetOrderTransportDocumentDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.transportDocument.set — id: ${id}`);
+    return this.nats.send('commerce', 'site.orders.transportDocument.set', { id, ...dto });
+  }
+
+  // Takes a delivery to another of our sites back after it left
+  async reverseDelivery(
+    orderId: string,
+    orderDeliveryId: string,
+    dto: ReverseOrderDeliveryDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.orders.deliveries.reverse — order: ${orderId}, delivery: ${orderDeliveryId}`);
+    return this.nats.send('commerce', 'site.orders.deliveries.reverse', { orderId, orderDeliveryId, ...dto });
   }
 
   // Sets the delivery charge and discount of an order staff placed
@@ -312,6 +336,18 @@ export class OrdersGatewayService {
   async findCounts(id: string): Promise<OrderCountsResponseDto> {
     this.logger.log(`site.orders.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'site.orders.findCounts', { id });
+  }
+
+  // The transport document a B2B order's next delivery travels with and whether its rule asks for one
+  async findTransportDocument(id: string): Promise<OrderTransportDocumentResponseDto | null> {
+    this.logger.log(`site.orders.transportDocument.find — id: ${id}`);
+    return this.nats.send('commerce', 'site.orders.transportDocument.find', { id });
+  }
+
+  // Lists the deliveries the order left in, with the customer invoice each was billed on
+  async listDeliveries(orderId: string): Promise<OrderDeliveryResponseDto[]> {
+    this.logger.log(`site.orders.deliveries.list — order: ${orderId}`);
+    return this.nats.send('commerce', 'site.orders.deliveries.list', { orderId });
   }
 
   // Lists the payments of the order's checkout, each marked whether the order uses it and whether staff may refund it

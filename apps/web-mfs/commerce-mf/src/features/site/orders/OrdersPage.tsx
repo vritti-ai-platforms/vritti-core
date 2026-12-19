@@ -14,6 +14,7 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
+import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Eye, Plus, Printer, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
@@ -28,6 +29,9 @@ import { OrderStepBadge } from './components/OrderStepBadge';
 import { orderExport } from './components/order-export';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
 import { CreateOrderDialog } from './forms/CreateOrderDialog';
+
+const TYPE_OPTIONS = Object.entries(ORDER_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+const CHANNEL_OPTIONS = Object.entries(ORDER_CHANNEL_LABELS).map(([value, label]) => ({ value, label }));
 
 export const OrdersPage = () => {
   const navigate = useNavigate();
@@ -149,6 +153,10 @@ export const OrdersPage = () => {
           ],
           searchAll: true,
         }}
+        filters={[
+          <SelectFilter key="type" name="type" label="Type" options={TYPE_OPTIONS} />,
+          <SelectFilter key="channel" name="channel" label="Channel" options={CHANNEL_OPTIONS} />,
+        ]}
         importExport={exportConfig}
         toolbarActions={{
           actions: (

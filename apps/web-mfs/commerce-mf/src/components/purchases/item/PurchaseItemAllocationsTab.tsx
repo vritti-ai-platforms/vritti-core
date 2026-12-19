@@ -161,7 +161,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
         header: 'Supplier',
         meta: { grow: true },
         cell: ({ row }) => {
-          const state = allocationState(row.original, row.original.supplyingSite !== null);
+          const state = allocationState(row.original);
           return (
             <div className="flex flex-col items-center gap-1">
               <span>{row.original.supplierName}</span>
@@ -261,8 +261,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
             size: 150,
             enableSorting: false,
             cell: ({ row }) => {
-              const isTransfer = row.original.supplyingSite !== null;
-              const numbers = isTransfer ? row.original.transferNumbers : row.original.poNumbers;
+              const numbers = row.original.poNumbers;
               return numbers.length > 0 ? (
                 <div className="flex flex-wrap items-center justify-center gap-1">
                   {numbers.map((number) => (
@@ -273,7 +272,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                 </div>
               ) : (
                 <Typography variant="caption" intent="muted">
-                  {isTransfer ? 'Not on a transfer' : 'Not on a PO'}
+                  Not on a PO
                 </Typography>
               );
             },

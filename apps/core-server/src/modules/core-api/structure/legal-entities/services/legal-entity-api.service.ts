@@ -59,6 +59,7 @@ export class LegalEntityService {
           legalEntityId: inserted.id,
           name: inserted.name,
           countryCode: inserted.country,
+          fiscalYearStartMonth: inserted.fiscalYearStart,
           tradeName: dto.tradeName,
         });
         partyCreatedFor = inserted.id;
@@ -80,7 +81,8 @@ export class LegalEntityService {
     if (fixed.length > 0 && (await this.legalEntityPartiesService.listRegistrations(id)).length > 0) {
       throw legalEntityInUse(fixed);
     }
-    if (!dto.name && !dto.country && !dto.tradeName) return this.legalEntityService.update(id, dto);
+    if (!dto.name && !dto.country && !dto.tradeName && dto.fiscalYearStart === undefined)
+      return this.legalEntityService.update(id, dto);
 
     const previousTradeName = dto.tradeName ? await this.findTradeName(previous) : undefined;
     let partyEnsured = false;
@@ -90,6 +92,7 @@ export class LegalEntityService {
           legalEntityId: legalEntity.id,
           name: legalEntity.name,
           countryCode: legalEntity.country,
+          fiscalYearStartMonth: legalEntity.fiscalYearStart,
           tradeName: dto.tradeName,
         });
         partyEnsured = true;
@@ -101,6 +104,7 @@ export class LegalEntityService {
             legalEntityId,
             name: previous.name,
             countryCode: previous.country,
+            fiscalYearStartMonth: previous.fiscalYearStart,
             tradeName: previousTradeName,
           }),
         );

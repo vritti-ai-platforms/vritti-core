@@ -305,7 +305,6 @@ export class InventoryItemsDomainService {
         inTransit: row.inTransit,
         onPoPrimaryQty: row.onPoPrimaryQty,
         requestedPrimaryQty: row.requestedPrimaryQty,
-        incomingTransferPrimaryQty: row.incomingTransferPrimaryQty,
         committedPrimaryQty: row.committedPrimaryQty,
         purchasingGroupId: row.purchasingGroupId,
         purchasingGroupName: row.purchasingGroupName,
@@ -524,7 +523,6 @@ export class InventoryItemsDomainService {
     const refs = await this.repository.countReferences(id);
     const refLabels: [number, string][] = [
       [refs.stockAdjustments, 'stock adjustment'],
-      [refs.stockTransferItems, 'stock transfer'],
       [refs.purchaseOrderItems, 'purchase order item'],
       [refs.packagingTypeItems, 'packaging type'],
     ];

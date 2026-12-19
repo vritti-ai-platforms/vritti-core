@@ -36,16 +36,20 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
   const form = useForm<CreateOrgSupplierPoEnrollmentFormData>({
     resolver: zodResolver(createOrgSupplierPoEnrollmentSchema),
     defaultValues: {
-      currencyCodes: [workspaceCurrency],
-      currencyCode: workspaceCurrency,
-      purchaseType: supplier.isInternal ? PurchaseTypeValues.STOCK_TRANSFER : PurchaseTypeValues.STANDARD,
+      ...(supplier.isInternal
+        ? { currencyCodes: [], purchaseType: PurchaseTypeValues.STOCK_TRANSFER }
+        : {
+            currencyCodes: [workspaceCurrency],
+            currencyCode: workspaceCurrency,
+            amountTolerance: { currency: workspaceCurrency, value: '0' },
+            purchaseType: PurchaseTypeValues.STANDARD,
+          }),
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,
       priceTolerancePct: 0,
       estimatedPriceTolerancePct: null,
       qtyTolerancePct: 0,
-      amountTolerance: { currency: workspaceCurrency, value: '0' },
       incotermsPlace: '',
       confirmationRequired: false,
       purchasingBlocked: false,

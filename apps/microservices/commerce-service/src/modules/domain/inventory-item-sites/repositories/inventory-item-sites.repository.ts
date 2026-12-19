@@ -90,7 +90,6 @@ export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   matchesFilter: boolean;
 };
@@ -235,7 +234,6 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         inTransit: sql<number>`${siteStockInTransit}`.mapWith(Number),
         onPoPrimaryQty: siteItemOnOrder.onPo,
         requestedPrimaryQty: siteItemOnOrder.requested,
-        incomingTransferPrimaryQty: siteItemOnOrder.incomingTransfer,
         committedPrimaryQty: siteItemOnOrder.committed,
         matchesFilter: filter ? sql<boolean>`coalesce(${filter}, false)` : sql<boolean>`true`,
       })
@@ -340,7 +338,6 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         inTransit: sql<number>`${stock.inTransit}`.mapWith(Number),
         onPoPrimaryQty: siteItemOnOrder.onPo,
         requestedPrimaryQty: siteItemOnOrder.requested,
-        incomingTransferPrimaryQty: siteItemOnOrder.incomingTransfer,
         committedPrimaryQty: siteItemOnOrder.committed,
       })
       .from(inventoryItemSites)

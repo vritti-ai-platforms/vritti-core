@@ -14,7 +14,7 @@ interface OrderStatusBadgesProps {
 export const OrderStatusBadges = ({ order, show = ['status', 'delivery', 'payment'] }: OrderStatusBadgesProps) => {
   const status = ORDER_STATUS[order.status];
   const delivery = order.shipmentStatus ? ORDER_SHIPMENT_STATUS[order.shipmentStatus] : null;
-  const payment = ORDER_MONEY_STATUS[order.paymentStatus];
+  const payment = order.paymentStatus ? ORDER_MONEY_STATUS[order.paymentStatus] : null;
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -27,7 +27,7 @@ export const OrderStatusBadges = ({ order, show = ['status', 'delivery', 'paymen
         </>
       )}
       {show.includes('delivery') && delivery && <Badge variant={delivery.variant}>{delivery.label}</Badge>}
-      {show.includes('payment') && <Badge variant={payment.variant}>{payment.label}</Badge>}
+      {show.includes('payment') && payment && <Badge variant={payment.variant}>{payment.label}</Badge>}
     </div>
   );
 };

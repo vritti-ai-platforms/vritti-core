@@ -172,9 +172,12 @@ Rules:
 - **Usage overrides replace** a default key by key (`fieldKeys={{ labelKey: 'code' }}` keeps the other defaults);
   `additionalKeys` replaces the whole list. Keys are type-checked against the source union and the mode's field map.
 - **A usage that passes `fieldKeys` passes `renderOption`** (a type error otherwise), so it never shows a row written
-  for other keys. Build it from the standard rows when the look is the plain one:
-  `renderOption={({ option, selected, onSelect }) => <SingleSelectRow name={option.label} description={option.description} selected={selected} onSelect={onSelect} />}`
-  (`MultiSelectRow` with `checked` / `onToggle` for `multiple`). Filters take no `renderOption`.
+  for other keys. Build it from `SelectOptionRow` (`@vritti/quantum-ui/Select`), which draws the standard check row,
+  or the checkbox row when the list is `multiple`: `renderOption={(row) => <SelectOptionRow {...row} />}`; pass
+  `name` / `description` to change its text and `endAdornment` for a badge beside it
+  (`endAdornment={<Badge variant="outline">{…}</Badge>}`) instead of hand-writing a row. Filters follow the same rule
+  (quantum-ui after 0.8.7): a filter's own field keys beyond a sort come with its own `renderOption`, and a filter shows
+  the selector defaults' `renderOption` while the usage keeps the default keys (`anchor` stays selector-only).
 - **Generic function component**, no `forwardRef` (React 19: `ref` is a prop; `SelectorProps` has it). `export function`
   for the component, `export type` for props and option types.
 - **`TClearable`** is the usage's `clearable`, inferred: left out or `false` → `onOptionSelect` gets the option, `true`

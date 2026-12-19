@@ -2,6 +2,8 @@ export const ORDERS_KEY = ['commerce', 'orders'] as const;
 export const ORDERS_TABLE_KEY = [...ORDERS_KEY, 'table'] as const;
 export const ORDER_KEY = (id: string) => [...ORDERS_KEY, id] as const;
 export const ORDER_COUNTS_KEY = (id: string) => [...ORDER_KEY(id), 'counts'] as const;
+export const ORDER_TRANSPORT_DOCUMENT_KEY = (id: string) => [...ORDER_KEY(id), 'transport-document'] as const;
+export const ORDER_DELIVERIES_KEY = (id: string) => [...ORDER_KEY(id), 'deliveries'] as const;
 export const ORDER_PAYMENTS_KEY = (id: string) => [...ORDER_KEY(id), 'payments'] as const;
 export const ORDER_PICK_LIST_KEY = (id: string) => [...ORDER_KEY(id), 'pick-list'] as const;
 export const ORDER_NOT_PACKED_TABLE_KEY = (id: string) => [...ORDER_KEY(id), 'not-packed', 'table'] as const;

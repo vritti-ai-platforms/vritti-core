@@ -4,8 +4,8 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodAddressField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 
-export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
-export type OrderChannel = 'ONLINE' | 'WALK_IN' | 'STAFF';
+export type OrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY' | 'B2B';
+export type OrderChannel = 'ONLINE' | 'WALK_IN' | 'STAFF' | 'PURCHASE_ORDER';
 export type OrderStatus =
   | 'UNFULFILLED'
   | 'PACKING_IN_PROGRESS'
@@ -21,6 +21,7 @@ export const OrderChannelValues = {
   ONLINE: 'ONLINE',
   WALK_IN: 'WALK_IN',
   STAFF: 'STAFF',
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
 } as const satisfies Record<OrderChannel, OrderChannel>;
 
 export const OrderStatusValues = {
@@ -98,6 +99,8 @@ export interface OrderItemData {
   quantity: number;
   // How many are packed to go, then handed over; fewer than ordered when stock ran short
   fulfilledQuantity: number;
+  // On a B2B order, how many left on earlier deliveries; fulfilled and allocated then count the delivery being packed
+  shippedQuantity: number;
   // How many have stock set aside for them; fewer than ordered while stock is short
   allocatedQuantity: number;
   unitPrice: string;
@@ -116,7 +119,8 @@ export interface OrderData {
   status: OrderStatus;
   // Null for an order nobody ships
   shipmentStatus: OrderShipmentStatus | null;
-  paymentStatus: OrderMoneyStatus;
+  // Null on a B2B order, whose money is settled on its billing
+  paymentStatus: OrderMoneyStatus | null;
   // Paused: nothing moves until staff lift the hold
   onHold: boolean;
   step: OrderStep;
@@ -166,6 +170,55 @@ export interface OrderDetail extends OrderData {
   // The payment the order was paid with, and the checkout it was paid through
   paymentIntentId: string | null;
   checkoutId: string | null;
+  // The buying site's PO a B2B order supplies, and whether an invoice follows each delivery; null on a shop order
+  b2b: OrderB2b | null;
+}
+
+export interface OrderB2b {
+  purchaseOrderNumber: string;
+  invoiceExpected: boolean;
+}
+
+// One hand-over of an order, with the customer invoice it was billed on
+export interface OrderDelivery {
+  id: string;
+  deliveryNumber: string;
+  handedOverAt: string;
+  logisticsShipmentId: string | null;
+  // When this site took it back; null while it stands
+  reversedAt: string | null;
+  transportDocument: { name: string; number: string; date: string } | null;
+  invoice: { id: string; invoiceNumber: string } | null;
+}
+
+// The transport document a B2B order's next delivery travels with, as the rule of the place it is sent from asks
+export interface OrderTransportDocument {
+  documentName: string;
+  threshold: CurrencyValue;
+  value: CurrencyValue;
+  required: boolean;
+  number: string | null;
+  date: string | null;
+}
+
+export const setOrderTransportDocumentSchema = z.object({
+  number: z.string({ error: 'Document number is required' }).min(1, 'Document number is required').max(100),
+  date: z.string({ error: 'Document date is required' }).min(1, 'Document date is required'),
+});
+export type SetOrderTransportDocumentFormData = z.infer<typeof setOrderTransportDocumentSchema>;
+
+export interface SetOrderTransportDocumentVars extends SetOrderTransportDocumentFormData {
+  id: string;
+}
+
+export const reverseOrderDeliverySchema = z.object({
+  returnLocationId: z.uuid('Location is required'),
+});
+export type ReverseOrderDeliveryFormData = z.infer<typeof reverseOrderDeliverySchema>;
+
+export interface ReverseOrderDeliveryVars extends ReverseOrderDeliveryFormData {
+  id: string;
+  deliveryId: string;
 }
 
 // One place a stock item can be picked from
@@ -529,7 +582,7 @@ export interface SetOrderPaymentStatusVars {
 }
 
 // Whether the order's money status is one staff set by hand, rather than one a gateway refund gave it
-export function isStaffPaymentStatus(status: OrderMoneyStatus): status is StaffPaymentStatus {
+export function isStaffPaymentStatus(status: OrderMoneyStatus | null): status is StaffPaymentStatus {
   return STAFF_PAYMENT_STATUS_OPTIONS.some((option) => option.value === status);
 }
 

@@ -31,7 +31,8 @@ export interface SupplierOrderingPicks {
   orderAddressId?: string | null;
 }
 
-export type SupplierOrderingTerms = SupplierEffectiveTermsDto & { paymentTermId: string };
+// A site of ours orders with no payment term of its own; another of our companies bills on its legal entity record's
+export type SupplierOrderingTerms = SupplierEffectiveTermsDto;
 
 export type SupplierOrderCommunication = { communicationId: string; partyId: string; value: string };
 
@@ -276,17 +277,14 @@ export class SupplierTermsDomainService {
     return terms;
   }
 
-  // Returns the supplier's terms for ordering on a purchase order, refusing an internal supplier, which supplies by stock
-  // transfer and has no payment term
+  // Returns the supplier's terms for ordering on a purchase order, refusing an outside supplier with no payment term; one
+  // of our sites orders with none
   requireOrderingTerms(terms: SupplierEffectiveTermsDto): SupplierOrderingTerms {
-    if (terms.paymentTermId !== null && !transfersStock(terms.purchaseType)) {
-      return { ...terms, paymentTermId: terms.paymentTermId };
-    }
+    if (terms.paymentTermId !== null || transfersStock(terms.purchaseType)) return terms;
     throw new BadRequestException({
-      label: 'Supplied By Stock Transfer',
-      detail:
-        'This supplier is one of our sites; it supplies on a stock transfer, never on a purchase order or invoice.',
-      errors: [{ field: 'supplierId', message: 'Supplies by stock transfer' }],
+      label: 'No Payment Term',
+      detail: "The supplier's terms here have no payment term; set one before ordering.",
+      errors: [{ field: 'supplierId', message: 'No payment term' }],
     });
   }
 

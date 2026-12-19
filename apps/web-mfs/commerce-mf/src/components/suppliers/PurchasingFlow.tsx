@@ -9,6 +9,7 @@ import {
   type PurchaseFlowStep,
   PurchaseFlowStepValues,
   type PurchaseTypeOption,
+  PurchaseTypeValues,
   purchaseFlowStepConfig,
 } from '@/schemas/purchases';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
@@ -100,15 +101,23 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
       </Typography>
     ),
   };
+  const transfer = type.value === PurchaseTypeValues.STOCK_TRANSFER;
   const unused = [
     !type.steps.includes(PURCHASE_ORDER) && {
       key: 'approval',
       reason: 'No purchase order is sent before the goods arrive, so there is nothing to approve.',
       settings: approval,
     },
+    transfer && {
+      key: 'receipt',
+      reason: 'Transferred stock goes straight into stock, without a quality check.',
+      settings: receipt,
+    },
     !type.steps.includes(SUPPLIER_INVOICE) && {
       key: 'tolerances',
-      reason: 'No supplier invoice is matched against the order and the receipt.',
+      reason: transfer
+        ? 'No supplier invoice is entered; between our companies the supplying site raises it.'
+        : 'No supplier invoice is matched against the order and the receipt.',
       settings: tolerances,
     },
   ].filter((group) => group !== false);

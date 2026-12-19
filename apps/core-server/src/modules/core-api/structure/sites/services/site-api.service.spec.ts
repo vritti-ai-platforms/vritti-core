@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
+import { InternalSupplierCodesGatewayService } from '@/modules/commerce-gateway/org-api/suppliers/services/internal-supplier-codes-gateway.service';
 import { SiteService } from './site-api.service';
 
 const ORG_ID = '019a0000-0000-7000-8000-000000000001';
@@ -42,22 +43,33 @@ describe('SiteService (tax registration rule)', () => {
   let service: SiteService;
   let sites: { create: jest.Mock; update: jest.Mock; findById: jest.Mock };
   let parties: { listRegistrations: jest.Mock };
+  let codes: { assertSiteCodeFree: jest.Mock; setSiteCode: jest.Mock };
 
   beforeEach(async () => {
     sites = {
       create: jest.fn().mockResolvedValue({ id: SITE_ID }),
       update: jest.fn().mockResolvedValue({ success: true }),
-      findById: jest
-        .fn()
-        .mockResolvedValue({ id: SITE_ID, legalEntityId: LE_ID, registrationId: null, address: HYDERABAD }),
+      findById: jest.fn().mockResolvedValue({
+        id: SITE_ID,
+        organizationId: ORG_ID,
+        code: 'kom-wh',
+        legalEntityId: LE_ID,
+        registrationId: null,
+        address: HYDERABAD,
+      }),
     };
     parties = { listRegistrations: jest.fn().mockResolvedValue([]) };
+    codes = {
+      assertSiteCodeFree: jest.fn().mockResolvedValue(undefined),
+      setSiteCode: jest.fn().mockResolvedValue({ success: true }),
+    };
     const moduleRef = await Test.createTestingModule({
       providers: [
         SiteService,
         { provide: SiteDomainService, useValue: sites },
         { provide: UserRoleDomainService, useValue: {} },
         { provide: StructureReferencesGatewayService, useValue: {} },
+        { provide: InternalSupplierCodesGatewayService, useValue: codes },
         { provide: LegalEntityPartiesGatewayService, useValue: parties },
       ],
     }).compile();
@@ -96,5 +108,27 @@ describe('SiteService (tax registration rule)', () => {
     await expect(service.update(SITE_ID, { name: 'Kompally DC' })).rejects.toBeInstanceOf(BadRequestException);
     await service.update(SITE_ID, { name: 'Kompally DC', registrationId: REG_TS });
     expect(sites.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the site's internal supplier a new code once the site has it, checking it is free first", async () => {
+    await service.update(SITE_ID, { code: 'kom-dc' });
+    expect(codes.assertSiteCodeFree).toHaveBeenCalledWith(ORG_ID, SITE_ID, 'kom-dc');
+    expect(sites.update).toHaveBeenCalledTimes(1);
+    expect(codes.setSiteCode).toHaveBeenCalledWith(ORG_ID, SITE_ID, 'kom-dc');
+    expect(codes.assertSiteCodeFree.mock.invocationCallOrder[0]).toBeLessThan(sites.update.mock.invocationCallOrder[0]);
+    expect(sites.update.mock.invocationCallOrder[0]).toBeLessThan(codes.setSiteCode.mock.invocationCallOrder[0]);
+  });
+
+  it('leaves the site unchanged when another supplier has the new code', async () => {
+    codes.assertSiteCodeFree.mockRejectedValue(new BadRequestException('Code Taken'));
+    await expect(service.update(SITE_ID, { code: 'sv-pharma' })).rejects.toBeInstanceOf(BadRequestException);
+    expect(sites.update).not.toHaveBeenCalled();
+    expect(codes.setSiteCode).not.toHaveBeenCalled();
+  });
+
+  it("asks commerce nothing when the code stays the site's", async () => {
+    await service.update(SITE_ID, { code: 'kom-wh', name: 'Kompally DC' });
+    expect(codes.assertSiteCodeFree).not.toHaveBeenCalled();
+    expect(codes.setSiteCode).not.toHaveBeenCalled();
   });
 });

@@ -9,11 +9,11 @@ import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enroll
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
+import { SupplierKindValues } from '@commerce/suppliers/constants/supplier.constants';
 import type { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-supplier-item.dto';
 import type { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import type { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import type { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
-import type { CreateInternalSupplierDto } from '@commerce/suppliers/dto/request/create-internal-supplier.dto';
 import type { CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
 import type { UpdateSupplierDto } from '@commerce/suppliers/dto/request/update-supplier.dto';
 import type { UpdateSupplierItemDto } from '@commerce/suppliers/dto/request/update-supplier-item.dto';
@@ -60,20 +60,17 @@ export class OrgSuppliersGatewayService {
     private readonly siteService: SiteDomainService,
   ) {}
 
-  // Creates a supplier of the organization
-  create(dto: CreateSupplierDto): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
-    this.logger.log(`org.suppliers.create — partyId: ${dto.partyId}, code: ${dto.code}`);
-    return this.nats.send('commerce', 'org.suppliers.create', dto);
-  }
-
-  // Makes an active site of the organization an internal supplier, enrolled to supply by stock transfer in its legal
-  // entity's currency in each active purchasing organization named
-  async createInternal(
-    dto: CreateInternalSupplierDto,
-    orgId: string,
-  ): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
-    this.logger.log(`org.suppliers.createInternal — siteId: ${dto.siteId}`);
-    const [site] = await this.siteService.findByIds(orgId, [dto.siteId]);
+  // Creates a supplier of the organization: another business or person under the code given, or an active site of ours
+  // under its legal entity's party and its code
+  async create(dto: CreateSupplierDto, orgId: string): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
+    if (dto.kind === SupplierKindValues.EXTERNAL) {
+      const { kind, ...supplier } = dto;
+      this.logger.log(`org.suppliers.create — partyId: ${supplier.partyId}, code: ${supplier.code}`);
+      return this.nats.send('commerce', 'org.suppliers.create', supplier);
+    }
+    const { kind, siteId, ...fields } = dto;
+    this.logger.log(`org.suppliers.createInternal — siteId: ${siteId}`);
+    const [site] = await this.siteService.findByIds(orgId, [siteId]);
     if (!site) throw new NotFoundException('Site not found.');
     if (!site.isActive) {
       throw new BadRequestException({
@@ -82,17 +79,11 @@ export class OrgSuppliersGatewayService {
         errors: [{ field: 'siteId', message: 'Inactive' }],
       });
     }
-    const purchasingOrganizationIds = [...new Set(dto.purchasingOrganizationIds)];
-    const [legalEntity] = await Promise.all([
-      this.legalEntityService.findInOrgOrThrow(orgId, site.legalEntityId),
-      ...purchasingOrganizationIds.map((id) => this.requireActivePurchasingOrg(id, orgId, 'purchasingOrganizationIds')),
-    ]);
     return this.nats.send('commerce', 'org.suppliers.createInternal', {
+      ...fields,
       siteId: site.id,
       siteCode: site.code,
       legalEntityId: site.legalEntityId,
-      currencyCode: legalEntity.currencyCode,
-      purchasingOrganizationIds,
     });
   }
 

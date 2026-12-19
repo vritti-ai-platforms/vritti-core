@@ -4,7 +4,6 @@ import { inventoryItemMrps } from './inventory-item-mrps';
 import { inventoryItemStorageTypes } from './inventory-item-storage-types';
 import { offeringBom } from './offering-variants';
 import { purchaseOrderItems } from './purchase-orders';
-import { stockTransferItems } from './stock-transfer-items';
 import { supplierBillingLines } from './supplier-billing';
 import { supplierQuotationItems } from './supplier-quotations';
 import { supplierItems } from './suppliers';
@@ -36,8 +35,5 @@ export function itemUnitRecords() {
     new QueryBuilder()
       .select({ inventoryItemId: offeringBom.inventoryItemId, uomId: offeringBom.uomId })
       .from(offeringBom),
-    new QueryBuilder()
-      .select({ inventoryItemId: stockTransferItems.inventoryItemId, uomId: stockTransferItems.uomId })
-      .from(stockTransferItems),
   );
 }

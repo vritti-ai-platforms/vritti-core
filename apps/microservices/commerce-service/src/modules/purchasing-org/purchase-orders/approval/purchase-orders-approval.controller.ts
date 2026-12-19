@@ -4,6 +4,7 @@ import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { SendPurchaseOrderDto } from '@/modules/site/purchase-orders/approval/dto/request/send-purchase-order.dto';
 import { PurchaseOrdersApprovalService } from '@/modules/site/purchase-orders/approval/services/purchase-orders-approval.service';
 
 @Controller()
@@ -15,9 +16,9 @@ export class PoPurchaseOrdersApprovalController {
   // Sends a purchase order of one of the purchasing organization's sites, for approval first when its supplier's terms
   // ask for it, or an approved one
   @MessagePattern({ cmd: 'po.purchaseOrders.send' })
-  send(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchaseOrders.send — id: ${data.id}`);
-    return this.service.send(data.id, headers);
+  send(@Payload() dto: SendPurchaseOrderDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.send — id: ${dto.id}`);
+    return this.service.send(dto, headers);
   }
 
   // Approves a purchase order waiting for approval

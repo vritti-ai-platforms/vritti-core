@@ -250,13 +250,13 @@ export const siteStockDisplaySchema = z.object({
       withSmaller: displayQuantitySchema,
     }),
   ),
-  // What is on order — open on purchase orders, still only requested on open purchases, coming on stock transfers (in
-  // transit included), all together — what other sites' transfers commit, where the stock lands once it arrives and the
-  // commitments leave, and how much more then reaches the maximum; null where the site does not carry the item
+  // What is on order — open on purchase orders (what our own sites shipped and is in transit included), still only
+  // requested on open purchases, both together — what B2B orders to our other sites commit, where the stock lands once it
+  // arrives and the commitments leave, and how much more then reaches the maximum; null where the site does not carry
+  // the item
   inTransit: displayQuantitySchema.nullable(),
   onPo: displayQuantitySchema.nullable(),
   requested: displayQuantitySchema.nullable(),
-  incomingTransfer: displayQuantitySchema.nullable(),
   onOrder: displayQuantitySchema.nullable(),
   committed: displayQuantitySchema.nullable(),
   withOrders: displayQuantitySchema.nullable(),
@@ -274,12 +274,11 @@ export interface SiteStockData {
   safetyStock: number | null;
   maxStock: number | null;
   locations: SiteStockLocationData[];
-  // On its way on issued stock transfers (never on hand); open on purchase orders at the site, still only requested on its
-  // open purchases, coming on stock transfers, and requested from it on transfers not yet issued, in the primary unit
+  // Shipped by our own sites and not yet received (never on hand); open on purchase orders at the site, still only
+  // requested on its open purchases, and still to ship on B2B orders to our other sites, in the primary unit
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   display: SiteStockDisplay;
 }
@@ -320,7 +319,6 @@ export interface SiteInventoryItemFields extends InventoryItemUnitFields {
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   displayUnitRatios: DisplayUnitRatios;
   display: SiteStockDisplay;
@@ -388,7 +386,6 @@ export interface SiteStockTableItemData extends InventoryItemData {
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   display: SiteStockDisplay;
   purchasingGroupId: string | null;

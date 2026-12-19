@@ -27,15 +27,19 @@ beforeAll(() => Logger.overrideLogger(false));
 describe('PurchaseOrdersDomainService.deriveStatuses', () => {
   const service = serviceWith({});
 
+  it('has nothing to invoice on a PO no invoice follows, once received', () => {
+    expect(service.deriveStatuses([line({ receivedPrimaryQty: 100 })], false).invoiceStatus).toBe('NOTHING_TO_INVOICE');
+  });
+
   it('is not received and has nothing to invoice before any receipt', () => {
-    expect(service.deriveStatuses([line()])).toEqual({
+    expect(service.deriveStatuses([line()], true)).toEqual({
       receiptStatus: 'NOT_RECEIVED',
       invoiceStatus: 'NOTHING_TO_INVOICE',
     });
   });
 
   it('is partially received and to invoice once some goods arrive', () => {
-    expect(service.deriveStatuses([line({ receivedPrimaryQty: 40 })])).toEqual({
+    expect(service.deriveStatuses([line({ receivedPrimaryQty: 40 })], true)).toEqual({
       receiptStatus: 'PARTIAL',
       invoiceStatus: 'TO_INVOICE',
     });
@@ -46,40 +50,43 @@ describe('PurchaseOrdersDomainService.deriveStatuses', () => {
       line({ receivedPrimaryQty: 110 }),
       line({ primaryUomQty: 5, freePrimaryQty: 0, receivedPrimaryQty: 5 }),
     ];
-    expect(service.deriveStatuses(lines).receiptStatus).toBe('RECEIVED');
+    expect(service.deriveStatuses(lines, true).receiptStatus).toBe('RECEIVED');
   });
 
   it('stays partial while one line is short', () => {
     const lines = [line({ receivedPrimaryQty: 110 }), line({ receivedPrimaryQty: 109.999 })];
-    expect(service.deriveStatuses(lines).receiptStatus).toBe('PARTIAL');
+    expect(service.deriveStatuses(lines, true).receiptStatus).toBe('PARTIAL');
   });
 
   it('counts a line cancelled short as fully received at what arrived', () => {
-    expect(service.deriveStatuses([line({ receivedPrimaryQty: 60, cancelledPrimaryQty: 50 })]).receiptStatus).toBe(
-      'RECEIVED',
-    );
+    expect(
+      service.deriveStatuses([line({ receivedPrimaryQty: 60, cancelledPrimaryQty: 50 })], true).receiptStatus,
+    ).toBe('RECEIVED');
   });
 
   it('is partially invoiced until invoiced covers the due quantity on every line', () => {
-    expect(service.deriveStatuses([line({ receivedPrimaryQty: 110, invoicedPrimaryQty: 50 })]).invoiceStatus).toBe(
-      'PARTIAL',
-    );
+    expect(
+      service.deriveStatuses([line({ receivedPrimaryQty: 110, invoicedPrimaryQty: 50 })], true).invoiceStatus,
+    ).toBe('PARTIAL');
   });
 
   it('is invoiced once invoiced (with free) covers ordered + free − cancelled on every line', () => {
     expect(
-      service.deriveStatuses([line({ receivedPrimaryQty: 60, cancelledPrimaryQty: 50, invoicedPrimaryQty: 60 })]),
+      service.deriveStatuses([line({ receivedPrimaryQty: 60, cancelledPrimaryQty: 50, invoicedPrimaryQty: 60 })], true),
     ).toEqual({ receiptStatus: 'RECEIVED', invoiceStatus: 'INVOICED' });
   });
 
   it('has nothing to invoice when what was received is returned', () => {
-    expect(service.deriveStatuses([line({ receivedPrimaryQty: 20, returnedPrimaryQty: 20 })]).invoiceStatus).toBe(
+    expect(service.deriveStatuses([line({ receivedPrimaryQty: 20, returnedPrimaryQty: 20 })], true).invoiceStatus).toBe(
       'NOTHING_TO_INVOICE',
     );
   });
 
   it('is not received for a PO without lines', () => {
-    expect(service.deriveStatuses([])).toEqual({ receiptStatus: 'NOT_RECEIVED', invoiceStatus: 'NOTHING_TO_INVOICE' });
+    expect(service.deriveStatuses([], true)).toEqual({
+      receiptStatus: 'NOT_RECEIVED',
+      invoiceStatus: 'NOTHING_TO_INVOICE',
+    });
   });
 });
 
@@ -88,8 +95,14 @@ describe('PurchaseOrdersDomainService.syncProgress', () => {
     const update = jest.fn();
     const service = serviceWith({
       findProgress: jest.fn().mockResolvedValue([
-        { id: 'po-1', poNumber: 'PO-1', receiptStatus: 'NOT_RECEIVED', invoiceStatus: 'NOTHING_TO_INVOICE' },
-        { id: 'po-2', poNumber: 'PO-2', receiptStatus: 'PARTIAL', invoiceStatus: 'TO_INVOICE' },
+        {
+          id: 'po-1',
+          poNumber: 'PO-1',
+          receiptStatus: 'NOT_RECEIVED',
+          invoiceStatus: 'NOTHING_TO_INVOICE',
+          invoiceExpected: true,
+        },
+        { id: 'po-2', poNumber: 'PO-2', receiptStatus: 'PARTIAL', invoiceStatus: 'TO_INVOICE', invoiceExpected: true },
       ]),
       findLineCounters: jest
         .fn()
@@ -255,6 +268,8 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
       po({ totalAmount: 150_000n }),
       enrollment({ purchaseType: 'ANNOUNCED', qualityCheckEnabled: true }),
       'user-1',
+      undefined,
+      null,
     );
     expect(reached).toBe('PENDING_APPROVAL');
     expect(update).toHaveBeenCalledWith(
@@ -276,16 +291,22 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
 
   it('sends at once below the threshold or with approval off', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.requestSend(po({ totalAmount: 99_999n }), enrollment(), 'user-1')).resolves.toBe('SENT');
-    await expect(service.requestSend(po(), enrollment({ approvalEnabled: false }), 'user-1')).resolves.toBe('SENT');
+    await expect(
+      service.requestSend(po({ totalAmount: 99_999n }), enrollment(), 'user-1', undefined, null),
+    ).resolves.toBe('SENT');
+    await expect(
+      service.requestSend(po(), enrollment({ approvalEnabled: false }), 'user-1', undefined, null),
+    ).resolves.toBe('SENT');
   });
 
   it('sends only a draft with a priced total', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.requestSend(po({ totalAmount: 0n }), enrollment(), 'user-1')).rejects.toMatchObject(
-      rejection('Cannot Send'),
-    );
-    await expect(service.requestSend(po({ status: 'APPROVED' }), enrollment(), 'user-1')).rejects.toMatchObject({
+    await expect(
+      service.requestSend(po({ totalAmount: 0n }), enrollment(), 'user-1', undefined, null),
+    ).rejects.toMatchObject(rejection('Cannot Send'));
+    await expect(
+      service.requestSend(po({ status: 'APPROVED' }), enrollment(), 'user-1', undefined, null),
+    ).rejects.toMatchObject({
       status: 409,
     });
   });
@@ -354,9 +375,9 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
   it('sends an approved PO as it was approved', async () => {
     const update = jest.fn();
     const service = serviceWith({ update });
-    await service.sendApproved(po({ status: 'APPROVED', totalAmount: 0n }));
+    await service.sendApproved(po({ status: 'APPROVED', totalAmount: 0n }), null);
     expect(update).toHaveBeenCalledWith('po-1', { status: 'SENT' });
-    await expect(service.sendApproved(po({ status: 'PENDING_APPROVAL' }))).rejects.toMatchObject({ status: 409 });
+    await expect(service.sendApproved(po({ status: 'PENDING_APPROVAL' }), null)).rejects.toMatchObject({ status: 409 });
   });
 
   it('moves an approved PO back to draft, dropping its approval', async () => {

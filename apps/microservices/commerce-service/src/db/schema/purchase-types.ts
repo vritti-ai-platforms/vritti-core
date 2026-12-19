@@ -7,9 +7,6 @@ export const PurchaseFlowStepValues = {
   RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
   SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
   SELF_INVOICE: 'SELF_INVOICE',
-  STOCK_TRANSFER: 'STOCK_TRANSFER',
-  TRANSFER_ISSUE: 'TRANSFER_ISSUE',
-  TRANSFER_RECEIPT: 'TRANSFER_RECEIPT',
 } as const;
 export type PurchaseFlowStep = (typeof PurchaseFlowStepValues)[keyof typeof PurchaseFlowStepValues];
 
@@ -20,17 +17,8 @@ export interface PurchaseTypeFlow {
   available: boolean;
 }
 
-const {
-  PURCHASE_ORDER,
-  INBOUND_DELIVERY,
-  GOODS_RECEIPT,
-  RECEIVE_WITH_INVOICE,
-  SUPPLIER_INVOICE,
-  SELF_INVOICE,
-  STOCK_TRANSFER,
-  TRANSFER_ISSUE,
-  TRANSFER_RECEIPT,
-} = PurchaseFlowStepValues;
+const { PURCHASE_ORDER, INBOUND_DELIVERY, GOODS_RECEIPT, RECEIVE_WITH_INVOICE, SUPPLIER_INVOICE, SELF_INVOICE } =
+  PurchaseFlowStepValues;
 
 export const PURCHASE_TYPE_FLOWS: Record<PurchaseType, PurchaseTypeFlow> = {
   [PurchaseTypeValues.STANDARD]: {
@@ -70,9 +58,9 @@ export const PURCHASE_TYPE_FLOWS: Record<PurchaseType, PurchaseTypeFlow> = {
     available: true,
   },
   [PurchaseTypeValues.STOCK_TRANSFER]: {
-    steps: [STOCK_TRANSFER, TRANSFER_ISSUE, TRANSFER_RECEIPT],
+    steps: [PURCHASE_ORDER, INBOUND_DELIVERY, GOODS_RECEIPT],
     description:
-      'One of our sites supplies the goods on a stock transfer: it issues them and the receiving site receives them.',
+      'One of our sites supplies the goods: confirming the purchase order places its order there, each shipment arrives as an inbound delivery, then the goods are received.',
     available: true,
   },
 };
@@ -87,15 +75,15 @@ export function ordersFirst(type: PurchaseType): boolean {
   return PURCHASE_TYPE_FLOWS[type].steps[0] === PURCHASE_ORDER;
 }
 
-// Whether a purchase type moves stock from one of our own sites on a stock transfer rather than buying it
+// Whether a purchase type moves stock from one of our own sites rather than buying it
 export function transfersStock(type: PurchaseType): boolean {
-  return PURCHASE_TYPE_FLOWS[type].steps[0] === STOCK_TRANSFER;
+  return type === PurchaseTypeValues.STOCK_TRANSFER;
 }
 
 // Whether a purchase type may stay unpriced: until the invoice that comes with or after its goods prices it, or for
-// good when it transfers stock between our own sites
+// good when it moves stock from one of our own sites
 export function allowsUnpriced(type: PurchaseType): boolean {
-  return !ordersFirst(type);
+  return !ordersFirst(type) || transfersStock(type);
 }
 
 const SMALL_WORDS = new Set(['WITH', 'AND', 'OF', 'TO']);
@@ -111,8 +99,6 @@ export function purchaseTypeLabel(type: PurchaseType): string {
 }
 
 export const ORDERED_FIRST_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] === PURCHASE_ORDER);
-
-export const TRANSFERRED_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere((steps) => steps[0] === STOCK_TRANSFER);
 
 export const DIRECT_PURCHASE_TYPES: PurchaseType[] = purchaseTypesWhere(
   (steps) => steps[0] === GOODS_RECEIPT || steps[0] === RECEIVE_WITH_INVOICE,

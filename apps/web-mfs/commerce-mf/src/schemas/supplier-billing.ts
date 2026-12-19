@@ -48,17 +48,17 @@ export const SUPPLIER_BILLING_SOURCE_LABELS: Record<SupplierBillingSource, strin
   INTERCOMPANY: 'Intercompany',
 };
 
-// Why an invoice's header and lines can't be changed: cancelled, or made with another of our companies' sales invoice
+// Why an invoice's header and lines can't be changed: cancelled, or made with another of our companies' customer invoice
 export function editBlockedTip(invoice: { source: SupplierBillingSource }): string {
   return invoice.source === SupplierBillingSourceValues.INTERCOMPANY
-    ? 'It was made with the sales invoice of a stock transfer from another of our companies, which corrects it'
+    ? 'It was made with the customer invoice of a stock transfer from another of our companies, which corrects it'
     : 'A cancelled invoice cannot be changed';
 }
 
 // Why an invoice can't be cancelled
 export function cancelBlockedTip(invoice: { source: SupplierBillingSource }): string {
   return invoice.source === SupplierBillingSourceValues.INTERCOMPANY
-    ? 'It was made with the sales invoice of a stock transfer from another of our companies; a credit note or a reversed issue there corrects it'
+    ? 'It was made with the customer invoice of a stock transfer from another of our companies; a credit note or a reversed issue there corrects it'
     : 'A self-invoice draft is the only bill of its receipts — correct its lines and post it';
 }
 
@@ -255,9 +255,6 @@ export interface SupplierBillingLine {
   goodsReceiptId: string | null;
   grNumber: string | null;
   goodsReceiptLotId: string | null;
-  stockTransferItemId: string | null;
-  stockTransferId: string | null;
-  transferNumber: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: CurrencyValue;
@@ -306,7 +303,7 @@ export interface SupplierBilling {
   documentDate: string;
   taxDate: string;
   source: SupplierBillingSource;
-  salesInvoiceId: string | null;
+  customerBillingId: string | null;
   currencyCode: CurrencyCode;
   exchangeRate: number;
   paymentTermId: string;
@@ -342,9 +339,6 @@ export interface InvoiceableGoodsReceipt {
   receivedDate: string;
   goodsReceiptItemId: string;
   goodsReceiptLotId: string | null;
-  stockTransferItemId: string | null;
-  stockTransferId: string | null;
-  transferNumber: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: CurrencyValue;

@@ -63,6 +63,8 @@ export type GoodsReceiptRow = GoodsReceipt &
     supplierDeliveryNoteDate: string | null;
     poNumbers: string[];
     expectedDeliveryDate: string | null;
+    // Shipped by a site of another of our companies
+    suppliedByOtherCompany: boolean;
     isPostable: boolean;
   };
 
@@ -162,7 +164,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
         and(
           ownItems,
           or(
-            sql`(${distributedQuantity}) <> ${goodsReceiptItems.receivedQty} - ${goodsReceiptItems.rejectedQuantity}`,
+            sql`(${distributedQuantity}) <> ${goodsReceiptItems.receivedQty} - ${goodsReceiptItems.rejectedQuantity} - ${goodsReceiptItems.writtenOffQuantity}`,
             exists(unbalancedLine),
           ),
         ),
@@ -221,6 +223,7 @@ export class GoodsReceiptsDomainRepository extends PrimaryBaseRepository<typeof 
         purchaseOrderItems.expectedDeliveryDate,
       ),
       ...this.counts(),
+      suppliedByOtherCompany: sql<boolean>`coalesce(${parties.legalEntityId} <> ${goodsReceipts.legalEntityId}, false)`,
       isPostable: sql<boolean>`${and(
         eq(goodsReceipts.status, GoodsReceiptStatusValues.DRAFT),
         exists(anyItem),

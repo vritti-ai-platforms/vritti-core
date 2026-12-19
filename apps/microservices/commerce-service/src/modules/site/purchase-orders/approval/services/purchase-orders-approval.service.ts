@@ -9,11 +9,17 @@ import {
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders, parseSiteContexts } from '@vritti/platform/tenancy';
-import { PurchaseOrderStatusValues } from '@/db/schema';
+import { type Order, PurchaseOrderStatusValues } from '@/db/schema';
+import {
+  InternalSupplyService,
+  type InternalSupplySites,
+} from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
+import type { SendPurchaseOrderDto } from '../dto/request/send-purchase-order.dto';
 
 @Injectable()
 export class PurchaseOrdersApprovalService {
@@ -26,22 +32,30 @@ export class PurchaseOrdersApprovalService {
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Sends a PO: a draft needs every line set up for the supplier where the site's rules require it and waits for
   // approval when its supplier's terms in force at the site ask for it, the threshold compared in the currency of the
   // supplier's purchasing-org record; an approved PO goes out as approved. Once sent, what it ordered is recorded when
-  // the site updates supplier items from its orders, all in one transaction
-  async send(id: string, headers: NatsHeaders): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
+  // the site updates supplier items from its orders, all in one transaction. A PO to one of our sites is confirmed
+  // instead — its lines priced first when an invoice follows — and the supplying site's order is placed with it
+  async send(dto: SendPurchaseOrderDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
+    const sites = this.internalSitesOf(po, dto);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     if (po.status === PurchaseOrderStatusValues.APPROVED) {
-      await this.database.runInTransaction(async () => {
-        await this.purchaseOrdersService.sendApproved(po);
+      const placed = await this.database.runInTransaction(async () => {
+        const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites) : null;
+        const status = await this.purchaseOrdersService.sendApproved(po, readied);
+        if (sites && status === PurchaseOrderStatusValues.CONFIRMED) {
+          return this.internalSupplyService.placeOrder(po, sites);
+        }
         await this.recordSentOrder(po, lines, headers);
+        return null;
       });
-      this.logger.log(`purchaseOrders.send — ${po.poNumber} approved → SENT`);
-      return { success: true, message: `Purchase order "${po.poNumber}" sent.` };
+      this.logger.log(`purchaseOrders.send — ${po.poNumber} approved → ${placed ? 'CONFIRMED' : 'SENT'}`);
+      return { success: true, message: this.sentMessage(po, placed, sites) };
     }
 
     const scope = PurchaseOrdersDomainService.termsScopeOf(po);
@@ -57,23 +71,29 @@ export class PurchaseOrdersApprovalService {
       })),
       'status',
     );
-    const status = await this.database.runInTransaction(async () => {
+    const outcome = await this.database.runInTransaction(async () => {
+      const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites) : null;
+      const priced = readied ? await this.purchaseOrdersService.findWritableDetailOrThrow(po.id) : po;
       const reached = await this.purchaseOrdersService.requestSend(
-        po,
+        priced,
         terms,
         headers.userId || null,
         this.legalEntityCurrencyOf(po, headers),
+        readied,
       );
+      if (sites && reached === PurchaseOrderStatusValues.CONFIRMED) {
+        return { reached, placed: await this.internalSupplyService.placeOrder(priced, sites) };
+      }
       if (reached === PurchaseOrderStatusValues.SENT) await this.recordSentOrder(po, lines, headers);
-      return reached;
+      return { reached, placed: null };
     });
-    this.logger.log(`purchaseOrders.send — ${po.poNumber} → ${status}`);
+    this.logger.log(`purchaseOrders.send — ${po.poNumber} → ${outcome.reached}`);
     return {
       success: true,
       message:
-        status === PurchaseOrderStatusValues.SENT
-          ? `Purchase order "${po.poNumber}" sent.`
-          : `Purchase order "${po.poNumber}" is waiting for approval before it is sent.`,
+        outcome.reached === PurchaseOrderStatusValues.PENDING_APPROVAL
+          ? `Purchase order "${po.poNumber}" is waiting for approval before it is ${sites ? 'confirmed' : 'sent'}.`
+          : this.sentMessage(po, outcome.placed, sites),
     };
   }
 
@@ -116,6 +136,24 @@ export class PurchaseOrdersApprovalService {
   private withMergedSibling(result: SuccessResponseDto, siblingNumber: string | null): SuccessResponseDto {
     if (!siblingNumber) return result;
     return { ...result, message: `${result.message} Draft "${siblingNumber}" was merged into it.` };
+  }
+
+  // The two sites of a PO to one of our sites, which the gateway sends with it; none for an outside supplier
+  private internalSitesOf(po: PurchaseOrderRow, dto: SendPurchaseOrderDto): InternalSupplySites | null {
+    if (po.supplyingSiteId === null) return null;
+    if (!dto.internalSupply) {
+      throw new BadRequestException({
+        label: 'Sites Needed',
+        detail: `"${po.poNumber}" is to one of our sites; both sites have to come with it.`,
+      });
+    }
+    return dto.internalSupply;
+  }
+
+  // What sending a PO did: sent to its supplier, or confirmed with the order the supplying site keeps for it
+  private sentMessage(po: PurchaseOrderRow, placed: Order | null, sites: InternalSupplySites | null): string {
+    if (!placed || !sites) return `Purchase order "${po.poNumber}" sent.`;
+    return `Purchase order "${po.poNumber}" confirmed; ${sites.supplyingSite.name} has order ${placed.orderNumber} to supply it.`;
   }
 
   // Gathers the caller and the current approvers of the supplier's terms in force at the PO's site

@@ -4,13 +4,12 @@ import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inven
 import { PurchaseItemAllocationsDomainModule } from '@domain/purchase-item-allocations/purchase-item-allocations.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
-import { StockTransfersDomainModule } from '@domain/stock-transfers/stock-transfers.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
 import { Module } from '@nestjs/common';
+import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { PurchaseOrderingService } from './services/purchase-ordering.service';
-import { StockTransferOrderingService } from './services/stock-transfer-ordering.service';
 
 @Module({
   imports: [
@@ -22,10 +21,10 @@ import { StockTransferOrderingService } from './services/stock-transfer-ordering
     PurchaseItemAllocationsDomainModule,
     SupplierTermsDomainModule,
     SupplierItemsDomainModule,
-    StockTransfersDomainModule,
     SitePurchasingRulesModule,
+    SiteInternalSupplyModule,
   ],
-  providers: [PurchaseOrderingService, StockTransferOrderingService],
-  exports: [PurchaseOrderingService, StockTransferOrderingService],
+  providers: [PurchaseOrderingService],
+  exports: [PurchaseOrderingService],
 })
 export class SitePurchaseOrderingModule {}

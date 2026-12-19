@@ -15,6 +15,7 @@ import { LeAttributeTemplatesModule } from './modules/legal-entity/attribute-tem
 import { LeCartsModule } from './modules/legal-entity/carts/carts.module';
 import { LeCatalogChannelsModule } from './modules/legal-entity/catalog-channels/catalog-channels.module';
 import { LeCatalogsModule } from './modules/legal-entity/catalogs/catalogs.module';
+import { LeCustomerBillingModule } from './modules/legal-entity/customer-billing/customer-billing.module';
 import { LeDimensionTemplatesModule } from './modules/legal-entity/dimension-templates/dimension-templates.module';
 import { LeEntityDetailsModule } from './modules/legal-entity/entity-details/entity-details.module';
 import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goods-receipts.module';
@@ -22,7 +23,6 @@ import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-delive
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
-import { LeSalesInvoicesModule } from './modules/legal-entity/sales-invoices/sales-invoices.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
@@ -55,7 +55,6 @@ import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items
 import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
 import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.module';
 import { PoQuotationsModule } from './modules/purchasing-org/quotations/quotations.module';
-import { PoStockTransfersModule } from './modules/purchasing-org/stock-transfers/stock-transfers.module';
 import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SelectModule } from './modules/select/select.module';
@@ -63,6 +62,7 @@ import { SiteAttributeTemplatesModule } from './modules/site/attribute-templates
 import { SiteCartsModule } from './modules/site/carts/carts.module';
 import { SiteCatalogChannelsModule } from './modules/site/catalog-channels/catalog-channels.module';
 import { SiteCatalogsModule } from './modules/site/catalogs/catalogs.module';
+import { SiteCustomerBillingModule } from './modules/site/customer-billing/customer-billing.module';
 import { SiteCustomersModule } from './modules/site/customers/customers.module';
 import { SiteDimensionTemplatesModule } from './modules/site/dimension-templates/dimension-templates.module';
 import { SiteGoodsReceiptsModule } from './modules/site/goods-receipts/goods-receipts.module';
@@ -75,9 +75,7 @@ import { SiteOrdersModule } from './modules/site/orders/orders.module';
 import { SitePosTerminalsModule } from './modules/site/pos-terminals/pos-terminals.module';
 import { SitePurchaseOrdersModule } from './modules/site/purchase-orders/purchase-orders.module';
 import { SitePurchasesModule } from './modules/site/purchases/purchases.module';
-import { SiteSalesInvoicesModule } from './modules/site/sales-invoices/sales-invoices.module';
 import { SiteStockAdjustmentsModule } from './modules/site/stock-adjustments/stock-adjustments.module';
-import { SiteStockTransfersModule } from './modules/site/stock-transfers/stock-transfers.module';
 import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
 
 @Module({
@@ -219,17 +217,15 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     PoPurchaseOrdersModule,
     PoSupplierPricingModule,
     PoQuotationsModule,
-    PoStockTransfersModule,
     PoSuppliersModule,
     SiteGoodsReceiptsModule,
     SiteInboundDeliveriesModule,
     SiteLocationsModule,
     SiteLocationQuantsModule,
     SiteStockAdjustmentsModule,
-    SiteSalesInvoicesModule,
-    LeSalesInvoicesModule,
+    SiteCustomerBillingModule,
+    LeCustomerBillingModule,
     OrgIntercompanyBalancesModule,
-    SiteStockTransfersModule,
     SitePosTerminalsModule,
     SiteCustomersModule,
     SiteOrdersModule,

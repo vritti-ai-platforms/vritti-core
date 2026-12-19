@@ -29,7 +29,7 @@ const UNIT_KEYS = 'uomSymbol,allowDecimal' as const;
 const FREE_STOCK_KEYS = `${UNIT_KEYS},freeStock` as const;
 
 const SITE_KEYS =
-  `${UNIT_KEYS},onHand,siteItemStatus,blockedReason,replenishment,safetyStock,reorderPoint,maxStock,stockStatus,stockValueMinor,stockValue,locations,inTransit,onPoPrimaryQty,requestedPrimaryQty,incomingTransferPrimaryQty,committedPrimaryQty,displayUnitRatios,display` as const;
+  `${UNIT_KEYS},onHand,siteItemStatus,blockedReason,replenishment,safetyStock,reorderPoint,maxStock,stockStatus,stockValueMinor,stockValue,locations,inTransit,onPoPrimaryQty,requestedPrimaryQty,committedPrimaryQty,displayUnitRatios,display` as const;
 
 const SUPPLIER_SITE_KEYS = `${SITE_KEYS},suppliedBySupplier,sourcingRulesRequired` as const;
 
