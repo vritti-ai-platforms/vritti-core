@@ -1,6 +1,8 @@
+import { CustomerBillingDomainModule } from '@domain/customer-billing/customer-billing.module';
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
 import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
 import { OrderAllocationsDomainModule } from '@domain/order-allocations/order-allocations.module';
+import { OrderDeliveriesDomainModule } from '@domain/order-deliveries/order-deliveries.module';
 import { OrderManualPaymentsDomainModule } from '@domain/order-manual-payments/order-manual-payments.module';
 import { OrderPackagesDomainModule } from '@domain/order-packages/order-packages.module';
 import { OrdersDomainModule } from '@domain/orders/orders.module';
@@ -12,7 +14,11 @@ import { StockAdjustmentLinesDomainModule } from '@domain/stock-adjustment-lines
 import { StockAdjustmentsDomainModule } from '@domain/stock-adjustments/stock-adjustments.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
+import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SiteStockAdjustmentsModule } from '../stock-adjustments/stock-adjustments.module';
+import { OrdersDeliveriesController } from './deliveries/orders-deliveries.controller';
+import { OrderHandOversService } from './deliveries/services/order-hand-overs.service';
+import { ShopBillingService } from './deliveries/services/shop-billing.service';
 import { OrdersItemsController } from './items/orders-items.controller';
 import { OrdersPackingController } from './packing/orders-packing.controller';
 import { OrdersDamageService } from './packing/services/orders-damage.service';
@@ -34,9 +40,12 @@ import { OrdersShippingService } from './shipping/services/orders-shipping.servi
 @Module({
   imports: [
     OrdersDomainModule,
+    CustomerBillingDomainModule,
     InventoryItemQuantsDomainModule,
     InventoryItemsDomainModule,
     OrderAllocationsDomainModule,
+    OrderDeliveriesDomainModule,
+    SiteInternalSupplyModule,
     OrderManualPaymentsDomainModule,
     OrderPackagesDomainModule,
     PartiesDomainModule,
@@ -56,6 +65,7 @@ import { OrdersShippingService } from './shipping/services/orders-shipping.servi
     OrdersPaymentIntentsController,
     OrdersShippingController,
     OrdersShipmentsController,
+    OrdersDeliveriesController,
   ],
   providers: [
     // Root
@@ -63,6 +73,8 @@ import { OrdersShippingService } from './shipping/services/orders-shipping.servi
     // Packing
     OrdersPackingService,
     OrdersStockService,
+    OrderHandOversService,
+    ShopBillingService,
     OrdersDamageService,
     OrdersPackagesService,
     // Payments

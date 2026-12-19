@@ -8,8 +8,10 @@ import {
   getColumns,
   inArray,
   ne,
+  not,
   notExists,
   notInArray,
+  or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
@@ -83,6 +85,16 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
   // Loads a delivery with its supplier, lines, purchase orders, receipts and what may still happen to it
   findDetail(id: string): Promise<InboundDeliveryRow | undefined> {
     return this.findById<InboundDeliveryRow>(id, { select: this.selection(), joins: this.joins() });
+  }
+
+  // The delivery a hand-over of one of our sites became at the receiving site
+  async findDetailByOrderDelivery(orderDeliveryId: string): Promise<InboundDeliveryRow | undefined> {
+    const [row] = await this.findAllWithSelect<InboundDeliveryRow>({
+      select: this.selection(),
+      joins: this.joins(),
+      where: eq(inboundDeliveries.orderDeliveryId, orderDeliveryId),
+    });
+    return row;
   }
 
   // Counts a delivery's lines, throwing when it is out of reach
@@ -205,7 +217,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
         { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
       ],
       conditions: [
-        eq(inboundDeliveries.source, InboundDeliverySourceValues.ANNOUNCED),
+        inArray(inboundDeliveries.source, [InboundDeliverySourceValues.ANNOUNCED, InboundDeliverySourceValues.SHIPPED]),
         notInArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.LOCKED_STATUSES),
         notExists(draftReceipt),
         exists(openLine),
@@ -270,10 +282,9 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, inboundDeliveryLines.purchaseOrderItemId))
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
       .where(ownLines);
-    const isOpen = and(
-      notInArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.LOCKED_STATUSES),
-      eq(inboundDeliveries.source, InboundDeliverySourceValues.ANNOUNCED),
-    );
+    const notLocked = notInArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.LOCKED_STATUSES);
+    const isOpen = and(notLocked, eq(inboundDeliveries.source, InboundDeliverySourceValues.ANNOUNCED));
+    const isShipped = eq(inboundDeliveries.source, InboundDeliverySourceValues.SHIPPED);
 
     return {
       ...getColumns(inboundDeliveries),
@@ -286,6 +297,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
       isEditable: sql<boolean>`${isOpen}`,
       canCancel: sql<boolean>`${and(
         inArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.CANCELLABLE_STATUSES),
+        not(isShipped),
         notExists(anyReceipt),
       )}`,
       canDelete: sql<boolean>`${and(
@@ -293,7 +305,7 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
         notExists(anyLine),
         notExists(anyReceipt),
       )}`,
-      canReceive: sql<boolean>`${and(isOpen, exists(openLine))}`,
+      canReceive: sql<boolean>`${and(notLocked, or(isOpen, isShipped), exists(openLine))}`,
     };
   }
 

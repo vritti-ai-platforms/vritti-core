@@ -130,7 +130,6 @@ export class SupplierPoEnrollmentsDomainService {
     }
     SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
     SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, supplier.supplyingSiteId);
-    if (supplier.supplyingSiteId !== null) SupplierPoEnrollmentsDomainService.assertTransferCurrency(fields);
     const entity = await this.repository.create({
       supplierId,
       ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
@@ -163,7 +162,6 @@ export class SupplierPoEnrollmentsDomainService {
       SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
     }
     SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, record.supplyingSiteId);
-    if (record.supplyingSiteId !== null) SupplierPoEnrollmentsDomainService.assertTransferCurrency(fields);
     await this.repository.update(record.id, {
       ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
       ...ordering,
@@ -327,29 +325,86 @@ export class SupplierPoEnrollmentsDomainService {
     }
   }
 
-  // Rejects an internal supplier's terms in any currency but its site's legal entity's, the only one it transfers in
-  private static assertTransferCurrency(fields: SupplierPoEnrollmentFieldsDto): void {
-    const { supplyingCurrencyCode } = fields;
-    if (supplyingCurrencyCode === undefined) {
+  // Returns the currencies and amounts of the buying terms. A stock transfer is not priced: it takes none and is kept in
+  // the supplying site's legal entity's currency, with no approval, tolerances or minimum order; every other purchase
+  // type names its currencies and amount tolerance, amounts in its order currency
+  private static moneyTermsOf(
+    fields: SupplierPoEnrollmentFieldsDto,
+  ): Pick<TermValues, 'currencyCode' | 'currencyCodes' | 'approvalThreshold' | 'amountTolerance' | 'minOrderValue'> {
+    if (transfersStock(fields.purchaseType)) {
+      SupplierPoEnrollmentsDomainService.assertUnpricedTransfer(fields);
+      const { supplyingCurrencyCode } = fields;
+      if (supplyingCurrencyCode === undefined) {
+        throw new BadRequestException({
+          label: 'Legal Entity Currency Unknown',
+          detail: "The currency of the supplying site's legal entity could not be found; try again.",
+        });
+      }
+      return {
+        currencyCode: supplyingCurrencyCode,
+        currencyCodes: [supplyingCurrencyCode],
+        approvalThreshold: null,
+        amountTolerance: 0n,
+        minOrderValue: null,
+      };
+    }
+    const { currencyCode, currencyCodes, amountTolerance } = fields;
+    if (currencyCode === undefined || currencyCodes === undefined || amountTolerance === undefined) {
       throw new BadRequestException({
-        label: 'Legal Entity Currency Unknown',
-        detail: "The currency of the supplying site's legal entity could not be found; try again.",
+        label: 'Currencies Required',
+        detail: 'Name the currencies the supplier is ordered in, the default one, and the amount tolerance.',
+        errors: [
+          ...(currencyCodes === undefined ? [{ field: 'currencyCodes', message: 'Select at least one currency' }] : []),
+          ...(currencyCode === undefined ? [{ field: 'currencyCode', message: 'Currency is required' }] : []),
+          ...(amountTolerance === undefined
+            ? [{ field: 'amountTolerance', message: 'Amount tolerance is required' }]
+            : []),
+        ],
       });
     }
-    if (fields.currencyCode !== supplyingCurrencyCode) {
+    const uniqueCodes = [...new Set(currencyCodes)];
+    if (!uniqueCodes.includes(currencyCode)) {
       throw new BadRequestException({
-        label: 'Legal Entity Currency Only',
-        detail: `This supplier is one of our sites; it transfers in its legal entity's currency (${supplyingCurrencyCode}).`,
-        errors: [{ field: 'currencyCode', message: `Must be ${supplyingCurrencyCode}` }],
+        label: 'Order Currency Not Listed',
+        detail: 'The order currency must be one of the currencies the purchasing org orders in.',
+        errors: [{ field: 'currencyCode', message: 'Not one of the currencies' }],
       });
     }
-    if (fields.currencyCodes.some((code) => code !== supplyingCurrencyCode)) {
-      throw new BadRequestException({
-        label: 'Legal Entity Currency Only',
-        detail: `This supplier is one of our sites; it transfers only in its legal entity's currency (${supplyingCurrencyCode}).`,
-        errors: [{ field: 'currencyCodes', message: `Only ${supplyingCurrencyCode}` }],
-      });
-    }
+    const minor = (amount: CurrencyAmountDto, field: string) =>
+      SupplierPoEnrollmentsDomainService.toMinor(amount, currencyCode, field);
+    return {
+      currencyCode,
+      currencyCodes: uniqueCodes,
+      approvalThreshold: fields.approvalThreshold ? minor(fields.approvalThreshold, 'approvalThreshold') : null,
+      amountTolerance: minor(amountTolerance, 'amountTolerance'),
+      minOrderValue: fields.minOrderValue ? minor(fields.minOrderValue, 'minOrderValue') : null,
+    };
+  }
+
+  // Rejects terms on a stock transfer — currencies, amounts, approval, tolerances, quality check, confirmation or
+  // incoterms — none of which a transfer between our sites reads
+  private static assertUnpricedTransfer(fields: SupplierPoEnrollmentFieldsDto): void {
+    const given = [
+      fields.currencyCode !== undefined && 'currencyCode',
+      fields.currencyCodes !== undefined && 'currencyCodes',
+      fields.amountTolerance !== undefined && 'amountTolerance',
+      !!fields.approvalThreshold && 'approvalThreshold',
+      !!fields.minOrderValue && 'minOrderValue',
+      fields.approvalEnabled && 'approvalEnabled',
+      fields.priceTolerancePct !== 0 && 'priceTolerancePct',
+      fields.qtyTolerancePct !== 0 && 'qtyTolerancePct',
+      fields.estimatedPriceTolerancePct != null && 'estimatedPriceTolerancePct',
+      fields.qualityCheckEnabled && 'qualityCheckEnabled',
+      fields.confirmationRequired && 'confirmationRequired',
+      !!fields.incoterms && 'incoterms',
+    ].filter((field) => field !== false);
+    if (given.length === 0) return;
+    throw new BadRequestException({
+      label: 'Stock Transfers Are Not Priced',
+      detail:
+        "A stock transfer between our sites moves at cost in the supplying site's legal entity's currency, with none of a supplier's buying terms; leave these out.",
+      errors: given.map((field) => ({ field, message: 'Leave out for a stock transfer' })),
+    });
   }
 
   // Returns the payment term of the buying terms: none for a stock transfer, required for every other purchase type
@@ -373,14 +428,7 @@ export class SupplierPoEnrollmentsDomainService {
 
   // Validates the buying terms and turns them into columns, amounts in minor units of the record's currency
   private static toTermValues(fields: SupplierPoEnrollmentFieldsDto): TermValues {
-    const currencyCodes = [...new Set(fields.currencyCodes)];
-    if (!currencyCodes.includes(fields.currencyCode)) {
-      throw new BadRequestException({
-        label: 'Order Currency Not Listed',
-        detail: 'The order currency must be one of the currencies the purchasing org orders in.',
-        errors: [{ field: 'currencyCode', message: 'Not one of the currencies' }],
-      });
-    }
+    const moneyTerms = SupplierPoEnrollmentsDomainService.moneyTermsOf(fields);
     const approverUserIds = [...new Set(fields.approverUserIds)];
     if (fields.approvalEnabled && approverUserIds.length === 0) {
       throw new BadRequestException({
@@ -389,24 +437,18 @@ export class SupplierPoEnrollmentsDomainService {
         errors: [{ field: 'approverUserIds', message: 'Pick at least one approver' }],
       });
     }
-    const minor = (amount: CurrencyAmountDto, field: string) =>
-      SupplierPoEnrollmentsDomainService.toMinor(amount, fields.currencyCode, field);
     return {
-      currencyCode: fields.currencyCode,
-      currencyCodes,
+      ...moneyTerms,
       paymentTermId: SupplierPoEnrollmentsDomainService.paymentTermOf(fields),
       purchaseType: fields.purchaseType,
       approvalEnabled: fields.approvalEnabled,
       approverUserIds,
-      approvalThreshold: fields.approvalThreshold ? minor(fields.approvalThreshold, 'approvalThreshold') : null,
       qualityCheckEnabled: fields.qualityCheckEnabled,
       priceTolerancePct: fields.priceTolerancePct,
       estimatedPriceTolerancePct: fields.estimatedPriceTolerancePct ?? null,
       qtyTolerancePct: fields.qtyTolerancePct,
-      amountTolerance: minor(fields.amountTolerance, 'amountTolerance'),
       incoterms: fields.incoterms?.toUpperCase() ?? null,
       incotermsPlace: fields.incotermsPlace ?? null,
-      minOrderValue: fields.minOrderValue ? minor(fields.minOrderValue, 'minOrderValue') : null,
       confirmationRequired: fields.confirmationRequired,
     };
   }

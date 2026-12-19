@@ -40,8 +40,12 @@ export const ORDER_PAYMENT_STATUSES = [
 ] as const;
 export type OrderPaymentStatusValue = (typeof ORDER_PAYMENT_STATUSES)[number];
 
-// Where an order came from: a checkout online, a walk-in, or staff taking it for a customer
-export const ORDER_CHANNELS = ['ONLINE', 'WALK_IN', 'STAFF'] as const;
+// Where an order came from: a checkout online, a walk-in, staff taking it for a customer, or another site's purchase
+// order it supplies
+export const ORDER_CHANNELS = ['ONLINE', 'WALK_IN', 'STAFF', 'PURCHASE_ORDER'] as const;
+
+// What an order is: eaten in, taken away, delivered to a customer, or a B2B order supplying another of our sites
+export const ORDER_TYPES = ['DINE_IN', 'TAKEAWAY', 'DELIVERY', 'B2B'] as const;
 
 // The order types staff take an order for: delivered, or picked up at the store
 export const STAFF_ORDER_TYPES = ['DELIVERY', 'TAKEAWAY'] as const;

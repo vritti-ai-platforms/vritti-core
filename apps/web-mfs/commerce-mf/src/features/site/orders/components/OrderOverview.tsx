@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import type { OrderDetail } from '@/schemas/orders';
 import { OrderAmountBreakdown } from './OrderAmountBreakdown';
+import { OrderDeliveries } from './OrderDeliveries';
 import { OrderStatusBadges } from './OrderStatusBadges';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './order-labels';
 
@@ -10,7 +11,8 @@ interface OrderOverviewProps {
   order: OrderDetail;
 }
 
-// The order at a glance: what it is, who it is for, and how its total is made up
+// The order at a glance: what it is, who it is for — a customer, or for a B2B order the buying site and its PO — the
+// deliveries it left in, and how its total is made up
 export const OrderOverview = ({ order }: OrderOverviewProps) => {
   return (
     <div className="flex flex-col gap-6">
@@ -26,6 +28,14 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
             value={<Badge variant="outline">{ORDER_TYPE_LABELS[order.type]}</Badge>}
           />
           <DetailField label="Channel" type="string" value={ORDER_CHANNEL_LABELS[order.channel]} />
+          {order.b2b && <DetailField label="Purchase Order" type="string" mono value={order.b2b.purchaseOrderNumber} />}
+          {order.b2b && (
+            <DetailField
+              label="Billing"
+              type="string"
+              value={order.b2b.invoiceExpected ? 'Invoiced per delivery' : 'Not billed (same registration)'}
+            />
+          )}
           <DetailField label="Placed At" type="dateTime" value={order.placedAt} />
           <DetailField
             label="Order Status"
@@ -53,7 +63,7 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
 
       <Card>
         <CardHeader>
-          <CardTitle>Customer</CardTitle>
+          <CardTitle>{order.b2b ? 'Buying Site' : 'Customer'}</CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-2 gap-6 sm:grid-cols-3">
           <DetailField label="Name" type="string" value={order.customerName} />
@@ -66,6 +76,15 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
               className="col-span-full"
             />
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Deliveries</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderDeliveries order={order} />
         </CardContent>
       </Card>
 

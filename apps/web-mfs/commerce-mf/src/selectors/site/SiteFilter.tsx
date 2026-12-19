@@ -1,34 +1,42 @@
 import {
-  type NoAdditionalKeys,
-  type NoSelectFields,
   SelectFilter,
   type SelectorDefaults,
   type SelectorFilterProps,
   type SelectorKeys,
   selectorFilterProps,
 } from '@vritti/quantum-ui/Select';
-import type { SiteSelectSort, SiteSelectSource } from '@/schemas/sites';
+import { type SiteSelectFields, type SiteSelectSort, type SiteSelectSource } from '@/schemas/sites';
+import { SiteOptionRow } from './SiteOptionRow';
+
+const ADDITIONAL_KEYS = 'type' as const;
 
 export type SiteFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
-  NoSelectFields,
+  SiteSelectFields,
   TKeys,
   SiteSelectSource,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   TClearable,
   SiteSelectSort
 >;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SiteSelectSource, SiteSelectSort> = {
-  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+const DEFAULTS: SelectorDefaults<SiteSelectFields, typeof ADDITIONAL_KEYS, SiteSelectSource, SiteSelectSort> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+  rendering: { renderOption: (row) => <SiteOptionRow {...row} /> },
 };
 
-// A filter by the legal entity's sites with async search
+// A filter by the workspace's sites with async search, each with its code and type
 export function SiteFilter<TKeys extends string = never, TClearable extends boolean = true>({
   fieldKeys,
   ...props
 }: SiteFilterProps<TKeys, TClearable>) {
   return (
-    <SelectFilter<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
+    <SelectFilter<
+      SiteSelectFields,
+      SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+      SiteSelectSource,
+      TClearable,
+      SiteSelectSort
+    >
       name="siteId"
       label="Site"
       placeholder="Select site"

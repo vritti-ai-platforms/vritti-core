@@ -15,8 +15,7 @@ import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-s
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
-import { CreateInternalSupplierDto } from '@commerce/suppliers/dto/request/create-internal-supplier.dto';
-import { CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
+import { CREATE_SUPPLIER_DTOS, type CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
 import { SetSupplierActiveDto } from '@commerce/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-posting-blocked.dto';
 import { SetSupplierPurchasingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-purchasing-blocked.dto';
@@ -43,6 +42,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { DiscriminatedBody } from '@vritti/api-sdk/decorators';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { SessionTypeValues } from '@/db/schema';
@@ -53,7 +53,6 @@ import {
   ApiBulkSetOrgSupplierActive,
   ApiBulkSetOrgSupplierItemDefaultLeadTime,
   ApiBulkSetOrgSupplierItemMinOrder,
-  ApiCreateOrgInternalSupplier,
   ApiCreateOrgSupplier,
   ApiCreateOrgSupplierLeEnrollment,
   ApiCreateOrgSupplierPoEnrollment,
@@ -90,28 +89,17 @@ export class OrgSuppliersGatewayController {
 
   constructor(private readonly service: OrgSuppliersGatewayService) {}
 
-  // Creates a supplier of the organization
+  // Creates a supplier of the organization: another business or person, or a site of ours supplying by stock transfer
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(ORG_SUPPLIERS.add)
   @ApiCreateOrgSupplier()
-  create(@Body() dto: CreateSupplierDto): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
-    this.logger.log('POST /commerce-api/org/suppliers');
-    return this.service.create(dto);
-  }
-
-  // Makes a site of the organization an internal supplier, enrolled to supply by stock transfer in the purchasing
-  // organizations named
-  @Post('internal')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_SUPPLIERS.add)
-  @ApiCreateOrgInternalSupplier()
-  createInternal(
-    @Body() dto: CreateInternalSupplierDto,
+  create(
+    @DiscriminatedBody('kind', CREATE_SUPPLIER_DTOS) dto: CreateSupplierDto,
     @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedSupplierResponseDto>> {
-    this.logger.log('POST /commerce-api/org/suppliers/internal');
-    return this.service.createInternal(dto, orgId);
+    this.logger.log('POST /commerce-api/org/suppliers');
+    return this.service.create(dto, orgId);
   }
 
   // Adds an item the supplier sells

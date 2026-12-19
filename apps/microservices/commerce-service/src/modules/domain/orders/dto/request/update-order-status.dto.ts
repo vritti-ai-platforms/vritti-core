@@ -1,3 +1,4 @@
+import { AddressDto } from '@vritti/api-sdk/address';
 import { Type } from 'class-transformer';
 import { ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { type OrderStatus, orderStatusEnum } from '@/db/schema';
@@ -11,6 +12,11 @@ export class UpdateOrderStatusDto {
 
   @IsIn(orderStatusEnum.enumValues)
   status: OrderStatus;
+
+  // The site's address, which picks the registration an order handed over is billed under
+  @ValidateNested()
+  @Type(() => AddressDto)
+  siteAddress: AddressDto;
 
   // The unverified picks to write off as damaged when this change ends the order's packing; the rest are freed
   @IsOptional()

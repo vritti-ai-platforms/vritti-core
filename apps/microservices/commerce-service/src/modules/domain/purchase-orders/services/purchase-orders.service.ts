@@ -53,7 +53,7 @@ export interface PurchaseOrderCreateContext {
   purchasingGroupId: string;
   currencyCode: string;
   leCurrencyCode: string;
-  paymentTermId: string;
+  paymentTermId: string | null;
   enrollment: PurchaseOrderEnrollmentSnapshot;
   contact: PurchaseOrderContactSnapshot;
 }
@@ -73,7 +73,7 @@ export interface PurchaseOrderSupplier {
   name: string;
   currencyCode: string;
   currencyCodes: string[];
-  paymentTermId: string;
+  paymentTermId: string | null;
   contact: PurchaseOrderContactSnapshot;
 }
 
@@ -83,7 +83,7 @@ export interface PurchaseOrderForPurchase {
   purchasingOrganizationId: string | null;
   purchasingGroupId: string;
   supplierId: string;
-  paymentTermId: string;
+  paymentTermId: string | null;
   currencyCode: string;
   exchangeRate: number;
   orderDate: string;
@@ -132,6 +132,7 @@ export class PurchaseOrdersDomainService {
     [PurchaseOrderStatusValues.DRAFT]: [
       PurchaseOrderStatusValues.PENDING_APPROVAL,
       PurchaseOrderStatusValues.SENT,
+      PurchaseOrderStatusValues.CONFIRMED,
       PurchaseOrderStatusValues.CANCELLED,
     ],
     [PurchaseOrderStatusValues.PENDING_APPROVAL]: [
@@ -141,6 +142,7 @@ export class PurchaseOrdersDomainService {
     ],
     [PurchaseOrderStatusValues.APPROVED]: [
       PurchaseOrderStatusValues.SENT,
+      PurchaseOrderStatusValues.CONFIRMED,
       PurchaseOrderStatusValues.DRAFT,
       PurchaseOrderStatusValues.CANCELLED,
     ],
@@ -334,6 +336,13 @@ export class PurchaseOrdersDomainService {
       });
     }
     this.assertTransition(po, status, 'Cannot Change Status');
+    if (status === PurchaseOrderStatusValues.CONFIRMED && po.status !== PurchaseOrderStatusValues.SENT) {
+      throw new BadRequestException({
+        label: 'Cannot Change Status',
+        detail: `Only a sent purchase order is confirmed by hand; send "${po.poNumber}" instead.`,
+        errors: [{ field: 'status', message: 'Send it instead' }],
+      });
+    }
     if (status === PurchaseOrderStatusValues.CANCELLED) this.assertCancellable(po);
     await this.repository.update(po.id, { status });
     this.logger.log(`PO ${po.poNumber} status → ${status}`);
@@ -342,15 +351,18 @@ export class PurchaseOrdersDomainService {
 
   // Asks to send a draft PO with a priced total, copying its supplier's terms again: it waits for approval when the
   // terms' approval applies to its total in the threshold's currency and is sent otherwise, clearing its last approval
-  // and rejection, in the caller's transaction; returns the status it reached
+  // and rejection, in the caller's transaction; returns the status it reached. A PO to one of our sites needs no price
+  // within its legal entity and is confirmed instead of sent — its order is placed at once — expecting an invoice only
+  // as given
   async requestSend(
     po: PurchaseOrderRow,
     enrollment: PurchaseOrderEnrollmentSnapshot,
     userId: string | null,
-    leCurrencyCode?: string,
+    leCurrencyCode: string | undefined,
+    internal: { invoiceExpected: boolean } | null,
   ): Promise<PurchaseOrderStatus> {
     this.assertInStatus(po, PurchaseOrderStatusValues.DRAFT, 'Cannot Send');
-    if (po.totalAmount <= 0n) {
+    if (po.totalAmount <= 0n && (internal === null || internal.invoiceExpected)) {
       throw new BadRequestException({
         label: 'Cannot Send',
         detail: `Add priced line items before sending "${po.poNumber}".`,
@@ -359,9 +371,12 @@ export class PurchaseOrdersDomainService {
     const amount = this.approvalAmountOf(po, enrollment.approvalCurrencyCode, leCurrencyCode);
     const status = this.requiresApproval(enrollment, amount)
       ? PurchaseOrderStatusValues.PENDING_APPROVAL
-      : PurchaseOrderStatusValues.SENT;
+      : internal
+        ? PurchaseOrderStatusValues.CONFIRMED
+        : PurchaseOrderStatusValues.SENT;
     await this.repository.update(po.id, {
       ...PurchaseOrdersDomainService.enrollmentSnapshot(enrollment),
+      ...(internal ? { invoiceExpected: internal.invoiceExpected } : {}),
       status,
       sendRequestedBy: userId,
       sendRequestedAt: new Date(),
@@ -375,11 +390,17 @@ export class PurchaseOrdersDomainService {
     return status;
   }
 
-  // Sends an approved PO to its supplier as it was approved, in the caller's transaction
-  async sendApproved(po: PurchaseOrderRow): Promise<void> {
+  // Sends an approved PO to its supplier as it was approved, in the caller's transaction; one to a site of ours is
+  // confirmed instead, expecting an invoice only as given. Returns the status it reached
+  async sendApproved(
+    po: PurchaseOrderRow,
+    internal: { invoiceExpected: boolean } | null,
+  ): Promise<PurchaseOrderStatus> {
     this.assertInStatus(po, PurchaseOrderStatusValues.APPROVED, 'Cannot Send');
-    await this.repository.update(po.id, { status: PurchaseOrderStatusValues.SENT });
-    this.logger.log(`PO ${po.poNumber} approved → SENT`);
+    const status = internal ? PurchaseOrderStatusValues.CONFIRMED : PurchaseOrderStatusValues.SENT;
+    await this.repository.update(po.id, { status, ...(internal ? { invoiceExpected: internal.invoiceExpected } : {}) });
+    this.logger.log(`PO ${po.poNumber} approved → ${status}`);
+    return status;
   }
 
   // Approves a PO waiting for approval as one of its supplier's enrollment approvers who did not ask to send it
@@ -449,7 +470,7 @@ export class PurchaseOrdersDomainService {
     const orders = await this.repository.findProgress(ids);
     const linesByOrder = _.groupBy(await this.repository.findLineCounters(ids), 'purchaseOrderId');
     for (const po of orders) {
-      const next = this.deriveStatuses(linesByOrder[po.id] ?? []);
+      const next = this.deriveStatuses(linesByOrder[po.id] ?? [], po.invoiceExpected);
       if (next.receiptStatus === po.receiptStatus && next.invoiceStatus === po.invoiceStatus) continue;
       await this.repository.update(po.id, next);
       this.logger.log(`PO ${po.poNumber} receipt → ${next.receiptStatus}, invoicing → ${next.invoiceStatus}`);
@@ -587,8 +608,9 @@ export class PurchaseOrdersDomainService {
   }
 
   // Derives a PO's receipt and invoicing statuses from its lines: due = ordered + free − cancelled; a line is received
-  // once received ≥ due and invoiced once invoiced ≥ due; open to invoice = received − returned − invoiced
-  deriveStatuses(lines: PurchaseOrderLineCounters[]): PurchaseOrderStatuses {
+  // once received ≥ due and invoiced once invoiced ≥ due; open to invoice = received − returned − invoiced. A PO no
+  // invoice follows has nothing to invoice
+  deriveStatuses(lines: PurchaseOrderLineCounters[], invoiceExpected: boolean): PurchaseOrderStatuses {
     const due = (line: PurchaseOrderLineCounters) =>
       new Decimal(line.primaryUomQty).plus(line.freePrimaryQty).minus(line.cancelledPrimaryQty);
     const received = lines.reduce((total, line) => total.plus(line.receivedPrimaryQty), new Decimal(0));
@@ -611,9 +633,10 @@ export class PurchaseOrdersDomainService {
         : PurchaseOrderReceiptStatusValues.PARTIAL;
     }
 
-    let invoiceStatus: PurchaseOrderBillingStatus = openToInvoice.gt(0)
-      ? PurchaseOrderBillingStatusValues.TO_INVOICE
-      : PurchaseOrderBillingStatusValues.NOTHING_TO_INVOICE;
+    let invoiceStatus: PurchaseOrderBillingStatus =
+      openToInvoice.gt(0) && invoiceExpected
+        ? PurchaseOrderBillingStatusValues.TO_INVOICE
+        : PurchaseOrderBillingStatusValues.NOTHING_TO_INVOICE;
     if (invoiced.gt(0)) {
       invoiceStatus = lines.every((line) => new Decimal(line.invoicedPrimaryQty).gte(due(line)))
         ? PurchaseOrderBillingStatusValues.INVOICED

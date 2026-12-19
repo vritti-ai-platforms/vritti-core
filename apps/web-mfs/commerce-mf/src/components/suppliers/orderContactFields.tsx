@@ -20,6 +20,8 @@ interface OrderContactFieldsOptions {
   onPersonChange: () => void;
   // What each field holds now where its record isn't known (a purchase order keeps only the text)
   current?: { contactName: string | null; email: string | null; phone: string | null; address: string | null };
+  // No orders go out, as for a site of ours supplying by stock transfer
+  disabled?: boolean;
 }
 
 // The fields choosing whom and where a supplier's orders go to: one of its company's contact people, an email and a
@@ -30,6 +32,7 @@ export function orderContactFields({
   personId,
   onPersonChange,
   current,
+  disabled = false,
 }: OrderContactFieldsOptions) {
   const hasContactPeople = partyType !== SupplierPartyTypeValues.PERSON;
 
@@ -42,7 +45,7 @@ export function orderContactFields({
           mode={PersonPickerModeValues.CONTACT_OF}
           companyId={partyId}
           placeholder={current?.contactName ?? (partyId ? 'Select a contact person' : 'Select a supplier first')}
-          disabled={!partyId}
+          disabled={disabled || !partyId}
           clearable
           onChange={onPersonChange}
         />
@@ -54,6 +57,7 @@ export function orderContactFields({
         personId={hasContactPeople && personId ? personId : undefined}
         channel="EMAIL"
         {...placeholderOf(current?.email)}
+        disabled={disabled}
         clearable
       />
       <PartyCommunicationSelector
@@ -63,6 +67,7 @@ export function orderContactFields({
         personId={hasContactPeople && personId ? personId : undefined}
         channel="PHONE"
         {...placeholderOf(current?.phone)}
+        disabled={disabled}
         clearable
       />
       <PartyAddressSelector
@@ -70,6 +75,7 @@ export function orderContactFields({
         label="Order Address"
         partyId={partyId}
         {...placeholderOf(current?.address)}
+        disabled={disabled}
         clearable
       />
     </>

@@ -138,7 +138,7 @@ export class SiteDomainService {
   // excluded ones
   findForSelect(
     orgId: string,
-    query: SelectOptionsQueryDto & { legalEntityId?: string },
+    query: SelectOptionsQueryDto & { legalEntityId?: string; types?: SiteType[] },
     scope: Pick<SiteIdScope, 'excludeSiteIds'> = {},
   ): Promise<SelectQueryResult> {
     return this.siteRepository.findForOrgSelectOptions(orgId, query, scope);

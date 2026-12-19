@@ -55,6 +55,9 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
     paymentIntentId: null,
     needsReview: false,
     checkoutId: null,
+    purchaseOrderId: null,
+    transportDocumentNumber: null,
+    transportDocumentDate: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     allocationCount: 0,
@@ -71,10 +74,12 @@ function line(overrides: Partial<OrderItem> = {}): OrderItem {
     orderId: 'order-1',
     offeringId: null,
     offeringVariantId: null,
+    purchaseOrderItemId: null,
     name: 'Tea 500g',
     code: 'TEA-500',
     quantity: 2,
     fulfilledQuantity: 0,
+    shippedQuantity: 0,
     allocatedQuantity: 0,
     unitPrice: 25000n,
     taxRate: 0,
@@ -87,8 +92,20 @@ function line(overrides: Partial<OrderItem> = {}): OrderItem {
   };
 }
 
-const TEA: SiteInventoryItem = { id: 'item-1', name: 'Tea 500g', sku: 'TEA-500', uomId: 'uom-piece' };
-const SUGAR: SiteInventoryItem = { id: 'item-2', name: 'Sugar 1kg', sku: 'SUGAR-1KG', uomId: 'uom-bag' };
+const TEA: SiteInventoryItem = {
+  id: 'item-1',
+  name: 'Tea 500g',
+  sku: 'TEA-500',
+  uomId: 'uom-piece',
+  tracking: 'QUANTITY',
+};
+const SUGAR: SiteInventoryItem = {
+  id: 'item-2',
+  name: 'Sugar 1kg',
+  sku: 'SUGAR-1KG',
+  uomId: 'uom-bag',
+  tracking: 'QUANTITY',
+};
 
 function setup(order: OrderWithState = staffOrder(), lines: OrderItem[] = []) {
   const repository = {
@@ -396,5 +413,125 @@ describe('OrdersDomainService payment status', () => {
       status: 409,
     });
     expect(repository.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('OrdersDomainService B2B orders', () => {
+  const b2bOrder = staffOrder({
+    type: OrderTypeValues.B2B,
+    channel: OrderSourceValues.PURCHASE_ORDER,
+    paymentStatus: null,
+    purchaseOrderId: 'po-1',
+    partyId: 'party-le-b',
+  });
+
+  it('places the order for a PO with a line per PO line made of its item, before tax and with no payment status', async () => {
+    const { service, repository } = setup(b2bOrder);
+    repository.createItems = jest.fn((rows: { code: string; purchaseOrderItemId?: string }[]) =>
+      Promise.resolve(rows.map((row, index) => ({ id: `line-${index + 1}`, ...row }))),
+    );
+    await service.createForPurchaseOrder(
+      {
+        purchaseOrderId: 'po-1',
+        poNumber: 'PO-0001',
+        partyId: 'party-le-b',
+        receivingSiteName: 'Benz Circle',
+        receivingAddress: { countryCode: 'IN', line1: 'MG Road' },
+        currencyCode: 'INR',
+        lines: [{ purchaseOrderItemId: 'po-line-1', inventoryItemId: 'item-1', quantity: 2.5, unitPrice: 1000n }],
+      },
+      'site-wh',
+    );
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: OrderTypeValues.B2B,
+        channel: OrderSourceValues.PURCHASE_ORDER,
+        paymentStatus: null,
+        purchaseOrderId: 'po-1',
+        customerName: 'Benz Circle',
+        subtotal: 2500n,
+        taxAmount: 0n,
+      }),
+    );
+    expect(repository.createComponents).toHaveBeenCalledWith([
+      expect.objectContaining({ orderItemId: 'line-1', inventoryItemId: 'item-1', quantity: 1 }),
+    ]);
+  });
+
+  it('refuses a serial-tracked item, which moving stock between sites does not handle', async () => {
+    const { service, repository } = setup(b2bOrder);
+    repository.findSiteInventoryItems.mockResolvedValue([{ ...TEA, tracking: 'SERIAL' }]);
+    await expect(
+      service.createForPurchaseOrder(
+        {
+          purchaseOrderId: 'po-1',
+          poNumber: 'PO-0001',
+          partyId: 'party-le-b',
+          receivingSiteName: 'Benz Circle',
+          receivingAddress: { countryCode: 'IN', line1: 'MG Road' },
+          currencyCode: 'INR',
+          lines: [{ purchaseOrderItemId: 'po-line-1', inventoryItemId: 'item-1', quantity: 1, unitPrice: 0n }],
+        },
+        'site-wh',
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('opens a delivered B2B order again while a line still has something to ship', async () => {
+    const { service, repository } = setup(b2bOrder, [
+      line({ purchaseOrderItemId: 'po-line-1', quantity: 10, shippedQuantity: 6 }),
+    ]);
+    Object.assign(repository, { tagIssuedAllocations: jest.fn(), shipFulfilledItems: jest.fn() });
+    await expect(service.closeB2bDelivery(b2bOrder, 'delivery-1')).resolves.toBe(true);
+    expect(repository.update).toHaveBeenCalledWith(
+      'order-1',
+      expect.objectContaining({ status: OrderStatusValues.UNFULFILLED, shipmentStatus: 'NOT_SHIPPED' }),
+    );
+  });
+
+  it('leaves a B2B order fulfilled once every line shipped in full', async () => {
+    const { service, repository } = setup(b2bOrder, [
+      line({ purchaseOrderItemId: 'po-line-1', quantity: 10, shippedQuantity: 10 }),
+    ]);
+    Object.assign(repository, { tagIssuedAllocations: jest.fn(), shipFulfilledItems: jest.fn() });
+    await expect(service.closeB2bDelivery(b2bOrder, 'delivery-1')).resolves.toBe(false);
+    expect(repository.update).toHaveBeenCalledTimes(1);
+    expect(repository.update).toHaveBeenCalledWith('order-1', {
+      transportDocumentNumber: null,
+      transportDocumentDate: null,
+    });
+  });
+
+  it('follows its PO down to what it still orders, never below what already shipped', async () => {
+    const { service, repository } = setup(b2bOrder, [
+      line({ purchaseOrderItemId: 'po-line-1', quantity: 10, shippedQuantity: 4, unitPrice: 1000n }),
+    ]);
+    await expect(service.followPurchaseOrder(b2bOrder, new Map([['po-line-1', 3]]))).rejects.toMatchObject({
+      status: 409,
+    });
+    await service.followPurchaseOrder(b2bOrder, new Map([['po-line-1', 6]]));
+    expect(repository.updateItem).toHaveBeenCalledWith('line-1', expect.objectContaining({ quantity: 6 }));
+  });
+
+  it('refuses to follow its PO while it is being packed', async () => {
+    const packing = { ...b2bOrder, status: OrderStatusValues.PACKING_IN_PROGRESS };
+    const { service } = setup(packing, [line({ purchaseOrderItemId: 'po-line-1' })]);
+    await expect(service.followPurchaseOrder(packing, new Map([['po-line-1', 1]]))).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('cancels a B2B order whose PO orders nothing more and that shipped nothing', async () => {
+    const { service, repository } = setup(b2bOrder, [line({ purchaseOrderItemId: 'po-line-1', quantity: 2 })]);
+    const emptied = [line({ purchaseOrderItemId: 'po-line-1', quantity: 0 })];
+    repository.findItemsByOrderId
+      .mockResolvedValueOnce([line({ purchaseOrderItemId: 'po-line-1', quantity: 2 })])
+      .mockResolvedValueOnce(emptied)
+      .mockResolvedValueOnce(emptied);
+    await expect(service.followPurchaseOrder(b2bOrder, new Map([['po-line-1', 0]]))).resolves.toBe(false);
+    expect(repository.update).toHaveBeenCalledWith(
+      'order-1',
+      expect.objectContaining({ status: OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT, shipmentStatus: 'CANCELLED' }),
+    );
   });
 });

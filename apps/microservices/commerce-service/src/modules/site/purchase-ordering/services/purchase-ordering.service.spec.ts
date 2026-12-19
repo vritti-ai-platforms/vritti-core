@@ -19,6 +19,7 @@ import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { type PurchaseOrderStatus, PurchaseOrderStatusValues } from '@/db/schema';
+import type { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import type { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseOrderingService } from './purchase-ordering.service';
 
@@ -133,6 +134,7 @@ function setup() {
     {} as InboundDeliveryLinesDomainService,
     {} as GoodsReceiptsDomainService,
     mrpsService as unknown as InventoryItemMrpsDomainService,
+    { followPurchaseOrder: jest.fn() } as unknown as InternalSupplyService,
   );
   return {
     service,

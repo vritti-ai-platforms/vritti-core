@@ -54,7 +54,7 @@ export function orderExport(fmt: Formatters): ImportExportConfig<OrderRow> {
         postalCode: order.shipmentAddress?.postalCode,
         status: ORDER_STATUS[order.status].label,
         shipmentStatus: order.shipmentStatus && ORDER_SHIPMENT_STATUS[order.shipmentStatus].label,
-        paymentStatus: ORDER_MONEY_STATUS[order.paymentStatus].label,
+        paymentStatus: order.paymentStatus && ORDER_MONEY_STATUS[order.paymentStatus].label,
         onHold: order.onHold ? 'Yes' : 'No',
         itemQuantity: order.itemQuantity,
         packageCount: order.packageCount,

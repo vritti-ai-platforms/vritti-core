@@ -295,6 +295,11 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     return this.exists(eq(suppliers.supplyingSiteId, siteId));
   }
 
+  // Returns the internal supplier of the site, or nothing while the site supplies no other
+  findBySupplyingSite(siteId: string): Promise<Supplier | undefined> {
+    return this.model.findFirst({ where: { supplyingSiteId: siteId } });
+  }
+
   // Loads an internal supplier with its site and that site's legal entity (its party's), or nothing for an outside one
   async findInternal(id: string): Promise<InternalSupplier | undefined> {
     const [row] = await this.db

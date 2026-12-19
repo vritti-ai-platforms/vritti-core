@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."parties" ADD COLUMN "fiscal_year_start_month" smallint;--> statement-breakpoint
+ALTER TABLE "commerce"."parties" ADD CONSTRAINT "parties_fiscal_year_start_month_chk" CHECK ("fiscal_year_start_month" BETWEEN 1 AND 12);

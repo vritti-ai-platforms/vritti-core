@@ -41,7 +41,7 @@ export const SuppliersPage = () => {
         enableSorting: true,
         cell: ({ row }) => (
           <div className="flex flex-col items-center gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <StringCell value={row.original.partyName} />
               {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
             </div>

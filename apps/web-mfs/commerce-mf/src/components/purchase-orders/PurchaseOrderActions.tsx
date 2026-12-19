@@ -101,6 +101,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const isOpen = OPEN_STATUSES.includes(status);
   const isPricingLocked = purchaseOrder.hasPostedGoodsReceipt;
   const isInApproval = IN_APPROVAL_STATUSES.includes(status);
+  // A PO to one of our sites is confirmed rather than sent, and that site supplies it
+  const isInternal = purchaseOrder.supplyingSiteId !== null;
   // A purchase's order keeps the supplier, currency and rates the purchase gave it
   const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
 
@@ -114,9 +116,21 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
     });
   };
 
-  // Confirms and sends the order: a draft goes for approval first when its supplier's settings ask for it
+  // Confirms and sends the order: a draft goes for approval first when its supplier's settings ask for it. One to a site
+  // of ours is confirmed instead, placing that site's order to supply it
   const handleSend = () => {
     const isApproved = status === PurchaseOrderStatusValues.APPROVED;
+    if (isInternal) {
+      void confirm({
+        title: `Confirm "${poNumber}"?`,
+        description: isApproved
+          ? `${purchaseOrder.supplierName} gets an order to supply "${poNumber}" as it was approved.`
+          : `${purchaseOrder.supplierName} gets an order to supply "${poNumber}", or it waits for approval first when the supplier's settings at this site ask for it.`,
+        confirmLabel: 'Confirm',
+        onConfirm: () => sendMutation.mutateAsync(purchaseOrder.id),
+      });
+      return;
+    }
     void confirm({
       title: `Send "${poNumber}"?`,
       description: isApproved
@@ -422,7 +436,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           disabled={isOtherGroup || !hasLines}
           disabledTip={isOtherGroup ? OTHER_GROUP_ORDER_TIP : 'Add line items before sending the purchase order.'}
         >
-          Send
+          {isInternal ? 'Confirm' : 'Send'}
         </Button>
       )}
       {nextAction && !receiveOnly && (

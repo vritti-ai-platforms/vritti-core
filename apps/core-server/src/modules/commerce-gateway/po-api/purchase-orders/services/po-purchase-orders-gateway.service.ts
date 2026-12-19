@@ -47,6 +47,7 @@ import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
+import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 
 @Injectable()
 export class PoPurchaseOrdersGatewayService {
@@ -58,6 +59,7 @@ export class PoPurchaseOrdersGatewayService {
   ];
   constructor(
     private readonly nats: NatsClientService,
+    private readonly siteTaxContexts: SiteTaxContextService,
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
     private readonly purchaseNames: PurchaseNamesService,
@@ -70,10 +72,17 @@ export class PoPurchaseOrdersGatewayService {
     return this.nats.send('commerce', 'po.purchaseOrders.updateNotes', { id, notes: dto.notes ?? null });
   }
 
-  // Sends a draft purchase order, for approval first when the supplier's buying terms ask for it, or an approved one
-  send(id: string): Promise<SuccessResponseDto> {
+  // Sends a draft purchase order, for approval first when its supplier's terms ask for it, or an approved one; a PO to
+  // one of our sites goes with both sites' tax context, as confirming it places the supplying site's order
+  async send(id: string, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.send — id: ${id}`);
-    return this.nats.send('commerce', 'po.purchaseOrders.send', { id });
+    const po = await this.findPurchaseOrder(id);
+    if (po.supplyingSiteId === null) return this.nats.send('commerce', 'po.purchaseOrders.send', { id });
+    const contexts = await this.siteTaxContexts.require(orgId, [po.siteId, po.supplyingSiteId]);
+    return this.nats.send('commerce', 'po.purchaseOrders.send', {
+      id,
+      internalSupply: { receivingSite: contexts.get(po.siteId), supplyingSite: contexts.get(po.supplyingSiteId) },
+    });
   }
 
   // Approves a purchase order waiting for approval
@@ -263,10 +272,10 @@ export class PoPurchaseOrdersGatewayService {
   }
   // Emails the purchase order with its PDF to the supplier, sending a draft or approved one first; a draft that has to
   // wait for approval is not emailed, and neither is one already waiting
-  async sendEmail(id: string, dto: SendPurchaseOrderEmailDto): Promise<SuccessResponseDto> {
+  async sendEmail(id: string, dto: SendPurchaseOrderEmailDto, orgId: string): Promise<SuccessResponseDto> {
     const current = await this.findPurchaseOrder(id);
     this.documents.assertEmailable(current);
-    if (PoPurchaseOrdersGatewayService.UNSENT_STATUSES.includes(current.status)) await this.send(id);
+    if (PoPurchaseOrdersGatewayService.UNSENT_STATUSES.includes(current.status)) await this.send(id, orgId);
     const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
     if (po.status === PurchaseOrderStatusValues.PENDING_APPROVAL) {
       return {

@@ -24,15 +24,13 @@ export class SiteStockDisplayDto {
   maxStockGap: DisplayUomQuantityDto | null;
   // The locations in the order given, largest first
   locations: SiteStockLocationDisplayDto[];
-  // What is on its way to the site on stock transfers already issued; part of incomingTransfer, never on hand
+  // What our own sites have shipped to the site and it has not yet received; part of onPo, never on hand
   inTransit: DisplayUomQuantityDto;
-  // What is on order: open on purchase orders, still only requested on open purchases, still coming on stock transfers,
-  // and all three together
+  // What is on order: open on purchase orders, still only requested on open purchases, and both together
   onPo: DisplayUomQuantityDto;
   requested: DisplayUomQuantityDto;
-  incomingTransfer: DisplayUomQuantityDto;
   onOrder: DisplayUomQuantityDto;
-  // What the site still has to issue on stock transfers it was asked for, which leaves its stock on hand
+  // What the site still has to ship on B2B orders to our other sites, which leaves its stock on hand
   committed: DisplayUomQuantityDto;
   // Where the stock lands once everything on order arrives and what is committed has left
   withOrders: DisplayUomQuantityDto;
@@ -45,13 +43,12 @@ export type SiteStockDisplaySource = Record<SiteStockQuantityKey, number | null>
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
 };
 
-// What is on order, in primary units: open on purchase orders, still requested and still coming on stock transfers
+// What is on order, in primary units: open on purchase orders and still requested
 export function onOrderOf(stock: SiteStockDisplaySource): Decimal {
-  return new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty).plus(stock.incomingTransferPrimaryQty);
+  return new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty);
 }
 
 // Where the stock lands once everything on order arrives and what is committed has left, in primary units — the
@@ -99,7 +96,6 @@ export function toSiteStockDisplay(
     inTransit: toDisplay(stock.inTransit),
     onPo: toDisplay(stock.onPoPrimaryQty),
     requested: toDisplay(stock.requestedPrimaryQty),
-    incomingTransfer: toDisplay(stock.incomingTransferPrimaryQty),
     onOrder: toDisplay(onOrderOf(stock).toNumber()),
     committed: toDisplay(stock.committedPrimaryQty),
     withOrders: toDisplay(withOrdersOf(stock).toNumber()),

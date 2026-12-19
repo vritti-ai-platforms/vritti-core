@@ -55,6 +55,45 @@ describe('SuppliersDomainService validations', () => {
     });
   });
 
+  it("refuses changing an internal supplier's code, which is its site's", async () => {
+    const update = jest.fn();
+    const service = serviceWith({
+      findById: jest.fn().mockResolvedValue({ id: 'sup-2', code: 'mdl-wh', supplyingSiteId: 'site-1' }),
+      update,
+    });
+    await expect(service.update('sup-2', { code: 'medchal' })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Code Follows the Site' }),
+    });
+    await service.update('sup-2', { notes: 'Main warehouse' });
+    expect(update).toHaveBeenCalledWith('sup-2', { notes: 'Main warehouse' });
+  });
+
+  it("gives the site's internal supplier the site's new code unless another supplier has it", async () => {
+    const update = jest.fn();
+    const isCodeTaken = jest.fn().mockResolvedValue(false);
+    const service = serviceWith({
+      findBySupplyingSite: jest.fn().mockResolvedValue({ id: 'sup-2', code: 'mdl-wh', supplyingSiteId: 'site-1' }),
+      isCodeTaken,
+      update,
+    });
+    await service.setSiteCode('site-1', 'medchal-wh');
+    expect(isCodeTaken).toHaveBeenCalledWith('medchal-wh', 'sup-2');
+    expect(update).toHaveBeenCalledWith('sup-2', { code: 'medchal-wh' });
+
+    isCodeTaken.mockResolvedValue(true);
+    await expect(service.assertSiteCodeFree('site-1', 'acme')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Code Taken' }),
+    });
+  });
+
+  it('leaves suppliers alone when the site is not one', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findBySupplyingSite: jest.fn().mockResolvedValue(undefined), update });
+    await service.setSiteCode('site-9', 'any-code');
+    await service.assertSiteCodeFree('site-9', 'any-code');
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('refuses deleting a supplier something still references', async () => {
     const service = serviceWith({
       findByIdWithParty: jest.fn().mockResolvedValue(supplier),

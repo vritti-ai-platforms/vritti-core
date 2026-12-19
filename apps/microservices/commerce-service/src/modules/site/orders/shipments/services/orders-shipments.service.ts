@@ -22,6 +22,7 @@ import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { LogisticsClientService } from '@/common/clients/logistics-client.service';
 import { workspaceOf } from '@/common/clients/workspace-headers';
 import { type Order, type OrderShipmentStatus, OrderShipmentStatusValues, orderShipmentStatusEnum } from '@/db/schema';
+import { TransportDocumentsService } from '@/modules/site/internal-supply/services/transport-documents.service';
 import { OrdersStockService } from '../../packing/services/orders-stock.service';
 import {
   chargedWeightOf,
@@ -63,6 +64,7 @@ export class OrdersShipmentsService {
     private readonly packagesService: OrderPackagesDomainService,
     private readonly shippingService: OrdersShippingService,
     private readonly stockService: OrdersStockService,
+    private readonly transportDocumentsService: TransportDocumentsService,
   ) {}
 
   // Books the order's sealed packages with one of the site's couriers, as one shipment
@@ -78,6 +80,7 @@ export class OrdersShipmentsService {
     if (order.onHold) {
       throw new ConflictException({ label: 'Order On Hold', detail: 'Lift the hold before booking a courier.' });
     }
+    await this.transportDocumentsService.assertCarried(order);
 
     const accounts = await this.shippingService.findCourierAccounts(pickup, headers);
     const account = accounts.find((candidate) => candidate.id === dto.accountId);
@@ -221,7 +224,9 @@ export class OrdersShipmentsService {
     const site = workspaceOf(orgId, { siteId: current.siteId, legalEntityId: current.legalEntityId });
     const applied =
       isOrderShipmentStatus(status) &&
-      (await this.database.runWithRlsContext(site, () => this.stockService.applyCourierStatus(targetId, status)));
+      (await this.database.runWithRlsContext(site, () =>
+        this.stockService.applyCourierStatus(targetId, status, shipmentId, current.pickupAddress.address),
+      ));
     this.logger.log(
       `Shipment ${shipmentId} ${status} → order ${reference.id} ${applied ? 'updated' : 'left as it is'}`,
     );

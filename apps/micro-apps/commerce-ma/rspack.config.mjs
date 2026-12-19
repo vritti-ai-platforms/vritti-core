@@ -257,7 +257,6 @@ export default (rspackEnv) => {
           './Site/PriceLists': './src/features/site/price-lists/index.tsx',
           './Site/PurchaseOrders': './src/features/site/purchase-orders/index.tsx',
           './Site/StockAdjustments': './src/features/site/stock-adjustments/index.tsx',
-          './Site/StockTransfers': './src/features/site/stock-transfers/index.tsx',
           './Site/Suppliers': './src/features/site/suppliers/index.tsx',
           './Org/UOM': './src/features/organization/uom/index.tsx',
         },

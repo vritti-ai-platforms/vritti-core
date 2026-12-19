@@ -15,7 +15,6 @@ import {
   PurchaseStatusValues,
   purchaseAllocationStateConfig,
   purchaseStatusConfig,
-  transferAllocationStateConfig,
 } from '@/schemas/purchases';
 import { isProcessing, type PurchasesBinding } from './bindings';
 
@@ -49,16 +48,10 @@ export function upcomingFlow(steps: PurchaseFlowStep[]): PurchaseFlowChip[] {
   return steps.map((step) => ({ step, state: PurchaseFlowStepStateValues.UPCOMING }));
 }
 
-// An allocation's state chip: where it stands, naming the POs — or, for an allocation to one of our sites, the stock
-// transfers — it is on once on one
-export function allocationState(
-  allocation: Pick<PurchaseAllocation, 'state' | 'poNumbers' | 'transferNumbers'>,
-  isTransfer: boolean,
-): PurchaseBadgeState {
-  const { label, variant } = (isTransfer ? transferAllocationStateConfig : purchaseAllocationStateConfig)[
-    allocation.state
-  ];
-  const numbers = isTransfer ? allocation.transferNumbers : allocation.poNumbers;
+// An allocation's state chip: where it stands, naming the POs it is on once on one
+export function allocationState(allocation: Pick<PurchaseAllocation, 'state' | 'poNumbers'>): PurchaseBadgeState {
+  const { label, variant } = purchaseAllocationStateConfig[allocation.state];
+  const numbers = allocation.poNumbers;
   const namesDocument =
     allocation.state === PurchaseAllocationStateValues.ON_DRAFT ||
     allocation.state === PurchaseAllocationStateValues.ORDERED;

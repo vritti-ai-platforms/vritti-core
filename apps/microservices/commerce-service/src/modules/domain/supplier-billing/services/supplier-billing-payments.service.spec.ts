@@ -55,7 +55,7 @@ describe('SupplierBillingPaymentsDomainService.createIntercompany', () => {
 
   const input = {
     supplierBillingId: 'sb-1',
-    salesInvoicePaymentId: 'pay-1',
+    customerBillingPaymentId: 'pay-1',
     amount: 6000n,
     paymentDate: '2026-12-16',
     method: 'NETTING' as const,
@@ -67,7 +67,7 @@ describe('SupplierBillingPaymentsDomainService.createIntercompany', () => {
     const { service, repository, invoicesRepository } = setup();
     await service.createIntercompany(billing(), input);
     expect(repository.createOne).toHaveBeenCalledWith(
-      expect.objectContaining({ supplierBillingId: 'sb-1', salesInvoicePaymentId: 'pay-1', amount: 6000n }),
+      expect.objectContaining({ supplierBillingId: 'sb-1', customerBillingPaymentId: 'pay-1', amount: 6000n }),
     );
     expect(invoicesRepository.update).toHaveBeenCalledWith('sb-1', { paymentStatus: 'UNPAID' });
   });

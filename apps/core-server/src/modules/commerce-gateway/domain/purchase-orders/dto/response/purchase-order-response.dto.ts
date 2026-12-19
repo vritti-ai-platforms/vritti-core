@@ -118,8 +118,27 @@ export class PurchaseOrderResponseDto {
   })
   invoiceStatus: PurchaseOrderBillingStatus;
 
-  @ApiProperty({ description: "Payment term, from the supplier's enrollment at the order's site" })
-  paymentTermId: string;
+  @ApiPropertyOptional({
+    description:
+      "Payment term, from the supplier's enrollment at the order's site; null for a PO to one of our sites, which has none",
+    type: String,
+    nullable: true,
+  })
+  paymentTermId: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      'The site of ours the supplier is, which confirming the PO places an order at; null for an outside supplier',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  supplyingSiteId: string | null;
+
+  @ApiProperty({
+    description: 'Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration',
+  })
+  invoiceExpected: boolean;
 
   @ApiProperty({
     type: [PurchaseReferenceResponseDto],

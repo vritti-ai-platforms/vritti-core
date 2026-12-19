@@ -69,7 +69,6 @@ export interface SiteItemRowData {
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   display: SiteStockDisplay;
   purchasingGroupId: string | null;

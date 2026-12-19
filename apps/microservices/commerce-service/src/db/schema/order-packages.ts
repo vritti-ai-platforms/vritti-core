@@ -9,6 +9,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { inventoryItems } from './inventory-items';
 import { locations } from './locations';
+import { orderDeliveries } from './order-deliveries';
 import { orderItemQuantAllocations, orderItems, orders } from './orders';
 import { packagingTypes } from './packaging-types';
 
@@ -29,6 +30,8 @@ export const orderPackages = commerceSchema.table(
     weightGrams: integer('weight_grams'),
     sealedAt: timestamp('sealed_at', { withTimezone: true }),
     shippingLocationId: uuid('shipping_location_id').references(() => locations.id),
+    // The delivery a B2B order's package left in; empty while it is being packed, and on a shop order
+    orderDeliveryId: uuid('order_delivery_id').references(() => orderDeliveries.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

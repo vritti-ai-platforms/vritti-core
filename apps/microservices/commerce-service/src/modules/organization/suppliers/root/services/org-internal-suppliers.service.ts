@@ -1,69 +1,34 @@
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
-import type { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
-import { SupplierPoEnrollmentsDomainService } from '@domain/supplier-po-enrollments/services/supplier-po-enrollments.service';
-import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import type { CreateInternalSupplierDto } from '@domain/suppliers/dto/request/create-internal-supplier.dto';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
-import { Injectable, Logger } from '@nestjs/common';
-import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { Injectable } from '@nestjs/common';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseTypeValues } from '@/db/schema';
 
 @Injectable()
 export class OrgInternalSuppliersService {
-  private readonly logger = new Logger(OrgInternalSuppliersService.name);
-
   constructor(
-    private readonly database: PrimaryDatabaseService,
     private readonly suppliersService: SuppliersDomainService,
     private readonly partiesService: PartiesDomainService,
-    private readonly supplierPoEnrollmentsService: SupplierPoEnrollmentsDomainService,
-    private readonly supplierTermsService: SupplierTermsDomainService,
   ) {}
 
-  // Makes one of our sites an internal supplier — its legal entity's party under the site's code — enrolled in each
-  // purchasing org named to supply by stock transfer in the legal entity's currency, with no payment term
+  // Makes one of our sites an internal supplier under the site's code, its party the company picked, which must be the
+  // site's legal entity's; purchasing orgs enroll it afterwards like any supplier
   async createInternal(dto: CreateInternalSupplierDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
-    const partyId = await this.partiesService.requireLegalEntityPartyId(dto.legalEntityId);
-    const supplier = await this.database.runInTransaction(async () => {
-      const created = await this.suppliersService.createInternal({ siteId: dto.siteId, code: dto.siteCode, partyId });
-      const ordering = await this.supplierTermsService.resolveEnrollmentPicks(created.id, {});
-      for (const purchasingOrganizationId of new Set(dto.purchasingOrganizationIds)) {
-        await this.supplierPoEnrollmentsService.create(
-          OrgInternalSuppliersService.transferTerms(created.id, dto.currencyCode),
-          ordering,
-          purchasingOrganizationId,
-        );
-      }
-      return created;
-    });
-    this.logger.log(`Site ${dto.siteId} is internal supplier ${supplier.code}`);
+    const { siteCode, legalEntityId, ...fields } = dto;
+    const partyId = await this.partiesService.requireLegalEntityPartyId(legalEntityId);
+    if (partyId !== fields.partyId) {
+      throw new BadRequestException({
+        label: "Not the Company's Site",
+        detail: "The site belongs to another legal entity than the company picked; pick one of the company's sites.",
+        errors: [{ field: 'siteId', message: 'Not a site of this company' }],
+      });
+    }
+    const supplier = await this.suppliersService.createInternal({ ...fields, code: siteCode });
     return {
       success: true,
       message: `Site "${supplier.code}" now supplies the other sites by stock transfer.`,
       data: { id: supplier.id, code: supplier.code },
-    };
-  }
-
-  // The buying terms of an internal supplier in a purchasing org: a stock transfer in the legal entity's currency with
-  // no payment term, approval, tolerances or order confirmation
-  private static transferTerms(supplierId: string, currencyCode: string): CreateSupplierPoEnrollmentDto {
-    return {
-      supplierId,
-      currencyCode,
-      currencyCodes: [currencyCode],
-      supplyingCurrencyCode: currencyCode,
-      paymentTermId: null,
-      purchaseType: PurchaseTypeValues.STOCK_TRANSFER,
-      approvalEnabled: false,
-      approverUserIds: [],
-      approvalThreshold: null,
-      qualityCheckEnabled: false,
-      priceTolerancePct: 0,
-      qtyTolerancePct: 0,
-      amountTolerance: CurrencyAmountDto.from(0n, currencyCode),
-      confirmationRequired: false,
     };
   }
 }

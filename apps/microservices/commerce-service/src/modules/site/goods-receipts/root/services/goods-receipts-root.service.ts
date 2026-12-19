@@ -1,3 +1,4 @@
+import { GoodsReceiptLotsDomainService } from '@domain/goods-receipt-lots/services/goods-receipt-lots.service';
 import type { CreateGoodsReceiptFromDeliveryDto } from '@domain/goods-receipts/dto/request/create-goods-receipt-from-delivery.dto';
 import type { UpdateGoodsReceiptDto } from '@domain/goods-receipts/dto/request/update-goods-receipt.dto';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
@@ -23,6 +24,7 @@ export class GoodsReceiptsService {
     private readonly database: PrimaryDatabaseService,
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
     private readonly goodsReceiptItemsService: GoodsReceiptItemsDomainService,
+    private readonly goodsReceiptLotsService: GoodsReceiptLotsDomainService,
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly deliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
@@ -35,6 +37,7 @@ export class GoodsReceiptsService {
   // pre-filled with what is still open on each of its lines
   async createFromDelivery(
     dto: CreateGoodsReceiptFromDeliveryDto,
+    leCurrencyCode: string,
   ): Promise<CreateResponseDto<{ id: string; grNumber: string }>> {
     const delivery = await this.deliveriesService.findDetailOrThrow(dto.inboundDeliveryId);
     this.deliveriesService.assertReceivable(delivery);
@@ -46,8 +49,8 @@ export class GoodsReceiptsService {
     }
 
     this.logger.log(`goodsReceipts.createFromDelivery — ${delivery.deliveryNumber}, lines: ${lines.length}`);
-    return this.database.runInTransaction(() =>
-      this.goodsReceiptsService.createDraft({
+    return this.database.runInTransaction(async () => {
+      const created = await this.goodsReceiptsService.createDraft({
         supplierId: delivery.supplierId,
         inboundDeliveryId: delivery.id,
         siteId: delivery.siteId,
@@ -55,16 +58,27 @@ export class GoodsReceiptsService {
         receivedDate: dto.receivedDate,
         notes: dto.notes,
         lines,
-      }),
-    );
+      });
+      if (delivery.source === InboundDeliverySourceValues.SHIPPED) {
+        await this.addTransitLots(created.data.id, leCurrencyCode);
+      }
+      return created;
+    });
   }
 
-  // Changes a draft receipt's notes; a Receive with Invoice receipt changes only with its supplier invoice
+  // Changes a draft receipt's notes and, receiving from another of our sites, its write-off; a Receive with Invoice
+  // receipt changes only with its supplier invoice
   async update(dto: UpdateGoodsReceiptDto): Promise<SuccessResponseDto> {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(dto.id, 'Cannot Edit Receipt');
     this.assertNotReceiveWithInvoice(receipt);
     this.logger.log(`goodsReceipts.update — ${receipt.grNumber}`);
     if (dto.notes !== undefined) await this.goodsReceiptsService.updateNotes(receipt, dto.notes);
+    if (dto.transitLossBorneBy !== undefined || dto.writeOffReason !== undefined) {
+      await this.goodsReceiptsService.setTransitWriteOff(receipt, {
+        transitLossBorneBy: dto.transitLossBorneBy === undefined ? receipt.transitLossBorneBy : dto.transitLossBorneBy,
+        writeOffReason: dto.writeOffReason === undefined ? receipt.writeOffReason : dto.writeOffReason,
+      });
+    }
     return { success: true, message: `Goods receipt "${receipt.grNumber}" updated successfully.` };
   }
 
@@ -98,5 +112,22 @@ export class GoodsReceiptsService {
       `Goods receipt "${receipt.grNumber}"`,
       'its supplier invoice in Receive with Invoice',
     );
+  }
+
+  // Puts the lots a shipped delivery's stock is in on the receipt's lot-tracked items, so receiving it is placing those
+  // lots
+  private async addTransitLots(goodsReceiptId: string, leCurrencyCode: string): Promise<void> {
+    const items = await this.goodsReceiptItemsService.findByReceiptId(goodsReceiptId);
+    const lotsByLine = _.groupBy(
+      await this.deliveryLinesService.findLineLots(items.map((item) => item.inboundDeliveryLineId)),
+      'inboundDeliveryLineId',
+    );
+    for (const item of items) {
+      await this.goodsReceiptLotsService.addTransitLots(
+        { id: item.id, siteId: item.siteId, tracking: item.inventoryItemTracking },
+        lotsByLine[item.inboundDeliveryLineId] ?? [],
+        leCurrencyCode,
+      );
+    }
   }
 }

@@ -26,7 +26,6 @@ export type SiteStockTableItemDto = InventoryItemDto & {
   inTransit: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   purchasingGroupId: string | null;
   purchasingGroupName: string | null;

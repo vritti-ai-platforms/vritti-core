@@ -107,7 +107,6 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
             .minus(site.onHand)
             .minus(site.onPoPrimaryQty)
             .minus(site.requestedPrimaryQty)
-            .minus(site.incomingTransferPrimaryQty)
             .plus(site.committedPrimaryQty);
           const toMax = site.allowDecimal ? shortfall : shortfall.ceil();
           if (toMax.gt(0)) form.setValue('primaryQty', toMax.toNumber(), { shouldValidate: true });

@@ -83,7 +83,14 @@ export type GoodsReceiptDraftLine = Pick<
 
 export type GoodsReceiptItemContext = Pick<
   GoodsReceiptItem,
-  'id' | 'goodsReceiptId' | 'siteId' | 'inventoryItemId' | 'uomId' | 'receivedQty' | 'rejectedQuantity'
+  | 'id'
+  | 'goodsReceiptId'
+  | 'siteId'
+  | 'inventoryItemId'
+  | 'uomId'
+  | 'receivedQty'
+  | 'rejectedQuantity'
+  | 'writtenOffQuantity'
 > & {
   receiptStatus: GoodsReceiptStatus;
   tracking: InventoryTracking;
@@ -151,6 +158,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
         uomId: goodsReceiptItems.uomId,
         receivedQty: goodsReceiptItems.receivedQty,
         rejectedQuantity: goodsReceiptItems.rejectedQuantity,
+        writtenOffQuantity: goodsReceiptItems.writtenOffQuantity,
         receiptStatus: goodsReceipts.status,
         tracking: inventoryItems.tracking,
         deliverySource: inboundDeliveries.source,
@@ -181,7 +189,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
     const itemLines = eq(goodsReceiptLines.goodsReceiptItemId, goodsReceiptItems.id);
     const itemLots = eq(goodsReceiptLots.goodsReceiptItemId, goodsReceiptItems.id);
     const distributedQuantity = this.sumLineQuantity(itemLines);
-    const acceptedQuantity = sql`${goodsReceiptItems.receivedQty} - ${goodsReceiptItems.rejectedQuantity}`;
+    const acceptedQuantity = sql`${goodsReceiptItems.receivedQty} - ${goodsReceiptItems.rejectedQuantity} - ${goodsReceiptItems.writtenOffQuantity}`;
 
     const node = sql<GoodsReceiptTreeNode>`json_build_object(
       'id', ${goodsReceiptItems.id},

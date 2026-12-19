@@ -20,6 +20,7 @@ import type {
   MoveOrderPackageVars,
   OrderCounts,
   OrderData,
+  OrderDelivery,
   OrderDetail,
   OrderItemRef,
   OrderLabelsFileVars,
@@ -40,11 +41,14 @@ import type {
   OrderShippingEstimates,
   OrderStatus,
   OrdersTableResponse,
+  OrderTransportDocument,
   PackageMaterialCandidatesTableResponse,
   RemoveOrderPackageMaterialVars,
   RestockParams,
+  ReverseOrderDeliveryVars,
   SealOrderPackageVars,
   SetOrderPaymentStatusVars,
+  SetOrderTransportDocumentVars,
   UndoOrderPackingVars,
   UndoOrderPickListVars,
   UnpackOrderPackageItemVars,
@@ -387,6 +391,34 @@ export function unpackOrderPackageItem({
 }: UnpackOrderPackageItemVars): Promise<SuccessResponse> {
   return axios
     .delete<SuccessResponse>(`commerce-api/site/orders/${id}/packages/${packageId}/items/${packageItemId}`)
+    .then((r) => r.data);
+}
+
+export function setOrderTransportDocument({ id, ...payload }: SetOrderTransportDocumentVars): Promise<SuccessResponse> {
+  return axios.put<SuccessResponse>(`commerce-api/site/orders/${id}/transport-document`, payload).then((r) => r.data);
+}
+
+export function getOrderTransportDocument(id: string): Promise<OrderTransportDocument | null> {
+  return axios
+    .get<OrderTransportDocument | null>(`commerce-api/site/orders/${id}/transport-document`, {
+      showSuccessToast: false,
+    })
+    .then((r) => r.data);
+}
+
+export function reverseOrderDelivery({
+  id,
+  deliveryId,
+  ...payload
+}: ReverseOrderDeliveryVars): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/site/orders/${id}/deliveries/${deliveryId}/reverse`, payload)
+    .then((r) => r.data);
+}
+
+export function getOrderDeliveries(id: string): Promise<OrderDelivery[]> {
+  return axios
+    .get<OrderDelivery[]>(`commerce-api/site/orders/${id}/deliveries`, { showSuccessToast: false })
     .then((r) => r.data);
 }
 

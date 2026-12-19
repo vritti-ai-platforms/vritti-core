@@ -24,22 +24,16 @@ export const StockOrderChip: React.FC<{
     return null;
   }
   const thisPurchase = adding?.primaryQty ?? 0;
-  const onOrder = new Decimal(stock.onPoPrimaryQty)
-    .plus(stock.requestedPrimaryQty)
-    .plus(stock.incomingTransferPrimaryQty)
-    .plus(thisPurchase)
-    .toNumber();
-  // What is coming, named by where it sits: on POs, on open purchases not on a PO yet, on stock transfers, on this
-  // purchase, or several
+  const onOrder = new Decimal(stock.onPoPrimaryQty).plus(stock.requestedPrimaryQty).plus(thisPurchase).toNumber();
+  // What is coming, named by where it sits: on POs, on open purchases not on a PO yet, on this purchase, or several
   const sources = [
     stock.onPoPrimaryQty > 0 && 'POs',
     stock.requestedPrimaryQty > 0 && (onOtherPurchases ? 'other purchases' : 'purchases'),
-    stock.incomingTransferPrimaryQty > 0 && 'transfers',
     thisPurchase > 0 && 'this purchase',
   ]
     .filter(Boolean)
     .join(' & ');
-  // Where the stock lands once all of it arrives and what other sites' transfers commit has left
+  // Where the stock lands once all of it arrives and what B2B orders to other sites commit has left
   const lands = new Decimal(onHand).plus(onOrder).minus(stock.committedPrimaryQty).toNumber();
   const committed =
     stock.committedPrimaryQty > 0 && display.committed

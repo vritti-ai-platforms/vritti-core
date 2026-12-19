@@ -103,19 +103,18 @@ export function stockStatusSql(onHand: SQL): SQL<StockStatus | null> {
 // Where the joined stock on hand sits against the site item read alongside it; null while none is joined
 export const siteStockStatus = stockStatusSql(siteStockOnHand);
 
-// What is on order for a site item, in primary units: open on purchase orders, still only requested on open purchases and
-// still coming on stock transfers to the site — and what the site has promised away on stock transfers it supplies
+// What is on order for a site item, in primary units: open on purchase orders (our own sites' included) and still only
+// requested on open purchases — and what the site has promised away on open B2B orders it supplies
 export type SiteOnOrderSql = {
   onPo: SQL<number>;
   requested: SQL<number>;
-  incomingTransfer: SQL<number>;
   committed: SQL<number>;
 };
 
 // Where a site item's stock lands once everything on order arrives and what it promised away has left: on hand, plus
-// open on purchase orders, still requested and still coming on transfers, less what it still has to issue on transfers
+// open on purchase orders and still requested, less what it still has to ship on B2B orders
 function willHaveSql(onHand: SQL, onOrder: SiteOnOrderSql): SQL {
-  return sql`(${onHand} + ${onOrder.onPo} + ${onOrder.requested} + ${onOrder.incomingTransfer} - ${onOrder.committed})`;
+  return sql`(${onHand} + ${onOrder.onPo} + ${onOrder.requested} - ${onOrder.committed})`;
 }
 
 // Whether the site item read alongside needs ordering, as SAP's reorder point planning reads it: replenished to a reorder

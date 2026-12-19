@@ -17,7 +17,7 @@ import { LocationsDomainService } from '@domain/locations/services/locations.ser
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import { OfferingsDomainService } from '@domain/offerings/services/offerings.service';
 import { PackagingTypesDomainService } from '@domain/packaging-types/services/packaging-types.service';
-import { PARTY_SELECT_MODES, PERSON_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
+import { COMPANY_SELECT_MODES, PERSON_SELECT_MODES } from '@domain/parties/dto/request/parties-select-query.dto';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PartyAddressesDomainService } from '@domain/party-addresses/services/party-addresses.service';
 import { PartyBankAccountsDomainService } from '@domain/party-bank-accounts/services/party-bank-accounts.service';
@@ -40,12 +40,10 @@ import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
 import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { SelectModePayload } from '@vritti/api-sdk/nats';
 import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
-import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
-import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
-import { PartyTypeValues } from '@/db/schema';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
 import { CostCategoriesSelectQueryDto } from './dto/request/cost-categories-select-query.dto';
 import { InventoryItemLotsSelectQueryDto } from './dto/request/inventory-item-lots-select-query.dto';
@@ -121,14 +119,14 @@ export class SelectController {
   }
 
   // Returns paginated inventory item options for the select component in the request's mode: plain, a site's items with
-  // their stock there valued in the legal entity's currency, or those for a supplier at the site
+  // their stock there valued in the site's legal entity's currency, or those for a supplier at the site
   @MessagePattern({ cmd: 'select.inventoryItems' })
   inventoryItems(
     @SelectModePayload(INVENTORY_ITEM_SELECT_MODES) query: SelectModeQueryOf<typeof INVENTORY_ITEM_SELECT_MODES>,
-    @RpcNatsHeaders() headers: NatsHeaders,
+    @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.inventoryItems — ${query.mode}`);
-    return this.purchasingPickersService.findInventoryItems(query, headers.leCurrencyCode as CurrencyCode);
+    return this.purchasingPickersService.findInventoryItems(query, sites);
   }
 
   // Returns the units a quantity of the item can be entered in, with their ratios to its primary unit
@@ -193,10 +191,10 @@ export class SelectController {
   // Returns paginated COMPANY party options for the companies select component
   @MessagePattern({ cmd: 'select.companies' })
   companies(
-    @SelectModePayload(PARTY_SELECT_MODES) query: SelectModeQueryOf<typeof PARTY_SELECT_MODES>,
+    @SelectModePayload(COMPANY_SELECT_MODES) query: SelectModeQueryOf<typeof COMPANY_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.companies — ${query.mode}`);
-    return this.partiesService.findForSelect(query, PartyTypeValues.COMPANY);
+    return this.partiesService.findForCompanySelect(query);
   }
 
   // Returns paginated tax registration options of a party for the select component

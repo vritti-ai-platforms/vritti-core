@@ -8,6 +8,7 @@ import {
   foreignKey,
   index,
   jsonb,
+  smallint,
   timestamp,
   unique,
   uniqueIndex,
@@ -40,6 +41,7 @@ export const parties = commerceSchema.table(
     firstName: varchar('first_name', { length: 120 }),
     lastName: varchar('last_name', { length: 120 }),
     legalEntityId: uuid('legal_entity_id'),
+    fiscalYearStartMonth: smallint('fiscal_year_start_month'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -54,6 +56,10 @@ export const parties = commerceSchema.table(
       .where(sql`legal_entity_id IS NOT NULL`),
     check('parties_legal_entity_company_chk', sql`legal_entity_id IS NULL OR party_type = 'COMPANY'`),
     check('parties_company_legal_name_chk', sql`party_type <> 'COMPANY' OR legal_name IS NOT NULL`),
+    check(
+      'parties_fiscal_year_start_month_chk',
+      sql`(${table.legalEntityId} IS NULL AND ${table.fiscalYearStartMonth} IS NULL) OR (${table.legalEntityId} IS NOT NULL AND ${table.fiscalYearStartMonth} BETWEEN 1 AND 12)`,
+    ),
     orgIsolationPolicy(),
   ],
 );

@@ -74,7 +74,7 @@ export class SuppliersDomainService {
   }
 
   // Creates the internal supplier of one of our sites: its party is the site's legal entity's and its code the site's
-  async createInternal(data: { siteId: string; code: string; partyId: string }): Promise<Supplier> {
+  async createInternal(data: CreateSupplierDto & { siteId: string }): Promise<Supplier> {
     if (await this.repository.isSiteSupplier(data.siteId)) {
       throw new ConflictException({
         label: 'Already an Internal Supplier',
@@ -93,18 +93,28 @@ export class SuppliersDomainService {
       partyId: data.partyId,
       code: data.code,
       supplyingSiteId: data.siteId,
-      purchasingBlocked: false,
-      postingBlocked: false,
-      isActive: true,
+      notes: data.notes,
+      purchasingBlocked: data.purchasingBlocked,
+      postingBlocked: data.postingBlocked,
+      isActive: data.isActive,
     });
     this.logger.log(`Created internal supplier: ${entity.code} (site ${data.siteId})`);
     return entity;
   }
 
-  // Updates a supplier's code and notes
+  // Updates a supplier's code and notes; an internal supplier's code is its site's and changes only with it
   async update(id: string, data: Omit<UpdateSupplierDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.findByIdOrThrow(id);
-    if (data.code && data.code !== existing.code) await this.assertCodeFree(data.code, id);
+    if (data.code && data.code !== existing.code) {
+      if (existing.supplyingSiteId !== null) {
+        throw new BadRequestException({
+          label: 'Code Follows the Site',
+          detail: "An internal supplier's code is its site's code; change the site's code instead.",
+          errors: [{ field: 'code', message: "The site's code" }],
+        });
+      }
+      await this.assertCodeFree(data.code, id);
+    }
 
     if (Object.keys(data).length > 0) {
       await this.repository.update(id, data);
@@ -112,6 +122,16 @@ export class SuppliersDomainService {
 
     this.logger.log(`Updated supplier: ${existing.code} (${existing.id})`);
     return { success: true, message: 'Supplier updated successfully.' };
+  }
+
+  // Gives the site's internal supplier the site's new code; nothing to do while the site supplies no other
+  async setSiteCode(siteId: string, code: string): Promise<SuccessResponseDto> {
+    const supplier = await this.repository.findBySupplyingSite(siteId);
+    if (!supplier || supplier.code === code) return { success: true, message: 'Supplier code unchanged.' };
+    await this.assertSiteCodeFreeFor(supplier, code);
+    await this.repository.update(supplier.id, { code });
+    this.logger.log(`Internal supplier ${supplier.code} now ${code} (site ${siteId})`);
+    return { success: true, message: `Supplier code changed to "${code}".` };
   }
 
   // Blocks or unblocks buying from a supplier in every purchasing organization
@@ -273,6 +293,13 @@ export class SuppliersDomainService {
     }
   }
 
+  // Refuses a new site code another supplier already has, while the site is an internal supplier taking its code
+  async assertSiteCodeFree(siteId: string, code: string): Promise<SuccessResponseDto> {
+    const supplier = await this.repository.findBySupplyingSite(siteId);
+    if (supplier) await this.assertSiteCodeFreeFor(supplier, code);
+    return { success: true, message: "The code is free for the site's supplier." };
+  }
+
   // Returns the sites that already are internal suppliers
   findSupplyingSiteIds(): Promise<string[]> {
     return this.repository.findSupplyingSiteIds();
@@ -327,6 +354,16 @@ export class SuppliersDomainService {
       label: 'Code Taken',
       detail: `Another supplier already has the code "${code}".`,
       errors: [{ field: 'code', message: 'Already used by another supplier' }],
+    });
+  }
+
+  // Rejects a site code another supplier has, since the site's internal supplier takes it
+  private async assertSiteCodeFreeFor(supplier: Supplier, code: string): Promise<void> {
+    if (!(await this.repository.isCodeTaken(code, supplier.id))) return;
+    throw new ConflictException({
+      label: 'Code Taken',
+      detail: `Supplier "${code}" already has this code, and the site's internal supplier takes the site's code; change that supplier's code first.`,
+      errors: [{ field: 'code', message: 'Already used by a supplier' }],
     });
   }
 

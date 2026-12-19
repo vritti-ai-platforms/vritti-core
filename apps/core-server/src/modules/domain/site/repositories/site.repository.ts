@@ -39,7 +39,8 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
     });
   }
 
-  // Returns a legal entity's active sites as select options, kept to the scope's sites and without its excluded ones
+  // Returns a legal entity's active sites as select options with their type, kept to the scope's sites and without its
+  // excluded ones
   async findForSelectOptions(
     legalEntityId: string | null,
     query: SelectOptionsQueryDto,
@@ -64,6 +65,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
         default: 'order',
         allowed: { order: [sites.sortOrder, sites.name], name: sites.name, code: sites.code },
       },
+      additionals: { allowed: { type: sites.type } },
       conditions,
     });
   }
@@ -122,10 +124,10 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
   }
 
   // An organization's active sites as select options with their type, legal entity and group, optionally narrowed to
-  // one legal entity and without the excluded ones.
+  // one legal entity and some site types, and without the excluded ones.
   async findForOrgSelectOptions(
     orgId: string,
-    query: SelectOptionsQueryDto & { legalEntityId?: string },
+    query: SelectOptionsQueryDto & { legalEntityId?: string; types?: SiteType[] },
     scope: Pick<SiteIdScope, 'excludeSiteIds'> = {},
   ): Promise<SelectQueryResult> {
     return this.findForSelect({
@@ -154,7 +156,10 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
           groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
         },
       },
-      conditions: scope.excludeSiteIds?.length ? [notInArray(sites.id, scope.excludeSiteIds)] : [],
+      conditions: [
+        ...(scope.excludeSiteIds?.length ? [notInArray(sites.id, scope.excludeSiteIds)] : []),
+        ...(query.types?.length ? [inArray(sites.type, query.types)] : []),
+      ],
     });
   }
 

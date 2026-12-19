@@ -129,6 +129,25 @@ export class OwnerNameService {
     });
   }
 
+  // Fills the given field of each row with the id, name and code of the site its id field names, or null when it names
+  // none; a site that no longer exists is an error
+  async withOptionalSiteRefsOf<I extends string, T extends Record<I, string | null>, K extends string>(
+    orgId: string,
+    rows: T[],
+    idField: I,
+    field: K,
+  ): Promise<(T & Record<K, SiteRef | null>)[]> {
+    const siteIds = [...new Set(rows.flatMap((row) => (row[idField] ? [row[idField]] : [])))];
+    const sites = await this.siteNamesAndCodes(orgId, siteIds);
+    return rows.map((row) => {
+      const siteId = row[idField];
+      if (!siteId) return { ...row, [field]: null } as T & Record<K, SiteRef | null>;
+      const site = sites.get(siteId);
+      if (!site) throw new NotFoundException(`Site ${siteId} was not found.`);
+      return { ...row, [field]: { id: siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef | null>;
+    });
+  }
+
   // Fills each row's supplying site — the site an internal supplier supplies from — with its id, name and code, or null
   // for an outside supplier; a site that no longer exists is an error
   withSupplyingSites<T extends { supplyingSiteId: string | null }>(
@@ -231,25 +250,6 @@ export class OwnerNameService {
     const missing = unique.find((siteId) => !sites.has(siteId));
     if (missing) throw new NotFoundException(`Site ${missing} was not found.`);
     return new Map([...sites].map(([siteId, site]) => [siteId, site.name]));
-  }
-
-  // Fills the given field of each row with the id, name and code of the site its id field names, or null when it names
-  // none; a site that no longer exists is an error
-  private async withOptionalSiteRefsOf<I extends string, T extends Record<I, string | null>, K extends string>(
-    orgId: string,
-    rows: T[],
-    idField: I,
-    field: K,
-  ): Promise<(T & Record<K, SiteRef | null>)[]> {
-    const siteIds = [...new Set(rows.flatMap((row) => (row[idField] ? [row[idField]] : [])))];
-    const sites = await this.siteNamesAndCodes(orgId, siteIds);
-    return rows.map((row) => {
-      const siteId = row[idField];
-      if (!siteId) return { ...row, [field]: null } as T & Record<K, SiteRef | null>;
-      const site = sites.get(siteId);
-      if (!site) throw new NotFoundException(`Site ${siteId} was not found.`);
-      return { ...row, [field]: { id: siteId, name: site.name, code: site.code } } as T & Record<K, SiteRef | null>;
-    });
   }
 
   // Reads the names and codes of the given sites from the cache, fetching and caching whatever it lacks; a site that no

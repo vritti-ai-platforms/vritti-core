@@ -1,20 +1,29 @@
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import {
-  type NoAdditionalKeys,
-  type NoSelectFields,
   Select,
   type SelectedOption,
+  SelectFilter,
   type SelectorDefaults,
   type SelectorKeys,
   type SelectorProps,
   selectorProps,
 } from '@vritti/quantum-ui/Select';
-import { SitePickerModeValues, type SiteSelectSort, type SiteSelectSource } from '@/schemas/sites';
+import {
+  SITE_TYPE_OPTIONS,
+  SitePickerModeValues,
+  type SiteSelectFields,
+  type SiteSelectSort,
+  type SiteSelectSource,
+} from '@/schemas/sites';
+import { SiteOptionRow } from './SiteOptionRow';
+
+const ADDITIONAL_KEYS = 'type' as const;
 
 type BaseProps<TKeys extends string, TClearable extends boolean> = SelectorProps<
-  NoSelectFields,
+  SiteSelectFields,
   TKeys,
   SiteSelectSource,
-  NoAdditionalKeys,
+  typeof ADDITIONAL_KEYS,
   TClearable,
   SiteSelectSort
 >;
@@ -27,36 +36,63 @@ export type SiteSelectorProps<TKeys extends string = never, TClearable extends b
   | (BaseProps<TKeys, TClearable> & {
       mode: typeof SitePickerModeValues.ORGANIZATION;
       notInternalSupplier?: boolean;
+      legalEntityId?: string;
     });
 
-export type SitePickerOption = SelectedOption<NoSelectFields, NoAdditionalKeys>;
+export type SitePickerOption = SelectedOption<SiteSelectFields, typeof ADDITIONAL_KEYS>;
 
-const DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SiteSelectSource, SiteSelectSort> = {
-  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code' },
+const DEFAULTS: SelectorDefaults<SiteSelectFields, typeof ADDITIONAL_KEYS, SiteSelectSource, SiteSelectSort> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'name', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
+  rendering: { renderOption: (row) => <SiteOptionRow {...row} /> },
 };
 
-// A picker over the workspace's active sites, where `notCarryingItemId` keeps the sites an item can still be added to;
-// organization mode lists every site of the organization, and `notInternalSupplier` only those not yet a supplier
+// A picker over the workspace's active sites, each with its code and type, where `notCarryingItemId` keeps the sites an item can still be added to;
+// organization mode lists every site of the organization, narrowed in the picker by site type, `legalEntityId` to one
+// legal entity's, and `notInternalSupplier` to those not yet a supplier
 export function SiteSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SiteSelectorProps<TKeys, TClearable>,
 ) {
+  const typeFilter = useContextState({});
   if (props.mode === SitePickerModeValues.ORGANIZATION) {
-    const { mode, notInternalSupplier, fieldKeys, ...rest } = props;
+    const { mode, notInternalSupplier, legalEntityId, fieldKeys, ...rest } = props;
     return (
-      <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
+      <Select<
+        SiteSelectFields,
+        SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+        SiteSelectSource,
+        TClearable,
+        SiteSelectSort
+      >
         label="Site"
         placeholder="Select site"
         searchable
+        header={
+          <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
+            <SelectFilter
+              name="types"
+              label="Type"
+              placeholder="All"
+              multiple
+              mode="context"
+              options={SITE_TYPE_OPTIONS}
+            />
+          </div>
+        }
+        context={typeFilter}
         {...selectorProps(DEFAULTS, fieldKeys)}
         {...rest}
         optionsEndpoint="select-api/sites"
-        params={{ mode, ...(notInternalSupplier ? { notInternalSupplier: true } : {}) }}
+        params={{
+          mode,
+          ...(notInternalSupplier ? { notInternalSupplier: true } : {}),
+          ...(legalEntityId ? { legalEntityId } : {}),
+        }}
       />
     );
   }
   const { mode, notCarryingItemId, fieldKeys, ...rest } = props;
   return (
-    <Select<NoSelectFields, SelectorKeys<TKeys, NoAdditionalKeys>, SiteSelectSource, TClearable, SiteSelectSort>
+    <Select<SiteSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SiteSelectSource, TClearable, SiteSelectSort>
       label="Site"
       placeholder="Select site"
       searchable

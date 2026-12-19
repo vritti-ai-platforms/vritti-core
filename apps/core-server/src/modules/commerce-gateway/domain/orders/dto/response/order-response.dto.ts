@@ -9,6 +9,7 @@ import {
   ORDER_SHIPMENT_STATUSES,
   ORDER_STATUSES,
   ORDER_STEPS,
+  ORDER_TYPES,
   type OrderEditLockValue,
 } from '../../order-statuses';
 
@@ -57,7 +58,7 @@ export class OrderResponseDto {
   @ApiProperty({ description: 'Sequential order number', example: 'ORD-00001' })
   orderNumber: string;
 
-  @ApiProperty({ description: 'Order type', example: 'DINE_IN' })
+  @ApiProperty({ description: 'Order type', example: 'DINE_IN', enum: ORDER_TYPES })
   type: string;
 
   @ApiProperty({ description: 'Where the order came from', example: 'STAFF', enum: ORDER_CHANNELS })
@@ -76,8 +77,13 @@ export class OrderResponseDto {
   })
   shipmentStatus: string | null;
 
-  @ApiProperty({ description: 'Where the order’s money stands', example: 'PAID', enum: ORDER_PAYMENT_STATUSES })
-  paymentStatus: string;
+  @ApiPropertyOptional({
+    description: 'Where the order’s money stands; null on a B2B order, whose money is settled on its billing',
+    example: 'PAID',
+    enum: ORDER_PAYMENT_STATUSES,
+    nullable: true,
+  })
+  paymentStatus: string | null;
 
   @ApiProperty({ description: 'True while the order is paused; nothing moves until the hold is lifted' })
   onHold: boolean;
@@ -141,6 +147,14 @@ export class OrderResponseDto {
   updatedAt: string;
 }
 
+export class OrderB2bResponseDto {
+  @ApiProperty({ description: "The buying site's purchase order number", example: 'PO-00012' })
+  purchaseOrderNumber: string;
+
+  @ApiProperty({ description: 'Whether a customer invoice follows each delivery' })
+  invoiceExpected: boolean;
+}
+
 export class OrderDetailResponseDto extends OrderResponseDto {
   @ApiPropertyOptional({ description: 'Order notes', nullable: true })
   notes: string | null;
@@ -191,4 +205,11 @@ export class OrderDetailResponseDto extends OrderResponseDto {
 
   @ApiProperty({ description: 'Order line items', type: [OrderItemResponseDto] })
   items: OrderItemResponseDto[];
+
+  @ApiPropertyOptional({
+    type: OrderB2bResponseDto,
+    description: 'The purchase order a B2B order supplies; null on a shop order',
+    nullable: true,
+  })
+  b2b: OrderB2bResponseDto | null;
 }

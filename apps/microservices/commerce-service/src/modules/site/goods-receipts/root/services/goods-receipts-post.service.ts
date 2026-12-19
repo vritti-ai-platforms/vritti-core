@@ -11,8 +11,10 @@ import {
 } from '@domain/goods-receipts/services/goods-receipt-items.service';
 import { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
+import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import { InventoryItemLotsDomainService } from '@domain/inventory-item-lots/services/inventory-item-lots.service';
+import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
@@ -32,8 +34,10 @@ import {
   InboundDeliverySourceValues,
   InventoryItemLedgerReferenceTypeValues,
   InventoryItemLedgerTypeValues,
+  type InventoryItemQuant,
   InventoryTrackingValues,
 } from '@/db/schema';
+import { TransitLossesService } from '@/modules/site/internal-supply/services/transit-losses.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { SelfBillingService } from '@/modules/site/suppliers/billing/self-billing/services/self-billing.service';
 
@@ -60,16 +64,19 @@ export class GoodsReceiptsPostService {
     private readonly ledgerService: InventoryItemLedgerDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
+    private readonly inboundDeliveryLinesService: InboundDeliveryLinesDomainService,
+    private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly selfBillingService: SelfBillingService,
+    private readonly transitLossesService: TransitLossesService,
   ) {}
 
   // Lands a draft receipt's accepted stock at its site at provisional PO cost, in that site's context, and moves the
   // counters and statuses of the PO lines and delivery it fulfils; its items must be enabled at the site and an existing
   // lot must carry the same MRP. The purchases its PO lines are scheduled for are told, and what it received on
-  // self-invoiced orders is drafted into our self-invoice, in the same transaction; a Receive with Invoice receipt is
-  // posted only with its supplier invoice
+  // self-invoiced orders is drafted into our self-invoice, in the same transaction; what a receipt from another of our
+  // sites writes off is settled with it. A Receive with Invoice receipt is posted only with its supplier invoice
   async post(id: string, leCurrencyCode: string, headers: NatsHeaders): Promise<GoodsReceiptDto> {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(id, 'Cannot Post');
     if (receipt.deliverySource === InboundDeliverySourceValues.SUPPLIER_BILLING) {
@@ -82,8 +89,11 @@ export class GoodsReceiptsPostService {
 
     await this.inSiteContext(receipt, leCurrencyCode, headers, async () => {
       const landing = await this.prepareLanding(receipt, leCurrencyCode);
+      const items = landing.costs.map((cost) => cost.item);
+      this.transitLossesService.assertWriteOff(receipt, items);
       await this.database.runInTransaction(async () => {
         await this.land(receipt, landing, leCurrencyCode);
+        await this.transitLossesService.settle(receipt, items, headers.userId);
         await this.purchaseProgressService.notifyOrderLines(landing.costs.map((cost) => cost.item.purchaseOrderItemId));
         await this.selfBillingService.draftForReceipt(receipt.id, { siteId: receipt.siteId, leCurrencyCode });
       });
@@ -178,6 +188,10 @@ export class GoodsReceiptsPostService {
   ): Promise<void> {
     const lines = await this.linesService.findLinesOfItem(cost.item.id);
     const inventoryLotIdByReceiptLotId = await this.resolveInventoryLots(cost.item, lots, leCurrencyCode);
+    if (receipt.deliverySource === InboundDeliverySourceValues.SHIPPED) {
+      await this.landFromTransit(receipt, cost, lines, inventoryLotIdByReceiptLotId, leCurrencyCode);
+      return;
+    }
 
     const quantityByQuantId = new Map<string, Decimal>();
     for (const line of lines) {
@@ -186,6 +200,96 @@ export class GoodsReceiptsPostService {
     }
 
     await this.allocateItemValue(receipt, cost, quantityByQuantId, leCurrencyCode);
+  }
+
+  // Puts an item of a delivery one of our sites shipped away from transit: each line takes the stock in transit its
+  // delivery line carries with the line's lot, oldest first, into the line's location, keeping its supplier and cost —
+  // already the site's own since it left the supplying site, so no value is spread and no entry is added to the ledger
+  private async landFromTransit(
+    receipt: GoodsReceiptRow,
+    cost: GoodsReceiptItemCost,
+    lines: GoodsReceiptLineRow[],
+    inventoryLotIdByReceiptLotId: Map<string, string>,
+    leCurrencyCode: string,
+  ): Promise<void> {
+    const carried = await this.inboundDeliveryLinesService.findLineQuants([cost.item.inboundDeliveryLineId]);
+    const transits: InventoryItemQuant[] = [];
+    for (const row of carried) {
+      const quant = await this.quantsRepository.findQuantForUpdate(row.transitQuantId);
+      if (quant) transits.push(quant);
+    }
+    const tracking =
+      cost.item.inventoryItemTracking === InventoryTrackingValues.LOT
+        ? InventoryTrackingValues.LOT
+        : InventoryTrackingValues.QUANTITY;
+    for (const line of lines) {
+      const lotId =
+        line.goodsReceiptLotId === null ? null : (inventoryLotIdByReceiptLotId.get(line.goodsReceiptLotId) ?? null);
+      let left = new Decimal(line.primaryUomQty);
+      for (const transit of transits) {
+        if (left.lte(0)) break;
+        if (transit.lotId !== lotId) continue;
+        const take = Decimal.min(left, transit.quantity);
+        if (take.lte(0)) continue;
+        await this.quantsService.adjustQuantScoped(transit.id, { tracking, delta: take.negated().toNumber() });
+        transit.quantity = new Decimal(transit.quantity).minus(take).toNumber();
+        const { quant } = await this.quantsService.createQuantScoped({
+          inventoryItemId: cost.item.inventoryItemId,
+          locationId: line.locationId,
+          quantity: take.toNumber(),
+          tracking,
+          unitCost: transit.unitCost,
+          lotId: transit.lotId,
+          supplierId: transit.supplierId,
+          costCurrency: leCurrencyCode,
+          sourceType: CostSourceTypeValues.GOODS_RECEIPT,
+          sourceId: receipt.id,
+        });
+        await this.linesService.linkQuant(line.id, quant.id);
+        left = left.minus(take);
+      }
+      if (left.gt(0)) {
+        throw new ConflictException({
+          label: 'Not in Transit',
+          detail: `${left.toString()} of "${cost.item.inventoryItemName}" on ${receipt.grNumber} isn't on its way in that lot; receive what the delivery carries.`,
+        });
+      }
+    }
+    await this.writeOffTransit(receipt, cost, transits, tracking);
+  }
+
+  // Takes what an item of a shipped delivery lost or had damaged on its way out of the stock in transit its delivery
+  // line still carries once its lines have landed, as an adjustment naming the receipt and why
+  private async writeOffTransit(
+    receipt: GoodsReceiptRow,
+    cost: GoodsReceiptItemCost,
+    transits: InventoryItemQuant[],
+    tracking: typeof InventoryTrackingValues.LOT | typeof InventoryTrackingValues.QUANTITY,
+  ): Promise<void> {
+    let left = new Decimal(cost.item.writtenOffPrimaryQty);
+    if (left.lte(0)) return;
+    for (const transit of transits) {
+      if (left.lte(0)) break;
+      const take = Decimal.min(left, transit.quantity);
+      if (take.lte(0)) continue;
+      await this.quantsService.adjustQuantScoped(transit.id, { tracking, delta: take.negated().toNumber() });
+      transit.quantity = new Decimal(transit.quantity).minus(take).toNumber();
+      left = left.minus(take);
+    }
+    if (left.gt(0)) {
+      throw new ConflictException({
+        label: 'Not in Transit',
+        detail: `Only ${new Decimal(cost.item.writtenOffPrimaryQty).minus(left).toString()} of "${cost.item.inventoryItemName}" is still on its way to write off on ${receipt.grNumber}.`,
+      });
+    }
+    await this.ledgerService.createEntry({
+      inventoryItemId: cost.item.inventoryItemId,
+      type: InventoryItemLedgerTypeValues.ADJUSTMENT,
+      quantity: -cost.item.writtenOffPrimaryQty,
+      referenceType: InventoryItemLedgerReferenceTypeValues.GOODS_RECEIPT,
+      referenceId: receipt.id,
+      notes: `Written off in transit on ${receipt.grNumber}: ${receipt.writeOffReason}`,
+    });
   }
 
   // Finds the inventory lot of each receipt lot, or creates it carrying the receipt lot's MRP, and links the two

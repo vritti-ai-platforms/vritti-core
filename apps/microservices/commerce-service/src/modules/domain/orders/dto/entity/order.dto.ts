@@ -1,6 +1,6 @@
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { Order, OrderItem } from '@/db/schema';
+import type { B2bOrderTerms, Order, OrderItem } from '@/db/schema';
 import type { OrderEditLock } from '../../order-editing';
 import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
 import type { OrderTableRow, OrderWithState } from '../../repositories/orders.repository';
@@ -48,7 +48,8 @@ export class OrderDto {
   status: string;
   // Null for an order nobody ships
   shipmentStatus: string | null;
-  paymentStatus: string;
+  // Empty on a B2B order, whose money is settled on its billing
+  paymentStatus: string | null;
   onHold: boolean;
   // Where the order stands on its way to the customer, read from its order and shipment status together
   step: OrderStep;
@@ -118,6 +119,18 @@ export class OrderTableRowDto extends OrderDto {
   }
 }
 
+export class OrderB2bDto {
+  purchaseOrderNumber: string;
+  invoiceExpected: boolean;
+
+  static from(terms: B2bOrderTerms): OrderB2bDto {
+    const dto = new OrderB2bDto();
+    dto.purchaseOrderNumber = terms.purchaseOrderNumber;
+    dto.invoiceExpected = terms.invoiceExpected;
+    return dto;
+  }
+}
+
 export class OrderDetailDto extends OrderDto {
   notes: string | null;
   holdReason: string | null;
@@ -137,11 +150,14 @@ export class OrderDetailDto extends OrderDto {
   itemsLock: OrderEditLock | null;
   chargesLock: OrderEditLock | null;
   items: OrderItemDto[];
+  // What a B2B order supplies: the buying site's PO and whether an invoice follows each delivery; null on a shop order
+  b2b: OrderB2bDto | null;
 
   static fromDetail(
     entity: OrderWithState,
     items: OrderItemDto[],
     locks: { itemsLock: OrderEditLock | null; chargesLock: OrderEditLock | null },
+    b2b: OrderB2bDto | null,
   ): OrderDetailDto {
     const dto = new OrderDetailDto();
     Object.assign(dto, OrderDto.from(entity));
@@ -159,6 +175,7 @@ export class OrderDetailDto extends OrderDto {
     dto.itemsLock = locks.itemsLock;
     dto.chargesLock = locks.chargesLock;
     dto.items = items;
+    dto.b2b = b2b;
     return dto;
   }
 }

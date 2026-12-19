@@ -472,7 +472,6 @@ export class PurchasesItemsService {
       inTransit: row.inTransit,
       onPoPrimaryQty: row.onPoPrimaryQty,
       requestedPrimaryQty: row.requestedPrimaryQty,
-      incomingTransferPrimaryQty: row.incomingTransferPrimaryQty,
       committedPrimaryQty: row.committedPrimaryQty,
       purchasingGroupId: row.purchasingGroupId,
       purchasingGroupName: row.purchasingGroupName,

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { aliasedTable, and, asc, desc, eq, isNotNull, ne, sql } from '@vritti/api-sdk/drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, ne, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   goodsReceiptItems,
@@ -16,10 +16,6 @@ import {
   SupplierBillingLineTypeValues,
   type SupplierBillingStatus,
   SupplierBillingStatusValues,
-  salesInvoices,
-  stockTransferIssueLines,
-  stockTransferIssues,
-  stockTransferReceiptLines,
   supplierBilling,
   supplierBillingHolds,
   supplierBillingLines,
@@ -38,18 +34,6 @@ export type HoldInvoiceFacts = {
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
   amountTolerance: bigint;
-};
-
-export type TransferHoldLineFacts = {
-  supplierBillingLineId: string;
-  inventoryItemName: string | null;
-  uomSymbol: string | null;
-  invoicedPrimaryQty: number;
-  issueNumber: string;
-  // What the receiving site has received or written off of the line's item from the issue the invoice was raised for
-  settledPrimaryQty: number;
-  // The issue was taken back before anything of it arrived, so nothing more is coming
-  issueReversed: boolean;
 };
 
 export type HoldLineFacts = {
@@ -143,44 +127,6 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
       .where(eq(supplierBilling.id, supplierBillingId))
       .limit(1);
     return row;
-  }
-
-  // Returns each line of another legal entity's invoice for a transfer issue with what the receiving site has received or
-  // written off of its item from that issue; none on any other invoice
-  findTransferLineFacts(supplierBillingId: string): Promise<TransferHoldLineFacts[]> {
-    const settled = this.db
-      .select({ total: sql`coalesce(sum(${stockTransferReceiptLines.stockQty}), 0)` })
-      .from(stockTransferReceiptLines)
-      .innerJoin(stockTransferIssueLines, eq(stockTransferIssueLines.id, stockTransferReceiptLines.issueLineId))
-      .where(
-        and(
-          eq(stockTransferIssueLines.issueId, stockTransferIssues.id),
-          eq(stockTransferIssueLines.stockTransferItemId, supplierBillingLines.stockTransferItemId),
-        ),
-      );
-    return this.db
-      .select({
-        supplierBillingLineId: supplierBillingLines.id,
-        inventoryItemName: inventoryItems.name,
-        uomSymbol: uom.symbol,
-        invoicedPrimaryQty: sql<number>`${supplierBillingLines.invoicedPrimaryQty}`.mapWith(Number),
-        issueNumber: stockTransferIssues.issueNumber,
-        settledPrimaryQty: sql<number>`(${settled})`.mapWith(Number),
-        issueReversed: sql<boolean>`${stockTransferIssues.reversedAt} is not null`,
-      })
-      .from(supplierBillingLines)
-      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
-      .innerJoin(salesInvoices, eq(salesInvoices.id, supplierBilling.salesInvoiceId))
-      .innerJoin(stockTransferIssues, eq(stockTransferIssues.id, salesInvoices.sourceId))
-      .leftJoin(inventoryItems, eq(inventoryItems.id, supplierBillingLines.inventoryItemId))
-      .leftJoin(uom, eq(uom.id, supplierBillingLines.uomId))
-      .where(
-        and(
-          eq(supplierBillingLines.supplierBillingId, supplierBillingId),
-          isNotNull(supplierBillingLines.stockTransferItemId),
-        ),
-      )
-      .orderBy(asc(supplierBillingLines.createdAt));
   }
 
   // Returns each item line of an invoice with its PO line's terms, what other posted invoices invoice of that PO line, and its receipt lot

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type GoodsReceiptLot, goodsReceiptLines, goodsReceiptLots } from '@/db/schema';
+import { type GoodsReceiptLot, goodsReceiptLines, goodsReceiptLots, type NewGoodsReceiptLot } from '@/db/schema';
 
 export type GoodsReceiptLotRow = GoodsReceiptLot & {
   linesCount: number;
@@ -12,6 +12,10 @@ export type GoodsReceiptLotRow = GoodsReceiptLot & {
 export class GoodsReceiptLotsDomainRepository extends PrimaryBaseRepository<typeof goodsReceiptLots> {
   constructor(database: PrimaryDatabaseService) {
     super(database, goodsReceiptLots);
+  }
+
+  async createMany(rows: NewGoodsReceiptLot[]): Promise<void> {
+    await this.db.insert(goodsReceiptLots).values(rows);
   }
 
   // Returns the lots of a receipt item with how much of it their lines hold

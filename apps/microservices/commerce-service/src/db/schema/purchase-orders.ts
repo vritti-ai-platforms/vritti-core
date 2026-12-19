@@ -3,6 +3,7 @@ import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
   date,
   decimal,
   index,
@@ -25,6 +26,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import {
   PurchaseOrderStatusValues,
+  PurchaseTypeValues,
   purchaseOrderBillingStatusEnum,
   purchaseOrderReceiptStatusEnum,
   purchaseOrderStatusEnum,
@@ -61,9 +63,7 @@ export const purchaseOrders = commerceSchema.table(
     status: purchaseOrderStatusEnum('status').notNull().default('DRAFT'),
     receiptStatus: purchaseOrderReceiptStatusEnum('receipt_status').notNull().default('NOT_RECEIVED'),
     invoiceStatus: purchaseOrderBillingStatusEnum('invoice_status').notNull().default('NOTHING_TO_INVOICE'),
-    paymentTermId: uuid('payment_term_id')
-      .notNull()
-      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     exchangeRate: decimal('exchange_rate', { precision: 18, scale: 6, mode: 'number' }).notNull().default(1),
     // Rates from the currencies of lines priced in another of the supplier's currencies into the PO currency,
@@ -80,6 +80,7 @@ export const purchaseOrders = commerceSchema.table(
     orderAddress: jsonb('order_address').$type<Address>(),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
     purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
+    invoiceExpected: boolean('invoice_expected').notNull().default(true),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
     approvalCurrencyCode: varchar('approval_currency_code', { length: 3 }),
@@ -118,6 +119,14 @@ export const purchaseOrders = commerceSchema.table(
         sql`(case when ${table.orderDateFixed} then ${table.orderDate} else 'infinity'::date end)`,
       )
       .where(sql`${table.status} = ${sql.raw(`'${PurchaseOrderStatusValues.DRAFT}'`)}`),
+    check(
+      'purchase_orders_payment_term_chk',
+      sql`${table.paymentTermId} is not null or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
+    ),
+    check(
+      'purchase_orders_invoice_expected_chk',
+      sql`${table.invoiceExpected} or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
+    ),
     ...siteDocumentPolicies({ purchasingOrgWrites: true, purchasingGroups: true }),
   ],
 );

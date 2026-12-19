@@ -7,7 +7,6 @@ type StockComing = {
   onHand: number;
   onPoPrimaryQty: number;
   requestedPrimaryQty: number;
-  incomingTransferPrimaryQty: number;
   committedPrimaryQty: number;
   maxStock: number | null;
 };
@@ -15,7 +14,7 @@ type StockComing = {
 type ItemUnits = Pick<InventoryItemUnitsData, 'units' | 'primaryUomId' | 'displayUomId' | 'cascadeUnits'>;
 
 // A purchase's own quantity of an item — being added to it, or still requested on it — for the stock gauge to draw after
-// what else is on order and what transfers commit: it, where the stock then lands, how far past the maximum that is and how much more reaches the
+// what else is on order and what B2B orders commit: it, where the stock then lands, how far past the maximum that is and how much more reaches the
 // maximum, in the item's display unit; nothing without a quantity
 export function addingQuantity(
   stock: StockComing,
@@ -28,7 +27,6 @@ export function addingQuantity(
   const lands = new Decimal(stock.onHand)
     .plus(stock.onPoPrimaryQty)
     .plus(stock.requestedPrimaryQty)
-    .plus(stock.incomingTransferPrimaryQty)
     .minus(stock.committedPrimaryQty)
     .plus(primaryQty)
     .toNumber();

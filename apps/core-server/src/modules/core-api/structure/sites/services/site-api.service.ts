@@ -12,6 +12,7 @@ import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/s
 import type { UserRoleAssignment } from '@/db/schema';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
+import { InternalSupplierCodesGatewayService } from '@/modules/commerce-gateway/org-api/suppliers/services/internal-supplier-codes-gateway.service';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
 import type { SiteSelectQueryDto } from '../dto/request/site-select-query.dto';
 
@@ -24,6 +25,7 @@ export class SiteService {
     private readonly userRoleService: UserRoleDomainService,
     private readonly structureReferencesService: StructureReferencesGatewayService,
     private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
+    private readonly internalSupplierCodesService: InternalSupplierCodesGatewayService,
   ) {}
 
   // Creates a site, trading under one of its legal entity's registrations while the legal entity holds any
@@ -33,7 +35,8 @@ export class SiteService {
   }
 
   // Updates a site; the registration rule holds for what the site will have, so a legal entity registered since the
-  // site was made gets the site's registration picked at its next edit
+  // site was made gets the site's registration picked at its next edit. A new code goes to the site's internal supplier
+  // too, refused up front while another supplier has it
   async update(id: string, dto: UpdateSiteInternalDto): Promise<SuccessResponseDto> {
     const site = await this.siteService.findById(id);
     await this.assertRegistration(
@@ -41,7 +44,11 @@ export class SiteService {
       dto.registrationId !== undefined ? dto.registrationId : site.registrationId,
       dto.address !== undefined ? dto.address : site.address,
     );
-    return this.siteService.update(id, dto);
+    const newCode = dto.code !== undefined && dto.code !== site.code ? dto.code : undefined;
+    if (newCode) await this.internalSupplierCodesService.assertSiteCodeFree(site.organizationId, id, newCode);
+    const updated = await this.siteService.update(id, dto);
+    if (newCode) await this.internalSupplierCodesService.setSiteCode(site.organizationId, id, newCode);
+    return updated;
   }
 
   // Lists all sites for an organization

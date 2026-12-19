@@ -351,6 +351,24 @@ export class PurchaseOrderItemsDomainService {
     return quotedInCurrency.length;
   }
 
+  // Prices a PO's lines to one of our sites at the given price per stock unit, each flagged an estimate until its billing
+  // prices it, in the caller's transaction
+  setEstimatedPrices(
+    lines: Pick<PurchaseOrderItem, 'id' | 'uomQty' | 'primaryUomQty'>[],
+    stockUnitPrices: Map<string, bigint>,
+  ): Promise<void> {
+    return this.setStockUnitPrices(lines, stockUnitPrices, true);
+  }
+
+  // Prices a PO's lines to one of our sites at what their latest billing charged per stock unit, no longer an estimate,
+  // in the caller's transaction
+  setBilledPrices(
+    lines: Pick<PurchaseOrderItem, 'id' | 'uomQty' | 'primaryUomQty'>[],
+    stockUnitPrices: Map<string, bigint>,
+  ): Promise<void> {
+    return this.setStockUnitPrices(lines, stockUnitPrices, false);
+  }
+
   // Moves the received and rejected counters of the lines a posted receipt counted, in the caller's transaction
   async applyReceipt(moves: PurchaseOrderItemReceiptMove[], direction: CounterDirection): Promise<void> {
     const sign = direction === 'apply' ? 1 : -1;
@@ -358,6 +376,20 @@ export class PurchaseOrderItemsDomainService {
       await this.repository.addToCounters(move.purchaseOrderItemId, {
         receivedPrimaryQty: new Decimal(move.acceptedPrimaryQty).times(sign).toNumber(),
         rejectedPrimaryQty: new Decimal(move.rejectedPrimaryQty).times(sign).toNumber(),
+      });
+    }
+  }
+
+  // Moves the returned counter of lines whose received stock went back to the supplier — or was lost on its way at the
+  // supplier's cost — in the caller's transaction
+  async applyReturn(
+    moves: { purchaseOrderItemId: string; returnedPrimaryQty: number }[],
+    direction: CounterDirection,
+  ): Promise<void> {
+    const sign = direction === 'apply' ? 1 : -1;
+    for (const move of moves) {
+      await this.repository.addToCounters(move.purchaseOrderItemId, {
+        returnedPrimaryQty: new Decimal(move.returnedPrimaryQty).times(sign).toNumber(),
       });
     }
   }
@@ -509,6 +541,29 @@ export class PurchaseOrderItemsDomainService {
       });
     }
     return majorToMinor(unitPrice.value, unitPrice.currency, 'unitPrice');
+  }
+
+  // Prices each line given a price per stock unit at it, in its own unit, flagged an estimate or not
+  private async setStockUnitPrices(
+    lines: Pick<PurchaseOrderItem, 'id' | 'uomQty' | 'primaryUomQty'>[],
+    stockUnitPrices: Map<string, bigint>,
+    isEstimatedPrice: boolean,
+  ): Promise<void> {
+    for (const line of lines) {
+      const stockUnitPrice = stockUnitPrices.get(line.id);
+      if (stockUnitPrice === undefined) continue;
+      const unitPrice = BigInt(
+        new Decimal(stockUnitPrice.toString())
+          .times(line.primaryUomQty)
+          .dividedBy(line.uomQty)
+          .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+          .toFixed(0),
+      );
+      await this.repository.update(line.id, {
+        ...this.lineAmounts(unitPrice, line.uomQty, line.primaryUomQty),
+        isEstimatedPrice,
+      });
+    }
   }
 
   // Prices a line in the PO currency: its total and its price per primary unit

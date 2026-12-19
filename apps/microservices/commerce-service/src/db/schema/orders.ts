@@ -4,9 +4,10 @@ import {
   type AnyPgColumn,
   bigint,
   boolean,
+  check,
+  date,
   decimal,
   index,
-  integer,
   jsonb,
   text,
   timestamp,
@@ -35,8 +36,10 @@ import { inventoryItemSerials } from './inventory-item-serials';
 import { inventoryItems } from './inventory-items';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
+import { orderDeliveries } from './order-deliveries';
 import { orderPackageInventoryItems } from './order-packages';
 import { addressPart, parties } from './parties';
+import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 
 export const orders = commerceSchema.table(
   'orders',
@@ -49,7 +52,7 @@ export const orders = commerceSchema.table(
     channel: orderSourceEnum('channel').notNull(),
     status: orderStatusEnum('status').notNull().default('UNFULFILLED'),
     shipmentStatus: orderShipmentStatusEnum('shipment_status'),
-    paymentStatus: orderPaymentStatusEnum('payment_status').notNull(),
+    paymentStatus: orderPaymentStatusEnum('payment_status'),
     onHold: boolean('on_hold').notNull().default(false),
     holdReason: text('hold_reason'),
     customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
@@ -77,6 +80,9 @@ export const orders = commerceSchema.table(
     paymentIntentId: uuid('payment_intent_id'),
     needsReview: boolean('needs_review').notNull().default(false),
     checkoutId: uuid('checkout_id').references(() => checkouts.id, { onDelete: 'set null' }),
+    purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
+    transportDocumentNumber: varchar('transport_document_number', { length: 100 }),
+    transportDocumentDate: date('transport_document_date', { mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -90,6 +96,15 @@ export const orders = commerceSchema.table(
     index('idx_orders_site').on(table.organizationId, table.siteId),
     index('idx_orders_status').on(table.status),
     index('idx_orders_checkout').on(table.checkoutId),
+    unique('uq_orders_purchase_order').on(table.purchaseOrderId),
+    check(
+      'orders_b2b_chk',
+      sql`(${table.type}::text = 'B2B') = (${table.purchaseOrderId} is not null) and (${table.type}::text = 'B2B') = (${table.channel}::text = 'PURCHASE_ORDER') and (${table.type}::text = 'B2B') = (${table.paymentStatus} is null)`,
+    ),
+    check(
+      'orders_transport_document_chk',
+      sql`(${table.transportDocumentNumber} is null) = (${table.transportDocumentDate} is null) and (${table.transportDocumentNumber} is null or ${table.type}::text = 'B2B')`,
+    ),
     ...siteDocumentPolicies(),
   ],
 );
@@ -107,14 +122,21 @@ export const orderItems = commerceSchema.table(
       .references(() => orders.id, { onDelete: 'cascade' }),
     offeringId: uuid('offering_id').references(() => offerings.id, { onDelete: 'set null' }),
     offeringVariantId: uuid('offering_variant_id').references(() => offeringVariants.id, { onDelete: 'set null' }),
+    purchaseOrderItemId: uuid('purchase_order_item_id').references(() => purchaseOrderItems.id, {
+      onDelete: 'restrict',
+    }),
     name: varchar('name', { length: 500 }).notNull(),
     code: varchar('code', { length: 200 }),
-    quantity: integer('quantity').notNull().default(1),
+    // In the item's stock unit on a B2B line, whole units of the offering on a shop line
+    quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(1),
     // How many of the ordered quantity are packed to go, then handed over; less than ordered when stock ran short,
     // which makes the order partially fulfilled
-    fulfilledQuantity: integer('fulfilled_quantity').notNull().default(0),
+    fulfilledQuantity: decimal('fulfilled_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
+    // How many of the ordered quantity left on earlier deliveries of a B2B order, which reopens for the rest; the fulfilled
+    // and allocated quantities then count only the delivery being packed
+    shippedQuantity: decimal('shipped_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     // How many of the ordered quantity have stock set aside for them; less than ordered while stock is short
-    allocatedQuantity: integer('allocated_quantity').notNull().default(0),
+    allocatedQuantity: decimal('allocated_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     taxRate: decimal('tax_rate', { precision: 5, scale: 2, mode: 'number' }).notNull(),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull(),
@@ -127,6 +149,7 @@ export const orderItems = commerceSchema.table(
     index('idx_order_items_order').on(table.orderId),
     index('idx_order_items_variant').on(table.offeringVariantId),
     index('idx_order_items_offering').on(table.offeringId),
+    unique('uq_order_items_purchase_order_item').on(table.purchaseOrderItemId),
   ],
 );
 
@@ -163,6 +186,10 @@ export const orderItemQuantAllocations = commerceSchema.table(
     orderPackageInventoryItemId: uuid('order_package_inventory_item_id').references(
       (): AnyPgColumn => orderPackageInventoryItems.id,
     ),
+    // The delivery a B2B order's stock left in; empty while it is held or packed, and on a shop order
+    orderDeliveryId: uuid('order_delivery_id').references((): AnyPgColumn => orderDeliveries.id, {
+      onDelete: 'restrict',
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

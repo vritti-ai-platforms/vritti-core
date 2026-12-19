@@ -1,20 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Equals, IsBoolean, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { SupplierKindValues } from '../../constants/supplier.constants';
 
-export class CreateSupplierDto {
-  @ApiProperty({ description: 'The party (COMPANY or PERSON) this supplier represents' })
-  @IsUUID('7')
-  partyId: string;
-
-  @Trim({ nullify: false })
-  @ApiProperty({ description: 'Supplier code, unique in the organization', example: 'sup-001' })
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
-  @IsCode()
-  code: string;
-
+class CreateSupplierFieldsDto {
   @Trim({ nullify: true })
   @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
   @IsOptional()
@@ -37,3 +26,45 @@ export class CreateSupplierDto {
   @IsBoolean()
   isActive: boolean;
 }
+
+export class CreateExternalSupplierDto extends CreateSupplierFieldsDto {
+  @ApiProperty({ description: 'Another business or person', enum: [SupplierKindValues.EXTERNAL] })
+  @Equals(SupplierKindValues.EXTERNAL)
+  kind: typeof SupplierKindValues.EXTERNAL;
+
+  @ApiProperty({ description: 'The party (COMPANY or PERSON) this supplier represents' })
+  @IsUUID('7')
+  partyId: string;
+
+  @Trim({ nullify: false })
+  @ApiProperty({ description: 'Supplier code, unique in the organization', example: 'sup-001' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  @IsCode()
+  code: string;
+}
+
+export class CreateInternalSupplierDto extends CreateSupplierFieldsDto {
+  @ApiProperty({
+    description: "A site of ours, supplying the others by stock transfer under its legal entity's company and its code",
+    enum: [SupplierKindValues.INTERNAL],
+  })
+  @Equals(SupplierKindValues.INTERNAL)
+  kind: typeof SupplierKindValues.INTERNAL;
+
+  @ApiProperty({ description: "The company of the site's legal entity" })
+  @IsUUID('7')
+  partyId: string;
+
+  @ApiProperty({ description: 'The active site of the organization that supplies, one of that legal entity' })
+  @IsUUID('7')
+  siteId: string;
+}
+
+export type CreateSupplierDto = CreateExternalSupplierDto | CreateInternalSupplierDto;
+
+export const CREATE_SUPPLIER_DTOS = {
+  [SupplierKindValues.EXTERNAL]: CreateExternalSupplierDto,
+  [SupplierKindValues.INTERNAL]: CreateInternalSupplierDto,
+} as const;

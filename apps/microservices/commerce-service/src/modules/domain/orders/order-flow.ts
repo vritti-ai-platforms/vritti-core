@@ -3,6 +3,7 @@ import {
   type Order,
   type OrderShipmentStatus,
   type OrderStatus,
+  OrderTypeValues,
   OrderStatusValues as Status,
 } from '@/db/schema';
 import {
@@ -51,7 +52,7 @@ export const OrderActionValues = {
 export type OrderAction = (typeof OrderActionValues)[keyof typeof OrderActionValues];
 export type OrderUndoAction = typeof OrderActionValues.UNDO_PICK_LIST | typeof OrderActionValues.UNDO_PACKING;
 
-type FlowOrder = Pick<Order, 'status' | 'shipmentStatus' | 'onHold'>;
+type FlowOrder = Pick<Order, 'type' | 'status' | 'shipmentStatus' | 'onHold'>;
 
 const Action = OrderActionValues;
 
@@ -123,18 +124,19 @@ function shippedStep(shipmentStatus: OrderShipmentStatus): OrderStep {
 }
 
 // Shipment statuses staff cannot set by hand. A shipped order leaves the store when its courier reports the pickup;
-// handing it over by hand is own delivery, which waits for the riders module
+// handing it over by hand is own delivery, which waits for the riders module — except a B2B order, which our own
+// vehicle may take to the other site
 const COURIER_REPORTED_SHIPMENT: readonly OrderShipmentStatus[] = [Delivery.IN_TRANSIT];
 
 // What staff can do to the order now, read from the same rules its status changes are checked against. A paused
 // order only takes the lift of its hold and a cancellation
 export function orderActions(order: FlowOrder): OrderAction[] {
-  const { status, shipmentStatus, onHold } = order;
+  const { type, status, shipmentStatus, onHold } = order;
   const actions = new Set<OrderAction>();
 
   if (shipmentStatus) {
     for (const next of SHIPMENT_STATUS_TRANSITIONS[shipmentStatus]) {
-      if (COURIER_REPORTED_SHIPMENT.includes(next)) continue;
+      if (COURIER_REPORTED_SHIPMENT.includes(next) && type !== OrderTypeValues.B2B) continue;
       const action = SHIPMENT_ACTIONS[next];
       const required = SHIPMENT_REQUIRES_ORDER[next];
       if (action && (!required || required === status)) actions.add(action);

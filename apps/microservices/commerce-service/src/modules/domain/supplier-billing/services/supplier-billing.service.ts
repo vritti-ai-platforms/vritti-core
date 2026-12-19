@@ -18,6 +18,7 @@ import {
   type SupplierBillingDocumentType,
   SupplierBillingDocumentTypeValues,
   SupplierBillingLineTypeValues,
+  SupplierBillingPaymentStatusValues,
   type SupplierBillingSource,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
@@ -135,9 +136,9 @@ export class SupplierBillingDomainService {
     };
   }
 
-  // Books another legal entity's tax invoice for a transfer issue to one of the legal entity's sites, posted as it stands
-  // in the caller's transaction: the same number, dates, due date, totals and tax line by line, each line on the transfer
-  // item it bills; it is matched against what the site receives, never edited
+  // Books the tax invoice another of our companies' sites raised for what it shipped to one of the legal entity's sites,
+  // posted as it stands in the caller's transaction: the same number, dates, due date, totals and tax line by line, each
+  // line on the PO line it bills; it is matched against what the site receives, never edited
   async createIntercompany(input: CreateIntercompanyBillingInput): Promise<{ id: string; documentNumber: string }> {
     await this.assertDocumentNumberFree(
       input.supplierId,
@@ -151,14 +152,15 @@ export class SupplierBillingDomainService {
       partyTaxRegistrationId: input.partyTaxRegistrationId,
       documentType: SupplierBillingDocumentTypeValues.INVOICE,
       source: SupplierBillingSourceValues.INTERCOMPANY,
-      salesInvoiceId: input.salesInvoiceId,
+      customerBillingId: input.customerBillingId,
       documentNumber: input.documentNumber,
       documentDate: input.documentDate,
       taxDate: input.documentDate,
       currencyCode: input.currencyCode,
       exchangeRate: 1,
-      paymentTermId: input.paymentTermId,
-      dueDate: input.dueDate,
+      paymentTermId: input.payment ? input.payment.paymentTermId : null,
+      dueDate: input.payment ? input.payment.dueDate : null,
+      paymentStatus: input.payment ? SupplierBillingPaymentStatusValues.UNPAID : null,
       status: SupplierBillingStatusValues.POSTED,
       subtotal: input.subtotal,
       taxAmount: input.taxAmount,
@@ -170,7 +172,7 @@ export class SupplierBillingDomainService {
       input.lines.map((line) => ({
         supplierBillingId: billing.id,
         lineType: SupplierBillingLineTypeValues.ITEM,
-        stockTransferItemId: line.stockTransferItemId,
+        purchaseOrderItemId: line.purchaseOrderItemId,
         inventoryItemId: line.inventoryItemId,
         uomId: line.uomId,
         invoicedQty: Number(line.primaryQty),
@@ -187,8 +189,8 @@ export class SupplierBillingDomainService {
   }
 
   // Books another legal entity's credit note on its invoice against the receiving legal entity's copy, posted as it
-  // stands in the caller's transaction: the same number, date and tax line by line, each line on the transfer item it
-  // credits; what is owed on the copy drops by it
+  // stands in the caller's transaction: the same number, date and tax line by line, each line on the PO line it credits;
+  // what is owed on the copy drops by it
   async createIntercompanyCreditNote(input: CreateIntercompanyCreditNoteInput): Promise<{ id: string }> {
     const invoice = await this.findDetailOrThrow(input.correctsBillingId);
     await this.assertDocumentNumberFree(
@@ -204,14 +206,15 @@ export class SupplierBillingDomainService {
       documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
       correctsBillingId: invoice.id,
       source: SupplierBillingSourceValues.INTERCOMPANY,
-      salesInvoiceId: input.salesInvoiceId,
+      customerBillingId: input.customerBillingId,
       documentNumber: input.documentNumber,
       documentDate: input.documentDate,
       taxDate: input.documentDate,
       currencyCode: invoice.currencyCode,
       exchangeRate: 1,
-      paymentTermId: invoice.paymentTermId,
-      dueDate: input.documentDate,
+      ...(invoice.paymentTermId === null
+        ? { paymentTermId: null, dueDate: null, paymentStatus: null }
+        : { paymentTermId: invoice.paymentTermId, dueDate: input.documentDate }),
       status: SupplierBillingStatusValues.POSTED,
       subtotal: input.subtotal,
       taxAmount: input.taxAmount,
@@ -223,7 +226,7 @@ export class SupplierBillingDomainService {
       input.lines.map((line) => ({
         supplierBillingId: creditNote.id,
         lineType: SupplierBillingLineTypeValues.ITEM,
-        stockTransferItemId: line.stockTransferItemId,
+        purchaseOrderItemId: line.purchaseOrderItemId,
         inventoryItemId: line.inventoryItemId,
         uomId: line.uomId,
         invoicedQty: Number(line.primaryQty),
@@ -322,7 +325,7 @@ export class SupplierBillingDomainService {
   }
 
   // Returns the payment term of the first PO the invoice's lines invoice, or undefined when no line is on a PO
-  findOrderPaymentTermId(supplierBillingId: string): Promise<string | undefined> {
+  findOrderPaymentTermId(supplierBillingId: string): Promise<string | null | undefined> {
     return this.repository.findOrderPaymentTermId(supplierBillingId);
   }
 
@@ -441,14 +444,9 @@ export class SupplierBillingDomainService {
     return PurchaseOrderBillingSummaryDto.from(await this.repository.findPurchaseOrderSummary(purchaseOrderId));
   }
 
-  // The posted invoices another legal entity raised for the transfer issues, as booked at this legal entity
-  findIntercompanyIdsForIssues(issueIds: string[]): Promise<string[]> {
-    return this.repository.findIntercompanyIdsForIssues(issueIds);
-  }
-
-  // The receiving legal entity's copy of another legal entity's sales invoice, once booked
-  findIntercompanyBySalesInvoice(salesInvoiceId: string): Promise<SupplierBillingRow | undefined> {
-    return this.repository.findIntercompanyBySalesInvoice(salesInvoiceId);
+  // The receiving legal entity's copy of another legal entity's customer invoice, once booked
+  findIntercompanyByCustomerBilling(customerBillingId: string): Promise<SupplierBillingRow | undefined> {
+    return this.repository.findIntercompanyByCustomerBilling(customerBillingId);
   }
 
   // Loads an invoice in the scope with its names and line count, throwing when it is out of reach
@@ -465,7 +463,7 @@ export class SupplierBillingDomainService {
     if (invoice.source === SupplierBillingSourceValues.INTERCOMPANY) {
       throw new BadRequestException({
         label: 'Intercompany Invoice',
-        detail: `Invoice "${invoice.documentNumber}" is another of our companies' invoice for a stock transfer; it can't be changed here.`,
+        detail: `Invoice "${invoice.documentNumber}" is another of our companies' invoice for what it shipped us; it can't be changed here.`,
       });
     }
     if (invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;

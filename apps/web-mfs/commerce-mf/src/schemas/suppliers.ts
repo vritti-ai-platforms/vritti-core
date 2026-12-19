@@ -2,22 +2,40 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 
-export const createSupplierSchema = z.object({
-  partyId: z.uuid('Company or person is required'),
-  code: zodCodeField({ max: 100 }),
+// Whether a supplier is another business or a site of ours, as the supplier tables filter by it
+export const SupplierKindValues = {
+  EXTERNAL: 'EXTERNAL',
+  INTERNAL: 'INTERNAL',
+} as const;
+
+export type SupplierKind = (typeof SupplierKindValues)[keyof typeof SupplierKindValues];
+
+export const SUPPLIER_KIND_OPTIONS: { value: SupplierKind; label: string }[] = [
+  { value: SupplierKindValues.EXTERNAL, label: 'External' },
+  { value: SupplierKindValues.INTERNAL, label: 'Internal' },
+];
+
+const supplierMasterFields = {
   notes: z.string().max(500, 'Notes must be at most 500 characters'),
   purchasingBlocked: z.boolean(),
   postingBlocked: z.boolean(),
   isActive: z.boolean(),
-});
+};
 
-export const createInternalSupplierSchema = z.object({
-  siteId: z.uuid('Site is required'),
-  purchasingOrganizationIds: z
-    .array(z.uuid(), { error: 'Pick at least one purchasing organization' })
-    .min(1, 'Pick at least one purchasing organization')
-    .max(20, 'At most 20 purchasing organizations'),
-});
+export const createSupplierSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal(SupplierKindValues.EXTERNAL),
+    partyId: z.uuid('Company or person is required'),
+    code: zodCodeField({ max: 100 }),
+    ...supplierMasterFields,
+  }),
+  z.object({
+    kind: z.literal(SupplierKindValues.INTERNAL),
+    partyId: z.uuid('Legal entity is required'),
+    siteId: z.uuid('Site is required'),
+    ...supplierMasterFields,
+  }),
+]);
 
 export const updateSupplierSchema = z.object({
   code: zodCodeField({ max: 100 }),
@@ -69,29 +87,25 @@ export const setSupplierItemDefaultLeadTimeSchema = z.object({
 export type SetSupplierItemDefaultLeadTimeFormData = z.infer<typeof setSupplierItemDefaultLeadTimeSchema>;
 
 export type CreateSupplierFormData = z.infer<typeof createSupplierSchema>;
-export type CreateInternalSupplierFormData = z.infer<typeof createInternalSupplierSchema>;
 export type UpdateSupplierFormData = z.infer<typeof updateSupplierSchema>;
 export type AddSupplierItemFormData = z.infer<typeof addSupplierItemSchema>;
 export type AddInventoryItemSupplierFormData = z.infer<typeof addInventoryItemSupplierSchema>;
 export type UpdateSupplierItemFormData = z.infer<typeof updateSupplierItemSchema>;
 
-export interface CreateSupplierPayload {
-  partyId: string;
-  code: string;
+interface CreateSupplierMasterFields {
   notes: string | null;
   purchasingBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
 }
 
-// Makes a site of ours a supplier to the purchasing organizations given, enrolled in each to supply by stock transfer
-export interface CreateInternalSupplierPayload {
-  siteId: string;
-  purchasingOrganizationIds: string[];
-}
+// Another business or person under a code of its own, or a site of ours under its legal entity's company and its code
+export type CreateSupplierPayload =
+  | (CreateSupplierMasterFields & { kind: typeof SupplierKindValues.EXTERNAL; partyId: string; code: string })
+  | (CreateSupplierMasterFields & { kind: typeof SupplierKindValues.INTERNAL; partyId: string; siteId: string });
 
 export interface UpdateSupplierPayload {
-  code: string;
+  code?: string;
   notes: string | null;
 }
 
@@ -177,19 +191,6 @@ export interface SupplyingSite {
   code: string;
 }
 
-// Whether a supplier is another business or a site of ours, as the supplier tables filter by it
-export const SupplierKindValues = {
-  EXTERNAL: 'EXTERNAL',
-  INTERNAL: 'INTERNAL',
-} as const;
-
-export type SupplierKind = (typeof SupplierKindValues)[keyof typeof SupplierKindValues];
-
-export const SUPPLIER_KIND_OPTIONS: { value: SupplierKind; label: string }[] = [
-  { value: SupplierKindValues.EXTERNAL, label: 'External' },
-  { value: SupplierKindValues.INTERNAL, label: 'Internal' },
-];
-
 // A supplier of the organization; its blocks stop buying in every purchasing organization and posting in every legal
 // entity. An internal supplier names the site of ours it is; an external one has none
 export interface SupplierData {
@@ -213,9 +214,18 @@ export const SupplierPartyTypeValues = {
 
 export type SupplierPartyType = (typeof SupplierPartyTypeValues)[keyof typeof SupplierPartyTypeValues];
 
-export const SUPPLIER_PARTY_TYPE_OPTIONS: { value: SupplierPartyType; label: string }[] = [
-  { value: SupplierPartyTypeValues.COMPANY, label: 'Company' },
-  { value: SupplierPartyTypeValues.PERSON, label: 'Person' },
+// What a new supplier is, as the add dialog asks: a company, a person or a site of ours
+export const NewSupplierTypeValues = {
+  ...SupplierPartyTypeValues,
+  SITE: 'SITE',
+} as const;
+
+export type NewSupplierType = (typeof NewSupplierTypeValues)[keyof typeof NewSupplierTypeValues];
+
+export const NEW_SUPPLIER_TYPE_OPTIONS: { value: NewSupplierType; label: string }[] = [
+  { value: NewSupplierTypeValues.COMPANY, label: 'Company' },
+  { value: NewSupplierTypeValues.PERSON, label: 'Person' },
+  { value: NewSupplierTypeValues.SITE, label: 'Site of Ours' },
 ];
 
 export interface SupplierItemData {

@@ -8,6 +8,8 @@ import {
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inboundDeliverySourceEnum, inboundDeliveryStatusEnum } from './enums';
+import { inventoryItemQuants } from './inventory-item-quants';
+import { orderDeliveries } from './order-deliveries';
 import { purchaseOrderItems } from './purchase-orders';
 import { suppliers } from './suppliers';
 
@@ -29,6 +31,8 @@ export const inboundDeliveries = commerceSchema.table(
     supplierDeliveryNoteNumber: varchar('supplier_delivery_note_number', { length: 100 }),
     supplierDeliveryNoteDate: date('supplier_delivery_note_date', { mode: 'string' }),
     notes: text('notes'),
+    // The delivery one of our sites shipped it as; set exactly on a SHIPPED delivery
+    orderDeliveryId: uuid('order_delivery_id').references(() => orderDeliveries.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -40,6 +44,11 @@ export const inboundDeliveries = commerceSchema.table(
     index('idx_inbound_deliveries_site').on(table.organizationId, table.siteId),
     index('idx_inbound_deliveries_supplier').on(table.supplierId),
     index('idx_inbound_deliveries_supplier_note').on(table.supplierId, table.supplierDeliveryNoteNumber),
+    unique('uq_inbound_deliveries_order_delivery').on(table.orderDeliveryId),
+    check(
+      'inbound_deliveries_shipped_chk',
+      sql`(${table.source}::text = 'SHIPPED') = (${table.orderDeliveryId} is not null)`,
+    ),
     ...siteDocumentPolicies(),
   ],
 );
@@ -76,3 +85,33 @@ export const inboundDeliveryLines = commerceSchema.table(
 
 export type InboundDeliveryLine = typeof inboundDeliveryLines.$inferSelect;
 export type NewInboundDeliveryLine = typeof inboundDeliveryLines.$inferInsert;
+
+export const inboundDeliveryLineQuants = commerceSchema.table(
+  'inbound_delivery_line_quants',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    inboundDeliveryLineId: uuid('inbound_delivery_line_id')
+      .notNull()
+      .references(() => inboundDeliveryLines.id, { onDelete: 'cascade' }),
+    transitQuantId: uuid('transit_quant_id')
+      .notNull()
+      .references(() => inventoryItemQuants.id, { onDelete: 'restrict' }),
+    // In the item's stock unit
+    quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index('idx_inbound_delivery_line_quants_line').on(table.inboundDeliveryLineId),
+    check('inbound_delivery_line_quants_quantity_chk', sql`${table.quantity} > 0`),
+    ...scopeFromOwnerPolicies({
+      owner: inboundDeliveries,
+      fk: table.inboundDeliveryLineId,
+      ownerIs: 'siteDocument',
+      through: [{ table: inboundDeliveryLines, fk: (line) => line.inboundDeliveryId }],
+    }),
+  ],
+);
+
+export type InboundDeliveryLineQuant = typeof inboundDeliveryLineQuants.$inferSelect;
+export type NewInboundDeliveryLineQuant = typeof inboundDeliveryLineQuants.$inferInsert;

@@ -37,6 +37,9 @@ export class GoodsReceiptItemDto {
   rejectedQuantity: number;
   receivedPrimaryQty: number;
   rejectedPrimaryQty: number;
+  // Lost or damaged on its way from another of our sites, written off when the receipt is posted
+  writtenOffQuantity: number;
+  writtenOffPrimaryQty: number;
   acceptedQty: number;
   distributedQty: number;
   orderedQty: number;
@@ -114,6 +117,8 @@ export class GoodsReceiptItemDto {
     dto.rejectedQuantity = row.rejectedQuantity;
     dto.receivedPrimaryQty = row.receivedPrimaryQty;
     dto.rejectedPrimaryQty = row.rejectedPrimaryQty;
+    dto.writtenOffQuantity = row.writtenOffQuantity;
+    dto.writtenOffPrimaryQty = row.writtenOffPrimaryQty;
     dto.acceptedQty = acceptedQty.toNumber();
     dto.distributedQty = row.distributedQty;
     dto.orderedQty = row.orderedQty;

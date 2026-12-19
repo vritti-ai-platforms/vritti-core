@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."b2b_order_terms" ADD COLUMN "purchase_order_number" varchar(50) NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."parties" DROP CONSTRAINT "parties_fiscal_year_start_month_chk", ADD CONSTRAINT "parties_fiscal_year_start_month_chk" CHECK (("legal_entity_id" IS NULL AND "fiscal_year_start_month" IS NULL) OR ("legal_entity_id" IS NOT NULL AND "fiscal_year_start_month" BETWEEN 1 AND 12));

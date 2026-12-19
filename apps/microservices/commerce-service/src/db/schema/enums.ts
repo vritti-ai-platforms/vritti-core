@@ -27,7 +27,7 @@ export const BOM_RULES = {
   [FulfilmentTypeValues.SERVICE]: { min: 0, max: Number.POSITIVE_INFINITY },
 } as const;
 
-export const orderSourceEnum = commerceSchema.enum('order_source', ['ONLINE', 'WALK_IN', 'STAFF']);
+export const orderSourceEnum = commerceSchema.enum('order_source', ['ONLINE', 'WALK_IN', 'STAFF', 'PURCHASE_ORDER']);
 // OPEN → PAID → CONVERTED; it ends unpaid as EXPIRED (its 30-minute window closed) or CANCELLED (the shopper cancelled
 // or replaced it) — a late payment still converts either, unless the checkout was replaced
 export const checkoutStatusEnum = commerceSchema.enum('checkout_status', [
@@ -104,6 +104,7 @@ export const OrderSourceValues = {
   ONLINE: 'ONLINE' as const,
   WALK_IN: 'WALK_IN' as const,
   STAFF: 'STAFF' as const,
+  PURCHASE_ORDER: 'PURCHASE_ORDER' as const,
 };
 
 export const OrderStatusValues = {
@@ -346,6 +347,13 @@ export const GoodsReceiptStatusValues = {
 };
 export type GoodsReceiptStatus = (typeof goodsReceiptStatusEnum.enumValues)[number];
 
+export const transitLossBearerEnum = commerceSchema.enum('transit_loss_bearer', ['SUPPLYING', 'RECEIVING']);
+export type TransitLossBearer = (typeof transitLossBearerEnum.enumValues)[number];
+export const TransitLossBearerValues = {
+  SUPPLYING: 'SUPPLYING',
+  RECEIVING: 'RECEIVING',
+} as const satisfies Record<TransitLossBearer, TransitLossBearer>;
+
 export const inboundDeliveryStatusEnum = commerceSchema.enum('inbound_delivery_status', [
   'PLANNED',
   'IN_TRANSIT',
@@ -368,11 +376,13 @@ export const inboundDeliverySourceEnum = commerceSchema.enum('inbound_delivery_s
   'ANNOUNCED',
   'GOODS_RECEIPT',
   'SUPPLIER_BILLING',
+  'SHIPPED',
 ]);
 export const InboundDeliverySourceValues = {
   ANNOUNCED: 'ANNOUNCED' as const,
   GOODS_RECEIPT: 'GOODS_RECEIPT' as const,
   SUPPLIER_BILLING: 'SUPPLIER_BILLING' as const,
+  SHIPPED: 'SHIPPED' as const,
 };
 export type InboundDeliverySource = (typeof inboundDeliverySourceEnum.enumValues)[number];
 
@@ -555,57 +565,12 @@ export const StockAdjustmentStatusValues = {
 };
 export type StockAdjustmentStatus = (typeof stockAdjustmentStatusEnum.enumValues)[number];
 
-export const stockTransferStatusEnum = commerceSchema.enum('stock_transfer_status', [
-  'DRAFT',
-  'REQUESTED',
-  'COMPLETED',
-  'CANCELLED',
-]);
-export type StockTransferStatus = (typeof stockTransferStatusEnum.enumValues)[number];
-export const StockTransferStatusValues = {
-  DRAFT: 'DRAFT',
-  REQUESTED: 'REQUESTED',
-  COMPLETED: 'COMPLETED',
-  CANCELLED: 'CANCELLED',
-} as const satisfies Record<StockTransferStatus, StockTransferStatus>;
-
-export const stockTransferDocumentTypeEnum = commerceSchema.enum('stock_transfer_document_type', [
-  'DELIVERY_NOTE',
-  'TAX_INVOICE',
-]);
-export type StockTransferDocumentType = (typeof stockTransferDocumentTypeEnum.enumValues)[number];
-export const StockTransferDocumentTypeValues = {
-  DELIVERY_NOTE: 'DELIVERY_NOTE',
-  TAX_INVOICE: 'TAX_INVOICE',
-} as const satisfies Record<StockTransferDocumentType, StockTransferDocumentType>;
-
-export const stockTransferReceiptLineTypeEnum = commerceSchema.enum('stock_transfer_receipt_line_type', [
-  'RECEIVED',
-  'WRITTEN_OFF',
-]);
-export type StockTransferReceiptLineType = (typeof stockTransferReceiptLineTypeEnum.enumValues)[number];
-export const StockTransferReceiptLineTypeValues = {
-  RECEIVED: 'RECEIVED',
-  WRITTEN_OFF: 'WRITTEN_OFF',
-} as const satisfies Record<StockTransferReceiptLineType, StockTransferReceiptLineType>;
-
-// Whose loss stock written off on the way is, between two legal entities: the supplying one credits it, the receiving
-// one bears it
-export const stockTransferLossBearerEnum = commerceSchema.enum('stock_transfer_loss_bearer', [
-  'SUPPLYING',
-  'RECEIVING',
-]);
-export type StockTransferLossBearer = (typeof stockTransferLossBearerEnum.enumValues)[number];
-export const StockTransferLossBearerValues = {
-  SUPPLYING: 'SUPPLYING',
-  RECEIVING: 'RECEIVING',
-} as const satisfies Record<StockTransferLossBearer, StockTransferLossBearer>;
-
-export const orderTypeEnum = commerceSchema.enum('order_type', ['DINE_IN', 'TAKEAWAY', 'DELIVERY']);
+export const orderTypeEnum = commerceSchema.enum('order_type', ['DINE_IN', 'TAKEAWAY', 'DELIVERY', 'B2B']);
 export const OrderTypeValues = {
   DINE_IN: 'DINE_IN' as const,
   TAKEAWAY: 'TAKEAWAY' as const,
   DELIVERY: 'DELIVERY' as const,
+  B2B: 'B2B' as const,
 };
 export type OrderType = (typeof orderTypeEnum.enumValues)[number];
 
@@ -725,37 +690,34 @@ export const TaxTreatmentValues = {
   OUT_OF_SCOPE: 'OUT_OF_SCOPE',
 } as const satisfies Record<TaxTreatment, TaxTreatment>;
 
-export const salesInvoiceDocumentTypeEnum = commerceSchema.enum('sales_invoice_document_type', [
+export const customerBillingDocumentTypeEnum = commerceSchema.enum('customer_billing_document_type', [
   'INVOICE',
   'CREDIT_NOTE',
 ]);
-export type SalesInvoiceDocumentType = (typeof salesInvoiceDocumentTypeEnum.enumValues)[number];
-export const SalesInvoiceDocumentTypeValues = {
+export type CustomerBillingDocumentType = (typeof customerBillingDocumentTypeEnum.enumValues)[number];
+export const CustomerBillingDocumentTypeValues = {
   INVOICE: 'INVOICE',
   CREDIT_NOTE: 'CREDIT_NOTE',
-} as const satisfies Record<SalesInvoiceDocumentType, SalesInvoiceDocumentType>;
+} as const satisfies Record<CustomerBillingDocumentType, CustomerBillingDocumentType>;
 
-export const salesInvoiceSourceTypeEnum = commerceSchema.enum('sales_invoice_source_type', [
-  'STOCK_TRANSFER_ISSUE',
-  'STOCK_TRANSFER_RECEIPT',
-]);
-export type SalesInvoiceSourceType = (typeof salesInvoiceSourceTypeEnum.enumValues)[number];
-export const SalesInvoiceSourceTypeValues = {
-  STOCK_TRANSFER_ISSUE: 'STOCK_TRANSFER_ISSUE',
-  STOCK_TRANSFER_RECEIPT: 'STOCK_TRANSFER_RECEIPT',
-} as const satisfies Record<SalesInvoiceSourceType, SalesInvoiceSourceType>;
+export const customerBillingLineTypeEnum = commerceSchema.enum('customer_billing_line_type', ['ITEM', 'CHARGE']);
+export type CustomerBillingLineType = (typeof customerBillingLineTypeEnum.enumValues)[number];
+export const CustomerBillingLineTypeValues = {
+  ITEM: 'ITEM',
+  CHARGE: 'CHARGE',
+} as const satisfies Record<CustomerBillingLineType, CustomerBillingLineType>;
 
-export const salesInvoicePaymentStatusEnum = commerceSchema.enum('sales_invoice_payment_status', [
+export const customerBillingPaymentStatusEnum = commerceSchema.enum('customer_billing_payment_status', [
   'UNPAID',
   'PARTIAL',
   'PAID',
 ]);
-export type SalesInvoicePaymentStatus = (typeof salesInvoicePaymentStatusEnum.enumValues)[number];
-export const SalesInvoicePaymentStatusValues = {
+export type CustomerBillingPaymentStatus = (typeof customerBillingPaymentStatusEnum.enumValues)[number];
+export const CustomerBillingPaymentStatusValues = {
   UNPAID: 'UNPAID',
   PARTIAL: 'PARTIAL',
   PAID: 'PAID',
-} as const satisfies Record<SalesInvoicePaymentStatus, SalesInvoicePaymentStatus>;
+} as const satisfies Record<CustomerBillingPaymentStatus, CustomerBillingPaymentStatus>;
 
 export const settlementMethodEnum = commerceSchema.enum('settlement_method', ['BANK_TRANSFER', 'NETTING']);
 export type SettlementMethod = (typeof settlementMethodEnum.enumValues)[number];

@@ -14,6 +14,7 @@ import { OrderOverview } from './components/OrderOverview';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
 import { OrderStepBadge } from './components/OrderStepBadge';
 import { orderStepperProps } from './components/OrderStepBar';
+import { OrderTransportDocument } from './components/OrderTransportDocument';
 import { orderStatusStep } from './components/order-flow';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
 import { OrderStepView } from './steps/OrderStepView';
@@ -74,6 +75,8 @@ export const OrderDetailPage = () => {
       />
 
       <OrderAttentionAlerts order={order} />
+
+      {order.b2b && <OrderTransportDocument order={order} />}
 
       <OrderStepView order={order} viewed={viewed} />
 

@@ -6,7 +6,6 @@ import {
   isNotNull,
   isNull,
   lte,
-  ne,
   notInArray,
   or,
   type SQL,
@@ -16,17 +15,19 @@ import { type AnyPgColumn, alias, QueryBuilder, unionAll } from '@vritti/api-sdk
 import {
   GoodsReceiptStatusValues,
   InboundDeliveryStatusValues,
+  OrderStatusValues,
+  OrderTypeValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
   type PurchaseType,
-  StockTransferReceiptLineTypeValues,
-  StockTransferStatusValues,
   SupplierBillingLineTypeValues,
 } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import type { SiteOnOrderSql } from './inventory-item-sites';
+import { orderItemComponents } from './order-item-components';
+import { orderItemQuantAllocations, orderItems, orders } from './orders';
 import { parties } from './parties';
 import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItemOrderDay, purchaseItems } from './purchase-items';
@@ -37,23 +38,8 @@ import {
   purchaseOrderItems,
   purchaseOrders,
 } from './purchase-orders';
-import { ORDERED_FIRST_PURCHASE_TYPES, TRANSFERRED_PURCHASE_TYPES } from './purchase-types';
+import { ORDERED_FIRST_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
-import { stockTransferIssueLines } from './stock-transfer-issue-lines';
-import { stockTransferIssues } from './stock-transfer-issues';
-import { stockTransferItems } from './stock-transfer-items';
-import {
-  COMMITTING_TRANSFER_STATUSES,
-  INCOMING_TRANSFER_STATUSES,
-  itemDueStockQty,
-  itemIncomingStockQty,
-  itemIssuedStockQty,
-  itemSettledStockQty,
-  itemToIssueStockQty,
-} from './stock-transfer-quantities';
-import { stockTransferReceiptLines } from './stock-transfer-receipt-lines';
-import { stockTransferReceipts } from './stock-transfer-receipts';
-import { stockTransfers } from './stock-transfers';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
 import { supplierPoEnrollments } from './supplier-po-enrollments';
 import { supplierQuotationItems, supplierQuotations } from './supplier-quotations';
@@ -127,47 +113,8 @@ const inTransitOnOrderLine = () => {
     )})`;
 };
 
-// The transfer statuses whose lines are on their way to being met, once the supplying site is asked: requested, and
-// completed
-const SENT_TRANSFER_STATUSES = [StockTransferStatusValues.REQUESTED, StockTransferStatusValues.COMPLETED];
-
-// Every line of the stock transfers the outer purchase item's allocations are on, shaped as a schedule line of its own
-// line: due what is requested less cancelled and written off, ordered once the transfer is requested, on its way what is
-// issued and not yet received or written off. A transfer is never invoiced to the receiving site, so what it receives is
-// settled as an invoiced PO line is
-const transferLineAmounts = () => {
-  const received = itemSettledStockQty(stockTransferItems.id, StockTransferReceiptLineTypeValues.RECEIVED);
-  const writtenOff = itemSettledStockQty(stockTransferItems.id, StockTransferReceiptLineTypeValues.WRITTEN_OFF);
-  return new QueryBuilder()
-    .select({
-      id: sql<string>`${stockTransferItems.id}`.as('schedule_line_id'),
-      lineId: sql<string>`${stockTransferItems.id}`.as('line_id'),
-      deliveryDate: sql<string>`${stockTransferItems.neededBy}`.as('delivery_date'),
-      allocationId: sql<string | null>`${stockTransferItems.purchaseItemAllocationId}`.as('allocation_id'),
-      purchaseItemId: sql<string | null>`${purchaseItemAllocations.purchaseItemId}`.as('purchase_item_id'),
-      isTransfer: sql<boolean>`true`.as('is_transfer'),
-      isLive: sql<boolean>`${stockTransfers.status} <> ${StockTransferStatusValues.CANCELLED}`.as('is_live'),
-      isSent: sql<boolean>`${inArray(stockTransfers.status, SENT_TRANSFER_STATUSES)}`.as('is_sent'),
-      isDrafted: sql<boolean>`${eq(stockTransfers.status, StockTransferStatusValues.DRAFT)}`.as('is_drafted'),
-      isAwaitingApproval: sql<boolean>`false`.as('is_awaiting_approval'),
-      documentNumber: sql<string>`${stockTransfers.transferNumber}`.as('document_number'),
-      due: sql<number>`${itemDueStockQty()}`.as('due'),
-      lineOrdered: sql<number>`${itemDueStockQty()}`.as('line_ordered'),
-      lineReceived: sql<number>`${received}`.as('line_received'),
-      lineInTransit: sql<number>`${itemIssuedStockQty(stockTransferItems.id)} - ${received} - ${writtenOff}`.as(
-        'line_in_transit',
-      ),
-      lineInvoiced: sql<number>`${received}`.as('line_invoiced'),
-    })
-    .from(stockTransferItems)
-    .innerJoin(stockTransfers, eq(stockTransfers.id, stockTransferItems.stockTransferId))
-    .innerJoin(purchaseItemAllocations, eq(purchaseItemAllocations.id, stockTransferItems.purchaseItemAllocationId))
-    .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id));
-};
-
-// Every schedule line of the PO lines the outer purchase item's allocations are scheduled on, and every line of the stock
-// transfers they are on (transferLineAmounts), with its allocation, its document number and what of its line it
-// accounts for: ordered once its PO is sent, drafted or awaiting approval before. A line scheduled once gives its one
+// Every schedule line of the PO lines the outer purchase item's allocations are scheduled on, with its allocation, its
+// document number and what of its line it accounts for: ordered once its PO is sent, drafted or awaiting approval before. A line scheduled once gives its one
 // schedule line the line's own numbers (free goods and over-delivery included); a line scheduled several times spreads
 // received, on its way and invoiced over them earliest first, keeping free goods and over-delivery on the line
 const scheduleLineProgress = () => {
@@ -178,7 +125,6 @@ const scheduleLineProgress = () => {
       deliveryDate: sql<string>`${purchaseOrderScheduleLines.deliveryDate}`.as('delivery_date'),
       allocationId: sql<string | null>`${purchaseOrderScheduleLines.purchaseItemAllocationId}`.as('allocation_id'),
       purchaseItemId: sql<string | null>`${purchaseItemAllocations.purchaseItemId}`.as('purchase_item_id'),
-      isTransfer: sql<boolean>`false`.as('is_transfer'),
       isLive: sql<boolean>`${liveOrder}`.as('is_live'),
       isSent: sql<boolean>`${inArray(purchaseOrders.status, SENT_ORDER_STATUSES)}`.as('is_sent'),
       isDrafted: sql<boolean>`${inArray(purchaseOrders.status, DRAFTED_ORDER_STATUSES)}`.as('is_drafted'),
@@ -197,7 +143,11 @@ const scheduleLineProgress = () => {
         'line_received',
       ),
       lineInTransit: sql<number>`${inTransitOnOrderLine()}`.as('line_in_transit'),
-      lineInvoiced: sql<number>`${purchaseOrderItems.invoicedPrimaryQty}`.as('line_invoiced'),
+      // A PO no invoice follows is settled once received
+      lineInvoiced:
+        sql<number>`case when ${purchaseOrders.invoiceExpected} then ${purchaseOrderItems.invoicedPrimaryQty} else ${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty} end`.as(
+          'line_invoiced',
+        ),
     })
     .from(purchaseOrderScheduleLines)
     .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
@@ -218,7 +168,7 @@ const scheduleLineProgress = () => {
           ),
         )})`,
     );
-  const amounts = unionAll(orderLineAmounts, transferLineAmounts()).as('schedule_line_amounts');
+  const amounts = orderLineAmounts.as('schedule_line_amounts');
   const columns = {
     lineId: sql`${amounts.lineId}`,
     deliveryDate: sql`${amounts.deliveryDate}`,
@@ -233,7 +183,6 @@ const scheduleLineProgress = () => {
       allocationId: sql<string | null>`${amounts.allocationId}`.as('allocation_id'),
       purchaseItemId: sql<string | null>`${amounts.purchaseItemId}`.as('purchase_item_id'),
       documentNumber: sql<string>`${amounts.documentNumber}`.as('document_number'),
-      isTransfer: sql<boolean>`${amounts.isTransfer}`.as('is_transfer'),
       isLive: sql<boolean>`${amounts.isLive}`.as('is_live'),
       ordered:
         sql<number>`case when not ${amounts.isSent} then 0 when ${isOnlyScheduleLine} then ${amounts.lineOrdered} else ${amounts.due} end`.as(
@@ -265,29 +214,17 @@ const overScheduleLines = (amount: (progress: ScheduleLineProgress) => SQL) => {
     .where(sql`${progress.purchaseItemId} = ${purchaseItems.id}`)})`.mapWith(Number);
 };
 
-// What an allocation's schedule lines on POs not cancelled or rejected (drafts included) and its lines on transfers not
-// cancelled still hold, in primary units: their quantity less what was cancelled of them (and, of a transfer line, what
-// was written off on the way)
+// What an allocation's schedule lines on POs not cancelled or rejected (drafts included) still hold, in primary units:
+// their quantity less what was cancelled of them
 export function allocationScheduled(allocationId: AnyPgColumn): SQL<number> {
-  const onOrders = new QueryBuilder()
+  return sql<number>`(${new QueryBuilder()
     .select({
       total: sql`coalesce(sum(${purchaseOrderScheduleLines.primaryUomQty} - ${purchaseOrderScheduleLines.cancelledPrimaryQty}), 0)`,
     })
     .from(purchaseOrderScheduleLines)
     .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
     .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
-    .where(and(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, allocationId), liveOrder));
-  const onTransfers = new QueryBuilder()
-    .select({ total: sql`coalesce(sum(${itemDueStockQty()}), 0)` })
-    .from(stockTransferItems)
-    .innerJoin(stockTransfers, eq(stockTransfers.id, stockTransferItems.stockTransferId))
-    .where(
-      and(
-        eq(stockTransferItems.purchaseItemAllocationId, allocationId),
-        ne(stockTransfers.status, StockTransferStatusValues.CANCELLED),
-      ),
-    );
-  return sql<number>`((${onOrders}) + (${onTransfers}))`.mapWith(Number);
+    .where(and(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, allocationId), liveOrder))})`.mapWith(Number);
 }
 
 export interface PurchaseAllocationProgress {
@@ -298,33 +235,29 @@ export interface PurchaseAllocationProgress {
   received: number;
   invoiced: number;
   poNumbers: string[];
-  transferNumbers: string[];
 }
 
-// The numbers of the live POs, or of the live stock transfers, among the given progress rows
-const liveNumbers = (progress: ScheduleLineProgress, ofTransfers: boolean) =>
-  sql<
-    string[]
-  >`coalesce(json_agg(distinct ${progress.documentNumber}) filter (where ${progress.isLive} and ${progress.isTransfer} = ${ofTransfers}), '[]'::json)`;
+// The numbers of the live POs among the given progress rows
+const liveNumbers = (progress: ScheduleLineProgress) =>
+  sql<string[]>`coalesce(json_agg(distinct ${progress.documentNumber}) filter (where ${progress.isLive}), '[]'::json)`;
 
-// How far the outer allocation of the outer purchase item has got through its schedule lines and transfer lines, as
-// JSON: what POs and transfers not cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs
-// or requested transfers, received and invoiced, and the numbers of its POs and transfers not cancelled
+// How far the outer allocation of the outer purchase item has got through its schedule lines, as JSON: what POs not
+// cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs, received and invoiced, and the
+// numbers of its POs not cancelled
 export function allocationProgress(): SQL<PurchaseAllocationProgress> {
   const progress = scheduleLineProgress();
   const total = (amount: SQL) => sql`coalesce(sum(${amount}), 0)`;
   return sql<PurchaseAllocationProgress>`(${new QueryBuilder()
     .select({
-      progress: sql`json_build_object('scheduled', ${allocationScheduled(purchaseItemAllocations.id)}, 'drafted', ${total(sql`${progress.drafted}`)}, 'awaitingApproval', ${total(sql`${progress.awaitingApproval}`)}, 'ordered', ${total(sql`${progress.ordered}`)}, 'received', ${total(sql`${progress.received}`)}, 'invoiced', ${total(sql`${progress.invoiced}`)}, 'poNumbers', ${liveNumbers(progress, false)}, 'transferNumbers', ${liveNumbers(progress, true)})`,
+      progress: sql`json_build_object('scheduled', ${allocationScheduled(purchaseItemAllocations.id)}, 'drafted', ${total(sql`${progress.drafted}`)}, 'awaitingApproval', ${total(sql`${progress.awaitingApproval}`)}, 'ordered', ${total(sql`${progress.ordered}`)}, 'received', ${total(sql`${progress.received}`)}, 'invoiced', ${total(sql`${progress.invoiced}`)}, 'poNumbers', ${liveNumbers(progress)})`,
     })
     .from(progress)
     .where(sql`${progress.allocationId} = ${purchaseItemAllocations.id}`)})`;
 }
 
-// How far the outer allocation of the outer purchase item has got, for a lateral join after both are joined: what POs and
-// transfers not cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs or requested
-// transfers, on its way, received and invoiced, and the numbers of its POs and transfers not cancelled; zeros and no
-// numbers where the outer allocation is null. Read once per row, so the item list's bucket filter and its columns share
+// How far the outer allocation of the outer purchase item has got, for a lateral join after both are joined: what POs not
+// cancelled hold of it, what is on a draft or waiting for approval, ordered on sent POs, on its way, received and
+// invoiced, and the numbers of its POs not cancelled; zeros and no numbers where the outer allocation is null. Read once per row, so the item list's bucket filter and its columns share
 // it
 export const allocationRowProgress = (() => {
   const progress = scheduleLineProgress();
@@ -338,8 +271,7 @@ export const allocationRowProgress = (() => {
       inTransit: total(sql`${progress.inTransit}`).as('in_transit'),
       received: total(sql`${progress.received}`).as('received'),
       invoiced: total(sql`${progress.invoiced}`).as('invoiced'),
-      poNumbers: liveNumbers(progress, false).as('po_numbers'),
-      transferNumbers: liveNumbers(progress, true).as('transfer_numbers'),
+      poNumbers: liveNumbers(progress).as('po_numbers'),
     })
     .from(progress)
     .where(sql`${progress.allocationId} = ${purchaseItemAllocations.id}`)
@@ -419,8 +351,8 @@ export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuild
     ),
   )})`;
 
-// Whether the outer released item has an allocation to a supplier that orders on purchase orders or supplies by stock
-// transfer (not a direct type) with quantity still to put on a PO or transfer, on a purchase still receiving
+// Whether the outer released item has an allocation to a supplier that orders on purchase orders (not a direct type)
+// with quantity still to put on one, on a purchase still receiving
 const readyToOrder = () =>
   sql`exists (${new QueryBuilder()
     .select({ one: sql`1` })
@@ -431,7 +363,7 @@ const readyToOrder = () =>
         eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
         isNotNull(purchaseItems.releasedAt),
         isNull(purchases.receivingClosedAt),
-        inArray(allocationPurchaseType, [...ORDERED_FIRST_PURCHASE_TYPES, ...TRANSFERRED_PURCHASE_TYPES]),
+        inArray(allocationPurchaseType, ORDERED_FIRST_PURCHASE_TYPES),
         sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
       ),
     )})`;
@@ -484,26 +416,17 @@ export const purchaseItemProgress = {
 // The lines of what is already coming to a site, in primary units — the receipts a purchase is netted against, as SAP MRP
 // nets open POs and purchase requisitions — each with the item and site it is for:
 // - onPo: open PO lines on POs not cancelled, rejected or delivered in full — ordered plus free, less cancelled, less what
-//   was received net of returns; goods on an inbound delivery are part of it, never extra
+//   was received net of returns; goods on an inbound delivery or in transit from one of our sites are part of it, never
+//   extra
 // - requested: the lines of Open purchases still receiving, each with what it still has to have ordered — its quantity
-//   less what its allocations' schedule lines and transfer lines hold (drafts included), so nothing is counted twice
-// - incomingTransfer: the lines of draft and requested stock transfers to the site, each with what is still coming — in
-//   transit included, as transit stock is not on hand
-// - committed: the lines of requested stock transfers the site supplies, each with what it still has to issue — stock on
-//   hand already promised away, netted off the site's own
-const onOrderLine = (line: {
-  inventoryItemId: SQL;
-  siteId: SQL;
-  onPo: SQL;
-  requested: SQL;
-  incomingTransfer: SQL;
-  committed: SQL;
-}) => ({
+//   less what its allocations' schedule lines hold (drafts included), so nothing is counted twice
+// - committed: the lines of open B2B orders the site supplies, each with what it still has to ship — stock on hand
+//   already promised to another of our sites, netted off the site's own
+const onOrderLine = (line: { inventoryItemId: SQL; siteId: SQL; onPo: SQL; requested: SQL; committed: SQL }) => ({
   inventoryItemId: sql<string>`${line.inventoryItemId}`.as('inventory_item_id'),
   siteId: sql<string>`${line.siteId}`.as('site_id'),
   onPo: sql<number>`${line.onPo}`.as('on_po'),
   requested: sql<number>`${line.requested}`.as('requested'),
-  incomingTransfer: sql<number>`${line.incomingTransfer}`.as('incoming_transfer'),
   committed: sql<number>`${line.committed}`.as('committed'),
 });
 
@@ -515,7 +438,6 @@ const openOnPoLines = () =>
         siteId: sql`${purchaseOrders.siteId}`,
         onPo: purchaseOrderItemOpenQty,
         requested: sql`0`,
-        incomingTransfer: sql`0`,
         committed: sql`0`,
       }),
     )
@@ -546,7 +468,6 @@ const requestedLines = () =>
         siteId: sql`${purchaseItems.siteId}`,
         onPo: sql`0`,
         requested: stillRequestedQty,
-        incomingTransfer: sql`0`,
         committed: sql`0`,
       }),
     )
@@ -554,37 +475,51 @@ const requestedLines = () =>
     .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
     .where(purchaseStillRequesting);
 
-const incomingTransferLines = () =>
-  new QueryBuilder()
-    .select(
-      onOrderLine({
-        inventoryItemId: sql`${stockTransferItems.inventoryItemId}`,
-        siteId: sql`${stockTransfers.siteId}`,
-        onPo: sql`0`,
-        requested: sql`0`,
-        incomingTransfer: itemIncomingStockQty(),
-        committed: sql`0`,
-      }),
-    )
-    .from(stockTransfers)
-    .innerJoin(stockTransferItems, eq(stockTransferItems.stockTransferId, stockTransfers.id))
-    .where(inArray(stockTransfers.status, INCOMING_TRANSFER_STATUSES));
+// The order statuses of a B2B order that still has stock to ship
+const OPEN_ORDER_STATUSES = [
+  OrderStatusValues.UNFULFILLED,
+  OrderStatusValues.PACKING_IN_PROGRESS,
+  OrderStatusValues.SHIPMENT_PENDING,
+  OrderStatusValues.READY_FOR_PICKUP,
+];
 
-const committedTransferLines = () =>
+const openB2bOrder = and(eq(orders.type, OrderTypeValues.B2B), inArray(orders.status, OPEN_ORDER_STATUSES));
+
+// What open B2B orders still need set aside: each line's ordered quantity neither shipped nor set aside, in its item's
+// stock unit
+const unallocatedB2bLines = () =>
   new QueryBuilder()
     .select(
       onOrderLine({
-        inventoryItemId: sql`${stockTransferItems.inventoryItemId}`,
-        siteId: sql`${stockTransfers.supplyingSiteId}`,
+        inventoryItemId: sql`${orderItemComponents.inventoryItemId}`,
+        siteId: sql`${orders.siteId}`,
         onPo: sql`0`,
         requested: sql`0`,
-        incomingTransfer: sql`0`,
-        committed: itemToIssueStockQty(),
+        committed: sql`(${orderItems.quantity} - ${orderItems.shippedQuantity} - ${orderItems.allocatedQuantity}) * ${orderItemComponents.quantity}`,
       }),
     )
-    .from(stockTransfers)
-    .innerJoin(stockTransferItems, eq(stockTransferItems.stockTransferId, stockTransfers.id))
-    .where(inArray(stockTransfers.status, COMMITTING_TRANSFER_STATUSES));
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(orderItemComponents, eq(orderItemComponents.orderItemId, orderItems.id))
+    .where(openB2bOrder);
+
+// What open B2B orders hold set aside and has not yet left the site, held or packed
+const heldB2bLines = () =>
+  new QueryBuilder()
+    .select(
+      onOrderLine({
+        inventoryItemId: sql`${orderItemQuantAllocations.inventoryItemId}`,
+        siteId: sql`${orders.siteId}`,
+        onPo: sql`0`,
+        requested: sql`0`,
+        committed: sql`${orderItemQuantAllocations.quantity}`,
+      }),
+    )
+    .from(orderItemQuantAllocations)
+    .innerJoin(orders, eq(orders.id, orderItemQuantAllocations.orderId))
+    .where(
+      and(openB2bOrder, isNotNull(orderItemQuantAllocations.orderItemId), isNull(orderItemQuantAllocations.issuedAt)),
+    );
 
 // What is already coming to a site for one item and what it has promised away, read per row of the outer query on the
 // item and site columns given — for the values a page shows, each row reading only its item's lines (every one it ever
@@ -592,8 +527,7 @@ const committedTransferLines = () =>
 export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn): SiteOnOrderSql {
   const onPo = openOnPoLines().as('item_on_po_lines');
   const requested = requestedLines().as('item_requested_lines');
-  const incoming = incomingTransferLines().as('item_incoming_transfer_lines');
-  const committed = committedTransferLines().as('item_committed_transfer_lines');
+  const committed = unionAll(unallocatedB2bLines(), heldB2bLines()).as('item_committed_lines');
   return {
     onPo: sql<number>`(${new QueryBuilder()
       .select({ total: sql`coalesce(sum(${onPo.onPo}), 0)` })
@@ -603,10 +537,6 @@ export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgCol
       .select({ total: sql`coalesce(sum(${requested.requested}), 0)` })
       .from(requested)
       .where(and(eq(requested.inventoryItemId, inventoryItemId), eq(requested.siteId, siteId)))})`.mapWith(Number),
-    incomingTransfer: sql<number>`(${new QueryBuilder()
-      .select({ total: sql`coalesce(sum(${incoming.incomingTransfer}), 0)` })
-      .from(incoming)
-      .where(and(eq(incoming.inventoryItemId, inventoryItemId), eq(incoming.siteId, siteId)))})`.mapWith(Number),
     committed: sql<number>`(${new QueryBuilder()
       .select({ total: sql`coalesce(sum(${committed.committed}), 0)` })
       .from(committed)
@@ -614,15 +544,12 @@ export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgCol
   };
 }
 
-const siteOnOrderLines = unionAll(
-  openOnPoLines(),
-  requestedLines(),
-  incomingTransferLines(),
-  committedTransferLines(),
-).as('site_on_order_lines');
+const siteOnOrderLines = unionAll(openOnPoLines(), requestedLines(), unallocatedB2bLines(), heldB2bLines()).as(
+  'site_on_order_lines',
+);
 
 // What is already coming to each site for each item and what it has promised away, added up once over the open POs,
-// purchases and transfers, so a filter or list over a whole site costs what is open there rather than every line its
+// purchases and B2B orders, so a filter or list over a whole site costs what is open there rather than every line its
 // items ever had. Join it on item and site (siteOnOrderJoin) and read it through siteOnOrder; a left join nothing reads
 // is dropped by the planner, so a query can always carry it
 export const siteOnOrderByItem = new QueryBuilder()
@@ -631,7 +558,6 @@ export const siteOnOrderByItem = new QueryBuilder()
     siteId: siteOnOrderLines.siteId,
     onPo: sql<number>`sum(${siteOnOrderLines.onPo})`.as('on_po'),
     requested: sql<number>`sum(${siteOnOrderLines.requested})`.as('requested'),
-    incomingTransfer: sql<number>`sum(${siteOnOrderLines.incomingTransfer})`.as('incoming_transfer'),
     committed: sql<number>`sum(${siteOnOrderLines.committed})`.as('committed'),
   })
   .from(siteOnOrderLines)
@@ -647,7 +573,6 @@ export function siteOnOrderJoin(inventoryItemId: AnyPgColumn, siteId: AnyPgColum
 export const siteOnOrder: SiteOnOrderSql = {
   onPo: sql<number>`coalesce(${siteOnOrderByItem.onPo}, 0)`.mapWith(Number),
   requested: sql<number>`coalesce(${siteOnOrderByItem.requested}, 0)`.mapWith(Number),
-  incomingTransfer: sql<number>`coalesce(${siteOnOrderByItem.incomingTransfer}, 0)`.mapWith(Number),
   committed: sql<number>`coalesce(${siteOnOrderByItem.committed}, 0)`.mapWith(Number),
 };
 
@@ -739,9 +664,6 @@ export const PurchaseItemDocumentTypeValues = {
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   SUPPLIER_BILLING: 'SUPPLIER_BILLING',
-  STOCK_TRANSFER: 'STOCK_TRANSFER',
-  STOCK_TRANSFER_ISSUE: 'STOCK_TRANSFER_ISSUE',
-  STOCK_TRANSFER_RECEIPT: 'STOCK_TRANSFER_RECEIPT',
 } as const;
 export type PurchaseItemDocumentType =
   (typeof PurchaseItemDocumentTypeValues)[keyof typeof PurchaseItemDocumentTypeValues];
@@ -765,11 +687,8 @@ const documentLines = (
 
 const scheduledAllocation = eq(purchaseOrderScheduleLines.purchaseItemAllocationId, purchaseItemAllocations.id);
 
-const transferredAllocation = eq(stockTransferItems.purchaseItemAllocationId, purchaseItemAllocations.id);
-
 // Every document line that moves a purchase item: its PO lines, the inbound delivery lines, goods receipt items and
-// supplier invoice lines on them, its stock transfer lines and the issue and receipt lines on them (a receipt line's
-// status is whether it was received or written off); filter on purchaseItemId
+// supplier invoice lines on them; filter on purchaseItemId
 export const purchaseItemDocuments = unionAll(
   new QueryBuilder()
     .select(
@@ -847,54 +766,4 @@ export const purchaseItemDocuments = unionAll(
       ),
     )
     .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId)),
-  new QueryBuilder()
-    .select(
-      documentLines(PurchaseItemDocumentTypeValues.STOCK_TRANSFER, {
-        id: sql`${stockTransferItems.id}`,
-        documentId: sql`${stockTransfers.id}`,
-        documentNumber: sql`${stockTransfers.transferNumber}`,
-        status: sql`${stockTransfers.status}`,
-        date: sql`coalesce(${stockTransfers.requestedAt}, ${stockTransfers.createdAt})`,
-        supplierId: sql`${stockTransfers.supplierId}`,
-        primaryQty: sql`${stockTransferItems.stockQty}`,
-      }),
-    )
-    .from(purchaseItemAllocations)
-    .innerJoin(stockTransferItems, transferredAllocation)
-    .innerJoin(stockTransfers, eq(stockTransfers.id, stockTransferItems.stockTransferId)),
-  new QueryBuilder()
-    .select(
-      documentLines(PurchaseItemDocumentTypeValues.STOCK_TRANSFER_ISSUE, {
-        id: sql`${stockTransferIssueLines.id}`,
-        documentId: sql`${stockTransferIssues.id}`,
-        documentNumber: sql`${stockTransferIssues.issueNumber}`,
-        status: sql`case when ${stockTransferIssues.reversedAt} is null then ${stockTransferIssues.documentType}::text else 'REVERSED' end`,
-        date: sql`${stockTransferIssues.issueDate}`,
-        supplierId: sql`${stockTransfers.supplierId}`,
-        primaryQty: sql`${stockTransferIssueLines.stockQty}`,
-      }),
-    )
-    .from(purchaseItemAllocations)
-    .innerJoin(stockTransferItems, transferredAllocation)
-    .innerJoin(stockTransfers, eq(stockTransfers.id, stockTransferItems.stockTransferId))
-    .innerJoin(stockTransferIssueLines, eq(stockTransferIssueLines.stockTransferItemId, stockTransferItems.id))
-    .innerJoin(stockTransferIssues, eq(stockTransferIssues.id, stockTransferIssueLines.issueId)),
-  new QueryBuilder()
-    .select(
-      documentLines(PurchaseItemDocumentTypeValues.STOCK_TRANSFER_RECEIPT, {
-        id: sql`${stockTransferReceiptLines.id}`,
-        documentId: sql`${stockTransferReceipts.id}`,
-        documentNumber: sql`${stockTransferReceipts.receiptNumber}`,
-        status: sql`${stockTransferReceiptLines.lineType}`,
-        date: sql`${stockTransferReceipts.receiptDate}`,
-        supplierId: sql`${stockTransfers.supplierId}`,
-        primaryQty: sql`${stockTransferReceiptLines.stockQty}`,
-      }),
-    )
-    .from(purchaseItemAllocations)
-    .innerJoin(stockTransferItems, transferredAllocation)
-    .innerJoin(stockTransfers, eq(stockTransfers.id, stockTransferItems.stockTransferId))
-    .innerJoin(stockTransferIssueLines, eq(stockTransferIssueLines.stockTransferItemId, stockTransferItems.id))
-    .innerJoin(stockTransferReceiptLines, eq(stockTransferReceiptLines.issueLineId, stockTransferIssueLines.id))
-    .innerJoin(stockTransferReceipts, eq(stockTransferReceipts.id, stockTransferReceiptLines.receiptId)),
 ).as('purchase_item_documents');

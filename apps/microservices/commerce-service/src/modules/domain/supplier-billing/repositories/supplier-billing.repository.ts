@@ -4,6 +4,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, asc, eq, exists, getColumns, gt, ilike, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  customerBilling,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
   goodsReceipts,
@@ -21,7 +22,6 @@ import {
   SupplierBillingDocumentTypeValues,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
-  salesInvoices,
   selfInvoiceNumberSeq,
   supplierBilling,
   supplierBillingHolds,
@@ -98,13 +98,13 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     });
   }
 
-  // Loads the receiving legal entity's copy of another legal entity's sales invoice with its names and line count
-  async findIntercompanyBySalesInvoice(salesInvoiceId: string): Promise<SupplierBillingRow | undefined> {
+  // Loads the receiving legal entity's copy of another legal entity's customer invoice with its names and line count
+  async findIntercompanyByCustomerBilling(customerBillingId: string): Promise<SupplierBillingRow | undefined> {
     const [row] = await this.findAllWithSelect<SupplierBillingRow>({
       select: this.selection(),
       joins: this.joins(),
       where: and(
-        eq(supplierBilling.salesInvoiceId, salesInvoiceId),
+        eq(supplierBilling.customerBillingId, customerBillingId),
         eq(supplierBilling.documentType, SupplierBillingDocumentTypeValues.INVOICE),
         eq(supplierBilling.source, SupplierBillingSourceValues.INTERCOMPANY),
       ),
@@ -215,24 +215,6 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return row ?? { invoiceCount: 0, heldInvoiceCount: 0, invoicedPrimaryQty: '0', duePrimaryQty: '0' };
   }
 
-  // The posted invoices another legal entity raised for the transfer issues, as booked here
-  async findIntercompanyIdsForIssues(issueIds: string[]): Promise<string[]> {
-    if (issueIds.length === 0) return [];
-    const rows = await this.db
-      .select({ id: supplierBilling.id })
-      .from(supplierBilling)
-      .innerJoin(salesInvoices, eq(salesInvoices.id, supplierBilling.salesInvoiceId))
-      .where(
-        and(
-          inArray(salesInvoices.sourceId, issueIds),
-          eq(supplierBilling.documentType, SupplierBillingDocumentTypeValues.INVOICE),
-          eq(supplierBilling.source, SupplierBillingSourceValues.INTERCOMPANY),
-          eq(supplierBilling.status, SupplierBillingStatusValues.POSTED),
-        ),
-      );
-    return rows.map((row) => row.id);
-  }
-
   // Sets the cached count of open holds that block payment
   async setOpenHoldCount(id: string, openHoldCount: number): Promise<void> {
     await this.update(id, { openHoldCount });
@@ -249,8 +231,9 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return row !== undefined;
   }
 
-  // Returns the payment term of the first PO the invoice's lines invoice
-  async findOrderPaymentTermId(supplierBillingId: string): Promise<string | undefined> {
+  // Returns the payment term of the first PO the invoice's lines invoice; null for a PO from one of our own sites with no
+  // term
+  async findOrderPaymentTermId(supplierBillingId: string): Promise<string | null | undefined> {
     const [row] = await this.db
       .select({ paymentTermId: purchaseOrders.paymentTermId })
       .from(supplierBillingLines)

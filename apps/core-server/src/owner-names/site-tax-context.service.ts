@@ -5,10 +5,11 @@ import { CacheService } from '@vritti/api-sdk/cache';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 
 const TTL_SECONDS = 5 * 60;
-const PREFIX = 'owner:taxContext:v5';
+const PREFIX = 'owner:taxContext:v6';
 
 export interface SiteTaxContext {
   siteId: string;
+  name: string;
   legalEntityId: string;
   currencyCode: string;
   // The legal entity's country and the month its fiscal year starts in (1–12)
@@ -25,8 +26,8 @@ export class SiteTaxContextService {
     private readonly cache: CacheService,
   ) {}
 
-  // Returns each site's legal entity with its currency, country and fiscal year, and the site's tax registration and
-  // address, cached; a site that no longer exists is an error
+  // Returns each site's name and legal entity with its currency, country and fiscal year, and the site's tax registration
+  // and address, cached; a site that no longer exists is an error
   async require(orgId: string, siteIds: string[]): Promise<Map<string, SiteTaxContext>> {
     const unique = [...new Set(siteIds)];
     const hits = await this.cache.mget<SiteTaxContext>(unique.map((siteId) => this.key(siteId)));
@@ -66,6 +67,7 @@ export class SiteTaxContextService {
 function contextOf(site: SiteWithLegalEntity): SiteTaxContext {
   return {
     siteId: site.id,
+    name: site.name,
     legalEntityId: site.legalEntityId,
     currencyCode: site.currencyCode,
     countryCode: site.countryCode,

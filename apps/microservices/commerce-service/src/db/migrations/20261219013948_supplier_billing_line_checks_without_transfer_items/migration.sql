@@ -1,0 +1,5 @@
+-- Dropping supplier_billing_lines.stock_transfer_item_id (next migration) would silently drop the two line checks that
+-- name it, and that migration then redefines them by dropping them first; here they are redefined without the column
+-- beforehand, so they survive the drop. No line names a transfer item (checked on apw1 2026-12-19)
+ALTER TABLE "commerce"."supplier_billing_lines" DROP CONSTRAINT "supplier_billing_lines_item_chk", ADD CONSTRAINT "supplier_billing_lines_item_chk" CHECK ("line_type" <> 'ITEM' OR ("purchase_order_item_id" IS NOT NULL AND "inventory_item_id" IS NOT NULL AND "uom_id" IS NOT NULL AND "invoiced_qty" IS NOT NULL AND "free_qty" IS NOT NULL AND "invoiced_primary_qty" IS NOT NULL AND "free_primary_qty" IS NOT NULL AND "cost_category_id" IS NULL));--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing_lines" DROP CONSTRAINT "supplier_billing_lines_charge_chk", ADD CONSTRAINT "supplier_billing_lines_charge_chk" CHECK ("line_type" <> 'CHARGE' OR ("cost_category_id" IS NOT NULL AND "purchase_order_item_id" IS NULL AND "goods_receipt_item_id" IS NULL AND "goods_receipt_lot_id" IS NULL AND "inventory_item_id" IS NULL));

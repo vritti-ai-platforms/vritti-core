@@ -1,18 +1,28 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import { and, desc } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import {
+  BadRequestException,
+  ConflictException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  type B2bOrderTerms,
+  InventoryTrackingValues,
   inventoryItemLots,
   inventoryItemSerials,
   inventoryItems,
   locations,
+  type NewB2bOrderTerms,
   type NewOrder,
   type Order,
+  type OrderItem,
   type OrderPaymentStatus,
   OrderPaymentStatusValues,
   type OrderShipmentStatus,
@@ -25,12 +35,13 @@ import {
   orderItems,
   orders,
 } from '@/db/schema';
-import { OrderDetailDto, OrderDto, OrderItemDto, OrderTableRowDto } from '../dto/entity/order.dto';
+import { OrderB2bDto, OrderDetailDto, OrderDto, OrderItemDto, OrderTableRowDto } from '../dto/entity/order.dto';
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
 import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { AddOrderItemLineDto, AddOrderItemsDto } from '../dto/request/add-order-items.dto';
 import type { CreateOrderInput } from '../dto/request/create-order.dto';
 import type { CheckoutOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
+import type { PurchaseOrderOrderInput } from '../dto/request/purchase-order-order-input.dto';
 import type { RemoveOrderItemDto } from '../dto/request/remove-order-item.dto';
 import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.dto';
 import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
@@ -56,6 +67,7 @@ import {
   notPackedWalkingOrder,
   OrdersDomainRepository,
   type OrderWithState,
+  type ShippedStockRow,
   type SiteInventoryItem,
 } from '../repositories/orders.repository';
 
@@ -143,6 +155,95 @@ export class OrdersDomainService {
       `Order ${entity.orderNumber} (${entity.id}) placed paid from checkout ${input.checkoutId} — ${entity.subtotal} ${input.currencyCode}`,
     );
     return entity;
+  }
+
+  // Places the B2B order a site of ours keeps for another site's PO it supplies, at the site the transaction is in: the
+  // buying legal entity's party, shipped to the receiving site, one line per PO line in the item's stock unit made of the
+  // item itself, before tax — tax comes on its billing. Waits to be packed like any placed order; refused when the site
+  // does not carry an item
+  async createForPurchaseOrder(input: PurchaseOrderOrderInput, siteId: string): Promise<Order> {
+    const carried = await this.repository.findSiteInventoryItems(
+      input.lines.map((line) => line.inventoryItemId),
+      siteId,
+    );
+    const itemsById = new Map(carried.map((item) => [item.id, item]));
+    const missing = input.lines.filter((line) => !itemsById.has(line.inventoryItemId));
+    if (missing.length > 0) {
+      throw new ConflictException({
+        label: 'Not Carried',
+        detail: `The supplying site no longer carries ${pluralize('item', missing.length, true)} of ${input.poNumber}.`,
+      });
+    }
+    const serial = carried.filter(
+      (item) =>
+        item.tracking === InventoryTrackingValues.SERIAL || item.tracking === InventoryTrackingValues.LOT_SERIAL,
+    );
+    if (serial.length > 0) {
+      throw new ConflictException({
+        label: 'Serial-Tracked Items',
+        detail: `${serial.map((item) => item.name).join(', ')} ${serial.length === 1 ? 'is' : 'are'} tracked by serial number, which moving stock between our sites doesn't handle yet.`,
+      });
+    }
+    const lines = input.lines.flatMap((line) => {
+      const item = itemsById.get(line.inventoryItemId);
+      return item ? [{ line, item, amounts: lineAmounts(line.unitPrice, line.quantity, 0) }] : [];
+    });
+    const totals = orderTotals(
+      lines.map(({ amounts }) => amounts),
+      { serviceCharge: 0n, deliveryCharge: 0n, discountAmount: 0n },
+    );
+    const orderNumber = await this.repository.generateOrderNumber();
+    const order = await this.repository.create({
+      orderNumber,
+      type: OrderTypeValues.B2B,
+      channel: OrderSourceValues.PURCHASE_ORDER,
+      status: OrderStatusValues.UNFULFILLED,
+      shipmentStatus: initialShipmentStatus(OrderTypeValues.B2B),
+      paymentStatus: null,
+      partyId: input.partyId,
+      customerName: input.receivingSiteName,
+      customerPhone: null,
+      shipmentAddress: input.receivingAddress,
+      purchaseOrderId: input.purchaseOrderId,
+      notes: null,
+      currencyCode: input.currencyCode,
+      ...totals,
+      serviceCharge: 0n,
+      deliveryCharge: 0n,
+      discountAmount: 0n,
+    });
+    const created = await this.repository.createItems(
+      lines.map(({ line, item, amounts }) => ({
+        orderId: order.id,
+        purchaseOrderItemId: line.purchaseOrderItemId,
+        name: item.name,
+        code: item.sku,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        taxRate: 0,
+        ...amounts,
+      })),
+    );
+    const itemByPoItem = new Map(lines.map(({ line, item }) => [line.purchaseOrderItemId, item]));
+    await this.repository.createComponents(
+      created.flatMap((row) => {
+        const item = row.purchaseOrderItemId ? itemByPoItem.get(row.purchaseOrderItemId) : undefined;
+        return item
+          ? [
+              {
+                orderItemId: row.id,
+                inventoryItemId: item.id,
+                uomId: item.uomId,
+                quantity: 1,
+                inventoryItemName: item.name,
+                inventoryItemSku: item.sku,
+              },
+            ]
+          : [];
+      }),
+    );
+    this.logger.log(`Placed B2B order ${order.orderNumber} for ${input.poNumber}`);
+    return order;
   }
 
   // Adds inventory items the site carries to an order staff placed, each at the price staff set — all of them or none.
@@ -377,6 +478,108 @@ export class OrdersDomainService {
     return OrderDto.from(entity);
   }
 
+  // Records what a B2B order was placed on, in the caller's transaction
+  async recordB2bTerms(data: NewB2bOrderTerms): Promise<void> {
+    await this.repository.createB2bTerms(data);
+  }
+
+  // Closes the delivery a B2B order just handed over, in the caller's transaction: what it took moves onto each line's
+  // shipped quantity, its stock and packages onto the delivery, and an order with something left to ship opens again
+  // for its next delivery — waiting to be packed, with nothing on its way. Returns whether it opened again
+  async closeB2bDelivery(order: Order, orderDeliveryId: string): Promise<boolean> {
+    await this.repository.tagIssuedAllocations(order.id, orderDeliveryId);
+    await this.repository.shipFulfilledItems(order.id);
+    await this.repository.update(order.id, { transportDocumentNumber: null, transportDocumentDate: null });
+    const items = await this.repository.findItemsByOrderId(order.id);
+    const rest = items.some((item) => new Decimal(item.quantity).gt(item.shippedQuantity));
+    if (!rest) return false;
+    await this.repository.update(order.id, {
+      status: OrderStatusValues.UNFULFILLED,
+      shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
+      fulfilledAt: null,
+    });
+    this.logger.log(`B2B order ${order.orderNumber} opened again for what is left to ship`);
+    return true;
+  }
+
+  // Records the transport document a B2B order's next delivery travels with, in place of any recorded before
+  async setTransportDocument(order: Order, document: { number: string; date: string }): Promise<SuccessResponseDto> {
+    if (order.type !== OrderTypeValues.B2B) {
+      throw new BadRequestException({
+        label: 'Not a Transfer',
+        detail: `${order.orderNumber} goes to a customer; its courier carries its paperwork.`,
+      });
+    }
+    await this.repository.update(order.id, {
+      transportDocumentNumber: document.number,
+      transportDocumentDate: document.date,
+    });
+    this.logger.log(`B2B order ${order.orderNumber} travels with transport document ${document.number}`);
+    return { success: true, message: `Transport document ${document.number} recorded on ${order.orderNumber}.` };
+  }
+
+  // Takes a B2B delivery back after it left, in the caller's transaction: each line ships that much less and the order,
+  // done or waiting, waits to ship it again; one being packed keeps its packing. Returns whether it waits now
+  async reopenTakenBack(order: Order, takenBack: Map<string, number>): Promise<boolean> {
+    for (const item of await this.repository.findItemsByOrderId(order.id)) {
+      const quantity = takenBack.get(item.id);
+      if (quantity === undefined) continue;
+      await this.repository.updateItem(item.id, {
+        shippedQuantity: new Decimal(item.shippedQuantity).minus(quantity).toNumber(),
+      });
+    }
+    if (order.status !== OrderStatusValues.FULFILLED && order.status !== OrderStatusValues.UNFULFILLED) return false;
+    await this.repository.update(order.id, {
+      status: OrderStatusValues.UNFULFILLED,
+      shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
+      fulfilledAt: null,
+    });
+    this.logger.log(`B2B order ${order.orderNumber} waits to ship what its taken-back delivery carried`);
+    return true;
+  }
+
+  // Brings a B2B order's lines to what its PO still orders of each, in the caller's transaction, while it waits for its
+  // next delivery — never while it is being packed, and never below what earlier deliveries shipped. The caller has
+  // freed what the order held. An order with nothing left to ship is done: fulfilled once something shipped, cancelled
+  // otherwise. Returns whether it still has something to ship
+  async followPurchaseOrder(order: Order, dues: Map<string, number>): Promise<boolean> {
+    if (order.status !== OrderStatusValues.UNFULFILLED) {
+      throw new ConflictException({
+        label: 'Order Being Packed',
+        detail: `${order.orderNumber} is being packed at the supplying site; change the purchase order once it has left.`,
+      });
+    }
+    const items = await this.repository.findItemsByOrderId(order.id);
+    const dueOf = (item: OrderItem): number => {
+      const due = item.purchaseOrderItemId === null ? undefined : dues.get(item.purchaseOrderItemId);
+      if (due === undefined) throw new InternalServerErrorException(`${order.orderNumber} has a line its PO doesn't.`);
+      return due;
+    };
+    const below = items.filter((item) => new Decimal(dueOf(item)).lt(item.shippedQuantity));
+    if (below.length > 0) {
+      throw new ConflictException({
+        label: 'Already Shipped',
+        detail: `${order.orderNumber} already shipped more of ${below.map((item) => item.name).join(', ')} than the purchase order would still order.`,
+      });
+    }
+    for (const item of items) {
+      const quantity = dueOf(item);
+      if (new Decimal(quantity).eq(item.quantity)) continue;
+      await this.repository.updateItem(item.id, { quantity, ...lineAmounts(item.unitPrice, quantity, item.taxRate) });
+    }
+    await this.applyTotals(order);
+    const refreshed = await this.repository.findItemsByOrderId(order.id);
+    if (refreshed.some((item) => new Decimal(item.quantity).gt(item.shippedQuantity))) return true;
+    const shipped = refreshed.some((item) => new Decimal(item.shippedQuantity).gt(0));
+    await this.repository.update(order.id, {
+      status: shipped ? OrderStatusValues.FULFILLED : OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT,
+      shipmentStatus: shipped ? OrderShipmentStatusValues.IN_TRANSIT : OrderShipmentStatusValues.CANCELLED,
+      ...(shipped ? {} : { cancelledAt: new Date() }),
+    });
+    this.logger.log(`B2B order ${order.orderNumber} ${shipped ? 'fulfilled' : 'cancelled'} with its purchase order`);
+    return false;
+  }
+
   // Pauses an order that still waits or is being packed; nothing moves until the hold is lifted
   async hold(id: string, reason: string): Promise<OrderDto> {
     const existing = await this.requireOrder(id);
@@ -432,6 +635,12 @@ export class OrdersDomainService {
   // collection. An order whose gateway payment is being refunded keeps the status its refund gives it
   async setPaymentStatus(id: string, paymentStatus: OrderPaymentStatus): Promise<SuccessResponseDto> {
     const existing = await this.requireOrder(id);
+    if (existing.paymentStatus === null) {
+      throw new ConflictException({
+        label: 'Settled on Billing',
+        detail: `${existing.orderNumber} is an order from one of our sites; what it owes is settled on its billing.`,
+      });
+    }
     if (REFUND_PAYMENT_STATUSES.includes(existing.paymentStatus)) {
       throw new ConflictException({
         label: 'Refund Under Way',
@@ -548,14 +757,18 @@ export class OrdersDomainService {
     return patch;
   }
 
-  // Returns order detail with items, what was paid towards it by hand and whether staff may still change it
+  // Returns order detail with items, what was paid towards it by hand, whether staff may still change it and, for a B2B
+  // order, the PO it supplies
   async findById(id: string): Promise<OrderDetailDto> {
     const entity = await this.requireOrderWithState(id);
     const itemRows = await this.repository.findItemsByOrderId(id);
-    return OrderDetailDto.fromDetail(entity, itemRows.map(OrderItemDto.from), {
-      itemsLock: orderItemsLock(entity),
-      chargesLock: orderChargesLock(entity),
-    });
+    const terms = entity.type === OrderTypeValues.B2B ? await this.findB2bTermsOrThrow(id) : null;
+    return OrderDetailDto.fromDetail(
+      entity,
+      itemRows.map(OrderItemDto.from),
+      { itemsLock: orderItemsLock(entity), chargesLock: orderChargesLock(entity) },
+      terms ? OrderB2bDto.from(terms) : null,
+    );
   }
 
   // Returns paginated orders for the data table
@@ -596,6 +809,38 @@ export class OrdersDomainService {
   // Counts an order's items, for its Items tab
   async findCounts(id: string): Promise<OrderCountsDto> {
     return OrderCountsDto.from(await this.repository.findCountsOrThrow(id));
+  }
+
+  // What a B2B order was placed on, which its deliveries move stock and bill by
+  async findB2bTermsOrThrow(orderId: string): Promise<B2bOrderTerms> {
+    const terms = await this.repository.findB2bTerms(orderId);
+    if (!terms) throw new NotFoundException('B2B order terms not found.');
+    return terms;
+  }
+
+  // An order's lines as stored, in their order
+  findItemRows(orderId: string): Promise<OrderItem[]> {
+    return this.repository.findItemsByOrderId(orderId);
+  }
+
+  // What the order's current delivery carries, quant by quant, with the cost each left at
+  findRoundStock(orderId: string): Promise<{ quantity: number; unitCost: bigint }[]> {
+    return this.repository.findRoundStock(orderId);
+  }
+
+  // The stock a B2B delivery took, quant by quant, with its lot, supplier and cost
+  findShippedStock(orderDeliveryId: string): Promise<ShippedStockRow[]> {
+    return this.repository.findShippedStock(orderDeliveryId);
+  }
+
+  // The B2B order a site of ours keeps for a PO, if it placed one
+  findB2bByPurchaseOrder(purchaseOrderId: string): Promise<Order | undefined> {
+    return this.repository.findByPurchaseOrderId(purchaseOrderId);
+  }
+
+  // Loads an order's row, throwing when it is out of reach
+  findRowOrThrow(id: string): Promise<Order> {
+    return this.requireOrder(id);
   }
 
   // Returns the order when it can take the undo named now, refusing a paused order or one standing anywhere else
@@ -745,7 +990,9 @@ function orderMinor(amount: CurrencyAmountDto, currencyCode: string, field: stri
 // The address a delivery order goes to, with the city, state and postalCode a courier needs
 // A delivery order starts with its shipment not yet handed to a courier; any other order has no shipment
 function initialShipmentStatus(type: OrderType): OrderShipmentStatus | null {
-  return type === OrderTypeValues.DELIVERY ? OrderShipmentStatusValues.NOT_SHIPPED : null;
+  return type === OrderTypeValues.DELIVERY || type === OrderTypeValues.B2B
+    ? OrderShipmentStatusValues.NOT_SHIPPED
+    : null;
 }
 
 function onHold(): ConflictException {

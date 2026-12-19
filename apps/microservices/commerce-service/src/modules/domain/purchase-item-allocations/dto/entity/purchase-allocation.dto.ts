@@ -38,7 +38,6 @@ export class PurchaseAllocationDto {
   orderDate: string | null;
   state: PurchaseAllocationState;
   poNumbers: string[];
-  transferNumbers: string[];
   openToOrderPrimaryQty: number;
   onDraftPrimaryQty: number;
   orderedPrimaryQty: number;
@@ -71,7 +70,6 @@ export class PurchaseAllocationDto {
     dto.orderDate = row.orderDate;
     dto.state = PurchaseAllocationDto.stateOf(row);
     dto.poNumbers = row.progress.poNumbers;
-    dto.transferNumbers = row.progress.transferNumbers;
     dto.openToOrderPrimaryQty = row.receivingClosed ? 0 : PurchaseAllocationDto.openToOrderOf(row).toNumber();
     dto.onDraftPrimaryQty = new Decimal(row.progress.drafted).plus(row.progress.awaitingApproval).toNumber();
     dto.orderedPrimaryQty = Number(row.progress.ordered);

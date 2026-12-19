@@ -22,6 +22,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
 
@@ -49,6 +50,7 @@ export class PurchaseOrdersService {
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Creates a draft PO, for the organization's default purchasing group, at a site the supplier may be purchased from, in
@@ -94,6 +96,7 @@ export class PurchaseOrdersService {
     const lines = notifiesPurchases ? await this.itemsService.findRowsByPurchaseOrderIds([po.id]) : [];
     return this.database.runInTransaction(async () => {
       const result = await this.purchaseOrdersService.changeStatus(po, dto.status);
+      await this.internalSupplyService.followPurchaseOrder(po.id);
       if (notifiesPurchases) await this.purchaseProgressService.notifyOrderLines(lines.map((line) => line.id));
       return result;
     });
@@ -211,6 +214,7 @@ export class PurchaseOrdersService {
     const cancelledLines = await this.database.runInTransaction(async () => {
       await this.purchaseOrdersService.completeDelivery(po);
       const count = await this.itemsService.cancelRemaining(po.id);
+      await this.internalSupplyService.followPurchaseOrder(po.id);
       await this.purchaseOrdersService.syncProgress([po.id]);
       await this.purchaseProgressService.notifyOrderLines(lines.map((line) => line.id));
       return count;

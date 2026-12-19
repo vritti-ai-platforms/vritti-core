@@ -18,11 +18,15 @@ export class PurchaseOrderDto {
   supplierId: string;
   supplierName: string;
   supplierPartyId: string;
+  // The site of ours the supplier is, which a confirmed PO places an order at; null for an outside supplier
+  supplyingSiteId: string | null;
+  // Whether a supplier invoice follows; never for a PO between sites of ours under one tax registration
+  invoiceExpected: boolean;
   poNumber: string;
   status: PurchaseOrderStatus;
   receiptStatus: PurchaseOrderReceiptStatus;
   invoiceStatus: PurchaseOrderBillingStatus;
-  paymentTermId: string;
+  paymentTermId: string | null;
   purchases: PurchaseRef[];
   currencyCode: string;
   exchangeRate: number;
@@ -61,6 +65,8 @@ export class PurchaseOrderDto {
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName ?? '';
     dto.supplierPartyId = row.supplierPartyId;
+    dto.supplyingSiteId = row.supplyingSiteId;
+    dto.invoiceExpected = row.invoiceExpected;
     dto.poNumber = row.poNumber;
     dto.status = row.status;
     dto.receiptStatus = row.receiptStatus;

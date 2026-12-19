@@ -12,6 +12,7 @@ const item = (overrides: Partial<DistributedReceiptItem> = {}): DistributedRecei
   tracking: 'LOT',
   receivedQty: 10,
   rejectedQuantity: 2,
+  writtenOffQuantity: 0,
   ...overrides,
 });
 

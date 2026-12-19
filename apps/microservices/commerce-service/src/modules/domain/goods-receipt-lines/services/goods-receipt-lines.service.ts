@@ -20,6 +20,7 @@ export interface DistributedReceiptItem {
   tracking: InventoryTracking;
   receivedQty: number;
   rejectedQuantity: number;
+  writtenOffQuantity: number;
 }
 
 @Injectable()
@@ -211,14 +212,14 @@ export class GoodsReceiptLinesDomainService {
     });
   }
 
-  // Rejects lines that would hold more than the item's accepted (received less rejected) quantity
+  // Rejects lines that would hold more than the item's accepted quantity (received less rejected and written off)
   private async assertWithinAcceptedQuantity(
     item: DistributedReceiptItem,
     quantity: number,
     excludeLineId?: string,
   ): Promise<void> {
     const distributed = await this.repository.sumQuantityOfItem(item.id, excludeLineId);
-    const accepted = new Decimal(item.receivedQty).minus(item.rejectedQuantity);
+    const accepted = new Decimal(item.receivedQty).minus(item.rejectedQuantity).minus(item.writtenOffQuantity);
     const remaining = accepted.minus(distributed);
     if (remaining.gte(quantity)) return;
     throw new ValidationException({

@@ -8,6 +8,7 @@ import {
   getColumns,
   inArray,
   isNotNull,
+  isNull,
   notExists,
   type SQL,
   sql,
@@ -134,6 +135,14 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
         notExists(this.db.select({ one: sql`1` }).from(suppliers).where(eq(suppliers.partyId, parties.id))),
       ]),
     );
+  }
+
+  // Companies that are the organization's legal entities, each with its legal entity
+  findForLegalEntitySelectOptions(page: SelectPageOptions) {
+    return this.findForSelect({
+      ...this.partySelect(page, PartyTypeValues.COMPANY, [isNotNull(parties.legalEntityId)]),
+      additionals: { allowed: { legalEntityId: sql<string>`${parties.legalEntityId}` } },
+    });
   }
 
   // People linked to a company as its active contacts
@@ -388,6 +397,28 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
       });
     }
     return jurisdiction;
+  }
+
+  // A party's active address in a region of a country, the earliest added when it has several there
+  async findActiveAddressInRegion(
+    partyId: string,
+    countryCode: string,
+    region: string | undefined,
+  ): Promise<PartyAddress | undefined> {
+    const [address] = await this.db
+      .select()
+      .from(partyAddresses)
+      .where(
+        and(
+          eq(partyAddresses.partyId, partyId),
+          eq(partyAddresses.countryCode, countryCode),
+          eq(partyAddresses.isActive, true),
+          region === undefined ? isNull(partyAddresses.region) : eq(partyAddresses.region, region),
+        ),
+      )
+      .orderBy(partyAddresses.id)
+      .limit(1);
+    return address;
   }
 
   // Finds the jurisdiction of a country with a region code (a GSTIN's state code 36)

@@ -74,16 +74,16 @@ export class PurchasesRootController {
 
   // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   @MessagePattern({ cmd: 'po.purchases.close' })
-  close(@Payload() dto: ClosePurchaseDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+  close(@Payload() dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.close — id: ${dto.id}`);
-    return this.service.close(dto, headers.userId);
+    return this.service.close(dto);
   }
 
   // Cancels a purchase with a reason, taking what it has on POs off them
   @MessagePattern({ cmd: 'po.purchases.cancel' })
-  cancel(@Payload() dto: CancelPurchaseDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+  cancel(@Payload() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.cancel — id: ${dto.id}`);
-    return this.service.cancel(dto, headers.userId);
+    return this.service.cancel(dto);
   }
 
   // Returns one purchase

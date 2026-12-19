@@ -1,5 +1,5 @@
-import { IsCurrencyCode } from '@vritti/api-sdk/money';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsCode, Trim } from '@vritti/api-sdk/decorators';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateInternalSupplierDto {
   @IsUUID('7')
@@ -7,17 +7,27 @@ export class CreateInternalSupplierDto {
 
   @IsString()
   @MaxLength(100)
+  @IsCode()
   siteCode: string;
 
   @IsUUID('7')
   legalEntityId: string;
 
-  @IsCurrencyCode()
-  currencyCode: string;
+  @IsUUID('7')
+  partyId: string;
 
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(20)
-  @IsUUID('7', { each: true })
-  purchasingOrganizationIds: string[];
+  @Trim({ nullify: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  notes?: string | null;
+
+  @IsBoolean()
+  purchasingBlocked: boolean;
+
+  @IsBoolean()
+  postingBlocked: boolean;
+
+  @IsBoolean()
+  isActive: boolean;
 }

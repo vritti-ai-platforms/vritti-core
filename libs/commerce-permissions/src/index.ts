@@ -11,6 +11,7 @@ export { LE_CATALOGS, ORG_CATALOGS, SITE_CATALOGS } from './catalogs';
 export { ORG_CATEGORIES } from './categories';
 export { ORG_COMPANIES } from './companies';
 export { ORG_COST_CATEGORIES } from './cost-categories';
+export { CUSTOMER_BILLING_FEATURE, SITE_CUSTOMER_BILLING } from './customer-billing';
 export {
   LE_DIMENSION_TEMPLATES,
   ORG_DIMENSION_TEMPLATES,
@@ -39,14 +40,7 @@ export {
 export { PO_PURCHASES, PURCHASES_FEATURE, SITE_PURCHASES } from './purchases';
 export { ORG_PURCHASING_GROUPS } from './purchasing-groups';
 export { PO_QUOTATIONS, QUOTATIONS_FEATURE } from './quotations';
-export { SALES_INVOICES_FEATURE, SITE_SALES_INVOICES } from './sales-invoices';
 export { SITE_STOCK_ADJUSTMENTS, STOCK_ADJUSTMENTS_FEATURE } from './stock-adjustments';
-export {
-  ORG_STOCK_TRANSFERS,
-  PO_STOCK_TRANSFERS,
-  SITE_STOCK_TRANSFERS,
-  STOCK_TRANSFERS_FEATURE,
-} from './stock-transfers';
 export { ORG_STORAGE_TYPES } from './storage-types';
 export { LE_SUPPLIER_BILLING, SUPPLIER_BILLING_FEATURE } from './supplier-billing';
 export { LE_SUPPLIERS, ORG_SUPPLIERS, PO_SUPPLIERS, SUPPLIERS_FEATURE } from './suppliers';
@@ -54,4 +48,5 @@ export { ORG_TAX_CLASSES } from './tax-classes';
 export { ORG_TAX_COMPONENTS } from './tax-components';
 export { ORG_TAX_GROUPS } from './tax-groups';
 export { ORG_TAX_JURISDICTIONS } from './tax-jurisdictions';
+export { ORG_TRANSPORT_DOCUMENTS, TRANSPORT_DOCUMENTS_FEATURE } from './transport-documents';
 export { ORG_UOM } from './uom';

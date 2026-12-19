@@ -5,6 +5,7 @@ import {
   type SupplierBillingStatus,
 } from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TRANSIT_LOSS_BEARERS, type TransitLossBearer } from '../request/update-goods-receipt.dto';
 
 export const GOODS_RECEIPT_STATUSES = ['DRAFT', 'POSTED'] as const;
 export type GoodsReceiptStatus = (typeof GOODS_RECEIPT_STATUSES)[number];
@@ -115,6 +116,19 @@ export class GoodsReceiptResponseDto {
 
   @ApiPropertyOptional({ description: 'Notes', nullable: true })
   notes: string | null;
+
+  @ApiPropertyOptional({ description: 'Why stock from another of our sites is written off', nullable: true })
+  writeOffReason: string | null;
+
+  @ApiPropertyOptional({
+    description: 'From another of our companies: whose loss what is written off is',
+    enum: TRANSIT_LOSS_BEARERS,
+    nullable: true,
+  })
+  transitLossBorneBy: TransitLossBearer | null;
+
+  @ApiProperty({ description: 'Shipped by a site of another of our companies' })
+  suppliedByOtherCompany: boolean;
 
   @ApiPropertyOptional({ description: 'ISO timestamp of posting', nullable: true })
   postedAt: string | null;

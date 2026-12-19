@@ -47,10 +47,14 @@ export function useBuyingTermsSections(
   const incoterms = useWatch({ control: terms.control, name: 'incoterms' });
   const orderPersonId = useWatch({ control: terms.control, name: 'orderPersonId' });
   const purchaseTypeOptions = usePurchaseTypeOptions(supplier.isInternal, current?.purchaseType);
+  // A site of ours transfers at cost in its legal entity's currency, so none of the terms apply to it
+  const transfer = supplier.isInternal;
+  const amountCurrencies = currencyCode ? [currencyCode] : [];
   // The default currency follows the order currencies: dropping it falls back to the first one left
   const keepDefaultInList = () => {
     const codes = terms.getValues('currencyCodes');
-    if (!codes?.length || codes.includes(terms.getValues('currencyCode'))) return;
+    const current = terms.getValues('currencyCode');
+    if (!codes?.length || (current && codes.includes(current))) return;
     terms.setValue('currencyCode', codes[0], { shouldValidate: true });
   };
 
@@ -66,42 +70,56 @@ export function useBuyingTermsSections(
         <CurrencySelector
           name="currencyCodes"
           label="Order Currencies"
-          placeholder="Select currencies"
+          placeholder={transfer ? "Its legal entity's currency" : 'Select currencies'}
           multiple
-          description="Every currency the supplier quotes and invoices in"
+          disabled={transfer}
+          description={
+            transfer
+              ? "A site of ours transfers in its legal entity's currency"
+              : 'Every currency the supplier quotes and invoices in'
+          }
           onChange={keepDefaultInList}
         />
         <CurrencySelector
           name="currencyCode"
           label="Default Currency"
           includeCodes={currencyCodes ?? []}
-          disabled={!currencyCodes?.length}
+          placeholder={transfer ? "Its legal entity's currency" : undefined}
+          disabled={transfer || !currencyCodes?.length}
           selectFirst
           description="Purchase orders and quotations start in it; amounts below are in it"
         />
-        {!supplier.isInternal && (
-          <PaymentTermSelector
-            name="paymentTermId"
-            label="Payment Term"
-            description="The term its purchase orders carry"
-          />
-        )}
+        <PaymentTermSelector
+          name="paymentTermId"
+          label="Payment Term"
+          disabled={transfer}
+          description={transfer ? 'A transfer between our sites is not paid for' : 'The term its purchase orders carry'}
+        />
         <CurrencyField
           name="minOrderValue"
           label="Minimum Order Value"
-          currencies={[currencyCode]}
+          currencies={amountCurrencies}
+          disabled={transfer}
           description="Optional; the least an order must come to"
         />
-        <Select name="incoterms" label="Incoterms" placeholder="None" options={INCOTERM_OPTIONS} clearable />
+        <Select
+          name="incoterms"
+          label="Incoterms"
+          placeholder="None"
+          options={INCOTERM_OPTIONS}
+          clearable
+          disabled={transfer}
+        />
         <TextField
           name="incotermsPlace"
           label="Incoterms Place"
           placeholder={incoterms ? 'e.g. Hyderabad' : 'Pick incoterms first'}
-          disabled={!incoterms}
+          disabled={transfer || !incoterms}
         />
         <Switch
           name="confirmationRequired"
           label="Confirmation Required"
+          disabled={transfer}
           description="The supplier confirms each order before it is delivered"
         />
       </FormSection>
@@ -112,6 +130,7 @@ export function useBuyingTermsSections(
           partyType: supplier.partyType,
           personId: orderPersonId,
           onPersonChange: clearPersonCommunications,
+          disabled: transfer,
         })}
       </FormSection>
 
@@ -120,8 +139,8 @@ export function useBuyingTermsSections(
           name="purchaseType"
           label="How its purchases run"
           options={purchaseTypeOptions}
-          disabled={supplier.isInternal}
-          description={supplier.isInternal ? 'A site of ours always supplies by stock transfer' : undefined}
+          disabled={transfer}
+          description={transfer ? 'A site of ours always supplies by stock transfer' : undefined}
         />
       </FormSection>
 
@@ -129,13 +148,14 @@ export function useBuyingTermsSections(
         <Switch
           name="approvalEnabled"
           label="Approval Required"
+          disabled={transfer}
           description="Purchase orders over the threshold wait for an approver"
         />
         <CurrencyField
           name="approvalThreshold"
           label="Approval Threshold"
-          currencies={[currencyCode]}
-          disabled={!approvalEnabled}
+          currencies={amountCurrencies}
+          disabled={transfer || !approvalEnabled}
           description="Empty sends every purchase order to approval"
         />
         <div className="sm:col-span-2">
@@ -143,7 +163,7 @@ export function useBuyingTermsSections(
             name="approverUserIds"
             label="Approvers"
             multiple
-            disabled={!approvalEnabled}
+            disabled={transfer || !approvalEnabled}
             placeholder={approvalEnabled ? 'Select approvers' : 'Turn approval on first'}
           />
         </div>
@@ -153,18 +173,25 @@ export function useBuyingTermsSections(
         <Switch
           name="qualityCheckEnabled"
           label="Quality Check"
+          disabled={transfer}
           description="Receipts wait in each site's quarantine until released"
         />
-        <TextField name="priceTolerancePct" label="Price Tolerance (%)" type="number" min={0} />
+        <TextField name="priceTolerancePct" label="Price Tolerance (%)" type="number" min={0} disabled={transfer} />
         <TextField
           name="estimatedPriceTolerancePct"
           label="Estimated Price Tolerance (%)"
           type="number"
           min={0}
           placeholder="Not checked"
+          disabled={transfer}
         />
-        <TextField name="qtyTolerancePct" label="Quantity Tolerance (%)" type="number" min={0} />
-        <CurrencyField name="amountTolerance" label="Amount Tolerance" currencies={[currencyCode]} />
+        <TextField name="qtyTolerancePct" label="Quantity Tolerance (%)" type="number" min={0} disabled={transfer} />
+        <CurrencyField
+          name="amountTolerance"
+          label="Amount Tolerance"
+          currencies={amountCurrencies}
+          disabled={transfer}
+        />
       </FormSection>
     </>
   );

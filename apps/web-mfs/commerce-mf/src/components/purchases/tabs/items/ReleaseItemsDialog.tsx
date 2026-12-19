@@ -13,10 +13,7 @@ import { useForm } from 'react-hook-form';
 import {
   type PurchaseDetail,
   type PurchaseItemTableRow,
-  PurchaseReleaseDraftKindValues,
-  type PurchaseReleaseOrderDraft,
   type PurchaseReleasePreview,
-  type PurchaseReleaseTransferDraft,
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
@@ -89,12 +86,7 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
   onCancel,
 }) => {
   const blockedIds = preview.blockers.map((blocker) => blocker.itemId);
-  const orderDrafts = preview.drafts.filter(
-    (draft): draft is PurchaseReleaseOrderDraft => draft.kind === PurchaseReleaseDraftKindValues.PURCHASE_ORDER,
-  );
-  const transferDrafts = preview.drafts.filter(
-    (draft): draft is PurchaseReleaseTransferDraft => draft.kind === PurchaseReleaseDraftKindValues.STOCK_TRANSFER,
-  );
+  const orderDrafts = preview.drafts;
   // The name of the site a draft is for, from the picked items at it
   const siteName = (siteId: string) => items.find((item) => item.siteId === siteId)?.siteName;
   const releasable = items.filter((item) => !blockedIds.includes(item.id));
@@ -145,35 +137,6 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
               </Typography>
             </div>
           ))}
-        </div>
-      )}
-      {transferDrafts.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <Typography variant="body2" className="font-medium">
-            Draft stock transfers
-          </Typography>
-          {transferDrafts.map((draft) => (
-            <div
-              key={`${draft.siteId}-${draft.supplierId}-${draft.purchasingGroupId}`}
-              className="flex flex-col gap-1 rounded-lg border bg-card p-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{draft.supplierName}</span>
-                <Badge variant="secondary">{siteName(draft.siteId)}</Badge>
-                {draft.isNew ? (
-                  <Badge variant="info">New draft</Badge>
-                ) : (
-                  <Badge variant="secondary">{`Joins ${draft.transferNumber}`}</Badge>
-                )}
-              </div>
-              <Typography variant="caption" intent="muted">
-                {`${pluralize('item', draft.itemIds.length, true)}: ${itemNames(items, draft.itemIds)}`}
-              </Typography>
-            </div>
-          ))}
-          <Typography variant="caption" intent="muted">
-            Request each transfer from Stock Transfers so the supplying site issues it.
-          </Typography>
         </div>
       )}
       {preview.waitingItemIds.length > 0 && (

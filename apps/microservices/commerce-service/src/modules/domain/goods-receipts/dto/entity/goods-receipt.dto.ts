@@ -1,4 +1,4 @@
-import type { GoodsReceiptStatus, InboundDeliverySource, PurchaseRef } from '@/db/schema';
+import type { GoodsReceiptStatus, InboundDeliverySource, PurchaseRef, TransitLossBearer } from '@/db/schema';
 import type { GoodsReceiptRow, GoodsReceiptSelfInvoiceRef } from '../../repositories/goods-receipts.repository';
 
 export class GoodsReceiptDto {
@@ -25,6 +25,10 @@ export class GoodsReceiptDto {
   expectedDeliveryDate: string | null;
   receivedDate: string;
   notes: string | null;
+  // On a receipt from another of our sites: why stock is written off and, from another of our companies, whose loss it is
+  writeOffReason: string | null;
+  transitLossBorneBy: TransitLossBearer | null;
+  suppliedByOtherCompany: boolean;
   postedAt: string | null;
   createdAt: string;
 
@@ -53,6 +57,9 @@ export class GoodsReceiptDto {
     dto.expectedDeliveryDate = row.expectedDeliveryDate;
     dto.receivedDate = row.receivedDate;
     dto.notes = row.notes;
+    dto.writeOffReason = row.writeOffReason;
+    dto.transitLossBorneBy = row.transitLossBorneBy;
+    dto.suppliedByOtherCompany = row.suppliedByOtherCompany;
     dto.postedAt = row.postedAt?.toISOString() ?? null;
     dto.createdAt = row.createdAt.toISOString();
     return dto;

@@ -15,8 +15,7 @@ import { AddOrgSupplierItemDto } from '@commerce/suppliers/dto/request/add-org-s
 import { BulkSetSupplierActiveDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-active.dto';
 import { BulkSetSupplierItemDefaultLeadTimeDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-default-lead-time.dto';
 import { BulkSetSupplierItemMinOrderDto } from '@commerce/suppliers/dto/request/bulk-set-supplier-item-min-order.dto';
-import { CreateInternalSupplierDto } from '@commerce/suppliers/dto/request/create-internal-supplier.dto';
-import { CreateSupplierDto } from '@commerce/suppliers/dto/request/create-supplier.dto';
+import { CREATE_SUPPLIER_DTOS } from '@commerce/suppliers/dto/request/create-supplier.dto';
 import { SetSupplierActiveDto } from '@commerce/suppliers/dto/request/set-supplier-active.dto';
 import { SetSupplierPostingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-posting-blocked.dto';
 import { SetSupplierPurchasingBlockedDto } from '@commerce/suppliers/dto/request/set-supplier-purchasing-blocked.dto';
@@ -30,6 +29,7 @@ import { SupplierResponseDto } from '@commerce/suppliers/dto/response/supplier-r
 import { SupplierTableResponseDto } from '@commerce/suppliers/dto/response/supplier-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
+import { ApiDiscriminatedBody } from '@vritti/api-sdk/decorators';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 const supplierParam = ApiParam({ name: 'id', description: 'Supplier ID' });
@@ -46,31 +46,15 @@ export function ApiCreateOrgSupplier() {
     ApiOperation({
       summary: 'Create a supplier of the organization',
       description:
-        'The supplier master, kept once for the organization: party, code and central blocks. Buying terms are set per purchasing organization and money data per legal entity.',
+        "The supplier master, kept once for the organization: central blocks and notes, and by kind either another business or person (its party and a code) or one of our sites (picked with its legal entity's company, under the site's code, which follows the site). A site of ours offers its own legal entity every item the site carries and has no prices or quotations. Buying terms are set per purchasing organization and money data per legal entity.",
     }),
-    ApiBody({ type: CreateSupplierDto }),
+    ApiDiscriminatedBody('kind', CREATE_SUPPLIER_DTOS),
     ApiResponse({ status: 201, type: CreatedSupplierResponseDto }),
-    ApiResponse({ status: 409, description: 'The party is already a supplier, or the code is taken.' }),
-  );
-}
-
-export function ApiCreateOrgInternalSupplier() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Make a site an internal supplier',
-      description:
-        "One of the organization's sites supplies the others by stock transfer: the supplier is its legal entity's party under the site's code, enrolled in each purchasing organization named with purchase type STOCK_TRANSFER in the legal entity's currency and no payment term. It offers every item the site carries, in any unit the item can use; it has no supplier items, prices or quotations.",
-    }),
-    ApiBody({ type: CreateInternalSupplierDto }),
-    ApiResponse({ status: 201, type: CreatedSupplierResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: "The site or a purchasing organization is inactive, or the legal entity's party isn't set up.",
-    }),
-    ApiResponse({ status: 404, description: 'The site or a purchasing organization was not found.' }),
+    ApiResponse({ status: 400, description: "The site is inactive, or isn't one of the company's legal entity." }),
+    ApiResponse({ status: 404, description: 'The site was not found.' }),
     ApiResponse({
       status: 409,
-      description: "The site already is an internal supplier, or another supplier has the site's code.",
+      description: 'The party or the site already is a supplier, or the code is taken.',
     }),
   );
 }

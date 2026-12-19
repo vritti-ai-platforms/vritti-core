@@ -20,19 +20,25 @@ interface EditItemFormProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   item: GoodsReceiptItemData;
+  shipped: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-// Recounts an item: what was received of its purchase order line and what of it was rejected
-const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, item, onSuccess, onCancel }) => {
+// Recounts an item: what was received of its purchase order line and what of it was rejected — or, from another of our
+// sites, what of it was lost or damaged on its way and is written off
+const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, item, shipped, onSuccess, onCancel }) => {
   const schema = useMemo(
     () => buildUpdateGoodsReceiptItemSchema({ allowDecimal: item.uomAllowDecimal }),
     [item.uomAllowDecimal],
   );
   const form = useForm<UpdateGoodsReceiptItemFormData>({
     resolver: zodResolver(schema),
-    defaultValues: { receivedQty: item.receivedQty, rejectedQuantity: item.rejectedQuantity },
+    defaultValues: {
+      receivedQty: item.receivedQty,
+      rejectedQuantity: item.rejectedQuantity,
+      writtenOffQuantity: item.writtenOffQuantity,
+    },
   });
   const mutation = binding.useUpdateItem(goodsReceiptId, item.id, { onSuccess });
 
@@ -53,13 +59,23 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
           integer={!item.uomAllowDecimal}
           positive
         />
-        <TextField
-          name="rejectedQuantity"
-          label="Rejected"
-          description="Part of the received goods that arrived damaged or unusable"
-          type="number"
-          integer={!item.uomAllowDecimal}
-        />
+        {shipped ? (
+          <TextField
+            name="writtenOffQuantity"
+            label="Written Off"
+            description="Part that was lost or damaged on the way; it is written off when you post"
+            type="number"
+            integer={!item.uomAllowDecimal}
+          />
+        ) : (
+          <TextField
+            name="rejectedQuantity"
+            label="Rejected"
+            description="Part of the received goods that arrived damaged or unusable"
+            type="number"
+            integer={!item.uomAllowDecimal}
+          />
+        )}
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
@@ -77,18 +93,26 @@ interface EditItemDialogProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   item: GoodsReceiptItemData;
+  shipped: boolean;
   handle: DialogHandle;
 }
 
 // The Edit Item dialog of a draft receipt
-export const EditItemDialog: React.FC<EditItemDialogProps> = ({ binding, goodsReceiptId, item, handle }) => (
+export const EditItemDialog: React.FC<EditItemDialogProps> = ({ binding, goodsReceiptId, item, shipped, handle }) => (
   <Dialog
     handle={handle}
     icon={PackageCheck}
     title="Edit Item"
     description={`Recount ${item.inventoryItemName} against its purchase order line.`}
     content={(close) => (
-      <EditItemForm binding={binding} goodsReceiptId={goodsReceiptId} item={item} onSuccess={close} onCancel={close} />
+      <EditItemForm
+        binding={binding}
+        goodsReceiptId={goodsReceiptId}
+        item={item}
+        shipped={shipped}
+        onSuccess={close}
+        onCancel={close}
+      />
     )}
   />
 );

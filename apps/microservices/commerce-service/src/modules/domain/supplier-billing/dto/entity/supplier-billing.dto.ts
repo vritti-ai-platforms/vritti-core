@@ -25,18 +25,19 @@ export class SupplierBillingDto {
   correctsBillingId: string | null;
   settlesBillingId: string | null;
   purchaseOrderId: string | null;
-  salesInvoiceId: string | null;
+  customerBillingId: string | null;
   documentNumber: string;
   documentDate: string;
   taxDate: string;
   source: SupplierBillingSource;
   currencyCode: string;
   exchangeRate: number;
-  paymentTermId: string;
+  // Empty on a billing between sites of one of our companies, which owes nothing
+  paymentTermId: string | null;
   paymentTermName: string | null;
-  dueDate: string;
+  dueDate: string | null;
   status: SupplierBillingStatus;
-  paymentStatus: SupplierBillingPaymentStatus;
+  paymentStatus: SupplierBillingPaymentStatus | null;
   subtotal: CurrencyAmountDto;
   discountAmount: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
@@ -54,7 +55,7 @@ export class SupplierBillingDto {
   updatedAt: string;
 
   // Shapes an invoice header; it is payable once posted, with no open blocking hold and the supplier's payments not
-  // blocked; another legal entity's invoice for a stock transfer is never edited or cancelled here
+  // blocked; another of our companies' invoice is never edited or cancelled here
   static from(row: SupplierBillingRow): SupplierBillingDto {
     const dto = new SupplierBillingDto();
     const isDraft = row.status === SupplierBillingStatusValues.DRAFT;
@@ -73,7 +74,7 @@ export class SupplierBillingDto {
     dto.correctsBillingId = row.correctsBillingId;
     dto.settlesBillingId = row.settlesBillingId;
     dto.purchaseOrderId = row.purchaseOrderId;
-    dto.salesInvoiceId = row.salesInvoiceId;
+    dto.customerBillingId = row.customerBillingId;
     dto.documentNumber = row.documentNumber;
     dto.documentDate = row.documentDate;
     dto.taxDate = row.taxDate;

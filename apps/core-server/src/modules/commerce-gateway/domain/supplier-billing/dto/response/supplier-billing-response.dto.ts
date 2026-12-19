@@ -126,24 +126,6 @@ export class SupplierBillingLineResponseDto {
   @ApiPropertyOptional({ description: 'Receipt lot invoiced', type: String, nullable: true })
   goodsReceiptLotId: string | null;
 
-  @ApiPropertyOptional({
-    description: 'Stock transfer line invoiced, on an INTERCOMPANY invoice',
-    type: String,
-    nullable: true,
-  })
-  stockTransferItemId: string | null;
-
-  @ApiPropertyOptional({ description: 'Stock transfer of that line', type: String, nullable: true })
-  stockTransferId: string | null;
-
-  @ApiPropertyOptional({
-    description: 'Stock transfer number',
-    type: String,
-    nullable: true,
-    example: 'ST-202612-0001',
-  })
-  transferNumber: string | null;
-
   @ApiPropertyOptional({ description: "Batch number, the receipt lot's", type: String, nullable: true })
   lotNumber: string | null;
 
@@ -285,17 +267,17 @@ export class SupplierBillingResponseDto {
 
   @ApiProperty({
     description:
-      "Entered from the supplier's document, self-invoiced, or made with the sales invoice of a stock transfer from another of our legal entities",
+      "Entered from the supplier's document, self-invoiced, or made with the tax invoice of what another of our companies' sites shipped",
     enum: SUPPLIER_BILLING_SOURCES,
   })
   source: SupplierBillingSource;
 
   @ApiPropertyOptional({
-    description: "The supplying legal entity's sales invoice an INTERCOMPANY invoice was made with; null otherwise",
+    description: "The supplying legal entity's customer invoice an INTERCOMPANY invoice was made with; null otherwise",
     type: String,
     nullable: true,
   })
-  salesInvoiceId: string | null;
+  customerBillingId: string | null;
 
   @ApiProperty({ description: "Invoice currency, one of the supplier's (ISO 4217)", example: 'INR' })
   currencyCode: string;
@@ -351,7 +333,7 @@ export class SupplierBillingResponseDto {
 
   @ApiProperty({
     description:
-      'Whether the header and lines can be edited (not cancelled, and not made with an intercompany sales invoice)',
+      'Whether the header and lines can be edited (not cancelled, and not made with an intercompany customer invoice)',
   })
   canEdit: boolean;
 
@@ -359,7 +341,7 @@ export class SupplierBillingResponseDto {
   canPost: boolean;
 
   @ApiProperty({
-    description: 'Whether the invoice can be cancelled; never one made with an intercompany sales invoice',
+    description: 'Whether the invoice can be cancelled; never one made with an intercompany customer invoice',
   })
   canCancel: boolean;
 

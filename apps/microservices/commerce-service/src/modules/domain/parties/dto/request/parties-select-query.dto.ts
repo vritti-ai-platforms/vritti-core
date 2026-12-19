@@ -22,6 +22,22 @@ export const PARTY_SELECT_MODES = {
   [PartySelectModeValues.NOT_SUPPLIER]: NotSupplierPartiesSelectQueryDto,
 } as const;
 
+export const CompanySelectModeValues = {
+  ...PartySelectModeValues,
+  LEGAL_ENTITY: 'legalEntity',
+} as const;
+
+// The companies that are the organization's legal entities
+export class LegalEntityCompaniesSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(CompanySelectModeValues.LEGAL_ENTITY)
+  mode: typeof CompanySelectModeValues.LEGAL_ENTITY;
+}
+
+export const COMPANY_SELECT_MODES = {
+  ...PARTY_SELECT_MODES,
+  [CompanySelectModeValues.LEGAL_ENTITY]: LegalEntityCompaniesSelectQueryDto,
+} as const;
+
 export const PersonSelectModeValues = {
   ...PartySelectModeValues,
   CONTACT_OF: 'contactOf',

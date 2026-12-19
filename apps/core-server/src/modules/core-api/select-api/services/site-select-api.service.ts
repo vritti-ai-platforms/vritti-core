@@ -72,8 +72,9 @@ export class SiteSelectApiService {
     return this.siteService.findForLegalEntitySelect(workspace.legalEntityId, select, { siteIds: ids });
   }
 
-  // The organization's active sites as select options, in the organization workspace only, leaving out on request the
-  // sites that already are internal suppliers (commerce-service knows which)
+  // The organization's active sites as select options, in the organization workspace only, kept on request to one legal
+  // entity's and to some site types, and leaving out the sites that already are internal suppliers (commerce-service
+  // knows which)
   private async findForOrganizationSelect(
     workspace: SiteSelectWorkspace,
     query: OrganizationSiteSelectQueryDto,

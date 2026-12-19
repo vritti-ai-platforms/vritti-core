@@ -33,15 +33,10 @@ import {
   type OrderingSite,
   PurchaseOrderingService,
 } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
-import {
-  StockTransferOrderingService,
-  type TransferDraftRef,
-} from '@/modules/site/purchase-ordering/services/stock-transfer-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
-import {
-  PurchaseReleaseDraftKindValues,
-  type PurchaseReleaseMissingLegalEntityDto,
-  type PurchaseReleasePreviewDto,
+import type {
+  PurchaseReleaseMissingLegalEntityDto,
+  PurchaseReleasePreviewDto,
 } from '../dto/entity/purchase-release-preview.dto';
 
 export interface PurchaseReleaseContext {
@@ -64,7 +59,6 @@ interface ReleaseCandidates {
 
 interface SiteOrdering {
   ordered: OrderingAllocationRow[];
-  transferred: OrderingAllocationRow[];
   ordering: OrderingSite;
 }
 
@@ -84,23 +78,22 @@ export class PurchasesItemsReleaseService {
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly orderingService: PurchaseOrderingService,
-    private readonly transferOrderingService: StockTransferOrderingService,
   ) {}
 
   // Releases fully allocated items of an open purchase for ordering, refused whole naming each item that cannot be
   // released and why: its suppliers are orderable at the item's site on their purchasing-org terms and enrolled in the
   // site's legal entity, the site carries and buys the item from them, it has the quotations the purchase requires and
   // every allocation is priced unless its supplier's invoice prices it. In one transaction the items are stamped released,
-  // the allocations of suppliers that order on purchase orders join the open draft PO of their item's site, supplier,
-  // purchasing group and currency in the site's legal entity, and those of our own sites join the draft stock transfer of
-  // their item's site, supplier and purchasing group; direct purchases and receipts wait to be received
+  // the allocations of suppliers that order on purchase orders (our own sites included) join the open draft PO of their
+  // item's site, supplier, purchasing group and currency in the site's legal entity; direct purchases and receipts wait
+  // to be received
   release(dto: ReleasePurchaseItemsDto, context: PurchaseReleaseContext): Promise<SuccessResponseDto> {
     return this.releaseAcrossPurchases([{ id: dto.id, itemIds: dto.itemIds }], dto.exchangeRates, context);
   }
 
   // Releases items of several open purchases at once as release does for one: every item is checked first and the whole
   // release refused naming each item that cannot go, then in one transaction the items are stamped released and the
-  // allocations that order first join their draft POs and those to our own sites their draft transfers, site by site
+  // allocations that order first join their draft POs, site by site
   async releaseAcrossPurchases(
     groups: PurchaseItemIdsDto[],
     exchangeRates: PurchaseExchangeRateDto[] | undefined,
@@ -146,13 +139,11 @@ export class PurchasesItemsReleaseService {
           context.userId,
         );
       }
-      const orders: DraftOrderRef[] = [];
-      const transfers: TransferDraftRef[] = [];
-      for (const { ordered, transferred, ordering } of orderings) {
-        orders.push(...(await this.orderingService.addAllocations(ordered, ordering)));
-        transfers.push(...(await this.transferOrderingService.addAllocations(transferred, ordering)));
+      const joined: DraftOrderRef[] = [];
+      for (const { ordered, ordering } of orderings) {
+        joined.push(...(await this.orderingService.addAllocations(ordered, ordering)));
       }
-      return { orders, transfers };
+      return joined;
     });
     const itemCount = _.sumBy(candidates, (candidate) => candidate.items.length);
     const waitingCount = _.uniq(
@@ -164,24 +155,14 @@ export class PurchasesItemsReleaseService {
       candidates.length === 1
         ? `"${candidates[0].purchase.purchaseNumber}"`
         : pluralize('purchase', candidates.length, true);
-    this.logger.log(
-      `purchases.items.release — ${where}, items: ${itemCount}, draft POs: ${drafts.orders.length}, draft transfers: ${drafts.transfers.length}`,
-    );
-    const draftNumbers = _.uniq(
-      drafts.orders.map((draft) => (draft.isNew ? `${draft.poNumber} (new)` : draft.poNumber)),
-    );
-    const transferNumbers = _.uniq(
-      drafts.transfers.map((draft) => (draft.isNew ? `${draft.transferNumber} (new)` : draft.transferNumber)),
-    );
+    this.logger.log(`purchases.items.release — ${where}, items: ${itemCount}, draft POs: ${drafts.length}`);
+    const draftNumbers = _.uniq(drafts.map((draft) => (draft.isNew ? `${draft.poNumber} (new)` : draft.poNumber)));
     return {
       success: true,
       message: [
         `${pluralize('item', itemCount, true)} released on ${where}.`,
         draftNumbers.length > 0
           ? `On draft ${pluralize('purchase order', draftNumbers.length)} ${draftNumbers.join(', ')}.`
-          : '',
-        transferNumbers.length > 0
-          ? `On draft ${pluralize('stock transfer', transferNumbers.length)} ${transferNumbers.join(', ')}.`
           : '',
         waitingCount > 0 ? `${pluralize('item', waitingCount, true)} wait to be received directly.` : '',
       ]
@@ -190,9 +171,8 @@ export class PurchasesItemsReleaseService {
     };
   }
 
-  // Takes released items back to allocating while nothing of them is past a draft PO or draft stock transfer: their
-  // schedule lines come off the draft POs and their transfer lines off the draft transfers (a draft left empty is
-  // deleted) and their release is cleared, in one transaction
+  // Takes released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the
+  // drafts (a draft left empty is deleted) and their release is cleared, in one transaction
   async unrelease(dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.purchasesRepository.assertOpen(purchase, 'Cannot Unrelease');
@@ -208,7 +188,6 @@ export class PurchasesItemsReleaseService {
       (scheduleLine) =>
         scheduleLine.purchaseItemAllocationId !== null && allocationItem.has(scheduleLine.purchaseItemAllocationId),
     );
-    const transferLines = await this.transferOrderingService.findAllocatedLines([...allocationItem.keys()]);
     const isLive = (status: string) =>
       status !== PurchaseOrderStatusValues.CANCELLED && status !== PurchaseOrderStatusValues.REJECTED;
     const errors = items.flatMap((item) => {
@@ -220,20 +199,12 @@ export class PurchasesItemsReleaseService {
           isLive(scheduleLine.poStatus) &&
           new Decimal(scheduleLine.primaryUomQty).gt(scheduleLine.cancelledPrimaryQty),
       );
-      if (pastDraft) return [{ field: `itemIds.${item.id}`, message: `On ${pastDraft.poNumber} past its draft` }];
-      const requested = transferLines.find(
-        (line) =>
-          allocationItem.get(line.purchaseItemAllocationId) === item.id &&
-          this.transferOrderingService.isPastDraft(line),
-      );
-      return requested
-        ? [{ field: `itemIds.${item.id}`, message: `On ${requested.transferNumber}, already requested` }]
-        : [];
+      return pastDraft ? [{ field: `itemIds.${item.id}`, message: `On ${pastDraft.poNumber} past its draft` }] : [];
     });
     if (errors.length > 0) {
       throw new ConflictException({
         label: 'Items Need Attention',
-        detail: `${pluralize('selected item', errors.length, true)} cannot be unreleased; cancel what is ordered of them on the purchase order or stock transfer instead.`,
+        detail: `${pluralize('selected item', errors.length, true)} cannot be unreleased; cancel what is ordered of them on the purchase order instead.`,
         errors,
       });
     }
@@ -241,12 +212,11 @@ export class PurchasesItemsReleaseService {
 
     const change = await this.database.runInTransaction(async () => {
       const removed = await this.orderingService.removeScheduleLines(drafted);
-      const removedTransfers = await this.transferOrderingService.removeDraftLines(transferLines);
       await this.itemsService.unrelease(
         purchase,
         items.map((item) => item.id),
       );
-      return { ...removed, deletedTransferNumbers: removedTransfers.deletedTransferNumbers };
+      return removed;
     });
     this.logger.log(`purchases.items.unrelease — ${purchase.purchaseNumber}, items: ${items.length}`);
     return {
@@ -256,9 +226,6 @@ export class PurchasesItemsReleaseService {
         change.deletedOrderNumbers.length > 0
           ? `Draft ${pluralize('purchase order', change.deletedOrderNumbers.length)} ${change.deletedOrderNumbers.join(', ')} left empty and deleted.`
           : '',
-        change.deletedTransferNumbers.length > 0
-          ? `Draft ${pluralize('stock transfer', change.deletedTransferNumbers.length)} ${change.deletedTransferNumbers.join(', ')} left empty and deleted.`
-          : '',
       ]
         .filter(Boolean)
         .join(' '),
@@ -266,9 +233,8 @@ export class PurchasesItemsReleaseService {
   }
 
   // Previews a release: per site, supplier, purchasing group and currency the open draft PO the items join or that a new
-  // one is made in the site's legal entity and whether it needs a rate, per site, internal supplier and purchasing group
-  // the draft stock transfer they join or that a new one is made, the items that wait to be received directly, and what
-  // keeps each item from being released, naming the legal entities a supplier is not enrolled in
+  // one is made in the site's legal entity and whether it needs a rate, the items that wait to be received directly, and
+  // what keeps each item from being released, naming the legal entities a supplier is not enrolled in
   async findReleasePreview(
     dto: PurchaseItemIdsDto,
     context: PurchaseReleaseContext,
@@ -278,9 +244,6 @@ export class PurchasesItemsReleaseService {
     const plans = (
       await Promise.all(orderings.map(({ ordered, ordering }) => this.orderingService.planDrafts(ordered, ordering)))
     ).flat();
-    const transferPlans = await this.transferOrderingService.planDrafts(
-      orderings.flatMap((siteOrdering) => siteOrdering.transferred),
-    );
     const allocationsById = _.keyBy(allocations, 'id');
     const itemIdsOf = (allocationIds: string[]) =>
       _.uniq(allocationIds.map((allocationId) => allocationsById[allocationId].purchaseItemId));
@@ -288,35 +251,20 @@ export class PurchasesItemsReleaseService {
       .filter((plan) => plan.needsRate)
       .map((plan) => ({ currencyCode: plan.currencyCode, toCurrencyCode: plan.leCurrencyCode }));
     return {
-      drafts: [
-        ...plans.map((plan) => ({
-          kind: PurchaseReleaseDraftKindValues.PURCHASE_ORDER,
-          siteId: plan.siteId,
-          legalEntityId: plan.legalEntityId,
-          supplierId: plan.supplierId,
-          supplierName: allocationsById[plan.allocationIds[0]].supplierName,
-          purchasingGroupId: plan.purchasingGroupId,
-          currencyCode: plan.currencyCode,
-          orderDate: plan.fixedOrderDate,
-          purchaseOrderId: plan.draft?.id ?? null,
-          poNumber: plan.draft?.poNumber ?? null,
-          isNew: plan.draft === null,
-          needsRate: plan.needsRate,
-          itemIds: itemIdsOf(plan.allocationIds),
-        })),
-        ...transferPlans.map((plan) => ({
-          kind: PurchaseReleaseDraftKindValues.STOCK_TRANSFER,
-          siteId: plan.siteId,
-          supplierId: plan.supplierId,
-          supplierName: allocationsById[plan.allocationIds[0]].supplierName,
-          supplyingSiteId: plan.supplyingSiteId,
-          purchasingGroupId: plan.purchasingGroupId,
-          stockTransferId: plan.draft?.id ?? null,
-          transferNumber: plan.draft?.transferNumber ?? null,
-          isNew: plan.draft === null,
-          itemIds: itemIdsOf(plan.allocationIds),
-        })),
-      ],
+      drafts: plans.map((plan) => ({
+        siteId: plan.siteId,
+        legalEntityId: plan.legalEntityId,
+        supplierId: plan.supplierId,
+        supplierName: allocationsById[plan.allocationIds[0]].supplierName,
+        purchasingGroupId: plan.purchasingGroupId,
+        currencyCode: plan.currencyCode,
+        orderDate: plan.fixedOrderDate,
+        purchaseOrderId: plan.draft?.id ?? null,
+        poNumber: plan.draft?.poNumber ?? null,
+        isNew: plan.draft === null,
+        needsRate: plan.needsRate,
+        itemIds: itemIdsOf(plan.allocationIds),
+      })),
       ratesNeeded: _.uniqBy(ratesNeeded, (rate) => `${rate.currencyCode}|${rate.toCurrencyCode}`),
       waitingItemIds: _.uniq(
         allocations
@@ -533,25 +481,18 @@ export class PurchasesItemsReleaseService {
     );
   }
 
-  // Splits the allocations that order first and those our own sites supply by transfer by their item's site, each with
-  // where it orders: the site's legal entity, its currency and timezone, and the rates given into that currency
+  // Groups the allocations that order first by their item's site, each with where it orders: the site's legal entity,
+  // its currency and timezone, and the rates given into that currency
   private orderingsOf(
     allocations: OrderingAllocationRow[],
     exchangeRates: PurchaseExchangeRateDto[] | undefined,
     context: PurchaseReleaseContext,
   ): SiteOrdering[] {
-    const placed = allocations.filter(
-      (allocation) =>
-        this.orderingService.ordersFirst(allocation.purchaseType) ||
-        this.transferOrderingService.transfersStock(allocation.purchaseType),
-    );
-    return Object.entries(_.groupBy(placed, 'siteId')).map(([siteId, ofSite]) => {
+    const ordered = allocations.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseType));
+    return Object.entries(_.groupBy(ordered, 'siteId')).map(([siteId, ofSite]) => {
       const site = this.purchasesRepository.requireSiteOf(context.sites, siteId, 'itemIds');
       return {
-        ordered: ofSite.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseType)),
-        transferred: ofSite.filter((allocation) =>
-          this.transferOrderingService.transfersStock(allocation.purchaseType),
-        ),
+        ordered: ofSite,
         ordering: {
           siteId,
           legalEntityId: site.legalEntityId,

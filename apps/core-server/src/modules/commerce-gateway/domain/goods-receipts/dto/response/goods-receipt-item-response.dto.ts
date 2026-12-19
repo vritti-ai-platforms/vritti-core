@@ -55,6 +55,12 @@ export class GoodsReceiptItemResponseDto {
   @ApiProperty({ description: "Quantity rejected, in the item's primary unit" })
   rejectedPrimaryQty: number;
 
+  @ApiProperty({ description: 'Quantity lost or damaged on its way from another of our sites, written off on posting' })
+  writtenOffQuantity: number;
+
+  @ApiProperty({ description: "Quantity written off, in the item's primary unit" })
+  writtenOffPrimaryQty: number;
+
   @ApiProperty({ description: 'Received less rejected — what goes into stock' })
   acceptedQty: number;
 

@@ -63,6 +63,14 @@ export class SupplierBillingService {
         purchasingOrganizationId: dto.purchasingOrganizationId,
       }),
     );
+    if (terms.paymentTermId === null) {
+      throw new BadRequestException({
+        label: 'Billed by Our Company',
+        detail:
+          'This supplier is one of our sites; its invoices come from its own billing when it ships, never entered here.',
+        errors: [{ field: 'supplierId', message: 'One of our sites' }],
+      });
+    }
     const legalEntityRecord = terms.legalEntityId
       ? await this.supplierLeEnrollmentsService.findForSupplierAndLegalEntity(dto.supplierId, terms.legalEntityId)
       : undefined;
@@ -91,6 +99,12 @@ export class SupplierBillingService {
   async update(dto: UpdateSupplierBillingDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const invoice = await this.invoicesService.findEditableOrThrow(dto.id);
     this.assertNotReceiveWithInvoiceDraft(invoice);
+    if (invoice.paymentTermId === null) {
+      throw new BadRequestException({
+        label: 'Nothing Owed',
+        detail: `Invoice "${invoice.documentNumber}" is between sites of one of our companies; it has no payment term.`,
+      });
+    }
     const paymentTerm = await this.paymentTermsService.findByIdOrThrow(invoice.paymentTermId);
     const dueDate = await this.paymentTermRulesService.findFinalDueDate(
       paymentTerm,

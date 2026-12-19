@@ -64,7 +64,6 @@ export const SiteStockCell: React.FC<SiteStockCellProps> = ({
         display={stock.display}
         onPo={stock.onPoPrimaryQty}
         requested={stock.requestedPrimaryQty}
-        incomingTransfer={stock.incomingTransferPrimaryQty}
         inTransit={stock.inTransit}
         committed={stock.committedPrimaryQty}
         adding={adding}

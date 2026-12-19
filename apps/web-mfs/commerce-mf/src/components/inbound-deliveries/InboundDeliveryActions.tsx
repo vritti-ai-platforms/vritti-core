@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router-dom';
 import { RECEIVE_DELIVERY_LINK } from '@/components/goods-receipts/GoodsReceiptsTable';
 import {
   type InboundDeliveryData,
+  type InboundDeliverySource,
   InboundDeliverySourceValues,
   inboundDeliveryStatusConfig,
   type ManualInboundDeliveryStatus,
@@ -16,6 +17,11 @@ import {
 import { goodsReceiptPath, goodsReceiptsPath } from '@/utils/featurePaths';
 import type { InboundDeliveriesBinding, InboundDeliveryMutationsBinding } from './bindings';
 import { UpdateInboundDeliveryDialog } from './forms/UpdateInboundDeliveryDialog';
+
+const RECEIVED_HERE: InboundDeliverySource[] = [
+  InboundDeliverySourceValues.ANNOUNCED,
+  InboundDeliverySourceValues.SHIPPED,
+];
 
 const FORWARD_STEPS: {
   status: Exclude<ManualInboundDeliveryStatus, 'CANCELLED'>;
@@ -43,29 +49,28 @@ export const InboundDeliveryActions: React.FC<InboundDeliveryActionsProps> = ({ 
     featurePaths,
     dialogLink(RECEIVE_DELIVERY_LINK, { inboundDeliveryId: delivery.id }),
   );
-  const receiveAction =
-    delivery.source !== InboundDeliverySourceValues.ANNOUNCED ? null : draftReceiptPath ? (
+  const receiveAction = !RECEIVED_HERE.includes(delivery.source) ? null : draftReceiptPath ? (
+    <Button
+      size="sm"
+      permission={binding.receivePermission}
+      startAdornment={<PackageCheck className="size-4" />}
+      onClick={() => navigate(draftReceiptPath)}
+    >
+      Open Draft Receipt
+    </Button>
+  ) : (
+    delivery.canReceive &&
+    receivePath && (
       <Button
         size="sm"
         permission={binding.receivePermission}
         startAdornment={<PackageCheck className="size-4" />}
-        onClick={() => navigate(draftReceiptPath)}
+        onClick={() => navigate(receivePath)}
       >
-        Open Draft Receipt
+        Receive
       </Button>
-    ) : (
-      delivery.canReceive &&
-      receivePath && (
-        <Button
-          size="sm"
-          permission={binding.receivePermission}
-          startAdornment={<PackageCheck className="size-4" />}
-          onClick={() => navigate(receivePath)}
-        >
-          Receive
-        </Button>
-      )
-    );
+    )
+  );
 
   return (
     <div className="flex items-center gap-2">

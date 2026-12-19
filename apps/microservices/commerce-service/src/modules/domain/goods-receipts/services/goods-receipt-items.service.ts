@@ -6,7 +6,7 @@ import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { convertMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { GoodsReceiptStatusValues, goodsReceiptItems, inventoryItems } from '@/db/schema';
+import { GoodsReceiptStatusValues, goodsReceiptItems, InboundDeliverySourceValues, inventoryItems } from '@/db/schema';
 import { GoodsReceiptItemDto } from '../dto/entity/goods-receipt-item.dto';
 import { GoodsReceiptItemsCostDto } from '../dto/entity/goods-receipt-items-cost.dto';
 import type { GoodsReceiptTreeNode } from '../dto/entity/goods-receipt-tree.dto';
@@ -42,7 +42,9 @@ export class GoodsReceiptItemsDomainService {
 
   constructor(private readonly itemsRepository: GoodsReceiptItemsDomainRepository) {}
 
-  // Changes the received or rejected quantity of an item on a draft receipt, in primary units too by its PO line's ratio
+  // Changes the received, rejected or written-off quantity of an item on a draft receipt, in primary units too by its PO
+  // line's ratio. Stock from another of our sites is never rejected: what is lost or damaged on its way is written off,
+  // which only such a receipt does
   async updateItem(
     receipt: GoodsReceiptRow,
     item: GoodsReceiptItemRow,
@@ -50,17 +52,20 @@ export class GoodsReceiptItemsDomainService {
   ): Promise<SuccessResponseDto> {
     const receivedQty = dto.receivedQty ?? item.receivedQty;
     const rejectedQuantity = dto.rejectedQuantity ?? item.rejectedQuantity;
+    const writtenOffQuantity = dto.writtenOffQuantity ?? item.writtenOffQuantity;
     this.assertRejectedWithinReceived(receivedQty, rejectedQuantity);
+    this.assertWriteOffFitsReceipt(receipt, receivedQty, rejectedQuantity, writtenOffQuantity);
     const primaryPerOrderUnit = new Decimal(item.poPrimaryUomQty).dividedBy(item.orderedQty);
+    const primaryOf = (quantity: number) =>
+      primaryPerOrderUnit.times(quantity).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
 
     await this.itemsRepository.update(item.id, {
       receivedQty,
       rejectedQuantity,
-      receivedPrimaryQty: primaryPerOrderUnit.times(receivedQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
-      rejectedPrimaryQty: primaryPerOrderUnit
-        .times(rejectedQuantity)
-        .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
-        .toNumber(),
+      writtenOffQuantity,
+      receivedPrimaryQty: primaryOf(receivedQty),
+      rejectedPrimaryQty: primaryOf(rejectedQuantity),
+      writtenOffPrimaryQty: primaryOf(writtenOffQuantity),
     });
     this.logger.log(`Updated item ${item.id} on goods receipt ${receipt.grNumber}`);
     return { success: true, message: `"${item.inventoryItemName}" updated on goods receipt "${receipt.grNumber}".` };
@@ -174,6 +179,35 @@ export class GoodsReceiptItemsDomainService {
   }
 
   // Rejects rejecting more than was received
+  private assertWriteOffFitsReceipt(
+    receipt: Pick<GoodsReceiptRow, 'deliverySource'>,
+    receivedQty: number,
+    rejectedQuantity: number,
+    writtenOffQuantity: number,
+  ): void {
+    const shipped = receipt.deliverySource === InboundDeliverySourceValues.SHIPPED;
+    if (shipped && rejectedQuantity > 0) {
+      throw new BadRequestException({
+        label: 'Write Off Instead',
+        detail: 'Stock from another of our sites is not rejected; write off what was lost or damaged on its way.',
+        errors: [{ field: 'rejectedQuantity', message: 'Write it off instead' }],
+      });
+    }
+    if (!shipped && writtenOffQuantity > 0) {
+      throw new BadRequestException({
+        label: 'Nothing in Transit',
+        detail: 'Only stock shipped by another of our sites is written off on receipt; reject what you refuse.',
+        errors: [{ field: 'writtenOffQuantity', message: 'Only on stock from our sites' }],
+      });
+    }
+    if (new Decimal(rejectedQuantity).plus(writtenOffQuantity).lte(receivedQty)) return;
+    throw new BadRequestException({
+      label: 'Too Much Written Off',
+      detail: `Only ${receivedQty} were received, so no more than that can be written off.`,
+      errors: [{ field: 'writtenOffQuantity', message: 'More than received' }],
+    });
+  }
+
   private assertRejectedWithinReceived(receivedQty: number, rejectedQuantity: number): void {
     if (rejectedQuantity <= receivedQty) return;
     throw new BadRequestException({

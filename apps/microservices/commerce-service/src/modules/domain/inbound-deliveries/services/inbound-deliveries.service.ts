@@ -38,6 +38,11 @@ export interface OrderDeliveryDraft {
 export class InboundDeliveriesDomainService {
   private readonly logger = new Logger(InboundDeliveriesDomainService.name);
 
+  private static readonly RECEIVED_IN_PARTS: InboundDeliverySource[] = [
+    InboundDeliverySourceValues.ANNOUNCED,
+    InboundDeliverySourceValues.SHIPPED,
+  ];
+
   private static readonly SEARCH_FIELD_MAP: FieldMap = {
     deliveryNumber: { column: inboundDeliveries.deliveryNumber, type: 'string' },
     supplierName: { column: parties.displayName, type: 'string' },
@@ -119,6 +124,27 @@ export class InboundDeliveriesDomainService {
     return this.createAtSite(draft, source);
   }
 
+  // Creates the delivery one of our sites shipped to the site, already on its way, numbered as the supplying site's
+  // delivery note, without lines yet, in the caller's transaction
+  async createShipped(draft: OrderDeliveryDraft & { orderDeliveryId: string }): Promise<InboundDelivery> {
+    const deliveryNumber = await this.repository.generateDeliveryNumber();
+    const created = await this.repository.create({
+      supplierId: draft.supplierId,
+      siteId: draft.siteId,
+      source: InboundDeliverySourceValues.SHIPPED,
+      status: InboundDeliveryStatusValues.IN_TRANSIT,
+      deliveryNumber,
+      expectedDeliveryDate: draft.expectedDeliveryDate,
+      carrier: draft.carrier ?? null,
+      trackingNumber: draft.trackingNumber ?? null,
+      supplierDeliveryNoteNumber: draft.supplierDeliveryNoteNumber ?? null,
+      supplierDeliveryNoteDate: draft.supplierDeliveryNoteDate ?? null,
+      orderDeliveryId: draft.orderDeliveryId,
+    });
+    this.logger.log(`Created shipped inbound delivery ${deliveryNumber} at site ${draft.siteId}`);
+    return created;
+  }
+
   // Changes the expected date, carrier, tracking number, supplier's delivery note or notes of a delivery that is not yet
   // received or cancelled, keeping the supplier's delivery note unique and not dated after the delivery
   async update(delivery: InboundDeliveryRow, dto: UpdateInboundDeliveryDto): Promise<SuccessResponseDto> {
@@ -139,6 +165,19 @@ export class InboundDeliveriesDomainService {
     });
     this.logger.log(`Updated inbound delivery ${delivery.deliveryNumber}`);
     return { success: true, message: `Inbound delivery "${delivery.deliveryNumber}" updated successfully.` };
+  }
+
+  // Cancels a delivery one of our sites shipped once that site takes it back, in the caller's transaction; refused once a
+  // receipt of it is drafted or posted
+  async cancelShipped(delivery: InboundDeliveryRow): Promise<void> {
+    if (delivery.goodsReceiptCount > 0) {
+      throw new ConflictException({
+        label: 'Being Received',
+        detail: `"${delivery.deliveryNumber}" has a goods receipt at the receiving site; it can't be taken back now.`,
+      });
+    }
+    await this.repository.update(delivery.id, { status: InboundDeliveryStatusValues.CANCELLED });
+    this.logger.log(`Inbound delivery ${delivery.deliveryNumber} cancelled — its shipping site took it back`);
   }
 
   // Moves a delivery along its manual workflow: in transit, arrived, or cancelled while nothing is received against it
@@ -198,6 +237,13 @@ export class InboundDeliveriesDomainService {
     return delivery;
   }
 
+  // Loads the delivery a hand-over of one of our sites became at the receiving site, throwing when there is none
+  async findDetailByOrderDeliveryOrThrow(orderDeliveryId: string): Promise<InboundDeliveryRow> {
+    const delivery = await this.repository.findDetailByOrderDelivery(orderDeliveryId);
+    if (delivery) return delivery;
+    throw new NotFoundException('The receiving site has no delivery for this hand-over.');
+  }
+
   // Returns the deliveries with a line on a PO line scheduled for a purchase, with their receipts and what may still
   // happen to them
   findForPurchase(purchaseId: string): Promise<InboundDeliveryRow[]> {
@@ -218,19 +264,21 @@ export class InboundDeliveriesDomainService {
     const detail =
       delivery.source === InboundDeliverySourceValues.ANNOUNCED
         ? `"${delivery.deliveryNumber}" is ${delivery.status}, so it can no longer change.`
-        : `"${delivery.deliveryNumber}" was created by its purchase. Change it on that purchase.`;
+        : delivery.source === InboundDeliverySourceValues.SHIPPED
+          ? `"${delivery.deliveryNumber}" is what our site shipped, so it changes only as it is received.`
+          : `"${delivery.deliveryNumber}" was created by its purchase. Change it on that purchase.`;
     throw new BadRequestException({ label, detail });
   }
 
   // Rejects receiving a delivery that is received, cancelled, created by a purchase, already has a draft receipt, or has
-  // nothing left to receive
+  // nothing left to receive; a delivery our site shipped is received as it is
   assertReceivable(
     delivery: Pick<
       InboundDeliveryRow,
       'deliveryNumber' | 'status' | 'source' | 'isEditable' | 'draftGoodsReceiptId' | 'canReceive'
     >,
   ): void {
-    this.assertEditable(delivery, 'Cannot Receive');
+    if (delivery.source !== InboundDeliverySourceValues.SHIPPED) this.assertEditable(delivery, 'Cannot Receive');
     if (delivery.draftGoodsReceiptId) {
       throw new ConflictException({
         label: 'Draft Receipt Exists',
@@ -290,10 +338,12 @@ export class InboundDeliveriesDomainService {
     return created;
   }
 
-  // Derives the status a delivery's posted receipts give it, keeping its status while no receipt is posted
+  // Derives the status a delivery's posted receipts give it, keeping its status while no receipt is posted; one a supplier
+  // announced or our site shipped may be received in parts
   private receiptStatusOf(progress: InboundDeliveryReceiptProgress): InboundDeliveryStatus {
     if (!progress.hasPostedReceipt) return progress.status;
-    if (progress.source !== InboundDeliverySourceValues.ANNOUNCED) return InboundDeliveryStatusValues.RECEIVED;
+    const receivedInParts = InboundDeliveriesDomainService.RECEIVED_IN_PARTS.includes(progress.source);
+    if (!receivedInParts) return InboundDeliveryStatusValues.RECEIVED;
     if (!progress.hasShortLine) return InboundDeliveryStatusValues.RECEIVED;
     return InboundDeliveryStatusValues.PARTIALLY_RECEIVED;
   }
@@ -330,12 +380,14 @@ export class InboundDeliveriesDomainService {
   }
 
   // Rejects a status the user may not move the delivery to: forward from planned through in transit to arrived, or
-  // cancelled while nothing is received against it
+  // cancelled while nothing is received against it; one our site shipped only arrives
   private assertStatusChange(
     delivery: Pick<InboundDeliveryRow, 'deliveryNumber' | 'status' | 'source' | 'isEditable' | 'canCancel'>,
     status: InboundDeliveryStatus,
   ): void {
-    if (delivery.source !== InboundDeliverySourceValues.ANNOUNCED)
+    const shippedArriving =
+      delivery.source === InboundDeliverySourceValues.SHIPPED && status === InboundDeliveryStatusValues.ARRIVED;
+    if (delivery.source !== InboundDeliverySourceValues.ANNOUNCED && !shippedArriving)
       this.assertEditable(delivery, 'Cannot Change Status');
     const allowedNext = InboundDeliveriesDomainService.STATUS_TRANSITIONS[delivery.status];
     if (!allowedNext.includes(status)) {

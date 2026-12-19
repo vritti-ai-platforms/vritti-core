@@ -6,12 +6,17 @@ import {
   displayUnitRatios,
   goodsReceiptItems,
   type InboundDeliveryLine,
+  type InboundDeliveryLineQuant,
   InboundDeliverySourceValues,
   InboundDeliveryStatusValues,
   inboundDeliveries,
+  inboundDeliveryLineQuants,
   inboundDeliveryLines,
+  inventoryItemLots,
+  inventoryItemQuants,
   inventoryItems,
   type NewInboundDeliveryLine,
+  type NewInboundDeliveryLineQuant,
   type PurchaseOrderReceiptStatus,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
@@ -20,6 +25,15 @@ import {
   uom,
 } from '@/db/schema';
 import { acceptedOnDeliveryLine, remainingToDeliver } from './delivery-quantities';
+
+export interface InboundDeliveryLineLot {
+  inboundDeliveryLineId: string;
+  lotNumber: string;
+  manufacturingDate: string | null;
+  expiryDate: string;
+  mrp: bigint | null;
+  mrpCurrencyCode: string | null;
+}
 
 export type InboundDeliveryLineRow = InboundDeliveryLine & {
   purchaseOrderId: string;
@@ -143,6 +157,53 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   }
 
   // Inserts the given lines in one statement and returns them
+  // Inserts which stock in transit lines of a shipped delivery carry
+  async insertLineQuants(rows: NewInboundDeliveryLineQuant[]): Promise<void> {
+    if (rows.length === 0) return;
+    await this.db.insert(inboundDeliveryLineQuants).values(rows);
+  }
+
+  // The stock in transit each line of a shipped delivery carries
+  findLineQuants(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineQuant[]> {
+    if (inboundDeliveryLineIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select()
+      .from(inboundDeliveryLineQuants)
+      .where(inArray(inboundDeliveryLineQuants.inboundDeliveryLineId, inboundDeliveryLineIds));
+  }
+
+  // The stock in transit every line of a shipped delivery carries
+  findDeliveryLineQuants(inboundDeliveryId: string): Promise<InboundDeliveryLineQuant[]> {
+    return this.db
+      .select(getColumns(inboundDeliveryLineQuants))
+      .from(inboundDeliveryLineQuants)
+      .innerJoin(inboundDeliveryLines, eq(inboundDeliveryLines.id, inboundDeliveryLineQuants.inboundDeliveryLineId))
+      .where(eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveryId));
+  }
+
+  // The lots the stock in transit of each line of a shipped delivery is in, once per line
+  findLineLots(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineLot[]> {
+    if (inboundDeliveryLineIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .selectDistinct({
+        inboundDeliveryLineId: inboundDeliveryLineQuants.inboundDeliveryLineId,
+        lotNumber: inventoryItemLots.lotNumber,
+        manufacturingDate: inventoryItemLots.manufacturingDate,
+        expiryDate: inventoryItemLots.expiryDate,
+        mrp: inventoryItemLots.mrp,
+        mrpCurrencyCode: inventoryItemLots.mrpCurrencyCode,
+      })
+      .from(inboundDeliveryLineQuants)
+      .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, inboundDeliveryLineQuants.transitQuantId))
+      .innerJoin(inventoryItemLots, eq(inventoryItemLots.id, inventoryItemQuants.lotId))
+      .where(inArray(inboundDeliveryLineQuants.inboundDeliveryLineId, inboundDeliveryLineIds))
+      .orderBy(
+        inboundDeliveryLineQuants.inboundDeliveryLineId,
+        inventoryItemLots.expiryDate,
+        inventoryItemLots.lotNumber,
+      );
+  }
+
   insertMany(rows: NewInboundDeliveryLine[]): Promise<InboundDeliveryLine[]> {
     return this.db.insert(inboundDeliveryLines).values(rows).returning();
   }

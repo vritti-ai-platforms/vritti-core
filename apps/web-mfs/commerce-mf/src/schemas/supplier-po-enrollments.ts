@@ -100,8 +100,9 @@ export interface CreatedSupplierPoEnrollment {
 }
 
 export interface BuyingTermsPayload extends OrderContactPayload {
-  currencyCode: CurrencyCode;
-  currencyCodes: CurrencyCode[];
+  // Left out for a stock transfer, which is kept in the supplying site's legal entity's currency
+  currencyCode?: CurrencyCode;
+  currencyCodes?: CurrencyCode[];
   // None for a stock transfer
   paymentTermId: string | null;
   purchaseType: PurchaseType;
@@ -112,7 +113,7 @@ export interface BuyingTermsPayload extends OrderContactPayload {
   priceTolerancePct: number;
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
-  amountTolerance: CurrencyValue;
+  amountTolerance?: CurrencyValue;
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;
@@ -177,10 +178,8 @@ function tolerancePctField(label: string) {
 }
 
 const buyingTermsFields = {
-  currencyCodes: z
-    .array(currencyCodeField, { error: 'Select at least one currency' })
-    .min(1, 'Select at least one currency'),
-  currencyCode: currencyCodeField,
+  currencyCodes: z.array(currencyCodeField),
+  currencyCode: currencyCodeField.optional(),
   paymentTermId: z.uuid('Payment term is required').optional(),
   purchaseType: z.enum(PurchaseTypeValues, { error: 'Purchase type is required' }),
   approvalEnabled: z.boolean(),
@@ -191,9 +190,10 @@ const buyingTermsFields = {
   estimatedPriceTolerancePct: zodNumericField({ nullable: true, min: 0, minMessage: 'Cannot be negative' }),
   qtyTolerancePct: tolerancePctField('Quantity'),
   amountTolerance: z
-    .object({ currency: zodCurrencyCode(), value: z.string() }, { error: 'Amount tolerance is required' })
+    .object({ currency: zodCurrencyCode(), value: z.string() })
     .refine((amount) => amount.value !== '', 'Amount tolerance is required')
-    .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative'),
+    .refine((amount) => amount.value === '' || !new Decimal(amount.value).isNegative(), 'Cannot be negative')
+    .optional(),
   ...orderContactShape,
   incoterms: z.enum(IncotermValues).optional(),
   incotermsPlace: z.string().max(100, 'Place must be at most 100 characters'),
@@ -201,24 +201,36 @@ const buyingTermsFields = {
   confirmationRequired: z.boolean(),
 };
 
-// The default currency is one of the order currencies, every purchase type but a stock transfer names its payment
-// term, and approval needs someone to approve
+// Every purchase type but a stock transfer names its currencies, the default one among them, its amount tolerance and
+// its payment term; a stock transfer names none, being kept in the supplying site's legal entity's currency. Approval
+// needs someone to approve
 function refineBuyingTerms(
   data: {
-    currencyCode: CurrencyCode;
+    currencyCode?: CurrencyCode;
     currencyCodes: CurrencyCode[];
     paymentTermId?: string;
     purchaseType: PurchaseType;
     approvalEnabled: boolean;
     approverUserIds: string[];
+    amountTolerance?: CurrencyValue;
   },
   ctx: z.RefinementCtx,
 ) {
-  if (data.purchaseType !== PurchaseTypeValues.STOCK_TRANSFER && !data.paymentTermId) {
-    ctx.addIssue({ code: 'custom', path: ['paymentTermId'], message: 'Payment term is required' });
-  }
-  if (!data.currencyCodes.includes(data.currencyCode)) {
-    ctx.addIssue({ code: 'custom', path: ['currencyCode'], message: 'Pick the currency from the order currencies' });
+  if (data.purchaseType !== PurchaseTypeValues.STOCK_TRANSFER) {
+    if (!data.paymentTermId) {
+      ctx.addIssue({ code: 'custom', path: ['paymentTermId'], message: 'Payment term is required' });
+    }
+    if (data.currencyCodes.length === 0) {
+      ctx.addIssue({ code: 'custom', path: ['currencyCodes'], message: 'Select at least one currency' });
+    }
+    if (!data.currencyCode) {
+      ctx.addIssue({ code: 'custom', path: ['currencyCode'], message: 'Currency is required' });
+    } else if (!data.currencyCodes.includes(data.currencyCode)) {
+      ctx.addIssue({ code: 'custom', path: ['currencyCode'], message: 'Pick the currency from the order currencies' });
+    }
+    if (!data.amountTolerance) {
+      ctx.addIssue({ code: 'custom', path: ['amountTolerance'], message: 'Amount tolerance is required' });
+    }
   }
   if (data.approvalEnabled && data.approverUserIds.length === 0) {
     ctx.addIssue({ code: 'custom', path: ['approverUserIds'], message: 'Pick at least one approver' });
@@ -251,31 +263,39 @@ export const createOrgSupplierPoEnrollmentSchema = z
 export type CreateOrgSupplierPoEnrollmentFormData = z.infer<typeof createOrgSupplierPoEnrollmentSchema>;
 
 // The buying terms a form holds, as the server takes them: approvers and a threshold only while approval is on, no
-// threshold as none (every purchase order), and amounts in the terms' currency
+// threshold as none (every purchase order), and amounts in the terms' currency; a stock transfer sends no currencies or
+// amounts, the server keeping it in the supplying site's legal entity's currency
 export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayload {
-  const inCurrency = (amount: { value: string } | undefined): CurrencyValue | null =>
-    amount?.value ? { currency: data.currencyCode, value: amount.value } : null;
-  return {
-    currencyCode: data.currencyCode,
-    currencyCodes: data.currencyCodes,
-    paymentTermId: data.purchaseType === PurchaseTypeValues.STOCK_TRANSFER ? null : (data.paymentTermId ?? null),
+  const shared = {
     purchaseType: data.purchaseType,
     approvalEnabled: data.approvalEnabled,
     approverUserIds: data.approvalEnabled ? data.approverUserIds : [],
-    approvalThreshold: data.approvalEnabled ? inCurrency(data.approvalThreshold) : null,
     qualityCheckEnabled: data.qualityCheckEnabled,
     priceTolerancePct: data.priceTolerancePct,
     estimatedPriceTolerancePct: data.estimatedPriceTolerancePct,
     qtyTolerancePct: data.qtyTolerancePct,
-    amountTolerance: { currency: data.currencyCode, value: data.amountTolerance.value },
     orderPersonId: data.orderPersonId ?? null,
     orderEmailCommunicationId: data.orderEmailCommunicationId ?? null,
     orderPhoneCommunicationId: data.orderPhoneCommunicationId ?? null,
     orderAddressId: data.orderAddressId ?? null,
     incoterms: data.incoterms ?? null,
     incotermsPlace: data.incoterms && data.incotermsPlace ? data.incotermsPlace : null,
-    minOrderValue: inCurrency(data.minOrderValue),
     confirmationRequired: data.confirmationRequired,
+  };
+  const { currencyCode, amountTolerance } = data;
+  if (data.purchaseType === PurchaseTypeValues.STOCK_TRANSFER || !currencyCode || !amountTolerance) {
+    return { ...shared, paymentTermId: null, approvalThreshold: null, minOrderValue: null };
+  }
+  const inCurrency = (amount: { value: string } | undefined): CurrencyValue | null =>
+    amount?.value ? { currency: currencyCode, value: amount.value } : null;
+  return {
+    ...shared,
+    currencyCode,
+    currencyCodes: data.currencyCodes,
+    paymentTermId: data.paymentTermId ?? null,
+    approvalThreshold: data.approvalEnabled ? inCurrency(data.approvalThreshold) : null,
+    amountTolerance: { currency: currencyCode, value: amountTolerance.value },
+    minOrderValue: inCurrency(data.minOrderValue),
   };
 }
 

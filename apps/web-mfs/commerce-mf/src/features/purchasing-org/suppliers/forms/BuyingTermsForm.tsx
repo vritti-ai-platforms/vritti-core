@@ -62,18 +62,33 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     form.resetField('orderAddressId');
   };
 
-  // A site of ours is bought from by stock transfer in its legal entity's currency, with no payment term; any other
-  // supplier starts on the default purchase type
+  // A site of ours is bought from by stock transfer, unpriced in its legal entity's currency, so its terms clear to a
+  // transfer's; any other supplier starts on the defaults
   const handleSupplierSelect = (option: LeSupplierOption) => {
-    if (!option.additionals.supplyingSite) {
-      if (form.getValues('purchaseType') === PurchaseTypeValues.STOCK_TRANSFER) form.resetField('purchaseType');
-      return;
-    }
-    const { currencyCode } = option.additionals;
+    const transferTerms = [
+      'purchaseType',
+      'currencyCodes',
+      'currencyCode',
+      'paymentTermId',
+      'approvalEnabled',
+      'approverUserIds',
+      'approvalThreshold',
+      'minOrderValue',
+      'qualityCheckEnabled',
+      'priceTolerancePct',
+      'estimatedPriceTolerancePct',
+      'qtyTolerancePct',
+      'amountTolerance',
+      'incoterms',
+      'incotermsPlace',
+      'confirmationRequired',
+    ] as const;
+    for (const name of transferTerms) form.resetField(name);
+    if (!option.additionals.supplyingSite) return;
     form.setValue('purchaseType', PurchaseTypeValues.STOCK_TRANSFER, { shouldDirty: true });
-    form.setValue('currencyCodes', [currencyCode], { shouldDirty: true });
-    form.setValue('currencyCode', currencyCode, { shouldDirty: true });
-    form.resetField('paymentTermId');
+    form.setValue('currencyCodes', [], { shouldDirty: true });
+    form.setValue('currencyCode', undefined, { shouldDirty: true });
+    form.setValue('amountTolerance', undefined, { shouldDirty: true });
   };
 
   return (

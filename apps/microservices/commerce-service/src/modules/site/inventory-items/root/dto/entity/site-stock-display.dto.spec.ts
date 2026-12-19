@@ -12,7 +12,7 @@ const toDisplay = (primaryUomQty: number): DisplayUomQuantityDto => ({
   breakdown: [],
 });
 
-const noTransfers = { inTransit: 0, incomingTransferPrimaryQty: 0, committedPrimaryQty: 0 };
+const noTransfers = { inTransit: 0, committedPrimaryQty: 0 };
 
 const location = (locationId: string, quantity: number) => ({
   locationId,
@@ -124,23 +124,21 @@ describe('toSiteStockDisplay', () => {
     expect(display.upToMax?.primaryUomQty).toBe(75);
   });
 
-  it('counts what is still coming on transfers as on order, transit included, without adding transit again', () => {
+  it('counts what our own sites have shipped as part of on order, never adding transit again', () => {
     const display = toSiteStockDisplay(
       {
         onHand: 30,
         safetyStock: null,
         reorderPoint: 40,
         maxStock: 100,
-        onPoPrimaryQty: 20,
+        onPoPrimaryQty: 60,
         requestedPrimaryQty: 5,
         inTransit: 15,
-        incomingTransferPrimaryQty: 40,
         committedPrimaryQty: 0,
       },
       toDisplay,
     );
     expect(display.inTransit.primaryUomQty).toBe(15);
-    expect(display.incomingTransfer.primaryUomQty).toBe(40);
     expect(display.onOrder.primaryUomQty).toBe(65);
     expect(display.withOrders.primaryUomQty).toBe(95);
     expect(display.upToMax?.primaryUomQty).toBe(5);

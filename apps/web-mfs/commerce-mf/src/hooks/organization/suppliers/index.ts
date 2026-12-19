@@ -20,7 +20,6 @@ export { useSupplierItemsTable } from './useSupplierItemsTable';
 export { useSupplierLeEnrollmentsTable } from './useSupplierLeEnrollmentsTable';
 export {
   useBulkSetSupplierActive,
-  useCreateInternalSupplier,
   useCreateSupplier,
   useCreateSupplierLeEnrollment,
   useCreateSupplierPoEnrollment,

@@ -158,6 +158,12 @@ export class PurchasesReceiveWithInvoicesService {
       ),
     };
     await this.invoicesService.assertUpdatable(invoice, header, leCurrencyCode);
+    if (invoice.paymentTermId === null) {
+      throw new BadRequestException({
+        label: 'Nothing Owed',
+        detail: `Invoice "${invoice.documentNumber}" is between sites of one of our companies; it has no payment term.`,
+      });
+    }
     const paymentTerm = await this.paymentTermsService.findByIdOrThrow(invoice.paymentTermId);
     const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, dto.documentDate);
 

@@ -225,9 +225,9 @@ export class LePurchaseOrdersGatewayController {
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
   @ApiSend()
-  send(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+  send(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/send`);
-    return this.service.send(id);
+    return this.service.send(id, orgId);
   }
 
   // Approves a purchase order waiting for approval
@@ -293,9 +293,13 @@ export class LePurchaseOrdersGatewayController {
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
   @HttpCode(HttpStatus.OK)
   @ApiSendEmail()
-  sendEmail(@Param('id') id: string, @Body() dto: SendPurchaseOrderEmailDto): Promise<SuccessResponseDto> {
+  sendEmail(
+    @Param('id') id: string,
+    @Body() dto: SendPurchaseOrderEmailDto,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/send-email`);
-    return this.service.sendEmail(id, dto);
+    return this.service.sendEmail(id, dto, orgId);
   }
 
   // Returns one purchase order with its site named, its approval history and what the user may do with its approval

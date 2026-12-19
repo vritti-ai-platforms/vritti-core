@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."order_deliveries" ADD COLUMN "reversed_at" timestamp with time zone;

@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { index, jsonb, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { check, index, jsonb, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { goodsReceiptStatusEnum } from './enums';
+import { goodsReceiptStatusEnum, transitLossBearerEnum } from './enums';
 import { inboundDeliveries } from './inbound-deliveries';
 import { suppliers } from './suppliers';
 
@@ -22,6 +22,8 @@ export const goodsReceipts = commerceSchema.table(
       .references(() => inboundDeliveries.id),
     receivedDate: timestamp('received_date', { withTimezone: true, mode: 'string' }).notNull(),
     notes: text('notes'),
+    transitLossBorneBy: transitLossBearerEnum('transit_loss_borne_by'),
+    writeOffReason: varchar('write_off_reason', { length: 500 }),
     metadata: jsonb('metadata').notNull().default({}),
     postedAt: timestamp('posted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -31,6 +33,10 @@ export const goodsReceipts = commerceSchema.table(
     index('idx_goods_receipts_supplier').on(table.supplierId),
     index('idx_goods_receipts_inbound_delivery').on(table.inboundDeliveryId),
     index('idx_goods_receipts_site').on(table.organizationId, table.siteId),
+    check(
+      'goods_receipts_transit_loss_chk',
+      sql`${table.transitLossBorneBy} IS NULL OR ${table.writeOffReason} IS NOT NULL`,
+    ),
     ...siteDocumentPolicies(),
   ],
 );

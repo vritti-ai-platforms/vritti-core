@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, getColumns, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, desc, eq, getColumns, inArray, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   inventoryItems,
   locations,
@@ -90,7 +90,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Clears the shipping area of every package of the order
   async clearShippingLocations(orderId: string): Promise<void> {
-    await this.updateMany(eq(orderPackages.orderId, orderId), { shippingLocationId: null });
+    await this.updateMany(this.beingPacked(orderId), { shippingLocationId: null });
   }
 
   // Returns one package of the order with its type name and item count, locked for the caller's transaction
@@ -98,7 +98,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
     const rows = await this.db
       .select(this.selection())
       .from(orderPackages)
-      .where(and(eq(orderPackages.id, id), eq(orderPackages.orderId, orderId)))
+      .where(and(eq(orderPackages.id, id), eq(orderPackages.orderId, orderId), isNull(orderPackages.orderDeliveryId)))
       .for('update', { of: orderPackages });
     return rows[0];
   }
@@ -107,9 +107,14 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
   findAllByOrderId(orderId: string): Promise<OrderPackageRow[]> {
     return this.findAllWithSelect<OrderPackageRow>({
       select: this.selection(),
-      where: eq(orderPackages.orderId, orderId),
+      where: and(eq(orderPackages.orderId, orderId), isNull(orderPackages.orderDeliveryId)),
       orderBy: [asc(orderPackages.sequence)],
     });
+  }
+
+  // Points the packages of the delivery being packed at the delivery they left in
+  async tagDelivery(orderId: string, orderDeliveryId: string): Promise<void> {
+    await this.updateMany(this.beingPacked(orderId), { orderDeliveryId });
   }
 
   // Returns the sequence the order's next package takes
@@ -262,7 +267,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
       })
       .from(orderPackageItems)
       .innerJoin(orderPackages, eq(orderPackageItems.orderPackageId, orderPackages.id))
-      .where(eq(orderPackages.orderId, orderId))
+      .where(and(eq(orderPackages.orderId, orderId), isNull(orderPackages.orderDeliveryId)))
       .groupBy(orderPackageItems.allocationId);
     return new Map(rows.map((row) => [row.allocationId, row.quantity]));
   }
@@ -279,7 +284,7 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Removes every package of the order, with what they hold
   async deleteAllByOrderId(orderId: string): Promise<void> {
-    await this.deleteMany(eq(orderPackages.orderId, orderId));
+    await this.deleteMany(this.beingPacked(orderId));
   }
 
   // Selects a package with its packaging type name, its shipping area's name and how many items it holds
@@ -296,5 +301,10 @@ export class OrderPackagesDomainRepository extends PrimaryBaseRepository<typeof 
         .where(eq(locations.id, orderPackages.shippingLocationId))})`,
       itemCount: this.db.$count(orderPackageItems, eq(orderPackageItems.orderPackageId, orderPackages.id)),
     };
+  }
+
+  // The order's packages of the delivery being packed: those an earlier delivery of a B2B order took are left alone
+  private beingPacked(orderId: string): SQL {
+    return and(eq(orderPackages.orderId, orderId), isNull(orderPackages.orderDeliveryId)) as SQL;
   }
 }
