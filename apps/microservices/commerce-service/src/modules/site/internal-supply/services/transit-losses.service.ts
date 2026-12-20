@@ -4,7 +4,7 @@ import { SalesCreditNotesDomainService } from '@domain/customer-billing/services
 import type { GoodsReceiptItemRow } from '@domain/goods-receipts/repositories/goods-receipt-items.repository';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
-import { OrdersDomainService } from '@domain/orders/services/orders.service';
+import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -37,7 +37,7 @@ export class TransitLossesService {
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
     private readonly customerBillingService: CustomerBillingDomainService,
     private readonly creditNotesService: SalesCreditNotesDomainService,
-    private readonly ordersService: OrdersDomainService,
+    private readonly deliveriesService: OutboundDeliveriesDomainService,
     private readonly partiesService: PartiesDomainService,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
     private readonly supplierBillingService: SupplierBillingDomainService,
@@ -94,10 +94,10 @@ export class TransitLossesService {
   // receiving site books that credit note against its copy, whose invoiced counters, holds and payment status follow
   private async creditLoss(receipt: GoodsReceiptRow, lost: GoodsReceiptItemRow[], userId: string): Promise<void> {
     const delivery = await this.inboundDeliveriesService.findDetailOrThrow(receipt.inboundDeliveryId);
-    if (delivery.orderDeliveryId === null) {
+    if (delivery.outboundDeliveryId === null) {
       throw new InternalServerErrorException(`${delivery.deliveryNumber} was not shipped by one of our sites.`);
     }
-    const invoice = await this.customerBillingService.requireInvoiceOfDelivery(delivery.orderDeliveryId);
+    const invoice = await this.customerBillingService.requireInvoiceOfDelivery(delivery.outboundDeliveryId);
     const fiscalYearStartMonth = await this.partiesService.findLegalEntityFiscalYearStart(invoice.legalEntityId);
     const creditDate = formatISO(new Date(receipt.receivedDate), { representation: 'date' });
 
@@ -157,16 +157,19 @@ export class TransitLossesService {
     await this.supplierBillingPaymentsService.refreshPaymentStatus(billing.id);
   }
 
-  // Each item lost as a line of the invoice: the invoice line of the order line its PO line was ordered on, valued at
-  // what the invoice charged per stock unit, rounded half up; read at the supplying site, which keeps the order
+  // Each item lost as a line of the invoice: the invoice line of the delivery line its PO line went on, valued at what
+  // the invoice charged per stock unit, rounded half up; read at the supplying site, which keeps the delivery
   private async creditLinesOf(invoice: CustomerBilling, lost: GoodsReceiptItemRow[]): Promise<LossCreditLine[]> {
-    const [orderItems, invoiceLines] = await Promise.all([
-      this.ordersService.findItemRows(invoice.orderId),
+    const [deliveryItems, invoiceLines] = await Promise.all([
+      this.deliveriesService.findItemRows(invoice.outboundDeliveryId),
       this.customerBillingService.findLines(invoice.id),
     ]);
     return lost.map((item) => {
-      const orderItem = orderItems.find((candidate) => candidate.purchaseOrderItemId === item.purchaseOrderItemId);
-      const line = orderItem && invoiceLines.find((candidate) => candidate.orderItemId === orderItem.id);
+      const deliveryItem = deliveryItems.find(
+        (candidate) => candidate.purchaseOrderItemId === item.purchaseOrderItemId,
+      );
+      const line =
+        deliveryItem && invoiceLines.find((candidate) => candidate.outboundDeliveryItemId === deliveryItem.id);
       if (!line || line.stockQty === null) {
         throw new BadRequestException({
           label: 'Not on the Invoice',

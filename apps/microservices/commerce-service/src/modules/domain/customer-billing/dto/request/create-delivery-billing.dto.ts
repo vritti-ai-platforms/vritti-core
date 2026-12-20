@@ -6,8 +6,7 @@ interface DeliveryBillingSource {
   siteId: string;
   legalEntityId: string;
   partyId: string;
-  orderId: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   invoiceDate: string;
   // The month (1–12) the seller's legal entity starts its fiscal year in, which the invoice is numbered within
   fiscalYearStartMonth: number;
@@ -17,7 +16,7 @@ interface DeliveryBillingSource {
 }
 
 export interface B2bBillingLineInput {
-  orderItemId: string;
+  outboundDeliveryItemId: string;
   inventoryItemId: string;
   uomId: string;
   unitQty: string;
@@ -38,7 +37,7 @@ export interface CreateB2bBillingInput extends DeliveryBillingSource {
 }
 
 export interface ShopBillingLineInput {
-  orderItemId: string;
+  outboundDeliveryItemId: string;
   name: string;
   code: string | null;
   quantity: number;
@@ -64,7 +63,7 @@ export interface CreateShopBillingInput extends DeliveryBillingSource {
 }
 
 export interface CreatedBillingLine {
-  orderItemId: string;
+  outboundDeliveryItemId: string;
   unitPrice: bigint;
   taxableValue: bigint;
   taxAmount: bigint;

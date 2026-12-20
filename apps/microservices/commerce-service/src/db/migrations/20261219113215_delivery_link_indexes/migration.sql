@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."inbound_deliveries" ADD CONSTRAINT "uq_inbound_deliveries_outbound_delivery" UNIQUE("outbound_delivery_id");--> statement-breakpoint
+CREATE INDEX "idx_customer_billing_outbound_delivery" ON "commerce"."customer_billing" ("outbound_delivery_id");--> statement-breakpoint
+CREATE INDEX "idx_customer_billing_lines_delivery_item" ON "commerce"."customer_billing_lines" ("outbound_delivery_item_id");

@@ -2,6 +2,7 @@ import { CUSTOMER_BILLING_FEATURE } from '@vritti/commerce-permissions/customer-
 import { GOODS_RECEIPTS_FEATURE } from '@vritti/commerce-permissions/goods-receipts';
 import { INBOUND_DELIVERIES_FEATURE } from '@vritti/commerce-permissions/inbound-deliveries';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
+import { OUTBOUND_DELIVERIES_FEATURE } from '@vritti/commerce-permissions/outbound-deliveries';
 import { PURCHASE_ORDERS_FEATURE } from '@vritti/commerce-permissions/purchase-orders';
 import { PURCHASES_FEATURE } from '@vritti/commerce-permissions/purchases';
 import { QUOTATIONS_FEATURE } from '@vritti/commerce-permissions/quotations';
@@ -120,4 +121,12 @@ export function customerBillingPath(
   invoice: { id: string; invoiceNumber?: string },
 ): string | undefined {
   return paths(CUSTOMER_BILLING_FEATURE, recordPath(invoice.invoiceNumber, invoice.id));
+}
+
+// An outbound delivery's page at this site
+export function outboundDeliveryPath(
+  paths: FeaturePaths,
+  delivery: { id: string; deliveryNumber: string },
+): string | undefined {
+  return paths(OUTBOUND_DELIVERIES_FEATURE, recordPath(delivery.deliveryNumber, delivery.id));
 }

@@ -1,22 +1,22 @@
-import type { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
+import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { TransportDocumentRulesDomainService } from '@domain/transport-document-rules/services/transport-document-rules.service';
-import type { Order } from '@/db/schema';
+import type { OutboundDelivery } from '@/db/schema';
 import { TransportDocumentsService } from './transport-documents.service';
 
-const order = (overrides: Partial<Order> = {}) =>
+const delivery = (overrides: Partial<OutboundDelivery> = {}) =>
   ({
-    id: 'order-1',
-    orderNumber: 'ORD-00001',
-    type: 'B2B',
-    currencyCode: 'INR',
+    id: 'delivery-1',
+    deliveryNumber: 'DLV-00001',
+    kind: 'TRANSFER',
     transportDocumentNumber: null,
     transportDocumentDate: null,
     ...overrides,
-  }) as Order;
+  }) as OutboundDelivery;
 
 function setup(
-  current: Order,
+  current: OutboundDelivery,
   stock: { quantity: number; unitCost: bigint }[],
   markup: string | null = null,
   rule: { documentName: string; threshold: bigint; currencyCode: string } | null = {
@@ -29,14 +29,15 @@ function setup(
   const service = new TransportDocumentsService(
     {
       findRowOrThrow: jest.fn().mockResolvedValue(current),
-      findB2bTermsOrThrow: jest.fn().mockResolvedValue({
+      findTransferTermsOrThrow: jest.fn().mockResolvedValue({
         sellerRegistrationId: 'reg-ts',
         sellerAddress: { countryCode: 'IN', line1: 'Medchal' },
         transferMarkupPercent: markup,
+        currencyCode: 'INR',
       }),
-      findRoundStock: jest.fn().mockResolvedValue(stock),
       setTransportDocument: jest.fn().mockResolvedValue({ success: true }),
-    } as unknown as OrdersDomainService,
+    } as unknown as OutboundDeliveriesDomainService,
+    { findStockValue: jest.fn().mockResolvedValue(stock) } as unknown as DeliveryAllocationsDomainRepository,
     { findRegistrationJurisdictionId: jest.fn().mockResolvedValue('jur-ts') } as unknown as PartiesDomainService,
     { resolve } as unknown as TransportDocumentRulesDomainService,
   );
@@ -45,26 +46,26 @@ function setup(
 
 describe('TransportDocumentsService', () => {
   it("asks for the supplying site's region rule and values the delivery at its transfer price", async () => {
-    const { service, resolve } = setup(order(), [{ quantity: 100, unitCost: 50_000n }], '10.00');
-    const document = await service.findForOrder('order-1');
+    const { service, resolve } = setup(delivery(), [{ quantity: 100, unitCost: 50_000n }], '10.00');
+    const document = await service.findForDelivery('delivery-1');
     expect(resolve).toHaveBeenCalledWith('IN', 'jur-ts');
     expect(document).toMatchObject({ documentName: 'E-way bill', required: true, value: { value: '55000.00' } });
   });
 
   it('needs no document below the threshold', async () => {
-    const { service } = setup(order(), [{ quantity: 10, unitCost: 50_000n }]);
-    await expect(service.assertCarried(order())).resolves.toBeNull();
+    const { service } = setup(delivery(), [{ quantity: 10, unitCost: 50_000n }]);
+    await expect(service.assertCarried(delivery())).resolves.toBeNull();
   });
 
   it('refuses letting a delivery worth the threshold leave without its document', async () => {
-    const { service } = setup(order(), [{ quantity: 100, unitCost: 50_000n }]);
-    await expect(service.assertCarried(order())).rejects.toMatchObject({
+    const { service } = setup(delivery(), [{ quantity: 100, unitCost: 50_000n }]);
+    await expect(service.assertCarried(delivery())).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'E-way bill Needed' }),
     });
   });
 
   it('hands the recorded document to the delivery', async () => {
-    const recorded = order({ transportDocumentNumber: 'EWB-1', transportDocumentDate: '2026-12-19' });
+    const recorded = delivery({ transportDocumentNumber: 'EWB-1', transportDocumentDate: '2026-12-19' });
     const { service } = setup(recorded, [{ quantity: 100, unitCost: 50_000n }]);
     await expect(service.assertCarried(recorded)).resolves.toEqual({
       name: 'E-way bill',
@@ -73,8 +74,8 @@ describe('TransportDocumentsService', () => {
     });
   });
 
-  it('has nothing to say for a shop order or where no rule applies', async () => {
-    await expect(setup(order({ type: 'DELIVERY' }), []).service.findForOrder('order-1')).resolves.toBeNull();
-    await expect(setup(order(), [], null, null).service.findForOrder('order-1')).resolves.toBeNull();
+  it('has nothing to say for a sale or where no rule applies', async () => {
+    await expect(setup(delivery({ kind: 'SALE' }), []).service.findForDelivery('delivery-1')).resolves.toBeNull();
+    await expect(setup(delivery(), [], null, null).service.findForDelivery('delivery-1')).resolves.toBeNull();
   });
 });

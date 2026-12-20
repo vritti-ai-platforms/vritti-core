@@ -30458,195 +30458,6 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/packages": {
-      "post": {
-        "description": "From a packaging type the package takes its size and takes each of its materials out of stock; without one it starts empty, for an item that goes in its own packaging.",
-        "operationId": "OrdersGatewayController_createPackage",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateOrderPackageDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Package created.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedOrderPackageResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is not being packed, or the packaging type is inactive."
-          },
-          "404": {
-            "description": "Order or packaging type not found."
-          },
-          "409": {
-            "description": "Not enough stock of one of the packaging type’s materials."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Open a package for an order",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/materials": {
-      "post": {
-        "description": "Takes a packaging item out of stock into an open package, adding to the material already there.",
-        "operationId": "OrdersGatewayController_addPackageMaterial",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddOrderPackageMaterialDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Material added.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedOrderPackageMaterialResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is not being packed, the package is sealed, or the item is not packaging."
-          },
-          "404": {
-            "description": "Order or package not found."
-          },
-          "409": {
-            "description": "Not enough stock of the item."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add packaging material to a package",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/bulk": {
-      "post": {
-        "description": "Takes each picked packaging item out of stock into an open package in one go, adding to the material already there (at most 50, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<index>.quantity` or `items.<index>.inventoryItemId`.",
-        "operationId": "OrdersGatewayController_addPackageMaterials",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddOrderPackageMaterialsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Materials added.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "No items, more than 50, an item sent twice or a malformed quantity; or the order is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole."
-          },
-          "404": {
-            "description": "Order or package not found."
-          },
-          "409": {
-            "description": "Not enough free stock of one or more items; nothing was added."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Add many packaging materials to a package",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
     "/commerce-api/site/orders/{id}/status": {
       "post": {
         "operationId": "OrdersGatewayController_updateStatus",
@@ -30666,154 +30477,6 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateOrderStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/shipment-status": {
-      "post": {
-        "operationId": "OrdersGatewayController_updateShipmentStatus",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateOrderShipmentStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/transport-document": {
-      "put": {
-        "operationId": "OrdersGatewayController_setTransportDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetOrderTransportDocumentDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      },
-      "get": {
-        "operationId": "OrdersGatewayController_findTransportDocument",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/deliveries/{deliveryId}/reverse": {
-      "post": {
-        "operationId": "OrdersGatewayController_reverseDelivery",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "deliveryId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReverseOrderDeliveryDto"
               }
             }
           }
@@ -31119,160 +30782,6 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/{materialId}": {
-      "patch": {
-        "description": "More takes more out of stock; less puts the difference back at the given storage location, or writes it off as wasted when the location is null.",
-        "operationId": "OrdersGatewayController_updatePackageMaterial",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "materialId",
-            "required": true,
-            "in": "path",
-            "description": "Package material ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateOrderPackageMaterialDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Material quantity updated.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is not being packed, the package is sealed, or the location is missing or not a storage location at the site."
-          },
-          "404": {
-            "description": "Order, package or material not found."
-          },
-          "409": {
-            "description": "Not enough stock of the item."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Change how much material a package uses",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      },
-      "delete": {
-        "description": "All of it goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
-        "operationId": "OrdersGatewayController_removePackageMaterial",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "materialId",
-            "required": true,
-            "in": "path",
-            "description": "Package material ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "restockLocationId",
-            "required": false,
-            "in": "query",
-            "description": "Storage location at the order’s site the material goes back to. Send this or wasted=true",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "wasted",
-            "required": false,
-            "in": "query",
-            "description": "Writes the material off as wasted instead of restocking it. Send this or restockLocationId",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Material removed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Neither or both of restockLocationId and wasted were sent, the order is not being packed, the package is sealed, or the location is not a storage location at the site."
-          },
-          "404": {
-            "description": "Order, package or material not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Remove packaging material from a package",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
     "/commerce-api/site/orders/{id}/payment-status": {
       "post": {
         "description": "Staff choose it — unpaid, partially paid, paid, cash on delivery or cash on delivery collected — whatever the recorded payments add up to. An order staff placed keeps it through delivery.",
@@ -31393,493 +30902,6 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/undo/pick-list": {
-      "post": {
-        "description": "Takes the order back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the order is freed.",
-        "operationId": "OrdersGatewayController_undoPickList",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UndoOrderPickListDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Pick list undone.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "A material return is malformed, or names a location that is not a storage location at the order’s site (`Not A Storage Location`)."
-          },
-          "404": {
-            "description": "Order not found, or a material named for return is not in the order’s packages."
-          },
-          "409": {
-            "description": "The order is on hold, or does not stand where this undo starts."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Undo the pick list of an order",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/undo/packing": {
-      "post": {
-        "description": "Reopens packing before the courier picks the order up: the order goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.",
-        "operationId": "OrdersGatewayController_undoPacking",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UndoOrderPackingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Packing reopened.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the order’s site (`Not A Storage Location`)."
-          },
-          "404": {
-            "description": "Order not found."
-          },
-          "409": {
-            "description": "The order is on hold, or does not stand where this undo starts."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Undo the packing of an order",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/allocations/{allocationId}/change": {
-      "post": {
-        "operationId": "OrdersGatewayController_changeAllocation",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "allocationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ChangeOrderAllocationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/allocations/verify": {
-      "post": {
-        "operationId": "OrdersGatewayController_verifyAllocation",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyOrderAllocationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/allocations/{allocationId}/unverify": {
-      "post": {
-        "operationId": "OrdersGatewayController_unverifyAllocation",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "allocationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packaging": {
-      "post": {
-        "operationId": "OrdersGatewayController_addPackaging",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddOrderPackagingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packaging/{allocationId}/remove": {
-      "post": {
-        "operationId": "OrdersGatewayController_removePackaging",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "allocationId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/seal": {
-      "post": {
-        "description": "Records its weight and size. The package must hold at least one item; one of a packaging type needs all three sizes, one in its own packaging all three or none.",
-        "operationId": "OrdersGatewayController_sealPackage",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SealOrderPackageDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Package sealed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is not being packed, or the package cannot be sealed as given."
-          },
-          "404": {
-            "description": "Order or package not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Seal a package of an order",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/reopen": {
-      "post": {
-        "description": "Its weight and size are kept.",
-        "operationId": "OrdersGatewayController_reopenPackage",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Package reopened.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is not being packed, or the package is not sealed."
-          },
-          "404": {
-            "description": "Order or package not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Reopen a sealed package of an order",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/move": {
-      "post": {
-        "description": "Only once the order is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.",
-        "operationId": "OrdersGatewayController_movePackage",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/MoveOrderPackageDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Package moved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The order is cancelled, not packed or already picked up, the location is not an active shipping location, or the package is already there."
-          },
-          "404": {
-            "description": "Order or package not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Move a package of an order to another shipping location",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
     "/commerce-api/site/orders/{id}/payments/{paymentIntentId}/refund": {
       "post": {
         "operationId": "OrdersGatewayController_refundPayment",
@@ -31952,175 +30974,6 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/shipments/{provider}": {
-      "post": {
-        "description": "Books the pickup with the courier named in the path. The body is that courier's own: Shadowfax takes the pickup and return types, Delhivery the pickup date, time and contact email.",
-        "operationId": "OrdersGatewayController_createShipment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "required": true,
-            "in": "path",
-            "description": "The courier to book with",
-            "schema": {
-              "enum": [
-                "shadowfax",
-                "delhivery"
-              ],
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/CreateShadowfaxOrderShipmentDto"
-                  },
-                  {
-                    "$ref": "#/components/schemas/CreateDelhiveryOrderShipmentDto"
-                  }
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Pickup booked.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderShipmentResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The body does not fit the courier, the account is not enabled for the site or belongs to another courier, or the courier refused the booking."
-          },
-          "404": {
-            "description": "Order not found."
-          },
-          "409": {
-            "description": "The order is not packed, is on hold, has unsealed packages, or already has a live shipment."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Book an order's sealed packages with a courier",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/cancel": {
-      "post": {
-        "operationId": "OrdersGatewayController_cancelShipment",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "shipmentId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/shipping/estimates": {
-      "get": {
-        "operationId": "OrdersGatewayController_getShippingEstimates",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/shipping": {
-      "get": {
-        "operationId": "OrdersGatewayController_getShipping",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
     "/commerce-api/site/orders/{id}": {
       "get": {
         "operationId": "OrdersGatewayController_findById",
@@ -32168,97 +31021,6 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/materials/candidates/table": {
-      "get": {
-        "description": "Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the order’s site and how much of it the package already holds — searched and sorted by the saved table state.",
-        "operationId": "OrdersGatewayController_getPackageMaterialCandidatesTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "packageId",
-            "required": true,
-            "in": "path",
-            "description": "Package ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Candidates retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PackageMaterialCandidateTableResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Order or package not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get the packaging materials to add to a package",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/not-packed/table": {
-      "get": {
-        "description": "Returns one page of the order’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.",
-        "operationId": "OrdersGatewayController_getNotPackedTable",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "description": "Order ID",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Picks retrieved.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrderNotPackedTableResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Order not found."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Get the picks of an order still to pack",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
     "/commerce-api/site/orders/{id}/counts": {
       "get": {
         "description": "One count per tab of the order's pages — its items, its checkout's payments and the payments staff recorded — so each tab can show how many rows it lists.",
@@ -32295,34 +31057,6 @@
           }
         ],
         "summary": "Count an order's items and payments",
-        "tags": [
-          "Commerce - Orders"
-        ]
-      }
-    },
-    "/commerce-api/site/orders/{id}/pick-list": {
-      "get": {
-        "operationId": "OrdersGatewayController_getPickList",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "tags": [
           "Commerce - Orders"
         ]
@@ -32384,16 +31118,1409 @@
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/tracking": {
-      "get": {
-        "description": "Asks the courier where each package stands, records what it says so the order follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.",
-        "operationId": "OrdersGatewayController_getShipmentTracking",
+    "/commerce-api/site/outbound-deliveries/{id}/packages": {
+      "post": {
+        "description": "From a packaging type the package takes its size and takes each of its materials out of stock; without one it starts empty, for an item that goes in its own packaging.",
+        "operationId": "OutboundDeliveriesGatewayController_createPackage",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Order ID",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDeliveryPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Package created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeliveryPackageResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the packaging type is inactive."
+          },
+          "404": {
+            "description": "Order or packaging type not found."
+          },
+          "409": {
+            "description": "Not enough stock of one of the packaging type’s materials."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Open a package for a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/materials": {
+      "post": {
+        "description": "Takes a packaging item out of stock into an open package, adding to the material already there.",
+        "operationId": "OutboundDeliveriesGatewayController_addPackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDeliveryPackageMaterialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Material added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedDeliveryPackageMaterialResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, the package is sealed, or the item is not packaging."
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          },
+          "409": {
+            "description": "Not enough stock of the item."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add packaging material to a package",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/materials/bulk": {
+      "post": {
+        "description": "Takes each picked packaging item out of stock into an open package in one go, adding to the material already there (at most 50, each item once). Refused whole when any item cannot be added — each named in `errors` as `items.<index>.quantity` or `items.<index>.inventoryItemId`.",
+        "operationId": "OutboundDeliveriesGatewayController_addPackageMaterials",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDeliveryPackageMaterialsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Materials added.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No items, more than 50, an item sent twice or a malformed quantity; or the delivery is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole."
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          },
+          "409": {
+            "description": "Not enough free stock of one or more items; nothing was added."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add many packaging materials to a package",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/status": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeliveryStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipment-status": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_updateShipmentStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeliveryShipmentStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/transport-document": {
+      "put": {
+        "operationId": "OutboundDeliveriesGatewayController_setTransportDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDeliveryTransportDocumentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      },
+      "get": {
+        "operationId": "OutboundDeliveriesGatewayController_findTransportDocument",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/reverse": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseDeliveryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/materials/{materialId}": {
+      "patch": {
+        "description": "More takes more out of stock; less puts the difference back at the given storage location, or writes it off as wasted when the location is null.",
+        "operationId": "OutboundDeliveriesGatewayController_updatePackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "materialId",
+            "required": true,
+            "in": "path",
+            "description": "Package material ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDeliveryPackageMaterialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Material quantity updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, the package is sealed, or the location is missing or not a storage location at the site."
+          },
+          "404": {
+            "description": "Order, package or material not found."
+          },
+          "409": {
+            "description": "Not enough stock of the item."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change how much material a package uses",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      },
+      "delete": {
+        "description": "All of it goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
+        "operationId": "OutboundDeliveriesGatewayController_removePackageMaterial",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "materialId",
+            "required": true,
+            "in": "path",
+            "description": "Package material ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "restockLocationId",
+            "required": false,
+            "in": "query",
+            "description": "Storage location at the delivery’s site the material goes back to. Send this or wasted=true",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "wasted",
+            "required": false,
+            "in": "query",
+            "description": "Writes the material off as wasted instead of restocking it. Send this or restockLocationId",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Material removed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Neither or both of restockLocationId and wasted were sent, the delivery is not being packed, the package is sealed, or the location is not a storage location at the site."
+          },
+          "404": {
+            "description": "Order, package or material not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove packaging material from a package",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/undo/pick-list": {
+      "post": {
+        "description": "Takes the delivery back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the delivery is freed.",
+        "operationId": "OutboundDeliveriesGatewayController_undoPickList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoDeliveryPickListDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pick list undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A material return is malformed, or names a location that is not a storage location at the delivery’s site (`Not A Storage Location`)."
+          },
+          "404": {
+            "description": "Delivery not found, or a material named for return is not in the delivery’s packages."
+          },
+          "409": {
+            "description": "The order is on hold, or does not stand where this undo starts."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo the pick list of a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/undo/packing": {
+      "post": {
+        "description": "Reopens packing before the courier picks the delivery up: the delivery goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.",
+        "operationId": "OutboundDeliveriesGatewayController_undoPacking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UndoDeliveryPackingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Packing reopened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the delivery’s site (`Not A Storage Location`)."
+          },
+          "404": {
+            "description": "Delivery not found."
+          },
+          "409": {
+            "description": "The order is on hold, or does not stand where this undo starts."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Undo the packing of a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/allocations/{allocationId}/change": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_changeAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeliveryAllocationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/allocations/verify": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_verifyAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyDeliveryAllocationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/allocations/{allocationId}/unverify": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_unverifyAllocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packaging": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_addPackaging",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDeliveryPackagingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packaging/{allocationId}/remove": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_removePackaging",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "allocationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/seal": {
+      "post": {
+        "description": "Records its weight and size. The package must hold at least one item; one of a packaging type needs all three sizes, one in its own packaging all three or none.",
+        "operationId": "OutboundDeliveriesGatewayController_sealPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SealDeliveryPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Package sealed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the package cannot be sealed as given."
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Seal a package of a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/reopen": {
+      "post": {
+        "description": "Its weight and size are kept.",
+        "operationId": "OutboundDeliveriesGatewayController_reopenPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Package reopened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is not being packed, or the package is not sealed."
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reopen a sealed package of a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/move": {
+      "post": {
+        "description": "Only once the delivery is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.",
+        "operationId": "OutboundDeliveriesGatewayController_movePackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveDeliveryPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Package moved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order is cancelled, not packed or already picked up, the location is not an active shipping location, or the package is already there."
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Move a package of a delivery to another shipping location",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipments/{provider}": {
+      "post": {
+        "description": "Books the pickup with the courier named in the path. The body is that courier's own: Shadowfax takes the pickup and return types, Delhivery the pickup date, time and contact email.",
+        "operationId": "OutboundDeliveriesGatewayController_createShipment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "required": true,
+            "in": "path",
+            "description": "The courier to book with",
+            "schema": {
+              "enum": [
+                "shadowfax",
+                "delhivery"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateShadowfaxShipmentDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateDelhiveryShipmentDto"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Pickup booked.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryShipmentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body does not fit the courier, the account is not enabled for the site or belongs to another courier, or the courier refused the booking."
+          },
+          "404": {
+            "description": "Delivery not found."
+          },
+          "409": {
+            "description": "The order is not packed, is on hold, has unsealed packages, or already has a live shipment."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Book a delivery's sealed packages with a courier",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipments/{shipmentId}/cancel": {
+      "post": {
+        "operationId": "OutboundDeliveriesGatewayController_cancelShipment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "shipmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipping/estimates": {
+      "get": {
+        "operationId": "OutboundDeliveriesGatewayController_getShippingEstimates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipping": {
+      "get": {
+        "operationId": "OutboundDeliveriesGatewayController_getShipping",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}": {
+      "get": {
+        "description": "The delivery with its lines, each naming the order line or PO line it carries.",
+        "operationId": "OutboundDeliveriesGatewayController_findById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboundDeliveryDetailResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delivery not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a delivery",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/table": {
+      "get": {
+        "description": "One page of the deliveries the site sends, in the user's saved view, newest first unless sorted.",
+        "operationId": "OutboundDeliveriesGatewayController_getTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboundDeliveryTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the site's deliveries",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/counts": {
+      "get": {
+        "description": "How many deliveries are waiting, being packed, ready for pickup and shipped.",
+        "operationId": "OutboundDeliveriesGatewayController_findCounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboundDeliveryCountsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Count the site's deliveries per tab",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/materials/candidates/table": {
+      "get": {
+        "description": "Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the delivery’s site and how much of it the package already holds — searched and sorted by the saved table state.",
+        "operationId": "OutboundDeliveriesGatewayController_getPackageMaterialCandidatesTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "packageId",
+            "required": true,
+            "in": "path",
+            "description": "Package ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Candidates retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageMaterialCandidateTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delivery or package not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the packaging materials to add to a package",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/not-packed/table": {
+      "get": {
+        "description": "Returns one page of the delivery’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.",
+        "operationId": "OutboundDeliveriesGatewayController_getNotPackedTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Picks retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryNotPackedTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Delivery not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the picks of a delivery still to pack",
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/pick-list": {
+      "get": {
+        "operationId": "OutboundDeliveriesGatewayController_getPickList",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Commerce - Outbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/outbound-deliveries/{id}/shipments/{shipmentId}/tracking": {
+      "get": {
+        "description": "Asks the courier where each package stands, records what it says so the delivery follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.",
+        "operationId": "OutboundDeliveriesGatewayController_getShipmentTracking",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Delivery ID",
             "schema": {
               "type": "string"
             }
@@ -32414,13 +32541,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrderShipmentTrackingResponseDto"
+                  "$ref": "#/components/schemas/DeliveryShipmentTrackingResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "Order not found, or the shipment is not one of its own."
+            "description": "Delivery not found, or the shipment is not one of its own."
           }
         },
         "security": [
@@ -32428,22 +32555,22 @@
             "bearer": []
           }
         ],
-        "summary": "Track a shipment of an order at its courier",
+        "summary": "Track a shipment of a delivery at its courier",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/labels": {
+    "/commerce-api/site/outbound-deliveries/{id}/shipments/{shipmentId}/labels": {
       "get": {
         "description": "Returns a link to the printable label of each package, by sequence, read from the courier.",
-        "operationId": "OrdersGatewayController_getShipmentLabels",
+        "operationId": "OutboundDeliveriesGatewayController_getShipmentLabels",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Order ID",
+            "description": "Delivery ID",
             "schema": {
               "type": "string"
             }
@@ -32464,7 +32591,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/OrderShipmentLabelsResponseDto"
+                  "$ref": "#/components/schemas/DeliveryShipmentLabelsResponseDto"
                 }
               }
             }
@@ -32473,7 +32600,7 @@
             "description": "The courier has no labels for the shipment (`Labels Unavailable`)."
           },
           "404": {
-            "description": "Order not found, or the shipment is not one of its own."
+            "description": "Delivery not found, or the shipment is not one of its own."
           }
         },
         "security": [
@@ -32481,22 +32608,22 @@
             "bearer": []
           }
         ],
-        "summary": "Get the labels of a shipment of an order",
+        "summary": "Get the labels of a shipment of a delivery",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/shipments/{shipmentId}/labels/{sequence}/file": {
+    "/commerce-api/site/outbound-deliveries/{id}/shipments/{shipmentId}/labels/{sequence}/file": {
       "get": {
         "description": "Returns the package's printable label as a PDF, read from the courier.",
-        "operationId": "OrdersGatewayController_getShipmentLabelFile",
+        "operationId": "OutboundDeliveriesGatewayController_getShipmentLabelFile",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Order ID",
+            "description": "Delivery ID",
             "schema": {
               "type": "string"
             }
@@ -32529,7 +32656,7 @@
             "description": "The courier has no label for the package (`Labels Unavailable`)."
           },
           "404": {
-            "description": "Order not found, or the shipment is not one of its own."
+            "description": "Delivery not found, or the shipment is not one of its own."
           }
         },
         "security": [
@@ -32539,21 +32666,21 @@
         ],
         "summary": "Get the label file of one package of a shipment",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
-    "/commerce-api/site/orders/labels/file": {
+    "/commerce-api/site/outbound-deliveries/labels/file": {
       "post": {
-        "description": "Returns one PDF with the label of every package of each order's booked shipment, one page per label at the size the courier made it, in the order the orders were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
-        "operationId": "OrdersGatewayController_getOrderLabelsFile",
+        "description": "Returns one PDF with the label of every package of each delivery's booked shipment, one page per label at the size the courier made it, in the delivery the deliverys were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
+        "operationId": "OutboundDeliveriesGatewayController_getLabelsFile",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintOrderLabelsDto"
+                "$ref": "#/components/schemas/PrintDeliveryLabelsDto"
               }
             }
           }
@@ -32563,7 +32690,7 @@
             "description": "Labels file retrieved."
           },
           "400": {
-            "description": "An order has no booked courier, or its courier gave no label; the detail names those orders (`Labels Unavailable`)."
+            "description": "An order has no booked courier, or its courier gave no label; the detail names those deliveries (`Labels Unavailable`)."
           }
         },
         "security": [
@@ -32571,22 +32698,22 @@
             "bearer": []
           }
         ],
-        "summary": "Get the labels of several orders as one file",
+        "summary": "Get the labels of several deliveries as one file",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/packages/{packageId}": {
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}": {
       "delete": {
         "description": "Only an open package holding no items. Its material goes back into stock at the storage location in restockLocationId, or is written off as wasted with wasted=true; send exactly one.",
-        "operationId": "OrdersGatewayController_deletePackage",
+        "operationId": "OutboundDeliveriesGatewayController_deletePackage",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Order ID",
+            "description": "Delivery ID",
             "schema": {
               "type": "string"
             }
@@ -32604,7 +32731,7 @@
             "name": "restockLocationId",
             "required": false,
             "in": "query",
-            "description": "Storage location at the order’s site the material goes back to. Send this or wasted=true",
+            "description": "Storage location at the delivery’s site the material goes back to. Send this or wasted=true",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -32632,10 +32759,10 @@
             }
           },
           "400": {
-            "description": "Neither or both of restockLocationId and wasted were sent, the order is not being packed, the package is sealed or holds items, or the location is not a storage location at the site."
+            "description": "Neither or both of restockLocationId and wasted were sent, the delivery is not being packed, the package is sealed or holds items, or the location is not a storage location at the site."
           },
           "404": {
-            "description": "Order or package not found."
+            "description": "Delivery or package not found."
           }
         },
         "security": [
@@ -32643,22 +32770,22 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a package of an order",
+        "summary": "Delete a package of a delivery",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
-    "/commerce-api/site/orders/{id}/packages/{packageId}/items/{packageItemId}": {
+    "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/items/{packageItemId}": {
       "delete": {
         "description": "The pick it came from is no longer verified.",
-        "operationId": "OrdersGatewayController_unpackItem",
+        "operationId": "OutboundDeliveriesGatewayController_unpackItem",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "Order ID",
+            "description": "Delivery ID",
             "schema": {
               "type": "string"
             }
@@ -32707,7 +32834,7 @@
         ],
         "summary": "Take packed stock out of a package",
         "tags": [
-          "Commerce - Orders"
+          "Commerce - Outbound Deliveries"
         ]
       }
     },
@@ -82358,117 +82485,6 @@
           "id"
         ]
       },
-      "CreateOrderPackageDto": {
-        "type": "object",
-        "properties": {
-          "packagingTypeId": {
-            "type": "string",
-            "description": "The packaging type the package is made from: its size is copied and its material held. Left out or null for an item that goes in its own packaging",
-            "nullable": true
-          }
-        }
-      },
-      "CreatedOrderPackageResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The new package"
-          },
-          "label": {
-            "type": "string",
-            "description": "The order number and the sequence",
-            "example": "SO-0042-1"
-          }
-        },
-        "required": [
-          "id",
-          "label"
-        ]
-      },
-      "AddOrderPackageMaterialDto": {
-        "type": "object",
-        "properties": {
-          "inventoryItemId": {
-            "type": "string",
-            "description": "The packaging material to put in the package: an inventory item of type Packaging"
-          },
-          "quantity": {
-            "type": "number",
-            "description": "How much of it, in the item’s stock unit",
-            "example": 1
-          }
-        },
-        "required": [
-          "inventoryItemId",
-          "quantity"
-        ]
-      },
-      "CreatedOrderPackageMaterialResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The package's material row"
-          }
-        },
-        "required": [
-          "id"
-        ]
-      },
-      "AddOrderPackageMaterialItemDto": {
-        "type": "object",
-        "properties": {
-          "inventoryItemId": {
-            "type": "string",
-            "description": "The packaging material to put in the package: an inventory item of type Packaging",
-            "format": "uuid"
-          },
-          "quantity": {
-            "type": "number",
-            "description": "How much of it, in the item’s stock unit",
-            "example": 1
-          }
-        },
-        "required": [
-          "inventoryItemId",
-          "quantity"
-        ]
-      },
-      "AddOrderPackageMaterialsDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "description": "Each picked material with its quantity; every item at most once",
-            "minItems": 1,
-            "maxItems": 50,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AddOrderPackageMaterialItemDto"
-            }
-          }
-        },
-        "required": [
-          "items"
-        ]
-      },
-      "DamagedOrderPickDto": {
-        "type": "object",
-        "properties": {
-          "allocationId": {
-            "type": "string",
-            "description": "The unverified pick whose stock is damaged"
-          },
-          "note": {
-            "type": "string",
-            "description": "What is wrong with the stock",
-            "example": "Dented box"
-          }
-        },
-        "required": [
-          "allocationId"
-        ]
-      },
       "MaterialReturnDto": {
         "type": "object",
         "properties": {
@@ -82478,7 +82494,7 @@
           },
           "restockLocationId": {
             "type": "string",
-            "description": "Storage location at the order’s site the material goes back to; null writes it off as wasted",
+            "description": "Storage location at the delivery’s site the material goes back to; null writes it off as wasted",
             "nullable": true
           }
         },
@@ -82492,13 +82508,10 @@
         "properties": {
           "status": {
             "type": "string",
-            "description": "Target order status",
-            "example": "PACKING_IN_PROGRESS",
+            "description": "Target order status: a cancellation, or a return of what the customer has",
+            "example": "CANCELLED_BEFORE_FULFILLMENT",
             "enum": [
               "UNFULFILLED",
-              "PACKING_IN_PROGRESS",
-              "SHIPMENT_PENDING",
-              "READY_FOR_PICKUP",
               "FULFILLED",
               "PARTIALLY_FULFILLED",
               "CANCELLED_BEFORE_FULFILLMENT",
@@ -82507,15 +82520,8 @@
               "RETURNED"
             ]
           },
-          "damagedPicks": {
-            "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DamagedOrderPickDto"
-            }
-          },
           "materialReturns": {
-            "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
+            "description": "Where each listed package material of its delivery goes when this change cancels the order; material not listed goes back to where it came from",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MaterialReturnDto"
@@ -82524,105 +82530,6 @@
         },
         "required": [
           "status"
-        ]
-      },
-      "OrderPackageLocationDto": {
-        "type": "object",
-        "properties": {
-          "packageId": {
-            "type": "string",
-            "description": "A package of the order"
-          },
-          "shippingLocationId": {
-            "type": "string",
-            "description": "The shipping location the package waits in for its courier"
-          }
-        },
-        "required": [
-          "packageId",
-          "shippingLocationId"
-        ]
-      },
-      "UpdateOrderShipmentStatusDto": {
-        "type": "object",
-        "properties": {
-          "shipmentStatus": {
-            "type": "string",
-            "description": "Target shipment status",
-            "example": "IN_TRANSIT",
-            "enum": [
-              "NOT_SHIPPED",
-              "PICKUP_PENDING",
-              "IN_TRANSIT",
-              "OUT_FOR_DELIVERY",
-              "DELIVERED",
-              "DELIVERY_FAILED",
-              "RETURNING",
-              "RETURNED",
-              "LOST",
-              "CANCELLED"
-            ]
-          },
-          "damagedPicks": {
-            "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DamagedOrderPickDto"
-            }
-          },
-          "shippingLocationId": {
-            "type": "string",
-            "description": "The shipping location the packed order waits in for its courier. Needed when the status moves to PICKUP_PENDING"
-          },
-          "packageLocations": {
-            "description": "The shipping location each package waits in, one entry per package of the order. Send this or shippingLocationId, not both",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrderPackageLocationDto"
-            }
-          },
-          "materialReturns": {
-            "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/MaterialReturnDto"
-            }
-          }
-        },
-        "required": [
-          "shipmentStatus"
-        ]
-      },
-      "SetOrderTransportDocumentDto": {
-        "type": "object",
-        "properties": {
-          "number": {
-            "type": "string",
-            "description": "Number of the transport document, e.g. an e-way bill number",
-            "example": "331009876543"
-          },
-          "date": {
-            "type": "string",
-            "description": "Date of the transport document",
-            "example": "2026-12-19"
-          }
-        },
-        "required": [
-          "number",
-          "date"
-        ]
-      },
-      "ReverseOrderDeliveryDto": {
-        "type": "object",
-        "properties": {
-          "returnLocationId": {
-            "type": "string",
-            "description": "Where at this site the stock taken back goes",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "returnLocationId"
         ]
       },
       "UpdateOrderChargesDto": {
@@ -82677,24 +82584,6 @@
           "unitPrice"
         ]
       },
-      "UpdateOrderPackageMaterialDto": {
-        "type": "object",
-        "properties": {
-          "quantity": {
-            "type": "number",
-            "description": "How much of the material the package uses now, in the item’s stock unit",
-            "example": 2
-          },
-          "restockLocationId": {
-            "type": "string",
-            "description": "Storage location at the order’s site the freed material goes back to when the quantity goes down; null writes it off as wasted",
-            "nullable": true
-          }
-        },
-        "required": [
-          "quantity"
-        ]
-      },
       "SetOrderPaymentStatusDto": {
         "type": "object",
         "properties": {
@@ -82728,7 +82617,335 @@
           "reason"
         ]
       },
-      "UndoOrderPickListDto": {
+      "OrderCountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "itemCount": {
+            "type": "number",
+            "description": "Items on the order",
+            "example": 4
+          },
+          "paymentCount": {
+            "type": "number",
+            "description": "Payments of the order's checkout, including any second payment being refunded",
+            "example": 1
+          },
+          "manualPaymentCount": {
+            "type": "number",
+            "description": "Payments staff recorded against the order by hand",
+            "example": 2
+          }
+        },
+        "required": [
+          "itemCount",
+          "paymentCount",
+          "manualPaymentCount"
+        ]
+      },
+      "OrderManualPaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Payment ID"
+          },
+          "amount": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "UPI",
+              "BANK_TRANSFER",
+              "CARD",
+              "OTHER"
+            ],
+            "example": "CASH"
+          },
+          "reference": {
+            "type": "object",
+            "description": "The transaction id or other trace",
+            "nullable": true
+          },
+          "paidAt": {
+            "type": "string",
+            "description": "ISO timestamp when it was paid"
+          },
+          "notes": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp when it was recorded"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "method",
+          "paidAt",
+          "createdAt"
+        ]
+      },
+      "CreateDeliveryPackageDto": {
+        "type": "object",
+        "properties": {
+          "packagingTypeId": {
+            "type": "string",
+            "description": "The packaging type the package is made from: its size is copied and its material held. Left out or null for an item that goes in its own packaging",
+            "nullable": true
+          }
+        }
+      },
+      "CreatedDeliveryPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The new package"
+          },
+          "label": {
+            "type": "string",
+            "description": "The delivery number and the sequence",
+            "example": "DLV-00042-1"
+          }
+        },
+        "required": [
+          "id",
+          "label"
+        ]
+      },
+      "AddDeliveryPackageMaterialDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The packaging material to put in the package: an inventory item of type Packaging"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it, in the item’s stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "CreatedDeliveryPackageMaterialResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The package's material row"
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "AddDeliveryPackageMaterialItemDto": {
+        "type": "object",
+        "properties": {
+          "inventoryItemId": {
+            "type": "string",
+            "description": "The packaging material to put in the package: an inventory item of type Packaging",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it, in the item’s stock unit",
+            "example": 1
+          }
+        },
+        "required": [
+          "inventoryItemId",
+          "quantity"
+        ]
+      },
+      "AddDeliveryPackageMaterialsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Each picked material with its quantity; every item at most once",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddDeliveryPackageMaterialItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "DamagedDeliveryPickDto": {
+        "type": "object",
+        "properties": {
+          "allocationId": {
+            "type": "string",
+            "description": "The unverified pick whose stock is damaged"
+          },
+          "note": {
+            "type": "string",
+            "description": "What is wrong with the stock",
+            "example": "Dented box"
+          }
+        },
+        "required": [
+          "allocationId"
+        ]
+      },
+      "UpdateDeliveryStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "description": "Target delivery status",
+            "example": "PACKING",
+            "enum": [
+              "WAITING",
+              "PACKING",
+              "PACKED",
+              "READY_FOR_PICKUP",
+              "SHIPPED",
+              "CANCELLED"
+            ]
+          },
+          "damagedPicks": {
+            "description": "The unverified picks to write off as damaged when this change ends the delivery’s packing; the rest go back to stock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DamagedDeliveryPickDto"
+            }
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "DeliveryPackageLocationDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "description": "A package of the order"
+          },
+          "shippingLocationId": {
+            "type": "string",
+            "description": "The shipping location the package waits in for its courier"
+          }
+        },
+        "required": [
+          "packageId",
+          "shippingLocationId"
+        ]
+      },
+      "UpdateDeliveryShipmentStatusDto": {
+        "type": "object",
+        "properties": {
+          "shipmentStatus": {
+            "type": "string",
+            "description": "Target shipment status",
+            "example": "IN_TRANSIT",
+            "enum": [
+              "NOT_SHIPPED",
+              "PICKUP_PENDING",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "RETURNING",
+              "RETURNED",
+              "LOST",
+              "CANCELLED"
+            ]
+          },
+          "damagedPicks": {
+            "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DamagedDeliveryPickDto"
+            }
+          },
+          "shippingLocationId": {
+            "type": "string",
+            "description": "The shipping location the packed order waits in for its courier. Needed when the status moves to PICKUP_PENDING"
+          },
+          "packageLocations": {
+            "description": "The shipping location each package waits in, one entry per package of the order. Send this or shippingLocationId, not both",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeliveryPackageLocationDto"
+            }
+          },
+          "materialReturns": {
+            "description": "Where each listed package material goes when this change cancels the order; material not listed goes back to where it came from",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MaterialReturnDto"
+            }
+          }
+        },
+        "required": [
+          "shipmentStatus"
+        ]
+      },
+      "SetDeliveryTransportDocumentDto": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "string",
+            "description": "Number of the transport document, e.g. an e-way bill number",
+            "example": "331009876543"
+          },
+          "date": {
+            "type": "string",
+            "description": "Date of the transport document",
+            "example": "2026-12-19"
+          }
+        },
+        "required": [
+          "number",
+          "date"
+        ]
+      },
+      "ReverseDeliveryDto": {
+        "type": "object",
+        "properties": {
+          "returnLocationId": {
+            "type": "string",
+            "description": "Where at this site the stock taken back goes",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "returnLocationId"
+        ]
+      },
+      "UpdateDeliveryPackageMaterialDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "How much of the material the package uses now, in the item’s stock unit",
+            "example": 2
+          },
+          "restockLocationId": {
+            "type": "string",
+            "description": "Storage location at the delivery’s site the freed material goes back to when the quantity goes down; null writes it off as wasted",
+            "nullable": true
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
+      "UndoDeliveryPickListDto": {
         "type": "object",
         "properties": {
           "materialReturns": {
@@ -82740,7 +82957,7 @@
           }
         }
       },
-      "UndoOrderPackingDto": {
+      "UndoDeliveryPackingDto": {
         "type": "object",
         "properties": {
           "stock": {
@@ -82754,7 +82971,7 @@
           },
           "locationId": {
             "type": "string",
-            "description": "Storage location at the order’s site the packed stock moves to. Required when stock is MOVE",
+            "description": "Storage location at the delivery’s site the packed stock moves to. Required when stock is MOVE",
             "format": "uuid"
           },
           "clearShippingArea": {
@@ -82766,7 +82983,7 @@
           "stock"
         ]
       },
-      "ChangeOrderAllocationDto": {
+      "ChangeDeliveryAllocationDto": {
         "type": "object",
         "properties": {
           "quantId": {
@@ -82791,7 +83008,7 @@
           "quantId"
         ]
       },
-      "VerifyOrderAllocationDto": {
+      "VerifyDeliveryAllocationDto": {
         "type": "object",
         "properties": {
           "code": {
@@ -82814,7 +83031,7 @@
           }
         }
       },
-      "AddOrderPackagingDto": {
+      "AddDeliveryPackagingDto": {
         "type": "object",
         "properties": {
           "inventoryItemId": {
@@ -82832,7 +83049,7 @@
           "quantity"
         ]
       },
-      "SealOrderPackageDto": {
+      "SealDeliveryPackageDto": {
         "type": "object",
         "properties": {
           "weightGrams": {
@@ -82860,7 +83077,7 @@
           "weightGrams"
         ]
       },
-      "MoveOrderPackageDto": {
+      "MoveDeliveryPackageDto": {
         "type": "object",
         "properties": {
           "shippingLocationId": {
@@ -82891,7 +83108,7 @@
           "address"
         ]
       },
-      "CreateShadowfaxOrderShipmentDto": {
+      "CreateShadowfaxShipmentDto": {
         "type": "object",
         "properties": {
           "accountId": {
@@ -82929,7 +83146,7 @@
           "returnType"
         ]
       },
-      "CreateDelhiveryOrderShipmentDto": {
+      "CreateDelhiveryShipmentDto": {
         "type": "object",
         "properties": {
           "accountId": {
@@ -83032,7 +83249,7 @@
           "occurredAt"
         ]
       },
-      "OrderShipmentPackageResponseDto": {
+      "DeliveryShipmentPackageResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -83041,7 +83258,7 @@
           },
           "packageId": {
             "type": "string",
-            "description": "The order package it carries"
+            "description": "The package it carries"
           },
           "sequence": {
             "type": "number",
@@ -83098,7 +83315,7 @@
           "status"
         ]
       },
-      "OrderShipmentResponseDto": {
+      "DeliveryShipmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -83231,7 +83448,7 @@
             "description": "The packages it carries, by sequence; empty for a shipment booked before packages were recorded",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderShipmentPackageResponseDto"
+              "$ref": "#/components/schemas/DeliveryShipmentPackageResponseDto"
             }
           }
         },
@@ -83249,6 +83466,577 @@
           "createdAt",
           "events",
           "packages"
+        ]
+      },
+      "OutboundDeliveryTransportDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The kind of document",
+            "example": "E-way bill"
+          },
+          "number": {
+            "type": "string",
+            "description": "Document number"
+          },
+          "date": {
+            "type": "string",
+            "description": "Document date"
+          }
+        },
+        "required": [
+          "name",
+          "number",
+          "date"
+        ]
+      },
+      "OutboundDeliveryItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Delivery line ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "What the line carries"
+          },
+          "code": {
+            "type": "object",
+            "description": "Its code",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "description": "In the order line's unit for a sale, in the item's stock unit to one of our sites"
+          },
+          "allocatedQuantity": {
+            "type": "number",
+            "description": "How many have stock set aside"
+          },
+          "fulfilledQuantity": {
+            "type": "number",
+            "description": "How many are packed to go"
+          },
+          "orderItemId": {
+            "type": "object",
+            "description": "The order line it carries",
+            "nullable": true
+          },
+          "purchaseOrderItemId": {
+            "type": "object",
+            "description": "The PO line it carries",
+            "nullable": true
+          },
+          "orderId": {
+            "type": "object",
+            "description": "The order it is for",
+            "nullable": true
+          },
+          "orderNumber": {
+            "type": "object",
+            "description": "That order’s number",
+            "nullable": true
+          },
+          "purchaseOrderId": {
+            "type": "object",
+            "description": "The PO it is for",
+            "nullable": true
+          },
+          "poNumber": {
+            "type": "object",
+            "description": "That PO’s number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "quantity",
+          "allocatedQuantity",
+          "fulfilledQuantity"
+        ]
+      },
+      "OutboundDeliverySaleResponseDto": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "The order the sale carries"
+          },
+          "orderNumber": {
+            "type": "string",
+            "description": "Its number",
+            "example": "ORD-00042"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Where the order came from",
+            "example": "ONLINE"
+          },
+          "paymentStatus": {
+            "type": "object",
+            "description": "Where its money stands",
+            "example": "COD",
+            "nullable": true
+          },
+          "total": {
+            "description": "The order total, collected at the door when paid by cash",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "needsReview": {
+            "type": "boolean",
+            "description": "True when a payment landed after the checkout was cancelled"
+          }
+        },
+        "required": [
+          "orderId",
+          "orderNumber",
+          "channel",
+          "total",
+          "needsReview"
+        ]
+      },
+      "OutboundDeliveryDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Delivery ID"
+          },
+          "deliveryNumber": {
+            "type": "string",
+            "description": "Delivery number",
+            "example": "DLV-00001"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it carries",
+            "enum": [
+              "SALE",
+              "TRANSFER",
+              "INTERCOMPANY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Where it stands at the site",
+            "enum": [
+              "WAITING",
+              "PACKING",
+              "PACKED",
+              "READY_FOR_PICKUP",
+              "SHIPPED",
+              "CANCELLED"
+            ]
+          },
+          "shipmentStatus": {
+            "type": "string",
+            "description": "Where it stands with whoever carries it; null when it is handed over at the counter",
+            "enum": [
+              "NOT_SHIPPED",
+              "PICKUP_PENDING",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "RETURNING",
+              "RETURNED",
+              "LOST",
+              "CANCELLED"
+            ],
+            "nullable": true
+          },
+          "onHold": {
+            "type": "boolean",
+            "description": "True while the order it carries is on hold"
+          },
+          "holdReason": {
+            "type": "object",
+            "description": "Why its order is on hold",
+            "nullable": true
+          },
+          "step": {
+            "type": "string",
+            "description": "Where it stands on its way, read from both statuses",
+            "enum": [
+              "WAITING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "HANDED_OVER",
+              "DELIVERED",
+              "RETURNING",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "availableActions": {
+            "type": "array",
+            "description": "What staff can do to it now",
+            "items": {
+              "type": "string",
+              "enum": [
+                "START_PACKING",
+                "UNDO_PICK_LIST",
+                "MARK_PACKED",
+                "UNDO_PACKING",
+                "HAND_OVER",
+                "SEND_OUT_FOR_DELIVERY",
+                "MARK_DELIVERED",
+                "MARK_DELIVERY_FAILED",
+                "RETURN_TO_ORIGIN",
+                "MARK_RETURN_RECEIVED",
+                "MARK_LOST"
+              ]
+            }
+          },
+          "partyId": {
+            "type": "object",
+            "description": "The party that receives it",
+            "nullable": true
+          },
+          "receivingSiteId": {
+            "type": "object",
+            "description": "The site of ours it goes to; null on a sale",
+            "nullable": true
+          },
+          "shipToName": {
+            "type": "object",
+            "description": "Who receives it",
+            "nullable": true
+          },
+          "shipToPhone": {
+            "type": "object",
+            "description": "Their phone",
+            "nullable": true
+          },
+          "shipToAddress": {
+            "description": "Where it goes",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
+          "goodsIssuedAt": {
+            "type": "object",
+            "description": "ISO timestamp when it left the site",
+            "nullable": true
+          },
+          "logisticsShipmentId": {
+            "type": "object",
+            "description": "The courier booking that carried it",
+            "nullable": true
+          },
+          "reversedAt": {
+            "type": "object",
+            "description": "ISO timestamp when the site took it back",
+            "nullable": true
+          },
+          "transportDocument": {
+            "description": "The transport document it travels with",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OutboundDeliveryTransportDocumentResponseDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "items": {
+            "description": "Its lines",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutboundDeliveryItemResponseDto"
+            }
+          },
+          "sale": {
+            "description": "The order a sale carries; null on a delivery to one of our sites",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OutboundDeliverySaleResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "deliveryNumber",
+          "kind",
+          "status",
+          "onHold",
+          "step",
+          "availableActions",
+          "createdAt",
+          "updatedAt",
+          "items"
+        ]
+      },
+      "OutboundDeliveryTableRowResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Delivery ID"
+          },
+          "deliveryNumber": {
+            "type": "string",
+            "description": "Delivery number",
+            "example": "DLV-00001"
+          },
+          "kind": {
+            "type": "string",
+            "description": "What it carries",
+            "enum": [
+              "SALE",
+              "TRANSFER",
+              "INTERCOMPANY"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Where it stands at the site",
+            "enum": [
+              "WAITING",
+              "PACKING",
+              "PACKED",
+              "READY_FOR_PICKUP",
+              "SHIPPED",
+              "CANCELLED"
+            ]
+          },
+          "shipmentStatus": {
+            "type": "string",
+            "description": "Where it stands with whoever carries it; null when it is handed over at the counter",
+            "enum": [
+              "NOT_SHIPPED",
+              "PICKUP_PENDING",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "DELIVERED",
+              "DELIVERY_FAILED",
+              "RETURNING",
+              "RETURNED",
+              "LOST",
+              "CANCELLED"
+            ],
+            "nullable": true
+          },
+          "onHold": {
+            "type": "boolean",
+            "description": "True while the order it carries is on hold"
+          },
+          "holdReason": {
+            "type": "object",
+            "description": "Why its order is on hold",
+            "nullable": true
+          },
+          "step": {
+            "type": "string",
+            "description": "Where it stands on its way, read from both statuses",
+            "enum": [
+              "WAITING",
+              "PACKING",
+              "READY_FOR_PICKUP",
+              "IN_TRANSIT",
+              "OUT_FOR_DELIVERY",
+              "HANDED_OVER",
+              "DELIVERED",
+              "RETURNING",
+              "RETURNED",
+              "CANCELLED"
+            ]
+          },
+          "availableActions": {
+            "type": "array",
+            "description": "What staff can do to it now",
+            "items": {
+              "type": "string",
+              "enum": [
+                "START_PACKING",
+                "UNDO_PICK_LIST",
+                "MARK_PACKED",
+                "UNDO_PACKING",
+                "HAND_OVER",
+                "SEND_OUT_FOR_DELIVERY",
+                "MARK_DELIVERED",
+                "MARK_DELIVERY_FAILED",
+                "RETURN_TO_ORIGIN",
+                "MARK_RETURN_RECEIVED",
+                "MARK_LOST"
+              ]
+            }
+          },
+          "partyId": {
+            "type": "object",
+            "description": "The party that receives it",
+            "nullable": true
+          },
+          "receivingSiteId": {
+            "type": "object",
+            "description": "The site of ours it goes to; null on a sale",
+            "nullable": true
+          },
+          "shipToName": {
+            "type": "object",
+            "description": "Who receives it",
+            "nullable": true
+          },
+          "shipToPhone": {
+            "type": "object",
+            "description": "Their phone",
+            "nullable": true
+          },
+          "shipToAddress": {
+            "description": "Where it goes",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AddressDto"
+              }
+            ]
+          },
+          "goodsIssuedAt": {
+            "type": "object",
+            "description": "ISO timestamp when it left the site",
+            "nullable": true
+          },
+          "logisticsShipmentId": {
+            "type": "object",
+            "description": "The courier booking that carried it",
+            "nullable": true
+          },
+          "reversedAt": {
+            "type": "object",
+            "description": "ISO timestamp when the site took it back",
+            "nullable": true
+          },
+          "transportDocument": {
+            "description": "The transport document it travels with",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OutboundDeliveryTransportDocumentResponseDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO timestamp of creation"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "ISO timestamp of last update"
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "How many lines it carries"
+          },
+          "packageCount": {
+            "type": "number",
+            "description": "How many packages it has"
+          },
+          "packedWeightGrams": {
+            "type": "object",
+            "description": "Grams across its packages; null until it has packages and every one is sealed",
+            "nullable": true
+          },
+          "sourceNumbers": {
+            "description": "The order or PO numbers it carries",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "deliveryNumber",
+          "kind",
+          "status",
+          "onHold",
+          "step",
+          "availableActions",
+          "createdAt",
+          "updatedAt",
+          "itemCount",
+          "packageCount",
+          "sourceNumbers"
+        ]
+      },
+      "OutboundDeliveryTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutboundDeliveryTableRowResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
+        ]
+      },
+      "OutboundDeliveryCountsResponseDto": {
+        "type": "object",
+        "properties": {
+          "waiting": {
+            "type": "number",
+            "description": "Deliveries waiting to be packed"
+          },
+          "packing": {
+            "type": "number",
+            "description": "Deliveries being packed"
+          },
+          "readyForPickup": {
+            "type": "number",
+            "description": "Deliveries packed and waiting for their pickup"
+          },
+          "shipped": {
+            "type": "number",
+            "description": "Deliveries that left"
+          }
+        },
+        "required": [
+          "waiting",
+          "packing",
+          "readyForPickup",
+          "shipped"
         ]
       },
       "PackageMaterialCandidateRowResponseDto": {
@@ -83280,7 +84068,7 @@
           },
           "freeStock": {
             "type": "number",
-            "description": "Stock of the item free at the order’s site, outside shipping locations",
+            "description": "Stock of the item free at the delivery’s site, outside shipping locations",
             "example": 120
           },
           "inPackage": {
@@ -83326,7 +84114,7 @@
           "state"
         ]
       },
-      "OrderNotPackedRowResponseDto": {
+      "DeliveryNotPackedRowResponseDto": {
         "type": "object",
         "properties": {
           "allocationId": {
@@ -83334,14 +84122,14 @@
             "description": "Allocation ID of the pick",
             "format": "uuid"
           },
-          "orderItemId": {
+          "deliveryItemId": {
             "type": "string",
             "description": "Order line the pick belongs to",
             "format": "uuid"
           },
           "lineName": {
             "type": "string",
-            "description": "Name of the order line",
+            "description": "Name of the delivery line",
             "example": "Whey Protein 1 kg"
           },
           "inventoryItemId": {
@@ -83416,7 +84204,7 @@
         },
         "required": [
           "allocationId",
-          "orderItemId",
+          "deliveryItemId",
           "lineName",
           "inventoryItemId",
           "name",
@@ -83433,13 +84221,13 @@
           "leftQuantity"
         ]
       },
-      "OrderNotPackedTableResponseDto": {
+      "DeliveryNotPackedTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderNotPackedRowResponseDto"
+              "$ref": "#/components/schemas/DeliveryNotPackedRowResponseDto"
             }
           },
           "count": {
@@ -83460,79 +84248,7 @@
           "state"
         ]
       },
-      "OrderCountsResponseDto": {
-        "type": "object",
-        "properties": {
-          "itemCount": {
-            "type": "number",
-            "description": "Items on the order",
-            "example": 4
-          },
-          "paymentCount": {
-            "type": "number",
-            "description": "Payments of the order's checkout, including any second payment being refunded",
-            "example": 1
-          },
-          "manualPaymentCount": {
-            "type": "number",
-            "description": "Payments staff recorded against the order by hand",
-            "example": 2
-          }
-        },
-        "required": [
-          "itemCount",
-          "paymentCount",
-          "manualPaymentCount"
-        ]
-      },
-      "OrderManualPaymentResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Payment ID"
-          },
-          "amount": {
-            "$ref": "#/components/schemas/CurrencyAmountDto"
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "UPI",
-              "BANK_TRANSFER",
-              "CARD",
-              "OTHER"
-            ],
-            "example": "CASH"
-          },
-          "reference": {
-            "type": "object",
-            "description": "The transaction id or other trace",
-            "nullable": true
-          },
-          "paidAt": {
-            "type": "string",
-            "description": "ISO timestamp when it was paid"
-          },
-          "notes": {
-            "type": "object",
-            "nullable": true
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO timestamp when it was recorded"
-          }
-        },
-        "required": [
-          "id",
-          "amount",
-          "method",
-          "paidAt",
-          "createdAt"
-        ]
-      },
-      "OrderShipmentTrackingPackageResponseDto": {
+      "DeliveryShipmentTrackingPackageResponseDto": {
         "type": "object",
         "properties": {
           "packageId": {
@@ -83569,7 +84285,7 @@
           "events"
         ]
       },
-      "OrderShipmentTrackingResponseDto": {
+      "DeliveryShipmentTrackingResponseDto": {
         "type": "object",
         "properties": {
           "shipmentId": {
@@ -83611,7 +84327,7 @@
             "description": "One per package, by sequence; a single entry for a shipment without packages recorded",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderShipmentTrackingPackageResponseDto"
+              "$ref": "#/components/schemas/DeliveryShipmentTrackingPackageResponseDto"
             }
           }
         },
@@ -83623,7 +84339,7 @@
           "packages"
         ]
       },
-      "OrderShipmentLabelResponseDto": {
+      "DeliveryShipmentLabelResponseDto": {
         "type": "object",
         "properties": {
           "packageId": {
@@ -83651,14 +84367,14 @@
           "url"
         ]
       },
-      "OrderShipmentLabelsResponseDto": {
+      "DeliveryShipmentLabelsResponseDto": {
         "type": "object",
         "properties": {
           "labels": {
             "description": "One per package, by sequence",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/OrderShipmentLabelResponseDto"
+              "$ref": "#/components/schemas/DeliveryShipmentLabelResponseDto"
             }
           }
         },
@@ -83666,11 +84382,11 @@
           "labels"
         ]
       },
-      "PrintOrderLabelsDto": {
+      "PrintDeliveryLabelsDto": {
         "type": "object",
         "properties": {
-          "orderIds": {
-            "description": "The orders whose labels are printed, in the order given; refused whole unless every one has a booked courier that gives a label for each of its packages",
+          "deliveryIds": {
+            "description": "The deliveries whose labels are printed, in the order given; refused whole unless every one has a booked courier that gives a label for each of its packages",
             "maxItems": 50,
             "type": "array",
             "items": {
@@ -83679,7 +84395,7 @@
           }
         },
         "required": [
-          "orderIds"
+          "deliveryIds"
         ]
       },
       "CreatePosTerminalDto": {
@@ -89589,20 +90305,22 @@
       "CustomerBillingSourceResponseDto": {
         "type": "object",
         "properties": {
-          "orderNumber": {
-            "type": "string",
-            "description": "Number of the order billed",
-            "example": "ORD-00042"
-          },
           "deliveryNumber": {
             "type": "string",
             "description": "Number of the delivery billed",
             "example": "DLV-00007"
+          },
+          "orderNumbers": {
+            "description": "Numbers of the orders it carried; empty for stock sent against POs",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
-          "orderNumber",
-          "deliveryNumber"
+          "deliveryNumber",
+          "orderNumbers"
         ]
       },
       "CustomerBillingRefResponseDto": {
@@ -89905,9 +90623,9 @@
             "description": "Credit note date (YYYY-MM-DD)",
             "example": "2026-12-16"
           },
-          "orderDeliveryId": {
+          "outboundDeliveryId": {
             "type": "string",
-            "description": "The order delivery it was raised for",
+            "description": "The outbound delivery it was raised for",
             "format": "uuid"
           },
           "totalAmount": {
@@ -89923,7 +90641,7 @@
           "id",
           "invoiceNumber",
           "invoiceDate",
-          "orderDeliveryId",
+          "outboundDeliveryId",
           "totalAmount"
         ]
       },
@@ -90019,18 +90737,13 @@
             "description": "The buyer's party",
             "format": "uuid"
           },
-          "orderId": {
+          "outboundDeliveryId": {
             "type": "string",
-            "description": "The order it bills",
-            "format": "uuid"
-          },
-          "orderDeliveryId": {
-            "type": "string",
-            "description": "The delivery of the order it bills",
+            "description": "The outbound delivery it bills",
             "format": "uuid"
           },
           "source": {
-            "description": "Numbers of the order and delivery billed; null where the viewer can't read the seller's orders",
+            "description": "Numbers of the delivery billed and the orders it carried; null where the viewer can't read the seller's deliveries",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -90220,8 +90933,7 @@
           "sellerSite",
           "documentType",
           "partyId",
-          "orderId",
-          "orderDeliveryId",
+          "outboundDeliveryId",
           "correctsInvoice",
           "invoiceNumber",
           "invoiceDate",
@@ -90299,14 +91011,9 @@
             "type": "string",
             "description": "The buyer's name as on the invoice"
           },
-          "orderId": {
+          "outboundDeliveryId": {
             "type": "string",
-            "description": "The order it bills",
-            "format": "uuid"
-          },
-          "orderDeliveryId": {
-            "type": "string",
-            "description": "The delivery of the order it bills",
+            "description": "The outbound delivery it bills",
             "format": "uuid"
           },
           "legalEntityId": {
@@ -90388,8 +91095,7 @@
           "correctsInvoiceId",
           "partyId",
           "buyerLegalName",
-          "orderId",
-          "orderDeliveryId",
+          "outboundDeliveryId",
           "legalEntityId",
           "sellerSite",
           "subtotal",
@@ -90549,18 +91255,13 @@
             "description": "The buyer's party",
             "format": "uuid"
           },
-          "orderId": {
+          "outboundDeliveryId": {
             "type": "string",
-            "description": "The order it bills",
-            "format": "uuid"
-          },
-          "orderDeliveryId": {
-            "type": "string",
-            "description": "The delivery of the order it bills",
+            "description": "The outbound delivery it bills",
             "format": "uuid"
           },
           "source": {
-            "description": "Numbers of the order and delivery billed; null where the viewer can't read the seller's orders",
+            "description": "Numbers of the delivery billed and the orders it carried; null where the viewer can't read the seller's deliveries",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -90754,8 +91455,7 @@
           "sellerSite",
           "documentType",
           "partyId",
-          "orderId",
-          "orderDeliveryId",
+          "outboundDeliveryId",
           "correctsInvoice",
           "invoiceNumber",
           "invoiceDate",

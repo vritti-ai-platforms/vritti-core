@@ -72,6 +72,7 @@ import { SiteLocationsModule } from './modules/site/locations/locations.module';
 import { SiteLocationQuantsModule } from './modules/site/locations/quants/location-quants.module';
 import { SiteOfferingsModule } from './modules/site/offerings/offerings.module';
 import { SiteOrdersModule } from './modules/site/orders/orders.module';
+import { SiteOutboundDeliveriesModule } from './modules/site/outbound-deliveries/outbound-deliveries.module';
 import { SitePosTerminalsModule } from './modules/site/pos-terminals/pos-terminals.module';
 import { SitePurchaseOrdersModule } from './modules/site/purchase-orders/purchase-orders.module';
 import { SitePurchasesModule } from './modules/site/purchases/purchases.module';
@@ -229,6 +230,7 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     SitePosTerminalsModule,
     SiteCustomersModule,
     SiteOrdersModule,
+    SiteOutboundDeliveriesModule,
     SiteSuppliersModule,
     SelectModule,
   ],

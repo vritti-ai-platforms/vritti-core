@@ -1,11 +1,12 @@
 import 'reflect-metadata';
 import type { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
+import type { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
 import type { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import type { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import type { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import type { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { LocationsDomainService } from '@domain/locations/services/locations.service';
-import type { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PaymentTermRulesDomainService } from '@domain/payment-term-rules/services/payment-term-rules.service';
 import type { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
@@ -14,34 +15,27 @@ import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/servic
 import type { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import type { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import { Logger } from '@nestjs/common';
-import type { B2bOrderTerms, Order, OrderDelivery } from '@/db/schema';
+import type { OutboundDelivery, OutboundDeliveryTransferTerms } from '@/db/schema';
 import { InternalShipmentsService } from './internal-shipments.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const order = {
-  id: 'order-1',
-  orderNumber: 'ORD-00010',
-  siteId: 'site-medchal',
-  legalEntityId: 'le-a',
-  partyId: 'party-le',
-  purchaseOrderId: 'po-1',
-  currencyCode: 'INR',
-  shipmentAddress: { countryCode: 'IN', line1: 'MG Road' },
-} as Order;
-
 const delivery = {
   id: 'delivery-1',
   deliveryNumber: 'DLV-00001',
-  handedOverAt: new Date('2026-12-19T06:00:00Z'),
-} as OrderDelivery;
+  siteId: 'site-medchal',
+  legalEntityId: 'le-a',
+  partyId: 'party-le',
+  receivingSiteId: 'site-benz',
+  shipToAddress: { countryCode: 'IN', line1: 'MG Road' },
+  goodsIssuedAt: new Date('2026-12-19T06:00:00Z'),
+} as OutboundDelivery;
 
-const terms = (overrides: Partial<B2bOrderTerms> = {}): B2bOrderTerms => ({
-  orderId: 'order-1',
+const terms = (overrides: Partial<OutboundDeliveryTransferTerms> = {}): OutboundDeliveryTransferTerms => ({
+  outboundDeliveryId: 'delivery-1',
   organizationId: 'org-1',
-  purchaseOrderNumber: 'PO-00001',
-  buyerSiteId: 'site-benz',
   buyerLegalEntityId: 'le-a',
+  currencyCode: 'INR',
   sellerRegistrationId: 'reg-ts',
   buyerRegistrationId: 'reg-ts',
   sellerAddress: { countryCode: 'IN', line1: 'Medchal' },
@@ -52,13 +46,17 @@ const terms = (overrides: Partial<B2bOrderTerms> = {}): B2bOrderTerms => ({
   ...overrides,
 });
 
-function setup(orderTerms: B2bOrderTerms) {
-  const ordersService = {
-    findB2bTermsOrThrow: jest.fn().mockResolvedValue(orderTerms),
-    findItemRows: jest.fn().mockResolvedValue([{ id: 'order-line-1', purchaseOrderItemId: 'po-line-1' }]),
+function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
+  const deliveriesService = {
+    findTransferTermsOrThrow: jest.fn().mockResolvedValue(deliveryTerms),
+    findItemRows: jest
+      .fn()
+      .mockResolvedValue([{ id: 'delivery-line-1', purchaseOrderItemId: 'po-line-1', purchaseOrderId: 'po-1' }]),
+  };
+  const allocationsRepository = {
     findShippedStock: jest.fn().mockResolvedValue([
       {
-        orderItemId: 'order-line-1',
+        deliveryItemId: 'delivery-line-1',
         inventoryItemId: 'item-1',
         uomId: 'uom-tab',
         tracking: 'LOT',
@@ -69,7 +67,7 @@ function setup(orderTerms: B2bOrderTerms) {
         unitCost: 100n,
       },
       {
-        orderItemId: 'order-line-1',
+        deliveryItemId: 'delivery-line-1',
         inventoryItemId: 'item-1',
         uomId: 'uom-tab',
         tracking: 'LOT',
@@ -111,7 +109,7 @@ function setup(orderTerms: B2bOrderTerms) {
       subtotal: 3630n,
       taxAmount: 182n,
       totalAmount: 3812n,
-      lines: [{ orderItemId: 'order-line-1', unitPrice: 121n, taxableValue: 3630n, taxAmount: 182n }],
+      lines: [{ outboundDeliveryItemId: 'delivery-line-1', unitPrice: 121n, taxableValue: 3630n, taxAmount: 182n }],
     }),
   };
   const supplierBilling = {
@@ -119,7 +117,8 @@ function setup(orderTerms: B2bOrderTerms) {
     findInvoicingMoves: jest.fn().mockResolvedValue([]),
   };
   const service = new InternalShipmentsService(
-    ordersService as unknown as OrdersDomainService,
+    deliveriesService as unknown as OutboundDeliveriesDomainService,
+    allocationsRepository as unknown as DeliveryAllocationsDomainRepository,
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
     poItems as unknown as PurchaseOrderItemsDomainService,
     quantsService as unknown as InventoryItemQuantsDomainService,
@@ -142,7 +141,7 @@ function setup(orderTerms: B2bOrderTerms) {
 describe('InternalShipmentsService.ship', () => {
   it('puts each quant in transit at its cost on an inbound delivery of the PO, billing nothing on one registration', async () => {
     const { service, quantsService, inbound, inboundLines, customerBilling } = setup(terms());
-    await service.ship(order, delivery);
+    await service.ship(delivery);
     expect(quantsService.createQuantScoped).toHaveBeenCalledWith(
       expect.objectContaining({
         locationId: 'loc-transit',
@@ -156,7 +155,7 @@ describe('InternalShipmentsService.ship', () => {
       expect.objectContaining({
         supplierId: 'sup-wh',
         siteId: 'site-benz',
-        orderDeliveryId: 'delivery-1',
+        outboundDeliveryId: 'delivery-1',
         supplierDeliveryNoteNumber: 'DLV-00001',
       }),
     );
@@ -181,17 +180,19 @@ describe('InternalShipmentsService.ship', () => {
         paymentTermId: 'term-30',
       }),
     );
-    await service.ship(order, delivery);
+    await service.ship(delivery);
     expect(quantsService.createQuantScoped).toHaveBeenCalledWith(
       expect.objectContaining({ quantity: 10, unitCost: 143n }),
     );
     // 20 × 110 + 10 × 143 = 3630
     expect(customerBilling.createForB2bDelivery).toHaveBeenCalledWith(
       expect.objectContaining({
-        orderDeliveryId: 'delivery-1',
+        outboundDeliveryId: 'delivery-1',
         buyerLegalEntityId: 'le-b',
         payment: { paymentTermId: 'term-30', dueDate: '2027-01-18' },
-        lines: [expect.objectContaining({ orderItemId: 'order-line-1', stockQty: '30', taxableValue: 3630n })],
+        lines: [
+          expect.objectContaining({ outboundDeliveryItemId: 'delivery-line-1', stockQty: '30', taxableValue: 3630n }),
+        ],
       }),
     );
     expect(supplierBilling.createIntercompany).toHaveBeenCalledWith(

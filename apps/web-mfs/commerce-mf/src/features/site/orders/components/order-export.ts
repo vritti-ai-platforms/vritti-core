@@ -3,14 +3,9 @@ import type { ImportExportConfig } from '@vritti/quantum-ui/DataTable';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { Formatters } from '@vritti/quantum-ui/hooks';
 import { minorToMajor } from '@vritti/quantum-ui/money';
+import { OUTBOUND_DELIVERY_SHIPMENT_STATUS } from '@/components/outbound-deliveries/outbound-delivery-labels';
 import type { OrderRow } from '@/schemas/orders';
-import {
-  ORDER_CHANNEL_LABELS,
-  ORDER_MONEY_STATUS,
-  ORDER_SHIPMENT_STATUS,
-  ORDER_STATUS,
-  ORDER_TYPE_LABELS,
-} from './order-labels';
+import { ORDER_CHANNEL_LABELS, ORDER_MONEY_STATUS, ORDER_STATUS, ORDER_TYPE_LABELS } from './order-labels';
 
 // The selected orders as a spreadsheet: who the order is for and where it goes, its state, what was packed, and its
 // amounts in the order's currency as plain numbers; the weight stays empty until every package is sealed
@@ -53,7 +48,7 @@ export function orderExport(fmt: Formatters): ImportExportConfig<OrderRow> {
         address: order.shipmentAddress && addressText(order.shipmentAddress, { singleLine: true }),
         postalCode: order.shipmentAddress?.postalCode,
         status: ORDER_STATUS[order.status].label,
-        shipmentStatus: order.shipmentStatus && ORDER_SHIPMENT_STATUS[order.shipmentStatus].label,
+        shipmentStatus: order.shipmentStatus && OUTBOUND_DELIVERY_SHIPMENT_STATUS[order.shipmentStatus].label,
         paymentStatus: order.paymentStatus && ORDER_MONEY_STATUS[order.paymentStatus].label,
         onHold: order.onHold ? 'Yes' : 'No',
         itemQuantity: order.itemQuantity,

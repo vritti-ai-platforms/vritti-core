@@ -88,11 +88,11 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // The delivery a hand-over of one of our sites became at the receiving site
-  async findDetailByOrderDelivery(orderDeliveryId: string): Promise<InboundDeliveryRow | undefined> {
+  async findDetailByOutboundDelivery(outboundDeliveryId: string): Promise<InboundDeliveryRow | undefined> {
     const [row] = await this.findAllWithSelect<InboundDeliveryRow>({
       select: this.selection(),
       joins: this.joins(),
-      where: eq(inboundDeliveries.orderDeliveryId, orderDeliveryId),
+      where: eq(inboundDeliveries.outboundDeliveryId, outboundDeliveryId),
     });
     return row;
   }

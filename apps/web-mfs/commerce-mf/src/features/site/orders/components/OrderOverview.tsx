@@ -3,7 +3,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import type { OrderDetail } from '@/schemas/orders';
 import { OrderAmountBreakdown } from './OrderAmountBreakdown';
-import { OrderDeliveries } from './OrderDeliveries';
 import { OrderStatusBadges } from './OrderStatusBadges';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './order-labels';
 
@@ -33,7 +32,7 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
             <DetailField
               label="Billing"
               type="string"
-              value={order.b2b.invoiceExpected ? 'Invoiced per delivery' : 'Not billed (same registration)'}
+              value={order.b2b.invoiceExpected ? 'Invoiced per outbound delivery' : 'Not billed (same registration)'}
             />
           )}
           <DetailField label="Placed At" type="dateTime" value={order.placedAt} />
@@ -76,15 +75,6 @@ export const OrderOverview = ({ order }: OrderOverviewProps) => {
               className="col-span-full"
             />
           )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Deliveries</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <OrderDeliveries order={order} />
         </CardContent>
       </Card>
 

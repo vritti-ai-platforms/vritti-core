@@ -510,46 +510,55 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.checkouts.id,
     }),
     orderItems: r.many.orderItems(),
-    packages: r.many.orderPackages(),
   },
-  orderPackages: {
-    order: r.one.orders({
-      from: r.orderPackages.orderId,
-      to: r.orders.id,
+  deliveryPackages: {
+    delivery: r.one.outboundDeliveries({
+      from: r.deliveryPackages.outboundDeliveryId,
+      to: r.outboundDeliveries.id,
     }),
     packagingType: r.one.packagingTypes({
-      from: r.orderPackages.packagingTypeId,
+      from: r.deliveryPackages.packagingTypeId,
       to: r.packagingTypes.id,
     }),
     shippingLocation: r.one.locations({
-      from: r.orderPackages.shippingLocationId,
+      from: r.deliveryPackages.shippingLocationId,
       to: r.locations.id,
     }),
-    materials: r.many.orderPackageInventoryItems(),
-    items: r.many.orderPackageItems(),
+    materials: r.many.deliveryPackageMaterials(),
+    items: r.many.deliveryPackageItems(),
   },
-  orderPackageInventoryItems: {
-    package: r.one.orderPackages({
-      from: r.orderPackageInventoryItems.orderPackageId,
-      to: r.orderPackages.id,
+  deliveryPackageMaterials: {
+    package: r.one.deliveryPackages({
+      from: r.deliveryPackageMaterials.deliveryPackageId,
+      to: r.deliveryPackages.id,
     }),
     inventoryItem: r.one.inventoryItems({
-      from: r.orderPackageInventoryItems.inventoryItemId,
+      from: r.deliveryPackageMaterials.inventoryItemId,
       to: r.inventoryItems.id,
     }),
   },
-  orderPackageItems: {
-    package: r.one.orderPackages({
-      from: r.orderPackageItems.orderPackageId,
-      to: r.orderPackages.id,
+  deliveryPackageItems: {
+    package: r.one.deliveryPackages({
+      from: r.deliveryPackageItems.deliveryPackageId,
+      to: r.deliveryPackages.id,
     }),
-    orderItem: r.one.orderItems({
-      from: r.orderPackageItems.orderItemId,
-      to: r.orderItems.id,
+    deliveryItem: r.one.outboundDeliveryItems({
+      from: r.deliveryPackageItems.outboundDeliveryItemId,
+      to: r.outboundDeliveryItems.id,
     }),
-    allocation: r.one.orderItemQuantAllocations({
-      from: r.orderPackageItems.allocationId,
-      to: r.orderItemQuantAllocations.id,
+    allocation: r.one.deliveryAllocations({
+      from: r.deliveryPackageItems.deliveryAllocationId,
+      to: r.deliveryAllocations.id,
+    }),
+  },
+  outboundDeliveries: {
+    items: r.many.outboundDeliveryItems(),
+    packages: r.many.deliveryPackages(),
+  },
+  outboundDeliveryItems: {
+    delivery: r.one.outboundDeliveries({
+      from: r.outboundDeliveryItems.outboundDeliveryId,
+      to: r.outboundDeliveries.id,
     }),
   },
   checkouts: {

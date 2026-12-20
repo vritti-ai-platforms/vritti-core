@@ -22,6 +22,8 @@ import {
   categories,
   currentSiteId,
   type DisplayUnitRatios,
+  deliveryPackageMaterials,
+  deliveryPackages,
   displayUnitRatios,
   type InventoryItem,
   type InventoryItemType,
@@ -48,8 +50,6 @@ import {
   needsOrderingSql,
   orderItemComponents,
   orderItems,
-  orderPackageInventoryItems,
-  orderPackages,
   type PurchasingGroupNames,
   packagingTypeItems,
   purchaseItems,
@@ -168,7 +168,7 @@ export const packageMaterialFreeStock = sql<number>`coalesce((${new QueryBuilder
   .innerJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
   .where(
     and(
-      eq(inventoryItemQuants.siteId, orderPackages.siteId),
+      eq(inventoryItemQuants.siteId, deliveryPackages.siteId),
       eq(inventoryItemQuants.inventoryItemId, inventoryItems.id),
       gt(inventoryItemQuants.quantity, 0),
       notInArray(locations.locationRole, [LocationRoleValues.SHIPPING, LocationRoleValues.TRANSIT]),
@@ -179,12 +179,12 @@ export const packageMaterialFreeStock = sql<number>`coalesce((${new QueryBuilder
 
 // How much of an item the package joined beside it already holds as material; 0 when it holds none
 const packageMaterialInPackage = sql<number>`coalesce((${new QueryBuilder()
-  .select({ held: sql`sum(${orderPackageInventoryItems.quantity})` })
-  .from(orderPackageInventoryItems)
+  .select({ held: sql`sum(${deliveryPackageMaterials.quantity})` })
+  .from(deliveryPackageMaterials)
   .where(
     and(
-      eq(orderPackageInventoryItems.orderPackageId, orderPackages.id),
-      eq(orderPackageInventoryItems.inventoryItemId, inventoryItems.id),
+      eq(deliveryPackageMaterials.deliveryPackageId, deliveryPackages.id),
+      eq(deliveryPackageMaterials.inventoryItemId, inventoryItems.id),
     ),
   )}), 0)`
   .mapWith(Number)
@@ -720,11 +720,11 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     });
   }
 
-  // Returns a page of the material a package of the order can take — the Packaging items not tracked by serial number —
-  // each with its free stock at the package's site and how much of it the package already holds, filtered and ordered
-  // by already-built clauses; none when the package is not the order's
+  // Returns a page of the material a package of the delivery can take — the Packaging items not tracked by serial number
+  // — each with its free stock at the package's site and how much of it the package already holds, filtered and ordered
+  // by already-built clauses; none when the package is not the delivery's
   findPackageMaterialCandidates(
-    orderId: string,
+    deliveryId: string,
     packageId: string,
     options: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
   ): Promise<{ result: PackageMaterialCandidateRow[]; count: number }> {
@@ -740,8 +740,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       },
       joins: [
         {
-          table: orderPackages,
-          on: and(eq(orderPackages.id, packageId), eq(orderPackages.orderId, orderId)),
+          table: deliveryPackages,
+          on: and(eq(deliveryPackages.id, packageId), eq(deliveryPackages.outboundDeliveryId, deliveryId)),
           type: 'inner',
         },
         { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },

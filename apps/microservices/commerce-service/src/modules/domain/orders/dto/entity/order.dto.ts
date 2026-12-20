@@ -1,9 +1,10 @@
+import { deliveryStep, type OutboundDeliveryStep } from '@domain/outbound-deliveries/outbound-delivery-flow';
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { B2bOrderTerms, Order, OrderItem } from '@/db/schema';
+import type { B2bOrderTerms, DeliveryShipmentStatus, Order, OrderItem, OutboundDeliveryStatus } from '@/db/schema';
 import type { OrderEditLock } from '../../order-editing';
-import { type OrderAction, type OrderStep, orderActions, orderStep } from '../../order-flow';
-import type { OrderTableRow, OrderWithState } from '../../repositories/orders.repository';
+import { type OrderAction, orderActions } from '../../order-flow';
+import type { OrderOutboundDeliveryState, OrderTableRow, OrderWithState } from '../../repositories/orders.repository';
 
 export class OrderItemDto {
   id: string;
@@ -11,10 +12,10 @@ export class OrderItemDto {
   name: string;
   code: string | null;
   quantity: number;
-  // How many were handed over
-  fulfilledQuantity: number;
-  // How many of the ordered quantity have stock set aside for them
-  allocatedQuantity: number;
+  // How many left on its deliveries
+  deliveredQuantity: number;
+  // How many will not go: cancelled with the order, or left behind when its delivery went short
+  cancelledQuantity: number;
   unitPrice: string;
   taxRate: number;
   taxAmount: string;
@@ -28,8 +29,8 @@ export class OrderItemDto {
     dto.name = entity.name;
     dto.code = entity.code ?? null;
     dto.quantity = entity.quantity;
-    dto.fulfilledQuantity = entity.fulfilledQuantity;
-    dto.allocatedQuantity = entity.allocatedQuantity;
+    dto.deliveredQuantity = entity.deliveredQuantity;
+    dto.cancelledQuantity = entity.cancelledQuantity;
     dto.unitPrice = entity.unitPrice.toString();
     dto.taxRate = entity.taxRate;
     dto.taxAmount = entity.taxAmount.toString();
@@ -46,13 +47,15 @@ export class OrderDto {
   type: string;
   channel: string;
   status: string;
-  // Null for an order nobody ships
-  shipmentStatus: string | null;
+  // Where its latest delivery stands; null until it has one
+  deliveryStatus: OutboundDeliveryStatus | null;
+  // Where that delivery stands with its courier; null when nobody ships it
+  shipmentStatus: DeliveryShipmentStatus | null;
   // Empty on a B2B order, whose money is settled on its billing
   paymentStatus: string | null;
   onHold: boolean;
-  // Where the order stands on its way to the customer, read from its order and shipment status together
-  step: OrderStep;
+  // Where its latest delivery stands on its way to the customer; null until it has one
+  deliveryStep: OutboundDeliveryStep | null;
   // What staff can do to it now
   availableActions: OrderAction[];
   customerName: string | null;
@@ -72,18 +75,22 @@ export class OrderDto {
   createdAt: string;
   updatedAt: string;
 
-  static from(entity: Order): OrderDto {
+  static from(entity: Order & OrderOutboundDeliveryState): OrderDto {
     const dto = new OrderDto();
     dto.id = entity.id;
     dto.orderNumber = entity.orderNumber;
     dto.type = entity.type;
     dto.channel = entity.channel;
     dto.status = entity.status;
-    dto.shipmentStatus = entity.shipmentStatus ?? null;
+    dto.deliveryStatus = entity.deliveryStatus;
+    dto.shipmentStatus = entity.shipmentStatus;
     dto.paymentStatus = entity.paymentStatus;
     dto.onHold = entity.onHold;
-    dto.step = orderStep(entity);
-    dto.availableActions = orderActions(entity);
+    dto.deliveryStep =
+      entity.deliveryStatus === null
+        ? null
+        : deliveryStep({ status: entity.deliveryStatus, shipmentStatus: entity.shipmentStatus });
+    dto.availableActions = orderActions(entity, entity.shipmentStatus);
     dto.customerName = entity.customerName ?? null;
     dto.customerPhone = entity.customerPhone ?? null;
     dto.shipmentAddress = entity.shipmentAddress ?? null;

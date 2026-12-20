@@ -16,7 +16,7 @@ export function useDeletePackagingType(
     onSuccess: (...args) => {
       // The deleted type's details are gone; drop them rather than refetch a 404
       queryClient.removeQueries({ queryKey: PACKAGING_TYPE_KEY(args[1]) });
-      invalidateWrites(queryClient, [Tables.packagingTypes, Tables.packagingTypeItems, Tables.orderPackages]);
+      invalidateWrites(queryClient, [Tables.packagingTypes, Tables.packagingTypeItems, Tables.deliveryPackages]);
       options?.onSuccess?.(...args);
     },
   });

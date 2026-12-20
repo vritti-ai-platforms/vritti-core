@@ -1,11 +1,9 @@
 import type { Address } from '@vritti/api-sdk/address';
 import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  type AnyPgColumn,
   bigint,
   boolean,
   check,
-  date,
   decimal,
   index,
   jsonb,
@@ -15,29 +13,13 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import {
-  organizationIdColumn,
-  orgIsolationPolicy,
-  siteDocumentColumns,
-  siteDocumentPolicies,
-} from '@vritti/workspace-scope';
+import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { checkouts } from './checkouts';
 import { commerceSchema } from './commerce-schema';
 import { customers } from './customers';
-import {
-  orderPaymentStatusEnum,
-  orderShipmentStatusEnum,
-  orderSourceEnum,
-  orderStatusEnum,
-  orderTypeEnum,
-} from './enums';
-import { inventoryItemQuants } from './inventory-item-quants';
-import { inventoryItemSerials } from './inventory-item-serials';
-import { inventoryItems } from './inventory-items';
+import { orderPaymentStatusEnum, orderSourceEnum, orderStatusEnum, orderTypeEnum } from './enums';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
-import { orderDeliveries } from './order-deliveries';
-import { orderPackageInventoryItems } from './order-packages';
 import { addressPart, parties } from './parties';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 
@@ -51,7 +33,6 @@ export const orders = commerceSchema.table(
     type: orderTypeEnum('type').notNull(),
     channel: orderSourceEnum('channel').notNull(),
     status: orderStatusEnum('status').notNull().default('UNFULFILLED'),
-    shipmentStatus: orderShipmentStatusEnum('shipment_status'),
     paymentStatus: orderPaymentStatusEnum('payment_status'),
     onHold: boolean('on_hold').notNull().default(false),
     holdReason: text('hold_reason'),
@@ -81,8 +62,6 @@ export const orders = commerceSchema.table(
     needsReview: boolean('needs_review').notNull().default(false),
     checkoutId: uuid('checkout_id').references(() => checkouts.id, { onDelete: 'set null' }),
     purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
-    transportDocumentNumber: varchar('transport_document_number', { length: 100 }),
-    transportDocumentDate: date('transport_document_date', { mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -100,10 +79,6 @@ export const orders = commerceSchema.table(
     check(
       'orders_b2b_chk',
       sql`(${table.type}::text = 'B2B') = (${table.purchaseOrderId} is not null) and (${table.type}::text = 'B2B') = (${table.channel}::text = 'PURCHASE_ORDER') and (${table.type}::text = 'B2B') = (${table.paymentStatus} is null)`,
-    ),
-    check(
-      'orders_transport_document_chk',
-      sql`(${table.transportDocumentNumber} is null) = (${table.transportDocumentDate} is null) and (${table.transportDocumentNumber} is null or ${table.type}::text = 'B2B')`,
     ),
     ...siteDocumentPolicies(),
   ],
@@ -129,14 +104,8 @@ export const orderItems = commerceSchema.table(
     code: varchar('code', { length: 200 }),
     // In the item's stock unit on a B2B line, whole units of the offering on a shop line
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(1),
-    // How many of the ordered quantity are packed to go, then handed over; less than ordered when stock ran short,
-    // which makes the order partially fulfilled
-    fulfilledQuantity: decimal('fulfilled_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
-    // How many of the ordered quantity left on earlier deliveries of a B2B order, which reopens for the rest; the fulfilled
-    // and allocated quantities then count only the delivery being packed
-    shippedQuantity: decimal('shipped_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
-    // How many of the ordered quantity have stock set aside for them; less than ordered while stock is short
-    allocatedQuantity: decimal('allocated_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
+    deliveredQuantity: decimal('delivered_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
+    cancelledQuantity: decimal('cancelled_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     taxRate: decimal('tax_rate', { precision: 5, scale: 2, mode: 'number' }).notNull(),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull(),
@@ -152,55 +121,6 @@ export const orderItems = commerceSchema.table(
     unique('uq_order_items_purchase_order_item').on(table.purchaseOrderItemId),
   ],
 );
-
-// The stock set aside for an order: which quant gives how much for which line. It is held from the moment the order is
-// placed, moves to a shipping location when the order is packed and is taken out of stock when the order is handed
-// over; cancelling the order before that frees it
-export const orderItemQuantAllocations = commerceSchema.table(
-  'order_item_quant_allocations',
-  {
-    id: uuid('id').primaryKey().default(sql`uuidv7()`),
-    organizationId: organizationIdColumn(),
-    orderId: uuid('order_id')
-      .notNull()
-      .references(() => orders.id, { onDelete: 'cascade' }),
-    // The line the stock is for; empty for packaging material, which goes out with the order as a whole
-    orderItemId: uuid('order_item_id').references(() => orderItems.id, { onDelete: 'cascade' }),
-    inventoryItemId: uuid('inventory_item_id')
-      .notNull()
-      .references(() => inventoryItems.id),
-    quantId: uuid('quant_id')
-      .notNull()
-      .references(() => inventoryItemQuants.id),
-    // In the inventory item's stock unit
-    quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
-    // The unit set aside, for an item tracked by serial number; such a row holds a quantity of one
-    serialId: uuid('serial_id').references(() => inventoryItemSerials.id),
-    // Set once the stock is packed to go: it has moved to a shipping location for an order that is shipped, and is
-    // still on hand, held for the order
-    packedAt: timestamp('packed_at', { withTimezone: true }),
-    // Empty while the stock is only held or packed; set once it has left the store and is taken out of stock
-    issuedAt: timestamp('issued_at', { withTimezone: true }),
-    // Set once whoever packs has checked the picked stock against this row; moving the row to other stock empties it
-    verifiedAt: timestamp('verified_at', { withTimezone: true }),
-    orderPackageInventoryItemId: uuid('order_package_inventory_item_id').references(
-      (): AnyPgColumn => orderPackageInventoryItems.id,
-    ),
-    // The delivery a B2B order's stock left in; empty while it is held or packed, and on a shop order
-    orderDeliveryId: uuid('order_delivery_id').references((): AnyPgColumn => orderDeliveries.id, {
-      onDelete: 'restrict',
-    }),
-    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
-  },
-  (table) => [
-    index('idx_order_item_quant_allocations_order').on(table.orderId),
-    index('idx_order_item_quant_allocations_package_material').on(table.orderPackageInventoryItemId),
-    orgIsolationPolicy(),
-  ],
-);
-
-export type OrderItemQuantAllocation = typeof orderItemQuantAllocations.$inferSelect;
-export type NewOrderItemQuantAllocation = typeof orderItemQuantAllocations.$inferInsert;
 
 export type OrderItem = typeof orderItems.$inferSelect;
 export type NewOrderItem = typeof orderItems.$inferInsert;

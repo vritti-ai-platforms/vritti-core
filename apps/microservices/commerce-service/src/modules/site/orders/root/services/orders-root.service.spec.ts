@@ -4,6 +4,7 @@ import type { PartiesDomainService } from '@domain/parties/services/parties.serv
 import type { PartyAddressesDomainService } from '@domain/party-addresses/services/party-addresses.service';
 import type { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import type { Address } from '@vritti/api-sdk/address';
+import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import {
   OrderTypeValues,
   type Party,
@@ -12,6 +13,7 @@ import {
   PartyCommunicationChannelValues,
   PartyTypeValues,
 } from '@/db/schema';
+import type { OrderOutboundDeliveriesService } from '../../outbound-deliveries/services/order-outbound-deliveries.service';
 import type { CreateOrderDto } from '../dto/request/create-order.dto';
 import { OrdersRootService } from './orders-root.service';
 
@@ -68,8 +70,12 @@ function setup(found: { party?: Party; communication?: PartyCommunication; addre
     findById: jest.fn().mockResolvedValue('communication' in found ? found.communication : phone()),
   };
   const addressesService = { findById: jest.fn().mockResolvedValue('address' in found ? found.address : address()) };
+  const database = { runInTransaction: jest.fn((work: () => Promise<unknown>) => work()) };
+  const orderOutboundDeliveriesService = {};
   const service = new OrdersRootService(
+    database as unknown as PrimaryDatabaseService,
     ordersService as unknown as OrdersDomainService,
+    orderOutboundDeliveriesService as unknown as OrderOutboundDeliveriesService,
     partiesService as unknown as PartiesDomainService,
     communicationsService as unknown as PartyCommunicationsDomainService,
     addressesService as unknown as PartyAddressesDomainService,

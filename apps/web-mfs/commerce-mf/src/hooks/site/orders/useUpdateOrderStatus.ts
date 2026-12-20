@@ -3,7 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type { MaterialReturn, OrderStatus } from '@/schemas/orders';
+import type { OrderStatus } from '@/schemas/orders';
+import type { MaterialReturn } from '@/schemas/outbound-deliveries';
 import { updateOrderStatus } from '@/services/site/orders.service';
 
 type Variables = { id: string; status: OrderStatus; materialReturns?: MaterialReturn[] };

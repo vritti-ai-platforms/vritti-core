@@ -12,8 +12,7 @@ export type CustomerBillingRow = Pick<
   | 'documentType'
   | 'partyId'
   | 'buyerLegalName'
-  | 'orderId'
-  | 'orderDeliveryId'
+  | 'outboundDeliveryId'
   | 'invoiceNumber'
   | 'invoiceDate'
   | 'dueDate'
@@ -40,8 +39,7 @@ export class CustomerBillingDto {
   documentType: CustomerBillingDocumentType;
   partyId: string;
   buyerLegalName: string;
-  orderId: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   invoiceNumber: string;
   invoiceDate: string;
   dueDate: string | null;
@@ -69,8 +67,7 @@ export class CustomerBillingDto {
     dto.documentType = row.documentType;
     dto.partyId = row.partyId;
     dto.buyerLegalName = row.buyerLegalName;
-    dto.orderId = row.orderId;
-    dto.orderDeliveryId = row.orderDeliveryId;
+    dto.outboundDeliveryId = row.outboundDeliveryId;
     dto.invoiceNumber = row.invoiceNumber;
     dto.invoiceDate = row.invoiceDate;
     dto.dueDate = row.dueDate;

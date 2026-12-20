@@ -1,10 +1,7 @@
 import type { OrderDetailDto, OrderDto, OrderTableRowDto } from '@domain/orders/dto/entity/order.dto';
 import { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
 import { SetOrderPaymentStatusDto } from '@domain/orders/dto/request/set-order-payment-status.dto';
-import { UndoOrderPackingDto } from '@domain/orders/dto/request/undo-order-packing.dto';
-import { UndoOrderPickListDto } from '@domain/orders/dto/request/undo-order-pick-list.dto';
 import { UpdateOrderChargesDto } from '@domain/orders/dto/request/update-order-charges.dto';
-import { UpdateOrderShipmentStatusDto } from '@domain/orders/dto/request/update-order-shipment-status.dto';
 import { UpdateOrderStatusDto } from '@domain/orders/dto/request/update-order-status.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { Controller, Logger } from '@nestjs/common';
@@ -13,7 +10,6 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
-import { OrdersStockService } from '../packing/services/orders-stock.service';
 import { OrdersPaymentIntentsService } from '../payment-intents/services/orders-payment-intents.service';
 import type { OrderTabCountsDto } from './dto/entity/order-tab-counts.dto';
 import { CreateOrderDto } from './dto/request/create-order.dto';
@@ -25,7 +21,6 @@ export class OrdersRootController {
 
   constructor(
     private readonly service: OrdersDomainService,
-    private readonly stockService: OrdersStockService,
     private readonly rootService: OrdersRootService,
     private readonly paymentIntentsService: OrdersPaymentIntentsService,
   ) {}
@@ -40,38 +35,14 @@ export class OrdersRootController {
     return this.rootService.create(dto, currencyCode);
   }
 
+  // Cancels the order, calling off its deliveries that have not left, or takes back what its customer returns
   @MessagePattern({ cmd: 'site.orders.updateStatus' })
   async updateStatus(
     @Payload() dto: UpdateOrderStatusDto,
     @RpcLeCurrencyCode() currencyCode: string,
   ): Promise<OrderDto> {
     this.logger.log(`orders.updateStatus — id: ${dto.id}, status: ${dto.status}`);
-    return this.stockService.updateStatus(
-      dto.id,
-      dto.status,
-      dto.siteAddress,
-      dto.damagedPicks,
-      currencyCode,
-      dto.materialReturns,
-    );
-  }
-
-  @MessagePattern({ cmd: 'site.orders.updateShipmentStatus' })
-  async updateShipmentStatus(
-    @Payload() dto: UpdateOrderShipmentStatusDto,
-    @RpcLeCurrencyCode() currencyCode: string,
-  ): Promise<OrderDto> {
-    this.logger.log(`orders.updateShipmentStatus — id: ${dto.id}, shipmentStatus: ${dto.shipmentStatus}`);
-    return this.stockService.updateShipmentStatus(
-      dto.id,
-      dto.shipmentStatus,
-      dto.siteAddress,
-      dto.damagedPicks,
-      currencyCode,
-      dto.shippingLocationId,
-      dto.materialReturns,
-      dto.packageLocations,
-    );
+    return this.rootService.updateStatus(dto, currencyCode);
   }
 
   // Sets the delivery charge and discount of an order staff placed
@@ -81,33 +52,16 @@ export class OrdersRootController {
     return this.service.updateCharges(dto);
   }
 
-  // Takes a packing order back to unfulfilled, deleting its packages and freeing the stock set aside for it
-  @MessagePattern({ cmd: 'site.orders.undoPickList' })
-  async undoPickList(
-    @Payload() dto: UndoOrderPickListDto,
-    @RpcLeCurrencyCode() currencyCode: string,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`orders.undoPickList — id: ${dto.id}, materialReturns: ${dto.materialReturns?.length ?? 0}`);
-    return this.stockService.undoPickList(dto, currencyCode);
-  }
-
-  // Reopens packing of a packed order with no courier booked, its packed stock kept where it waits or moved
-  @MessagePattern({ cmd: 'site.orders.undoPacking' })
-  async undoPacking(@Payload() dto: UndoOrderPackingDto): Promise<SuccessResponseDto> {
-    this.logger.log(`orders.undoPacking — id: ${dto.id}, stock: ${dto.stock}, location: ${dto.locationId ?? '-'}`);
-    return this.stockService.undoPacking(dto);
-  }
-
   @MessagePattern({ cmd: 'site.orders.hold' })
   async hold(@Payload() dto: HoldOrderDto): Promise<OrderDto> {
     this.logger.log(`orders.hold — id: ${dto.id}`);
-    return this.service.hold(dto.id, dto.reason);
+    return this.rootService.hold(dto);
   }
 
   @MessagePattern({ cmd: 'site.orders.releaseHold' })
   async releaseHold(@Payload() data: { id: string }): Promise<OrderDto> {
     this.logger.log(`orders.releaseHold — id: ${data.id}`);
-    return this.service.releaseHold(data.id);
+    return this.rootService.releaseHold(data.id);
   }
 
   // Sets where the order's money stands, as staff say

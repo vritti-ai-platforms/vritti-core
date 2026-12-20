@@ -58,11 +58,8 @@ export class CustomerBillingResponseDto {
   @ApiProperty({ description: "The buyer's name as on the invoice" })
   buyerLegalName: string;
 
-  @ApiProperty({ description: 'The order it bills', format: 'uuid' })
-  orderId: string;
-
-  @ApiProperty({ description: 'The delivery of the order it bills', format: 'uuid' })
-  orderDeliveryId: string;
+  @ApiProperty({ description: 'The outbound delivery it bills', format: 'uuid' })
+  outboundDeliveryId: string;
 
   @ApiProperty({ description: "Seller's legal entity" })
   legalEntityId: string;

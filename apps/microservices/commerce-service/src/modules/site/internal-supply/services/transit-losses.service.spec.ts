@@ -3,7 +3,7 @@ import type { SalesCreditNotesDomainService } from '@domain/customer-billing/ser
 import type { GoodsReceiptItemRow } from '@domain/goods-receipts/repositories/goods-receipt-items.repository';
 import type { GoodsReceiptRow } from '@domain/goods-receipts/repositories/goods-receipts.repository';
 import type { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
-import type { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -69,7 +69,7 @@ function setup(supplyingLegalEntityId: string) {
     } as unknown as PurchaseOrdersDomainService,
     { applyReturn, applyInvoicing } as unknown as PurchaseOrderItemsDomainService,
     {
-      findDetailOrThrow: jest.fn().mockResolvedValue({ deliveryNumber: 'IND-1', orderDeliveryId: 'od-1' }),
+      findDetailOrThrow: jest.fn().mockResolvedValue({ deliveryNumber: 'IND-1', outboundDeliveryId: 'od-1' }),
     } as unknown as InboundDeliveriesDomainService,
     {
       requireInvoiceOfDelivery: jest.fn().mockResolvedValue({
@@ -77,16 +77,18 @@ function setup(supplyingLegalEntityId: string) {
         invoiceNumber: 'IN/2026-27/00001',
         siteId: 'site-medchal',
         legalEntityId: 'le-healthcare',
-        orderId: 'order-1',
+        outboundDeliveryId: 'delivery-1',
       }),
       findLines: jest
         .fn()
-        .mockResolvedValue([{ id: 'line-1', orderItemId: 'oi-1', stockQty: '10.000', taxableValue: 10000n }]),
+        .mockResolvedValue([
+          { id: 'line-1', outboundDeliveryItemId: 'di-1', stockQty: '10.000', taxableValue: 10000n },
+        ]),
     } as unknown as CustomerBillingDomainService,
     { create: createCreditNote } as unknown as SalesCreditNotesDomainService,
     {
-      findItemRows: jest.fn().mockResolvedValue([{ id: 'oi-1', purchaseOrderItemId: 'poi-1' }]),
-    } as unknown as OrdersDomainService,
+      findItemRows: jest.fn().mockResolvedValue([{ id: 'di-1', purchaseOrderItemId: 'poi-1' }]),
+    } as unknown as OutboundDeliveriesDomainService,
     { findLegalEntityFiscalYearStart: jest.fn().mockResolvedValue(4) } as unknown as PartiesDomainService,
     { runAtSite } as unknown as SiteWorkspacesDomainService,
     {

@@ -54,6 +54,7 @@ import { INVENTORY_ITEMS_KEY as SITE_INVENTORY_ITEMS_KEY } from '@/hooks/site/in
 import { LOCATIONS_KEY } from '@/hooks/site/locations/keys';
 import { OFFERINGS_KEY as SITE_OFFERINGS_KEY } from '@/hooks/site/offerings/keys';
 import { ORDERS_KEY } from '@/hooks/site/orders/keys';
+import { OUTBOUND_DELIVERIES_KEY } from '@/hooks/site/outbound-deliveries/keys';
 import { POS_TERMINALS_KEY } from '@/hooks/site/pos-terminals/keys';
 import { PURCHASE_ORDERS_KEY as SITE_PURCHASE_ORDERS_KEY } from '@/hooks/site/purchase-orders/keys';
 import { PURCHASES_KEY as SITE_PURCHASES_KEY } from '@/hooks/site/purchases/keys';
@@ -73,6 +74,10 @@ export const Tables = {
   categories: 'categories',
   checkoutLines: 'checkoutLines',
   checkouts: 'checkouts',
+  deliveryAllocations: 'deliveryAllocations',
+  deliveryPackageItems: 'deliveryPackageItems',
+  deliveryPackageMaterials: 'deliveryPackageMaterials',
+  deliveryPackages: 'deliveryPackages',
   costCategories: 'costCategories',
   customers: 'customers',
   dimensionTemplateValues: 'dimensionTemplateValues',
@@ -109,13 +114,11 @@ export const Tables = {
   offeringVariants: 'offeringVariants',
   offerings: 'offerings',
   orderItemComponents: 'orderItemComponents',
-  orderItemQuantAllocations: 'orderItemQuantAllocations',
   orderItems: 'orderItems',
   orderManualPayments: 'orderManualPayments',
-  orderPackageInventoryItems: 'orderPackageInventoryItems',
-  orderPackageItems: 'orderPackageItems',
-  orderPackages: 'orderPackages',
   orders: 'orders',
+  outboundDeliveries: 'outboundDeliveries',
+  outboundDeliveryItems: 'outboundDeliveryItems',
   packagingTypeItems: 'packagingTypeItems',
   packagingTypes: 'packagingTypes',
   parties: 'parties',
@@ -331,6 +334,10 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.checkoutLines]: [],
   [Tables.checkouts]: [],
+  [Tables.deliveryAllocations]: [OUTBOUND_DELIVERIES_KEY],
+  [Tables.deliveryPackageItems]: [OUTBOUND_DELIVERIES_KEY],
+  [Tables.deliveryPackageMaterials]: [OUTBOUND_DELIVERIES_KEY],
+  [Tables.deliveryPackages]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.costCategories]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -605,15 +612,13 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.offerings,
   ],
   [Tables.orderItemComponents]: [ORDERS_KEY],
-  [Tables.orderItemQuantAllocations]: [ORDERS_KEY],
   [Tables.orderItems]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY, ORDERS_KEY],
   [Tables.orderManualPayments]: [ORDERS_KEY],
-  [Tables.orderPackageInventoryItems]: [ORDERS_KEY],
-  [Tables.orderPackageItems]: [ORDERS_KEY],
-  [Tables.orderPackages]: [ORDERS_KEY],
-  [Tables.orders]: [ORDERS_KEY],
+  [Tables.orders]: [ORDERS_KEY, OUTBOUND_DELIVERIES_KEY],
+  [Tables.outboundDeliveries]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
+  [Tables.outboundDeliveryItems]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.packagingTypeItems]: [PACKAGING_TYPES_KEY],
-  [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, ORDERS_KEY],
+  [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, OUTBOUND_DELIVERIES_KEY],
   [Tables.parties]: [
     PO_QUOTATIONS_KEY,
     SITE_PURCHASES_KEY,

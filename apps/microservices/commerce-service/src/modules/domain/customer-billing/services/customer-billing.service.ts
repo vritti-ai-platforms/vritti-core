@@ -60,7 +60,6 @@ export class CustomerBillingDomainService {
     documentType: { column: customerBilling.documentType, type: 'string' },
     paymentStatus: { column: customerBilling.paymentStatus, type: 'string' },
     dueDate: { column: customerBilling.dueDate, type: 'string' },
-    orderId: { column: customerBilling.orderId, type: 'string' },
     siteId: { column: customerBilling.siteId, type: 'string' },
     buyerSiteId: { column: customerBilling.buyerSiteId, type: 'string' },
     createdAt: { column: customerBilling.createdAt, type: 'string' },
@@ -134,7 +133,7 @@ export class CustomerBillingDomainService {
             customerBillingId: invoice.id,
             lineNumber: index + 1,
             lineType: CustomerBillingLineTypeValues.ITEM,
-            orderItemId: line.orderItemId,
+            outboundDeliveryItemId: line.outboundDeliveryItemId,
             inventoryItemId: item.id,
             itemName: item.name,
             itemSku: item.sku,
@@ -153,7 +152,7 @@ export class CustomerBillingDomainService {
         }),
       );
       await this.createTaxes(lines, resolved);
-      this.logger.log(`Raised customer invoice ${invoiceNumber} for delivery ${input.orderDeliveryId}`);
+      this.logger.log(`Raised customer invoice ${invoiceNumber} for delivery ${input.outboundDeliveryId}`);
       return {
         id: invoice.id,
         invoiceNumber,
@@ -161,7 +160,7 @@ export class CustomerBillingDomainService {
         taxAmount,
         totalAmount: subtotal + taxAmount,
         lines: priced.map(({ line, unitPrice }, index) => ({
-          orderItemId: line.orderItemId,
+          outboundDeliveryItemId: line.outboundDeliveryItemId,
           unitPrice,
           taxableValue: resolved[index].taxableValue,
           taxAmount: resolved[index].taxAmount,
@@ -207,7 +206,7 @@ export class CustomerBillingDomainService {
           customerBillingId: invoice.id,
           lineNumber: index + 1,
           lineType: CustomerBillingLineTypeValues.ITEM,
-          orderItemId: line.orderItemId,
+          outboundDeliveryItemId: line.outboundDeliveryItemId,
           itemName: line.name,
           itemSku: line.code,
           unitQty: new Decimal(line.quantity).toString(),
@@ -228,7 +227,7 @@ export class CustomerBillingDomainService {
           lineTotal: charge.amount,
         })),
       ]);
-      this.logger.log(`Raised customer invoice ${invoiceNumber} for delivery ${input.orderDeliveryId}`);
+      this.logger.log(`Raised customer invoice ${invoiceNumber} for delivery ${input.outboundDeliveryId}`);
       return {
         id: invoice.id,
         invoiceNumber,
@@ -236,7 +235,7 @@ export class CustomerBillingDomainService {
         taxAmount,
         totalAmount: subtotal + taxAmount,
         lines: input.lines.map((line) => ({
-          orderItemId: line.orderItemId,
+          outboundDeliveryItemId: line.outboundDeliveryItemId,
           unitPrice: line.unitPrice,
           taxableValue: line.taxableValue,
           taxAmount: line.taxAmount,
@@ -291,8 +290,8 @@ export class CustomerBillingDomainService {
   }
 
   // The invoice a delivery was billed on, refused when it was not billed
-  async requireInvoiceOfDelivery(orderDeliveryId: string): Promise<CustomerBilling> {
-    const invoice = await this.repository.findInvoiceOfDelivery(orderDeliveryId);
+  async requireInvoiceOfDelivery(outboundDeliveryId: string): Promise<CustomerBilling> {
+    const invoice = await this.repository.findInvoiceOfDelivery(outboundDeliveryId);
     if (invoice) return invoice;
     throw new NotFoundException('This delivery was not billed, so there is no invoice to credit.');
   }
@@ -364,8 +363,7 @@ export class CustomerBillingDomainService {
     | 'siteId'
     | 'documentType'
     | 'partyId'
-    | 'orderId'
-    | 'orderDeliveryId'
+    | 'outboundDeliveryId'
     | 'invoiceNumber'
     | 'invoiceDate'
     | 'currencyCode'
@@ -378,8 +376,7 @@ export class CustomerBillingDomainService {
       siteId: input.siteId,
       documentType: CustomerBillingDocumentTypeValues.INVOICE,
       partyId: input.partyId,
-      orderId: input.orderId,
-      orderDeliveryId: input.orderDeliveryId,
+      outboundDeliveryId: input.outboundDeliveryId,
       invoiceNumber,
       invoiceDate: input.invoiceDate,
       currencyCode: input.currencyCode,

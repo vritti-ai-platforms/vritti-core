@@ -37,32 +37,16 @@ export const checkoutStatusEnum = commerceSchema.enum('checkout_status', [
   'EXPIRED',
   'CANCELLED',
 ]);
-// Where the order stands with the seller: waiting, being packed, handed over, received, closed. A pause is the order's
-// on_hold flag, not a status, so lifting it leaves the order where it was
+// Where the order stands with the seller: still to go, gone in full or in part (the rest cancelled), cancelled, coming
+// back. Packing and shipping are its deliveries'. A pause is the order's on_hold flag, not a status
 export const orderStatusEnum = commerceSchema.enum('order_status', [
   'UNFULFILLED',
-  'PACKING_IN_PROGRESS',
-  'SHIPMENT_PENDING',
-  'READY_FOR_PICKUP',
   'FULFILLED',
   'PARTIALLY_FULFILLED',
   'CANCELLED_BEFORE_FULFILLMENT',
   'CANCELLED_AFTER_FULFILLMENT',
   'RETURN_INITIATED',
   'RETURNED',
-]);
-// Where the shipment stands with the courier; an order nobody ships (dine-in, takeaway) has none
-export const orderShipmentStatusEnum = commerceSchema.enum('order_shipment_status', [
-  'NOT_SHIPPED',
-  'PICKUP_PENDING',
-  'IN_TRANSIT',
-  'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'DELIVERY_FAILED',
-  'RETURNING',
-  'RETURNED',
-  'LOST',
-  'CANCELLED',
 ]);
 // Where the order's money stands. UNPAID is an order staff took with nothing paid yet, COD one to be paid in cash at
 // delivery, COD_PAID one whose cash was collected
@@ -80,7 +64,6 @@ export const orderPaymentStatusEnum = commerceSchema.enum('order_payment_status'
 
 export type OrderSource = (typeof orderSourceEnum.enumValues)[number];
 export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
-export type OrderShipmentStatus = (typeof orderShipmentStatusEnum.enumValues)[number];
 export type OrderPaymentStatus = (typeof orderPaymentStatusEnum.enumValues)[number];
 export type CheckoutStatus = (typeof checkoutStatusEnum.enumValues)[number];
 
@@ -109,9 +92,6 @@ export const OrderSourceValues = {
 
 export const OrderStatusValues = {
   UNFULFILLED: 'UNFULFILLED' as const,
-  PACKING_IN_PROGRESS: 'PACKING_IN_PROGRESS' as const,
-  SHIPMENT_PENDING: 'SHIPMENT_PENDING' as const,
-  READY_FOR_PICKUP: 'READY_FOR_PICKUP' as const,
   FULFILLED: 'FULFILLED' as const,
   PARTIALLY_FULFILLED: 'PARTIALLY_FULFILLED' as const,
   CANCELLED_BEFORE_FULFILLMENT: 'CANCELLED_BEFORE_FULFILLMENT' as const,
@@ -120,20 +100,61 @@ export const OrderStatusValues = {
   RETURNED: 'RETURNED' as const,
 };
 
-export const OrderShipmentStatusValues = {
-  NOT_SHIPPED: 'NOT_SHIPPED' as const,
-  PICKUP_PENDING: 'PICKUP_PENDING' as const,
-  IN_TRANSIT: 'IN_TRANSIT' as const,
-  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY' as const,
-  DELIVERED: 'DELIVERED' as const,
-  // A delivery attempt failed; the courier tries again or sends the parcel back
-  DELIVERY_FAILED: 'DELIVERY_FAILED' as const,
-  // On its way back to the store
-  RETURNING: 'RETURNING' as const,
-  RETURNED: 'RETURNED' as const,
-  LOST: 'LOST' as const,
-  CANCELLED: 'CANCELLED' as const,
-};
+export const outboundDeliveryKindEnum = commerceSchema.enum('outbound_delivery_kind', [
+  'SALE',
+  'TRANSFER',
+  'INTERCOMPANY',
+]);
+export type OutboundDeliveryKind = (typeof outboundDeliveryKindEnum.enumValues)[number];
+export const OutboundDeliveryKindValues = {
+  SALE: 'SALE',
+  TRANSFER: 'TRANSFER',
+  INTERCOMPANY: 'INTERCOMPANY',
+} as const satisfies Record<OutboundDeliveryKind, OutboundDeliveryKind>;
+
+export const outboundDeliveryStatusEnum = commerceSchema.enum('outbound_delivery_status', [
+  'WAITING',
+  'PACKING',
+  'PACKED',
+  'READY_FOR_PICKUP',
+  'SHIPPED',
+  'CANCELLED',
+]);
+export type OutboundDeliveryStatus = (typeof outboundDeliveryStatusEnum.enumValues)[number];
+export const OutboundDeliveryStatusValues = {
+  WAITING: 'WAITING',
+  PACKING: 'PACKING',
+  PACKED: 'PACKED',
+  READY_FOR_PICKUP: 'READY_FOR_PICKUP',
+  SHIPPED: 'SHIPPED',
+  CANCELLED: 'CANCELLED',
+} as const satisfies Record<OutboundDeliveryStatus, OutboundDeliveryStatus>;
+
+export const deliveryShipmentStatusEnum = commerceSchema.enum('delivery_shipment_status', [
+  'NOT_SHIPPED',
+  'PICKUP_PENDING',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'RETURNING',
+  'RETURNED',
+  'LOST',
+  'CANCELLED',
+]);
+export type DeliveryShipmentStatus = (typeof deliveryShipmentStatusEnum.enumValues)[number];
+export const DeliveryShipmentStatusValues = {
+  NOT_SHIPPED: 'NOT_SHIPPED',
+  PICKUP_PENDING: 'PICKUP_PENDING',
+  IN_TRANSIT: 'IN_TRANSIT',
+  OUT_FOR_DELIVERY: 'OUT_FOR_DELIVERY',
+  DELIVERED: 'DELIVERED',
+  DELIVERY_FAILED: 'DELIVERY_FAILED',
+  RETURNING: 'RETURNING',
+  RETURNED: 'RETURNED',
+  LOST: 'LOST',
+  CANCELLED: 'CANCELLED',
+} as const satisfies Record<DeliveryShipmentStatus, DeliveryShipmentStatus>;
 
 export const OrderPaymentStatusValues = {
   UNPAID: 'UNPAID' as const,

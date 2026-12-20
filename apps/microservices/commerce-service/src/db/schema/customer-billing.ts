@@ -31,8 +31,7 @@ import {
   settlementMethodEnum,
 } from './enums';
 import { inventoryItems } from './inventory-items';
-import { orderDeliveries } from './order-deliveries';
-import { orderItems, orders } from './orders';
+import { outboundDeliveries, outboundDeliveryItems } from './outbound-deliveries';
 import { parties, partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { taxClasses } from './tax-classes';
@@ -51,12 +50,9 @@ export const customerBilling = commerceSchema.table(
     partyId: uuid('party_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'restrict' }),
-    orderId: uuid('order_id')
+    outboundDeliveryId: uuid('outbound_delivery_id')
       .notNull()
-      .references(() => orders.id, { onDelete: 'restrict' }),
-    orderDeliveryId: uuid('order_delivery_id')
-      .notNull()
-      .references(() => orderDeliveries.id, { onDelete: 'restrict' }),
+      .references(() => outboundDeliveries.id, { onDelete: 'restrict' }),
     correctsInvoiceId: uuid('corrects_invoice_id').references((): AnyPgColumn => customerBilling.id, {
       onDelete: 'restrict',
     }),
@@ -103,9 +99,9 @@ export const customerBilling = commerceSchema.table(
       .on(table.siteId, table.invoiceNumber)
       .where(sql`${table.sellerRegistrationId} is null`),
     unique('uq_customer_billing_delivery')
-      .on(table.documentType, table.orderDeliveryId, table.correctsInvoiceId)
+      .on(table.documentType, table.outboundDeliveryId, table.correctsInvoiceId)
       .nullsNotDistinct(),
-    index('idx_customer_billing_order').on(table.orderId),
+    index('idx_customer_billing_outbound_delivery').on(table.outboundDeliveryId),
     index('idx_customer_billing_party').on(table.partyId),
     index('idx_customer_billing_site_date').on(table.siteId, table.invoiceDate),
     index('idx_customer_billing_buyer_site_date').on(table.buyerSiteId, table.invoiceDate),
@@ -160,7 +156,9 @@ export const customerBillingLines = commerceSchema.table(
       onDelete: 'restrict',
     }),
     lineType: customerBillingLineTypeEnum('line_type').notNull().default('ITEM'),
-    orderItemId: uuid('order_item_id').references(() => orderItems.id, { onDelete: 'restrict' }),
+    outboundDeliveryItemId: uuid('outbound_delivery_item_id').references(() => outboundDeliveryItems.id, {
+      onDelete: 'restrict',
+    }),
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id, { onDelete: 'restrict' }),
     itemName: varchar('item_name', { length: 500 }).notNull(),
     itemSku: varchar('item_sku', { length: 200 }),
@@ -179,10 +177,10 @@ export const customerBillingLines = commerceSchema.table(
   },
   (table) => [
     unique('uq_customer_billing_lines_invoice_line').on(table.customerBillingId, table.lineNumber),
-    index('idx_customer_billing_lines_order_item').on(table.orderItemId),
+    index('idx_customer_billing_lines_delivery_item').on(table.outboundDeliveryItemId),
     check(
       'customer_billing_lines_item_chk',
-      sql`(${table.lineType}::text = 'ITEM') = (${table.orderItemId} is not null) and (${table.lineType}::text = 'ITEM' or ${table.inventoryItemId} is null)`,
+      sql`(${table.lineType}::text = 'ITEM') = (${table.outboundDeliveryItemId} is not null) and (${table.lineType}::text = 'ITEM' or ${table.inventoryItemId} is null)`,
     ),
     check(
       'customer_billing_lines_stock_item_chk',

@@ -6,17 +6,18 @@ import {
   isNotNull,
   isNull,
   lte,
+  ne,
   notInArray,
   or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias, QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
+import { deliveryAllocations } from './delivery-allocations';
 import {
   GoodsReceiptStatusValues,
   InboundDeliveryStatusValues,
-  OrderStatusValues,
-  OrderTypeValues,
+  OutboundDeliveryKindValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
   type PurchaseType,
@@ -26,8 +27,7 @@ import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import type { SiteOnOrderSql } from './inventory-item-sites';
-import { orderItemComponents } from './order-item-components';
-import { orderItemQuantAllocations, orderItems, orders } from './orders';
+import { OPEN_OUTBOUND_DELIVERY_STATUSES, outboundDeliveries, outboundDeliveryItems } from './outbound-deliveries';
 import { parties } from './parties';
 import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItemOrderDay, purchaseItems } from './purchase-items';
@@ -420,8 +420,8 @@ export const purchaseItemProgress = {
 //   extra
 // - requested: the lines of Open purchases still receiving, each with what it still has to have ordered — its quantity
 //   less what its allocations' schedule lines hold (drafts included), so nothing is counted twice
-// - committed: the lines of open B2B orders the site supplies, each with what it still has to ship — stock on hand
-//   already promised to another of our sites, netted off the site's own
+// - committed: the lines of open deliveries the site sends to our other sites, each with what it still has to ship —
+//   stock on hand already promised to another of our sites, netted off the site's own
 const onOrderLine = (line: { inventoryItemId: SQL; siteId: SQL; onPo: SQL; requested: SQL; committed: SQL }) => ({
   inventoryItemId: sql<string>`${line.inventoryItemId}`.as('inventory_item_id'),
   siteId: sql<string>`${line.siteId}`.as('site_id'),
@@ -475,50 +475,48 @@ const requestedLines = () =>
     .innerJoin(purchaseItems, eq(purchaseItems.purchaseId, purchases.id))
     .where(purchaseStillRequesting);
 
-// The order statuses of a B2B order that still has stock to ship
-const OPEN_ORDER_STATUSES = [
-  OrderStatusValues.UNFULFILLED,
-  OrderStatusValues.PACKING_IN_PROGRESS,
-  OrderStatusValues.SHIPMENT_PENDING,
-  OrderStatusValues.READY_FOR_PICKUP,
-];
+const openTransferDelivery = and(
+  ne(outboundDeliveries.kind, OutboundDeliveryKindValues.SALE),
+  inArray(outboundDeliveries.status, OPEN_OUTBOUND_DELIVERY_STATUSES),
+);
 
-const openB2bOrder = and(eq(orders.type, OrderTypeValues.B2B), inArray(orders.status, OPEN_ORDER_STATUSES));
-
-// What open B2B orders still need set aside: each line's ordered quantity neither shipped nor set aside, in its item's
+// What open deliveries to our other sites still need set aside: each line's quantity not yet set aside, in its item's
 // stock unit
-const unallocatedB2bLines = () =>
+const unallocatedTransferLines = () =>
   new QueryBuilder()
     .select(
       onOrderLine({
-        inventoryItemId: sql`${orderItemComponents.inventoryItemId}`,
-        siteId: sql`${orders.siteId}`,
+        inventoryItemId: sql`${outboundDeliveryItems.inventoryItemId}`,
+        siteId: sql`${outboundDeliveries.siteId}`,
         onPo: sql`0`,
         requested: sql`0`,
-        committed: sql`(${orderItems.quantity} - ${orderItems.shippedQuantity} - ${orderItems.allocatedQuantity}) * ${orderItemComponents.quantity}`,
+        committed: sql`${outboundDeliveryItems.quantity} - ${outboundDeliveryItems.allocatedQuantity}`,
       }),
     )
-    .from(orders)
-    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
-    .innerJoin(orderItemComponents, eq(orderItemComponents.orderItemId, orderItems.id))
-    .where(openB2bOrder);
+    .from(outboundDeliveries)
+    .innerJoin(outboundDeliveryItems, eq(outboundDeliveryItems.outboundDeliveryId, outboundDeliveries.id))
+    .where(openTransferDelivery);
 
-// What open B2B orders hold set aside and has not yet left the site, held or packed
-const heldB2bLines = () =>
+// What open deliveries to our other sites hold set aside and has not yet left the site, held or packed
+const heldTransferLines = () =>
   new QueryBuilder()
     .select(
       onOrderLine({
-        inventoryItemId: sql`${orderItemQuantAllocations.inventoryItemId}`,
-        siteId: sql`${orders.siteId}`,
+        inventoryItemId: sql`${deliveryAllocations.inventoryItemId}`,
+        siteId: sql`${outboundDeliveries.siteId}`,
         onPo: sql`0`,
         requested: sql`0`,
-        committed: sql`${orderItemQuantAllocations.quantity}`,
+        committed: sql`${deliveryAllocations.quantity}`,
       }),
     )
-    .from(orderItemQuantAllocations)
-    .innerJoin(orders, eq(orders.id, orderItemQuantAllocations.orderId))
+    .from(deliveryAllocations)
+    .innerJoin(outboundDeliveries, eq(outboundDeliveries.id, deliveryAllocations.outboundDeliveryId))
     .where(
-      and(openB2bOrder, isNotNull(orderItemQuantAllocations.orderItemId), isNull(orderItemQuantAllocations.issuedAt)),
+      and(
+        openTransferDelivery,
+        isNotNull(deliveryAllocations.outboundDeliveryItemId),
+        isNull(deliveryAllocations.issuedAt),
+      ),
     );
 
 // What is already coming to a site for one item and what it has promised away, read per row of the outer query on the
@@ -527,7 +525,7 @@ const heldB2bLines = () =>
 export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn): SiteOnOrderSql {
   const onPo = openOnPoLines().as('item_on_po_lines');
   const requested = requestedLines().as('item_requested_lines');
-  const committed = unionAll(unallocatedB2bLines(), heldB2bLines()).as('item_committed_lines');
+  const committed = unionAll(unallocatedTransferLines(), heldTransferLines()).as('item_committed_lines');
   return {
     onPo: sql<number>`(${new QueryBuilder()
       .select({ total: sql`coalesce(sum(${onPo.onPo}), 0)` })
@@ -544,12 +542,15 @@ export function itemOnOrderAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgCol
   };
 }
 
-const siteOnOrderLines = unionAll(openOnPoLines(), requestedLines(), unallocatedB2bLines(), heldB2bLines()).as(
-  'site_on_order_lines',
-);
+const siteOnOrderLines = unionAll(
+  openOnPoLines(),
+  requestedLines(),
+  unallocatedTransferLines(),
+  heldTransferLines(),
+).as('site_on_order_lines');
 
 // What is already coming to each site for each item and what it has promised away, added up once over the open POs,
-// purchases and B2B orders, so a filter or list over a whole site costs what is open there rather than every line its
+// purchases and deliveries to our other sites, so a filter or list over a whole site costs what is open there rather than every line its
 // items ever had. Join it on item and site (siteOnOrderJoin) and read it through siteOnOrder; a left join nothing reads
 // is dropped by the planner, so a query can always carry it
 export const siteOnOrderByItem = new QueryBuilder()
