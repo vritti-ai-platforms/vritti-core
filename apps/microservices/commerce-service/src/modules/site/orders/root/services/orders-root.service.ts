@@ -1,18 +1,31 @@
+import type { OrderDto } from '@domain/orders/dto/entity/order.dto';
 import type { DeliveryAddressInput } from '@domain/orders/dto/request/create-order.dto';
+import type { HoldOrderDto } from '@domain/orders/dto/request/hold-order.dto';
+import type { UpdateOrderStatusDto } from '@domain/orders/dto/request/update-order-status.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { PartyAddressesDomainService } from '@domain/party-addresses/services/party-addresses.service';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
 import { Injectable } from '@nestjs/common';
+import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { OrderTypeValues, type Party, PartyCommunicationChannelValues, PartyTypeValues } from '@/db/schema';
+import {
+  OrderStatusValues,
+  OrderTypeValues,
+  type Party,
+  PartyCommunicationChannelValues,
+  PartyTypeValues,
+} from '@/db/schema';
+import { OrderOutboundDeliveriesService } from '../../outbound-deliveries/services/order-outbound-deliveries.service';
 import type { CreateOrderDto } from '../dto/request/create-order.dto';
 
 @Injectable()
 export class OrdersRootService {
   constructor(
+    private readonly database: PrimaryDatabaseService,
     private readonly ordersService: OrdersDomainService,
+    private readonly orderOutboundDeliveriesService: OrderOutboundDeliveriesService,
     private readonly partiesService: PartiesDomainService,
     private readonly communicationsService: PartyCommunicationsDomainService,
     private readonly addressesService: PartyAddressesDomainService,
@@ -40,6 +53,36 @@ export class OrdersRootService {
       });
     }
     return this.ordersService.create({ ...order, type: dto.type }, currencyCode);
+  }
+
+  // Moves the order to a status staff may set: a cancellation calls off its deliveries that have not left first, their
+  // packaging going where each return names; a return is told by the delivery it went out on
+  async updateStatus(dto: UpdateOrderStatusDto, leCurrencyCode: string): Promise<OrderDto> {
+    return this.database.runInTransaction(async () => {
+      if (dto.status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) {
+        await this.orderOutboundDeliveriesService.cancelOpen(dto.id, dto.materialReturns ?? [], leCurrencyCode);
+      }
+      const shipmentStatus = await this.orderOutboundDeliveriesService.findLatestShipmentStatus(dto.id);
+      return this.ordersService.updateStatus(dto.id, dto.status, shipmentStatus);
+    });
+  }
+
+  // Pauses the order and its delivery still at the site
+  async hold(dto: HoldOrderDto): Promise<OrderDto> {
+    return this.database.runInTransaction(async () => {
+      const order = await this.ordersService.hold(dto.id, dto.reason);
+      await this.orderOutboundDeliveriesService.setHold(dto.id, { onHold: true, reason: dto.reason });
+      return order;
+    });
+  }
+
+  // Lifts the hold on the order and its delivery
+  async releaseHold(id: string): Promise<OrderDto> {
+    return this.database.runInTransaction(async () => {
+      const order = await this.ordersService.releaseHold(id);
+      await this.orderOutboundDeliveriesService.setHold(id, { onHold: false });
+      return order;
+    });
   }
 
   // Returns the person the order is for, refusing a party that is gone or is a company

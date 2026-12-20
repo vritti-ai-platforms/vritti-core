@@ -106,8 +106,7 @@ export interface CustomerBillingTableRow {
   buyerLegalEntityId: string | null;
   partyId: string;
   buyerLegalName: string;
-  orderId: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   sellerSite: CustomerBillingSite;
   buyerSite: CustomerBillingSite | null;
   // Null where the side is not tax-registered
@@ -181,7 +180,7 @@ export interface SalesCreditNoteSummary {
   id: string;
   invoiceNumber: string;
   invoiceDate: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   totalAmount: CurrencyValue;
 }
 
@@ -204,10 +203,9 @@ export interface CustomerBillingDetail {
   buyerSite: CustomerBillingSite | null;
   documentType: CustomerBillingDocumentType;
   partyId: string;
-  orderId: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   // The numbers of the order and delivery billed; null where you can't read the seller's orders
-  source: { orderNumber: string; deliveryNumber: string } | null;
+  source: { deliveryNumber: string; orderNumbers: string[] } | null;
   correctsInvoice: CustomerBillingRef | null;
   invoiceNumber: string;
   invoiceDate: string;

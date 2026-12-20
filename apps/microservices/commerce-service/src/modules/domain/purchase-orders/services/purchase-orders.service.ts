@@ -183,6 +183,7 @@ export class PurchaseOrdersDomainService {
       purchasingOrganizationId: context.purchasingOrganizationId,
       purchasingGroupId: context.purchasingGroupId,
       supplierId: dto.supplierId,
+      supplyingSiteId: await this.repository.findSupplyingSiteId(dto.supplierId),
       poNumber,
       paymentTermId: context.paymentTermId,
       currencyCode: context.currencyCode,
@@ -209,6 +210,7 @@ export class PurchaseOrdersDomainService {
     const poNumber = await this.repository.generatePoNumber();
     const created = await this.repository.create({
       ...order,
+      supplyingSiteId: await this.repository.findSupplyingSiteId(order.supplierId),
       ...PurchaseOrdersDomainService.enrollmentSnapshot(enrollment),
       ...PurchaseOrdersDomainService.contactSnapshot(contact),
       poNumber,
@@ -259,6 +261,7 @@ export class PurchaseOrdersDomainService {
     const currencyCode = keepsCurrency ? po.currencyCode : supplier.currencyCode;
     await this.repository.update(po.id, {
       supplierId: supplier.id,
+      supplyingSiteId: await this.repository.findSupplyingSiteId(supplier.id),
       paymentTermId: supplier.paymentTermId,
       ...PurchaseOrdersDomainService.contactSnapshot(supplier.contact),
       conversionRates: {},

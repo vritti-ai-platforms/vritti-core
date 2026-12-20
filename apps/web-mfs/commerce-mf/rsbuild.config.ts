@@ -120,6 +120,7 @@ export default defineConfig({
         './Site/InventoryItems': './src/features/site/inventory-items/index.tsx',
         './Site/Locations': './src/features/site/locations/index.tsx',
         './Site/Orders': './src/features/site/orders/index.tsx',
+        './Site/OutboundDeliveries': './src/features/site/outbound-deliveries/index.tsx',
         './Site/POSTerminals': './src/features/site/pos/index.tsx',
         './Site/PurchaseOrders': './src/features/site/purchase-orders/index.tsx',
         './Site/Purchases': './src/features/site/purchases/index.tsx',

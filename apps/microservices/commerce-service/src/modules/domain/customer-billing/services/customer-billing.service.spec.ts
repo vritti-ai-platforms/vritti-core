@@ -34,8 +34,7 @@ const input = (overrides: Partial<CreateB2bBillingInput> = {}): CreateB2bBilling
   buyerRegistrationId: 'reg-ka',
   fiscalYearStartMonth: 4,
   partyId: 'party-le-1',
-  orderId: 'order-1',
-  orderDeliveryId: 'delivery-1',
+  outboundDeliveryId: 'delivery-1',
   sellerAddress: null,
   buyerAddress: null,
   createdBy: null,
@@ -43,7 +42,7 @@ const input = (overrides: Partial<CreateB2bBillingInput> = {}): CreateB2bBilling
   currencyCode: 'INR',
   lines: [
     {
-      orderItemId: 'order-line-1',
+      outboundDeliveryItemId: 'order-line-1',
       inventoryItemId: 'item-1',
       uomId: 'uom-strip',
       unitQty: '3',
@@ -51,7 +50,7 @@ const input = (overrides: Partial<CreateB2bBillingInput> = {}): CreateB2bBilling
       taxableValue: 10000n,
     },
     {
-      orderItemId: 'order-line-2',
+      outboundDeliveryItemId: 'order-line-2',
       inventoryItemId: 'item-2',
       uomId: 'uom-box',
       unitQty: '1',
@@ -133,8 +132,8 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
       taxAmount: 1753n,
       totalAmount: 36803n,
       lines: [
-        { orderItemId: 'order-line-1', unitPrice: 3333n, taxableValue: 10000n, taxAmount: 500n },
-        { orderItemId: 'order-line-2', unitPrice: 25050n, taxableValue: 25050n, taxAmount: 1253n },
+        { outboundDeliveryItemId: 'order-line-1', unitPrice: 3333n, taxableValue: 10000n, taxAmount: 500n },
+        { outboundDeliveryItemId: 'order-line-2', unitPrice: 25050n, taxableValue: 25050n, taxAmount: 1253n },
       ],
     });
     expect(taxResolution.resolve).toHaveBeenCalledWith(
@@ -204,7 +203,7 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
         input({
           lines: [
             {
-              orderItemId: 'order-line-1',
+              outboundDeliveryItemId: 'order-line-1',
               inventoryItemId: 'item-1',
               uomId: 'uom-strip',
               unitQty: '0',

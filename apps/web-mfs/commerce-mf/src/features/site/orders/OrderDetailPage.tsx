@@ -1,36 +1,29 @@
 import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import { Button } from '@vritti/quantum-ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { CreditCard, Eye } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOrder } from '@/hooks/site/orders';
 import { OrderAttentionAlerts } from './components/OrderAttentionAlerts';
 import { OrderDangerZone } from './components/OrderDangerZone';
 import { OrderHoldActions } from './components/OrderHoldActions';
+import { OrderItems } from './components/OrderItems';
+import { OrderOutboundDeliveries } from './components/OrderOutboundDeliveries';
 import { OrderOverview } from './components/OrderOverview';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
-import { OrderStepBadge } from './components/OrderStepBadge';
-import { orderStepperProps } from './components/OrderStepBar';
-import { OrderTransportDocument } from './components/OrderTransportDocument';
-import { orderStatusStep } from './components/order-flow';
 import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
-import { OrderStepView } from './steps/OrderStepView';
 
-// `…/orders/<number~id>` — an order's header, its statuses as steps and the view of the status looked at: the one it
-// is on by default; one behind it opens read-only
+// `…/orders/<number~id>` — an order's header, what was ordered and the deliveries it goes out on. Packing and shipping
+// happen on each delivery's own page
 export const OrderDetailPage = () => {
   const fmt = useFormatters();
   const navigate = useNavigate();
   const { id } = useSlugParams('orderSlug');
   const { data: order } = useOrder(id);
   const infoDialog = useDialog();
-  const current = orderStatusStep(order);
-  // The step picked on the bar, dropped once the order moves on so the new step opens
-  const [selection, setSelection] = useState({ step: current, viewed: current });
-  const viewed = selection.step === current ? selection.viewed : current;
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,8 +31,7 @@ export const OrderDetailPage = () => {
         title={order.orderNumber}
         titleSlot={
           <div className="flex items-center gap-2">
-            <OrderStepBadge order={order} />
-            <OrderStatusBadges order={order} show={['payment']} />
+            <OrderStatusBadges order={order} show={['status', 'payment']} />
           </div>
         }
         description={[
@@ -70,15 +62,20 @@ export const OrderDetailPage = () => {
             <OrderHoldActions order={order} />
           </div>
         }
-        stepper={orderStepperProps(order, viewed, (status) => setSelection({ step: current, viewed: status }))}
-        defaultStepperMode="collapsed"
       />
 
       <OrderAttentionAlerts order={order} />
 
-      {order.b2b && <OrderTransportDocument order={order} />}
+      <OrderItems order={order} />
 
-      <OrderStepView order={order} viewed={viewed} />
+      <Card>
+        <CardHeader>
+          <CardTitle>Outbound Deliveries</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrderOutboundDeliveries order={order} />
+        </CardContent>
+      </Card>
 
       <OrderDangerZone order={order} />
 

@@ -1,11 +1,15 @@
 import { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
+import {
+  DeliveryAllocationsDomainRepository,
+  type ShippedStockRow,
+} from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
-import type { ShippedStockRow } from '@domain/orders/repositories/orders.repository';
-import { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
+import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PaymentTermRulesDomainService } from '@domain/payment-term-rules/services/payment-term-rules.service';
 import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
@@ -22,19 +26,18 @@ import _ from '@vritti/api-sdk/lodash';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { formatISO } from 'date-fns';
 import {
-  type B2bOrderTerms,
   CostSourceTypeValues,
   InventoryItemLedgerReferenceTypeValues,
   InventoryItemLedgerTypeValues,
   type InventoryTracking,
   InventoryTrackingValues,
-  type Order,
-  type OrderDelivery,
+  type OutboundDelivery,
+  type OutboundDeliveryTransferTerms,
 } from '@/db/schema';
 
-// What one order line took on a delivery: its PO line, the stock it took and that stock's value at the transfer price
+// What one delivery line took: its PO line, the stock it took and that stock's value at the transfer price
 interface ShippedLine {
-  orderItemId: string;
+  deliveryItemId: string;
   purchaseOrderItemId: string;
   inventoryItemId: string;
   uomId: string;
@@ -43,14 +46,15 @@ interface ShippedLine {
   rows: ShippedStockRow[];
 }
 
-// What a B2B delivery leaving the supplying site does at the other site: the stock arrives there in transit on an
-// inbound delivery of its PO, and between registrations or companies it is billed on both sides
+// What a delivery to another of our sites does at that site as it leaves: the stock arrives there in transit on an
+// inbound delivery of its POs, and between registrations or companies it is billed on both sides
 @Injectable()
 export class InternalShipmentsService {
   private readonly logger = new Logger(InternalShipmentsService.name);
 
   constructor(
-    private readonly ordersService: OrdersDomainService,
+    private readonly deliveriesService: OutboundDeliveriesDomainService,
+    private readonly allocationsRepository: DeliveryAllocationsDomainRepository,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly quantsService: InventoryItemQuantsDomainService,
@@ -66,41 +70,47 @@ export class InternalShipmentsService {
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
   ) {}
 
-  // Moves what a B2B delivery took to the other site, in the caller's transaction at the supplying site: each quant
-  // arrives in that site's transit location keeping its lot and supplier, at its cost — marked up to another company —
-  // on an inbound delivery of the PO numbered as this delivery; when an invoice follows, the supplying site raises its
+  // Moves what a delivery took to the other site, in the caller's transaction at the supplying site: each quant arrives
+  // in that site's transit location keeping its lot and supplier, at its cost — marked up to another company — on an
+  // inbound delivery of its POs numbered as this delivery; when an invoice follows, the supplying site raises its
   // customer invoice and the receiving legal entity books it as its supplier invoice, its PO lines priced as billed
-  async ship(order: Order, delivery: OrderDelivery): Promise<void> {
-    const { purchaseOrderId } = order;
-    if (purchaseOrderId === null) throw new InternalServerErrorException(`${order.orderNumber} is not a B2B order.`);
-    const terms = await this.ordersService.findB2bTermsOrThrow(order.id);
-    const items = await this.ordersService.findItemRows(order.id);
-    const stock = await this.ordersService.findShippedStock(delivery.id);
+  async ship(delivery: OutboundDelivery): Promise<void> {
+    const { receivingSiteId, goodsIssuedAt } = delivery;
+    if (receivingSiteId === null || goodsIssuedAt === null) {
+      throw new InternalServerErrorException(
+        `${delivery.deliveryNumber} is not an outbound delivery that left for one of our sites.`,
+      );
+    }
+    const terms = await this.deliveriesService.findTransferTermsOrThrow(delivery.id);
+    const items = await this.deliveriesService.findItemRows(delivery.id);
+    const stock = await this.allocationsRepository.findShippedStock(delivery.id);
     const lines = this.shippedLinesOf(items, stock, terms);
     if (lines.length === 0) return;
-    const today = formatISO(delivery.handedOverAt, { representation: 'date' });
-    const buyer = { siteId: terms.buyerSiteId, legalEntityId: terms.buyerLegalEntityId };
+    const purchaseOrderIds = _.uniq(items.flatMap((item) => (item.purchaseOrderId ? [item.purchaseOrderId] : [])));
+    const today = formatISO(goodsIssuedAt, { representation: 'date' });
+    const buyer = { siteId: receivingSiteId, legalEntityId: terms.buyerLegalEntityId };
 
-    const { po, poLines } = await this.siteWorkspacesService.runAtSite(buyer, () =>
-      this.receiveInTransit(order, delivery, purchaseOrderId, lines, terms, today),
+    const { pos, poLines } = await this.siteWorkspacesService.runAtSite(buyer, () =>
+      this.receiveInTransit(delivery, purchaseOrderIds, lines, terms, today),
     );
-    this.logger.log(`Delivery ${delivery.deliveryNumber} of ${order.orderNumber} is on its way to ${po.poNumber}`);
+    this.logger.log(`Delivery ${delivery.deliveryNumber} is on its way to ${pos.map((po) => po.poNumber).join(', ')}`);
     if (!terms.invoiceExpected) return;
-    await this.bill(order, delivery, lines, terms, today, po, poLines);
+    await this.bill(delivery, receivingSiteId, lines, terms, today, pos, poLines);
   }
 
   // Puts the shipped stock into the receiving site's transit location and announces it on an inbound delivery of the
   // PO, at the receiving site the transaction is in
   private async receiveInTransit(
-    order: Order,
-    delivery: OrderDelivery,
-    purchaseOrderId: string,
+    delivery: OutboundDelivery,
+    purchaseOrderIds: string[],
     lines: ShippedLine[],
-    terms: B2bOrderTerms,
+    terms: OutboundDeliveryTransferTerms,
     today: string,
-  ): Promise<{ po: PurchaseOrderRow; poLines: PurchaseOrderItemRow[] }> {
-    const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
-    const poLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
+  ): Promise<{ pos: PurchaseOrderRow[]; poLines: PurchaseOrderItemRow[] }> {
+    const pos = await Promise.all(purchaseOrderIds.map((id) => this.purchaseOrdersService.findDetailOrThrow(id)));
+    const [po] = pos;
+    if (!po) throw new InternalServerErrorException(`${delivery.deliveryNumber} carries no PO line.`);
+    const poLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(purchaseOrderIds);
     const transitLocationId = await this.locationsService.findOrCreateTransit();
     const transitByLine = new Map<string, { transitQuantId: string; quantity: number }[]>();
     for (const line of lines) {
@@ -114,7 +124,7 @@ export class InternalShipmentsService {
           unitCost: transferPriceOf(row, terms),
           lotId: row.lotId,
           supplierId: row.supplierId,
-          costCurrency: order.currencyCode,
+          costCurrency: terms.currencyCode,
           sourceType: CostSourceTypeValues.STOCK_TRANSFER,
           sourceId: delivery.id,
         });
@@ -127,7 +137,7 @@ export class InternalShipmentsService {
         quantity: line.stockQty.toNumber(),
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: delivery.id,
-        notes: `Delivery ${delivery.deliveryNumber} of ${order.orderNumber}, in transit`,
+        notes: `Delivery ${delivery.deliveryNumber}, in transit`,
       });
     }
 
@@ -137,7 +147,7 @@ export class InternalShipmentsService {
       expectedDeliveryDate: today,
       supplierDeliveryNoteNumber: delivery.deliveryNumber,
       supplierDeliveryNoteDate: today,
-      orderDeliveryId: delivery.id,
+      outboundDeliveryId: delivery.id,
     });
     const created = await this.inboundDeliveryLinesService.addForPurchase(
       inbound,
@@ -162,34 +172,37 @@ export class InternalShipmentsService {
         })),
       ),
     );
-    return { po, poLines };
+    return { pos, poLines };
   }
 
   // Raises the supplying site's customer invoice for the delivery, then books it at the receiving legal entity as its
   // supplier invoice — owed under the term to another company, nothing owed within one — moving the PO lines' invoiced
   // counters and prices to what was billed
   private async bill(
-    order: Order,
-    delivery: OrderDelivery,
+    delivery: OutboundDelivery,
+    receivingSiteId: string,
     lines: ShippedLine[],
-    terms: B2bOrderTerms,
+    terms: OutboundDeliveryTransferTerms,
     today: string,
-    po: PurchaseOrderRow,
+    pos: PurchaseOrderRow[],
     poLines: PurchaseOrderItemRow[],
   ): Promise<void> {
     const { sellerRegistrationId, buyerRegistrationId } = terms;
     if (sellerRegistrationId === null || buyerRegistrationId === null) {
-      throw new InternalServerErrorException(`${order.orderNumber} expects an invoice without both registrations.`);
+      throw new InternalServerErrorException(
+        `${delivery.deliveryNumber} expects an invoice without both registrations.`,
+      );
     }
+    const [po] = pos;
+    if (!po) throw new InternalServerErrorException(`${delivery.deliveryNumber} carries no PO line.`);
     const payment = terms.paymentTermId === null ? null : await this.paymentOf(terms.paymentTermId, today);
-    const currencyCode = order.currencyCode as CurrencyCode;
+    const currencyCode = terms.currencyCode as CurrencyCode;
     const invoice = await this.customerBillingService.createForB2bDelivery({
-      siteId: order.siteId,
-      legalEntityId: order.legalEntityId,
-      partyId: this.partyOf(order),
-      orderId: order.id,
-      orderDeliveryId: delivery.id,
-      buyerSiteId: terms.buyerSiteId,
+      siteId: delivery.siteId,
+      legalEntityId: delivery.legalEntityId,
+      partyId: this.partyOf(delivery),
+      outboundDeliveryId: delivery.id,
+      buyerSiteId: receivingSiteId,
       buyerLegalEntityId: terms.buyerLegalEntityId,
       sellerRegistrationId,
       buyerRegistrationId,
@@ -197,11 +210,11 @@ export class InternalShipmentsService {
       fiscalYearStartMonth: terms.fiscalYearStartMonth,
       currencyCode,
       sellerAddress: terms.sellerAddress,
-      buyerAddress: order.shipmentAddress,
+      buyerAddress: delivery.shipToAddress,
       createdBy: null,
       payment,
       lines: lines.map((line) => ({
-        orderItemId: line.orderItemId,
+        outboundDeliveryItemId: line.deliveryItemId,
         inventoryItemId: line.inventoryItemId,
         uomId: line.uomId,
         unitQty: line.stockQty.toString(),
@@ -209,13 +222,13 @@ export class InternalShipmentsService {
         taxableValue: line.value,
       })),
     });
-    const billedByOrderItem = new Map(invoice.lines.map((billed) => [billed.orderItemId, billed]));
+    const billedByItem = new Map(invoice.lines.map((billed) => [billed.outboundDeliveryItemId, billed]));
 
     await this.siteWorkspacesService.runAtSite(
-      { siteId: terms.buyerSiteId, legalEntityId: terms.buyerLegalEntityId },
+      { siteId: receivingSiteId, legalEntityId: terms.buyerLegalEntityId },
       async () => {
         const billing = await this.supplierBillingService.createIntercompany({
-          siteId: terms.buyerSiteId,
+          siteId: receivingSiteId,
           legalEntityId: terms.buyerLegalEntityId,
           supplierId: po.supplierId,
           customerBillingId: invoice.id,
@@ -229,7 +242,7 @@ export class InternalShipmentsService {
           totalAmount: invoice.totalAmount,
           postedBy: null,
           lines: lines.flatMap((line) => {
-            const billed = billedByOrderItem.get(line.orderItemId);
+            const billed = billedByItem.get(line.deliveryItemId);
             if (!billed) return [];
             return [
               {
@@ -250,27 +263,27 @@ export class InternalShipmentsService {
           poLines,
           new Map(
             lines.flatMap((line) => {
-              const billed = billedByOrderItem.get(line.orderItemId);
+              const billed = billedByItem.get(line.deliveryItemId);
               return billed ? [[line.purchaseOrderItemId, billed.unitPrice] as const] : [];
             }),
           ),
         );
-        await this.purchaseOrdersService.syncTotalAmount(po.id);
-        await this.purchaseOrdersService.syncProgress([po.id]);
-        await this.supplierBillingHoldsService.sync(billing.id, order.currencyCode);
+        for (const each of pos) await this.purchaseOrdersService.syncTotalAmount(each.id);
+        await this.purchaseOrdersService.syncProgress(pos.map((each) => each.id));
+        await this.supplierBillingHoldsService.sync(billing.id, terms.currencyCode);
       },
     );
     this.logger.log(`Delivery ${delivery.deliveryNumber} billed as ${invoice.invoiceNumber}`);
   }
 
-  // Groups what the delivery took by order line, each line valued at the transfer price of every quant it took
+  // Groups what the delivery took by line, each line valued at the transfer price of every quant it took
   private shippedLinesOf(
-    items: { id: string; purchaseOrderItemId: string | null }[],
+    items: OutboundDeliveryItemRow[],
     stock: ShippedStockRow[],
-    terms: B2bOrderTerms,
+    terms: OutboundDeliveryTransferTerms,
   ): ShippedLine[] {
-    return Object.entries(_.groupBy(stock, 'orderItemId')).flatMap(([orderItemId, rows]) => {
-      const purchaseOrderItemId = items.find((item) => item.id === orderItemId)?.purchaseOrderItemId;
+    return Object.entries(_.groupBy(stock, 'deliveryItemId')).flatMap(([deliveryItemId, rows]) => {
+      const purchaseOrderItemId = items.find((item) => item.id === deliveryItemId)?.purchaseOrderItemId;
       if (!purchaseOrderItemId) return [];
       const [first] = rows;
       const value = rows.reduce(
@@ -279,7 +292,7 @@ export class InternalShipmentsService {
       );
       return [
         {
-          orderItemId,
+          deliveryItemId,
           purchaseOrderItemId,
           inventoryItemId: first.inventoryItemId,
           uomId: first.uomId,
@@ -291,17 +304,17 @@ export class InternalShipmentsService {
     });
   }
 
-  // The PO line an order line ships for
+  // The PO line a delivery line ships for
   private poLineOf(poLines: PurchaseOrderItemRow[], purchaseOrderItemId: string): PurchaseOrderItemRow {
     const poLine = poLines.find((line) => line.id === purchaseOrderItemId);
     if (!poLine) throw new InternalServerErrorException(`PO line ${purchaseOrderItemId} not found.`);
     return poLine;
   }
 
-  // The buying legal entity's party a B2B order is placed for
-  private partyOf(order: Order): string {
-    if (order.partyId === null) throw new InternalServerErrorException(`${order.orderNumber} names no party.`);
-    return order.partyId;
+  // The buying legal entity's party a delivery goes to
+  private partyOf(delivery: OutboundDelivery): string {
+    if (delivery.partyId === null) throw new InternalServerErrorException(`${delivery.deliveryNumber} names no party.`);
+    return delivery.partyId;
   }
 
   // The term a sale to another company is owed under and the day it falls due from the invoice date
@@ -317,7 +330,7 @@ export class InternalShipmentsService {
 // What a quant is worth at the other site per stock unit: its cost, marked up to another company, to a minor unit
 function transferPriceOf(
   row: Pick<ShippedStockRow, 'unitCost'>,
-  terms: Pick<B2bOrderTerms, 'transferMarkupPercent'>,
+  terms: Pick<OutboundDeliveryTransferTerms, 'transferMarkupPercent'>,
 ): bigint {
   if (terms.transferMarkupPercent === null) return row.unitCost;
   return BigInt(
@@ -328,7 +341,7 @@ function transferPriceOf(
   );
 }
 
-// The tracking stock moves to another site by: lot by lot, or by quantity — B2B orders take no serial-tracked items
+// The tracking stock moves to another site by: lot by lot, or by quantity — transfers take no serial-tracked items
 export function movedTracking(
   tracking: InventoryTracking,
 ): typeof InventoryTrackingValues.QUANTITY | typeof InventoryTrackingValues.LOT {

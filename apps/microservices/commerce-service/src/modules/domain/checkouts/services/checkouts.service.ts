@@ -1,9 +1,11 @@
 import { CartItemDto, type CartItemRow } from '@domain/carts/dto/entity/cart.dto';
 import { CartsDomainService } from '@domain/carts/services/carts.service';
-import { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
+import { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
 import type { CheckoutCustomerDto } from '@domain/orders/dto/entity/order-checkout.dto';
 import type { CheckoutOrderInput } from '@domain/orders/dto/request/paid-order-input.dto';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
+import { saleOutboundDeliveryInput } from '@domain/outbound-deliveries/sale-outbound-delivery';
+import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PartiesDomainRepository } from '@domain/parties/repositories/parties.repository';
 import { PartyAddressesDomainRepository } from '@domain/party-addresses/repositories/party-addresses.repository';
 import { PartyCommunicationsDomainService } from '@domain/party-communications/services/party-communications.service';
@@ -58,7 +60,8 @@ export class CheckoutsDomainService {
     private readonly database: PrimaryDatabaseService,
     private readonly cartsService: CartsDomainService,
     private readonly ordersService: OrdersDomainService,
-    private readonly allocationsService: OrderAllocationsDomainService,
+    private readonly allocationsService: DeliveryAllocationsDomainService,
+    private readonly deliveriesService: OutboundDeliveriesDomainService,
     private readonly partiesRepository: PartiesDomainRepository,
     private readonly addressesRepository: PartyAddressesDomainRepository,
     private readonly communicationsService: PartyCommunicationsDomainService,
@@ -192,14 +195,14 @@ export class CheckoutsDomainService {
   }
 
   // Records the captured payment and turns the checkout into one paid order per store, all in one transaction, then
-  // sets stock aside for those orders. Idempotent per payment intent
+  // sets stock aside for those orders' deliveries. Idempotent per payment intent
   async complete(dto: CompleteCheckoutDto): Promise<CheckoutStatusDto> {
     const status = await this.convert(dto);
     await this.allocateOrders(status);
     return status;
   }
 
-  // Sets stock aside for each of the checkout's orders, under its own store and in its own transaction: the payment is
+  // Sets stock aside for the delivery of each of the checkout's orders, under its own store and in its own transaction: the payment is
   // already recorded, and a stock problem must not undo it. An order left without stock here has it set aside when
   // staff start packing it
   private async allocateOrders(status: CheckoutStatusDto): Promise<void> {
@@ -211,7 +214,9 @@ export class CheckoutsDomainService {
       try {
         await this.database.runInTransaction(async () => {
           await this.enterStore(store.siteId, store.legalEntityId);
-          await this.allocationsService.allocate(order.orderId);
+          for (const delivery of await this.deliveriesService.findRowsForOrder(order.orderId)) {
+            await this.allocationsService.allocate(delivery.id);
+          }
         });
       } catch (error) {
         this.logger.error(
@@ -284,14 +289,18 @@ export class CheckoutsDomainService {
       await this.repository.update(checkout.id, { status: CheckoutStatusValues.PAID, expiresAt: paidAt });
 
       const lines = await this.repository.findLines(checkout.id);
-      const orders = await this.createStoreOrders(checkout, lines, dto.paymentIntentId, (input) =>
-        this.ordersService.createPaid({
+      const orders = await this.createStoreOrders(checkout, lines, dto.paymentIntentId, async (input) => {
+        const order = await this.ordersService.createPaid({
           ...input,
           paymentIntentId: dto.paymentIntentId,
           paidAt,
           needsReview: wasCancelled,
-        }),
-      );
+        });
+        await this.deliveriesService.create(
+          saleOutboundDeliveryInput(order, await this.ordersService.findItemRows(order.id)),
+        );
+        return order;
+      });
 
       const converted = await this.repository.update(checkout.id, { status: CheckoutStatusValues.CONVERTED });
       if (wasCancelled) {

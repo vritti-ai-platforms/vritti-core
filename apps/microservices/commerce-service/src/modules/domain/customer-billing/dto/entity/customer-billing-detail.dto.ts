@@ -22,8 +22,8 @@ export interface CustomerBillingPlaceOfSupply {
 // The invoice a credit note corrects
 export type CustomerBillingRef = { id: string; invoiceNumber: string; invoiceDate: string };
 
-// The order and delivery an invoice bills, as the seller's site reads them
-export type CustomerBillingSource = { orderNumber: string; deliveryNumber: string };
+// The delivery an invoice bills and the orders it carried, the order numbers as far as the reader can read them
+export type CustomerBillingSource = { deliveryNumber: string; orderNumbers: string[] };
 
 export type CustomerBillingDetailRow = CustomerBilling & {
   source: CustomerBillingSource | null;
@@ -51,7 +51,7 @@ export class SalesCreditNoteSummaryDto {
   id: string;
   invoiceNumber: string;
   invoiceDate: string;
-  orderDeliveryId: string;
+  outboundDeliveryId: string;
   totalAmount: CurrencyAmountDto;
 
   // Shapes one credit note correcting an invoice
@@ -60,7 +60,7 @@ export class SalesCreditNoteSummaryDto {
     dto.id = row.id;
     dto.invoiceNumber = row.invoiceNumber;
     dto.invoiceDate = row.invoiceDate;
-    dto.orderDeliveryId = row.orderDeliveryId;
+    dto.outboundDeliveryId = row.outboundDeliveryId;
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
     return dto;
   }
@@ -118,7 +118,7 @@ export class CustomerBillingLineDto {
   lineNumber: number;
   correctsLineId: string | null;
   lineType: CustomerBillingLineType;
-  orderItemId: string | null;
+  outboundDeliveryItemId: string | null;
   // The stocked item, its unit and its quantity in the stock unit on a line of a B2B order; null on a shop order's line,
   // which is an offering, and on a charge
   inventoryItemId: string | null;
@@ -143,7 +143,7 @@ export class CustomerBillingLineDto {
     dto.lineNumber = row.lineNumber;
     dto.correctsLineId = row.correctsLineId;
     dto.lineType = row.lineType;
-    dto.orderItemId = row.orderItemId;
+    dto.outboundDeliveryItemId = row.outboundDeliveryItemId;
     dto.inventoryItemId = row.inventoryItemId;
     dto.itemName = row.itemName;
     dto.itemSku = row.itemSku;
@@ -171,9 +171,8 @@ export class CustomerBillingDetailDto {
   buyerSiteId: string | null;
   documentType: CustomerBillingDocumentType;
   partyId: string;
-  orderId: string;
-  orderDeliveryId: string;
-  // The numbers of the order and delivery billed; null where the viewer can't read the seller's orders
+  outboundDeliveryId: string;
+  // The delivery billed and the orders it carried
   source: CustomerBillingSource | null;
   correctsInvoice: CustomerBillingRef | null;
   invoiceNumber: string;
@@ -219,8 +218,7 @@ export class CustomerBillingDetailDto {
     dto.buyerSiteId = row.buyerSiteId;
     dto.documentType = row.documentType;
     dto.partyId = row.partyId;
-    dto.orderId = row.orderId;
-    dto.orderDeliveryId = row.orderDeliveryId;
+    dto.outboundDeliveryId = row.outboundDeliveryId;
     dto.source = row.source;
     dto.correctsInvoice = row.correctsInvoice;
     dto.invoiceNumber = row.invoiceNumber;

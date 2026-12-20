@@ -181,8 +181,8 @@ export class SalesCreditNoteSummaryResponseDto {
   @ApiProperty({ description: 'Credit note date (YYYY-MM-DD)', example: '2026-12-16' })
   invoiceDate: string;
 
-  @ApiProperty({ description: 'The order delivery it was raised for', format: 'uuid' })
-  orderDeliveryId: string;
+  @ApiProperty({ description: 'The outbound delivery it was raised for', format: 'uuid' })
+  outboundDeliveryId: string;
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Credited, tax included' })
   totalAmount: CurrencyAmountDto;
@@ -212,11 +212,11 @@ export class CustomerBillingSettlementResponseDto {
 }
 
 export class CustomerBillingSourceResponseDto {
-  @ApiProperty({ description: 'Number of the order billed', example: 'ORD-00042' })
-  orderNumber: string;
-
   @ApiProperty({ description: 'Number of the delivery billed', example: 'DLV-00007' })
   deliveryNumber: string;
+
+  @ApiProperty({ description: 'Numbers of the orders it carried; empty for stock sent against POs', type: [String] })
+  orderNumbers: string[];
 }
 
 export class CustomerBillingDetailResponseDto {
@@ -248,15 +248,13 @@ export class CustomerBillingDetailResponseDto {
   @ApiProperty({ description: "The buyer's party", format: 'uuid' })
   partyId: string;
 
-  @ApiProperty({ description: 'The order it bills', format: 'uuid' })
-  orderId: string;
-
-  @ApiProperty({ description: 'The delivery of the order it bills', format: 'uuid' })
-  orderDeliveryId: string;
+  @ApiProperty({ description: 'The outbound delivery it bills', format: 'uuid' })
+  outboundDeliveryId: string;
 
   @ApiPropertyOptional({
     type: CustomerBillingSourceResponseDto,
-    description: "Numbers of the order and delivery billed; null where the viewer can't read the seller's orders",
+    description:
+      "Numbers of the delivery billed and the orders it carried; null where the viewer can't read the seller's deliveries",
     nullable: true,
   })
   source: CustomerBillingSourceResponseDto | null;

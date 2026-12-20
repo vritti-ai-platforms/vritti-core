@@ -1,13 +1,12 @@
 import type { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
 import type { SalesCreditNotesDomainService } from '@domain/customer-billing/services/sales-credit-notes.service';
+import type { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
 import type { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import type { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import type { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import type { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import type { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
-import type { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
-import type { OrderDeliveriesDomainService } from '@domain/order-deliveries/services/order-deliveries.service';
-import type { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
@@ -16,17 +15,18 @@ import type { SupplierBillingHoldsDomainService } from '@domain/supplier-billing
 import type { SupplierBillingPaymentsDomainService } from '@domain/supplier-billing/services/supplier-billing-payments.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { DeliveryReversalsService } from './delivery-reversals.service';
+import type { InternalSupplyService } from './internal-supply.service';
+import { OutboundDeliveryReversalsService } from './outbound-delivery-reversals.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const order = {
-  id: 'order-1',
-  orderNumber: 'ORD-00001',
-  type: 'B2B',
-  status: 'FULFILLED',
-  purchaseOrderId: 'po-1',
+const delivery = {
+  id: 'od-1',
+  deliveryNumber: 'DLV-00001',
+  kind: 'INTERCOMPANY',
+  receivingSiteId: 'site-kondapur',
 };
+const items = [{ id: 'di-1', purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', quantity: 10 }];
 
 function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
   const cancelShipped = jest.fn(async (delivery: { goodsReceiptCount: number }) => {
@@ -53,22 +53,24 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     ],
   });
   const createIntercompanyCreditNote = jest.fn().mockResolvedValue({ id: 'sb-cn-1' });
-  const reopenTakenBack = jest.fn().mockResolvedValue(true);
+  const deliverAgain = jest.fn();
   const markReversed = jest.fn();
-  const allocate = jest.fn();
-  const service = new DeliveryReversalsService(
+  const service = new OutboundDeliveryReversalsService(
     { runInTransaction: (work: () => Promise<unknown>) => work() } as unknown as PrimaryDatabaseService,
     {
-      findRowOrThrow: jest.fn().mockResolvedValue(order),
-      findB2bTermsOrThrow: jest.fn().mockResolvedValue({
-        buyerSiteId: 'site-kondapur',
+      findReversibleOrThrow: jest.fn().mockResolvedValue(delivery),
+      findTransferTermsOrThrow: jest.fn().mockResolvedValue({
         buyerLegalEntityId: 'le-retail',
         invoiceExpected,
         fiscalYearStartMonth: 4,
       }),
+      findItemRows: jest.fn().mockResolvedValue(items),
+      markReversed,
+    } as unknown as OutboundDeliveriesDomainService,
+    {
       findShippedStock: jest.fn().mockResolvedValue([
         {
-          orderItemId: 'oi-1',
+          deliveryItemId: 'di-1',
           inventoryItemId: 'item-1',
           uomId: 'uom-tab',
           tracking: 'LOT',
@@ -79,14 +81,8 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
           unitCost: 800n,
         },
       ]),
-      findItemRows: jest.fn().mockResolvedValue([{ id: 'oi-1', purchaseOrderItemId: 'poi-1' }]),
-      reopenTakenBack,
-    } as unknown as OrdersDomainService,
-    {
-      findReversibleOrThrow: jest.fn().mockResolvedValue({ id: 'od-1', deliveryNumber: 'DLV-00001' }),
-      markReversed,
-    } as unknown as OrderDeliveriesDomainService,
-    { allocate } as unknown as OrderAllocationsDomainService,
+    } as unknown as DeliveryAllocationsDomainRepository,
+    { deliverAgain } as unknown as InternalSupplyService,
     { adjustQuantScoped, createQuantScoped } as unknown as InventoryItemQuantsDomainService,
     {
       findQuantForUpdate: jest
@@ -95,7 +91,7 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     } as unknown as InventoryItemQuantsDomainRepository,
     { createEntry: jest.fn() } as unknown as InventoryItemLedgerDomainService,
     {
-      findDetailByOrderDeliveryOrThrow: jest
+      findDetailByOutboundDeliveryOrThrow: jest
         .fn()
         .mockResolvedValue({ id: 'ind-1', deliveryNumber: 'IND-1', goodsReceiptCount }),
       cancelShipped,
@@ -108,8 +104,8 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     {
       requireInvoiceOfDelivery: jest.fn().mockResolvedValue({ id: 'inv-1', invoiceNumber: 'IN/2026-27/00001' }),
       findLines: jest.fn().mockResolvedValue([
-        { id: 'line-1', lineType: 'ITEM', orderItemId: 'oi-1', stockQty: '10.000', taxableValue: 10000n },
-        { id: 'line-2', lineType: 'CHARGE', orderItemId: null, stockQty: null, taxableValue: 500n },
+        { id: 'line-1', lineType: 'ITEM', outboundDeliveryItemId: 'di-1', stockQty: '10.000', taxableValue: 10000n },
+        { id: 'line-2', lineType: 'CHARGE', outboundDeliveryItemId: null, stockQty: null, taxableValue: 500n },
       ]),
     } as unknown as CustomerBillingDomainService,
     { create: createCreditNote } as unknown as SalesCreditNotesDomainService,
@@ -131,16 +127,15 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     createQuantScoped,
     createCreditNote,
     createIntercompanyCreditNote,
-    reopenTakenBack,
+    deliverAgain,
     markReversed,
-    allocate,
   };
 }
 
-const input = { orderId: 'order-1', orderDeliveryId: 'od-1', returnLocationId: 'loc-store' };
+const input = { deliveryId: 'od-1', returnLocationId: 'loc-store' };
 
-describe('DeliveryReversalsService', () => {
-  it('takes a billed delivery back: stock returns, transit empties, both invoices are credited, the order waits', async () => {
+describe('OutboundDeliveryReversalsService', () => {
+  it('takes a billed delivery back: stock returns, transit empties, both invoices are credited, it goes again', async () => {
     const mocks = setup(true);
     await mocks.service.reverse(input, 'user-1', 'INR');
 
@@ -163,9 +158,8 @@ describe('DeliveryReversalsService', () => {
     expect(mocks.createQuantScoped).toHaveBeenCalledWith(
       expect.objectContaining({ locationId: 'loc-store', quantity: 10, unitCost: 800n, lotId: 'lot-1' }),
     );
-    expect(mocks.reopenTakenBack).toHaveBeenCalledWith(order, new Map([['oi-1', 10]]));
     expect(mocks.markReversed).toHaveBeenCalled();
-    expect(mocks.allocate).toHaveBeenCalledWith('order-1');
+    expect(mocks.deliverAgain).toHaveBeenCalledWith(delivery, items);
   });
 
   it('credits nothing for a transfer no invoice followed', async () => {

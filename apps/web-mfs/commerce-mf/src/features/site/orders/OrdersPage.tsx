@@ -16,29 +16,27 @@ import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { buildSlug } from '@vritti/quantum-ui/slug';
-import { Eye, Plus, Printer, ShoppingCart } from 'lucide-react';
+import { Eye, Plus, ShoppingCart } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-
-import { ORDERS_TABLE_KEY, useOrderLabelsFile, useOrdersTable } from '@/hooks/site/orders';
-import { type OrderRow, OrderStatusValues } from '@/schemas/orders';
-import { printLabelFile, toastLabelRefusal } from './components/label-files';
+import { OUTBOUND_DELIVERY_STEP } from '@/components/outbound-deliveries/outbound-delivery-labels';
+import { ORDERS_TABLE_KEY, useOrdersTable } from '@/hooks/site/orders';
+import type { OrderRow } from '@/schemas/orders';
 import { OrderAmount } from './components/OrderAmount';
 import { OrderStatusBadges } from './components/OrderStatusBadges';
-import { OrderStepBadge } from './components/OrderStepBadge';
 import { orderExport } from './components/order-export';
-import { ORDER_CHANNEL_LABELS, ORDER_TYPE_LABELS } from './components/order-labels';
+import { ORDER_CHANNEL_LABELS, ORDER_STATUS, ORDER_TYPE_LABELS } from './components/order-labels';
 import { CreateOrderDialog } from './forms/CreateOrderDialog';
 
 const TYPE_OPTIONS = Object.entries(ORDER_TYPE_LABELS).map(([value, label]) => ({ value, label }));
 const CHANNEL_OPTIONS = Object.entries(ORDER_CHANNEL_LABELS).map(([value, label]) => ({ value, label }));
+const STATUS_OPTIONS = Object.entries(ORDER_STATUS).map(([value, { label }]) => ({ value, label }));
 
 export const OrdersPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const ordersTableQuery = useOrdersTable();
   const addDialog = useDialog();
-  const labelsMutation = useOrderLabelsFile({ onError: toastLabelRefusal });
   const fmt = useFormatters();
   const exportConfig = useMemo(() => orderExport(fmt), [fmt]);
 
@@ -62,9 +60,18 @@ export const OrdersPage = () => {
         cell: ({ row }) => ORDER_CHANNEL_LABELS[row.original.channel],
       },
       {
-        id: 'step',
-        header: 'Progress',
-        cell: ({ row }) => <OrderStepBadge order={row.original} />,
+        accessorKey: 'status',
+        header: 'Status',
+        cell: ({ row }) => <OrderStatusBadges order={row.original} show={['status']} />,
+      },
+      {
+        id: 'deliveryStep',
+        header: 'Outbound Delivery',
+        cell: ({ row }) => {
+          const step = row.original.deliveryStep;
+          if (!step) return <StringCell value={null} />;
+          return <Badge variant={OUTBOUND_DELIVERY_STEP[step].variant}>{OUTBOUND_DELIVERY_STEP[step].label}</Badge>;
+        },
         enableSorting: false,
       },
       {
@@ -120,7 +127,7 @@ export const OrdersPage = () => {
     slug: 'commerce-site-orders',
     label: 'order',
     query: ordersTableQuery,
-    enableRowSelection: (row) => row.original.status === OrderStatusValues.READY_FOR_PICKUP,
+    enableRowSelection: true,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: ORDERS_TABLE_KEY }),
@@ -132,20 +139,6 @@ export const OrdersPage = () => {
 
       <DataTable
         table={ordersTable}
-        selectActions={(rows) => (
-          <Button
-            size="sm"
-            variant="outline"
-            permission={SITE_ORDERS.view}
-            startAdornment={<Printer className="size-4" />}
-            isLoading={labelsMutation.isPending}
-            onClick={() =>
-              labelsMutation.mutate({ orderIds: rows.map((row) => row.original.id) }, { onSuccess: printLabelFile })
-            }
-          >
-            Print Labels
-          </Button>
-        )}
         searchConfig={{
           columns: [
             { id: 'orderNumber', label: 'Order #' },
@@ -156,6 +149,7 @@ export const OrdersPage = () => {
         filters={[
           <SelectFilter key="type" name="type" label="Type" options={TYPE_OPTIONS} />,
           <SelectFilter key="channel" name="channel" label="Channel" options={CHANNEL_OPTIONS} />,
+          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
         ]}
         importExport={exportConfig}
         toolbarActions={{

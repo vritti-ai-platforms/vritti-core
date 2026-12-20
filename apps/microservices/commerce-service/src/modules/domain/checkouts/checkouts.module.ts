@@ -1,6 +1,7 @@
 import { CartsDomainModule } from '@domain/carts/carts.module';
-import { OrderAllocationsDomainModule } from '@domain/order-allocations/order-allocations.module';
+import { DeliveryAllocationsDomainModule } from '@domain/delivery-allocations/delivery-allocations.module';
 import { OrdersDomainModule } from '@domain/orders/orders.module';
+import { OutboundDeliveriesDomainModule } from '@domain/outbound-deliveries/outbound-deliveries.module';
 import { PartiesDomainModule } from '@domain/parties/parties.module';
 import { PartyAddressesDomainModule } from '@domain/party-addresses/party-addresses.module';
 import { PartyCommunicationsDomainModule } from '@domain/party-communications/party-communications.module';
@@ -11,8 +12,9 @@ import { CheckoutsDomainService } from './services/checkouts.service';
 @Module({
   imports: [
     CartsDomainModule,
-    OrderAllocationsDomainModule,
+    DeliveryAllocationsDomainModule,
     OrdersDomainModule,
+    OutboundDeliveriesDomainModule,
     PartiesDomainModule,
     PartyAddressesDomainModule,
     PartyCommunicationsDomainModule,

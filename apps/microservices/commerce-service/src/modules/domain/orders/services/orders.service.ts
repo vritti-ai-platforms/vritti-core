@@ -14,30 +14,23 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type B2bOrderTerms,
+  type DeliveryShipmentStatus,
   InventoryTrackingValues,
-  inventoryItemLots,
-  inventoryItemSerials,
-  inventoryItems,
-  locations,
   type NewB2bOrderTerms,
   type NewOrder,
   type Order,
   type OrderItem,
+  type OrderItemComponent,
   type OrderPaymentStatus,
   OrderPaymentStatusValues,
-  type OrderShipmentStatus,
-  OrderShipmentStatusValues,
   OrderSourceValues,
   type OrderStatus,
   OrderStatusValues,
-  type OrderType,
   OrderTypeValues,
-  orderItems,
   orders,
 } from '@/db/schema';
 import { OrderB2bDto, OrderDetailDto, OrderDto, OrderItemDto, OrderTableRowDto } from '../dto/entity/order.dto';
 import { OrderCountsDto } from '../dto/entity/order-counts.dto';
-import { OrderNotPackedRowDto } from '../dto/entity/order-not-packed-row.dto';
 import type { AddOrderItemLineDto, AddOrderItemsDto } from '../dto/request/add-order-items.dto';
 import type { CreateOrderInput } from '../dto/request/create-order.dto';
 import type { CheckoutOrderInput, PaidOrderInput } from '../dto/request/paid-order-input.dto';
@@ -46,30 +39,9 @@ import type { RemoveOrderItemDto } from '../dto/request/remove-order-item.dto';
 import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.dto';
 import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
 import { type OrderEditLock, OrderEditLockValues, orderChargesLock, orderItemsLock } from '../order-editing';
-import { isOpenToStaff, OrderActionValues, type OrderUndoAction, orderActions } from '../order-flow';
+import { CANCELLED_STATUSES, HANDED_OVER_STATUSES, isOpenToStaff, ORDER_STATUS_TRANSITIONS } from '../order-flow';
 import { lineAmounts, orderTotals } from '../order-totals';
-import {
-  BEFORE_FULFILLMENT_STATUSES,
-  CANCELLED_STATUSES,
-  COURIER_DRIVEN_STATUSES,
-  COURIER_REPORTED_STATUSES,
-  COURIER_STATUS_MOVES,
-  HOLDABLE_STATUSES,
-  ORDER_STATUS_TRANSITIONS,
-  ORDER_UNDO_STEPS,
-  SHIPMENT_ORDER_EFFECT,
-  SHIPMENT_REQUIRES_ORDER,
-  SHIPMENT_STATUS_TRANSITIONS,
-  SHIPMENT_UNDO_STEPS,
-} from '../order-transitions';
-import {
-  notPackedLeftQuantity,
-  notPackedWalkingOrder,
-  OrdersDomainRepository,
-  type OrderWithState,
-  type ShippedStockRow,
-  type SiteInventoryItem,
-} from '../repositories/orders.repository';
+import { OrdersDomainRepository, type OrderWithState, type SiteInventoryItem } from '../repositories/orders.repository';
 
 @Injectable()
 export class OrdersDomainService {
@@ -82,24 +54,10 @@ export class OrdersDomainService {
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     ...OrdersDomainService.SEARCH_FIELD_MAP,
     status: { column: orders.status, type: 'string' },
-    shipmentStatus: { column: orders.shipmentStatus, type: 'string' },
     paymentStatus: { column: orders.paymentStatus, type: 'string' },
     channel: { column: orders.channel, type: 'string' },
     type: { column: orders.type, type: 'string' },
   };
-  private static readonly NOT_PACKED_SEARCH_FIELD_MAP: FieldMap = {
-    name: { column: inventoryItems.name, type: 'string' },
-    sku: { column: inventoryItems.sku, type: 'string' },
-    lineName: { column: orderItems.name, type: 'string' },
-    lotNumber: { column: inventoryItemLots.lotNumber, type: 'string' },
-    serialNumber: { column: inventoryItemSerials.serialNumber, type: 'string' },
-  };
-  private static readonly NOT_PACKED_SORT_FIELD_MAP: FieldMap = {
-    name: { column: inventoryItems.name, type: 'string' },
-    locationName: { column: locations.name, type: 'string' },
-    leftQuantity: { column: notPackedLeftQuantity, type: 'number' },
-  };
-
   constructor(private readonly repository: OrdersDomainRepository) {}
 
   // Opens an order staff take for a saved customer — by phone or message — with no items yet, nothing paid and nothing
@@ -117,7 +75,6 @@ export class OrdersDomainService {
       type: data.type,
       channel: OrderSourceValues.STAFF,
       status: OrderStatusValues.UNFULFILLED,
-      shipmentStatus: initialShipmentStatus(data.type),
       paymentStatus: OrderPaymentStatusValues.UNPAID,
       partyId: data.partyId,
       customerName: data.customerName,
@@ -157,10 +114,10 @@ export class OrdersDomainService {
     return entity;
   }
 
-  // Places the B2B order a site of ours keeps for another site's PO it supplies, at the site the transaction is in: the
-  // buying legal entity's party, shipped to the receiving site, one line per PO line in the item's stock unit made of the
-  // item itself, before tax — tax comes on its billing. Waits to be packed like any placed order; refused when the site
-  // does not carry an item
+  // Places the order a site of ours keeps for a PO another of our companies sent it, at the site the transaction is in:
+  // the buying legal entity's party, one line per PO line in the item's stock unit made of the item itself, at the
+  // transfer price before tax — tax comes on its billing. It holds what is sold and billed; the goods move on deliveries
+  // made from the PO. Refused when the site does not carry an item
   async createForPurchaseOrder(input: PurchaseOrderOrderInput, siteId: string): Promise<Order> {
     const carried = await this.repository.findSiteInventoryItems(
       input.lines.map((line) => line.inventoryItemId),
@@ -198,7 +155,6 @@ export class OrdersDomainService {
       type: OrderTypeValues.B2B,
       channel: OrderSourceValues.PURCHASE_ORDER,
       status: OrderStatusValues.UNFULFILLED,
-      shipmentStatus: initialShipmentStatus(OrderTypeValues.B2B),
       paymentStatus: null,
       partyId: input.partyId,
       customerName: input.receivingSiteName,
@@ -242,7 +198,7 @@ export class OrdersDomainService {
           : [];
       }),
     );
-    this.logger.log(`Placed B2B order ${order.orderNumber} for ${input.poNumber}`);
+    this.logger.log(`Placed intercompany order ${order.orderNumber} for ${input.poNumber}`);
     return order;
   }
 
@@ -322,36 +278,24 @@ export class OrdersDomainService {
     });
   }
 
-  // Moves the order to a status staff may set by hand. A paused order only takes a cancellation, and on a shipped
-  // order the hand-over and the delivery are the courier's to report through the shipment status
-  async updateStatus(id: string, status: OrderStatus): Promise<OrderDto> {
-    const existing = await this.requireOrder(id);
+  // Moves the order to a status staff may set by hand: cancelling it, or a return once the customer has it. The shipment
+  // status is that of the delivery it went out on, none for one nobody ships or that has not gone. A paused order only
+  // takes a cancellation. Cancelling cancels what is still to go of every line
+  async updateStatus(
+    id: string,
+    status: OrderStatus,
+    shipmentStatus: DeliveryShipmentStatus | null,
+  ): Promise<OrderDto> {
+    const existing = await this.requireOrderWithState(id);
+    if (existing.type === OrderTypeValues.B2B) throw followsPurchaseOrder(existing);
     if (existing.onHold && !CANCELLED_STATUSES.includes(status)) throw onHold();
-    if (ORDER_UNDO_STEPS[existing.status]?.to === status) throw undoOnly();
-
-    if (!ORDER_STATUS_TRANSITIONS[existing.status].includes(status)) {
+    if (!ORDER_STATUS_TRANSITIONS[existing.status].includes(status) || HANDED_OVER_STATUSES.includes(status)) {
       throw new BadRequestException({
         label: 'Status Change Not Allowed',
         detail: `An order that is ${existing.status} cannot be moved to ${status}.`,
       });
     }
-    if (status === OrderStatusValues.PACKING_IN_PROGRESS) {
-      const items = await this.repository.findItemsByOrderId(existing.id);
-      if (items.length === 0) {
-        throw new BadRequestException({
-          label: 'No Items To Pack',
-          detail: `Add an item to ${existing.orderNumber} before packing it.`,
-        });
-      }
-    }
-    if (existing.shipmentStatus && COURIER_DRIVEN_STATUSES.includes(status)) {
-      throw new BadRequestException({
-        label: 'Set By The Delivery',
-        detail: 'This order is shipped. Update its shipment status and the order follows it.',
-      });
-    }
-
-    if (existing.shipmentStatus && !isOpenToStaff(status, existing.shipmentStatus)) {
+    if (!isOpenToStaff(status, shipmentStatus)) {
       throw new BadRequestException({
         label: 'Status Change Not Allowed',
         detail:
@@ -361,56 +305,14 @@ export class OrdersDomainService {
       });
     }
 
-    const patch = this.statusPatch(existing, await this.resolveHandOver(existing.id, status));
-    // Cancelling the order cancels a shipment the courier never collected
-    if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT && existing.shipmentStatus) {
-      patch.shipmentStatus = OrderShipmentStatusValues.CANCELLED;
+    const patch: Partial<NewOrder> = { status };
+    if (CANCELLED_STATUSES.includes(status)) {
+      Object.assign(patch, { cancelledAt: new Date(), cancelledByCustomer: false, onHold: false, holdReason: null });
+      if (status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) await this.cancelOpenQuantities(existing.id);
     }
     const entity = await this.repository.update(existing.id, patch);
     this.logger.log(`Order ${entity.orderNumber} status ${existing.status} -> ${entity.status}`);
-    return OrderDto.from(entity);
-  }
-
-  // Moves the shipment to its next shipment status, and the order with it where the status says so — in transit
-  // fulfils it, delivered delivers it, a return to origin returns it
-  async updateShipmentStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<OrderDto> {
-    const existing = await this.requireOrder(id);
-    if (!existing.shipmentStatus) {
-      throw new BadRequestException({
-        label: 'Not A Delivery Order',
-        detail: 'This order is not shipped, so it has no shipment status. Change the order status instead.',
-      });
-    }
-    if (existing.onHold && shipmentStatus !== OrderShipmentStatusValues.CANCELLED) throw onHold();
-    if (SHIPMENT_UNDO_STEPS[existing.shipmentStatus] === shipmentStatus) throw undoOnly();
-
-    if (!SHIPMENT_STATUS_TRANSITIONS[existing.shipmentStatus].includes(shipmentStatus)) {
-      throw new BadRequestException({
-        label: 'Status Change Not Allowed',
-        detail: `A shipment that is ${existing.shipmentStatus} cannot be moved to ${shipmentStatus}.`,
-      });
-    }
-    const requiredStatus = SHIPMENT_REQUIRES_ORDER[shipmentStatus];
-    if (requiredStatus && existing.status !== requiredStatus) {
-      throw new BadRequestException({
-        label: 'Order Not Ready',
-        detail: `The order must be ${requiredStatus} before its shipment can be moved to ${shipmentStatus}.`,
-      });
-    }
-
-    const effect = SHIPMENT_ORDER_EFFECT[shipmentStatus];
-    const patch: Partial<NewOrder> =
-      effect?.from.includes(existing.status) === true
-        ? this.statusPatch(existing, await this.resolveHandOver(existing.id, effect.to))
-        : {};
-    patch.shipmentStatus = shipmentStatus;
-    if (shipmentStatus === OrderShipmentStatusValues.DELIVERED) Object.assign(patch, this.deliveredPatch(existing));
-
-    const entity = await this.repository.update(existing.id, patch);
-    this.logger.log(
-      `Order ${entity.orderNumber} delivery ${existing.shipmentStatus} -> ${shipmentStatus} (order ${entity.status})`,
-    );
-    return OrderDto.from(entity);
+    return OrderDto.from({ ...entity, deliveryStatus: existing.deliveryStatus, shipmentStatus });
   }
 
   // Changes the quantity, price and tax rate of one line of an order staff placed, and the order's totals with it
@@ -445,117 +347,71 @@ export class OrdersDomainService {
     return { success: true, message: `Charges of ${order.orderNumber} updated.` };
   }
 
-  // Moves the shipment forward to what the courier reports, skipped steps included, and never back: a late or replayed
-  // update behind it is ignored, a failed delivery may go out again, and delivered, returned or lost are final. The
-  // first report that the courier has the parcel fulfils an order still waiting in the store, and a delivery delivers
-  // it. Null when there is nothing to do: the status is not one a courier reports, the order waits for no courier,
-  // it already stands there, or the update is behind it
-  async applyCourierStatus(id: string, shipmentStatus: OrderShipmentStatus): Promise<OrderDto | null> {
-    const existing = await this.requireOrder(id);
-    if (!COURIER_REPORTED_STATUSES.includes(shipmentStatus)) return null;
-    const moves = existing.shipmentStatus ? (COURIER_STATUS_MOVES[existing.shipmentStatus] ?? []) : [];
-    if (!moves.includes(shipmentStatus)) {
-      if (existing.shipmentStatus !== shipmentStatus) {
-        this.logger.log(
-          `Order ${existing.orderNumber} ignored courier update ${shipmentStatus}; its shipment stays ${existing.shipmentStatus}`,
-        );
-      }
-      return null;
-    }
-
-    const patch: Partial<NewOrder> = BEFORE_FULFILLMENT_STATUSES.includes(existing.status)
-      ? this.statusPatch(existing, await this.resolveHandOver(existing.id, OrderStatusValues.FULFILLED))
-      : {};
-    patch.shipmentStatus = shipmentStatus;
-    if (shipmentStatus === OrderShipmentStatusValues.DELIVERED && !existing.deliveredAt) {
-      Object.assign(patch, this.deliveredPatch(existing));
-    }
-
-    const entity = await this.repository.update(existing.id, patch);
-    this.logger.log(
-      `Order ${entity.orderNumber} shipment ${existing.shipmentStatus} -> ${shipmentStatus} by courier (order ${entity.status})`,
-    );
-    return OrderDto.from(entity);
-  }
-
   // Records what a B2B order was placed on, in the caller's transaction
   async recordB2bTerms(data: NewB2bOrderTerms): Promise<void> {
     await this.repository.createB2bTerms(data);
   }
 
-  // Closes the delivery a B2B order just handed over, in the caller's transaction: what it took moves onto each line's
-  // shipped quantity, its stock and packages onto the delivery, and an order with something left to ship opens again
-  // for its next delivery — waiting to be packed, with nothing on its way. Returns whether it opened again
-  async closeB2bDelivery(order: Order, orderDeliveryId: string): Promise<boolean> {
-    await this.repository.tagIssuedAllocations(order.id, orderDeliveryId);
-    await this.repository.shipFulfilledItems(order.id);
-    await this.repository.update(order.id, { transportDocumentNumber: null, transportDocumentDate: null });
-    const items = await this.repository.findItemsByOrderId(order.id);
-    const rest = items.some((item) => new Decimal(item.quantity).gt(item.shippedQuantity));
-    if (!rest) return false;
-    await this.repository.update(order.id, {
-      status: OrderStatusValues.UNFULFILLED,
-      shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
-      fulfilledAt: null,
-    });
-    this.logger.log(`B2B order ${order.orderNumber} opened again for what is left to ship`);
-    return true;
-  }
-
-  // Records the transport document a B2B order's next delivery travels with, in place of any recorded before
-  async setTransportDocument(order: Order, document: { number: string; date: string }): Promise<SuccessResponseDto> {
-    if (order.type !== OrderTypeValues.B2B) {
-      throw new BadRequestException({
-        label: 'Not a Transfer',
-        detail: `${order.orderNumber} goes to a customer; its courier carries its paperwork.`,
+  // Records what one of the order's deliveries took as it left, in the caller's transaction: each line delivered that
+  // much more and, when the rest of a shop order's lines does not follow, what did not go cancelled. The order is done
+  // once nothing is left to go — in full, or in part with the rest cancelled — and with its customer at once when nobody
+  // ships it
+  async applyGoodsIssue(
+    orderId: string,
+    shipped: Map<string, number>,
+    options: { cancelRest: boolean; handedToCustomer: boolean },
+  ): Promise<void> {
+    const order = await this.requireOrder(orderId);
+    for (const item of await this.repository.findItemsByOrderId(order.id)) {
+      const delivered = new Decimal(item.deliveredQuantity).plus(shipped.get(item.id) ?? 0);
+      const cancelled = options.cancelRest
+        ? new Decimal(item.quantity).minus(delivered)
+        : new Decimal(item.cancelledQuantity);
+      await this.repository.updateItem(item.id, {
+        deliveredQuantity: delivered.toNumber(),
+        cancelledQuantity: Decimal.max(cancelled, 0).toNumber(),
       });
     }
-    await this.repository.update(order.id, {
-      transportDocumentNumber: document.number,
-      transportDocumentDate: document.date,
-    });
-    this.logger.log(`B2B order ${order.orderNumber} travels with transport document ${document.number}`);
-    return { success: true, message: `Transport document ${document.number} recorded on ${order.orderNumber}.` };
+    const patch = await this.settledPatch(order);
+    if (options.handedToCustomer && HANDED_OVER_STATUSES.includes(patch.status ?? order.status)) {
+      Object.assign(patch, this.deliveredPatch(order));
+    }
+    if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
   }
 
-  // Takes a B2B delivery back after it left, in the caller's transaction: each line ships that much less and the order,
-  // done or waiting, waits to ship it again; one being packed keeps its packing. Returns whether it waits now
-  async reopenTakenBack(order: Order, takenBack: Map<string, number>): Promise<boolean> {
+  // Records that the customer has what the order's delivery brought: the moment, and the money collected at the door
+  async markDelivered(orderId: string): Promise<void> {
+    const order = await this.requireOrder(orderId);
+    if (order.deliveredAt) return;
+    await this.repository.update(order.id, this.deliveredPatch(order));
+  }
+
+  // Takes back what a delivery of the order took after it left, in the caller's transaction: each line delivered that
+  // much less, and the order waits for it to go again
+  async applyTakeBack(orderId: string, takenBack: Map<string, number>): Promise<void> {
+    const order = await this.requireOrder(orderId);
     for (const item of await this.repository.findItemsByOrderId(order.id)) {
       const quantity = takenBack.get(item.id);
       if (quantity === undefined) continue;
       await this.repository.updateItem(item.id, {
-        shippedQuantity: new Decimal(item.shippedQuantity).minus(quantity).toNumber(),
+        deliveredQuantity: new Decimal(item.deliveredQuantity).minus(quantity).toNumber(),
       });
     }
-    if (order.status !== OrderStatusValues.FULFILLED && order.status !== OrderStatusValues.UNFULFILLED) return false;
-    await this.repository.update(order.id, {
-      status: OrderStatusValues.UNFULFILLED,
-      shipmentStatus: OrderShipmentStatusValues.NOT_SHIPPED,
-      fulfilledAt: null,
-    });
-    this.logger.log(`B2B order ${order.orderNumber} waits to ship what its taken-back delivery carried`);
-    return true;
+    const patch = await this.settledPatch(order);
+    if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
   }
 
-  // Brings a B2B order's lines to what its PO still orders of each, in the caller's transaction, while it waits for its
-  // next delivery — never while it is being packed, and never below what earlier deliveries shipped. The caller has
-  // freed what the order held. An order with nothing left to ship is done: fulfilled once something shipped, cancelled
-  // otherwise. Returns whether it still has something to ship
-  async followPurchaseOrder(order: Order, dues: Map<string, number>): Promise<boolean> {
-    if (order.status !== OrderStatusValues.UNFULFILLED) {
-      throw new ConflictException({
-        label: 'Order Being Packed',
-        detail: `${order.orderNumber} is being packed at the supplying site; change the purchase order once it has left.`,
-      });
-    }
+  // Brings an intercompany order's lines to what its PO still orders of each, in the caller's transaction — never below
+  // what its deliveries took. An order with nothing left to go is done: fulfilled once something went, cancelled
+  // otherwise
+  async followPurchaseOrder(order: Order, dues: Map<string, number>): Promise<void> {
     const items = await this.repository.findItemsByOrderId(order.id);
     const dueOf = (item: OrderItem): number => {
       const due = item.purchaseOrderItemId === null ? undefined : dues.get(item.purchaseOrderItemId);
       if (due === undefined) throw new InternalServerErrorException(`${order.orderNumber} has a line its PO doesn't.`);
       return due;
     };
-    const below = items.filter((item) => new Decimal(dueOf(item)).lt(item.shippedQuantity));
+    const below = items.filter((item) => new Decimal(dueOf(item)).lt(item.deliveredQuantity));
     if (below.length > 0) {
       throw new ConflictException({
         label: 'Already Shipped',
@@ -568,25 +424,20 @@ export class OrdersDomainService {
       await this.repository.updateItem(item.id, { quantity, ...lineAmounts(item.unitPrice, quantity, item.taxRate) });
     }
     await this.applyTotals(order);
-    const refreshed = await this.repository.findItemsByOrderId(order.id);
-    if (refreshed.some((item) => new Decimal(item.quantity).gt(item.shippedQuantity))) return true;
-    const shipped = refreshed.some((item) => new Decimal(item.shippedQuantity).gt(0));
-    await this.repository.update(order.id, {
-      status: shipped ? OrderStatusValues.FULFILLED : OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT,
-      shipmentStatus: shipped ? OrderShipmentStatusValues.IN_TRANSIT : OrderShipmentStatusValues.CANCELLED,
-      ...(shipped ? {} : { cancelledAt: new Date() }),
-    });
-    this.logger.log(`B2B order ${order.orderNumber} ${shipped ? 'fulfilled' : 'cancelled'} with its purchase order`);
-    return false;
+    const patch = await this.settledPatch(order);
+    if (patch.status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) patch.cancelledAt = new Date();
+    if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
   }
 
-  // Pauses an order that still waits or is being packed; nothing moves until the hold is lifted
+  // Pauses an order that still waits to go; its delivery pauses with it, which the caller sees to, and nothing moves
+  // until the hold is lifted
   async hold(id: string, reason: string): Promise<OrderDto> {
-    const existing = await this.requireOrder(id);
+    const existing = await this.requireOrderWithState(id);
+    if (existing.type === OrderTypeValues.B2B) throw followsPurchaseOrder(existing);
     if (existing.onHold) {
       throw new ConflictException({ label: 'Already On Hold', detail: 'This order is already on hold.' });
     }
-    if (!HOLDABLE_STATUSES.includes(existing.status)) {
+    if (existing.status !== OrderStatusValues.UNFULFILLED) {
       throw new BadRequestException({
         label: 'Cannot Hold Order',
         detail: 'Only an order that has not been handed over can be put on hold.',
@@ -594,41 +445,26 @@ export class OrdersDomainService {
     }
     const entity = await this.repository.update(id, { onHold: true, holdReason: reason });
     this.logger.log(`Order ${entity.orderNumber} put on hold`);
-    return OrderDto.from(entity);
+    return OrderDto.from({
+      ...entity,
+      deliveryStatus: existing.deliveryStatus,
+      shipmentStatus: existing.shipmentStatus,
+    });
   }
 
-  // Lifts the hold; the order carries on from the status it was paused at
+  // Lifts the hold; the order and its delivery carry on from where they were paused
   async releaseHold(id: string): Promise<OrderDto> {
-    const existing = await this.requireOrder(id);
+    const existing = await this.requireOrderWithState(id);
     if (!existing.onHold) {
       throw new ConflictException({ label: 'Not On Hold', detail: 'This order is not on hold.' });
     }
     const entity = await this.repository.update(id, { onHold: false, holdReason: null });
     this.logger.log(`Order ${entity.orderNumber} hold lifted`);
-    return OrderDto.from(entity);
-  }
-
-  // Takes the order back its last step with its shipment, refused when it moved since requireUndoable checked it
-  async undoStep(order: Order, action: OrderUndoAction): Promise<SuccessResponseDto> {
-    const step = ORDER_UNDO_STEPS[order.status];
-    if (!step) throw new ConflictException(UNDO_REFUSED[action]);
-    const patch: Partial<NewOrder> = { status: step.to };
-    const shipmentStatus = order.shipmentStatus ? SHIPMENT_UNDO_STEPS[order.shipmentStatus] : undefined;
-    if (shipmentStatus) patch.shipmentStatus = shipmentStatus;
-
-    if (!(await this.repository.updateInState(order.id, order, patch))) {
-      throw new ConflictException(UNDO_REFUSED[action]);
-    }
-    this.logger.log(
-      `Order ${order.orderNumber} undone ${order.status} -> ${step.to}, shipment ${order.shipmentStatus} -> ${shipmentStatus ?? order.shipmentStatus}`,
-    );
-    return {
-      success: true,
-      message:
-        action === OrderActionValues.UNDO_PICK_LIST
-          ? `${order.orderNumber} is back to Unfulfilled.`
-          : `Packing of ${order.orderNumber} reopened.`,
-    };
+    return OrderDto.from({
+      ...entity,
+      deliveryStatus: existing.deliveryStatus,
+      shipmentStatus: existing.shipmentStatus,
+    });
   }
 
   // Sets where the order's money stands, as staff say: unpaid, partly or fully paid, or cash on delivery and its
@@ -671,7 +507,6 @@ export class OrdersDomainService {
         type: input.type,
         channel: OrderSourceValues.ONLINE,
         status: OrderStatusValues.UNFULFILLED,
-        shipmentStatus: initialShipmentStatus(input.type),
         paymentStatus: payment.paymentStatus,
         partyId: input.partyId,
         customerName: input.customerName,
@@ -715,33 +550,6 @@ export class OrdersDomainService {
     const existing = await this.repository.findById(id);
     if (!existing) throw new NotFoundException('Order not found.');
     return existing;
-  }
-
-  // A hand-over that leaves part of a line behind — stock ran short when it was packed — makes the order partially
-  // fulfilled. Any other status passes through unchanged
-  private async resolveHandOver(orderId: string, status: OrderStatus): Promise<OrderStatus> {
-    if (status !== OrderStatusValues.FULFILLED) return status;
-    const items = await this.repository.findItemsByOrderId(orderId);
-    return items.some((item) => item.fulfilledQuantity < item.quantity)
-      ? OrderStatusValues.PARTIALLY_FULFILLED
-      : OrderStatusValues.FULFILLED;
-  }
-
-  // What reaching a status writes besides the status itself: the moment it happened, and on a cancelled order who
-  // cancelled it and the end of its hold. Only staff move an order here, so a cancellation is theirs
-  private statusPatch(order: Order, status: OrderStatus): Partial<NewOrder> {
-    const now = new Date();
-    const patch: Partial<NewOrder> = { status };
-    if (isHandedOver(status)) {
-      patch.fulfilledAt = now;
-      // An order nobody ships reaches its customer as it is handed over
-      if (!order.shipmentStatus) Object.assign(patch, this.deliveredPatch(order));
-    } else if (CANCELLED_STATUSES.includes(status)) {
-      patch.cancelledAt = now;
-      patch.cancelledByCustomer = false;
-      patch.onHold = false;
-    }
-    return patch;
   }
 
   // What the customer having the goods writes: the moment, and the money collected at the door. An order staff placed
@@ -789,23 +597,6 @@ export class OrdersDomainService {
     return { result: rows.map(OrderTableRowDto.fromRow), count };
   }
 
-  // Returns one page of the order's picks that still have units to pack, in the order a packer walks the store unless
-  // sorted otherwise
-  async findNotPackedForTable(
-    orderId: string,
-    state: TableState,
-  ): Promise<{ result: OrderNotPackedRowDto[]; count: number }> {
-    const orderBy = FilterProcessor.buildOrderBy(state.sort, OrdersDomainService.NOT_PACKED_SORT_FIELD_MAP);
-    const { limit = 20, offset = 0 } = state.pagination;
-    const { result, count } = await this.repository.findNotPacked(orderId, {
-      where: FilterProcessor.buildSearch(state.search, OrdersDomainService.NOT_PACKED_SEARCH_FIELD_MAP),
-      orderBy: [...orderBy, ...notPackedWalkingOrder],
-      limit,
-      offset,
-    });
-    return { result: result.map((row) => OrderNotPackedRowDto.from(row)), count };
-  }
-
   // Counts an order's items, for its Items tab
   async findCounts(id: string): Promise<OrderCountsDto> {
     return OrderCountsDto.from(await this.repository.findCountsOrThrow(id));
@@ -823,17 +614,12 @@ export class OrdersDomainService {
     return this.repository.findItemsByOrderId(orderId);
   }
 
-  // What the order's current delivery carries, quant by quant, with the cost each left at
-  findRoundStock(orderId: string): Promise<{ quantity: number; unitCost: bigint }[]> {
-    return this.repository.findRoundStock(orderId);
+  // What every line of the order is made of, as copied when it was placed
+  findItemComponents(orderId: string): Promise<OrderItemComponent[]> {
+    return this.repository.findItemComponentsByOrderId(orderId);
   }
 
-  // The stock a B2B delivery took, quant by quant, with its lot, supplier and cost
-  findShippedStock(orderDeliveryId: string): Promise<ShippedStockRow[]> {
-    return this.repository.findShippedStock(orderDeliveryId);
-  }
-
-  // The B2B order a site of ours keeps for a PO, if it placed one
+  // The intercompany order a site of ours keeps for a PO, if it placed one
   findB2bByPurchaseOrder(purchaseOrderId: string): Promise<Order | undefined> {
     return this.repository.findByPurchaseOrderId(purchaseOrderId);
   }
@@ -841,14 +627,6 @@ export class OrdersDomainService {
   // Loads an order's row, throwing when it is out of reach
   findRowOrThrow(id: string): Promise<Order> {
     return this.requireOrder(id);
-  }
-
-  // Returns the order when it can take the undo named now, refusing a paused order or one standing anywhere else
-  async requireUndoable(id: string, action: OrderUndoAction): Promise<Order> {
-    const existing = await this.requireOrder(id);
-    if (existing.onHold) throw onHold();
-    if (!orderActions(existing).includes(action)) throw new ConflictException(UNDO_REFUSED[action]);
-    return existing;
   }
 
   // Removes one line of an order staff placed, with what it is made of, and recomputes the order's totals
@@ -881,6 +659,38 @@ export class OrdersDomainService {
     const line = await this.repository.findItem(orderId, itemId);
     if (!line) throw new NotFoundException('Order item not found.');
     return line;
+  }
+
+  // The status the order's lines now settle it at, with when it got there: waiting while nothing went, done in full or
+  // in part once nothing is left to go — cancelled when nothing went at all — and partly delivered between. Empty when
+  // the order already stands there
+  private async settledPatch(order: Order): Promise<Partial<NewOrder>> {
+    const items = await this.repository.findItemsByOrderId(order.id);
+    const delivered = items.some((item) => new Decimal(item.deliveredQuantity).gt(0));
+    const open = items.some((item) =>
+      new Decimal(item.quantity).gt(new Decimal(item.deliveredQuantity).plus(item.cancelledQuantity)),
+    );
+    const cancelled = items.some((item) => new Decimal(item.cancelledQuantity).gt(0));
+    let status: OrderStatus = OrderStatusValues.FULFILLED;
+    if (!delivered) {
+      status = open ? OrderStatusValues.UNFULFILLED : OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT;
+    } else if (open || cancelled) {
+      status = OrderStatusValues.PARTIALLY_FULFILLED;
+    }
+    if (status === order.status) return {};
+    const patch: Partial<NewOrder> = { status };
+    if (!open && delivered) patch.fulfilledAt = new Date();
+    if (status === OrderStatusValues.UNFULFILLED) patch.fulfilledAt = null;
+    return patch;
+  }
+
+  // Cancels what is still to go of every line of the order
+  private async cancelOpenQuantities(orderId: string): Promise<void> {
+    for (const item of await this.repository.findItemsByOrderId(orderId)) {
+      await this.repository.updateItem(item.id, {
+        cancelledQuantity: new Decimal(item.quantity).minus(item.deliveredQuantity).toNumber(),
+      });
+    }
   }
 
   // Totals the order again from its lines as they now stand and the charges given, refusing a discount larger than
@@ -931,17 +741,6 @@ const EDIT_LOCK_DETAIL: Record<OrderEditLock, string> = {
   [OrderEditLockValues.STOCK_SET_ASIDE]: 'Stock is already set aside or packed for this order, so its items are fixed.',
 };
 
-const UNDO_REFUSED: Record<OrderUndoAction, { label: string; detail: string }> = {
-  [OrderActionValues.UNDO_PICK_LIST]: {
-    label: 'Cannot Go Back',
-    detail: 'Only an order still being packed goes back to unfulfilled, so reopen its packing first if it is packed.',
-  },
-  [OrderActionValues.UNDO_PACKING]: {
-    label: 'Cannot Reopen Packing',
-    detail: 'Only a packed order with no courier booked can be reopened, so cancel its pickup first if one is booked.',
-  },
-};
-
 interface RefusedLine {
   field: string;
   message: string;
@@ -987,14 +786,6 @@ function orderMinor(amount: CurrencyAmountDto, currencyCode: string, field: stri
   return majorToMinor(amount.value, currencyCode as CurrencyCode, field);
 }
 
-// The address a delivery order goes to, with the city, state and postalCode a courier needs
-// A delivery order starts with its shipment not yet handed to a courier; any other order has no shipment
-function initialShipmentStatus(type: OrderType): OrderShipmentStatus | null {
-  return type === OrderTypeValues.DELIVERY || type === OrderTypeValues.B2B
-    ? OrderShipmentStatusValues.NOT_SHIPPED
-    : null;
-}
-
 function onHold(): ConflictException {
   return new ConflictException({
     label: 'Order On Hold',
@@ -1002,14 +793,10 @@ function onHold(): ConflictException {
   });
 }
 
-// Refuses a step back asked as a plain status change, since only its undo gives back what the step did to stock
-function undoOnly(): BadRequestException {
-  return new BadRequestException({
-    label: 'Status Change Not Allowed',
-    detail: 'Use Back to Unfulfilled or Reopen Packing to take the order back, so its stock and packages follow.',
+// Refuses a change to an order another of our companies placed, which follows its purchase order
+function followsPurchaseOrder(order: Pick<Order, 'orderNumber'>): ConflictException {
+  return new ConflictException({
+    label: 'Follows Its Purchase Order',
+    detail: `${order.orderNumber} was placed by another of our companies; it changes with their purchase order.`,
   });
-}
-
-function isHandedOver(status: OrderStatus): boolean {
-  return status === OrderStatusValues.FULFILLED || status === OrderStatusValues.PARTIALLY_FULFILLED;
 }

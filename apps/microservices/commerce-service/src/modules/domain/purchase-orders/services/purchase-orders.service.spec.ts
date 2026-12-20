@@ -19,7 +19,10 @@ const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderL
 });
 
 function serviceWith(repository: Partial<Record<keyof PurchaseOrdersDomainRepository, jest.Mock>>) {
-  return new PurchaseOrdersDomainService(repository as unknown as PurchaseOrdersDomainRepository);
+  return new PurchaseOrdersDomainService({
+    findSupplyingSiteId: jest.fn().mockResolvedValue(null),
+    ...repository,
+  } as unknown as PurchaseOrdersDomainRepository);
 }
 
 beforeAll(() => Logger.overrideLogger(false));

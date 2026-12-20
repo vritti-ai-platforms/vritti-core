@@ -126,7 +126,7 @@ export class InboundDeliveriesDomainService {
 
   // Creates the delivery one of our sites shipped to the site, already on its way, numbered as the supplying site's
   // delivery note, without lines yet, in the caller's transaction
-  async createShipped(draft: OrderDeliveryDraft & { orderDeliveryId: string }): Promise<InboundDelivery> {
+  async createShipped(draft: OrderDeliveryDraft & { outboundDeliveryId: string }): Promise<InboundDelivery> {
     const deliveryNumber = await this.repository.generateDeliveryNumber();
     const created = await this.repository.create({
       supplierId: draft.supplierId,
@@ -139,7 +139,7 @@ export class InboundDeliveriesDomainService {
       trackingNumber: draft.trackingNumber ?? null,
       supplierDeliveryNoteNumber: draft.supplierDeliveryNoteNumber ?? null,
       supplierDeliveryNoteDate: draft.supplierDeliveryNoteDate ?? null,
-      orderDeliveryId: draft.orderDeliveryId,
+      outboundDeliveryId: draft.outboundDeliveryId,
     });
     this.logger.log(`Created shipped inbound delivery ${deliveryNumber} at site ${draft.siteId}`);
     return created;
@@ -238,8 +238,8 @@ export class InboundDeliveriesDomainService {
   }
 
   // Loads the delivery a hand-over of one of our sites became at the receiving site, throwing when there is none
-  async findDetailByOrderDeliveryOrThrow(orderDeliveryId: string): Promise<InboundDeliveryRow> {
-    const delivery = await this.repository.findDetailByOrderDelivery(orderDeliveryId);
+  async findDetailByOutboundDeliveryOrThrow(outboundDeliveryId: string): Promise<InboundDeliveryRow> {
+    const delivery = await this.repository.findDetailByOutboundDelivery(outboundDeliveryId);
     if (delivery) return delivery;
     throw new NotFoundException('The receiving site has no delivery for this hand-over.');
   }

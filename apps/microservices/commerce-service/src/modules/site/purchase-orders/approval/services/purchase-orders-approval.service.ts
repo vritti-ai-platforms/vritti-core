@@ -12,7 +12,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders, parseSiteContexts } from '@vritti/platform/tenancy';
-import { type Order, PurchaseOrderStatusValues } from '@/db/schema';
+import { type OutboundDelivery, PurchaseOrderStatusValues } from '@/db/schema';
 import {
   InternalSupplyService,
   type InternalSupplySites,
@@ -39,7 +39,7 @@ export class PurchaseOrdersApprovalService {
   // approval when its supplier's terms in force at the site ask for it, the threshold compared in the currency of the
   // supplier's purchasing-org record; an approved PO goes out as approved. Once sent, what it ordered is recorded when
   // the site updates supplier items from its orders, all in one transaction. A PO to one of our sites is confirmed
-  // instead — its lines priced first when an invoice follows — and the supplying site's order is placed with it
+  // instead — its lines priced first when an invoice follows — and the supplying site's delivery is opened with it
   async send(dto: SendPurchaseOrderDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const sites = this.internalSitesOf(po, dto);
@@ -49,7 +49,7 @@ export class PurchaseOrdersApprovalService {
         const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites) : null;
         const status = await this.purchaseOrdersService.sendApproved(po, readied);
         if (sites && status === PurchaseOrderStatusValues.CONFIRMED) {
-          return this.internalSupplyService.placeOrder(po, sites);
+          return this.internalSupplyService.placeDelivery(po, sites);
         }
         await this.recordSentOrder(po, lines, headers);
         return null;
@@ -82,7 +82,7 @@ export class PurchaseOrdersApprovalService {
         readied,
       );
       if (sites && reached === PurchaseOrderStatusValues.CONFIRMED) {
-        return { reached, placed: await this.internalSupplyService.placeOrder(priced, sites) };
+        return { reached, placed: await this.internalSupplyService.placeDelivery(priced, sites) };
       }
       if (reached === PurchaseOrderStatusValues.SENT) await this.recordSentOrder(po, lines, headers);
       return { reached, placed: null };
@@ -151,9 +151,13 @@ export class PurchaseOrdersApprovalService {
   }
 
   // What sending a PO did: sent to its supplier, or confirmed with the order the supplying site keeps for it
-  private sentMessage(po: PurchaseOrderRow, placed: Order | null, sites: InternalSupplySites | null): string {
+  private sentMessage(
+    po: PurchaseOrderRow,
+    placed: OutboundDelivery | null,
+    sites: InternalSupplySites | null,
+  ): string {
     if (!placed || !sites) return `Purchase order "${po.poNumber}" sent.`;
-    return `Purchase order "${po.poNumber}" confirmed; ${sites.supplyingSite.name} has order ${placed.orderNumber} to supply it.`;
+    return `Purchase order "${po.poNumber}" confirmed; ${sites.supplyingSite.name} has delivery ${placed.deliveryNumber} to send it.`;
   }
 
   // Gathers the caller and the current approvers of the supplier's terms in force at the PO's site

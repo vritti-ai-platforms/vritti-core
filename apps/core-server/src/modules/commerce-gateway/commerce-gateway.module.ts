@@ -67,6 +67,7 @@ import { InventoryItemsResolver } from './site-api/inventory-items/inventory-ite
 import { LocationsGatewayController } from './site-api/locations/locations-gateway.controller';
 import { SiteOfferingsGatewayController } from './site-api/offerings/offerings-gateway.controller';
 import { OrdersGatewayController } from './site-api/orders/orders-gateway.controller';
+import { OutboundDeliveriesGatewayController } from './site-api/outbound-deliveries/outbound-deliveries-gateway.controller';
 import { PosTerminalsGatewayController } from './site-api/pos-terminals/pos-terminals-gateway.controller';
 import { PurchaseOrdersGatewayController } from './site-api/purchase-orders/purchase-orders-gateway.controller';
 import { PurchasesGatewayController } from './site-api/purchases/purchases-gateway.controller';
@@ -99,6 +100,7 @@ import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/
     LeCatalogsGatewayController,
     SiteCatalogsGatewayController,
     OrdersGatewayController,
+    OutboundDeliveriesGatewayController,
     PosTerminalsGatewayController,
     PurchaseOrdersGatewayController,
     PurchasesGatewayController,

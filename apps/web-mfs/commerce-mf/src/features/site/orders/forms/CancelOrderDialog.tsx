@@ -9,21 +9,21 @@ import type React from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { useUpdateOrderStatus } from '@/hooks/site/orders';
 import { LocationRoleValues } from '@/schemas/locations';
+import { type OrderData } from '@/schemas/orders';
 import {
   type CancelOrderFormData,
   cancelOrderSchema,
   MATERIAL_RETURN_OPTIONS,
-  type OrderData,
-  type OrderPackage,
-  type OrderPackageMaterial,
+  type OutboundDeliveryPackage,
+  type OutboundDeliveryPackageMaterial,
   restockMaterialDefaults,
   toMaterialReturns,
-} from '@/schemas/orders';
+} from '@/schemas/outbound-deliveries';
 import { LocationSelector } from '@/selectors/location';
 
 interface CancelOrderDialogProps {
   order: OrderData;
-  packages: OrderPackage[];
+  packages: OutboundDeliveryPackage[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -32,7 +32,7 @@ interface CancelOrderDialogProps {
 // storage location at the site, starting at the one it came from, or is written off as wasted
 export const CancelOrderDialog: React.FC<CancelOrderDialogProps> = ({ order, packages, onSuccess, onCancel }) => {
   const fmt = useFormatters();
-  const materials = new Map<string, { pkg: OrderPackage; material: OrderPackageMaterial }>(
+  const materials = new Map<string, { pkg: OutboundDeliveryPackage; material: OutboundDeliveryPackageMaterial }>(
     packages.flatMap((pkg) => pkg.materials.map((material) => [material.id, { pkg, material }] as const)),
   );
   const form = useForm<CancelOrderFormData>({

@@ -27,6 +27,7 @@ export {
 export { SITE_LOCATIONS } from './locations';
 export { LE_OFFERINGS, ORG_OFFERINGS, SITE_OFFERINGS } from './offerings';
 export { SITE_ORDERS } from './orders';
+export { SITE_OUTBOUND_DELIVERIES } from './outbound-deliveries';
 export { ORG_PACKAGING_TYPES } from './packaging-types';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';

@@ -1,4 +1,4 @@
-import { isSerialTracked } from '@domain/order-allocations/order-stock-plan';
+import { isSerialTracked } from '@domain/delivery-allocations/delivery-stock-plan';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';

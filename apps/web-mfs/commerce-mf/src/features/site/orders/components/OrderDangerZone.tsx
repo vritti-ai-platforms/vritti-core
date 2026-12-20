@@ -4,15 +4,21 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { Ban } from 'lucide-react';
 import type React from 'react';
-import { useOrderPickList, useUpdateOrderStatus } from '@/hooks/site/orders';
-import type { OrderData, OrderStatus } from '@/schemas/orders';
+import { useOrderOutboundDeliveries, useUpdateOrderStatus } from '@/hooks/site/orders';
+import { useOutboundDeliveryPickList } from '@/hooks/site/outbound-deliveries';
+import type { OrderData } from '@/schemas/orders';
+import { type OutboundDeliveryStatus, OutboundDeliveryStatusValues } from '@/schemas/outbound-deliveries';
 import { CancelOrderDialog } from '../forms/CancelOrderDialog';
 
-const PACKAGE_STATUSES: OrderStatus[] = ['PACKING_IN_PROGRESS', 'SHIPMENT_PENDING', 'READY_FOR_PICKUP'];
+const PACKAGE_STATUSES: OutboundDeliveryStatus[] = [
+  OutboundDeliveryStatusValues.PACKING,
+  OutboundDeliveryStatusValues.PACKED,
+  OutboundDeliveryStatusValues.READY_FOR_PICKUP,
+];
 
-// The order's one destructive action: cancelling it. Before it is handed over its shipment is cancelled with it, and
-// packaging material in its packages goes back to stock or is written off, as staff choose; after, the parcel is
-// already with the courier and the order is only marked cancelled
+// The order's one destructive action: cancelling it. What has not left is taken off its delivery, and packaging
+// material in that delivery's packages goes back to stock or is written off, as staff choose; once everything has left,
+// the order is only marked cancelled
 export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
   const confirm = useConfirm();
   const cancelDialog = useDialog();
@@ -20,8 +26,10 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
 
   const isFulfilled = order.status === 'FULFILLED' || order.status === 'PARTIALLY_FULFILLED';
   const canCancel = order.availableActions.includes('CANCEL');
-  // Packages, and with them packaging material out of stock, exist from packing until the hand-over
-  const pickListQuery = useOrderPickList(canCancel && PACKAGE_STATUSES.includes(order.status) ? order.id : null);
+  // Packages, and with them packaging material out of stock, exist on a delivery from packing until it leaves
+  const deliveriesQuery = useOrderOutboundDeliveries(order.id, { enabled: canCancel });
+  const packing = deliveriesQuery.data?.find((delivery) => PACKAGE_STATUSES.includes(delivery.status));
+  const pickListQuery = useOutboundDeliveryPickList(packing ? packing.id : null);
   const packages = pickListQuery.data?.packages ?? [];
   const hasMaterial = packages.some((pkg) => pkg.materials.length > 0);
 
@@ -33,8 +41,8 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
     void confirm({
       title: `Cancel "${order.orderNumber}"?`,
       description: isFulfilled
-        ? 'The order is marked cancelled after fulfillment. Its parcel is already with the courier. This cannot be undone.'
-        : 'The order stops here and its shipment is cancelled. This cannot be undone.',
+        ? 'The order is marked cancelled after delivery. What it sent has already left. This cannot be undone.'
+        : 'The order stops here and what has not left is taken off its outbound delivery. This cannot be undone.',
       confirmLabel: 'Cancel Order',
       variant: 'destructive',
       onConfirm: () =>
@@ -53,12 +61,12 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
         title="Cancel Order"
         description={
           isFulfilled
-            ? 'Mark this order cancelled after it was handed over. It stays on record. Its payment is not refunded automatically yet.'
-            : 'Stop this order before it is handed over. It stays on record. Its payment is not refunded automatically yet.'
+            ? 'Mark this order cancelled after it was delivered. It stays on record. Its payment is not refunded automatically yet.'
+            : 'Stop this order before it is delivered. It stays on record. Its payment is not refunded automatically yet.'
         }
         buttonText="Cancel Order"
         onClick={handleCancel}
-        disabled={pickListQuery.isLoading}
+        disabled={deliveriesQuery.isLoading || pickListQuery.isLoading}
         isLoading={statusMutation.isPending}
         permission={SITE_ORDERS.edit}
       />
@@ -67,7 +75,7 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
         icon={Ban}
         iconVariant="destructive"
         title={`Cancel "${order.orderNumber}"?`}
-        description="The order stops here and its shipment is cancelled. Say where each packaging material in its packages goes. This cannot be undone."
+        description="The order stops here and what has not left is taken off its outbound delivery. Say where each packaging material in its packages goes. This cannot be undone."
         content={(close) => <CancelOrderDialog order={order} packages={packages} onSuccess={close} onCancel={close} />}
       />
     </>

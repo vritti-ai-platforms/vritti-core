@@ -1,7 +1,8 @@
 import 'reflect-metadata';
+import type { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
 import type { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
-import type { OrderAllocationsDomainService } from '@domain/order-allocations/services/order-allocations.service';
 import type { OrdersDomainService } from '@domain/orders/services/orders.service';
+import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
@@ -40,10 +41,25 @@ const po = {
 } as PurchaseOrderRow;
 
 const lines = [
-  { id: 'po-line-1', inventoryItemId: 'item-1', inventoryItemName: 'Dolo 650', uomQty: 2, primaryUomQty: 20 },
+  {
+    id: 'po-line-1',
+    inventoryItemId: 'item-1',
+    inventoryItemName: 'Dolo 650',
+    uomQty: 2,
+    primaryUomQty: 20,
+    cancelledPrimaryQty: 0,
+    primaryUomUnitPrice: 0n,
+  },
 ] as PurchaseOrderItemRow[];
 
 function setup(quants: { inventoryItemId: string; quantity: number; unitCost: bigint }[]) {
+  const deliveriesService = {
+    assertTransferable: jest.fn().mockResolvedValue(new Map([['item-1', { name: 'Dolo 650', sku: 'dolo-650' }]])),
+    create: jest.fn().mockResolvedValue({ id: 'delivery-1', deliveryNumber: 'DLV-00001' }),
+  };
+  const ordersService = { createForPurchaseOrder: jest.fn(), recordB2bTerms: jest.fn() };
+  const allocationsService = { allocate: jest.fn() };
+  const partiesService = { requireLegalEntityPartyId: jest.fn().mockResolvedValue('party-le-a') };
   const itemsService = {
     setEstimatedPrices: jest.fn(),
     findRowsByPurchaseOrderIds: jest.fn().mockResolvedValue(lines),
@@ -58,13 +74,14 @@ function setup(quants: { inventoryItemId: string; quantity: number; unitCost: bi
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
     itemsService as unknown as PurchaseOrderItemsDomainService,
     enrollments as unknown as SupplierLeEnrollmentsDomainService,
-    {} as PartiesDomainService,
-    {} as OrdersDomainService,
-    {} as OrderAllocationsDomainService,
+    partiesService as unknown as PartiesDomainService,
+    ordersService as unknown as OrdersDomainService,
+    allocationsService as unknown as DeliveryAllocationsDomainService,
+    deliveriesService as unknown as OutboundDeliveriesDomainService,
     quantsRepository as unknown as InventoryItemQuantsDomainRepository,
     workspaces as unknown as SiteWorkspacesDomainService,
   );
-  return { service, itemsService, enrollments, workspaces };
+  return { service, itemsService, enrollments, workspaces, deliveriesService, ordersService, allocationsService };
 }
 
 describe('InternalSupplyService.prepare', () => {
@@ -124,5 +141,46 @@ describe('InternalSupplyService.prepare', () => {
     await expect(
       service.prepare(po, lines, { receivingSite: site({ siteId: 'site-other' }), supplyingSite: warehouse() }),
     ).rejects.toMatchObject({ response: { label: 'Wrong Sites' } });
+  });
+});
+
+describe('InternalSupplyService.placeDelivery', () => {
+  it('opens a transfer delivery from the PO lines at the supplying site with no order within one company', async () => {
+    const { service, deliveriesService, ordersService, allocationsService } = setup([]);
+    await service.placeDelivery(po, { receivingSite: site(), supplyingSite: warehouse() });
+    expect(ordersService.createForPurchaseOrder).not.toHaveBeenCalled();
+    expect(deliveriesService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'TRANSFER',
+        partyId: 'party-le-a',
+        receivingSiteId: 'site-benz',
+        shipped: true,
+        lines: [
+          {
+            source: 'purchaseOrder',
+            purchaseOrderItemId: 'po-line-1',
+            inventoryItemId: 'item-1',
+            name: 'Dolo 650',
+            code: 'dolo-650',
+            quantity: 20,
+          },
+        ],
+        transferTerms: expect.objectContaining({ buyerLegalEntityId: 'le-a', transferMarkupPercent: null }),
+      }),
+    );
+    expect(allocationsService.allocate).toHaveBeenCalledWith('delivery-1');
+  });
+
+  it('also places the order holding what is sold when the PO comes from another company', async () => {
+    const { service, deliveriesService, ordersService } = setup([]);
+    ordersService.createForPurchaseOrder.mockResolvedValue({ id: 'order-1' });
+    await service.placeDelivery(po, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() });
+    expect(ordersService.createForPurchaseOrder).toHaveBeenCalled();
+    expect(deliveriesService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        kind: 'INTERCOMPANY',
+        transferTerms: expect.objectContaining({ transferMarkupPercent: '10.00', paymentTermId: 'term-30' }),
+      }),
+    );
   });
 });

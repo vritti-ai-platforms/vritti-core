@@ -7,4 +7,4 @@ export const inboundDeliveryNumberSeq = commerceSchema.sequence('inbound_deliver
 export const stockAdjustmentCodeSeq = commerceSchema.sequence('stock_adjustment_code_seq');
 export const selfInvoiceNumberSeq = commerceSchema.sequence('self_invoice_number_seq');
 export const orderNumberSeq = commerceSchema.sequence('order_number_seq');
-export const orderDeliveryNumberSeq = commerceSchema.sequence('order_delivery_number_seq');
+export const outboundDeliveryNumberSeq = commerceSchema.sequence('outbound_delivery_number_seq');

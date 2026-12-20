@@ -8,8 +8,10 @@ import {
   customerBilling,
   customerBillingPayments,
   inventoryItems,
-  orderDeliveries,
+  orderItems,
   orders,
+  outboundDeliveries,
+  outboundDeliveryItems,
   parties,
   partyTaxRegistrations,
   paymentTerms,
@@ -46,7 +48,7 @@ export interface InvoiceBalance {
 
 export type CreditNoteRow = Pick<
   CustomerBilling,
-  'id' | 'invoiceNumber' | 'invoiceDate' | 'orderId' | 'orderDeliveryId' | 'currencyCode' | 'totalAmount' | 'createdAt'
+  'id' | 'invoiceNumber' | 'invoiceDate' | 'outboundDeliveryId' | 'currencyCode' | 'totalAmount' | 'createdAt'
 >;
 
 // What one legal entity's invoices to another come to, in one currency, in minor units
@@ -93,6 +95,14 @@ export interface InvoiceUnit {
   symbol: string;
 }
 
+// The numbers of the orders whose lines the delivery joined beside it carries; empty where the request can't read them
+const deliveryOrderNumbers = sql`coalesce((${new QueryBuilder()
+  .select({ numbers: sql`array_agg(distinct ${orders.orderNumber})` })
+  .from(outboundDeliveryItems)
+  .innerJoin(orderItems, eq(orderItems.id, outboundDeliveryItems.orderItemId))
+  .innerJoin(orders, eq(orders.id, orderItems.orderId))
+  .where(eq(outboundDeliveryItems.outboundDeliveryId, outboundDeliveries.id))}), '{}')`;
+
 @Injectable()
 export class CustomerBillingDomainRepository extends PrimaryBaseRepository<typeof customerBilling> {
   constructor(database: PrimaryDatabaseService) {
@@ -105,8 +115,8 @@ export class CustomerBillingDomainRepository extends PrimaryBaseRepository<typeo
     return this.findById<CustomerBillingDetailRow>(id, {
       select: {
         ...getColumns(customerBilling),
-        source: sql<CustomerBillingSource | null>`case when ${orderDeliveries.id} is null then null
-          else json_build_object('orderNumber', ${orders.orderNumber}, 'deliveryNumber', ${orderDeliveries.deliveryNumber}) end`,
+        source: sql<CustomerBillingSource | null>`case when ${outboundDeliveries.id} is null then null
+          else json_build_object('deliveryNumber', ${outboundDeliveries.deliveryNumber}, 'orderNumbers', ${deliveryOrderNumbers}) end`,
         placeOfSupply: sql<CustomerBillingPlaceOfSupply | null>`case when ${taxJurisdictions.id} is null then null
           else json_build_object('id', ${taxJurisdictions.id}, 'name', ${taxJurisdictions.name}, 'regionCode', ${taxJurisdictions.regionCode}) end`,
         paymentTermName: paymentTerms.name,
@@ -121,20 +131,19 @@ export class CustomerBillingDomainRepository extends PrimaryBaseRepository<typeo
         },
         { table: paymentTerms, on: eq(paymentTerms.id, customerBilling.paymentTermId), type: 'left' },
         { table: correctedInvoices, on: eq(correctedInvoices.id, customerBilling.correctsInvoiceId), type: 'left' },
-        { table: orders, on: eq(orders.id, customerBilling.orderId), type: 'left' },
-        { table: orderDeliveries, on: eq(orderDeliveries.id, customerBilling.orderDeliveryId), type: 'left' },
+        { table: outboundDeliveries, on: eq(outboundDeliveries.id, customerBilling.outboundDeliveryId), type: 'left' },
       ],
     });
   }
 
   // The invoice a delivery was billed on
-  async findInvoiceOfDelivery(orderDeliveryId: string): Promise<CustomerBilling | undefined> {
+  async findInvoiceOfDelivery(outboundDeliveryId: string): Promise<CustomerBilling | undefined> {
     const [invoice] = await this.db
       .select()
       .from(customerBilling)
       .where(
         and(
-          eq(customerBilling.orderDeliveryId, orderDeliveryId),
+          eq(customerBilling.outboundDeliveryId, outboundDeliveryId),
           eq(customerBilling.documentType, CustomerBillingDocumentTypeValues.INVOICE),
         ),
       )
@@ -162,8 +171,7 @@ export class CustomerBillingDomainRepository extends PrimaryBaseRepository<typeo
         id: customerBilling.id,
         invoiceNumber: customerBilling.invoiceNumber,
         invoiceDate: customerBilling.invoiceDate,
-        orderId: customerBilling.orderId,
-        orderDeliveryId: customerBilling.orderDeliveryId,
+        outboundDeliveryId: customerBilling.outboundDeliveryId,
         currencyCode: customerBilling.currencyCode,
         totalAmount: customerBilling.totalAmount,
         createdAt: customerBilling.createdAt,
@@ -219,8 +227,7 @@ export class CustomerBillingDomainRepository extends PrimaryBaseRepository<typeo
         documentType: customerBilling.documentType,
         partyId: customerBilling.partyId,
         buyerLegalName: customerBilling.buyerLegalName,
-        orderId: customerBilling.orderId,
-        orderDeliveryId: customerBilling.orderDeliveryId,
+        outboundDeliveryId: customerBilling.outboundDeliveryId,
         invoiceNumber: customerBilling.invoiceNumber,
         invoiceDate: customerBilling.invoiceDate,
         dueDate: customerBilling.dueDate,

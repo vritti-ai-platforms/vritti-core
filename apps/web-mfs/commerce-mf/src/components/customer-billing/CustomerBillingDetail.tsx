@@ -15,6 +15,7 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { Eye, FileText, Printer } from 'lucide-react';
@@ -300,9 +301,16 @@ export const CustomerBillingDetail: React.FC<CustomerBillingDetailProps> = ({ bi
               value={invoice.placeOfSupply ? formatPlaceOfSupply(invoice.placeOfSupply) : null}
             />
             <DetailField label="Raised" type="dateTime" value={invoice.createdAt} />
-            {invoice.source && <DetailField label="Order" type="string" value={invoice.source.orderNumber} mono />}
             {invoice.source && (
               <DetailField label="Delivery" type="string" value={invoice.source.deliveryNumber} mono />
+            )}
+            {invoice.source && invoice.source.orderNumbers.length > 0 && (
+              <DetailField
+                label={pluralize('Order', invoice.source.orderNumbers.length)}
+                type="string"
+                value={invoice.source.orderNumbers.join(', ')}
+                mono
+              />
             )}
             {invoice.correctsInvoice && (
               <DetailField label="Against Invoice" type="string" value={invoice.correctsInvoice.invoiceNumber} mono />

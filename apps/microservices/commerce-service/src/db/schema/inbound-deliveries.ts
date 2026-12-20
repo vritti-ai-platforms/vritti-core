@@ -9,7 +9,7 @@ import {
 import { commerceSchema } from './commerce-schema';
 import { inboundDeliverySourceEnum, inboundDeliveryStatusEnum } from './enums';
 import { inventoryItemQuants } from './inventory-item-quants';
-import { orderDeliveries } from './order-deliveries';
+import { outboundDeliveries } from './outbound-deliveries';
 import { purchaseOrderItems } from './purchase-orders';
 import { suppliers } from './suppliers';
 
@@ -32,7 +32,7 @@ export const inboundDeliveries = commerceSchema.table(
     supplierDeliveryNoteDate: date('supplier_delivery_note_date', { mode: 'string' }),
     notes: text('notes'),
     // The delivery one of our sites shipped it as; set exactly on a SHIPPED delivery
-    orderDeliveryId: uuid('order_delivery_id').references(() => orderDeliveries.id, { onDelete: 'restrict' }),
+    outboundDeliveryId: uuid('outbound_delivery_id').references(() => outboundDeliveries.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -44,10 +44,10 @@ export const inboundDeliveries = commerceSchema.table(
     index('idx_inbound_deliveries_site').on(table.organizationId, table.siteId),
     index('idx_inbound_deliveries_supplier').on(table.supplierId),
     index('idx_inbound_deliveries_supplier_note').on(table.supplierId, table.supplierDeliveryNoteNumber),
-    unique('uq_inbound_deliveries_order_delivery').on(table.orderDeliveryId),
+    unique('uq_inbound_deliveries_outbound_delivery').on(table.outboundDeliveryId),
     check(
       'inbound_deliveries_shipped_chk',
-      sql`(${table.source}::text = 'SHIPPED') = (${table.orderDeliveryId} is not null)`,
+      sql`(${table.source}::text = 'SHIPPED') = (${table.outboundDeliveryId} is not null)`,
     ),
     ...siteDocumentPolicies(),
   ],

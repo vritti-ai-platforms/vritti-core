@@ -84,6 +84,16 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     super(database, purchaseOrders, { sequence: purchaseOrderNumberSeq });
   }
 
+  // The site of ours a supplier supplies from, none for an outside supplier: what a PO to it keeps as its supplying site
+  async findSupplyingSiteId(supplierId: string): Promise<string | null> {
+    const [row] = await this.db
+      .select({ siteId: suppliers.supplyingSiteId })
+      .from(suppliers)
+      .where(eq(suppliers.id, supplierId))
+      .limit(1);
+    return row ? row.siteId : null;
+  }
+
   // Generates the next sequential PO number for the current month
   async generatePoNumber(): Promise<string> {
     const now = new Date();

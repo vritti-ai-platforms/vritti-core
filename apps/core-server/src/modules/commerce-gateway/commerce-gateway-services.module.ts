@@ -72,8 +72,9 @@ import { SiteInventoryItemPricesGatewayService } from './site-api/inventory-item
 import { SiteInventoryItemsGatewayService } from './site-api/inventory-items/services/inventory-items-gateway.service';
 import { LocationsGatewayService } from './site-api/locations/services/locations-gateway.service';
 import { SiteOfferingsGatewayService } from './site-api/offerings/services/offerings-gateway.service';
-import { OrderShipmentsGatewayService } from './site-api/orders/services/order-shipments-gateway.service';
 import { OrdersGatewayService } from './site-api/orders/services/orders-gateway.service';
+import { OutboundDeliveriesGatewayService } from './site-api/outbound-deliveries/services/outbound-deliveries-gateway.service';
+import { OutboundDeliveryShipmentsGatewayService } from './site-api/outbound-deliveries/services/outbound-delivery-shipments-gateway.service';
 import { PosTerminalsGatewayService } from './site-api/pos-terminals/services/pos-terminals-gateway.service';
 import { PurchaseOrdersGatewayService } from './site-api/purchase-orders/services/purchase-orders-gateway.service';
 import { PurchasesGatewayService } from './site-api/purchases/services/purchases-gateway.service';
@@ -106,7 +107,8 @@ const services = [
   LeCatalogsGatewayService,
   SiteCatalogsGatewayService,
   OrdersGatewayService,
-  OrderShipmentsGatewayService,
+  OutboundDeliveriesGatewayService,
+  OutboundDeliveryShipmentsGatewayService,
   PosTerminalsGatewayService,
   PurchaseOrdersGatewayService,
   LePurchaseOrdersGatewayService,

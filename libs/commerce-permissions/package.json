@@ -105,6 +105,10 @@
       "types": "./dist/orders.d.ts",
       "default": "./dist/orders.js"
     },
+    "./outbound-deliveries": {
+      "types": "./dist/outbound-deliveries.d.ts",
+      "default": "./dist/outbound-deliveries.js"
+    },
     "./payment-terms": {
       "types": "./dist/payment-terms.d.ts",
       "default": "./dist/payment-terms.js"

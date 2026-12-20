@@ -2,21 +2,19 @@ import { SITE_ORDERS } from '@vritti/commerce-permissions/orders';
 import { Alert } from '@vritti/quantum-ui/Alert';
 import { PermissionGate } from '@vritti/quantum-ui/PermissionGate';
 import { useOrderPayments } from '@/hooks/site/orders';
-import type { OrderDetail } from '@/schemas/orders';
+import { type OrderDetail, OrderStatusValues } from '@/schemas/orders';
 import { OrderAmount } from './OrderAmount';
-import { isCancelled } from './order-flow';
 
 // What on this order needs a person's attention: a hold, a lost shipment, a payment that arrived after the order or
 // its checkout was cancelled, and — for staff who see payments — a second payment being refunded or a refund the gateway refused
 export const OrderAttentionAlerts = ({ order }: { order: OrderDetail }) => {
-  // What the lines left behind are worth, once the order is packed
-  const isPacked = order.step !== 'PLACED' && order.step !== 'PACKING' && !isCancelled(order);
-  const shortAmount = isPacked
-    ? order.items.reduce(
-        (sum, item) => sum + BigInt(item.unitPrice) * BigInt(Math.max(0, item.quantity - item.fulfilledQuantity)),
-        0n,
-      )
-    : 0n;
+  // What the lines left behind when their delivery went short are worth, on an order still standing
+  const isCancelled =
+    order.status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT ||
+    order.status === OrderStatusValues.CANCELLED_AFTER_FULFILLMENT;
+  const shortAmount = isCancelled
+    ? 0n
+    : order.items.reduce((sum, item) => sum + BigInt(item.unitPrice) * BigInt(item.cancelledQuantity), 0n);
 
   return (
     <div className="flex flex-col gap-3 empty:hidden">
@@ -33,7 +31,7 @@ export const OrderAttentionAlerts = ({ order }: { order: OrderDetail }) => {
       {shortAmount > 0n && (
         <Alert
           variant="warning"
-          title={order.status === 'PARTIALLY_FULFILLED' ? 'Partially fulfilled' : 'Packed with items missing'}
+          title="Sent with items missing"
           description={
             <>
               Stock did not cover every item, so only part of the order goes out. The customer is owed{' '}

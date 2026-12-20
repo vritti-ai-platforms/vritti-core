@@ -1,3 +1,8 @@
+import {
+  OUTBOUND_DELIVERY_SHIPMENT_STATUSES,
+  OUTBOUND_DELIVERY_STATUSES,
+  OUTBOUND_DELIVERY_STEPS,
+} from '@commerce/outbound-deliveries/outbound-delivery-statuses';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -6,9 +11,7 @@ import {
   ORDER_CHANNELS,
   ORDER_EDIT_LOCKS,
   ORDER_PAYMENT_STATUSES,
-  ORDER_SHIPMENT_STATUSES,
   ORDER_STATUSES,
-  ORDER_STEPS,
   ORDER_TYPES,
   type OrderEditLockValue,
 } from '../../order-statuses';
@@ -26,11 +29,11 @@ export class OrderItemResponseDto {
   @ApiProperty({ description: 'Quantity ordered' })
   quantity: number;
 
-  @ApiProperty({ description: 'How many of the ordered quantity are packed to go, then handed over' })
-  fulfilledQuantity: number;
+  @ApiProperty({ description: 'How many of the ordered quantity left on its deliveries' })
+  deliveredQuantity: number;
 
-  @ApiProperty({ description: 'How many of the ordered quantity have stock set aside for them' })
-  allocatedQuantity: number;
+  @ApiProperty({ description: 'How many will not go: cancelled, or left behind when its delivery went short' })
+  cancelledQuantity: number;
 
   @ApiProperty({ description: 'Unit price at time of order, in minor units (bigint serialized as string)' })
   unitPrice: string;
@@ -71,8 +74,15 @@ export class OrderResponseDto {
   status: string;
 
   @ApiPropertyOptional({
-    description: 'Where the shipment stands; null for an order nobody ships',
-    enum: ORDER_SHIPMENT_STATUSES,
+    description: 'Where its latest delivery stands at the site; null until it has one',
+    enum: OUTBOUND_DELIVERY_STATUSES,
+    nullable: true,
+  })
+  deliveryStatus: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Where that delivery stands with its courier; null when nobody ships it',
+    enum: OUTBOUND_DELIVERY_SHIPMENT_STATUSES,
     nullable: true,
   })
   shipmentStatus: string | null;
@@ -88,12 +98,13 @@ export class OrderResponseDto {
   @ApiProperty({ description: 'True while the order is paused; nothing moves until the hold is lifted' })
   onHold: boolean;
 
-  @ApiProperty({
-    description: 'Where the order stands on its way to the customer, read from its order and shipment status together',
+  @ApiPropertyOptional({
+    description: 'Where its latest delivery stands on its way to the customer; null until it has one',
     example: 'PACKING',
-    enum: ORDER_STEPS,
+    enum: OUTBOUND_DELIVERY_STEPS,
+    nullable: true,
   })
-  step: string;
+  deliveryStep: string | null;
 
   @ApiProperty({ description: 'What staff can do to the order now', enum: ORDER_ACTIONS, isArray: true })
   availableActions: string[];

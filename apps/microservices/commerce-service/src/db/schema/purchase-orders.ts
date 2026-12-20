@@ -59,6 +59,7 @@ export const purchaseOrders = commerceSchema.table(
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
+    supplyingSiteId: uuid('supplying_site_id'),
     poNumber: varchar('po_number', { length: 50 }).notNull(),
     status: purchaseOrderStatusEnum('status').notNull().default('DRAFT'),
     receiptStatus: purchaseOrderReceiptStatusEnum('receipt_status').notNull().default('NOT_RECEIVED'),
@@ -127,7 +128,11 @@ export const purchaseOrders = commerceSchema.table(
       'purchase_orders_invoice_expected_chk',
       sql`${table.invoiceExpected} or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
     ),
-    ...siteDocumentPolicies({ purchasingOrgWrites: true, purchasingGroups: true }),
+    ...siteDocumentPolicies({
+      purchasingOrgWrites: true,
+      purchasingGroups: true,
+      readByOwnerSite: table.supplyingSiteId,
+    }),
   ],
 );
 
