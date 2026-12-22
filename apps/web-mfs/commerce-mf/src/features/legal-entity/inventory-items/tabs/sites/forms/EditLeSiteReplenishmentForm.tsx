@@ -57,6 +57,7 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
   return (
     <Form
       form={form}
+      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, allowDecimal })}
       mutation={updateMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({ siteId: row.siteId, data })}

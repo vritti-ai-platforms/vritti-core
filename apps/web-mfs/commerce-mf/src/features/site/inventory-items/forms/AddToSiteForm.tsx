@@ -61,6 +61,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
   return (
     <Form
       form={form}
+      schema={buildAddToSiteSchema({ safetyStock, reorderPoint, allowDecimal: unit?.allowDecimal ?? false })}
       mutation={addMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({

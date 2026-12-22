@@ -1,3 +1,8 @@
+import type { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import type { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
+import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
 import { type PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { type SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { type ItemSiteSourcingRowResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-row-response.dto';
@@ -5,6 +10,7 @@ import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-
 import { type BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { type BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { type BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
+import { type BulkSetPurchaseItemsNeededByDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { type CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { type ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { type ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -17,8 +23,11 @@ import { type CreatePurchaseItemDto } from '@commerce/purchases/dto/request/crea
 import { type DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { type EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import { type OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { type PurchaseAllocationIdsDto } from '@commerce/purchases/dto/request/purchase-allocation-ids.dto';
 import { type PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { type RejectPurchaseDto } from '@commerce/purchases/dto/request/reject-purchase.dto';
 import { type ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { type ReleasePurchaseAllocationsDto } from '@commerce/purchases/dto/request/release-purchase-allocations.dto';
 import { type ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import { type RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import { type UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
@@ -75,11 +84,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { purchaseActivitySubject } from '@vritti/commerce-activities';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedPurchase = Omit<PurchaseResponseDto, 'raisedBySite'>;
+type UnnamedPurchase = Omit<PurchaseResponseDto, 'owner'>;
 
-type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'raisedBySite'>;
+type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'owner'>;
 
 type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
 
@@ -104,6 +114,7 @@ export class PoPurchasesGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
+    private readonly activities: ActivitiesGatewayService,
   ) {}
 
   // Creates a purchase in the purchasing organization
@@ -189,6 +200,12 @@ export class PoPurchasesGatewayService {
     return this.nats.send('commerce', 'po.purchases.items.bulkSetDefaultOrderDate', { id, ...dto });
   }
 
+  // Sets or clears the needed-by date of many of a purchase's items at once
+  bulkSetItemsNeededBy(id: string, dto: BulkSetPurchaseItemsNeededByDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.bulkSetNeededBy — id: ${id}, ${dto.purchaseItemIds.length} items`);
+    return this.nats.send('commerce', 'po.purchases.items.bulkSetNeededBy', { id, ...dto });
+  }
+
   // Changes an open purchase's notes
   changeNotes(id: string, dto: ChangePurchaseNotesDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.changeNotes — id: ${id}`);
@@ -219,6 +236,30 @@ export class PoPurchasesGatewayService {
     return this.nats.send('commerce', 'po.purchases.cancel', { id, ...dto });
   }
 
+  // Sends a draft or rejected purchase of the purchasing organization's own for approval
+  submit(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.submit — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.submit', { id });
+  }
+
+  // Takes a submitted purchase of the purchasing organization's own back to a draft
+  withdraw(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.withdraw — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.withdraw', { id });
+  }
+
+  // Approves a purchase, submitted or not; it is fixed for whoever raised it from then on and bought from here
+  approve(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.approve — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.approve', { id });
+  }
+
+  // Sends a submitted purchase back to whoever raised it with a reason
+  reject(id: string, dto: RejectPurchaseDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.reject — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchases.reject', { id, ...dto });
+  }
+
   // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   close(id: string, dto: ClosePurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.close — id: ${id}`);
@@ -235,6 +276,18 @@ export class PoPurchasesGatewayService {
   unreleaseItems(id: string, dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.unrelease — id: ${id}, ${dto.itemIds.length} items`);
     return this.nats.send('commerce', 'po.purchases.items.unrelease', { id, ...dto });
+  }
+
+  // Releases allocations on their own for ordering, each joining its supplier's open draft PO at its item's site
+  releaseAllocations(id: string, dto: ReleasePurchaseAllocationsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.allocations.release — id: ${id}, ${dto.allocationIds.length} allocations`);
+    return this.nats.send('commerce', 'po.purchases.allocations.release', { id, ...dto });
+  }
+
+  // Takes released allocations back to allocating while nothing of them is past a draft PO
+  unreleaseAllocations(id: string, dto: PurchaseAllocationIdsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.allocations.unrelease — id: ${id}, ${dto.allocationIds.length} allocations`);
+    return this.nats.send('commerce', 'po.purchases.allocations.unrelease', { id, ...dto });
   }
 
   // Releases items across the purchasing organization's Open purchases from the item list, each purchase's as one release
@@ -303,7 +356,7 @@ export class PoPurchasesGatewayService {
   async findById(id: string, orgId: string): Promise<PurchaseResponseDto> {
     this.logger.log(`po.purchases.findById — id: ${id}`);
     const purchase = await this.nats.send<UnnamedPurchase>('commerce', 'po.purchases.findById', { id });
-    const [named] = await this.ownerNames.withOptionalSiteRefs(orgId, [purchase], 'raisedBySite');
+    const [named] = await this.ownerNames.withPurchasingOwners(orgId, [purchase]);
     return named;
   }
 
@@ -325,7 +378,7 @@ export class PoPurchasesGatewayService {
       state,
     );
     return {
-      result: await this.ownerNames.withOptionalSiteRefs(orgId, result, 'raisedBySite'),
+      result: await this.ownerNames.withPurchasingOwners(orgId, result),
       count,
       state,
       activeViewId,
@@ -500,6 +553,26 @@ export class PoPurchasesGatewayService {
     return this.nats.send('commerce', 'po.purchases.findActions', { id });
   }
 
+  // Returns the newest activities of a purchase and who did each, before the point the user's saved context jumped to
+  // (or now); the feed pushes a jump to the state and reloads this
+  findActivities(
+    id: string,
+    query: ActivityPageQueryDto,
+    orgId: string,
+    userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    return this.activities.findPage('po', orgId, userId, purchaseActivitySubject(id), query);
+  }
+
+  // Returns a purchase's activity calendar: its first and last activity, counted by the hour or the day
+  findActivityCalendar(
+    id: string,
+    query: ActivityCalendarQueryDto,
+    userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    return this.activities.findCalendar('po', userId, purchaseActivitySubject(id), query);
+  }
+
   // Counts a purchase's items in each bucket of the items table
   findItemFacets(id: string): Promise<PurchaseItemFacetsResponseDto> {
     this.logger.log(`po.purchases.items.findFacets — id: ${id}`);
@@ -528,6 +601,12 @@ export class PoPurchasesGatewayService {
   findReleasePreview(id: string, dto: PurchaseItemIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(`po.purchases.items.releasePreview — id: ${id}, ${dto.itemIds.length} items`);
     return this.nats.send('commerce', 'po.purchases.items.releasePreview', { id, ...dto });
+  }
+
+  // Previews releasing allocations: the draft POs it joins or opens, the rates it needs and what keeps each allocation back
+  findAllocationReleasePreview(id: string, dto: PurchaseAllocationIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
+    this.logger.log(`po.purchases.allocations.releasePreview — id: ${id}, ${dto.allocationIds.length} allocations`);
+    return this.nats.send('commerce', 'po.purchases.allocations.releasePreview', { id, ...dto });
   }
 
   // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs

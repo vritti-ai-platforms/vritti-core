@@ -1,3 +1,4 @@
+import { ActivitiesDomainModule } from '@domain/activities/activities.module';
 import { GoodsReceiptsDomainModule } from '@domain/goods-receipts/goods-receipts.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
@@ -7,6 +8,7 @@ import { PurchaseItemsDomainModule } from '@domain/purchase-items/purchase-items
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
+import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
 import { SitePurchasingSettingsDomainModule } from '@domain/site-purchasing-settings/site-purchasing-settings.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
@@ -37,6 +39,8 @@ import { PurchasesSuppliersService } from './suppliers/services/purchases-suppli
 
 @Module({
   imports: [
+    ActivitiesDomainModule,
+    PurchasingGroupsDomainModule,
     PurchasesDomainModule,
     PurchaseItemsDomainModule,
     PurchaseItemAllocationsDomainModule,

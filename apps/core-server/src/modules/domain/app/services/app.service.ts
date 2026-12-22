@@ -50,6 +50,12 @@ export class AppDomainService {
     return this.repository.findAllByOrg(organizationId);
   }
 
+  // Returns the names of an organization's apps by id, leaving out ids it has no app for
+  async findNamesByIds(organizationId: string, ids: string[]): Promise<Map<string, string>> {
+    const rows = await this.repository.findNamesByIds(organizationId, [...new Set(ids)]);
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   findInOrg(id: string, organizationId: string): Promise<App | undefined> {
     return this.repository.findByIdInOrg(id, organizationId);
   }

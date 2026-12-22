@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -162,7 +162,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
       </FormSection>
 
       <FormSection title="Notes" contentClassName="block">
-        <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+        <TextArea name="notes" label="Notes" />
       </FormSection>
 
       <DialogActions>

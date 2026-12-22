@@ -81,11 +81,7 @@ export const EditCompanyDialog: React.FC<EditCompanyDialogProps> = ({ company, o
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
           <TextField name="website" label="Website" placeholder="e.g. https://acme.com" />
         </FormSection>
-        <FormSection
-          title="Primary Address"
-          description="Optional — add more on the Addresses tab."
-          contentClassName="block"
-        >
+        <FormSection title="Primary Address" description="Add more on the Addresses tab." contentClassName="block">
           <AddressField name="address" />
         </FormSection>
       </div>

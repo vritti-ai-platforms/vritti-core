@@ -10,13 +10,16 @@ import { EmailService } from '@vritti/api-sdk/email';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { changesBetween } from '@vritti/platform/activity';
 import { AUTH_STATUS_EVENTS, SessionRevokedEvent, UserUpdatedEvent } from '@/common/events/auth-status.events';
-import { SessionTypeValues, type User, UserStatusValues, users } from '@/db/schema';
+import { SessionTypeValues, type User, UserProfileChangeTypeValues, UserStatusValues, users } from '@/db/schema';
 import { UserDto } from '../dto/entity/user.dto';
+import { UserProfileChangeDto } from '../dto/entity/user-profile-change.dto';
 import { CreateUserInternalDto } from '../dto/request/create-user-internal.dto';
 import { UpdateUserInternalDto } from '../dto/request/update-user-internal.dto';
 import type { UsersTableResponseDto } from '../dto/response/users-table-response.dto';
 import { UserDomainRepository } from '../repositories/user.repository';
+import { UserProfileChangesDomainRepository } from '../repositories/user-profile-changes.repository';
 
 export interface LookupOrganizationSummary {
   id: string;
@@ -43,6 +46,7 @@ export class UserDomainService {
 
   constructor(
     private readonly userRepository: UserDomainRepository,
+    private readonly profileChangesRepository: UserProfileChangesDomainRepository,
     private readonly organizationRepository: OrganizationDomainRepository,
     private readonly sessionService: SessionDomainService,
     private readonly emailService: EmailService,
@@ -76,16 +80,25 @@ export class UserDomainService {
 
     const displayName = dto.fullName.trim().split(' ')[0];
 
-    const user = await this.userRepository.create({
-      email: dto.email,
-      fullName: dto.fullName,
-      displayName,
-      organizationId: orgId,
-      status: 'PENDING',
-      ...(dto.phone && { phone: dto.phone }),
-      ...(dto.phoneCountry && { phoneCountry: dto.phoneCountry }),
-      locale: dto.locale,
-      timezone: dto.timezone,
+    const user = await this.userRepository.transaction(async () => {
+      const created = await this.userRepository.create({
+        email: dto.email,
+        fullName: dto.fullName,
+        displayName,
+        organizationId: orgId,
+        status: 'PENDING',
+        ...(dto.phone && { phone: dto.phone }),
+        ...(dto.phoneCountry && { phoneCountry: dto.phoneCountry }),
+        locale: dto.locale,
+        timezone: dto.timezone,
+      });
+      await this.profileChangesRepository.insert({
+        organizationId: orgId,
+        userId: created.id,
+        type: UserProfileChangeTypeValues.CREATED,
+        changes: changesBetween({ fullName: null, email: null }, { fullName: created.fullName, email: created.email }),
+      });
+      return created;
     });
 
     this.logger.log(`Created portal user from cloud: ${user.email} (${user.id})`);
@@ -214,23 +227,45 @@ export class UserDomainService {
       }
     }
 
-    await this.userRepository.update(id, {
-      ...(dto.email && { email: dto.email }),
-      ...(dto.fullName && { fullName: dto.fullName }),
-      ...(dto.status && {
-        status: dto.status as (typeof UserStatusValues)[keyof typeof UserStatusValues],
-      }),
-      ...(dto.locale && { locale: dto.locale }),
-      ...(dto.timezone && { timezone: dto.timezone }),
-      // Presence check, not truthiness — an empty phone must actually clear the column
-      ...(dto.phone !== undefined && { phone: dto.phone || null }),
-      updatedAt: new Date(),
+    const changes = changesBetween(
+      { fullName: user.fullName, email: user.email },
+      { fullName: dto.fullName || undefined, email: dto.email || undefined },
+    );
+    await this.userRepository.transaction(async () => {
+      await this.userRepository.update(id, {
+        ...(dto.email && { email: dto.email }),
+        ...(dto.fullName && { fullName: dto.fullName }),
+        ...(dto.status && {
+          status: dto.status as (typeof UserStatusValues)[keyof typeof UserStatusValues],
+        }),
+        ...(dto.locale && { locale: dto.locale }),
+        ...(dto.timezone && { timezone: dto.timezone }),
+        // Presence check, not truthiness — an empty phone must actually clear the column
+        ...(dto.phone !== undefined && { phone: dto.phone || null }),
+        updatedAt: new Date(),
+      });
+      if (changes.length > 0) {
+        await this.profileChangesRepository.insert({
+          organizationId: user.organizationId,
+          userId: id,
+          type: UserProfileChangeTypeValues.UPDATED,
+          changes,
+        });
+      }
     });
 
     // Re-push fresh auth-state to the user's live SSE connections (locale/timezone changed)
     this.eventEmitter.emit(AUTH_STATUS_EVENTS.USER_UPDATED, new UserUpdatedEvent(id));
 
     return { success: true, message: 'User updated successfully.' };
+  }
+
+  // Returns every recorded change to a user's name and email, the newest first: who the account was at any time
+  async findProfileChanges(orgId: string, id: string): Promise<UserProfileChangeDto[]> {
+    const user = await this.userRepository.findById(id);
+    // A user from another organization is reported as missing rather than forbidden
+    if (!user || user.organizationId !== orgId) throw new NotFoundException('User not found.');
+    return (await this.profileChangesRepository.findByUser(id)).map((row) => UserProfileChangeDto.from(row));
   }
 
   // Permanently deletes a portal user from a cloud-server internal request

@@ -4,14 +4,18 @@ import { pluralize } from '@vritti/quantum-ui/pluralize';
 import {
   type PurchaseAllocation,
   PurchaseAllocationStateValues,
+  PurchaseApprovalStatusValues,
   type PurchaseDetail,
   type PurchaseFlowChip,
   type PurchaseFlowStep,
   PurchaseFlowStepStateValues,
   type PurchaseItemProgressSummary,
   type PurchaseItemSupplierProgress,
+  type PurchaseOwner,
+  PurchaseOwnerScopeValues,
   type PurchaseProgress,
   type PurchaseProgressSegments,
+  type PurchaseSiteOwner,
   PurchaseStatusValues,
   purchaseAllocationStateConfig,
   purchaseStatusConfig,
@@ -58,21 +62,68 @@ export function allocationState(allocation: Pick<PurchaseAllocation, 'state' | '
   return { label: namesDocument && numbers.length > 0 ? `${label} ${numbers.join(', ')}` : label, variant };
 }
 
-// Why an allocation can't change: its item is released, or the purchase is no longer open
+// The site that owns a purchase (raised by it or handed to it), or null for the purchasing organization's own
+export function ownerSite(purchase: { owner: PurchaseOwner }): PurchaseSiteOwner | null {
+  return purchase.owner.scope === PurchaseOwnerScopeValues.SITE ? purchase.owner : null;
+}
+
+// Whether the purchasing organization buys a purchase: approved (its own purchases always are) and open
+export function isBuying(purchase: Pick<PurchaseDetail, 'status' | 'approvalStatus'>): boolean {
+  return (
+    purchase.approvalStatus === PurchaseApprovalStatusValues.APPROVED && purchase.status === PurchaseStatusValues.OPEN
+  );
+}
+
+// Why the purchasing organization can't buy a purchase now — allocate, set order dates, request quotations: it isn't
+// approved yet, or it is no longer open
+export function buyingTip(purchase: Pick<PurchaseDetail, 'status' | 'approvalStatus' | 'owner'>): string {
+  switch (purchase.approvalStatus) {
+    case PurchaseApprovalStatusValues.DRAFT:
+      return ownerSite(purchase)
+        ? 'Still a draft at its site; approve it before buying.'
+        : 'Still a draft; approve it before buying.';
+    case PurchaseApprovalStatusValues.SUBMITTED:
+      return 'Waiting for approval; approve it before buying.';
+    case PurchaseApprovalStatusValues.REJECTED:
+      return ownerSite(purchase)
+        ? 'Rejected and back with its site; approve it before buying.'
+        : 'Rejected; approve it before buying.';
+    default:
+      return `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+  }
+}
+
+// Why an item can't be allocated further: it is released in full, or the purchase is no longer open
 export function allocationLockTip(purchase: Pick<PurchaseDetail, 'status'>): string {
   return purchase.status === PurchaseStatusValues.OPEN
-    ? 'The item is released — unrelease it to change its allocations.'
+    ? 'The item is released in full — unrelease an allocation to change it.'
+    : `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+}
+
+// Why an allocation can't change: it is released, or the purchase is no longer open
+export function releasedAllocationTip(purchase: Pick<PurchaseDetail, 'status'>): string {
+  return purchase.status === PurchaseStatusValues.OPEN
+    ? 'It is released — unrelease it to change it.'
     : `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
 }
 
 // Why the workspace can't change a purchase or its items: a workspace that only raises purchases changes just the ones
-// it raised, and none changes a purchase that is no longer open
+// it raised while they are drafts or rejected (withdrawing a submitted one first; an approved one is the purchasing
+// organization's), and none changes a purchase that is no longer open
 export function purchaseChangeTip(
   binding: PurchasesBinding,
-  purchase: Pick<PurchaseDetail, 'purchaseNumber' | 'status' | 'raisedBySite'>,
+  purchase: Pick<PurchaseDetail, 'purchaseNumber' | 'status' | 'approvalStatus' | 'owner'>,
 ): string {
-  if (!isProcessing(binding) && purchase.raisedBySite === null) {
+  if (!isProcessing(binding) && ownerSite(purchase) === null) {
     return `"${purchase.purchaseNumber}" was raised by the purchasing organization; only it changes it.`;
+  }
+  if (!isProcessing(binding) && purchase.status === PurchaseStatusValues.OPEN) {
+    if (purchase.approvalStatus === PurchaseApprovalStatusValues.SUBMITTED) {
+      return `"${purchase.purchaseNumber}" is submitted for approval; withdraw it to change it.`;
+    }
+    if (purchase.approvalStatus === PurchaseApprovalStatusValues.APPROVED) {
+      return `"${purchase.purchaseNumber}" is approved; only the purchasing organization changes it now.`;
+    }
   }
   return `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
 }

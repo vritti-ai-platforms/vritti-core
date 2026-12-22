@@ -9,6 +9,7 @@ import {
   PurchaseItemProgressDisplayResponseDto,
   PurchaseItemQuoteResponseDto,
   PurchaseItemSupplierProgressResponseDto,
+  SupplierOrderByResponseDto,
 } from './purchase-item-table-response.dto';
 import { PurchaseSourcingAllocationResponseDto } from './purchase-sourcing-item-response.dto';
 
@@ -18,6 +19,9 @@ export class PurchaseItemViewDisplayResponseDto {
 
   @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
   allocatedPrimaryQty: DisplayUomQuantityResponseDto | null;
+
+  @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
+  releasedPrimaryQty: DisplayUomQuantityResponseDto | null;
 }
 
 export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
@@ -38,7 +42,8 @@ export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
 
   @ApiProperty({
     type: [PurchaseItemProblemResponseDto],
-    description: "What stops the item being bought, such as the purchase's site having blocked buying it",
+    description:
+      "What needs a buyer's attention on the item: its site having blocked buying it, or being past its order-by date",
   })
   problems: PurchaseItemProblemResponseDto[];
 
@@ -53,6 +58,44 @@ export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
     nullable: true,
   })
   preferredSupplierId: string | null;
+
+  @ApiPropertyOptional({
+    description:
+      "The earliest of its suppliers' order-by dates (YYYY-MM-DD); null until it is allocated or when it is needed by no date",
+    type: String,
+    nullable: true,
+  })
+  orderBy: string | null;
+
+  @ApiProperty({ description: 'Its order date, else today at its site (YYYY-MM-DD)' })
+  orderDay: string;
+
+  @ApiProperty({ description: 'Today at its site (YYYY-MM-DD)' })
+  today: string;
+
+  @ApiPropertyOptional({
+    description: 'The lead time in days of the supplier its order-by date comes from; null when none is known',
+    type: Number,
+    nullable: true,
+  })
+  leadTimeDays: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while none is on one',
+    type: String,
+    nullable: true,
+  })
+  expectedDeliveryDate: string | null;
+
+  @ApiProperty({
+    type: [SupplierOrderByResponseDto],
+    description:
+      'Each supplier the item is allocated to with its own order-by date and lead time; empty until allocated',
+  })
+  supplierOrderBys: SupplierOrderByResponseDto[];
+
+  @ApiProperty({ description: 'How much of it has been received, in primary units' })
+  receivedPrimaryQty: number;
 
   @ApiProperty({
     type: PurchaseItemViewDisplayResponseDto,
@@ -122,6 +165,39 @@ export class PurchaseItemAllocationRowDisplayResponseDto {
 }
 
 export class PurchaseItemAllocationRowResponseDto extends PurchaseSourcingAllocationResponseDto {
+  @ApiPropertyOptional({
+    description:
+      "Latest day to order so it arrives by the item's needed-by date (YYYY-MM-DD): that date less its supplier's lead time in its unit at the item's site; null when the item is needed by no date",
+    type: String,
+    nullable: true,
+  })
+  orderBy: string | null;
+
+  @ApiProperty({
+    description: 'Whether it is not yet released and its order date, else today at the site, is past its order-by date',
+  })
+  lateToOrder: boolean;
+
+  @ApiProperty({ description: "Its order date, else today at the item's site (YYYY-MM-DD)" })
+  orderDay: string;
+
+  @ApiProperty({ description: 'Today at its site (YYYY-MM-DD)' })
+  today: string;
+
+  @ApiPropertyOptional({
+    description: "Its supplier's lead time in days in its unit at the item's site; null when none is known",
+    type: Number,
+    nullable: true,
+  })
+  leadTimeDays: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while it is on none',
+    type: String,
+    nullable: true,
+  })
+  expectedDeliveryDate: string | null;
+
   @ApiProperty({
     type: PurchaseItemAllocationRowDisplayResponseDto,
     description: "Its allocated, ordered, received and invoiced primary-unit quantities in the item's display unit",

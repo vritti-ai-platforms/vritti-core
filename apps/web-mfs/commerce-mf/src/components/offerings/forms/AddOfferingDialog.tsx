@@ -67,7 +67,7 @@ export const AddOfferingDialog: React.FC<AddOfferingDialogProps> = ({ useCreate,
               description="Unique per organization. Prefixes every variant Code, so it is fixed once created."
             />
             <div className="col-span-2">
-              <TextArea name="description" label="Description" placeholder="Optional" />
+              <TextArea name="description" label="Description" />
             </div>
           </div>
         </FormSection>

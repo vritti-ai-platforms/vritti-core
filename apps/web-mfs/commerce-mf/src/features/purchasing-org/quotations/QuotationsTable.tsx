@@ -9,8 +9,8 @@ import {
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
-import { DateRangeFilter } from '@vritti/quantum-ui/DateRangePicker';
+import { DateFilter } from '@vritti/quantum-ui/Date';
+import { DateRangeFilter } from '@vritti/quantum-ui/DateRange';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useDialogLink } from '@vritti/quantum-ui/hooks';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';

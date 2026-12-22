@@ -2,6 +2,7 @@ import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purch
 import { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
 import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-default-order-date.dto';
+import { BulkSetPurchaseItemsNeededByDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -73,19 +74,32 @@ export class PurchasesItemsController {
     return this.service.bulkSetDefaultOrderDate(dto, sites);
   }
 
+  // Sets or clears the needed-by date of many of a purchase's items at once
+  @MessagePattern({ cmd: 'po.purchases.items.bulkSetNeededBy' })
+  bulkSetNeededBy(@Payload() dto: BulkSetPurchaseItemsNeededByDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.items.bulkSetNeededBy — id: ${dto.id}, ${dto.purchaseItemIds.length} items`);
+    return this.service.bulkSetNeededBy(dto);
+  }
+
   // Returns one purchase item as its own page shows it
   @MessagePattern({ cmd: 'po.purchases.items.findById' })
-  findById(@Payload() data: { id: string; itemId: string }): Promise<PurchaseItemViewDto> {
+  findById(
+    @Payload() data: { id: string; itemId: string },
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<PurchaseItemViewDto> {
     this.logger.log(`po.purchases.items.findById — id: ${data.id}, item: ${data.itemId}`);
-    return this.service.findById(data.id, data.itemId);
+    return this.service.findById(data.id, data.itemId, sites);
   }
 
   // Returns one page of a purchase's items with how far each has got
   @MessagePattern({ cmd: 'po.purchases.items.table' })
-  table(@Payload() data: { id: string } & TableState): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
+  table(
+    @Payload() data: { id: string } & TableState,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
     const { id, ...state } = data;
     this.logger.log(`po.purchases.items.table — id: ${id}`);
-    return this.service.findForTable(id, state);
+    return this.service.findForTable(id, state, sites);
   }
 
   // Returns one page of the items the site in the table context carries that the purchase does not hold for it yet, to
@@ -122,10 +136,11 @@ export class PurchasesItemsController {
   @MessagePattern({ cmd: 'po.purchases.items.findComparison' })
   findComparison(
     @Payload() data: { id: string } & TableState,
+    @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
     const { id, ...state } = data;
     this.logger.log(`po.purchases.items.findComparison — id: ${id}`);
-    return this.service.findComparison(id, state);
+    return this.service.findComparison(id, state, sites);
   }
 
   // Counts what a purchase item's page lists

@@ -5,36 +5,33 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Eye } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import type { PurchaseRaisedBySite, PurchaseTableRow } from '@/schemas/purchases';
+import { type PurchaseOwner, PurchaseOwnerScopeValues, type PurchaseTableRow } from '@/schemas/purchases';
 import { PurchaseStatusBadge } from './PurchaseStatusBadge';
 import { PurchaseSummaryBadge } from './PurchaseSummaryBadge';
 import { PURCHASE_PROGRESS, purchaseProgressCaption } from './purchaseState';
 
 interface PurchaseTableColumnsOptions {
   viewPermission: string;
-  // Whether a column names who raised each purchase: a site, or the purchasing organization
-  showRaisedBy: boolean;
+  // Whether a column names who owns each purchase: a site, or the purchasing organization
+  showOwner: boolean;
   onView: (purchase: PurchaseTableRow) => void;
 }
 
-// Who raised a purchase: the site with its code, or the purchasing organization
-export const RaisedByCell: React.FC<{ raisedBySite: PurchaseRaisedBySite | null }> = ({ raisedBySite }) =>
-  raisedBySite ? (
-    <div className="flex flex-col items-center">
-      <span>{raisedBySite.name}</span>
-      <StringCell value={raisedBySite.code} mono className="text-xs text-muted-foreground" />
-    </div>
-  ) : (
-    <Typography variant="body2" intent="muted">
-      Purchasing org
-    </Typography>
-  );
+// Who owns a purchase — its site, with its code, or the purchasing organization — by name
+export const OwnerCell: React.FC<{ owner: PurchaseOwner }> = ({ owner }) => (
+  <div className="flex flex-col items-center">
+    <span>{owner.name}</span>
+    {owner.scope === PurchaseOwnerScopeValues.SITE && (
+      <StringCell value={owner.code} mono className="text-xs text-muted-foreground" />
+    )}
+  </div>
+);
 
-// The columns of a purchases list: its number, who raised it when asked, its progress with summary and status, and a
-// View action opening it
+// The columns of a purchases list: its number with the purchasing groups its items are bought by, who owns it when
+// asked, its progress with summary and status, and a View action opening it
 export function usePurchaseTableColumns({
   viewPermission,
-  showRaisedBy,
+  showOwner,
   onView,
 }: PurchaseTableColumnsOptions): ColumnDef<PurchaseTableRow>[] {
   const fmt = useFormatters();
@@ -43,18 +40,27 @@ export function usePurchaseTableColumns({
       {
         accessorKey: 'purchaseNumber',
         header: 'Purchase',
-        cell: ({ row }) => <StringCell value={row.original.purchaseNumber} mono />,
+        cell: ({ row }) => (
+          <div className="flex flex-col items-center">
+            <StringCell value={row.original.purchaseNumber} mono />
+            {row.original.purchasingGroups.length > 0 && (
+              <Typography variant="caption" intent="muted" align="center">
+                {row.original.purchasingGroups.map((group) => group.name).join(', ')}
+              </Typography>
+            )}
+          </div>
+        ),
         enableSorting: true,
         size: 200,
       },
-      ...(showRaisedBy
+      ...(showOwner
         ? [
             {
-              id: 'raisedBy',
-              header: 'Raised By',
+              id: 'owner',
+              header: 'Owner',
               size: 180,
               enableSorting: false,
-              cell: ({ row }) => <RaisedByCell raisedBySite={row.original.raisedBySite} />,
+              cell: ({ row }) => <OwnerCell owner={row.original.owner} />,
             } satisfies ColumnDef<PurchaseTableRow>,
           ]
         : []),
@@ -118,6 +124,6 @@ export function usePurchaseTableColumns({
         enableHiding: false,
       },
     ],
-    [fmt, viewPermission, showRaisedBy, onView],
+    [fmt, viewPermission, showOwner, onView],
   );
 }

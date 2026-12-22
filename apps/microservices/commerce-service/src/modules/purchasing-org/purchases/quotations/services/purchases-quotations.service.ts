@@ -48,6 +48,7 @@ export class PurchasesQuotationsService {
   ): Promise<CreateResponseDto<{ quotationId: string }>> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.purchasesRepository.assertOpen(purchase, 'Cannot Request Quotation');
+    this.purchasesRepository.assertApproved(purchase, 'Cannot Request Quotation');
     if (!purchase.quotationsRequired) {
       throw new BadRequestException({
         label: 'Quotations Not Required',
@@ -164,7 +165,7 @@ export class PurchasesQuotationsService {
     const quotesByLineId = new Map(quotes.map((quote) => [quote.line.id, quote]));
     const lowestLineIds = this.lowestLineIds(
       quotes,
-      item.defaultOrderDate ?? item.neededBy ?? formatISO(new Date(), { representation: 'date' }),
+      item.defaultOrderDate ?? formatISO(new Date(), { representation: 'date' }),
     );
     return {
       result: page.result.map((row) =>
@@ -186,11 +187,6 @@ export class PurchasesQuotationsService {
       ),
     );
     return quotations.map((quotation) => PurchaseDetailQuotationDto.from(quotation, factors));
-  }
-
-  // Counts the quotations a purchase requested, drafts included
-  countForPurchase(purchaseId: string): Promise<number> {
-    return this.supplierQuotationsService.countForPurchase(purchaseId);
   }
 
   // The cheapest line per currency, per primary unit, among the posted quotes valid on the day; the quotes come cheapest

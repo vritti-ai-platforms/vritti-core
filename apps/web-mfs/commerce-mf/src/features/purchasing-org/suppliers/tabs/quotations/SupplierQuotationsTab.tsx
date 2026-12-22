@@ -11,8 +11,8 @@ import {
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
-import { DateRangeFilter } from '@vritti/quantum-ui/DateRangePicker';
+import { DateFilter } from '@vritti/quantum-ui/Date';
+import { DateRangeFilter } from '@vritti/quantum-ui/DateRange';
 import { dialogLink } from '@vritti/quantum-ui/hooks';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Eye, FileText, Plus } from 'lucide-react';

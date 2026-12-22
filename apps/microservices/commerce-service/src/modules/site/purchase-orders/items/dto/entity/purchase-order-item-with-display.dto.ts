@@ -15,4 +15,10 @@ export type PurchaseOrderItemDisplayDto = Record<
   DisplayUomQuantityDto | null
 >;
 
-export type PurchaseOrderItemWithDisplayDto = PurchaseOrderItemDto & { display: PurchaseOrderItemDisplayDto };
+export type PurchaseOrderItemWithDisplayDto = PurchaseOrderItemDto & {
+  // The order date plus the supplier's lead time for the line's item in its unit at the site
+  earliestDeliveryDate: string;
+  // Whether the line, still open to receive, cannot arrive by the earliest needed-by date of what it orders for
+  missesNeededBy: boolean;
+  display: PurchaseOrderItemDisplayDto;
+};

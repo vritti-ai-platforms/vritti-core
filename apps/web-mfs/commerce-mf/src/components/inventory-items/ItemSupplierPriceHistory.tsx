@@ -1,7 +1,7 @@
 import type { ChartEmptyState, ChartInstance } from '@vritti/quantum-ui/Chart';
 import { ChartKey } from '@vritti/quantum-ui/Chart';
 import { ContextBar } from '@vritti/quantum-ui/ContextBar';
-import { DateRangeFilter } from '@vritti/quantum-ui/DateRangePicker';
+import { DateRangeFilter } from '@vritti/quantum-ui/DateRange';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { LineChart } from '@vritti/quantum-ui/LineChart';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';

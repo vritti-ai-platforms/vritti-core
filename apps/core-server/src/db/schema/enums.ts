@@ -2,9 +2,21 @@ import { coreSchema } from './core-schema';
 
 export const userStatusEnum = coreSchema.enum('user_status', ['PENDING', 'ACTIVE', 'SUSPENDED']);
 export const sessionTypeEnum = coreSchema.enum('session_type', ['WEB', 'SET_PASSWORD', 'RESET', 'MOBILE']);
+export const userProfileChangeTypeEnum = coreSchema.enum('user_profile_change_type', [
+  'BASELINE',
+  'CREATED',
+  'UPDATED',
+]);
 
 export type UserStatus = (typeof userStatusEnum.enumValues)[number];
 export type SessionType = (typeof sessionTypeEnum.enumValues)[number];
+export type UserProfileChangeType = (typeof userProfileChangeTypeEnum.enumValues)[number];
+
+export const UserProfileChangeTypeValues = {
+  BASELINE: 'BASELINE',
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+} as const satisfies Record<UserProfileChangeType, UserProfileChangeType>;
 
 export const UserStatusValues = {
   PENDING: 'PENDING' as const,

@@ -112,7 +112,7 @@ export const AddInventoryItemDialog: React.FC<AddInventoryItemDialogProps> = ({ 
         </FormSection>
 
         <FormSection title="Notes" contentClassName="block">
-          <TextArea name="description" label="Description" placeholder="Optional description" />
+          <TextArea name="description" label="Description" />
         </FormSection>
       </div>
 

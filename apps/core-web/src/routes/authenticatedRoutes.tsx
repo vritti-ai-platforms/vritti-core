@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom';
 import { AppLayout } from '../components/layouts/AppLayout';
 import { SiteLayout } from '../components/layouts/SiteLayout';
+import { ActivityPage } from '../pages/account/activity/ActivityPage';
 import { ProfilePage } from '../pages/account/profile/ProfilePage';
 import { SecurityPage } from '../pages/account/security/SecurityPage';
 import { WorkspaceSelectionPage } from '../pages/WorkspaceSelectionPage';
@@ -25,6 +26,10 @@ export const authenticatedRoutes: RouteObject[] = [
       {
         path: 'account/security',
         element: <SecurityPage />,
+      },
+      {
+        path: 'account/activity',
+        element: <ActivityPage />,
       },
     ],
   },

@@ -28,6 +28,14 @@ export class PurchaseOrderItemResponseDto {
   })
   expectedDeliveryDate: string;
 
+  @ApiPropertyOptional({
+    description:
+      'The earliest needed-by date (YYYY-MM-DD) of the purchase items the line orders for; null when it orders for none with a date',
+    type: String,
+    nullable: true,
+  })
+  neededBy: string | null;
+
   @ApiProperty({ description: 'Numbers of the non-cancelled inbound deliveries the line is on', type: [String] })
   inboundDeliveryNumbers: string[];
 

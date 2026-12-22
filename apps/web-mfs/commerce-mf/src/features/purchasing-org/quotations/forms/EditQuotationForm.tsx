@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -78,7 +78,7 @@ export const EditQuotationForm: React.FC<EditQuotationFormProps> = ({ quotation,
         />
         <DatePicker
           name="validTo"
-          label="Valid To (optional)"
+          label="Valid To"
           minDate={validFrom ? parseISO(validFrom) : undefined}
           disabled={posted}
           placeholder="No end date"
@@ -87,7 +87,7 @@ export const EditQuotationForm: React.FC<EditQuotationFormProps> = ({ quotation,
       </FormSection>
 
       <FormSection title="Note" contentClassName="block">
-        <TextArea name="note" label="Note (optional)" placeholder="e.g. Negotiated terms, contact" />
+        <TextArea name="note" label="Note" placeholder="e.g. Negotiated terms, contact" />
       </FormSection>
 
       <DialogActions>

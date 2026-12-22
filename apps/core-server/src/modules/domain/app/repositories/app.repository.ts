@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, inArray, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { type App, apps } from '@/db/schema';
+
+export type AppName = Pick<App, 'id' | 'name'>;
 
 @Injectable()
 export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
@@ -28,6 +30,15 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
       where: { organizationId, isActive: true },
       conditions: [isNull(apps.revokedAt)],
     });
+  }
+
+  // The names of an organization's apps by id, leaving out ids it has no app for
+  async findNamesByIds(organizationId: string, ids: string[]): Promise<AppName[]> {
+    if (ids.length === 0) return [];
+    return this.db
+      .select({ id: apps.id, name: apps.name })
+      .from(apps)
+      .where(and(eq(apps.organizationId, organizationId), inArray(apps.id, ids)));
   }
 
   // Every app an organization owns, newest first

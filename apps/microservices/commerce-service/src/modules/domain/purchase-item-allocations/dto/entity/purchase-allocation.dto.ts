@@ -36,6 +36,7 @@ export class PurchaseAllocationDto {
   hasScheme: boolean;
   freePrimaryQty: number;
   orderDate: string | null;
+  releasedAt: string | null;
   state: PurchaseAllocationState;
   poNumbers: string[];
   openToOrderPrimaryQty: number;
@@ -68,6 +69,7 @@ export class PurchaseAllocationDto {
     dto.hasScheme = row.hasScheme;
     dto.freePrimaryQty = row.freePrimaryQty;
     dto.orderDate = row.orderDate;
+    dto.releasedAt = row.releasedAt?.toISOString() ?? null;
     dto.state = PurchaseAllocationDto.stateOf(row);
     dto.poNumbers = row.progress.poNumbers;
     dto.openToOrderPrimaryQty = row.receivingClosed ? 0 : PurchaseAllocationDto.openToOrderOf(row).toNumber();

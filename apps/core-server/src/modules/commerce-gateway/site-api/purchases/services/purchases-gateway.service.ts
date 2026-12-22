@@ -1,7 +1,13 @@
+import type { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import type { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
+import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
 import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
-import type { SitePurchaseView } from '@commerce/purchases/constants/purchase.constants';
+import type { PurchaseOwnership } from '@commerce/purchases/constants/purchase.constants';
 import type { BulkCreateSitePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-site-purchase-items.dto';
 import type { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import type { BulkSetPurchaseItemsNeededByDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-needed-by.dto';
 import type { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import type { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
 import type { CreateDirectReceiptDto } from '@commerce/purchases/dto/request/create-direct-receipt.dto';
@@ -49,11 +55,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { purchaseActivitySubject } from '@vritti/commerce-activities';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
 
-type UnnamedPurchase = Omit<PurchaseResponseDto, 'raisedBySite'>;
+type UnnamedPurchase = Omit<PurchaseResponseDto, 'owner'>;
 
-type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'raisedBySite'>;
+type UnnamedPurchaseRow = Omit<PurchaseTableRowResponseDto, 'owner'>;
 
 type UnnamedItemRow = Omit<PurchaseItemTableRowResponseDto, 'siteName' | 'siteCode'>;
 
@@ -69,6 +76,7 @@ export class PurchasesGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
+    private readonly activities: ActivitiesGatewayService,
   ) {}
 
   // Raises a purchase at the site in a purchasing organization serving it
@@ -124,6 +132,12 @@ export class PurchasesGatewayService {
     return this.nats.send('commerce', 'site.purchases.items.update', { id, itemId, ...dto });
   }
 
+  // Sets or clears the needed-by date of many items of a purchase the site raised at once
+  bulkSetItemsNeededBy(id: string, dto: BulkSetPurchaseItemsNeededByDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.items.bulkSetNeededBy — id: ${id}, ${dto.purchaseItemIds.length} items`);
+    return this.nats.send('commerce', 'site.purchases.items.bulkSetNeededBy', { id, ...dto });
+  }
+
   // Replaces a draft Receive with Invoice
   updateReceiveWithInvoice(invoiceId: string, dto: ReceiveWithInvoiceDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.receiveWithInvoices.update — invoiceId: ${invoiceId}, lines: ${dto.lines.length}`);
@@ -142,6 +156,18 @@ export class PurchasesGatewayService {
     return this.nats.send('commerce', 'site.purchases.cancel', { id, ...dto });
   }
 
+  // Sends a purchase the site raised to the purchasing organization for approval
+  submit(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.submit — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchases.submit', { id });
+  }
+
+  // Takes a submitted purchase the site raised back to a draft
+  withdraw(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.withdraw — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchases.withdraw', { id });
+  }
+
   // Posts a draft Receive with Invoice's goods receipts and its supplier invoice
   postReceiveWithInvoice(invoiceId: string): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.receiveWithInvoices.post — invoiceId: ${invoiceId}`);
@@ -152,7 +178,7 @@ export class PurchasesGatewayService {
   async findById(id: string, orgId: string): Promise<PurchaseResponseDto> {
     this.logger.log(`site.purchases.findById — id: ${id}`);
     const purchase = await this.nats.send<UnnamedPurchase>('commerce', 'site.purchases.findById', { id });
-    const [named] = await this.ownerNames.withOptionalSiteRefs(orgId, [purchase], 'raisedBySite');
+    const [named] = await this.ownerNames.withPurchasingOwners(orgId, [purchase]);
     return named;
   }
 
@@ -172,16 +198,20 @@ export class PurchasesGatewayService {
 
   // Returns one page of the purchases the site raised, or of the purchasing organizations' purchases holding items for
   // it, each one a site raised naming that site, with server-stored table state
-  async findForTable(view: SitePurchaseView, userId: string, orgId: string): Promise<PurchaseTableResponseDto> {
-    this.logger.log(`site.purchases.table — view: ${view}`);
+  async findForTable(
+    ownership: PurchaseOwnership | undefined,
+    userId: string,
+    orgId: string,
+  ): Promise<PurchaseTableResponseDto> {
+    this.logger.log(`site.purchases.table — ownership: ${ownership ?? 'all'}`);
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-site-purchases');
     const { result, count } = await this.nats.send<{ result: UnnamedPurchaseRow[]; count: number }>(
       'commerce',
       'site.purchases.table',
-      { view, ...state },
+      { ownership, ...state },
     );
     return {
-      result: await this.ownerNames.withOptionalSiteRefs(orgId, result, 'raisedBySite'),
+      result: await this.ownerNames.withPurchasingOwners(orgId, result),
       count,
       state,
       activeViewId,
@@ -271,6 +301,26 @@ export class PurchasesGatewayService {
   findActions(id: string): Promise<PurchaseActionsResponseDto> {
     this.logger.log(`site.purchases.findActions — id: ${id}`);
     return this.nats.send('commerce', 'site.purchases.findActions', { id });
+  }
+
+  // Returns the newest activities of a purchase and who did each, before the point the user's saved context jumped to
+  // (or now); the feed pushes a jump to the state and reloads this
+  findActivities(
+    id: string,
+    query: ActivityPageQueryDto,
+    orgId: string,
+    userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    return this.activities.findPage('site', orgId, userId, purchaseActivitySubject(id), query);
+  }
+
+  // Returns a purchase's activity calendar: its first and last activity, counted by the hour or the day
+  findActivityCalendar(
+    id: string,
+    query: ActivityCalendarQueryDto,
+    userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    return this.activities.findCalendar('site', userId, purchaseActivitySubject(id), query);
   }
 
   // Counts the site's items on a purchase in each bucket of the items table

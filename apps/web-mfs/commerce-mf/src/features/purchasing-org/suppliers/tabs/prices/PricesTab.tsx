@@ -1,7 +1,7 @@
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { Button } from '@vritti/quantum-ui/Button';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useConfirm, useDataDialog, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';

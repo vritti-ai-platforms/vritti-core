@@ -31,11 +31,13 @@ import type {
   PurchaseItemSiteStock,
   PurchaseItemsTableResponse,
   PurchaseItemView,
+  PurchaseOwnership,
   PurchaseProgressSummary,
+  PurchaseRefPayload,
   PurchaseSupplierDocuments,
   PurchaseSupplierSummary,
   PurchasesTableResponse,
-  SitePurchaseView,
+  SetPurchaseItemsNeededByPayload,
   UpdatePurchaseItemPayload,
 } from '@/schemas/purchases';
 import type {
@@ -49,9 +51,16 @@ import type {
 
 const BASE = 'commerce-api/site/purchases';
 
+// One purchase's API path in this workspace
+export function purchasePath(id: string): string {
+  return `${BASE}/${id}`;
+}
+
 // Fetches one page of the purchases the site raised, or of those whose items are for it
-export function getPurchasesTable(view: SitePurchaseView): Promise<PurchasesTableResponse> {
-  return axios.get<PurchasesTableResponse>(`${BASE}/table`, { params: { view } }).then((r) => r.data);
+export function getPurchasesTable(ownership: PurchaseOwnership | undefined): Promise<PurchasesTableResponse> {
+  return axios
+    .get<PurchasesTableResponse>(`${BASE}/table`, { params: ownership ? { ownership } : {} })
+    .then((r) => r.data);
 }
 
 // Raises a purchase for the site, bought by one of the purchasing organizations serving it
@@ -151,6 +160,16 @@ export function cancelPurchase({ id, reason }: CancelPurchasePayload): Promise<S
   return axios.post<SuccessResponse>(`${BASE}/${id}/cancel`, { reason }).then((r) => r.data);
 }
 
+// Sends a purchase the site raised to the purchasing organization for approval
+export function submitPurchase({ id }: PurchaseRefPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/submit`).then((r) => r.data);
+}
+
+// Takes a submitted purchase the site raised back to a draft
+export function withdrawPurchase({ id }: PurchaseRefPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/withdraw`).then((r) => r.data);
+}
+
 // Adds an item the purchase does not have yet, needed at the site
 export function addPurchaseItem({
   id,
@@ -248,4 +267,9 @@ export function postReceiveWithInvoice(invoiceId: string): Promise<SuccessRespon
 // Discards a draft Receive with Invoice with the receipts and deliveries it created
 export function discardReceiveWithInvoice(invoiceId: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/receive-with-invoices/${invoiceId}`).then((r) => r.data);
+}
+
+// Sets or clears the needed-by date of many of a purchase's items at once
+export function setPurchaseItemsNeededBy({ id, ...data }: SetPurchaseItemsNeededByPayload): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${id}/items/needed-by`, data).then((r) => r.data);
 }

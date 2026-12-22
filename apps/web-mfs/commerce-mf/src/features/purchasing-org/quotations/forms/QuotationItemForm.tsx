@@ -178,7 +178,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
             </>
           )}
           {canAddSupplierItems && (
-            <TextField name="supplierItemCode" label="Supplier Code (optional)" placeholder="e.g. SBD-PCM-500" />
+            <TextField name="supplierItemCode" label="Supplier Code" placeholder="e.g. SBD-PCM-500" />
           )}
         </FormSection>
 

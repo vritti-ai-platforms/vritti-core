@@ -42,6 +42,7 @@ export type SiteItemCounts = { requested: number; carried: number; blocked: numb
 export type ItemPurchasingAtSite = {
   inventoryItemId: string;
   name: string;
+  uomSymbol: string;
   uomAllowDecimal: boolean;
   siteItemStatus: SiteItemStatus | null;
 };
@@ -304,12 +305,14 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return { requested: uniqueIds.length, ...row };
   }
 
-  // Returns each of the items with how the site carries it (null where it does not) and whether its unit can be split
+  // Returns each of the items with how the site carries it (null where it does not), its stock unit and whether that unit
+  // can be split
   findPurchasingAtSite(inventoryItemIds: string[], siteId: string): Promise<ItemPurchasingAtSite[]> {
     return this.db
       .select({
         inventoryItemId: inventoryItems.id,
         name: inventoryItems.name,
+        uomSymbol: uom.symbol,
         uomAllowDecimal: uom.allowDecimal,
         siteItemStatus: inventoryItemSites.status,
       })

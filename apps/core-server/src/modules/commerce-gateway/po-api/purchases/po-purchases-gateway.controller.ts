@@ -1,3 +1,7 @@
+import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { type ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
@@ -5,6 +9,7 @@ import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/reques
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
+import { BulkSetPurchaseItemsNeededByDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -17,8 +22,11 @@ import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-pu
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { PurchaseAllocationIdsDto } from '@commerce/purchases/dto/request/purchase-allocation-ids.dto';
 import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { RejectPurchaseDto } from '@commerce/purchases/dto/request/reject-purchase.dto';
 import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { ReleasePurchaseAllocationsDto } from '@commerce/purchases/dto/request/release-purchase-allocations.dto';
 import { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import { RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
@@ -71,6 +79,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -80,9 +89,11 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
+  ApiApprove,
   ApiBulkCreateItems,
   ApiBulkDeleteItems,
   ApiBulkSetItemsDefaultOrderDate,
+  ApiBulkSetItemsNeededBy,
   ApiCancel,
   ApiChangeMinQuotations,
   ApiChangeNotes,
@@ -98,6 +109,9 @@ import {
   ApiDisableQuotations,
   ApiEnableQuotations,
   ApiFindActions,
+  ApiFindActivities,
+  ApiFindActivityCalendar,
+  ApiFindAllocationReleasePreview,
   ApiFindById,
   ApiFindCounts,
   ApiFindDocuments,
@@ -121,16 +135,21 @@ import {
   ApiGetQuotationsTable,
   ApiGetTable,
   ApiOrderListedItems,
+  ApiReject,
+  ApiReleaseAllocations,
   ApiReleaseItems,
   ApiReleaseListedItems,
   ApiRequestQuotation,
   ApiSetItemPurchasingGroup,
   ApiSetItemPurchasingGroupOnAllSites,
   ApiSetItemSourcingRulesRequired,
+  ApiSubmit,
+  ApiUnreleaseAllocations,
   ApiUnreleaseItems,
   ApiUpdateAllocation,
   ApiUpdateItem,
   ApiUpdateSettings,
+  ApiWithdraw,
 } from './docs/po-purchases-gateway.docs';
 import { PoPurchasesGatewayService } from './services/po-purchases-gateway.service';
 @ApiTags('Commerce - Purchasing Org Purchases')
@@ -273,6 +292,18 @@ export class PoPurchasesGatewayController {
     return this.service.bulkSetItemsDefaultOrderDate(id, dto);
   }
 
+  // Sets or clears the needed-by date of many of a purchase's items at once
+  @Patch(':id/items/needed-by')
+  @RequirePermission(PO_PURCHASES.edit)
+  @ApiBulkSetItemsNeededBy()
+  bulkSetItemsNeededBy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BulkSetPurchaseItemsNeededByDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchases/${id}/items/needed-by — ${dto.purchaseItemIds.length} selected`);
+    return this.service.bulkSetItemsNeededBy(id, dto);
+  }
+
   // Changes an open purchase's notes
   @Patch(':id/notes')
   @RequirePermission(PO_PURCHASES.edit)
@@ -333,6 +364,46 @@ export class PoPurchasesGatewayController {
     return this.service.cancel(id, dto);
   }
 
+  // Sends a draft or rejected purchase of the purchasing organization's own for approval
+  @Post(':id/submit')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSubmit()
+  submit(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchases/${id}/submit`);
+    return this.service.submit(id);
+  }
+
+  // Takes a submitted purchase of the purchasing organization's own back to a draft
+  @Post(':id/withdraw')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiWithdraw()
+  withdraw(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchases/${id}/withdraw`);
+    return this.service.withdraw(id);
+  }
+
+  // Approves a purchase, submitted or not; it is fixed for whoever raised it from then on and bought from here
+  @Post(':id/approve')
+  @RequirePermission(PO_PURCHASES.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiApprove()
+  approve(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchases/${id}/approve`);
+    return this.service.approve(id);
+  }
+
+  // Sends a submitted purchase back to whoever raised it with a reason
+  @Post(':id/reject')
+  @RequirePermission(PO_PURCHASES.approve)
+  @HttpCode(HttpStatus.OK)
+  @ApiReject()
+  reject(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: RejectPurchaseDto): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchases/${id}/reject`);
+    return this.service.reject(id, dto);
+  }
+
   // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
   @Post(':id/close')
   @RequirePermission(PO_PURCHASES.close)
@@ -367,6 +438,34 @@ export class PoPurchasesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/items/unrelease — ${dto.itemIds.length} selected`);
     return this.service.unreleaseItems(id, dto);
+  }
+
+  // Releases allocations on their own for ordering, each joining its supplier's open draft PO at its item's site
+  @Post(':id/allocations/release')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiReleaseAllocations()
+  releaseAllocations(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: ReleasePurchaseAllocationsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchases/${id}/allocations/release — ${dto.allocationIds.length} selected`);
+    return this.service.releaseAllocations(id, dto);
+  }
+
+  // Takes released allocations back to allocating while nothing of them is past a draft PO
+  @Post(':id/allocations/unrelease')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiUnreleaseAllocations()
+  unreleaseAllocations(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: PurchaseAllocationIdsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `POST /commerce-api/po/purchases/${id}/allocations/unrelease — ${dto.allocationIds.length} selected`,
+    );
+    return this.service.unreleaseAllocations(id, dto);
   }
 
   // Releases items across the purchasing organization's Open purchases from the item list, each purchase's as one release
@@ -605,6 +704,33 @@ export class PoPurchasesGatewayController {
     return this.service.findActions(id);
   }
 
+  // Returns a page of what was done to a purchase and by whom, the newest first
+  @Get(':id/activities')
+  @RequirePermission(PO_PURCHASES.activity.view)
+  @ApiFindActivities()
+  findActivities(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchases/${id}/activities`);
+    return this.service.findActivities(id, query, orgId, userId);
+  }
+
+  // Returns a purchase's activity calendar: its first and last activity, counted by the hour or the day
+  @Get(':id/activities/calendar')
+  @RequirePermission(PO_PURCHASES.activity.view)
+  @ApiFindActivityCalendar()
+  findActivityCalendar(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchases/${id}/activities/calendar`);
+    return this.service.findActivityCalendar(id, query, userId);
+  }
+
   // Counts a purchase's items in each bucket of the items table
   @Get(':id/items/facets')
   @RequirePermission(PO_PURCHASES.view)
@@ -661,6 +787,21 @@ export class PoPurchasesGatewayController {
   ): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/items/release-preview — ${dto.itemIds.length} selected`);
     return this.service.findReleasePreview(id, dto);
+  }
+
+  // Previews releasing allocations: the draft POs it joins or opens, the rates it needs and what keeps each allocation back
+  @Post(':id/allocations/release-preview')
+  @RequirePermission(PO_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiFindAllocationReleasePreview()
+  findAllocationReleasePreview(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: PurchaseAllocationIdsDto,
+  ): Promise<PurchaseReleasePreviewResponseDto> {
+    this.logger.log(
+      `POST /commerce-api/po/purchases/${id}/allocations/release-preview — ${dto.allocationIds.length} selected`,
+    );
+    return this.service.findAllocationReleasePreview(id, dto);
   }
 
   // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs

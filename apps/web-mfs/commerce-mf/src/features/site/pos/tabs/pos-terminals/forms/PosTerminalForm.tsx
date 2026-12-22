@@ -83,7 +83,7 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
           description="The catalog this terminal quotes from — drives the offerings and pricing shown at the register."
         />
 
-        <TextArea name="description" label="Description" placeholder="Optional notes about this terminal" rows={3} />
+        <TextArea name="description" label="Description" placeholder="Notes about this terminal" rows={3} />
         {isEdit && <Switch name="isActive" label="Active" description="Inactive terminals can't take orders" />}
       </div>
 

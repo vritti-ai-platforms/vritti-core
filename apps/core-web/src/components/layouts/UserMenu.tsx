@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@vritti/quantum-ui/Avatar';
 import { DropdownMenu, type MenuItem } from '@vritti/quantum-ui/DropdownMenu';
 import { ThemeToggle, useTheme } from '@vritti/quantum-ui/theme';
-import { Lock, LogOut, User } from 'lucide-react';
+import { History, Lock, LogOut, User } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useLogout } from '../../hooks';
 import { useProfile } from '../../hooks/account/profile';
@@ -37,6 +37,10 @@ export const UserMenu = () => {
 
   const handleSecurityClick = () => {
     navigate('/account/security');
+  };
+
+  const handleActivityClick = () => {
+    navigate('/account/activity');
   };
 
   const handleSignOut = () => {
@@ -82,6 +86,13 @@ export const UserMenu = () => {
           label: 'Password & Authentication',
           icon: Lock,
           onClick: handleSecurityClick,
+        },
+        {
+          type: 'item',
+          id: 'activity',
+          label: 'Activity',
+          icon: History,
+          onClick: handleActivityClick,
         },
       ],
     },

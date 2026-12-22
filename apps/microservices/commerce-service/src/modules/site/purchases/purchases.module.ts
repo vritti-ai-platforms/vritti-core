@@ -1,3 +1,4 @@
+import { ActivitiesDomainModule } from '@domain/activities/activities.module';
 import { GoodsReceiptLinesDomainModule } from '@domain/goods-receipt-lines/goods-receipt-lines.module';
 import { GoodsReceiptLotsDomainModule } from '@domain/goods-receipt-lots/goods-receipt-lots.module';
 import { GoodsReceiptsDomainModule } from '@domain/goods-receipts/goods-receipts.module';
@@ -36,6 +37,7 @@ import { SitePurchasesSuppliersController } from './suppliers/site-purchases-sup
 
 @Module({
   imports: [
+    ActivitiesDomainModule,
     PurchasesDomainModule,
     PurchaseItemsDomainModule,
     PurchaseItemAllocationsDomainModule,

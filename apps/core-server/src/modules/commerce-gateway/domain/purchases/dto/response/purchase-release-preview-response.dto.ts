@@ -47,6 +47,9 @@ export class PurchaseReleaseDraftResponseDto {
 
   @ApiProperty({ type: [String], description: 'Purchase items the draft PO receives' })
   itemIds: string[];
+
+  @ApiProperty({ type: [String], description: 'Allocations the draft PO receives' })
+  allocationIds: string[];
 }
 
 export class PurchaseReleaseRateResponseDto {
@@ -69,8 +72,15 @@ export class PurchaseReleaseMissingLegalEntityResponseDto {
 }
 
 export class PurchaseReleaseBlockerResponseDto {
-  @ApiProperty({ description: 'Purchase item that cannot be released' })
+  @ApiProperty({ description: 'Purchase item that cannot be released, or whose allocation cannot be' })
   itemId: string;
+
+  @ApiPropertyOptional({
+    description: 'Allocation that cannot be released, in an allocation release; null in an item release',
+    type: String,
+    nullable: true,
+  })
+  allocationId: string | null;
 
   @ApiProperty({ type: [String], description: 'Why it cannot be released' })
   problems: string[];
@@ -101,6 +111,15 @@ export class PurchaseReleasePreviewResponseDto {
   })
   waitingItemIds: string[];
 
-  @ApiProperty({ type: [PurchaseReleaseBlockerResponseDto], description: 'Items that cannot be released and why' })
+  @ApiProperty({
+    type: [String],
+    description: 'Allocations of direct purchase types, released without a PO to wait for a direct receipt or invoice',
+  })
+  waitingAllocationIds: string[];
+
+  @ApiProperty({
+    type: [PurchaseReleaseBlockerResponseDto],
+    description: 'Items, or allocations in an allocation release, that cannot be released and why',
+  })
   blockers: PurchaseReleaseBlockerResponseDto[];
 }

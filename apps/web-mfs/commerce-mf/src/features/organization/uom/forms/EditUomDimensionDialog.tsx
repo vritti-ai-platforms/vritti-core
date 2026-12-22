@@ -79,7 +79,7 @@ export const EditUomDimensionDialog: React.FC<EditUomDimensionDialogProps> = ({ 
     >
       <TextField name="code" label="Code" placeholder="e.g. weight" />
       <TextField name="name" label="Name" placeholder="e.g. Weight" />
-      <TextArea name="description" label="Description" placeholder="Optional description" />
+      <TextArea name="description" label="Description" />
       <Switch
         name="isPhysical"
         label="Physical measure"

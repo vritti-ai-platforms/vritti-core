@@ -109,7 +109,7 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
             {!isSite && <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />}
             <Switch name="isActive" label="Active" description="Inactive suppliers are hidden from procurement" />
             <div className="sm:col-span-2">
-              <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+              <TextArea name="notes" label="Notes" />
             </div>
           </div>
         </FormSection>

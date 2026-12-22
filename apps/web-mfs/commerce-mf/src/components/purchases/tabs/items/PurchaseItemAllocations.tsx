@@ -7,7 +7,7 @@ import type React from 'react';
 import type { PurchaseDetail, PurchaseItemTableRow, PurchaseSourcingAllocation } from '@/schemas/purchases';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { EditAllocationDialog } from '../../forms/EditAllocationDialog';
-import { allocationLockTip, allocationState } from '../../purchaseState';
+import { allocationState, releasedAllocationTip } from '../../purchaseState';
 
 interface PurchaseItemAllocationsProps {
   binding: ProcessingPurchasesBinding;
@@ -27,7 +27,7 @@ interface PurchaseItemAllocationsProps {
 }
 
 // An item's allocations: the supplier and where its allocation stands, the ordering unit and quantity, the price and the
-// quotation it came from; editable until the item is released, and only a record once the purchase is closed
+// quotation it came from; editable until it is released, and only a record once the purchase is closed
 export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = ({
   binding,
   purchase,
@@ -37,7 +37,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
 }) => {
   const fmt = useFormatters();
   const removeMutation = binding.processing.useRemoveAllocation();
-  const lockTip = allocationLockTip(purchase);
+  const lockTip = releasedAllocationTip(purchase);
   if (allocations.length === 0) {
     return (
       <Typography variant="caption" intent="muted">

@@ -1,15 +1,25 @@
 import { getColumnTable, getTableName, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, getTableConfig, type PgTable, pgPolicy } from '@vritti/api-sdk/drizzle-pg-core';
+import type { ActivitySubjectConfig } from '@vritti/platform/activity/server';
 import { anyOf, columnNames, orFalse, qualifiedName } from './building-blocks';
 import { orgIsolationPolicy } from './policies';
 import { ownSiteRowsCondition } from './read-conditions';
-import { SITE_GUC } from './settings';
-import { workspaceReadPolicies } from './workspace-condition';
+import { LE_GUC, PURCHASING_ORG_GUC, SERVING_PURCHASING_ORG_IDS, SITE_GUC, WORKSPACE_SITE_IDS } from './settings';
+import {
+  byWorkspace,
+  forLegalEntity,
+  forOrg,
+  forPurchasingOrg,
+  forSite,
+  forSiteGroup,
+  workspaceReadPolicies,
+} from './workspace-condition';
 import {
   legalEntityWriteSql,
   legalEntityWritesSitesSql,
   ownedByThisWorkspaceSql,
   purchasingOrgSiteDocumentGroupSql,
+  purchasingOrgWithServedWritesSql,
   purchasingOrgWithSiteWritesSql,
   purchasingOrgWriteSql,
   siteDocumentWithLegalEntityRowsWriteSql,
@@ -26,6 +36,7 @@ const OWNER_WRITE_CONDITIONS = {
   legalEntityWritesSites: legalEntityWritesSitesSql,
   purchasingOrg: purchasingOrgWriteSql(),
   purchasingOrgWithSiteWrites: purchasingOrgWithSiteWritesSql,
+  purchasingOrgWithServedWrites: purchasingOrgWithServedWritesSql,
 } as const;
 
 // Picks an owner table's write condition from its columns: the LE-only one without site_id, the full pair otherwise
@@ -73,7 +84,8 @@ const linkedAtThisSiteSql = <TLink extends PgTable>(childFk: AnyPgColumn, link: 
 };
 
 // Guards a table without workspace columns: it reads what its parent reads and writes only under an owner it owns.
-// With ownSiteRows a site reads and writes only the rows whose own site_id is its site, whatever its parent shows it
+// With ownSiteRows a site reads and writes only the rows whose own site_id is its site, whatever its parent shows it;
+// with appendOnly a row is never changed or deleted once written, going only with its owner's cascade
 export const scopeFromOwnerPolicies = <
   const TTables extends readonly PgTable[],
   TLink extends PgTable = PgTable,
@@ -86,6 +98,7 @@ export const scopeFromOwnerPolicies = <
   purchasingGroups?: boolean;
   parentPurchasingGroups?: boolean;
   ownSiteRows?: boolean;
+  appendOnly?: boolean;
 }) => {
   const fk = options.fk.name;
   const owner = qualifiedName(options.owner);
@@ -129,7 +142,93 @@ export const scopeFromOwnerPolicies = <
       ? workspaceReadPolicies('reach_read', `${readableSql}${forOwnSite}`, ownSite)
       : [pgPolicy('reach_read', { as: 'restrictive', for: 'select', using: sql.raw(readableSql) })]),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: insertable }),
-    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: owned }),
-    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: owned }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: options.appendOnly ? sql`false` : owned }),
+    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: options.appendOnly ? sql`false` : owned }),
+  ];
+};
+
+type ActivitySubject = ActivitySubjectConfig & { ownerIs?: keyof typeof OWNER_WRITE_CONDITIONS | 'organization' };
+
+type ActivityOwnerColumns = {
+  subjectType: AnyPgColumn;
+  subjectId: AnyPgColumn;
+  legalEntityId: AnyPgColumn;
+  siteId: AnyPgColumn;
+  purchasingOrganizationId: AnyPgColumn;
+};
+
+// Which activities a workspace reads, by the owner each activity copied from its record: its own, those above it and
+// those below it, as it reads the records themselves; an activity outlives its record, so this never reads the record
+const activityReadCondition = (table: ActivityOwnerColumns) => {
+  const le = childColumnSql(table.legalEntityId);
+  const site = childColumnSql(table.siteId);
+  const po = childColumnSql(table.purchasingOrganizationId);
+  const organizations = `${le} is null and ${site} is null and ${po} is null`;
+  const servingPurchasingOrg = `${po} is null or ${po} = any(${SERVING_PURCHASING_ORG_IDS})`;
+  return byWorkspace([
+    forSite(
+      orFalse(
+        anyOf(
+          `${site} = ${SITE_GUC}`,
+          `${site} is null and (${le} is null or ${le} = ${LE_GUC}) and (${servingPurchasingOrg})`,
+        ),
+      ),
+    ),
+    forPurchasingOrg(orFalse(anyOf(`${po} = ${PURCHASING_ORG_GUC}`, organizations))),
+    forSiteGroup(orFalse(anyOf(`${site} = any(${WORKSPACE_SITE_IDS})`, organizations))),
+    forLegalEntity(orFalse(anyOf(`${le} = ${LE_GUC}`, `${po} = any(${SERVING_PURCHASING_ORG_IDS})`, organizations))),
+    forOrg('true'),
+  ]);
+};
+
+// Renders a CASE on an activity's record type, one branch per record type the service records, refusing any other
+const bySubjectTypeSql = (
+  subjectType: AnyPgColumn,
+  subjects: Record<string, ActivitySubject>,
+  branch: (subject: ActivitySubject) => string,
+) => {
+  const branches = Object.entries(subjects).map(([type, subject]) => {
+    if (!/^[A-Z][A-Z_]*$/.test(type)) throw new Error(`Activity record type ${type} must be UPPER_SNAKE.`);
+    return ` when '${type}' then ${branch(subject)}`;
+  });
+  return `case ${childColumnSql(subjectType)}${branches.join('')} else false end`;
+};
+
+// Passes when an activity's owner columns are its record's: each column the record has equals it, the others are empty
+const sameOwnerSql = (table: ActivityOwnerColumns, scope: ActivitySubjectConfig['scope']) =>
+  (['legalEntityId', 'siteId', 'purchasingOrganizationId'] as const)
+    .map((key) => {
+      const column = scope[key];
+      return column
+        ? `${childColumnSql(table[key])} is not distinct from o.${column.name}`
+        : `${childColumnSql(table[key])} is null`;
+    })
+    .join(' and ');
+
+// Guards a service's one activity log, whose rows point at records of several tables by record type and id: a row reads
+// by the owner it copied from its record (so it still reads once the record is deleted), is added only to a record this
+// workspace may write, with that record's owner, and is never changed or deleted
+export const activityPolicies = (options: {
+  table: ActivityOwnerColumns;
+  subjects: Record<string, ActivitySubject>;
+}) => {
+  const { table, subjects } = options;
+  const subjectId = childColumnSql(table.subjectId);
+  const ownedSql = bySubjectTypeSql(table.subjectType, subjects, (subject) => {
+    const ownerWrite =
+      subject.ownerIs === 'organization'
+        ? 'true'
+        : subject.ownerIs
+          ? orFalse(OWNER_WRITE_CONDITIONS[subject.ownerIs]('o'))
+          : ownerWriteSqlFor(subject.table, 'o');
+    return `exists (select 1 from ${qualifiedName(subject.table)} o where o.${subject.id.name} = ${subjectId} and ${ownerWrite} and ${sameOwnerSql(table, subject.scope)})`;
+  });
+  const readable = activityReadCondition(table);
+  return [
+    orgIsolationPolicy(),
+    ...workspaceReadPolicies('reach_read', readable.sql, readable),
+    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: sql.raw(ownedSql) }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: sql`false` }),
+    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: sql`false` }),
   ];
 };

@@ -1,16 +1,18 @@
 import type { DirectReceiptOpenLinesParams } from '@/schemas/direct-receipts';
-import type { SitePurchaseView } from '@/schemas/purchases';
+import type { PurchaseOwnership } from '@/schemas/purchases';
 import type { ReceiveWithInvoiceOpenLinesParams } from '@/schemas/receive-with-invoices';
 
 export const PURCHASES_KEY = ['commerce', 'purchases'] as const;
 export const PURCHASES_TABLE_KEY = [...PURCHASES_KEY, 'table'] as const;
-export const PURCHASES_VIEW_TABLE_KEY = (view: SitePurchaseView) => [...PURCHASES_TABLE_KEY, view] as const;
+export const PURCHASES_OWNERSHIP_TABLE_KEY = (ownership: PurchaseOwnership | undefined) =>
+  [...PURCHASES_TABLE_KEY, ownership ?? 'all'] as const;
 export const PURCHASE_ITEM_LIST_TABLE_KEY = [...PURCHASES_KEY, 'item-list', 'table'] as const;
 export const PURCHASE_SETTINGS_KEY = [...PURCHASES_KEY, 'settings'] as const;
 export const PURCHASE_KEY = (id: string) => [...PURCHASES_KEY, id] as const;
 export const PURCHASE_COUNTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'counts'] as const;
 export const PURCHASE_PROGRESS_KEY = (id: string) => [...PURCHASE_KEY(id), 'progress'] as const;
 export const PURCHASE_ACTIONS_KEY = (id: string) => [...PURCHASE_KEY(id), 'actions'] as const;
+export const PURCHASE_ACTIVITIES_KEY = (id: string) => [...PURCHASE_KEY(id), 'activities'] as const;
 export const PURCHASE_ITEMS_KEY = (id: string) => [...PURCHASE_KEY(id), 'items'] as const;
 export const PURCHASE_ITEMS_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'table'] as const;
 export const PURCHASE_ITEM_CANDIDATES_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'candidates'] as const;

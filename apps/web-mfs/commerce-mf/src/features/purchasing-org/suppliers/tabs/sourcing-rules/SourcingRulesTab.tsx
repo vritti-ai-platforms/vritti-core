@@ -1,7 +1,7 @@
 import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import { PO_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
 import { RowActions } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Building2, ListChecks } from 'lucide-react';
 import type React from 'react';
 import { useCallback } from 'react';

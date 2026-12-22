@@ -1,6 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PURCHASE_STATUSES, type PurchaseStatus } from '../../constants/purchase.constants';
-import { PurchaseRaisedBySiteResponseDto } from './purchase-raised-by-site-response.dto';
+import {
+  PURCHASE_APPROVAL_STATUSES,
+  PURCHASE_STATUSES,
+  type PurchaseApprovalStatus,
+  type PurchaseStatus,
+} from '../../constants/purchase.constants';
+import { PurchaseOwnerResponseDto } from './purchase-owner-response.dto';
 
 export class PurchaseResponseDto {
   @ApiProperty({ description: 'Purchase ID' })
@@ -12,22 +17,37 @@ export class PurchaseResponseDto {
   @ApiProperty({ description: 'Purchase status', enum: PURCHASE_STATUSES })
   status: PurchaseStatus;
 
+  @ApiProperty({
+    description:
+      'Whether a user with the approve permission has approved the purchase: DRAFT and REJECTED whoever raised it changes and submits, SUBMITTED waits for approval, APPROVED is bought and fixed for whoever raised it',
+    enum: PURCHASE_APPROVAL_STATUSES,
+  })
+  approvalStatus: PurchaseApprovalStatus;
+
+  @ApiPropertyOptional({
+    description: 'Why the purchasing organization rejected it, while it is rejected',
+    type: String,
+    nullable: true,
+  })
+  rejectionReason: string | null;
+
   @ApiProperty({ description: 'Purchasing organization the purchase belongs to' })
   purchasingOrganizationId: string;
 
   @ApiPropertyOptional({
-    description: 'Site that raised the purchase, for its own items; null when the purchasing organization raised it',
+    description:
+      "Site that owns the purchase (raised by it or handed to it); null for the purchasing organization's own",
     type: String,
     nullable: true,
   })
   siteId: string | null;
 
-  @ApiPropertyOptional({
-    type: () => PurchaseRaisedBySiteResponseDto,
-    description: 'The site that raised the purchase, named; null when the purchasing organization raised it',
-    nullable: true,
+  @ApiProperty({
+    type: () => PurchaseOwnerResponseDto,
+    description:
+      'Who owns the purchase, named: its site (raised by the site or handed to it), or the purchasing organization',
   })
-  raisedBySite: PurchaseRaisedBySiteResponseDto | null;
+  owner: PurchaseOwnerResponseDto;
 
   @ApiProperty({ description: 'Whether an item needs posted quotations before it is released' })
   quotationsRequired: boolean;

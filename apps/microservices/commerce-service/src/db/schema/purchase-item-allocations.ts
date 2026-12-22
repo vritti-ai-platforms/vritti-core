@@ -47,6 +47,8 @@ export const purchaseItemAllocations = commerceSchema.table(
     hasScheme: boolean('has_scheme').notNull().default(false),
     freePrimaryQty: decimal('free_primary_qty', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     orderDate: date('order_date', { mode: 'string' }),
+    releasedAt: timestamp('released_at', { withTimezone: true }),
+    releasedBy: uuid('released_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

@@ -1,3 +1,6 @@
+import { formatISO, parseISO, subDays } from '@vritti/quantum-ui/date-fns';
+import { useFormatters } from '@vritti/quantum-ui/hooks';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
 import {
@@ -70,6 +73,8 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
         pricedUomId?: string;
         pricedUomSymbol?: string;
         pricedOnDate?: string;
+        // When the item is needed: each option also says the day it must be ordered by, by its lead time
+        neededBy?: string;
       });
 
 // The params every mode sends
@@ -96,8 +101,21 @@ function describeSupplier(value: string, option: LeSupplierOption, supplies = fa
     .join(' · ');
 }
 
-function describePricedSupplier(value: string, option: PricedLeSupplierOption): string {
-  return describeSupplier(value, option, option.additionals.suppliesItem);
+// The plain description, then the supplier's lead time for the item and, when the item's needed-by date is known, the day
+// it must be ordered by
+function describePricedSupplier(
+  value: string,
+  option: PricedLeSupplierOption,
+  orderByOf: ((leadTimeDays: number) => string) | undefined,
+): string {
+  const { leadTimeDays } = option.additionals;
+  return [
+    describeSupplier(value, option, option.additionals.suppliesItem),
+    leadTimeDays === null ? '' : `${pluralize('day', leadTimeDays, true)} lead time`,
+    leadTimeDays === null || !orderByOf ? '' : `order by ${orderByOf(leadTimeDays)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 const PLAIN_DEFAULTS: SelectorDefaults<
@@ -110,20 +128,23 @@ const PLAIN_DEFAULTS: SelectorDefaults<
   rendering: { transformDescription: describeSupplier },
 };
 
-// The priced defaults: the plain description, and with the picker's unit symbol the supplier's price in that unit
+// The priced defaults: the plain description with the lead time (and order-by day), and with the picker's unit symbol the
+// supplier's price in that unit
 function pricedDefaults(
   pricedUomSymbol: string | undefined,
+  orderByOf: ((leadTimeDays: number) => string) | undefined,
 ): SelectorDefaults<PricedLeSupplierSelectFields, typeof PRICED_KEYS, SupplierSelectSource, SupplierSelectSort> {
+  const describe = (value: string, option: PricedLeSupplierOption) => describePricedSupplier(value, option, orderByOf);
   return {
     fieldKeys: { ...FIELD_KEYS, additionalKeys: PRICED_KEYS },
     rendering: {
-      transformDescription: describePricedSupplier,
+      transformDescription: describe,
       ...(pricedUomSymbol
         ? {
             renderOption: (row) => (
               <SupplierPriceOptionRow
                 {...row}
-                description={describePricedSupplier(row.option.description ?? '', row.option)}
+                description={describe(row.option.description ?? '', row.option)}
                 uomSymbol={pricedUomSymbol}
               />
             ),
@@ -138,8 +159,10 @@ function pricedDefaults(
 export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SupplierSelectorProps<TKeys, TClearable>,
 ) {
+  const fmt = useFormatters();
   if (props.mode === SupplierPickerModeValues.PRICED) {
     const {
+      neededBy,
       mode,
       activeOnly = true,
       forPurchaseId,
@@ -163,7 +186,16 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         label="Supplier"
         placeholder="Select supplier"
         searchable
-        {...selectorProps(pricedDefaults(pricedUomSymbol), fieldKeys)}
+        {...selectorProps(
+          pricedDefaults(
+            pricedUomSymbol,
+            neededBy
+              ? (leadTimeDays) =>
+                  `${fmt.date(formatISO(subDays(parseISO(neededBy), leadTimeDays), { representation: 'date' })).primary}`
+              : undefined,
+          ),
+          fieldKeys,
+        )}
         {...rest}
         optionsEndpoint={purchasingOrganizationId ? 'commerce-api/select-api/suppliers' : undefined}
         params={{

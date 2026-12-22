@@ -329,11 +329,6 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     return new Map(rows.flatMap((row) => (row.purchaseItemId ? [[row.purchaseItemId, row.count] as const] : [])));
   }
 
-  // Counts the quotations linked to the purchase
-  countForPurchase(purchaseId: string): Promise<number> {
-    return this.count(eq(supplierQuotations.purchaseId, purchaseId));
-  }
-
   // Inserts quotation lines
   async insertItems(rows: Omit<NewSupplierQuotationItem, 'organizationId'>[]): Promise<void> {
     await this.db.insert(supplierQuotationItems).values(rows);

@@ -2,7 +2,7 @@ import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -130,7 +130,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
               disabledTip="Add a new price for another MRP"
             />
           </div>
-          <DatePicker name="validTo" label="Valid To (optional)" minDate={parseISO(price.validFrom)} clearable />
+          <DatePicker name="validTo" label="Valid To" minDate={parseISO(price.validFrom)} clearable />
         </div>
       </FormSection>
       <FormSection title="Free Goods Scheme" contentClassName="block">

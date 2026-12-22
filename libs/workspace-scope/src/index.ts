@@ -11,7 +11,7 @@ export {
   workspaceScopeColumns,
   workspaceScopeOf,
 } from './columns';
-export { scopeFromOwnerPolicies } from './owner-scope';
+export { activityPolicies, scopeFromOwnerPolicies } from './owner-scope';
 export {
   legalEntityDocumentPolicies,
   legalEntityOwnedPolicies,

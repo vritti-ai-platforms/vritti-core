@@ -6,6 +6,7 @@ export * from './enums';
 // Export all tables
 export * from './media';
 export * from './users';
+export * from './user-profile-changes';
 // Before ./sessions — that table now references both subjects.
 export * from './sessions';
 export * from './verifications';

@@ -14,9 +14,11 @@ import {
   displayUnitRatios,
   inventoryItemSites,
   inventoryItems,
+  itemExpectedDelivery,
   itemOnHandAtSite,
   itemStockAtSite,
   type NewPurchaseItem,
+  PurchaseApprovalStatusValues,
   type PurchaseItem,
   type PurchaseItemDocumentType,
   type PurchaseItemSupplierProgress,
@@ -31,6 +33,7 @@ import {
   purchaseItems,
   purchaseStillRequesting,
   purchases,
+  purchasingGroups,
   type ReplenishmentMethod,
   type SiteItemStatus,
   SiteItemStatusValues,
@@ -56,9 +59,15 @@ const listOnHand = itemOnHandAtSite(inventoryItems.id, purchaseItems.siteId);
 export type PurchaseItemRow = PurchaseItem & {
   inventoryItemName: string;
   inventoryItemCode: string;
+  purchasingGroupName: string;
   primaryUomId: string;
   primaryUomSymbol: string;
   allocatedPrimaryQty: string;
+  // What its released allocations cover; it counts as released (releasedAt set) once they cover it all and none is left
+  // to release
+  releasedPrimaryQty: number;
+  releasedAt: Date | null;
+  releasedBy: string | null;
   isCallersGroup: boolean;
 };
 
@@ -66,6 +75,9 @@ export type PurchaseItemTableRow = PurchaseItem & {
   inventoryItemName: string;
   inventoryItemCode: string;
   categoryName: string;
+  releasedPrimaryQty: number;
+  releasedAt: Date | null;
+  releasedBy: string | null;
   primaryUomSymbol: string;
   allocatedPrimaryQty: number;
   orderedPrimaryQty: number;
@@ -77,6 +89,8 @@ export type PurchaseItemTableRow = PurchaseItem & {
   purchasingBlockedReason: string | null;
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
+  // The earliest delivery its live purchase orders expect; null while none is on one
+  expectedDeliveryDate: string | null;
   displayUnitRatios: DisplayUnitRatios;
   isCallersGroup: boolean;
 };
@@ -88,6 +102,9 @@ export type PurchaseItemViewRow = PurchaseItemRow & {
   purchasingBlockedReason: string | null;
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
+  // The earliest delivery its live purchase orders expect; null while none is on one
+  expectedDeliveryDate: string | null;
+  receivedPrimaryQty: number;
   displayUnitRatios: DisplayUnitRatios;
 };
 
@@ -239,6 +256,14 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
+  // Sets or clears the needed-by date of the given items of a purchase in one statement
+  async setNeededBy(purchaseId: string, itemIds: string[], neededBy: string | null): Promise<void> {
+    if (itemIds.length === 0) return;
+    await this.updateMany(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)) as SQL, {
+      neededBy,
+    });
+  }
+
   // Loads the given items of a purchase and locks their rows until the surrounding transaction ends, so their release
   // and default order date hold while their allocations follow it
   lockOnPurchase(purchaseId: string, itemIds: string[]): Promise<PurchaseItem[]> {
@@ -248,19 +273,6 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .from(purchaseItems)
       .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)))
       .for('update');
-  }
-
-  // Stamps the given items of a purchase released by the user at the moment, or clears their release, in one statement
-  async setReleased(
-    purchaseId: string,
-    itemIds: string[],
-    release: { at: Date; by: string | null } | null,
-  ): Promise<void> {
-    if (itemIds.length === 0) return;
-    await this.db
-      .update(purchaseItems)
-      .set({ releasedAt: release?.at ?? null, releasedBy: release?.by ?? null })
-      .where(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)));
   }
 
   // Returns each item of a purchase with what its allocations' schedule lines on POs not cancelled hold, and whether any
@@ -343,6 +355,9 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return this.findAllAndCount<PurchaseItemTableRow>({
       select: {
         ...getColumns(purchaseItems),
+        releasedPrimaryQty: purchaseItemProgress.released(),
+        releasedAt: purchaseItemProgress.releasedAt(),
+        releasedBy: purchaseItemProgress.releasedBy(),
         inventoryItemName: inventoryItems.name,
         inventoryItemCode: inventoryItems.sku,
         categoryName: categories.name,
@@ -359,6 +374,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
         sourcingRulesRequired: this.sourcingRulesRequired(),
         preferredSupplierId: this.preferredSupplierId(),
+        expectedDeliveryDate: itemExpectedDelivery(purchaseItems.id),
         displayUnitRatios: displayUnitRatios(),
         isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
       },
@@ -374,7 +390,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
-  // Returns one page of the item list: every allocation of the items on Open purchases the request reaches, an item
+  // Returns one page of the item list: every allocation of the items on approved Open purchases the request reaches, an item
   // without one as a row of its own, each with its purchase, site, supplier and the purchase type the supplier's
   // effective terms at the item's site give, how far it has got and the item's stock at that site, filtered and ordered
   // by already-built clauses over those joins and allocationRowProgress
@@ -397,7 +413,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         neededBy: purchaseItems.neededBy,
         defaultOrderDate: purchaseItems.defaultOrderDate,
         orderDate: purchaseItemAllocations.orderDate,
-        releasedAt: purchaseItems.releasedAt,
+        releasedAt: purchaseItemAllocations.releasedAt,
         receivingClosed: sql<boolean>`${purchases.receivingClosedAt} is not null`,
         itemPrimaryQty: purchaseItems.primaryQty,
         itemAllocatedPrimaryQty: purchaseItemProgress.allocated(),
@@ -446,7 +462,11 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         { table: allocationRowProgress, on: undefined, lateral: true },
         { table: siteOnOrderByItem, on: siteOnOrderJoin(inventoryItems.id, purchaseItems.siteId) },
       ],
-      where: and(inArray(purchases.status, [PurchaseStatusValues.OPEN, PurchaseStatusValues.CLOSED]), options.where),
+      where: and(
+        inArray(purchases.status, [PurchaseStatusValues.OPEN, PurchaseStatusValues.CLOSED]),
+        eq(purchases.approvalStatus, PurchaseApprovalStatusValues.APPROVED),
+        options.where,
+      ),
       orderBy: options.orderBy,
       limit: options.limit,
       offset: options.offset,
@@ -511,6 +531,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,
         sourcingRulesRequired: this.sourcingRulesRequired(),
         preferredSupplierId: this.preferredSupplierId(),
+        expectedDeliveryDate: itemExpectedDelivery(purchaseItems.id),
+        receivedPrimaryQty: purchaseItemProgress.received(),
         displayUnitRatios: displayUnitRatios(),
       },
       joins: [
@@ -646,7 +668,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id));
   }
 
-  // Selects a purchase item with its item name and code, its primary unit, the sum of its allocated primary quantities
+  // Selects a purchase item with its item name and code, its primary unit, its purchasing group's name, the sum of its allocated primary quantities
   // and whether its purchasing group is one the caller acts for
   private selection() {
     return {
@@ -655,16 +677,21 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       inventoryItemCode: inventoryItems.sku,
       primaryUomId: inventoryItems.uomId,
       primaryUomSymbol: uom.symbol,
+      purchasingGroupName: purchasingGroups.name,
       allocatedPrimaryQty: sql<string>`(${this.allocatedTotal()})`,
+      releasedPrimaryQty: purchaseItemProgress.released(),
+      releasedAt: purchaseItemProgress.releasedAt(),
+      releasedBy: purchaseItemProgress.releasedBy(),
       isCallersGroup: callerWritesGroupSql(purchaseItems.purchasingGroupId),
     };
   }
 
-  // Joins the inventory item and its primary unit
+  // Joins the inventory item, its primary unit and the purchasing group buying it
   private joins(): RepositoryJoin[] {
     return [
       { table: inventoryItems, on: eq(inventoryItems.id, purchaseItems.inventoryItemId), type: 'inner' },
       { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
+      { table: purchasingGroups, on: eq(purchasingGroups.id, purchaseItems.purchasingGroupId), type: 'inner' },
     ];
   }
 

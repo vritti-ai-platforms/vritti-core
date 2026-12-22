@@ -1,0 +1,1 @@
+CREATE INDEX "idx_purchase_activities_actor" ON "commerce"."purchase_activities" ("actor_id") WHERE "actor_id" is not null;

@@ -15,6 +15,7 @@ import { ChangePurchaseNotesDialog } from './forms/ChangePurchaseNotesDialog';
 import { ClosePurchaseDialog } from './forms/ClosePurchaseDialog';
 import { DisablePurchaseQuotationsDialog } from './forms/DisablePurchaseQuotationsDialog';
 import { EnablePurchaseQuotationsDialog } from './forms/EnablePurchaseQuotationsDialog';
+import { type PurchaseApproval, usePurchasingOrgApproval, useSiteApproval } from './PurchaseApprovalActions';
 import { purchaseChangeTip } from './purchaseState';
 
 interface PurchaseDetailActionsProps {
@@ -107,44 +108,95 @@ function processingItems(
   ];
 }
 
-// The purchase's own actions in an Actions menu: its notes, and for the workspace that buys it whether it requires
-// quotations and closing it once goods are received; each stays visible and says why when it can't run. Items are
-// released for ordering from the Items tab
-export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ binding, purchase }) => {
-  const { permissions } = binding;
-  const { data: actions } = binding.usePurchaseActions(purchase.id);
+interface DetailActionsBarProps {
+  binding: PurchasesBinding;
+  purchase: PurchaseDetail;
+  actions: PurchaseActions;
+  approval: PurchaseApproval;
+  extraItems: MenuItem[];
+}
 
-  return (
-    <div className="flex items-center gap-2">
-      <DropdownMenu
-        align="end"
-        trigger={{
-          children: (
-            <Button size="sm" variant="outline" endAdornment={<MoreVertical className="size-4" />}>
-              Actions
-            </Button>
-          ),
-        }}
-        items={[
-          {
-            type: 'dialog',
-            id: 'change-notes',
-            icon: Pencil,
-            label: 'Change Notes',
-            permission: permissions.edit,
-            disabled: !actions.availableActions.includes(PurchaseActionValues.CHANGE_NOTES),
-            disabledTip: purchaseChangeTip(binding, purchase),
-            dialog: {
-              title: 'Change Notes',
-              description: 'Notes everyone working on this purchase sees.',
-              content: (close) => (
-                <ChangePurchaseNotesDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
-              ),
-            },
+// The header's approval button, then the Actions menu: the other approval steps, the notes and the given entries
+const DetailActionsBar: React.FC<DetailActionsBarProps> = ({ binding, purchase, actions, approval, extraItems }) => (
+  <div className="flex items-center gap-2">
+    {approval.primary}
+    <DropdownMenu
+      align="end"
+      trigger={{
+        children: (
+          <Button size="sm" variant="outline" endAdornment={<MoreVertical className="size-4" />}>
+            Actions
+          </Button>
+        ),
+      }}
+      items={[
+        ...approval.menuItems,
+        {
+          type: 'dialog',
+          id: 'change-notes',
+          icon: Pencil,
+          label: 'Change Notes',
+          permission: binding.permissions.edit,
+          disabled: !actions.availableActions.includes(PurchaseActionValues.CHANGE_NOTES),
+          disabledTip: purchaseChangeTip(binding, purchase),
+          dialog: {
+            title: 'Change Notes',
+            description: 'Notes everyone working on this purchase sees.',
+            content: (close) => (
+              <ChangePurchaseNotesDialog binding={binding} purchase={purchase} onSuccess={close} onCancel={close} />
+            ),
           },
-          ...(isProcessing(binding) ? processingItems(binding, purchase, actions) : []),
-        ]}
-      />
-    </div>
+        },
+        ...extraItems,
+      ]}
+    />
+    {approval.dialogs}
+  </div>
+);
+
+interface ProcessingDetailActionsProps {
+  binding: ProcessingPurchasesBinding;
+  purchase: PurchaseDetail;
+  actions: PurchaseActions;
+}
+
+// The purchasing organization's header actions: its next approval step, then quotations and closing in the menu
+const ProcessingDetailActions: React.FC<ProcessingDetailActionsProps> = ({ binding, purchase, actions }) => {
+  const approval = usePurchasingOrgApproval(binding, purchase, actions);
+  return (
+    <DetailActionsBar
+      binding={binding}
+      purchase={purchase}
+      actions={actions}
+      approval={approval}
+      extraItems={processingItems(binding, purchase, actions)}
+    />
+  );
+};
+
+interface SiteDetailActionsProps {
+  binding: PurchasesBinding;
+  purchase: PurchaseDetail;
+  actions: PurchaseActions;
+}
+
+// A site's header actions: its next approval step on a purchase it raised, then its notes in the menu
+const SiteDetailActions: React.FC<SiteDetailActionsProps> = ({ binding, purchase, actions }) => {
+  const approval = useSiteApproval(binding, purchase, actions);
+  return (
+    <DetailActionsBar binding={binding} purchase={purchase} actions={actions} approval={approval} extraItems={[]} />
+  );
+};
+
+// The purchase's own actions: until it is approved, the one approval step that comes next as a button (the others in the
+// Actions menu), then an Actions menu with its notes, and for the workspace that buys it whether it requires quotations
+// and closing it once goods are received; each stays visible and says why when it can't run. Items are released for
+// ordering from the Items tab
+export const PurchaseDetailActions: React.FC<PurchaseDetailActionsProps> = ({ binding, purchase }) => {
+  const { data: actions } = binding.usePurchaseActions(purchase.id);
+  return isProcessing(binding) ? (
+    <ProcessingDetailActions binding={binding} purchase={purchase} actions={actions} />
+  ) : (
+    <SiteDetailActions binding={binding} purchase={purchase} actions={actions} />
   );
 };

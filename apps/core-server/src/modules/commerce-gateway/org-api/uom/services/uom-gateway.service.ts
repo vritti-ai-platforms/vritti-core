@@ -1,3 +1,8 @@
+import type { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import type { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
+import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
 import type { CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
 import type { CreateUomDimensionDto } from '@commerce/uom/dto/request/create-uom-dimension.dto';
 import type { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
@@ -10,6 +15,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { CommerceActivityFeatureValues } from '@vritti/commerce-activities';
 
 @Injectable()
 export class UomGatewayService {
@@ -18,6 +24,7 @@ export class UomGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
+    private readonly activities: ActivitiesGatewayService,
   ) {}
 
   // Creates a new UOM
@@ -101,6 +108,16 @@ export class UomGatewayService {
   async countDimensions(): Promise<UomDimensionCountResponseDto> {
     this.logger.log('uom.dimensions.count');
     return this.nats.send('commerce', 'org.uom.dimensions.count', {});
+  }
+
+  // Returns the newest activities on the units and dimensions and who did each, as the user's saved context asks
+  findActivities(query: ActivityPageQueryDto, orgId: string, userId: string): Promise<ActivityPageResponseDto> {
+    return this.activities.findFeaturePage('org', orgId, userId, CommerceActivityFeatureValues.UOM, query);
+  }
+
+  // Returns the units of measure activity calendar: the first and last activity, counted by the hour or the day
+  findActivityCalendar(query: ActivityCalendarQueryDto, userId: string): Promise<ActivityCalendarResponseDto> {
+    return this.activities.findFeatureCalendar('org', userId, CommerceActivityFeatureValues.UOM, query);
   }
 
   // Deletes a UOM by ID

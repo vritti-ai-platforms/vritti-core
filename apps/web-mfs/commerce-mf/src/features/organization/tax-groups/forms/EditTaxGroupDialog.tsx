@@ -52,7 +52,7 @@ export const EditTaxGroupDialog: React.FC<EditTaxGroupDialogProps> = ({ taxGroup
       <Select name="treatment" label="Treatment" options={TAX_TREATMENT_OPTIONS} />
       <TextArea
         name="legalText"
-        label="Legal Text (optional)"
+        label="Legal Text"
         placeholder="e.g. Exempt under Article 47"
         description="Printed on documents taxed by this group"
       />

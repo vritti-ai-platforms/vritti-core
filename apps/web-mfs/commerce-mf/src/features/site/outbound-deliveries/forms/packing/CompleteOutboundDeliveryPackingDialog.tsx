@@ -159,7 +159,7 @@ export const CompleteOutboundDeliveryPackingDialog: React.FC<CompleteOrderPackin
               </div>
               <Select name={`picks.${index}.outcome`} label="What to do with it" options={PICK_OUTCOME_OPTIONS} />
               {outcomes[index]?.outcome === 'DAMAGED' && (
-                <TextField name={`picks.${index}.note`} label="Note" placeholder="What is wrong with it (optional)" />
+                <TextField name={`picks.${index}.note`} label="Note" placeholder="What is wrong with it" />
               )}
             </div>
           );

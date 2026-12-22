@@ -541,6 +541,24 @@ export class SupplierItemsDomainService {
     return terms;
   }
 
+  // Each supplier's lead time for one item at the site in the unit given, else in the unit findTermsAtSite falls back to,
+  // keyed by supplier; a supplier that does not sell the item is left out
+  async findLeadTimesBySupplier(
+    supplierIds: string[],
+    at: SiteTermsAt,
+    inventoryItemId: string,
+    uomId: string | undefined,
+  ): Promise<Map<string, number | null>> {
+    if (supplierIds.length === 0) return new Map();
+    const rows = await this.repository.findSiteTermsForSuppliers(_.uniq(supplierIds), at, inventoryItemId);
+    const leadTimes = new Map<string, number | null>();
+    for (const [supplierId, ofSupplier] of Object.entries(_.groupBy(rows, 'supplierId'))) {
+      const match = ofSupplier.find((row) => row.uomId === uomId) ?? ofSupplier[0];
+      leadTimes.set(supplierId, match.leadTimeDays);
+    }
+    return leadTimes;
+  }
+
   // Returns where each line stands in the site's sourcing rules for the supplier on the line's date and unit
   async findSourcing(supplierId: string, siteId: string, lines: SupplierItemLine[]): Promise<SourcingStatus[]> {
     if (lines.length === 0) return [];

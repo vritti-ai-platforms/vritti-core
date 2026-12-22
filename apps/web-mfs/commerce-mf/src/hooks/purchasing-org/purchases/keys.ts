@@ -10,6 +10,7 @@ export const PURCHASE_KEY = (id: string) => [...PURCHASES_KEY, id] as const;
 export const PURCHASE_COUNTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'counts'] as const;
 export const PURCHASE_PROGRESS_KEY = (id: string) => [...PURCHASE_KEY(id), 'progress'] as const;
 export const PURCHASE_ACTIONS_KEY = (id: string) => [...PURCHASE_KEY(id), 'actions'] as const;
+export const PURCHASE_ACTIVITIES_KEY = (id: string) => [...PURCHASE_KEY(id), 'activities'] as const;
 export const PURCHASE_ITEMS_KEY = (id: string) => [...PURCHASE_KEY(id), 'items'] as const;
 export const PURCHASE_ITEMS_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'table'] as const;
 export const PURCHASE_ITEM_CANDIDATES_TABLE_KEY = (id: string) => [...PURCHASE_ITEMS_KEY(id), 'candidates'] as const;
@@ -33,6 +34,8 @@ export const PURCHASE_QUOTATIONS_TABLE_KEY = (id: string) => [...PURCHASE_QUOTAT
 export const PURCHASE_SUPPLIERS_KEY = (id: string) => [...PURCHASE_KEY(id), 'suppliers'] as const;
 export const PURCHASE_RELEASE_PREVIEW_KEY = (id: string, itemIds: string[]) =>
   [...PURCHASE_ITEMS_KEY(id), 'release-preview', itemIds] as const;
+export const PURCHASE_ALLOCATION_RELEASE_PREVIEW_KEY = (id: string, allocationIds: string[]) =>
+  [...PURCHASE_ITEMS_KEY(id), 'allocation-release-preview', allocationIds] as const;
 export const PURCHASE_DOCUMENTS_KEY = (id: string) => [...PURCHASE_KEY(id), 'documents'] as const;
 export const RECEIVE_WITH_INVOICES_KEY = [...PURCHASES_KEY, 'receive-with-invoices'] as const;
 export const RECEIVE_WITH_INVOICE_KEY = (invoiceId: string) => [...RECEIVE_WITH_INVOICES_KEY, invoiceId] as const;

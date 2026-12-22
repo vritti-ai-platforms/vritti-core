@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchase_item_allocations" ADD COLUMN "released_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_item_allocations" ADD COLUMN "released_by" uuid;

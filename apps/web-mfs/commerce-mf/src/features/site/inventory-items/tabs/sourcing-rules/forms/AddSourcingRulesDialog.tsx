@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DateRangePicker } from '@vritti/quantum-ui/DateRangePicker';
+import { DateRangePicker } from '@vritti/quantum-ui/DateRange';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
@@ -78,7 +78,7 @@ export const AddSourcingRulesDialog: React.FC<AddSourcingRulesDialogProps> = ({
         multiple
       />
       <Select name="rule" label="Rule" options={RULE_OPTIONS} />
-      <DateRangePicker fromName="validFrom" toName="validTo" label="Validity (optional)" fromClearable toClearable />
+      <DateRangePicker fromName="validFrom" toName="validTo" label="Validity" fromClearable toClearable />
       {supplierIds && supplierIds.length > 0 && (
         <SourcingRuleChangePreview
           preview={preview.data}

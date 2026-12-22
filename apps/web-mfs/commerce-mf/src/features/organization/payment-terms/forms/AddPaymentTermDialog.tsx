@@ -46,7 +46,7 @@ export const AddPaymentTermDialog: React.FC<AddPaymentTermDialogProps> = ({ onSu
           description="The date the due days count from"
           options={PAYMENT_TERM_BASELINE_OPTIONS}
         />
-        <TextArea name="description" label="Description" placeholder="Optional notes for buyers and accounts" />
+        <TextArea name="description" label="Description" placeholder="Notes for buyers and accounts" />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

@@ -56,13 +56,20 @@ export class PurchaseItemResponseDto {
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
 
+  @ApiProperty({
+    description:
+      "What the item's released allocations cover, in the item's primary unit; releasedAt is set once they cover it all and none is left to release",
+  })
+  releasedPrimaryQty: number;
+
   @ApiPropertyOptional({
-    description: 'When the item was released for ordering; null while it is not',
+    description:
+      'When the item was released in full (its last allocation released, all of it covered); null while any of it is not',
     type: String,
     nullable: true,
   })
   releasedAt: string | null;
 
-  @ApiPropertyOptional({ description: 'User who released it', type: String, nullable: true })
+  @ApiPropertyOptional({ description: 'User who released its last allocation', type: String, nullable: true })
   releasedBy: string | null;
 }

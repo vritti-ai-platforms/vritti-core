@@ -74,13 +74,12 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
           <TextField
             name="supplierItemCode"
             label="Supplier Item Code"
-            placeholder="Optional"
             description="The supplier's own code for this item"
           />
           <TextField
             name="supplierItemName"
             label="Supplier Item Name"
-            placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+            placeholder="e.g. Vanilla Powder TC 0720 500g"
             description="Printed on purchase orders instead of the item's name"
           />
         </FormSection>
@@ -92,7 +91,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
             type="number"
             positive
             integer={!allowDecimal}
-            placeholder="Optional, e.g. 10"
+            placeholder="e.g. 10"
             description="The least the supplier sells per order, in this unit"
           />
           <TextField
@@ -102,7 +101,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
             integer
             min={0}
             max={365}
-            placeholder="Optional, e.g. 5"
+            placeholder="e.g. 5"
             description="0 is the same day as the order; every site follows it unless the site sets its own"
           />
         </FormSection>

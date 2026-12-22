@@ -1,9 +1,11 @@
+import { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
 import { PurchasingGroupChoiceDto } from '@commerce/inventory-item-sites/dto/request/purchasing-group-choice.dto';
 import { SetSourcingRulesRequiredDto } from '@commerce/inventory-item-sites/dto/request/set-sourcing-rules-required.dto';
 import { ItemSiteSourcingTableResponseDto } from '@commerce/inventory-item-sites/dto/response/item-site-sourcing-table-response.dto';
 import { BulkCreatePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
 import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-default-order-date.dto';
+import { BulkSetPurchaseItemsNeededByDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseMinQuotationsDto } from '@commerce/purchases/dto/request/change-purchase-min-quotations.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
@@ -16,8 +18,11 @@ import { CreatePurchaseItemDto } from '@commerce/purchases/dto/request/create-pu
 import { DisablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/enable-purchase-quotations.dto';
 import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
+import { PurchaseAllocationIdsDto } from '@commerce/purchases/dto/request/purchase-allocation-ids.dto';
 import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { RejectPurchaseDto } from '@commerce/purchases/dto/request/reject-purchase.dto';
 import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
+import { ReleasePurchaseAllocationsDto } from '@commerce/purchases/dto/request/release-purchase-allocations.dto';
 import { ReleasePurchaseItemsDto } from '@commerce/purchases/dto/request/release-purchase-items.dto';
 import { RequestPurchaseQuotationDto } from '@commerce/purchases/dto/request/request-purchase-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@commerce/purchases/dto/request/update-purchase-allocation.dto';
@@ -27,6 +32,7 @@ import { CreatedPurchaseAllocationResponseDto } from '@commerce/purchases/dto/re
 import { CreatedPurchaseItemResponseDto } from '@commerce/purchases/dto/response/created-purchase-item-response.dto';
 import { CreatedPurchaseItemsResponseDto } from '@commerce/purchases/dto/response/created-purchase-items-response.dto';
 import { CreatedPurchaseResponseDto } from '@commerce/purchases/dto/response/created-purchase-response.dto';
+import { PurchaseActivityPageResponseDto } from '@commerce/purchases/dto/response/purchase-activity-page-response.dto';
 import {
   PurchaseActionsResponseDto,
   PurchaseCountsResponseDto,
@@ -66,7 +72,7 @@ export function ApiGetTable() {
     ApiOperation({
       summary: 'List purchases',
       description:
-        "Returns a page of the purchasing organization's purchases using the user's saved table state, each one a site raised naming that site (`raisedBySite`). The `raisedBySiteId` filter takes site IDs and keeps the purchases those sites raised.",
+        "Returns a page of the purchasing organization's purchases using the user's saved table state, each naming its owner (`owner`: the site or the purchasing organization). The `raisedBySiteId` filter takes site IDs and keeps the purchases those sites own; the `siteId` filter keeps those sites' own purchases and the purchasing organization's with items for them. The `status` filter takes where a purchase stands (`summary`: DRAFT, SUBMITTED, REJECTED, TO_SOURCE, SOURCING, RELEASED, ORDERED, PARTIALLY_RECEIVED, RECEIVED) or COMPLETED / CANCELLED.",
     }),
     ApiResponse({ status: 200, description: 'Purchases retrieved.', type: PurchaseTableResponseDto }),
   );
@@ -77,11 +83,14 @@ export function ApiCreate() {
     ApiOperation({
       summary: 'Create a purchase',
       description:
-        "Creates an open purchase in the purchasing organization, handled by one of the caller's purchasing groups when one is given. Its items are added per site.",
+        "Creates an open draft purchase in the purchasing organization; its items are added per site, and it is bought once a user with the approve permission approves it. Given `siteId`, the purchase is handed to that site instead, as the site's own draft it changes and submits for approval (the purchasing organization may still change it and approve it directly).",
     }),
     ApiBody({ type: CreatePurchaseDto }),
     ApiResponse({ status: 201, description: 'Purchase created.', type: CreatedPurchaseResponseDto }),
-    ApiResponse({ status: 400, description: 'Validation failed.' }),
+    ApiResponse({
+      status: 400,
+      description: 'Validation failed, or the site is not one of the purchasing organization’s.',
+    }),
   );
 }
 
@@ -90,7 +99,7 @@ export function ApiFindById() {
     ApiOperation({
       summary: 'Get a purchase',
       description:
-        'Returns the purchase with its purchasing organization and group, and the site that raised it (`raisedBySite`, null when the purchasing organization raised it). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.',
+        'Returns the purchase with its purchasing organization and group, and its owner (`owner`: the site or the purchasing organization). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.',
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Purchase retrieved.', type: PurchaseResponseDto }),
@@ -177,6 +186,67 @@ export function ApiCancel() {
   );
 }
 
+export function ApiSubmit() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Submit a purchase for approval',
+      description:
+        "Sends a draft or rejected purchase of the purchasing organization's own, holding at least one item, for approval by a user with the approve permission. A site's purchase is submitted by that site.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Purchase submitted.', type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+    ApiResponse({
+      status: 409,
+      description: "The purchase is not open, has no items, is a site's, or is submitted or approved already.",
+    }),
+  );
+}
+
+export function ApiWithdraw() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Withdraw a submitted purchase',
+      description:
+        "Takes a submitted purchase of the purchasing organization's own back to a draft, before it is approved. A site's purchase is withdrawn by that site.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Purchase withdrawn.', type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+    ApiResponse({ status: 409, description: "The purchase is not submitted, or is a site's." }),
+  );
+}
+
+export function ApiApprove() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Approve a purchase',
+      description:
+        "Approves an open purchase holding at least one item — a draft, submitted or rejected one alike, the purchasing organization's own or a site's. It is fixed for whoever raised it from then on, and the purchasing organization allocates, quotes, sets order dates and releases it.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Purchase approved.', type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+    ApiResponse({ status: 409, description: 'The purchase is not open, has no items, or is approved already.' }),
+  );
+}
+
+export function ApiReject() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Reject a submitted purchase',
+      description:
+        'Sends a submitted purchase back to whoever raised it — the purchasing organization or a site — with a reason they see; they change it and submit it again.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: RejectPurchaseDto }),
+    ApiResponse({ status: 200, description: 'Purchase rejected.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'No reason given.' }),
+    ApiResponse({ status: 404, description: 'Purchase not found.' }),
+    ApiResponse({ status: 409, description: 'The purchase is not submitted.' }),
+  );
+}
+
 export function ApiDelete() {
   return applyDecorators(
     ApiOperation({
@@ -258,6 +328,22 @@ export function ApiBulkSetItemsDefaultOrderDate() {
     ApiBody({ type: BulkSetPurchaseItemsDefaultOrderDateDto }),
     ApiResponse({ status: 200, description: 'Default order date set.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: "The date is after today at an item's site." }),
+    ApiResponse({ status: 403, description: "An item belongs to a purchasing group that is not the caller's." }),
+    ApiResponse({ status: 404, description: 'Purchase or an item not found.' }),
+    ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
+  );
+}
+
+export function ApiBulkSetItemsNeededBy() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set many items' needed-by date",
+      description:
+        "Sets or clears (null) the needed-by date of up to 100 of an open purchase's items, the caller's purchasing groups' only. Their order-by dates follow it; purchase orders already made keep their delivery dates.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: BulkSetPurchaseItemsNeededByDto }),
+    ApiResponse({ status: 200, description: 'Needed-by date set.', type: SuccessResponseDto }),
     ApiResponse({ status: 403, description: "An item belongs to a purchasing group that is not the caller's." }),
     ApiResponse({ status: 404, description: 'Purchase or an item not found.' }),
     ApiResponse({ status: 409, description: 'The purchase is no longer open.' }),
@@ -414,6 +500,46 @@ export function ApiUnreleaseItems() {
   );
 }
 
+export function ApiReleaseAllocations() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Release allocations for ordering',
+      description:
+        "Releases the selected allocations on their own (at most 500), without waiting for their items to be fully allocated. Each allocation of a supplier that orders on purchase orders joins the supplier's open draft PO at its item's site for its purchasing group, in its currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. A released allocation can no longer be changed or removed. Refused whole when any allocation cannot be released — each named in `errors` as `allocationIds.<allocationId>`. Preview with allocations/release-preview first.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: ReleasePurchaseAllocationsDto }),
+    ApiResponse({ status: 200, description: 'Allocations released.', type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'No allocations, an allocation sent twice, or a rate missing for a new draft PO.',
+    }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an allocation is not on it.' }),
+    ApiResponse({
+      status: 409,
+      description: 'The purchase is not open or closed for receiving, or an allocation cannot be released.',
+    }),
+  );
+}
+
+export function ApiUnreleaseAllocations() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Unrelease allocations',
+      description:
+        "Takes the selected released allocations back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted; the item's other allocations stay as they are. Refused whole otherwise — each named in `errors` as `allocationIds.<allocationId>`.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: PurchaseAllocationIdsDto }),
+    ApiResponse({ status: 200, description: 'Allocations unreleased.', type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an allocation is not on it.' }),
+    ApiResponse({
+      status: 409,
+      description: 'An allocation is not released, or is on a purchase order past its draft.',
+    }),
+  );
+}
+
 export function ApiFindReleasePreview() {
   return applyDecorators(
     ApiOperation({
@@ -425,6 +551,21 @@ export function ApiFindReleasePreview() {
     ApiBody({ type: PurchaseItemIdsDto }),
     ApiResponse({ status: 200, description: 'Preview retrieved.', type: PurchaseReleasePreviewResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found, or an item is not on it.' }),
+    ApiResponse({ status: 409, description: 'The purchase is not open or closed for receiving.' }),
+  );
+}
+
+export function ApiFindAllocationReleasePreview() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Preview releasing allocations',
+      description:
+        "Returns, for the selected allocations, the draft POs the release joins or opens (per site, supplier, purchasing group and currency), the currency pairs that need an exchange rate into a legal entity's currency, the allocations that wait for a direct receipt and what keeps each allocation from being released (`blockers[].allocationId`). A POST because it carries the allocation list; it changes nothing.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiBody({ type: PurchaseAllocationIdsDto }),
+    ApiResponse({ status: 200, description: 'Preview retrieved.', type: PurchaseReleasePreviewResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase not found, or an allocation is not on it.' }),
     ApiResponse({ status: 409, description: 'The purchase is not open or closed for receiving.' }),
   );
 }
@@ -560,6 +701,30 @@ export function ApiFindActions() {
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiResponse({ status: 200, description: 'Actions retrieved.', type: PurchaseActionsResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase not found.' }),
+  );
+}
+
+export function ApiFindActivities() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a purchase's activity",
+      description:
+        "Returns the newest activities of the purchase and who did each, as the user's saved context asks (context state, slug <scope>-purchase-<id>-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. The feed saves a jump or filter to that context (PUT context-states) and loads this again.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Activity retrieved.', type: PurchaseActivityPageResponseDto }),
+  );
+}
+
+export function ApiFindActivityCalendar() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a purchase's activity calendar",
+      description:
+        'Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase ID' }),
+    ApiResponse({ status: 200, description: 'Calendar retrieved.', type: ActivityCalendarResponseDto }),
   );
 }
 

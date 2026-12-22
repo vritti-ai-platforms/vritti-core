@@ -3,7 +3,7 @@ import { ORG_TAX_CLASSES } from '@vritti/commerce-permissions/tax-classes';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useDialog, useOrgCountryCode, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';

@@ -341,7 +341,7 @@ export const CreateTemplateDialog = ({ accountId, onSuccess, onCancel }: CreateT
             placeholder="order_update"
             description="lowercase_snake_case, immutable later"
           />
-          <TextField name="headerText" label="Header (optional)" placeholder="Order update" />
+          <TextField name="headerText" label="Header" placeholder="Order update" />
           <TextArea
             name="body"
             label="Body"
@@ -358,7 +358,7 @@ export const CreateTemplateDialog = ({ accountId, onSuccess, onCancel }: CreateT
               description={i === 0 ? 'Meta reviews the rendered example, so every variable needs one' : undefined}
             />
           ))}
-          <TextField name="footerText" label="Footer (optional)" placeholder="Reply STOP to opt out" />
+          <TextField name="footerText" label="Footer" placeholder="Reply STOP to opt out" />
           <div className="grid gap-3 sm:grid-cols-3">
             <TextField name="quickReplies.0" label="Quick reply 1" />
             <TextField name="quickReplies.1" label="Quick reply 2" />

@@ -1,7 +1,11 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
-import { type PurchaseStatus, PurchaseStatusValues } from '@/db/schema';
-import type { PurchaseProgressItemRow, PurchaseTableRow } from '../../repositories/purchases.repository';
+import type { PurchaseApprovalStatus, PurchaseStatus, PurchaseSummary } from '@/db/schema';
+import type {
+  PurchaseGroupRef,
+  PurchaseProgressItemRow,
+  PurchaseTableRow,
+} from '../../repositories/purchases.repository';
 
 export interface PurchaseProgressSegments {
   invoiced: number;
@@ -16,16 +20,6 @@ export interface PurchaseProgress {
   itemCount: number;
   segments: PurchaseProgressSegments;
 }
-
-export const PurchaseSummaryValues = {
-  NOT_STARTED: 'NOT_STARTED',
-  SOURCING: 'SOURCING',
-  ORDERED: 'ORDERED',
-  PARTIALLY_RECEIVED: 'PARTIALLY_RECEIVED',
-  RECEIVED: 'RECEIVED',
-} as const;
-
-export type PurchaseSummary = (typeof PurchaseSummaryValues)[keyof typeof PurchaseSummaryValues];
 
 type ProgressSegment = keyof PurchaseProgressSegments;
 
@@ -82,24 +76,16 @@ export function purchaseProgress(row: Pick<PurchaseTableRow, 'itemCount' | 'prog
   return { itemCount: row.itemCount, segments: progressSegments(row.progress.items) };
 }
 
-// Sums up where an open or closed purchase stands from its progress: everything received, some received, something
-// ordered, something allocated, or nothing yet; null once it is completed or cancelled
-export function purchaseSummary(status: PurchaseStatus, segments: PurchaseProgressSegments): PurchaseSummary | null {
-  if (status !== PurchaseStatusValues.OPEN && status !== PurchaseStatusValues.CLOSED) return null;
-  const received = segments.received + segments.invoiced;
-  if (received >= 100) return PurchaseSummaryValues.RECEIVED;
-  if (received > 0) return PurchaseSummaryValues.PARTIALLY_RECEIVED;
-  if (segments.ordered + segments.inTransit > 0) return PurchaseSummaryValues.ORDERED;
-  if (segments.allocated > 0) return PurchaseSummaryValues.SOURCING;
-  return PurchaseSummaryValues.NOT_STARTED;
-}
-
 export class PurchaseTableRowDto {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
+  approvalStatus: PurchaseApprovalStatus;
+  purchasingOrganizationId: string;
   siteId: string | null;
   summary: PurchaseSummary | null;
+  // The purchasing groups its items are bought by, each once
+  purchasingGroups: PurchaseGroupRef[];
   itemCount: number;
   progress: PurchaseProgress;
   createdAt: string;
@@ -110,10 +96,13 @@ export class PurchaseTableRowDto {
     dto.id = row.id;
     dto.purchaseNumber = row.purchaseNumber;
     dto.status = row.status;
+    dto.approvalStatus = row.approvalStatus;
+    dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.siteId = row.siteId;
+    dto.purchasingGroups = row.purchasingGroups;
     dto.itemCount = row.itemCount;
     dto.progress = purchaseProgress(row);
-    dto.summary = purchaseSummary(row.status, dto.progress.segments);
+    dto.summary = row.summary;
     dto.createdAt = row.createdAt.toISOString();
     return dto;
   }

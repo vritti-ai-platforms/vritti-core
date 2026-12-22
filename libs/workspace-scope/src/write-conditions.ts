@@ -82,6 +82,11 @@ export const siteWritesOwnPurchasingOrgRowsSql = (table?: string) => {
 export const purchasingOrgWithSiteWritesSql = (table?: string) =>
   anyOf(purchasingOrgWriteSql()(table), siteWritesOwnPurchasingOrgRowsSql(table));
 
+// Matches the rows anyone updating a purchasing org's row may write under it: the purchasing org, a site its own rows,
+// and the sites and LEs the purchasing org serves (a receipt completing a purchase)
+export const purchasingOrgWithServedWritesSql = (table?: string) =>
+  anyOf(purchasingOrgWithSiteWritesSql(table), servedByPurchasingOrgSql(table));
+
 // Matches the site documents a purchasing org raised for one of its sites, in the caller's groups when grouped
 export const purchasingOrgSiteDocumentWriteSql =
   (options: { purchasingGroups?: boolean } = {}) =>

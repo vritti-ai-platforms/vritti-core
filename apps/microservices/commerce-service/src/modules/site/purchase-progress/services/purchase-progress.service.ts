@@ -1,8 +1,10 @@
+import { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
-import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { Injectable } from '@nestjs/common';
+import { PurchaseActivityActionValues, purchaseActivitySubject } from '@vritti/commerce-activities';
+import { SYSTEM_ACTIVITY_ACTOR } from '@vritti/platform/activity/server';
 
 @Injectable()
 export class PurchaseProgressService {
@@ -10,13 +12,8 @@ export class PurchaseProgressService {
     private readonly purchasesService: PurchasesDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
+    private readonly activitiesService: ActivitiesDomainService,
   ) {}
-
-  // Completes the purchase once nothing is left open on it, in the caller's transaction; returns whether it did
-  async completeIfDone(purchase: PurchaseRow): Promise<boolean> {
-    const facts = await this.purchasesRepository.findFulfilmentFacts(purchase.id);
-    return this.purchasesService.completeIfDone(purchase, facts);
-  }
 
   // Tells every purchase scheduled on the given PO lines that a document on them changed in its own feature, in the
   // caller's transaction: each completes once nothing is left open on it
@@ -24,11 +21,19 @@ export class PurchaseProgressService {
     await this.notifyPurchases(await this.scheduleLinesService.findPurchaseIds(purchaseOrderItemIds));
   }
 
-  // Completes each of the given purchases once nothing is left open on it, in the caller's transaction
+  // Completes each of the given purchases once nothing is left open on it, logging each completion as the system's, in
+  // the caller's transaction
   async notifyPurchases(purchaseIds: string[]): Promise<void> {
-    for (const purchaseId of new Set(purchaseIds)) {
-      const purchase = await this.purchasesRepository.findDetailOrThrow(purchaseId);
-      await this.completeIfDone(purchase);
+    const completed: string[] = [];
+    for (const purchase of await this.purchasesRepository.findForActionByIds([...new Set(purchaseIds)])) {
+      if (await this.purchasesService.completeIfDone(purchase, purchase.facts)) completed.push(purchase.id);
     }
+    await this.activitiesService.recordMany(
+      completed.map((purchaseId) => ({
+        subject: purchaseActivitySubject(purchaseId),
+        entry: { action: PurchaseActivityActionValues.COMPLETED, params: {} },
+        actor: SYSTEM_ACTIVITY_ACTOR,
+      })),
+    );
   }
 }

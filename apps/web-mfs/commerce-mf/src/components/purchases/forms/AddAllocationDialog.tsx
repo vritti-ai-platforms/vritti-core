@@ -2,7 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
@@ -27,6 +27,7 @@ import type { PricedSupplierPickerOption } from '@/selectors/supplier';
 import { UomFilter } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { ProcessingPurchasesBinding } from '../bindings';
+import { AllocationSchedulePreview } from '../schedule/AllocationSchedulePreview';
 import { AllocationPreview } from './AllocationPreview';
 import { AllocationQuantityField } from './AllocationQuantityField';
 import { allocationCaps, allocationLimit, type FreeGoodsScheme, schemeInUnit } from './allocationCaps';
@@ -35,10 +36,12 @@ import { useLatestOrderDate } from './useLatestOrderDate';
 interface AddAllocationDialogProps {
   binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId' | 'defaultOrderDate'> & {
+  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'primaryQty' | 'siteId' | 'defaultOrderDate' | 'neededBy'> & {
     allocatedPrimaryQty: number;
     sourcingRulesRequired: boolean;
     preferredSupplierId: string | null;
+    // Today at the item's site
+    today: string;
   };
   onSuccess: () => void;
   onCancel: () => void;
@@ -266,6 +269,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           pricedUomId={uomId}
           pricedUomSymbol={pickerUnit?.symbol}
           pricedOnDate={orderDate ?? undefined}
+          {...(item.neededBy ? { neededBy: item.neededBy } : {})}
           description={
             onlySupplying
               ? "Suppliers orderable at the item's site that are set up for this item"
@@ -299,6 +303,14 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           }
           onOptionSelect={handleSupplierSelect}
           onSelectionRefresh={handleSupplierRepriced}
+        />
+        <AllocationSchedulePreview
+          neededBy={item.neededBy}
+          orderDate={orderDate || null}
+          today={item.today}
+          leadTimeDays={
+            supplierPicker.selectedOption ? supplierPicker.selectedOption.additionals.leadTimeDays : undefined
+          }
         />
       </FormSection>
       {!isInternal && (

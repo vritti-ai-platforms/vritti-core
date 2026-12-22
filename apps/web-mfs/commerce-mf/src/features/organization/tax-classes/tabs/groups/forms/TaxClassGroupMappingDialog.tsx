@@ -1,6 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
@@ -70,17 +70,13 @@ export const TaxClassGroupMappingDialog: React.FC<TaxClassGroupMappingDialogProp
         />
         <CurrencyField
           name="maxUnitPrice"
-          label="Max Unit Price (optional)"
+          label="Max Unit Price"
           defaultCurrencyCode={workspaceCurrency}
           description="Only unit prices up to this amount use the group, e.g. clothing up to 2,500 rupees"
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DatePicker name="validFrom" label="Valid From" />
-          <DatePicker
-            name="validTo"
-            label="Valid To (optional)"
-            minDate={validFrom ? parseISO(validFrom) : undefined}
-          />
+          <DatePicker name="validTo" label="Valid To" minDate={validFrom ? parseISO(validFrom) : undefined} />
         </div>
       </div>
       <DialogActions>

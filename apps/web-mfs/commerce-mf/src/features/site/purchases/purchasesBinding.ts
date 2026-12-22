@@ -2,6 +2,7 @@ import { SITE_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import { buildSlug } from '@vritti/quantum-ui/slug';
 import type { PurchasesBinding } from '@/components/purchases/bindings';
 import {
+  PURCHASE_ACTIVITIES_KEY,
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
   PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
   PURCHASE_ITEM_DOCUMENTS_TABLE_KEY,
@@ -28,9 +29,13 @@ import {
   usePurchaseProgress,
   usePurchaseSuppliers,
   useRemovePurchaseItem,
+  useSetPurchaseItemsNeededBy,
+  useSubmitPurchase,
   useUpdatePurchaseItem,
+  useWithdrawPurchase,
 } from '@/hooks/site/purchases';
 import { SupplierFilter } from '@/selectors/supplier';
+import { purchasePath } from '@/services/site/purchases.service';
 import { supplierPath } from '@/utils/featurePaths';
 
 // The session site's purchases: those it raises for itself — items added, changed and removed until the purchasing
@@ -48,7 +53,8 @@ export const purchasesBinding: PurchasesBinding = {
   tableKey: PURCHASES_TABLE_KEY,
   tableSlug: 'commerce-site-purchases',
   purchaseTableSlug: (id, table) => `commerce-site-purchase-${id}-${table}`,
-  purchaseTableKeys: { items: PURCHASE_ITEMS_TABLE_KEY },
+  purchasePath,
+  purchaseTableKeys: { items: PURCHASE_ITEMS_TABLE_KEY, activity: PURCHASE_ACTIVITIES_KEY },
   purchaseItemTableSlug: (id, itemId, table) => `commerce-site-purchase-${id}-item-${itemId}-${table}`,
   purchaseItemTableKeys: {
     allocations: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
@@ -77,6 +83,12 @@ export const purchasesBinding: PurchasesBinding = {
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
   useBulkRemoveItems: useBulkRemovePurchaseItems,
+  useSetItemsNeededBy: useSetPurchaseItemsNeededBy,
+
+  submitting: {
+    useSubmit: useSubmitPurchase,
+    useWithdraw: useWithdrawPurchase,
+  },
 
   // Only on a purchase the site raised; the gateway refuses the rest
   addItems: {

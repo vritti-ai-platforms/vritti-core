@@ -1,6 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
-import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
+import { DateTimePicker } from '@vritti/quantum-ui/DateTime';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';

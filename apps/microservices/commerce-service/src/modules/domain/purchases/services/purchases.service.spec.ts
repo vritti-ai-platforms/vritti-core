@@ -16,6 +16,7 @@ const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
     id: 'pur-1',
     purchaseNumber: 'PUR-202611-0001',
     status: 'OPEN',
+    approvalStatus: 'APPROVED',
     quotationsRequired: false,
     minQuotations: 1,
     receivingClosedAt: null,
@@ -25,6 +26,7 @@ const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
 
 const facts = (overrides: Partial<PurchaseFulfilmentFacts> = {}): PurchaseFulfilmentFacts => ({
   itemCount: 2,
+  everScheduled: false,
   otherGroupsLineCount: 0,
   unallocated: 0,
   releasedCount: 0,
@@ -42,20 +44,31 @@ const facts = (overrides: Partial<PurchaseFulfilmentFacts> = {}): PurchaseFulfil
 
 const done = facts({ releasedCount: 2, unreleasedCount: 0, received: 10, invoiced: 10 });
 
-const free: PurchaseBlockers = { enableQuotations: null, release: null, close: null, cancel: null, delete: null };
+const free: PurchaseBlockers = {
+  enableQuotations: null,
+  submit: null,
+  withdraw: null,
+  approve: null,
+  reject: null,
+  release: null,
+  close: null,
+  cancel: null,
+  delete: null,
+};
 
 function setup() {
   const update = jest.fn();
   const deleteRecord = jest.fn().mockResolvedValue({});
-  const recordQuotationChange = jest.fn();
+  const changeApproval = jest.fn();
   const service = new PurchasesDomainService({
     update,
     delete: deleteRecord,
-    recordQuotationChange,
+    changeApproval,
     transaction: (fn: () => Promise<unknown>) => fn(),
     assertOpen: PurchasesDomainRepository.prototype.assertOpen,
+    notApprovedDetail: PurchasesDomainRepository.prototype.notApprovedDetail,
   } as unknown as PurchasesDomainRepository);
-  return { service, update, deleteRecord, recordQuotationChange };
+  return { service, update, deleteRecord, changeApproval };
 }
 
 describe('PurchasesDomainService lifecycle', () => {
@@ -66,46 +79,34 @@ describe('PurchasesDomainService lifecycle', () => {
     await expect(service.changeNotes(purchase({ status: 'CANCELLED' }), 'x')).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('requires quotations at the given minimum and records who did it, unless a blocker says why not', async () => {
-    const { service, update, recordQuotationChange } = setup();
+  it('requires quotations at the given minimum, unless a blocker says why not', async () => {
+    const { service, update } = setup();
     await expect(
-      service.enableQuotations(purchase(), 2, { ...free, enableQuotations: '1 item already released' }, 'user-1'),
+      service.enableQuotations(purchase(), 2, { ...free, enableQuotations: '1 item already released' }),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Cannot Enable Quotations' }) });
-    await service.enableQuotations(purchase(), 2, free, 'user-1');
+    await service.enableQuotations(purchase(), 2, free);
     expect(update).toHaveBeenCalledWith('pur-1', { quotationsRequired: true, minQuotations: 2 });
-    expect(recordQuotationChange).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'ENABLED', toMinQuotations: 2, changedBy: 'user-1' }),
-    );
   });
 
-  it('drops the requirement with its reason, and refuses a purchase that does not require quotations', async () => {
-    const { service, update, recordQuotationChange } = setup();
-    await expect(service.disableQuotations(purchase(), 'Sole supplier', 'user-1')).rejects.toBeInstanceOf(
-      ConflictException,
-    );
-    await service.disableQuotations(
-      purchase({ quotationsRequired: true, minQuotations: 3 }),
-      'Sole supplier',
-      'user-1',
-    );
+  it('drops the requirement, and refuses a purchase that does not require quotations', async () => {
+    const { service, update } = setup();
+    await expect(service.disableQuotations(purchase())).rejects.toBeInstanceOf(ConflictException);
+    await service.disableQuotations(purchase({ quotationsRequired: true, minQuotations: 3 }));
     expect(update).toHaveBeenCalledWith('pur-1', { quotationsRequired: false });
-    expect(recordQuotationChange).toHaveBeenCalledWith(
-      expect.objectContaining({ type: 'DISABLED', fromMinQuotations: 3, reason: 'Sole supplier' }),
-    );
   });
 
   it('raises the minimum freely but needs a reason to lower it', async () => {
     const { service, update } = setup();
     const required = purchase({ quotationsRequired: true, minQuotations: 2 });
-    await expect(service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 2 }, null)).rejects.toMatchObject({
+    await expect(service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 2 })).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Minimum Unchanged' }),
     });
-    await expect(service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 1 }, null)).rejects.toMatchObject({
+    await expect(service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 1 })).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Reason Required' }),
     });
-    await service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 3 }, null);
+    await service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 3 });
     expect(update).toHaveBeenCalledWith('pur-1', { minQuotations: 3 });
-    await service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 1, reason: 'Two suppliers only' }, null);
+    await service.changeMinQuotations(required, { id: 'pur-1', minQuotations: 1, reason: 'Two suppliers only' });
     expect(update).toHaveBeenCalledWith('pur-1', { minQuotations: 1 });
   });
 
@@ -221,7 +222,9 @@ describe('PurchasesDomainService.blockersOf', () => {
   it('blocks everything once the purchase is closed for receiving, and offers only notes', () => {
     const closed = purchase({ status: 'CLOSED', receivingClosedAt: new Date() });
     const blockers = service.blockersOf(closed, facts({ received: 4 }));
-    expect(Object.values(blockers).every((blocker) => blocker?.includes('closed for receiving'))).toBe(true);
+    const { submit, withdraw, approve, reject, ...buying } = blockers;
+    expect(Object.values(buying).every((blocker) => blocker?.includes('closed for receiving'))).toBe(true);
+    expect([submit, withdraw, approve, reject].every((blocker) => blocker?.includes('approved already'))).toBe(true);
     expect(service.availableActions(closed, blockers)).toEqual(['CHANGE_NOTES']);
   });
 
@@ -275,41 +278,66 @@ describe('PurchasesDomainService.blockersOf', () => {
 
 describe('PurchasesDomainService — a site on a purchase', () => {
   const { service } = setup();
-  const raisedHere = (overrides: Partial<PurchaseRow> = {}) => purchase({ siteId: 'site-a', ...overrides });
+  const raisedHere = (overrides: Partial<PurchaseRow> = {}) =>
+    purchase({ siteId: 'site-a', approvalStatus: 'DRAFT', ...overrides });
 
-  it('changes notes and items and cancels an open purchase it raised while nothing is allocated', () => {
-    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', false);
+  it('changes notes and items, submits and cancels a draft it raised', () => {
+    const blockers = service.siteBlockersOf(raisedHere(), 'site-a');
     expect(blockers.cancel).toBeNull();
+    expect(blockers.submit).toBeNull();
     expect(service.siteAvailableActions(raisedHere(), 'site-a', blockers)).toEqual([
       'CHANGE_NOTES',
       'EDIT_ITEMS',
+      'SUBMIT',
       'CANCEL',
     ]);
   });
 
-  it('leaves quotations, releasing, closing and deleting to the purchasing organization', () => {
-    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', false);
-    expect(blockers.enableQuotations).toEqual(expect.any(String));
-    expect(blockers.release).toEqual(expect.any(String));
-    expect(blockers.close).toEqual(expect.any(String));
-    expect(blockers.delete).toEqual(expect.any(String));
+  it('does the same with a rejected purchase, to change and submit it again', () => {
+    const rejected = raisedHere({ approvalStatus: 'REJECTED' });
+    const blockers = service.siteBlockersOf(rejected, 'site-a');
+    expect(service.siteAvailableActions(rejected, 'site-a', blockers)).toEqual([
+      'CHANGE_NOTES',
+      'EDIT_ITEMS',
+      'SUBMIT',
+      'CANCEL',
+    ]);
   });
 
-  it('cannot cancel once an item is allocated', () => {
-    const blockers = service.siteBlockersOf(raisedHere(), 'site-a', true);
-    expect(blockers.cancel).toMatch(/allocated/);
-    expect(service.siteAvailableActions(raisedHere(), 'site-a', blockers)).not.toContain('CANCEL');
+  it('submits only a purchase holding an item', () => {
+    const empty = raisedHere({ itemCount: 0 });
+    const blockers = service.siteBlockersOf(empty, 'site-a');
+    expect(blockers.submit).toBe('Add an item before submitting it.');
+    expect(service.siteAvailableActions(empty, 'site-a', blockers)).not.toContain('SUBMIT');
   });
 
-  it('only changes the notes of a closed purchase it raised', () => {
-    const closed = raisedHere({ status: 'CLOSED' });
-    const blockers = service.siteBlockersOf(closed, 'site-a', false);
-    expect(service.siteAvailableActions(closed, 'site-a', blockers)).toEqual(['CHANGE_NOTES']);
+  it('only withdraws a submitted purchase, changing nothing else', () => {
+    const submitted = raisedHere({ approvalStatus: 'SUBMITTED' });
+    const blockers = service.siteBlockersOf(submitted, 'site-a');
+    expect(blockers.withdraw).toBeNull();
+    expect(blockers.cancel).toMatch(/withdraw it to change it/);
+    expect(service.siteAvailableActions(submitted, 'site-a', blockers)).toEqual(['WITHDRAW']);
+    expect(() => service.assertSiteEditable(submitted, 'Cannot Change Items')).toThrow(ConflictException);
+  });
+
+  it('has no action left on an approved purchase it raised', () => {
+    const approved = raisedHere({ approvalStatus: 'APPROVED' });
+    const blockers = service.siteBlockersOf(approved, 'site-a');
+    expect(service.siteAvailableActions(approved, 'site-a', blockers)).toEqual([]);
+    expect(blockers.cancel).toMatch(/only the purchasing organization changes it now/);
+    expect(() => service.assertSiteEditable(approved, 'Cannot Change Items')).toThrow(ConflictException);
+  });
+
+  it('leaves approving, rejecting, quotations, releasing, closing and deleting to the purchasing organization', () => {
+    const blockers = service.siteBlockersOf(raisedHere(), 'site-a');
+    for (const action of ['approve', 'reject', 'enableQuotations', 'release', 'close', 'delete'] as const) {
+      expect(blockers[action]).toEqual(expect.any(String));
+    }
   });
 
   it("has no action on the purchasing organization's purchase holding its items", () => {
     const purchasingOrgs = purchase({ siteId: null });
-    const blockers = service.siteBlockersOf(purchasingOrgs, 'site-a', false);
+    const blockers = service.siteBlockersOf(purchasingOrgs, 'site-a');
     expect(Object.values(blockers).every((blocker) => blocker !== null)).toBe(true);
     expect(service.siteAvailableActions(purchasingOrgs, 'site-a', blockers)).toEqual([]);
   });
@@ -319,5 +347,147 @@ describe('PurchasesDomainService — a site on a purchase', () => {
       expect.objectContaining({ status: 403 }),
     );
     expect(() => service.assertRaisedBySite(raisedHere(), 'site-a')).not.toThrow();
+  });
+});
+
+describe('PurchasesDomainService — approving a site purchase', () => {
+  const sitePurchase = (approvalStatus: PurchaseRow['approvalStatus']) =>
+    purchase({ siteId: 'site-a', approvalStatus });
+
+  it.each([
+    'DRAFT',
+    'SUBMITTED',
+    'REJECTED',
+  ] as const)('lets the purchasing organization change the items of a %s purchase and approve it, but not buy it', (approvalStatus) => {
+    const { service } = setup();
+    const blockers = service.blockersOf(sitePurchase(approvalStatus), facts());
+    expect(blockers.approve).toBeNull();
+    expect(blockers.release).toMatch(/approve it before buying/);
+    expect(blockers.enableQuotations).toMatch(/approve it before buying/);
+    expect(blockers.cancel).toMatch(/Its site cancels it/);
+    const actions = service.availableActions(sitePurchase(approvalStatus), blockers);
+    expect(actions).toEqual(expect.arrayContaining(['CHANGE_NOTES', 'EDIT_ITEMS', 'APPROVE']));
+    expect(actions).not.toContain('EDIT_ALLOCATIONS');
+    expect(actions).not.toContain('RELEASE_ITEMS');
+  });
+
+  it('rejects only a submitted purchase', () => {
+    const { service } = setup();
+    expect(service.blockersOf(sitePurchase('SUBMITTED'), facts()).reject).toBeNull();
+    expect(service.blockersOf(sitePurchase('DRAFT'), facts()).reject).toMatch(/not submitted/);
+    expect(
+      service.availableActions(sitePurchase('DRAFT'), service.blockersOf(sitePurchase('DRAFT'), facts())),
+    ).not.toContain('REJECT');
+  });
+
+  it('approves only a purchase holding an item', () => {
+    const { service } = setup();
+    expect(service.blockersOf(sitePurchase('DRAFT'), facts({ itemCount: 0 })).approve).toBe(
+      'Add an item before approving it.',
+    );
+  });
+
+  it('buys an approved purchase as before, with nothing left to approve', () => {
+    const { service } = setup();
+    const blockers = service.blockersOf(sitePurchase('APPROVED'), facts());
+    expect(blockers.approve).toMatch(/approved already/);
+    expect(blockers.release).toBeNull();
+    expect(service.availableActions(sitePurchase('APPROVED'), blockers)).toContain('EDIT_ALLOCATIONS');
+  });
+
+  it('moves the approval between the expected statuses, keeping the reason only while rejected', async () => {
+    const { service, changeApproval } = setup();
+    const draft = sitePurchase('DRAFT');
+    await service.submit(draft);
+    await service.withdraw(draft);
+    await service.approve(draft);
+    await service.reject(draft, 'Too many');
+    expect(changeApproval.mock.calls).toEqual([
+      [draft, ['DRAFT', 'REJECTED'], 'SUBMITTED', null],
+      [draft, ['SUBMITTED'], 'DRAFT', null],
+      [draft, ['DRAFT', 'SUBMITTED', 'REJECTED'], 'APPROVED', null],
+      [draft, ['SUBMITTED'], 'REJECTED', 'Too many'],
+    ]);
+  });
+});
+
+describe("PurchasesDomainService — approving the purchasing organization's own purchase", () => {
+  const ownPurchase = (approvalStatus: PurchaseRow['approvalStatus']) => purchase({ siteId: null, approvalStatus });
+
+  it('lets the purchasing organization submit its draft, then withdraw it or have it approved or rejected', () => {
+    const { service } = setup();
+    const draft = service.blockersOf(ownPurchase('DRAFT'), facts());
+    expect(service.availableActions(ownPurchase('DRAFT'), draft)).toEqual([
+      'CHANGE_NOTES',
+      'EDIT_ITEMS',
+      'SUBMIT',
+      'APPROVE',
+      'CANCEL',
+      'DELETE',
+    ]);
+    const submitted = service.blockersOf(ownPurchase('SUBMITTED'), facts());
+    expect(service.availableActions(ownPurchase('SUBMITTED'), submitted)).toEqual([
+      'CHANGE_NOTES',
+      'EDIT_ITEMS',
+      'WITHDRAW',
+      'APPROVE',
+      'REJECT',
+      'CANCEL',
+      'DELETE',
+    ]);
+  });
+
+  it('cancels or deletes its unapproved purchase, nothing of it being bought, unless other groups buy lines on it', () => {
+    const { service } = setup();
+    const draft = service.blockersOf(ownPurchase('DRAFT'), facts());
+    expect(draft.cancel).toBeNull();
+    expect(draft.delete).toBeNull();
+    const shared = service.blockersOf(ownPurchase('DRAFT'), facts({ otherGroupsLineCount: 2 }));
+    expect(shared.delete).toMatch(/Other purchasing groups buy 2 lines/);
+  });
+
+  it("leaves cancelling a site's unapproved purchase to that site", () => {
+    const { service } = setup();
+    const blockers = service.blockersOf(purchase({ siteId: 'site-a', approvalStatus: 'SUBMITTED' }), facts());
+    expect(blockers.cancel).toMatch(/Its site cancels it/);
+    expect(blockers.delete).toMatch(/Its site cancels it/);
+  });
+
+  it('buys nothing of it before approval', () => {
+    const { service } = setup();
+    const blockers = service.blockersOf(ownPurchase('DRAFT'), facts());
+    expect(blockers.release).toBe('"PUR-202611-0001" is still a draft; approve it before buying.');
+    expect(service.availableActions(ownPurchase('DRAFT'), blockers)).not.toContain('EDIT_ALLOCATIONS');
+  });
+
+  it('leaves submitting a site’s draft to that site', () => {
+    const { service } = setup();
+    const blockers = service.blockersOf(purchase({ siteId: 'site-a', approvalStatus: 'DRAFT' }), facts());
+    expect(blockers.submit).toBe('Only the site that raised it does this.');
+  });
+});
+
+describe('PurchasesDomainService.create', () => {
+  function creating() {
+    const create = jest.fn((values: object) => Promise.resolve({ id: 'pur-new', ...values }));
+    const service = new PurchasesDomainService({
+      generatePurchaseNumber: jest.fn().mockResolvedValue('PUR-202612-0030'),
+      create,
+    } as unknown as PurchasesDomainRepository);
+    return { service, create };
+  }
+
+  it("opens the purchasing organization's own purchase as a draft, for a user who may approve to approve", async () => {
+    const { service, create } = creating();
+    await service.create({ quotationsRequired: false });
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ siteId: undefined, approvalStatus: 'DRAFT' }));
+  });
+
+  it('makes a purchase for a site that site’s draft, whoever creates it', async () => {
+    const { service, create } = creating();
+    await service.create({ quotationsRequired: false }, { siteId: 'site-a', purchasingOrganizationId: 'po-1' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ siteId: 'site-a', purchasingOrganizationId: 'po-1', approvalStatus: 'DRAFT' }),
+    );
   });
 });

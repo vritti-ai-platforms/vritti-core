@@ -10,7 +10,12 @@ import { Plus, ShoppingCart } from 'lucide-react';
 import type React from 'react';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { type PurchaseData, purchaseStatusConfig } from '@/schemas/purchases';
+import {
+  type PurchaseData,
+  purchaseApprovalStatusOptions,
+  purchaseOwnershipConfig,
+  purchaseStatusFilterOptions,
+} from '@/schemas/purchases';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
 import type { ProcessingPurchasesBinding } from './bindings';
@@ -28,9 +33,9 @@ interface PurchasesTableProps {
   extraActions?: React.ReactNode;
 }
 
-const STATUS_OPTIONS = Object.entries(purchaseStatusConfig).map(([value, { label }]) => ({ label, value }));
+const OWNERSHIP_OPTIONS = Object.entries(purchaseOwnershipConfig).map(([value, { label }]) => ({ label, value }));
 
-// The purchasing organization's purchases, newest first — raised by itself or by one of its sites, named in Raised By; a
+// The purchasing organization's purchases, newest first — its own or one of its sites', named in Owner; a
 // row opens its purchase and New Purchase creates one
 export const PurchasesTable: React.FC<PurchasesTableProps> = ({
   binding,
@@ -53,7 +58,7 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
 
   const columns = usePurchaseTableColumns({
     viewPermission: permissions.view,
-    showRaisedBy: true,
+    showOwner: true,
     onView: openPurchase,
   });
 
@@ -98,8 +103,24 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         permission={permissions.view}
         contextBar={
           <>
+            <SiteFilter key="siteId" name="siteId" label="Site" placeholder="All" multiple mode="context" />
             <PurchasingGroupFilter name="purchasingGroupId" label="Group" multiple mode="context" />
-            <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} mode="context" />
+            <SelectFilter
+              key="ownership"
+              name="ownership"
+              label="Ownership"
+              placeholder="All"
+              options={OWNERSHIP_OPTIONS}
+              mode="context"
+            />
+            <SelectFilter
+              key="status"
+              name="status"
+              label="Status"
+              multiple
+              options={purchaseStatusFilterOptions}
+              mode="context"
+            />
           </>
         }
         searchConfig={{
@@ -108,7 +129,14 @@ export const PurchasesTable: React.FC<PurchasesTableProps> = ({
         }}
         filters={[
           <SupplierFilter key="supplierId" />,
-          <SiteFilter key="raisedBySiteId" name="raisedBySiteId" label="Raised By" multiple />,
+          <SiteFilter key="raisedBySiteId" name="raisedBySiteId" label="Owner" multiple />,
+          <SelectFilter
+            key="approvalStatus"
+            name="approvalStatus"
+            label="Approval"
+            multiple
+            options={purchaseApprovalStatusOptions}
+          />,
         ]}
         toolbarActions={{ actions: newPurchaseAction }}
         emptyStateConfig={{

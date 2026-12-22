@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
+import { DateTimePicker } from '@vritti/quantum-ui/DateTime';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';

@@ -39,6 +39,7 @@ const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
     purchasingOrganizationId: 'po-org-1',
     purchasingGroupId: 'pg-ph',
     status: 'OPEN',
+    approvalStatus: 'APPROVED',
     quotationsRequired: false,
     minQuotations: 1,
     receivingClosedAt: null,
@@ -54,6 +55,7 @@ const item = (id: string, overrides: Partial<PurchaseItemRow> = {}): PurchaseIte
     inventoryItemName: `Item ${id}`,
     primaryQty: 10,
     allocatedPrimaryQty: '10',
+    releasedPrimaryQty: 0,
     releasedAt: null,
     ...overrides,
   }) as PurchaseItemRow;
@@ -76,6 +78,7 @@ const allocation = (
     currencyCode: 'INR',
     unitPrice: 100n,
     uomId: 'uom-1',
+    releasedAt: null,
     ...overrides,
   }) as OrderingAllocationRow;
 
@@ -145,15 +148,28 @@ function setup(options: SetupOptions = {}) {
   const purchasesRepository = {
     findDetailOrThrow: jest.fn().mockResolvedValue(options.purchase ?? purchase()),
     assertOpen: PurchasesDomainRepository.prototype.assertOpen,
+    assertApproved: PurchasesDomainRepository.prototype.assertApproved,
+    notApprovedDetail: PurchasesDomainRepository.prototype.notApprovedDetail,
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
   };
   const purchaseItemsRepository = {
     findManyOnPurchaseOrThrow: jest.fn().mockResolvedValue(options.items ?? [item('pi-1')]),
   };
-  const itemsService = { release: jest.fn(), unrelease: jest.fn(), assertCallersGroup: jest.fn() };
+  const itemsService = { assertCallersGroup: jest.fn() };
   const allocationsService = {
-    findForOrdering: jest.fn().mockResolvedValue(options.allocations ?? [allocation('alloc-1', 'pi-1')]),
+    findForOrdering: jest.fn(
+      ({ released, allocationIds }: { purchaseId: string; released?: boolean; allocationIds?: string[] }) =>
+        Promise.resolve(
+          (options.allocations ?? [allocation('alloc-1', 'pi-1')]).filter(
+            (one) =>
+              (released === undefined || (one.releasedAt !== null) === released) &&
+              (allocationIds === undefined || allocationIds.includes(one.id)),
+          ),
+        ),
+    ),
     orderDayOf: PurchaseItemAllocationsDomainService.prototype.orderDayOf,
+    release: jest.fn(),
+    unrelease: jest.fn(),
   };
   const scheduleLinesService = { findForPurchase: jest.fn().mockResolvedValue(options.scheduleLines ?? []) };
   const supplierTermsService = {
@@ -251,16 +267,16 @@ describe('PurchasesItemsReleaseService.release', () => {
       'Unpriced for Acme',
     ],
   ])('refuses %s naming the item', async (_name, options, message) => {
-    const { service, itemsService, orderingService } = setup(options as SetupOptions);
+    const { service, allocationsService, orderingService } = setup(options as SetupOptions);
 
     await expect(service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site)).rejects.toMatchObject(
       refused('itemIds.pi-1', message),
     );
-    expect(itemsService.release).not.toHaveBeenCalled();
+    expect(allocationsService.release).not.toHaveBeenCalled();
     expect(orderingService.addAllocations).not.toHaveBeenCalled();
   });
 
-  it("checks sourcing on each allocation's order date and counts quotations on each item's order day", async () => {
+  it("checks sourcing on each allocation's order date and counts quotations on each item's order day, today when empty", async () => {
     const { service, purchasingRulesService, supplierQuotationsService } = setup({
       purchase: purchase({ quotationsRequired: true, minQuotations: 1 }),
       items: [
@@ -278,45 +294,50 @@ describe('PurchasesItemsReleaseService.release', () => {
     } as SetupOptions);
 
     await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
+    const today = PurchaseOrderingService.prototype.todayAt('Asia/Kolkata');
 
     expect(purchasingRulesService.findUnsourcedItemIds).toHaveBeenCalledWith('sup-1', 'site-1', [
       { inventoryItemId: 'inv-pi-1', onDate: '2026-11-28' },
-      { inventoryItemId: 'inv-pi-2', onDate: '2027-01-10' },
+      { inventoryItemId: 'inv-pi-2', onDate: null },
     ]);
     expect(supplierQuotationsService.countQuotingSuppliersByItem.mock.calls).toEqual([
       ['pur-1', ['pi-1'], '2026-12-01'],
-      ['pur-1', ['pi-2'], '2027-01-10'],
+      ['pur-1', ['pi-2'], today],
     ]);
     expect(purchasingRulesService.assertSourced).toHaveBeenCalledWith(
       'sup-1',
       'site-1',
       [
         { inventoryItemId: 'inv-pi-1', uomId: 'uom-1', onDate: '2026-11-28' },
-        { inventoryItemId: 'inv-pi-2', uomId: 'uom-1', onDate: '2027-01-10' },
+        { inventoryItemId: 'inv-pi-2', uomId: 'uom-1', onDate: null },
       ],
       'itemIds',
     );
   });
 
   it('lets a direct purchase allocation stay unpriced', async () => {
-    const { service, itemsService } = setup({
+    const { service, allocationsService } = setup({
       allocations: [allocation('alloc-1', 'pi-1', { unitPrice: null, purchaseType: 'DIRECT_PURCHASE' })],
       snapshots: { 'sup-1': snapshot({ purchaseType: 'DIRECT_PURCHASE' }) },
     });
 
     await service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site);
 
-    expect(itemsService.release).toHaveBeenCalledWith(expect.objectContaining({ id: 'pur-1' }), ['pi-1'], 'user-1');
+    expect(allocationsService.release).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'pur-1' }),
+      ['alloc-1'],
+      'user-1',
+    );
   });
 
-  it('stamps the items and orders only allocations of types that order first; direct types wait', async () => {
+  it('stamps the allocations and orders only those of types that order first; direct types wait', async () => {
     const standard = allocation('alloc-1', 'pi-1');
     const direct = allocation('alloc-2', 'pi-2', {
       supplierId: 'sup-2',
       supplierName: 'Beta',
       purchaseType: 'DIRECT_RECEIPT',
     });
-    const { service, itemsService, orderingService } = setup({
+    const { service, allocationsService, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [standard, direct],
       snapshots: { 'sup-2': snapshot({ purchaseType: 'DIRECT_RECEIPT' }) },
@@ -335,9 +356,9 @@ describe('PurchasesItemsReleaseService.release', () => {
 
     const result = await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
 
-    expect(itemsService.release).toHaveBeenCalledWith(
+    expect(allocationsService.release).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'pur-1' }),
-      ['pi-1', 'pi-2'],
+      ['alloc-1', 'alloc-2'],
       'user-1',
     );
     expect(orderingService.addAllocations).toHaveBeenCalledWith(
@@ -397,13 +418,13 @@ describe('PurchasesItemsReleaseService.release', () => {
         allocationIds: ['alloc-2'],
       }),
     ];
-    const { service, orderingService, itemsService } = setup({ plans });
+    const { service, orderingService, allocationsService } = setup({ plans });
 
     await expect(service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Exchange Rate Required' }),
     });
     expect(orderingService.assertRatesGiven).toHaveBeenCalledWith(['USD'], new Map(), 'INR');
-    expect(itemsService.release).not.toHaveBeenCalled();
+    expect(allocationsService.release).not.toHaveBeenCalled();
   });
 
   it('accepts the rate it was given for a new foreign draft', async () => {
@@ -486,12 +507,21 @@ describe('PurchasesItemsReleaseService.release', () => {
   });
 
   it("refuses an item of a purchasing group outside the caller's groups", async () => {
-    const { service, itemsService } = setup({ items: [item('pi-1', { purchasingGroupId: 'pg-fm' })] });
+    const { service, allocationsService } = setup({ items: [item('pi-1', { purchasingGroupId: 'pg-fm' })] });
 
     await expect(
       service.release({ id: 'pur-1', itemIds: ['pi-1'] }, { ...site, purchasingGroupIds: 'pg-ph' }),
     ).rejects.toMatchObject(refused('itemIds.pi-1', 'Its purchasing group is not one of yours'));
-    expect(itemsService.release).not.toHaveBeenCalled();
+    expect(allocationsService.release).not.toHaveBeenCalled();
+  });
+
+  it('refuses a purchase not approved yet', async () => {
+    const { service, allocationsService } = setup({ purchase: purchase({ approvalStatus: 'SUBMITTED' }) });
+
+    await expect(service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Cannot Release', detail: expect.stringContaining('approve it') }),
+    });
+    expect(allocationsService.release).not.toHaveBeenCalled();
   });
 
   it('refuses a purchase closed for receiving', async () => {
@@ -531,21 +561,21 @@ describe('PurchasesItemsReleaseService.releaseAcrossPurchases', () => {
   ];
 
   it('refuses the whole release when an item of any purchase cannot go', async () => {
-    const { service, itemsService, orderingService } = twoPurchases(item('pi-2', { allocatedPrimaryQty: '4' }));
+    const { service, allocationsService, orderingService } = twoPurchases(item('pi-2', { allocatedPrimaryQty: '4' }));
 
     await expect(service.releaseAcrossPurchases(groups, undefined, site)).rejects.toMatchObject(
       refused('itemIds.pi-2', 'Not fully allocated'),
     );
-    expect(itemsService.release).not.toHaveBeenCalled();
+    expect(allocationsService.release).not.toHaveBeenCalled();
     expect(orderingService.addAllocations).not.toHaveBeenCalled();
   });
 
-  it("stamps each purchase's items and orders at each item's site", async () => {
-    const { service, itemsService, orderingService } = twoPurchases();
+  it("stamps each purchase's allocations and orders at each item's site", async () => {
+    const { service, allocationsService, orderingService } = twoPurchases();
 
     const result = await service.releaseAcrossPurchases(groups, undefined, site);
 
-    expect(itemsService.release).toHaveBeenCalledTimes(2);
+    expect(allocationsService.release).toHaveBeenCalledTimes(2);
     expect(orderingService.addAllocations).toHaveBeenCalledWith(
       [expect.objectContaining({ id: 'alloc-1' })],
       expect.objectContaining({ siteId: 'site-1' }),
@@ -559,11 +589,11 @@ describe('PurchasesItemsReleaseService.releaseAcrossPurchases', () => {
 });
 
 describe('PurchasesItemsReleaseService.unrelease', () => {
-  const released = item('pi-1', { releasedAt: new Date() });
+  const released = allocation('alloc-1', 'pi-1', { releasedAt: new Date() });
 
   it('refuses an item one of whose schedule lines is on a PO past its draft', async () => {
-    const { service, orderingService, itemsService } = setup({
-      items: [released],
+    const { service, orderingService, allocationsService } = setup({
+      allocations: [released],
       scheduleLines: [scheduleLine({ poStatus: 'SENT' })],
     });
 
@@ -571,12 +601,12 @@ describe('PurchasesItemsReleaseService.unrelease', () => {
       refused('itemIds.pi-1', 'On PO-202611-0001 past its draft'),
     );
     expect(orderingService.removeScheduleLines).not.toHaveBeenCalled();
-    expect(itemsService.unrelease).not.toHaveBeenCalled();
+    expect(allocationsService.unrelease).not.toHaveBeenCalled();
   });
 
   it('ignores schedule lines fully cancelled or on cancelled POs', async () => {
-    const { service, itemsService } = setup({
-      items: [released],
+    const { service, allocationsService } = setup({
+      allocations: [released],
       scheduleLines: [
         scheduleLine({ id: 'sl-1', poStatus: 'SENT', cancelledPrimaryQty: 10 }),
         scheduleLine({ id: 'sl-2', poStatus: 'CANCELLED' }),
@@ -585,29 +615,137 @@ describe('PurchasesItemsReleaseService.unrelease', () => {
 
     await service.unrelease({ id: 'pur-1', itemIds: ['pi-1'] });
 
-    expect(itemsService.unrelease).toHaveBeenCalled();
+    expect(allocationsService.unrelease).toHaveBeenCalled();
   });
 
-  it('refuses an item that is not released', async () => {
-    const { service } = setup({ items: [item('pi-1')] });
+  it('refuses an item none of whose allocations is released', async () => {
+    const { service } = setup();
 
     await expect(service.unrelease({ id: 'pur-1', itemIds: ['pi-1'] })).rejects.toMatchObject(
       refused('itemIds.pi-1', 'Not released'),
     );
   });
 
-  it('takes the draft schedule lines off their POs and clears the release', async () => {
+  it('takes every released allocation of the item off its draft PO and clears their release, leaving the rest', async () => {
     const draft = scheduleLine({ poStatus: 'DRAFT' });
+    const second = allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', releasedAt: new Date() });
+    const draftOfSecond = scheduleLine({ id: 'sl-2', purchaseItemAllocationId: 'alloc-2' });
     const other = scheduleLine({ id: 'sl-9', purchaseItemAllocationId: 'alloc-9' });
-    const { service, orderingService, itemsService } = setup({
-      items: [released],
-      scheduleLines: [draft, other],
+    const { service, orderingService, allocationsService } = setup({
+      allocations: [released, second, allocation('alloc-3', 'pi-1', { supplierId: 'sup-3' })],
+      scheduleLines: [draft, draftOfSecond, other],
     });
 
     await service.unrelease({ id: 'pur-1', itemIds: ['pi-1'] });
 
+    expect(orderingService.removeScheduleLines).toHaveBeenCalledWith([draft, draftOfSecond]);
+    expect(allocationsService.unrelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'pur-1' }), [
+      'alloc-1',
+      'alloc-2',
+    ]);
+  });
+});
+
+describe('PurchasesItemsReleaseService.releaseAllocations', () => {
+  it('releases one allocation of an item not yet fully allocated onto its draft PO alone', async () => {
+    const first = allocation('alloc-1', 'pi-1');
+    const second = allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', supplierName: 'Beta' });
+    const { service, allocationsService, orderingService } = setup({
+      items: [item('pi-1', { allocatedPrimaryQty: '6' })],
+      allocations: [first, second],
+    });
+
+    const result = await service.releaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1'] }, site);
+
+    expect(allocationsService.release).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'pur-1' }),
+      ['alloc-1'],
+      'user-1',
+    );
+    expect(orderingService.addAllocations).toHaveBeenCalledWith(
+      [first],
+      expect.objectContaining({ siteId: 'site-1', legalEntityId: 'le-a' }),
+    );
+    expect(result.message).toContain('1 allocation released on "PUR-202611-0001".');
+  });
+
+  it('refuses an allocation already released, naming it', async () => {
+    const { service, allocationsService } = setup({
+      allocations: [allocation('alloc-1', 'pi-1', { releasedAt: new Date() })],
+    });
+
+    await expect(service.releaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1'] }, site)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Allocations Need Attention',
+        errors: [{ field: 'allocationIds.alloc-1', message: 'Already released' }],
+      }),
+    });
+    expect(allocationsService.release).not.toHaveBeenCalled();
+  });
+
+  it("refuses an allocation for its own problem and its item's, leaving the other allocations alone", async () => {
+    const { service } = setup({
+      allocations: [
+        allocation('alloc-1', 'pi-1', { unitPrice: null }),
+        allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', supplierName: 'Beta', unitPrice: null }),
+      ],
+      blocked: ['inv-pi-1'],
+    });
+
+    await expect(service.releaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1'] }, site)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [{ field: 'allocationIds.alloc-1', message: 'Purchasing blocked at its site; Unpriced for Acme' }],
+      }),
+    });
+  });
+
+  it('refuses an allocation the purchase does not have', async () => {
+    const { service } = setup();
+
+    await expect(
+      service.releaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1', 'alloc-x'] }, site),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('PurchasesItemsReleaseService.unreleaseAllocations', () => {
+  it("takes one released allocation off its draft PO, leaving the item's others released", async () => {
+    const draft = scheduleLine({ poStatus: 'DRAFT' });
+    const otherDraft = scheduleLine({ id: 'sl-2', purchaseItemAllocationId: 'alloc-2' });
+    const { service, orderingService, allocationsService } = setup({
+      allocations: [
+        allocation('alloc-1', 'pi-1', { releasedAt: new Date() }),
+        allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', releasedAt: new Date() }),
+      ],
+      scheduleLines: [draft, otherDraft],
+    });
+
+    await service.unreleaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1'] });
+
     expect(orderingService.removeScheduleLines).toHaveBeenCalledWith([draft]);
-    expect(itemsService.unrelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'pur-1' }), ['pi-1']);
+    expect(allocationsService.unrelease).toHaveBeenCalledWith(expect.objectContaining({ id: 'pur-1' }), ['alloc-1']);
+  });
+
+  it('refuses an allocation not released, or on a PO past its draft', async () => {
+    const { service, allocationsService } = setup({
+      allocations: [
+        allocation('alloc-1', 'pi-1'),
+        allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', releasedAt: new Date() }),
+      ],
+      scheduleLines: [scheduleLine({ purchaseItemAllocationId: 'alloc-2', poStatus: 'SENT' })],
+    });
+
+    await expect(
+      service.unreleaseAllocations({ id: 'pur-1', allocationIds: ['alloc-1', 'alloc-2'] }),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [
+          { field: 'allocationIds.alloc-1', message: 'Not released' },
+          { field: 'allocationIds.alloc-2', message: 'On PO-202611-0001 past its draft' },
+        ],
+      }),
+    });
+    expect(allocationsService.unrelease).not.toHaveBeenCalled();
   });
 });
 
@@ -630,7 +768,13 @@ describe('PurchasesItemsReleaseService.findReleasePreview', () => {
     const preview = await service.findReleasePreview({ id: 'pur-1', itemIds: ['pi-1', 'pi-2', 'pi-3'] }, site);
 
     expect(preview.drafts).toEqual([
-      expect.objectContaining({ supplierName: 'Acme', poNumber: 'PO-202611-0001', isNew: false, itemIds: ['pi-1'] }),
+      expect.objectContaining({
+        supplierName: 'Acme',
+        poNumber: 'PO-202611-0001',
+        isNew: false,
+        itemIds: ['pi-1'],
+        allocationIds: ['alloc-1'],
+      }),
       expect.objectContaining({
         supplierName: 'Gamma',
         poNumber: null,
@@ -641,7 +785,10 @@ describe('PurchasesItemsReleaseService.findReleasePreview', () => {
     ]);
     expect(preview.ratesNeeded).toEqual([{ currencyCode: 'USD', toCurrencyCode: 'INR' }]);
     expect(preview.waitingItemIds).toEqual(['pi-2']);
-    expect(preview.blockers).toEqual([{ itemId: 'pi-3', problems: ['Not fully allocated'], missingLegalEntities: [] }]);
+    expect(preview.waitingAllocationIds).toEqual(['alloc-2']);
+    expect(preview.blockers).toEqual([
+      { itemId: 'pi-3', allocationId: null, problems: ['Not fully allocated'], missingLegalEntities: [] },
+    ]);
   });
 
   it("names the supplier and the legal entity a release is refused for, and each draft's site and legal entity", async () => {
@@ -659,9 +806,32 @@ describe('PurchasesItemsReleaseService.findReleasePreview', () => {
     expect(preview.blockers).toEqual([
       {
         itemId: 'pi-1',
+        allocationId: null,
         problems: ['Acme is not enrolled in the legal entity of its site'],
         missingLegalEntities: [{ supplierId: 'sup-1', supplierName: 'Acme', legalEntityId: 'le-b' }],
       },
+    ]);
+  });
+});
+
+describe('PurchasesItemsReleaseService.findAllocationReleasePreview', () => {
+  it('names each allocation that cannot go and the drafts the others join', async () => {
+    const { service } = setup({
+      allocations: [
+        allocation('alloc-1', 'pi-1'),
+        allocation('alloc-2', 'pi-1', { supplierId: 'sup-2', supplierName: 'Beta', unitPrice: null }),
+      ],
+      plans: [plan()],
+    });
+
+    const preview = await service.findAllocationReleasePreview(
+      { id: 'pur-1', allocationIds: ['alloc-1', 'alloc-2'] },
+      site,
+    );
+
+    expect(preview.drafts).toEqual([expect.objectContaining({ allocationIds: ['alloc-1'], itemIds: ['pi-1'] })]);
+    expect(preview.blockers).toEqual([
+      { itemId: 'pi-1', allocationId: 'alloc-2', problems: ['Unpriced for Beta'], missingLegalEntities: [] },
     ]);
   });
 });

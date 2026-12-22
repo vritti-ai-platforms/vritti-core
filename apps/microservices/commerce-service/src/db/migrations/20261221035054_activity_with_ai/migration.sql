@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."purchase_activities" ADD COLUMN "with_ai" boolean DEFAULT false NOT NULL;

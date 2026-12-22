@@ -42,7 +42,8 @@ export class SiteSupplierSelectService {
     });
   }
 
-  // Lists the suppliers for an item, adding each one's price today at the site only when the picker asks for it
+  // Lists the suppliers for an item, adding each one's price today at the site and its lead time for the item, each only
+  // when the picker asks for it
   private async findPricedForSelect(
     at: PriceAtSite,
     query: PricedSiteSupplierSelectQueryDto,
@@ -51,8 +52,11 @@ export class SiteSupplierSelectService {
       ...(await this.supplierFilters(at, query)),
       pricedItemId: query.pricedItemId,
     });
-    if (!requestsAdditional(query, 'itemPrice')) return result;
-    return this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at);
+    const priced = requestsAdditional(query, 'itemPrice')
+      ? await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at)
+      : result;
+    if (!requestsAdditional(query, 'leadTimeDays')) return priced;
+    return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);
   }
 
   // The filters a site supplier picker lists by; the site's purchasing rules decide which items mark a supplier and

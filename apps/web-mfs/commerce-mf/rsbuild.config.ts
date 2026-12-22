@@ -132,6 +132,7 @@ export default defineConfig({
         './Selectors/OfferingVariant': './src/selectors/offering-variant/index.ts',
         './Selectors/PaymentTerm': './src/selectors/payment-term/index.ts',
         './Selectors/Purchase': './src/selectors/purchase/index.ts',
+        './Activity/User': './src/features/user/activity/index.tsx',
         './Selectors/Supplier': './src/selectors/supplier/index.ts',
         './Selectors/SupplierItem': './src/selectors/supplier-item/index.ts',
         './Selectors/TaxClass': './src/selectors/tax-class/index.ts',

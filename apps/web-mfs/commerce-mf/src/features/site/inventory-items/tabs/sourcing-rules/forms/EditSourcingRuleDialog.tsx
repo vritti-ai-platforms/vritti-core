@@ -1,6 +1,6 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { Button } from '@vritti/quantum-ui/Button';
-import { DateRangePicker } from '@vritti/quantum-ui/DateRangePicker';
+import { DateRangePicker } from '@vritti/quantum-ui/DateRange';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useConfirm } from '@vritti/quantum-ui/hooks';

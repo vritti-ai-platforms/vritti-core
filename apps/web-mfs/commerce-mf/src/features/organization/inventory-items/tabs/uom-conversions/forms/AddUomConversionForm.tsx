@@ -84,7 +84,7 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         )}
       </div>
       <FormSection
-        title={`Per ${selectedUomSymbol ?? 'pack'} (optional)`}
+        title={`Per ${selectedUomSymbol ?? 'pack'}`}
         description={`Blank weight and volume are worked out from the ${itemUomSymbol} figures; blank dimensions skip the fit check.`}
         contentClassName="block"
       >

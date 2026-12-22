@@ -27,6 +27,7 @@ import { MediaApiModule } from '@/modules/core-api/media/media-api.module';
 import { OwnerNamesModule } from '@/owner-names/owner-names.module';
 import { PurchasingOrgContextModule } from '@/purchasing-org-context/purchasing-org-context.module';
 import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
+import { requestCaller } from '@/rbac/permission-caller';
 import { RbacModule } from '@/rbac/rbac.module';
 import { SecurityModule } from '@/security/security.module';
 import { SiteContextModule } from '@/site-context/site-context.module';
@@ -348,6 +349,7 @@ const graphqlBaseOptions = {
             return {
               orgId: '',
               userId: '',
+              appId: '',
               siteId: '',
               legalEntityId: '',
               siteGroupId: '',
@@ -358,6 +360,7 @@ const graphqlBaseOptions = {
               siteContexts: '',
               siteTimezone: '',
               leCurrencyCode: '',
+              platform: '',
             };
           }
           // For every other caller an organization is mandatory — without one the receiving service would run with
@@ -366,7 +369,7 @@ const graphqlBaseOptions = {
 
           const orgId = auth.organizationId;
 
-          const userId = auth.kind === 'session' ? auth.userId : auth.kind === 'app' ? auth.appId : '';
+          const { userId, appId, platform } = requestCaller(auth);
 
           // A site workspace carries the full site context, derives its legal entity and names the purchasing orgs it
           // belongs to
@@ -376,6 +379,7 @@ const graphqlBaseOptions = {
             return {
               orgId,
               userId,
+              appId,
               siteId: auth.siteId,
               legalEntityId: siteContext.legalEntityId,
               siteGroupId: '',
@@ -393,6 +397,7 @@ const graphqlBaseOptions = {
               ]),
               siteTimezone: siteContext.siteTimezone,
               leCurrencyCode: siteContext.leCurrencyCode,
+              platform,
             };
           }
 
@@ -407,6 +412,7 @@ const graphqlBaseOptions = {
             return {
               orgId,
               userId,
+              appId,
               siteId: '',
               legalEntityId: '',
               siteGroupId: '',
@@ -417,6 +423,7 @@ const graphqlBaseOptions = {
               siteContexts: encodeSiteContexts(siteContexts),
               siteTimezone: '',
               leCurrencyCode: '',
+              platform,
             };
           }
 
@@ -433,6 +440,7 @@ const graphqlBaseOptions = {
           return {
             orgId,
             userId,
+            appId,
             siteId: '',
             legalEntityId: auth.legalEntityId ?? '',
             siteGroupId: auth.siteGroupId ?? '',
@@ -443,6 +451,7 @@ const graphqlBaseOptions = {
             siteContexts: legalEntityPurchasing ? encodeSiteContexts(legalEntityPurchasing.siteContexts) : '',
             siteTimezone: '',
             leCurrencyCode: legalEntityContext?.leCurrencyCode ?? '',
+            platform,
           };
         },
       }),

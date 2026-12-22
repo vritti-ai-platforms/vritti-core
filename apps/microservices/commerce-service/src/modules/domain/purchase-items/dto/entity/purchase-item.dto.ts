@@ -13,6 +13,8 @@ export class PurchaseItemDto {
   primaryUomSymbol: string;
   primaryQty: number;
   allocatedPrimaryQty: number;
+  // What its released allocations cover; releasedAt is set once they cover it all and none is left to release
+  releasedPrimaryQty: number;
   source: PurchaseItemSource;
   sourceId: string | null;
   neededBy: string | null;
@@ -33,6 +35,7 @@ export class PurchaseItemDto {
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.primaryQty = row.primaryQty;
     dto.allocatedPrimaryQty = new Decimal(row.allocatedPrimaryQty).toNumber();
+    dto.releasedPrimaryQty = row.releasedPrimaryQty;
     dto.source = row.source;
     dto.sourceId = row.sourceId;
     dto.neededBy = row.neededBy;

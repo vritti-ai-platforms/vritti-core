@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -57,7 +57,7 @@ export const CreateGoodsReceiptDialog: React.FC<CreateGoodsReceiptDialogProps> =
         description="Announced deliveries that are still open, have no draft receipt and carry lines of confirmed orders"
       />
       <DatePicker name="receivedDate" label="Received Date" />
-      <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+      <TextArea name="notes" label="Notes" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

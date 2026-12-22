@@ -16,10 +16,11 @@ const context = (overrides: Partial<AllocationContext> = {}): AllocationContext 
     id: 'pur-1',
     purchaseNumber: 'PUR-202611-0001',
     status: 'OPEN',
+    approvalStatus: 'APPROVED',
     quotationsRequired: false,
     receivingClosedAt: null,
   },
-  item: { id: 'pi-1', releasedAt: null },
+  item: { id: 'pi-1' },
   supplierId: 'sup-1',
   allowsUnpriced: false,
   supplierCurrencies: ['INR', 'USD'],
@@ -41,6 +42,8 @@ const allocation = (overrides: Partial<PurchaseItemAllocation> = {}): PurchaseIt
     schemeFreeQty: null,
     hasScheme: false,
     freePrimaryQty: 0,
+    releasedAt: null,
+    releasedBy: null,
     ...overrides,
   }) as PurchaseItemAllocation;
 
@@ -163,14 +166,14 @@ describe('PurchaseItemAllocationsDomainService entered allocations', () => {
 });
 
 describe('PurchaseItemAllocationsDomainService locking', () => {
-  it('locks the allocations of an item once it is released', async () => {
+  it('locks an allocation once it is released', async () => {
     const { service, repository } = setup();
-    const approved = context({ item: { id: 'pi-1', releasedAt: new Date() } });
-    await expect(service.remove(approved, allocation())).rejects.toBeInstanceOf(ConflictException);
+    const released = allocation({ releasedAt: new Date(), releasedBy: 'user-1' });
+    await expect(service.remove(context(), released)).rejects.toBeInstanceOf(ConflictException);
     await expect(
       service.update(
-        approved,
-        allocation(),
+        context(),
+        released,
         { id: 'pur-1', allocationId: 'alloc-1' },
         { uomQty: 10, primaryUomQty: 100 },
         need(),
@@ -180,7 +183,17 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
     expect(repository.delete).not.toHaveBeenCalled();
   });
 
-  it("keeps an unreleased item editable however far the purchase's other items are", async () => {
+  it('refuses allocating a purchase that is not approved yet', async () => {
+    const { service, repository } = setup();
+    const draft = context({ purchase: { ...context().purchase, approvalStatus: 'SUBMITTED' } });
+    await expect(
+      service.create(draft, entered, { uomQty: 18, primaryUomQty: 180 }, need(), placed),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Not Approved' }) });
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(service.isEditable(draft.purchase, allocation())).toBe(false);
+  });
+
+  it("keeps an unreleased allocation editable however far its item's other allocations are", async () => {
     const { service, repository } = setup();
     await service.remove(context(), allocation());
     expect(repository.delete).toHaveBeenCalledWith('alloc-1');
@@ -194,7 +207,7 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
     });
   });
 
-  it('reports editability from the purchase and the item release', () => {
+  it('reports editability from the purchase and the allocation release', () => {
     const { service } = setup();
     const { purchase } = context();
     expect(service.isEditable(purchase, { releasedAt: null })).toBe(true);
@@ -353,11 +366,21 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
     });
   });
 
-  it('prices on the order date, else the needed-by date, else today; only list prices follow it', () => {
+  it('orders by the needed-by date less the lead time, and is late to order only past it while unreleased', () => {
     const { service } = setup();
-    expect(service.orderDayOf('2026-12-01', '2026-12-20', '2026-12-15')).toBe('2026-12-01');
-    expect(service.orderDayOf(null, '2026-12-20', '2026-12-15')).toBe('2026-12-20');
-    expect(service.orderDayOf(null, null, '2026-12-15')).toBe('2026-12-15');
+    expect(service.orderByOf('2026-12-20', 2)).toBe('2026-12-18');
+    expect(service.orderByOf('2026-12-20', null)).toBe('2026-12-20');
+    expect(service.orderByOf(null, 2)).toBeNull();
+    expect(service.isLateToOrder('2026-12-18', '2026-12-18', false)).toBe(false);
+    expect(service.isLateToOrder('2026-12-18', '2026-12-19', false)).toBe(true);
+    expect(service.isLateToOrder('2026-12-18', '2026-12-19', true)).toBe(false);
+    expect(service.isLateToOrder(null, '2026-12-19', false)).toBe(false);
+  });
+
+  it('prices on the order date, else today; only list prices follow it', () => {
+    const { service } = setup();
+    expect(service.orderDayOf('2026-12-01', '2026-12-15')).toBe('2026-12-01');
+    expect(service.orderDayOf(null, '2026-12-15')).toBe('2026-12-15');
     expect(service.isListPriced({ isManualPrice: false, supplierQuotationItemId: null })).toBe(true);
     expect(service.isListPriced({ isManualPrice: true, supplierQuotationItemId: null })).toBe(false);
     expect(service.isListPriced({ isManualPrice: false, supplierQuotationItemId: 'sqi-1' })).toBe(false);

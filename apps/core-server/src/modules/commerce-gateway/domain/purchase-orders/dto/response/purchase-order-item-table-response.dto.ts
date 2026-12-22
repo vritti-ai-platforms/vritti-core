@@ -37,6 +37,18 @@ export class PurchaseOrderItemDisplayResponseDto {
 
 export class PurchaseOrderItemTableRowResponseDto extends PurchaseOrderItemResponseDto {
   @ApiProperty({
+    description:
+      "The order date plus the supplier's lead time for the line's item in its unit at the site (YYYY-MM-DD)",
+  })
+  earliestDeliveryDate: string;
+
+  @ApiProperty({
+    description:
+      'Whether the line, still open to receive, cannot arrive by the earliest needed-by date of what it orders for',
+  })
+  missesNeededBy: boolean;
+
+  @ApiProperty({
     type: PurchaseOrderItemDisplayResponseDto,
     description: "Each primary-unit quantity of the line in its item's display unit",
   })

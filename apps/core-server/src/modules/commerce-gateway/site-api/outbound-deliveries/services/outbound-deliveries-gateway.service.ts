@@ -156,7 +156,10 @@ export class OutboundDeliveriesGatewayService {
   // Returns a page of the site's deliveries for its table, in the user's saved view
   async findForTable(userId: string): Promise<OutboundDeliveryTableResponseDto> {
     this.logger.log('site.outboundDeliveries.table');
-    const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-site-outbound-deliveries');
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-site-outbound-deliveries',
+    );
     const { result, count } = await this.nats.send<{ result: OutboundDeliveryTableRowResponseDto[]; count: number }>(
       'commerce',
       'site.outboundDeliveries.table',

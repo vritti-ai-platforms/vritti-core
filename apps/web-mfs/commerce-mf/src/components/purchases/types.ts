@@ -29,6 +29,7 @@ import type {
   EnablePurchaseQuotationsPayload,
   OrderListedPurchaseItemsPayload,
   PurchaseActions,
+  PurchaseAllocationIdsPayload,
   PurchaseAllocationRef,
   PurchaseCounts,
   PurchaseDetail,
@@ -48,16 +49,20 @@ import type {
   PurchaseItemView,
   PurchaseProgressSummary,
   PurchaseQuotationsTableResponse,
+  PurchaseRefPayload,
   PurchaseReleasePreview,
   PurchaseSupplierDocuments,
   PurchaseSupplierSummary,
   PurchasesTableResponse,
+  RejectPurchasePayload,
   ReleaseListedPurchaseItemsPayload,
+  ReleasePurchaseAllocationsPayload,
   ReleasePurchaseItemsPayload,
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
   SetPurchaseItemsDefaultOrderDatePayload,
+  SetPurchaseItemsNeededByPayload,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
 } from '@/schemas/purchases';
@@ -77,6 +82,7 @@ export interface PurchaseRequestPermissions {
   add: string;
   edit: string;
   delete: string;
+  activity: { view: string };
 }
 
 // The codes that add, edit and remove a purchase's items, which each workspace's gateway checks differently
@@ -141,6 +147,10 @@ export type UsePurchaseReleasePreview = (
   id: string,
   itemIds: string[],
 ) => { data: PurchaseReleasePreview | undefined; isLoading: boolean };
+export type UsePurchaseAllocationReleasePreview = (
+  id: string,
+  allocationIds: string[],
+) => { data: PurchaseReleasePreview | undefined; isLoading: boolean };
 export type UsePurchaseDocuments = (id: string) => {
   data: PurchaseSupplierDocuments[] | undefined;
   isLoading: boolean;
@@ -164,6 +174,10 @@ export type UseEnablePurchaseQuotations = Mutation<SuccessResponse, EnablePurcha
 export type UseDisablePurchaseQuotations = Mutation<SuccessResponse, DisablePurchaseQuotationsPayload>;
 export type UseChangePurchaseMinQuotations = Mutation<SuccessResponse, ChangePurchaseMinQuotationsPayload>;
 export type UseCancelPurchase = Mutation<SuccessResponse, CancelPurchasePayload>;
+export type UseSubmitPurchase = Mutation<SuccessResponse, PurchaseRefPayload>;
+export type UseWithdrawPurchase = Mutation<SuccessResponse, PurchaseRefPayload>;
+export type UseApprovePurchase = Mutation<SuccessResponse, PurchaseRefPayload>;
+export type UseRejectPurchase = Mutation<SuccessResponse, RejectPurchasePayload>;
 export type UseClosePurchase = Mutation<SuccessResponse, ClosePurchasePayload>;
 export type UseDeletePurchase = Mutation<SuccessResponse, string>;
 
@@ -173,6 +187,7 @@ export type UseUpdatePurchaseItem = Mutation<SuccessResponse, UpdatePurchaseItem
 export type UseRemovePurchaseItem = Mutation<SuccessResponse, PurchaseItemRef>;
 export type UseBulkRemovePurchaseItems = Mutation<SuccessResponse, BulkRemovePurchaseItemsPayload>;
 export type UseSetPurchaseItemsDefaultOrderDate = Mutation<SuccessResponse, SetPurchaseItemsDefaultOrderDatePayload>;
+export type UseSetPurchaseItemsNeededBy = Mutation<SuccessResponse, SetPurchaseItemsNeededByPayload>;
 
 export type UseRequestPurchaseQuotation = Mutation<
   CreateResponse<RequestedPurchaseQuotation>,
@@ -193,6 +208,8 @@ export type UseRemovePurchaseAllocation = Mutation<SuccessResponse, PurchaseAllo
 
 export type UseReleasePurchaseItems = Mutation<SuccessResponse, ReleasePurchaseItemsPayload>;
 export type UseUnreleasePurchaseItems = Mutation<SuccessResponse, PurchaseItemIdsPayload>;
+export type UseReleasePurchaseAllocations = Mutation<SuccessResponse, ReleasePurchaseAllocationsPayload>;
+export type UseUnreleasePurchaseAllocations = Mutation<SuccessResponse, PurchaseAllocationIdsPayload>;
 
 export type UsePurchaseItemListTable = () => {
   data: PurchaseItemListTableResponse | undefined;

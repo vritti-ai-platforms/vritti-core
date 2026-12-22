@@ -1,4 +1,6 @@
+import { PurchaseAllocationIdsDto } from '@domain/purchases/dto/request/purchase-allocation-ids.dto';
 import { PurchaseItemIdsDto } from '@domain/purchases/dto/request/purchase-item-ids.dto';
+import { ReleasePurchaseAllocationsDto } from '@domain/purchases/dto/request/release-purchase-allocations.dto';
 import { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -30,11 +32,34 @@ export class PurchasesItemsReleaseController {
     });
   }
 
+  // Releases allocations on their own for ordering, each joining the open draft PO of its item's site, supplier,
+  // purchasing group and currency
+  @MessagePattern({ cmd: 'po.purchases.allocations.release' })
+  releaseAllocations(
+    @Payload() dto: ReleasePurchaseAllocationsDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.allocations.release — id: ${dto.id}, allocations: ${dto.allocationIds.length}`);
+    return this.service.releaseAllocations(dto, {
+      sites,
+      userId: headers.userId || null,
+      purchasingGroupIds: headers.purchasingGroupIds || undefined,
+    });
+  }
+
   // Takes released items back to allocating while nothing of them is past a draft PO
   @MessagePattern({ cmd: 'po.purchases.items.unrelease' })
   unrelease(@Payload() dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.unrelease — id: ${dto.id}, items: ${dto.itemIds.length}`);
     return this.service.unrelease(dto);
+  }
+
+  // Takes released allocations back to allocating while nothing of them is past a draft PO
+  @MessagePattern({ cmd: 'po.purchases.allocations.unrelease' })
+  unreleaseAllocations(@Payload() dto: PurchaseAllocationIdsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.allocations.unrelease — id: ${dto.id}, allocations: ${dto.allocationIds.length}`);
+    return this.service.unreleaseAllocations(dto);
   }
 
   // Previews which draft POs a release joins or makes, the rates it needs and what keeps each item back
@@ -46,6 +71,23 @@ export class PurchasesItemsReleaseController {
   ): Promise<PurchaseReleasePreviewDto> {
     this.logger.log(`po.purchases.items.releasePreview — id: ${dto.id}, items: ${dto.itemIds.length}`);
     return this.service.findReleasePreview(dto, {
+      sites,
+      userId: headers.userId || null,
+      purchasingGroupIds: headers.purchasingGroupIds || undefined,
+    });
+  }
+
+  // Previews an allocation release as releasePreview does an item release, what keeps each allocation back
+  @MessagePattern({ cmd: 'po.purchases.allocations.releasePreview' })
+  allocationReleasePreview(
+    @Payload() dto: PurchaseAllocationIdsDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<PurchaseReleasePreviewDto> {
+    this.logger.log(
+      `po.purchases.allocations.releasePreview — id: ${dto.id}, allocations: ${dto.allocationIds.length}`,
+    );
+    return this.service.findAllocationReleasePreview(dto, {
       sites,
       userId: headers.userId || null,
       purchasingGroupIds: headers.purchasingGroupIds || undefined,

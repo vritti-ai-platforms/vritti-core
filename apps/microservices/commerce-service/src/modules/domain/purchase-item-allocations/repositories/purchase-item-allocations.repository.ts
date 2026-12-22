@@ -17,6 +17,7 @@ import {
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   allocationCoveredQty,
+  allocationExpectedDelivery,
   allocationProgress,
   allocationPurchaseType,
   allocationScheduled,
@@ -53,8 +54,9 @@ export type PurchaseAllocationRow = PurchaseItemAllocation & {
   quotationNumber: string | null;
   // The units its supplier sells its item in; null where it has set up none
   soldUomIds: string[] | null;
-  releasedAt: Date | null;
   receivingClosed: boolean;
+  // The earliest delivery its live purchase orders expect; null while it is on none
+  expectedDeliveryDate: string | null;
   progress: PurchaseAllocationProgress;
   // Why the purchase's site has blocked buying the item; null while it has not
   purchasingBlockedReason: string | null;
@@ -73,7 +75,6 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   // The site an internal supplier is and that site's legal entity; null for an outside supplier
   supplyingSiteId: string | null;
   supplyingLegalEntityId: string | null;
-  releasedAt: Date | null;
   neededBy: string | null;
   inventoryItemId: string;
   inventoryItemName: string;
@@ -97,7 +98,7 @@ export type OrderingAllocationFilter = {
 
 export type AllocationPurchase = Pick<
   Purchase,
-  'id' | 'purchaseNumber' | 'status' | 'quotationsRequired' | 'receivingClosedAt'
+  'id' | 'purchaseNumber' | 'status' | 'approvalStatus' | 'quotationsRequired' | 'receivingClosedAt'
 >;
 
 @Injectable()
@@ -230,7 +231,6 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         supplyingLegalEntityId: sql<
           string | null
         >`case when ${suppliers.supplyingSiteId} is null then null else ${parties.legalEntityId} end`,
-        releasedAt: purchaseItems.releasedAt,
         neededBy: purchaseItems.neededBy,
         inventoryItemId: inventoryItems.id,
         inventoryItemName: inventoryItems.name,
@@ -260,8 +260,8 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         filter.released === undefined
           ? undefined
           : filter.released
-            ? isNotNull(purchaseItems.releasedAt)
-            : isNull(purchaseItems.releasedAt),
+            ? isNotNull(purchaseItemAllocations.releasedAt)
+            : isNull(purchaseItemAllocations.releasedAt),
         filter.purchaseTypes ? inArray(allocationPurchaseType, filter.purchaseTypes) : undefined,
       ),
       orderBy: [asc(purchases.purchaseNumber), asc(inventoryItems.name)],
@@ -309,8 +309,17 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     });
   }
 
+  // Stamps the given allocations released by the user at the moment, or clears their release, in one statement
+  async setReleased(allocationIds: string[], release: { at: Date; by: string | null } | null): Promise<void> {
+    if (allocationIds.length === 0) return;
+    await this.db
+      .update(purchaseItemAllocations)
+      .set({ releasedAt: release ? release.at : null, releasedBy: release ? release.by : null })
+      .where(inArray(purchaseItemAllocations.id, allocationIds));
+  }
+
   // Selects an allocation with its supplier's name and site (an internal supplier's), item name, unit symbol, the number
-  // of the quotation it was awarded from, the units its supplier offers the item in, its item's release, whether its
+  // of the quotation it was awarded from, the units its supplier offers the item in, whether its
   // purchase stopped receiving, how far its schedule lines got and why the site has blocked buying its item
   private selection() {
     return {
@@ -322,11 +331,11 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
       uomSymbol: uom.symbol,
       quotationNumber: supplierQuotations.quotationNumber,
       soldUomIds: supplierOfferedUomIds(purchaseItemAllocations.supplierId, inventoryItems.id),
-      releasedAt: purchaseItems.releasedAt,
       receivingClosed: sql<boolean>`exists (${this.db
         .select({ one: sql`1` })
         .from(purchases)
         .where(and(eq(purchases.id, purchaseItems.purchaseId), isNotNull(purchases.receivingClosedAt)))})`,
+      expectedDeliveryDate: allocationExpectedDelivery(purchaseItemAllocations.id),
       progress: allocationProgress(),
       purchasingBlockedReason: this.purchasingBlockedReasonSql(),
     };

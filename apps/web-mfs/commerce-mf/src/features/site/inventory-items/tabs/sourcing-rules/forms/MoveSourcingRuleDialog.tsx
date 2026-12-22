@@ -1,6 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { type MoveType, MoveTypeValues } from '@vritti/quantum-ui/DataTable';
-import { DateRangePicker } from '@vritti/quantum-ui/DateRangePicker';
+import { DateRangePicker } from '@vritti/quantum-ui/DateRange';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';

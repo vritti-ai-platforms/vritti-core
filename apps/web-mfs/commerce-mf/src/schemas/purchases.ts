@@ -28,8 +28,12 @@ import type { SupplierBillingStatus } from './supplier-billing';
 import type { SupplyingSite } from './suppliers';
 
 export const PurchaseSummaryValues = {
-  NOT_STARTED: 'NOT_STARTED',
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  REJECTED: 'REJECTED',
+  TO_SOURCE: 'TO_SOURCE',
   SOURCING: 'SOURCING',
+  RELEASED: 'RELEASED',
   ORDERED: 'ORDERED',
   PARTIALLY_RECEIVED: 'PARTIALLY_RECEIVED',
   RECEIVED: 'RECEIVED',
@@ -56,6 +60,15 @@ export const PurchaseStatusValues = {
   CANCELLED: 'CANCELLED',
 } as const;
 export type PurchaseStatus = (typeof PurchaseStatusValues)[keyof typeof PurchaseStatusValues];
+
+// Whether the purchasing organization has accepted what a site asked for, beside how far buying has got
+export const PurchaseApprovalStatusValues = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  REJECTED: 'REJECTED',
+  APPROVED: 'APPROVED',
+} as const;
+export type PurchaseApprovalStatus = (typeof PurchaseApprovalStatusValues)[keyof typeof PurchaseApprovalStatusValues];
 
 export const PurchaseTypeValues = {
   DIRECT_PURCHASE: 'DIRECT_PURCHASE',
@@ -121,6 +134,10 @@ export const PurchaseActionValues = {
   CLOSE: 'CLOSE',
   CANCEL: 'CANCEL',
   DELETE: 'DELETE',
+  SUBMIT: 'SUBMIT',
+  WITHDRAW: 'WITHDRAW',
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
 } as const;
 export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof PurchaseActionValues];
 
@@ -134,8 +151,12 @@ export type PurchaseFlowStepState = (typeof PurchaseFlowStepStateValues)[keyof t
 type BadgeVariant = BadgeProps['variant'];
 
 export const purchaseSummaryConfig: Record<PurchaseSummary, { label: string; variant: BadgeVariant }> = {
-  NOT_STARTED: { label: 'Not started', variant: 'outline' },
+  DRAFT: { label: 'Draft', variant: 'outline' },
+  SUBMITTED: { label: 'Submitted', variant: 'warning' },
+  REJECTED: { label: 'Rejected', variant: 'destructive' },
+  TO_SOURCE: { label: 'To source', variant: 'outline' },
   SOURCING: { label: 'Sourcing', variant: 'secondary' },
+  RELEASED: { label: 'Released', variant: 'secondary' },
   ORDERED: { label: 'Ordered', variant: 'info' },
   PARTIALLY_RECEIVED: { label: 'Partially received', variant: 'info' },
   RECEIVED: { label: 'Received', variant: 'success' },
@@ -159,6 +180,27 @@ export const purchaseStatusConfig: Record<PurchaseStatus, { label: string; varia
   COMPLETED: { label: 'Completed', variant: 'success' },
   CANCELLED: { label: 'Cancelled', variant: 'destructive' },
 };
+
+export const purchaseApprovalStatusConfig: Record<PurchaseApprovalStatus, { label: string; variant: BadgeVariant }> = {
+  DRAFT: { label: 'Draft', variant: 'secondary' },
+  SUBMITTED: { label: 'Submitted', variant: 'info' },
+  REJECTED: { label: 'Rejected', variant: 'destructive' },
+  APPROVED: { label: 'Approved', variant: 'success' },
+};
+
+// The status filter: where an open or closed purchase stands, then the processing statuses that end it
+export const purchaseStatusFilterOptions = [
+  ...Object.values(PurchaseSummaryValues).map((value) => ({ value, label: purchaseSummaryConfig[value].label })),
+  ...[PurchaseStatusValues.COMPLETED, PurchaseStatusValues.CANCELLED].map((value) => ({
+    value,
+    label: purchaseStatusConfig[value].label,
+  })),
+];
+
+export const purchaseApprovalStatusOptions = Object.values(PurchaseApprovalStatusValues).map((value) => ({
+  value,
+  label: purchaseApprovalStatusConfig[value].label,
+}));
 
 export const purchaseFlowStepConfig: Record<PurchaseFlowStep, { label: string }> = {
   PURCHASE_ORDER: { label: 'Purchase Order' },
@@ -201,25 +243,50 @@ export interface PurchaseProgress {
 
 export interface PurchaseBlockers {
   enableQuotations: string | null;
+  submit: string | null;
+  withdraw: string | null;
+  approve: string | null;
+  reject: string | null;
   release: string | null;
   close: string | null;
   cancel: string | null;
   delete: string | null;
 }
 
-// The site that raised a purchase; a purchase the purchasing organization raised has none
-export interface PurchaseRaisedBySite {
+// Who owns a purchase: its site (raised by the site or handed to it), or the purchasing organization itself
+export const PurchaseOwnerScopeValues = {
+  SITE: 'SITE',
+  PURCHASING_ORG: 'PURCHASING_ORG',
+} as const;
+
+interface PurchaseOwnerFields {
   id: string;
   name: string;
   code: string;
 }
 
+export type PurchaseSiteOwner = PurchaseOwnerFields & { scope: typeof PurchaseOwnerScopeValues.SITE };
+
+// A purchasing group (a buyer desk of the purchasing organization) by name
+export interface PurchaseGroupRef {
+  id: string;
+  name: string;
+  code: string;
+}
+
+export type PurchaseOwner =
+  | PurchaseSiteOwner
+  | (PurchaseOwnerFields & { scope: typeof PurchaseOwnerScopeValues.PURCHASING_ORG });
+
 export interface PurchaseTableRow {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
-  raisedBySite: PurchaseRaisedBySite | null;
+  approvalStatus: PurchaseApprovalStatus;
+  owner: PurchaseOwner;
   summary: PurchaseSummary | null;
+  // The purchasing groups its items are bought by, each once, by name
+  purchasingGroups: PurchaseGroupRef[];
   itemCount: number;
   progress: PurchaseProgress;
   createdAt: string;
@@ -242,8 +309,11 @@ export interface PurchaseData {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
+  approvalStatus: PurchaseApprovalStatus;
+  // Why the purchasing organization sent it back, while it is rejected
+  rejectionReason: string | null;
   purchasingOrganizationId: string;
-  raisedBySite: PurchaseRaisedBySite | null;
+  owner: PurchaseOwner;
   // The desk that owns the purchase and the default for its items; null for none
   quotationsRequired: boolean;
   minQuotations: number;
@@ -273,6 +343,8 @@ export interface PurchaseItem {
   neededBy: string | null;
   defaultOrderDate: string | null;
   notes: string | null;
+  // What its released allocations cover; releasedAt is set once they cover it all and none is left to release
+  releasedPrimaryQty: number;
   releasedAt: string | null;
   releasedBy: string | null;
 }
@@ -288,6 +360,8 @@ export interface PurchaseAllocation {
   supplierQuotationItemId: string | null;
   quotationNumber: string | null;
   orderDate: string | null;
+  // When it was released for ordering; a released allocation no longer changes
+  releasedAt: string | null;
   // The units its supplier sells the item in, as set up on its supplier items
   soldUomIds: string[];
   uomId: string;
@@ -360,16 +434,38 @@ export interface PurchaseItemTableRow {
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
   neededBy: string | null;
+  // The earliest of its suppliers' order-by dates; none until it is allocated
+  orderBy: string | null;
+  // Its order date, else today at its site; its supplier's lead time; the earliest delivery its live POs expect
+  orderDay: string;
+  // Today at its site
+  today: string;
+  leadTimeDays: number | null;
+  expectedDeliveryDate: string | null;
+  // Each supplier it is allocated to with its own order-by date and lead time
+  supplierOrderBys: SupplierOrderBy[];
   defaultOrderDate: string | null;
   notes: string | null;
+  // What its released allocations cover; releasedAt is set once they cover it all and none is left to release
+  releasedPrimaryQty: number;
   releasedAt: string | null;
   releasedBy: string | null;
   display: PurchaseItemProgressDisplay;
 }
 
+// When one supplier a purchase item is allocated to must be ordered by, by its own lead time
+export interface SupplierOrderBy {
+  supplierId: string;
+  supplierName: string;
+  orderBy: string | null;
+  leadTimeDays: number | null;
+  lateToOrder: boolean;
+}
+
 // What needs a buyer's attention on a purchase item before it can be bought
 export const PurchaseItemProblemCodeValues = {
   PURCHASING_BLOCKED: 'PURCHASING_BLOCKED',
+  LATE_TO_ORDER: 'LATE_TO_ORDER',
 } as const;
 export type PurchaseItemProblemCode =
   (typeof PurchaseItemProblemCodeValues)[keyof typeof PurchaseItemProblemCodeValues];
@@ -470,7 +566,17 @@ export interface BulkAddPurchaseItemsPayload {
   purchasingGroupId?: string;
   // Each picked item with its quantity, in the item's primary unit
   items: { inventoryItemId: string; primaryQty: number }[];
+  // The day every item added is needed by, and (the purchasing organization) the day its supplier is ordered
+  neededBy?: string;
+  defaultOrderDate?: string;
 }
+
+export const addItemsDatesSchema = z.object({
+  neededBy: z.string().nullish(),
+  defaultOrderDate: z.string().nullish(),
+});
+
+export type AddItemsDatesFormData = z.infer<typeof addItemsDatesSchema>;
 
 export interface CreatedPurchaseItems {
   added: number;
@@ -596,9 +702,21 @@ export interface PurchaseItemView extends PurchaseItem {
   taxClassName: string;
   primaryUomAllowDecimal: boolean;
   problems: PurchaseItemProblem[];
+  // The earliest of its suppliers' order-by dates; none until it is allocated
+  orderBy: string | null;
+  // Its order date, else today at its site; its supplier's lead time; the earliest delivery its live POs expect
+  orderDay: string;
+  // Today at its site
+  today: string;
+  leadTimeDays: number | null;
+  expectedDeliveryDate: string | null;
+  // Each supplier it is allocated to with its own order-by date and lead time
+  supplierOrderBys: SupplierOrderBy[];
+  // How much of it has been received, in primary units
+  receivedPrimaryQty: number;
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
-  display: Record<'primaryQty' | 'allocatedPrimaryQty', DisplayQuantity | null>;
+  display: Record<'primaryQty' | 'allocatedPrimaryQty' | 'releasedPrimaryQty', DisplayQuantity | null>;
 }
 
 export interface PurchaseItemCounts {
@@ -619,6 +737,15 @@ export interface PurchaseItemProgressSummary {
 }
 
 export interface PurchaseItemAllocationRow extends PurchaseSourcingAllocation {
+  // The latest day to order so it arrives by the item's needed-by date, by its supplier's lead time in its unit
+  orderBy: string | null;
+  lateToOrder: boolean;
+  // Its order date, else today at its site; its supplier's lead time; the earliest delivery its live POs expect
+  orderDay: string;
+  // Today at its site
+  today: string;
+  leadTimeDays: number | null;
+  expectedDeliveryDate: string | null;
   display: Record<
     'primaryUomQty' | 'orderedPrimaryQty' | 'receivedPrimaryQty' | 'invoicedPrimaryQty',
     DisplayQuantity | null
@@ -755,10 +882,21 @@ export interface PurchaseActions {
   blockers: PurchaseBlockers;
 }
 
+export interface PurchaseRefPayload {
+  id: string;
+}
+
+export interface RejectPurchasePayload {
+  id: string;
+  reason: string;
+}
+
 export interface CreatePurchasePayload {
   notes?: string;
   quotationsRequired: boolean;
   minQuotations?: number;
+  // A site to hand the purchase to, as that site's own draft
+  siteId?: string;
 }
 
 // A purchase a site raises for itself, bought by one of the purchasing organizations serving it
@@ -767,15 +905,15 @@ export interface CreateSitePurchasePayload {
   notes?: string;
 }
 
-export const SitePurchaseViewValues = {
-  RAISED_HERE: 'RAISED_HERE',
-  FOR_THIS_SITE: 'FOR_THIS_SITE',
+export const PurchaseOwnershipValues = {
+  SITE: 'SITE',
+  CENTRAL: 'CENTRAL',
 } as const;
-export type SitePurchaseView = (typeof SitePurchaseViewValues)[keyof typeof SitePurchaseViewValues];
+export type PurchaseOwnership = (typeof PurchaseOwnershipValues)[keyof typeof PurchaseOwnershipValues];
 
-export const sitePurchaseViewConfig: Record<SitePurchaseView, { label: string }> = {
-  RAISED_HERE: { label: 'Raised here' },
-  FOR_THIS_SITE: { label: 'For this site' },
+export const purchaseOwnershipConfig: Record<PurchaseOwnership, { label: string }> = {
+  SITE: { label: 'Site Purchases' },
+  CENTRAL: { label: 'Central Purchases' },
 };
 
 export interface ChangePurchaseNotesPayload {
@@ -833,6 +971,12 @@ export interface SetPurchaseItemsDefaultOrderDatePayload {
   id: string;
   purchaseItemIds: string[];
   defaultOrderDate: string | null;
+}
+
+export interface SetPurchaseItemsNeededByPayload {
+  id: string;
+  purchaseItemIds: string[];
+  neededBy: string | null;
 }
 
 export interface RequestPurchaseQuotationPayload {
@@ -900,6 +1044,16 @@ export interface ReleasePurchaseItemsPayload extends PurchaseItemIdsPayload {
   exchangeRates?: PurchaseExchangeRate[];
 }
 
+export interface PurchaseAllocationIdsPayload {
+  id: string;
+  allocationIds: string[];
+}
+
+export interface ReleasePurchaseAllocationsPayload extends PurchaseAllocationIdsPayload {
+  // One rate per currency pair a new draft PO needs
+  exchangeRates?: PurchaseExchangeRate[];
+}
+
 // A draft PO a release joins (or makes, when new) for a site, a supplier, a purchasing group and a currency, with the
 // items it takes
 export interface PurchaseReleaseDraft {
@@ -914,6 +1068,7 @@ export interface PurchaseReleaseDraft {
   isNew: boolean;
   needsRate: boolean;
   itemIds: string[];
+  allocationIds: string[];
 }
 
 // A supplier of an item not set up at the legal entity of the item's site, so its PO could not be billed there
@@ -925,6 +1080,8 @@ export interface PurchaseReleaseMissingLegalEntity {
 
 export interface PurchaseReleaseBlocker {
   itemId: string;
+  // The allocation refused, in an allocation release; null in an item release
+  allocationId: string | null;
   problems: string[];
   missingLegalEntities: PurchaseReleaseMissingLegalEntity[];
 }
@@ -940,6 +1097,7 @@ export interface PurchaseReleasePreview {
   ratesNeeded: PurchaseReleaseRate[];
   // Items of suppliers received directly: released, they wait for a direct receipt or a Receive with Invoice
   waitingItemIds: string[];
+  waitingAllocationIds: string[];
   blockers: PurchaseReleaseBlocker[];
 }
 
@@ -975,8 +1133,39 @@ const purchaseShape = {
   }),
 };
 
-// A purchase may name the desk that owns it; its items each name their site
-export const createPurchaseSchema = z.object(purchaseShape);
+// Who a new purchase is for: the purchasing organization itself, buying for any of its sites, or one site it is handed to
+// as that site's draft
+export const PurchaseRaisedForValues = {
+  PURCHASING_ORG: 'PURCHASING_ORG',
+  SITE: 'SITE',
+} as const;
+export type PurchaseRaisedFor = (typeof PurchaseRaisedForValues)[keyof typeof PurchaseRaisedForValues];
+
+export const PURCHASE_RAISED_FOR_OPTIONS: { value: PurchaseRaisedFor; label: string; description: string }[] = [
+  {
+    value: PurchaseRaisedForValues.PURCHASING_ORG,
+    label: 'Purchasing organization',
+    description: 'You buy it, with items for any of your sites',
+  },
+  {
+    value: PurchaseRaisedForValues.SITE,
+    label: 'A site',
+    description: 'The site gets it as its draft, to fill and submit for approval',
+  },
+];
+
+export const createPurchaseSchema = z.discriminatedUnion(
+  'raisedFor',
+  [
+    z.object({ ...purchaseShape, raisedFor: z.literal(PurchaseRaisedForValues.PURCHASING_ORG) }),
+    z.object({
+      ...purchaseShape,
+      raisedFor: z.literal(PurchaseRaisedForValues.SITE),
+      siteId: z.uuid('Site is required'),
+    }),
+  ],
+  { error: 'Choose who the purchase is for' },
+);
 
 export type CreatePurchaseFormData = z.infer<typeof createPurchaseSchema>;
 
@@ -1053,6 +1242,10 @@ export type UpdatePurchaseItemFormData = z.infer<typeof updatePurchaseItemSchema
 export const setPurchaseItemsOrderDateSchema = z.object({ defaultOrderDate: orderDateField });
 
 export type SetPurchaseItemsOrderDateFormData = z.infer<typeof setPurchaseItemsOrderDateSchema>;
+
+export const setPurchaseItemsNeededBySchema = z.object({ neededBy: z.string().nullish() });
+
+export type SetPurchaseItemsNeededByFormData = z.infer<typeof setPurchaseItemsNeededBySchema>;
 
 export const requestPurchaseQuotationSchema = z.object({
   supplierId: z.uuid('Supplier is required'),

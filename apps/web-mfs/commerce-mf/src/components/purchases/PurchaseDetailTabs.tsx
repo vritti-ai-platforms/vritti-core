@@ -1,5 +1,7 @@
+import { ActivityTab } from '@vritti/platform-ui';
 import { type TabItem, Tabs } from '@vritti/quantum-ui/Tabs';
 import type React from 'react';
+import { purchaseActivityEntry } from '@/components/activity/entries';
 import type { PurchaseCounts, PurchaseDetail } from '@/schemas/purchases';
 import { isProcessing, type ProcessingPurchasesBinding, type PurchasesBinding } from './bindings';
 import { PurchaseDocumentsTab } from './tabs/documents/PurchaseDocumentsTab';
@@ -43,7 +45,7 @@ function quotationTabs(
 }
 
 // A purchase's tabs, each listing tab with how many it holds: an overview of where it stands, its items, the quotations
-// of the workspace that buys it, and its suppliers' documents
+// of the workspace that buys it, its suppliers' documents and what was done to it
 export const PurchaseDetailTabs: React.FC<PurchaseDetailTabsProps> = ({ binding, purchase }) => {
   const { permissions } = binding;
   const { data: counts, isLoading: countsLoading } = binding.usePurchaseCounts(purchase.id);
@@ -71,6 +73,20 @@ export const PurchaseDetailTabs: React.FC<PurchaseDetailTabsProps> = ({ binding,
           label: 'Documents',
           permission: permissions.view,
           content: <PurchaseDocumentsTab binding={binding} purchase={purchase} />,
+        },
+        {
+          value: 'activity',
+          label: 'Activity',
+          permission: permissions.activity.view,
+          content: (
+            <ActivityTab
+              feedPath={`${binding.purchasePath(purchase.id)}/activities`}
+              slug={binding.purchaseTableSlug(purchase.id, 'activity')}
+              queryKey={binding.purchaseTableKeys.activity(purchase.id)}
+              entryOf={purchaseActivityEntry}
+              emptyDescription="Changes to this purchase show here."
+            />
+          ),
         },
       ]}
     />

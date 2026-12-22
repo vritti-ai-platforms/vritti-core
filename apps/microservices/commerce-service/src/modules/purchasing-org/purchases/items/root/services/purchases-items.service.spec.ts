@@ -4,12 +4,13 @@ import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purc
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { Logger } from '@nestjs/common';
 import { FilterOperators } from '@vritti/api-sdk/conditions';
+import { purchaseActivitySubject } from '@vritti/commerce-activities';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasesItemsService } from './purchases-items.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
-const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: 'OPEN' };
+const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: 'OPEN', approvalStatus: 'APPROVED' };
 
 const sites = [
   { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
@@ -54,6 +55,8 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
   const purchasesRepository = {
     findDetailOrThrow: jest.fn().mockResolvedValue(purchase),
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
+    assertApproved: PurchasesDomainRepository.prototype.assertApproved,
+    notApprovedDetail: PurchasesDomainRepository.prototype.notApprovedDetail,
     assertPurchasingGroupAllowed: PurchasesDomainRepository.prototype.assertPurchasingGroupAllowed,
     isPurchasingGroupAllowed: PurchasesDomainRepository.prototype.isPurchasingGroupAllowed,
     callerPurchasingGroupIds: PurchasesDomainRepository.prototype.callerPurchasingGroupIds,
@@ -105,6 +108,7 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
   const none = {} as never;
   const database = { runInTransaction: jest.fn((fn: () => Promise<unknown>) => fn()) };
   const purchasesAllocationsService = { followDefaultOrderDate: jest.fn().mockResolvedValue(2) };
+  const activitiesService = { record: jest.fn() };
   const service = new PurchasesItemsService(
     database as never,
     purchasesRepository as never,
@@ -121,14 +125,18 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
       assertOrderDateNotAhead: PurchaseOrderingService.prototype.assertOrderDateNotAhead,
     } as never,
     purchasesAllocationsService as never,
+    none,
+    activitiesService as never,
   );
   return {
     service,
+    activitiesService,
     database,
     itemsService,
     inventoryItemsService,
     purchaseItemsRepository,
     purchasesAllocationsService,
+    purchasesRepository,
     onPurchase,
   };
 }
@@ -214,6 +222,25 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
 });
 
 describe('PurchasesItemsService.bulkCreate', () => {
+  it('gives every item added the batch needed-by and order dates, refusing an order date after today', async () => {
+    const { service, itemsService } = setup([candidate()], { siteGroups: { 'item-1': 'pg-ph' } });
+    const dto = {
+      id: 'pur-1',
+      siteId: 'site-1',
+      items: [{ inventoryItemId: 'item-1', primaryQty: 500 }],
+      neededBy: '2026-12-30',
+      defaultOrderDate: '2026-01-05',
+    };
+    await service.bulkCreate(dto, sites, headers);
+    expect(itemsService.addMany).toHaveBeenCalledWith(purchase, 'site-1', expect.any(Array), {
+      neededBy: '2026-12-30',
+      defaultOrderDate: '2026-01-05',
+    });
+    await expect(service.bulkCreate({ ...dto, defaultOrderDate: '2999-01-01' }, sites, headers)).rejects.toMatchObject({
+      response: { label: 'Future Order Date' },
+    });
+  });
+
   it("adds each item for the site with the quantity sent, in its site item's purchasing group", async () => {
     const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
       siteGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
@@ -232,15 +259,20 @@ describe('PurchasesItemsService.bulkCreate', () => {
         headers,
       ),
     ).resolves.toEqual({ success: true, message: '2 items added to "PUR-2026-0142".', data: { added: 2 } });
-    expect(itemsService.addMany).toHaveBeenCalledWith(purchase, 'site-1', [
-      {
-        inventoryItemId: 'item-1',
-        inventoryItemName: 'Paracetamol 650mg',
-        primaryQty: 500,
-        purchasingGroupId: 'pg-ph',
-      },
-      { inventoryItemId: 'item-2', inventoryItemName: 'Dettol', primaryQty: 10, purchasingGroupId: 'pg-fm' },
-    ]);
+    expect(itemsService.addMany).toHaveBeenCalledWith(
+      purchase,
+      'site-1',
+      [
+        {
+          inventoryItemId: 'item-1',
+          inventoryItemName: 'Paracetamol 650mg',
+          primaryQty: 500,
+          purchasingGroupId: 'pg-ph',
+        },
+        { inventoryItemId: 'item-2', inventoryItemName: 'Dettol', primaryQty: 10, purchasingGroupId: 'pg-fm' },
+      ],
+      { neededBy: null, defaultOrderDate: null },
+    );
   });
 
   it("refuses a purchasing group the caller's assignment does not include", async () => {
@@ -344,9 +376,15 @@ describe('PurchasesItemsService.bulkSetDefaultOrderDate', () => {
   const dto = { id: 'pur-1', purchaseItemIds: ['pi-1', 'pi-2'], defaultOrderDate: '2026-12-05' };
 
   it('sets the date on the items and moves their allocations with it, in one transaction over the locked items', async () => {
-    const { service, database, itemsService, purchaseItemsRepository, purchasesAllocationsService, onPurchase } = setup(
-      [],
-    );
+    const {
+      service,
+      database,
+      itemsService,
+      purchaseItemsRepository,
+      purchasesAllocationsService,
+      activitiesService,
+      onPurchase,
+    } = setup([]);
     const result = await service.bulkSetDefaultOrderDate(dto, sites);
     expect(database.runInTransaction).toHaveBeenCalledTimes(1);
     expect(purchaseItemsRepository.lockOnPurchase).toHaveBeenCalledWith('pur-1', ['pi-1', 'pi-2']);
@@ -356,7 +394,20 @@ describe('PurchasesItemsService.bulkSetDefaultOrderDate', () => {
       onPurchase.map((item) => ({ item, defaultOrderDate: '2026-12-05' })),
       sites,
     );
+    expect(activitiesService.record).toHaveBeenCalledWith(purchaseActivitySubject('pur-1'), {
+      action: 'purchase.items_order_date_set',
+      params: { items: expect.any(Array), defaultOrderDate: '2026-12-05', movedAllocations: 2 },
+    });
     expect(result.message).toBe('Default order date set on 2 items; 2 allocations moved with it.');
+  });
+
+  it('refuses setting an order date before the purchase is approved, writing nothing', async () => {
+    const { service, database, purchasesRepository } = setup([]);
+    purchasesRepository.findDetailOrThrow.mockResolvedValue({ ...purchase, approvalStatus: 'SUBMITTED' });
+    await expect(service.bulkSetDefaultOrderDate(dto, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Cannot Set Order Date' }),
+    });
+    expect(database.runInTransaction).not.toHaveBeenCalled();
   });
 
   it('refuses a date after today at an item site, writing nothing', async () => {

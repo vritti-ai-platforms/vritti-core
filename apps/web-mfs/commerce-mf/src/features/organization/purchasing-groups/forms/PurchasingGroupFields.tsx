@@ -15,7 +15,7 @@ export function purchasingGroupSections() {
       </FormSection>
       <FormSection
         title="Buyer Contact"
-        description="Printed on the group's purchase orders as who to contact. Both are optional."
+        description="Printed on the group's purchase orders as who to contact."
         contentClassName="block"
       >
         <div className="grid grid-cols-2 gap-4">

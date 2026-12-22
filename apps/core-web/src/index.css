@@ -82,3 +82,6 @@
  */
 @source "../src/**/*.{js,ts,jsx,tsx}";
 @source "../../web-mfs/*/src/**/*.{js,ts,jsx,tsx}";
+/* platform-ui ships no CSS of its own (its activity changes, bank account fields): scan its build. nodeLinker is
+   hoisted, so it sits in the repo root's node_modules locally and in CI alike */
+@source "../../../node_modules/@vritti/platform-ui/dist/*.js";

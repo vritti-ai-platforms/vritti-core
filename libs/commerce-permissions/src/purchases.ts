@@ -10,6 +10,10 @@ export const SITE_PURCHASES = {
   // Receives the purchasing organization's released items at the site, directly or with their invoice
   receive: 'site.purchases.receive',
   invoice: 'site.purchases.invoice',
+  // What was done to a purchase and by whom
+  activity: {
+    view: 'site.purchases.activity.view',
+  },
 } as const;
 
 export const PO_PURCHASES = {
@@ -29,5 +33,9 @@ export const PO_PURCHASES = {
   settings: {
     view: 'purchasing-org.purchases.settings.view',
     edit: 'purchasing-org.purchases.settings.edit',
+  },
+  // What was done to a purchase and by whom
+  activity: {
+    view: 'purchasing-org.purchases.activity.view',
   },
 } as const;

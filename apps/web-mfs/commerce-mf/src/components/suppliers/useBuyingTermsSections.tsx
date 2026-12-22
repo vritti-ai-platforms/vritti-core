@@ -100,7 +100,7 @@ export function useBuyingTermsSections(
           label="Minimum Order Value"
           currencies={amountCurrencies}
           disabled={transfer}
-          description="Optional; the least an order must come to"
+          description="The least an order must come to"
         />
         <Select
           name="incoterms"

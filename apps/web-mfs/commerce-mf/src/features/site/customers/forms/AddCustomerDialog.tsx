@@ -48,7 +48,7 @@ export const AddCustomerDialog: React.FC<AddCustomerDialogProps> = ({ onSuccess,
             <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
             <TextField name="email" label="Email" type="email" placeholder="e.g. jane@example.com" />
             <div className="sm:col-span-2">
-              <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+              <TextArea name="notes" label="Notes" />
             </div>
           </div>
         </FormSection>

@@ -1,4 +1,4 @@
-import type { PurchaseDto, SitePurchaseView } from '@domain/purchases/dto/entity/purchase.dto';
+import type { PurchaseDto, PurchaseOwnership } from '@domain/purchases/dto/entity/purchase.dto';
 import type { PurchaseActionsDto } from '@domain/purchases/dto/entity/purchase-actions.dto';
 import type { PurchaseCountsDto } from '@domain/purchases/dto/entity/purchase-counts.dto';
 import type { PurchaseProgressDto } from '@domain/purchases/dto/entity/purchase-progress.dto';
@@ -6,6 +6,7 @@ import type { PurchaseTableRowDto } from '@domain/purchases/dto/entity/purchase-
 import { CancelPurchaseDto } from '@domain/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseNotesDto } from '@domain/purchases/dto/request/change-purchase-notes.dto';
 import { CreateSitePurchaseDto } from '@domain/purchases/dto/request/create-site-purchase.dto';
+import { PurchaseRefDto } from '@domain/purchases/dto/request/purchase-ref.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -37,14 +38,28 @@ export class SitePurchasesRootController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.changeNotes — id: ${dto.id}`);
-    return this.service.changeNotes(dto, headers.siteId);
+    return this.service.changeNotes(dto, headers);
   }
 
-  // Cancels a purchase the site raised while nothing of it is allocated, with a reason
+  // Cancels a draft or rejected purchase the site raised, with a reason
   @MessagePattern({ cmd: 'site.purchases.cancel' })
   cancel(@Payload() dto: CancelPurchaseDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.cancel — id: ${dto.id}`);
-    return this.service.cancel(dto, headers.siteId);
+    return this.service.cancel(dto, headers);
+  }
+
+  // Sends a purchase the site raised to the purchasing organization for approval
+  @MessagePattern({ cmd: 'site.purchases.submit' })
+  submit(@Payload() dto: PurchaseRefDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.submit — id: ${dto.id}`);
+    return this.service.submit(dto, headers);
+  }
+
+  // Takes a submitted purchase the site raised back to a draft
+  @MessagePattern({ cmd: 'site.purchases.withdraw' })
+  withdraw(@Payload() dto: PurchaseRefDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.withdraw — id: ${dto.id}`);
+    return this.service.withdraw(dto, headers);
   }
 
   // Returns one purchase the site sees
@@ -57,12 +72,12 @@ export class SitePurchasesRootController {
   // Returns one page of the purchases the site raised, or of the purchasing organizations' purchases holding its items
   @MessagePattern({ cmd: 'site.purchases.table' })
   table(
-    @Payload() data: { view: SitePurchaseView } & TableState,
+    @Payload() data: { ownership?: PurchaseOwnership } & TableState,
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseTableRowDto[]; count: number }> {
-    const { view, ...state } = data;
-    this.logger.log(`site.purchases.table — view: ${view}`);
-    return this.service.findForTable(headers.siteId, view, state);
+    const { ownership, ...state } = data;
+    this.logger.log(`site.purchases.table — ownership: ${ownership ?? 'all'}`);
+    return this.service.findForTable(headers.siteId, ownership, state);
   }
 
   // Counts a purchase's item lines for the site, their suppliers and its requested quotations

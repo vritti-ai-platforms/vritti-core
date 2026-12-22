@@ -1,5 +1,6 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { StringCell } from '@vritti/quantum-ui/DataTable';
+import type { Issue } from '@vritti/quantum-ui/IssuesIndicator';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
 import {
@@ -24,19 +25,17 @@ export const SupplierBillingHoldStatusBadge = ({ status }: { status: SupplierBil
   return <Badge variant={variant}>{label}</Badge>;
 };
 
-// A line's open holds, or nothing when it has none
-export const SupplierBillingLineHolds = ({ holds }: { holds: SupplierBillingHold[] }) => {
-  const open = holds.filter((hold) => hold.status === 'OPEN');
-  return open.length > 0 ? (
-    <div className="flex flex-wrap gap-1">
-      {open.map((hold) => (
-        <SupplierBillingHoldCodeBadge key={hold.id} hold={hold} />
-      ))}
-    </div>
-  ) : (
-    <StringCell value={null} />
-  );
-};
+// A line's open holds as issues; one blocking payment is critical, the rest are for information
+export function supplierBillingLineIssues(holds: SupplierBillingHold[]): Issue[] {
+  return holds
+    .filter((hold) => hold.status === 'OPEN')
+    .map((hold) => ({
+      id: hold.id,
+      title: SUPPLIER_BILLING_HOLD_LABELS[hold.code],
+      detail: hold.detail,
+      severity: hold.blocksPayment ? 'critical' : 'info',
+    }));
+}
 
 // How many open holds block an invoice's payment
 export const SupplierBillingOpenHoldCount = ({ count }: { count: number }) =>

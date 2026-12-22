@@ -9,15 +9,11 @@ import { CheckCheck, ExternalLink, FileText } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  PurchaseActionValues,
-  type PurchaseDetail,
-  type PurchaseQuotation,
-  purchaseStatusConfig,
-} from '@/schemas/purchases';
+import { PurchaseActionValues, type PurchaseDetail, type PurchaseQuotation } from '@/schemas/purchases';
 import { quotationPath } from '@/utils/featurePaths';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { RequestQuotationDialog } from '../../forms/RequestQuotationDialog';
+import { buyingTip } from '../../purchaseState';
 
 interface PurchaseQuotationsTabProps {
   binding: ProcessingPurchasesBinding;
@@ -39,7 +35,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const canRequest = actions.availableActions.includes(PurchaseActionValues.REQUEST_QUOTATION);
-  const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+  const closedTip = buyingTip(purchase);
   const requestDialog = useDialog();
 
   const columns = useMemo<ColumnDef<PurchaseQuotation>[]>(

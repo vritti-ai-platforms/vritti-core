@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DetailField, DetailSection } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -146,15 +146,15 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
 
       <FormSection title="Amounts">
         <CurrencyField name="unitPrice" label="Unit Price" currencyCode={currencyCode} />
-        <CurrencyField name="discountAmount" label="Discount (optional)" currencyCode={currencyCode} />
-        <CurrencyField name="taxAmount" label="Tax (optional)" currencyCode={currencyCode} />
+        <CurrencyField name="discountAmount" label="Discount" currencyCode={currencyCode} />
+        <CurrencyField name="taxAmount" label="Tax" currencyCode={currencyCode} />
       </FormSection>
 
       {picked?.isLotTracked && (
         <FormSection title="Batch" description="As printed on the pack; MRP per primary unit">
           <TextField name="lotNumber" label="Batch" placeholder="e.g. B2611A" />
           <DatePicker name="expiryDate" label="Expiry" />
-          <DatePicker name="manufacturingDate" label="Manufactured (optional)" clearable />
+          <DatePicker name="manufacturingDate" label="Manufactured" clearable />
           <CurrencyField
             name="mrp"
             label={`MRP per ${picked.primaryUomSymbol}`}
@@ -167,7 +167,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
       <FormSection title="Location" contentClassName="block">
         <LocationSelector
           name="locationId"
-          label="Location (optional)"
+          label="Location"
           clearable
           siteId={binding.spansSites ? siteId : undefined}
           description="Otherwise the invoice's default location"

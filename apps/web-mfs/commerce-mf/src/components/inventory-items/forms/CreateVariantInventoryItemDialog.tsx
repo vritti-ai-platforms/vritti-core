@@ -100,7 +100,7 @@ export const CreateVariantInventoryItemDialog: React.FC<CreateVariantInventoryIt
         <FormSection title="Details" contentClassName="block">
           <div className="grid grid-cols-3 gap-4">
             <div className="col-span-2">
-              <TextArea name="description" label="Description" placeholder="Optional" />
+              <TextArea name="description" label="Description" />
             </div>
             <TextField name="commodityCode" label="Commodity Code" placeholder="e.g. 1006" />
           </div>
