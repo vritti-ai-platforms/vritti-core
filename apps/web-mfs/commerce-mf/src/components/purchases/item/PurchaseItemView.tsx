@@ -3,6 +3,7 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters, useSlugParams } from '@vritti/quantum-ui/hooks';
+import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { type TabItem, Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil } from 'lucide-react';
@@ -13,13 +14,12 @@ import {
   type PurchaseDetail,
   PurchaseItemProblemCodeValues,
   type PurchaseItemView as PurchaseItemViewData,
-  purchaseStatusConfig,
 } from '@/schemas/purchases';
 import { isProcessing, type ProcessingPurchasesBinding, type PurchasesBinding } from '../bindings';
 import { EditPurchaseItemDialog } from '../forms/EditPurchaseItemDialog';
 import { PurchaseStatusBadge } from '../PurchaseStatusBadge';
-import { allocationLockTip, purchaseChangeTip } from '../purchaseState';
-import { PurchaseItemProblems } from '../tabs/items/PurchaseItemProblems';
+import { purchaseItemIssues } from '../purchaseItemIssues';
+import { allocationLockTip, buyingTip, purchaseChangeTip } from '../purchaseState';
 import { PurchaseItemAllocationsTab } from './PurchaseItemAllocationsTab';
 import { PurchaseItemDangerZone } from './PurchaseItemDangerZone';
 import { PurchaseItemDocumentsTab } from './PurchaseItemDocumentsTab';
@@ -48,13 +48,12 @@ const PurchaseItemTabs: React.FC<PurchaseItemPartProps> = ({ binding, purchase, 
   const { permissions } = binding;
   const { data: counts, isLoading: countsLoading } = binding.usePurchaseItemCounts(purchase.id, item.id);
   const { data: actions } = binding.usePurchaseActions(purchase.id);
-  const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const blocked = item.problems.find((problem) => problem.code === PurchaseItemProblemCodeValues.PURCHASING_BLOCKED);
   const isOpenForAllocation = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
   const isReleased = item.releasedAt !== null;
   const canAllocate = isOpenForAllocation && !isReleased && blocked === undefined;
   const allocateTip = !isOpenForAllocation
-    ? closedTip
+    ? buyingTip(purchase)
     : isReleased
       ? allocationLockTip(purchase)
       : (blocked?.detail ?? '');
@@ -137,9 +136,17 @@ export const PurchaseItemView: React.FC<PurchaseItemViewProps> = ({ binding }) =
         title={item.inventoryItemName}
         titleSlot={
           <div className="flex items-center gap-2">
-            {item.problems.length > 0 && <PurchaseItemProblems problems={item.problems} />}
+            <IssuesIndicator issues={purchaseItemIssues(item.problems)} title={item.inventoryItemName} />
             <PurchaseItemStockBadge binding={binding} purchase={purchase} item={item} />
-            {isReleased && <Badge variant="info">Released</Badge>}
+            {isReleased ? (
+              <Badge variant="info">Released</Badge>
+            ) : (
+              item.releasedPrimaryQty > 0 && (
+                <Badge variant="secondary">
+                  {`${fmt.quantity(item.display.releasedPrimaryQty).primary} of ${fmt.quantity(item.display.primaryQty).primary} released`}
+                </Badge>
+              )
+            )}
             <PurchaseStatusBadge purchase={purchase} />
           </div>
         }

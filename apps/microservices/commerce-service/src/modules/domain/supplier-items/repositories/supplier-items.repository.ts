@@ -771,6 +771,28 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .orderBy(...this.sourcingRulesFirst());
   }
 
+  // The lead time and minimum order each of the suppliers sells one item on in each unit in the purchasing org at the site,
+  // the same terms findSiteTerms reads, sourcing-rule units first
+  findSiteTermsForSuppliers(
+    supplierIds: string[],
+    at: SiteTermsAt,
+    inventoryItemId: string,
+  ): Promise<({ supplierId: string; uomId: string } & SupplierItemTerms)[]> {
+    const siteId = at.siteId;
+    const inForce = itemTermsInForce(purchasingOrgParam(at.purchasingOrgId), sql`${siteId}::uuid`);
+    return this.db
+      .select({
+        supplierId: supplierItems.supplierId,
+        uomId: supplierItems.uomId,
+        leadTimeDays: inForce.leadTimeDays,
+        minOrderQuantity: inForce.minOrderQuantity,
+      })
+      .from(supplierItems)
+      .leftJoin(inventoryItemSourcingRules, this.sourcingRuleAt(siteId))
+      .where(and(inArray(supplierItems.supplierId, supplierIds), eq(supplierItems.inventoryItemId, inventoryItemId)))
+      .orderBy(...this.sourcingRulesFirst());
+  }
+
   // How many price rows the supplier items have, and in how many purchasing orgs — any price history blocks deleting them
   async countPrices(supplierItemIds: string[]): Promise<{ prices: number; purchasingOrgs: number }> {
     const [row] = await this.db

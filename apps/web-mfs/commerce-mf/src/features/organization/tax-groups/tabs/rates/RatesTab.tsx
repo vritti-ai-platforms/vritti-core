@@ -11,7 +11,7 @@ import {
   RowActions,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { SelectFilter } from '@vritti/quantum-ui/Select';

@@ -1,6 +1,7 @@
 import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import { BulkCreateSitePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-site-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
+import { BulkSetPurchaseItemsNeededByDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CreateSitePurchaseItemDto } from '@domain/purchase-items/dto/request/create-site-purchase-item.dto';
 import { UpdateSitePurchaseItemDto } from '@domain/purchase-items/dto/request/update-site-purchase-item.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -34,7 +35,7 @@ export class SitePurchasesItemsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(`site.purchases.items.create — id: ${dto.id}, item: ${dto.inventoryItemId}`);
-    return this.service.create(dto, headers.siteId);
+    return this.service.create(dto, headers);
   }
 
   // Adds many items to a purchase the site raised at once, each a new line
@@ -44,7 +45,7 @@ export class SitePurchasesItemsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ added: number }>> {
     this.logger.log(`site.purchases.items.bulkCreate — id: ${dto.id}, ${dto.items.length} items`);
-    return this.service.bulkCreate(dto, headers.siteId);
+    return this.service.bulkCreate(dto, headers);
   }
 
   // Changes an item of a purchase the site raised while it is not allocated or released
@@ -54,22 +55,38 @@ export class SitePurchasesItemsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.items.update — id: ${dto.id}, item: ${dto.itemId}`);
-    return this.service.update(dto, headers.siteId);
+    return this.service.update(dto, headers);
+  }
+
+  // Sets or clears the needed-by date of many items of a purchase the site raised while none is allocated or released
+  @MessagePattern({ cmd: 'site.purchases.items.bulkSetNeededBy' })
+  bulkSetNeededBy(
+    @Payload() dto: BulkSetPurchaseItemsNeededByDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`site.purchases.items.bulkSetNeededBy — id: ${dto.id}, ${dto.purchaseItemIds.length} items`);
+    return this.service.bulkSetNeededBy(dto, headers);
   }
 
   // Returns one item of a purchase the site sees
   @MessagePattern({ cmd: 'site.purchases.items.findById' })
-  findById(@Payload() data: { id: string; itemId: string }): Promise<PurchaseItemViewDto> {
+  findById(
+    @Payload() data: { id: string; itemId: string },
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<PurchaseItemViewDto> {
     this.logger.log(`site.purchases.items.findById — id: ${data.id}, item: ${data.itemId}`);
-    return this.service.findById(data.id, data.itemId);
+    return this.service.findById(data.id, data.itemId, sites);
   }
 
   // Returns one page of the site's items on a purchase with how far each has got
   @MessagePattern({ cmd: 'site.purchases.items.table' })
-  table(@Payload() data: { id: string } & TableState): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
+  table(
+    @Payload() data: { id: string } & TableState,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
     const { id, ...state } = data;
     this.logger.log(`site.purchases.items.table — id: ${id}`);
-    return this.service.findForTable(id, state);
+    return this.service.findForTable(id, state, sites);
   }
 
   // Returns one page of the items the site carries that a purchase it raised does not hold yet, to add from
@@ -88,10 +105,11 @@ export class SitePurchasesItemsController {
   @MessagePattern({ cmd: 'site.purchases.items.allocations.table' })
   allocationsTable(
     @Payload() data: { id: string; itemId: string } & TableState,
+    @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const { id, itemId, ...state } = data;
     this.logger.log(`site.purchases.items.allocations.table — id: ${id}, item: ${itemId}`);
-    return this.service.findAllocationsTable(id, itemId, state);
+    return this.service.findAllocationsTable(id, itemId, state, sites);
   }
 
   // Returns one page of the document lines that move an item
@@ -142,7 +160,7 @@ export class SitePurchasesItemsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.items.delete — id: ${data.id}, item: ${data.itemId}`);
-    return this.service.delete(data.id, data.itemId, headers.siteId);
+    return this.service.delete(data.id, data.itemId, headers);
   }
 
   // Removes many items from a purchase the site raised at once
@@ -152,6 +170,6 @@ export class SitePurchasesItemsController {
     @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.purchases.items.bulkDelete — id: ${dto.id}, ${dto.itemIds.length} items`);
-    return this.service.bulkDelete(dto, headers.siteId);
+    return this.service.bulkDelete(dto, headers);
   }
 }

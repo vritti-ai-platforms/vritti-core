@@ -145,10 +145,12 @@ export interface PurchaseOrderItemData {
   purchaseOrderId: string;
   inventoryItemId: string;
   inventoryItemName: string;
-  // The supplier's code and name for the item when it was ordered; the order prints them
   supplierItemCode: string | null;
   supplierItemName: string | null;
   expectedDeliveryDate: string;
+  neededBy: string | null;
+  earliestDeliveryDate: string;
+  missesNeededBy: boolean;
   inboundDeliveryNumbers: string[];
   inboundDeliveryIds: string[];
   inboundDeliveryDates: string[];

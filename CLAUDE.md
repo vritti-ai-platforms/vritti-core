@@ -83,6 +83,18 @@ Commerce permission codes live in **3 layers that MUST stay identical** (a misma
    Read the server's `add_permission_code` prompt and `vritti://catalog/conventions` resource before authoring by hand.
 3. **Enforcement** — gateway controllers: class `@RequireFeature(ORG_X.featureCode)` + per-endpoint `@RequirePermission(ORG_X.action)` (`GET`→view, `POST`→add, `PATCH`→edit, `DELETE`→delete; sub-resource paths → nested code). Frontend gating surfaces (`DataTable`/`Button`/`Switch`/`CompactSwitch`/`RowActions`/`Tabs` item/`DangerZone` `permission` prop + `usePermission` self-gated query hooks) → see `.claude/rules/permission-gating.md`.
 
+## Activity Log
+
+Who did what to a record lives in ONE `activities` table per service (`@vritti/platform/activity/server`), shown as a
+record's Activity tab, a feature's Activity page and My Activity (`GET /account/activities/commerce`). Commerce's record
+types, actions, params, features and slugs are written once in **`libs/commerce-activities`** and imported by
+commerce-service, core-server and commerce-mf — never redeclared. Record with `ActivitiesDomainService.record(
+<type>ActivitySubject(id), entry)` in the write's transaction (the actor comes from the request; deletes before the
+delete). The gateway keeps **per-feature routes** on each feature's controller, gated by its `<feature>.activity.view`.
+The web maps each record type in `commerce-mf/src/components/activity/entries/` (`ACTIVITY_ENTRIES`). The feed's saved
+state is context state; density is a browser preference. Full rules and the add-a-feature checklist:
+`.claude/rules/activity-log.md`.
+
 ## Form Default Values (react-hook-form)
 
 Set `defaultValues` by **what the control is**, never by habit. quantum-ui's `<Form>` wraps every field in a `Controller` and calls `reset()` on `resetOnSuccess` and on Cancel, so the default is what the field returns to.
@@ -165,6 +177,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `export-conventions.md` — Export patterns
 - `code-conventions.md` — Canonical entity `code` format (IsCode / codeCheck / zodCodeField)
 - `permission-gating.md` — Frontend RBAC gating (permission codes, PermissionGate, `permission`/`showWarning` props, self-gated table hooks)
+- `activity-log.md` — activity log: the `libs/commerce-activities` contract, recording, per-feature gateway routes, web entry mappers, the add-a-feature checklist
 
 ---
 

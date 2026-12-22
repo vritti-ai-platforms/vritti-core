@@ -1,7 +1,7 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { Button } from '@vritti/quantum-ui/Button';
 import type { RowMove } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDataDialog, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';

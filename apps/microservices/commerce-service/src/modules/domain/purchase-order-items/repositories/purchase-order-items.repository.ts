@@ -31,6 +31,8 @@ import {
   inventoryItemSites,
   inventoryItems,
   type PurchaseOrderItem,
+  purchaseItemAllocations,
+  purchaseItems,
   purchaseOrderItems,
   purchaseOrderScheduleLines,
   purchaseOrders,
@@ -59,6 +61,8 @@ export type PurchaseOrderItemRow = PurchaseOrderItem & {
   isTaxDateLocked: boolean;
   // Why the order's site has blocked buying the item; null while it has not
   purchasingBlockedReason: string | null;
+  // The earliest a purchase item the line orders for is needed by; null when the line orders for none with a date
+  neededBy: string | null;
 };
 
 export type PurchaseOrderItemTableRow = PurchaseOrderItemRow & { displayUnitRatios: DisplayUnitRatios };
@@ -322,6 +326,15 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
             eq(inventoryItemSites.status, SiteItemStatusValues.BLOCKED),
           ),
         )})`,
+      neededBy: sql<string | null>`(${this.db
+        .select({ neededBy: sql`min(${purchaseItems.neededBy})::text` })
+        .from(purchaseOrderScheduleLines)
+        .innerJoin(
+          purchaseItemAllocations,
+          eq(purchaseItemAllocations.id, purchaseOrderScheduleLines.purchaseItemAllocationId),
+        )
+        .innerJoin(purchaseItems, eq(purchaseItems.id, purchaseItemAllocations.purchaseItemId))
+        .where(eq(purchaseOrderScheduleLines.purchaseOrderItemId, purchaseOrderItems.id))})`,
     };
   }
 

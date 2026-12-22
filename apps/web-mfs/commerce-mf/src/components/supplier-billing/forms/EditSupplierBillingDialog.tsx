@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
@@ -93,7 +93,7 @@ export const EditSupplierBillingDialog: React.FC<EditSupplierBillingDialogProps>
           description="A rate other than an order's puts a hold on the lines on it"
         />
       )}
-      <TextArea name="notes" label="Notes (optional)" placeholder="e.g. Received with the second delivery" />
+      <TextArea name="notes" label="Notes" placeholder="e.g. Received with the second delivery" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

@@ -10,4 +10,8 @@ export const ORG_UOM = {
     edit: 'org.uom.dim.edit',
     delete: 'org.uom.dim.delete',
   },
+  // What was done to the units and dimensions and by whom
+  activity: {
+    view: 'org.uom.activity.view',
+  },
 } as const;

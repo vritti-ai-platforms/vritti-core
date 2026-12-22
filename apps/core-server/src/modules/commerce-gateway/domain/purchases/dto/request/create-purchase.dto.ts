@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 
 export class CreatePurchaseDto {
   @Trim()
@@ -21,4 +21,13 @@ export class CreatePurchaseDto {
   @IsInt()
   @Min(1)
   minQuotations?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "A site of the purchasing organization to hand the purchase to: it becomes that site's own draft, which the site changes and submits for approval. Left out, the purchase is the purchasing organization's own draft, with items for any of its sites",
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  siteId?: string;
 }

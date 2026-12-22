@@ -109,7 +109,7 @@ export class PurchasingPickersService {
   }
 
   // Lists the suppliers enrolled at the site for an item, adding each one's price on the day asked (not after today at
-  // the site), else today, only when the picker asks for it
+  // the site), else today, and its lead time for the item, each only when the picker asks for it
   private async findPricedSuppliers(
     query: PricedSuppliersSelectQueryDto,
     sites: NatsSiteContext[],
@@ -123,14 +123,18 @@ export class PurchasingPickersService {
       ...filters,
       pricedItemId: query.pricedItemId,
     });
-    if (!requestsAdditional(query, 'itemPrice')) return result;
-    return this.supplierPickerPricesService.withItemPrice(
-      result,
-      query.pricedItemId,
-      query.pricedUomId,
-      { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId },
-      query.onDate,
-    );
+    const at = { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId };
+    const priced = requestsAdditional(query, 'itemPrice')
+      ? await this.supplierPickerPricesService.withItemPrice(
+          result,
+          query.pricedItemId,
+          query.pricedUomId,
+          at,
+          query.onDate,
+        )
+      : result;
+    if (!requestsAdditional(query, 'leadTimeDays')) return priced;
+    return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);
   }
 
   // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether

@@ -65,6 +65,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
           isPreferred,
           soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
           itemPrice: computedAdditional<object | null>(),
+          leadTimeDays: computedAdditional<number | null>(),
         },
       },
     });

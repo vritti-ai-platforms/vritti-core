@@ -14,6 +14,10 @@ import {
   type PreferredAllocation,
   PurchaseItemAllocationsDomainService,
 } from '@domain/purchase-item-allocations/services/purchase-item-allocations.service';
+import type {
+  ItemOrderBySchedule,
+  OrderBySchedule,
+} from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import type { PurchaseItemRow } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
@@ -36,7 +40,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { allowsUnpriced, type PurchaseItem, type Supplier } from '@/db/schema';
+import { allowsUnpriced, type PurchaseItem, type PurchaseItemAllocation, type Supplier } from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
@@ -53,7 +57,16 @@ export interface DefaultOrderDateChange {
   defaultOrderDate: string | null;
 }
 
-type DatedItem = Pick<PurchaseItem, 'siteId' | 'neededBy' | 'defaultOrderDate'>;
+type DatedItem = Pick<PurchaseItem, 'siteId' | 'defaultOrderDate'>;
+
+export type OrderByItem = Pick<PurchaseItem, 'id' | 'siteId' | 'inventoryItemId' | 'neededBy' | 'defaultOrderDate'> & {
+  released: boolean;
+};
+
+export type OrderByAllocation = Pick<PurchaseItemAllocation, 'id' | 'supplierId' | 'uomId' | 'orderDate'> & {
+  inventoryItemId: string;
+  released: boolean;
+};
 
 @Injectable()
 export class PurchasesAllocationsService {
@@ -469,15 +482,13 @@ export class PurchasesAllocationsService {
 
   // Moves each changed item's unreleased allocations that kept its old default order date to its new one, re-pricing
   // those priced from the supplier's list on their new order day, in the caller's transaction (the items locked);
-  // allocations with their own date and those of released items stay as they are. Returns how many moved
+  // allocations with their own date and released allocations stay as they are. Returns how many moved
   async followDefaultOrderDate(
     purchase: PurchaseRow,
     changes: DefaultOrderDateChange[],
     sites: NatsSiteContext[],
   ): Promise<number> {
-    const changing = changes.filter(
-      ({ item, defaultOrderDate }) => item.releasedAt === null && item.defaultOrderDate !== defaultOrderDate,
-    );
+    const changing = changes.filter(({ item, defaultOrderDate }) => item.defaultOrderDate !== defaultOrderDate);
     const allocationsOf = _.groupBy(
       await this.allocationsRepository.findByItemIds(changing.map(({ item }) => item.id)),
       'purchaseItemId',
@@ -486,7 +497,7 @@ export class PurchasesAllocationsService {
       changing.flatMap(({ item, defaultOrderDate }) => {
         const orderDay = this.orderDayAt({ ...item, defaultOrderDate }, sites, 'defaultOrderDate');
         return (allocationsOf[item.id] ?? [])
-          .filter((allocation) => allocation.orderDate === item.defaultOrderDate)
+          .filter((allocation) => allocation.releasedAt === null && allocation.orderDate === item.defaultOrderDate)
           .map(
             async (allocation): Promise<OrderDateMove> => ({
               allocation,
@@ -511,16 +522,25 @@ export class PurchasesAllocationsService {
     id: string,
     itemId: string,
     state: TableState,
+    sites: NatsSiteContext[],
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
-    const [page, ratios] = await Promise.all([
+    const [page, ratios, item] = await Promise.all([
       this.allocationsService.findForItemTable(purchase.id, itemId, state),
       this.purchaseItemsRepository.findDisplayUnitRatiosOrThrow(purchase.id, itemId),
+      this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId),
     ]);
+    const schedules = await this.findAllocationOrderBys(
+      purchase,
+      item,
+      page.result.map((row) => ({ ...row, released: row.releasedAt !== null })),
+      sites,
+    );
     return {
-      result: page.result.map((row) =>
+      result: page.result.map((row, index) =>
         PurchaseItemAllocationRowDto.fromRow(
           row,
+          schedules[index],
           this.allocationsService.isEditable(purchase, row),
           this.uomConversionsService.toDisplayUomQuantities(
             {
@@ -535,6 +555,88 @@ export class PurchasesAllocationsService {
       ),
       count: page.count,
     };
+  }
+
+  // When each purchase item must be ordered by, in the order given: each supplier it is allocated to by that supplier's
+  // own lead time at the item's site (its earliest allocation to it), the item by the earliest of them and late when any
+  // supplier is; an item not allocated yet has no order-by date
+  async findItemOrderBys(
+    purchase: PurchaseRow,
+    items: OrderByItem[],
+    sites: NatsSiteContext[],
+  ): Promise<ItemOrderBySchedule[]> {
+    const allocationsOf = _.groupBy(
+      await this.allocationsRepository.findDetailByItemIds(items.map((item) => item.id)),
+      'purchaseItemId',
+    );
+    const leadTimes = await this.allocationLeadTimes(
+      purchase,
+      items.flatMap((item) =>
+        (allocationsOf[item.id] ?? []).map((allocation) => ({ ...allocation, siteId: item.siteId })),
+      ),
+    );
+    return items.map((item) => {
+      const today = this.orderingService.todayAt(this.siteTimezoneOf(sites, item.siteId, 'id'));
+      const orderDay = this.allocationsService.orderDayOf(item.defaultOrderDate, today);
+      const bySupplier = Object.values(_.groupBy(allocationsOf[item.id] ?? [], 'supplierId')).map((ofSupplier) => {
+        const schedules = ofSupplier.map((allocation) =>
+          this.scheduleOf(
+            item.neededBy,
+            leadTimes.get(allocation.id) ?? null,
+            allocation.orderDate,
+            item.released,
+            item.siteId,
+            sites,
+          ),
+        );
+        const [earliest] = _.sortBy(schedules, (schedule) => schedule.orderBy ?? '');
+        const [{ supplierId, supplierName }] = ofSupplier;
+        return {
+          supplierId,
+          supplierName,
+          orderBy: earliest.orderBy,
+          leadTimeDays: earliest.leadTimeDays,
+          lateToOrder: schedules.some((schedule) => schedule.lateToOrder),
+        };
+      });
+      const [binding] = _.sortBy(
+        bySupplier.filter((supplier) => supplier.orderBy !== null),
+        (supplier) => supplier.orderBy,
+      );
+      return {
+        today,
+        orderDay,
+        leadTimeDays: binding ? binding.leadTimeDays : null,
+        orderBy: binding ? binding.orderBy : null,
+        lateToOrder: bySupplier.some((supplier) => supplier.lateToOrder),
+        bySupplier,
+      };
+    });
+  }
+
+  // When each allocation of an item must be ordered by to arrive when the item is needed, the needed-by date less its
+  // supplier's lead time in its unit at the item's site, and whether it is late to order, in the order given
+  async findAllocationOrderBys(
+    purchase: PurchaseRow,
+    item: Pick<PurchaseItem, 'siteId' | 'neededBy'>,
+    allocations: OrderByAllocation[],
+    sites: NatsSiteContext[],
+  ): Promise<OrderBySchedule[]> {
+    const { siteId, neededBy } = item;
+    const leadTimes = await this.allocationLeadTimes(
+      purchase,
+      allocations.map((allocation) => ({ ...allocation, siteId })),
+    );
+    return allocations.map((allocation) =>
+      this.scheduleOf(
+        neededBy,
+        leadTimes.get(allocation.id) ?? null,
+        allocation.orderDate,
+        allocation.released,
+        siteId,
+        sites,
+      ),
+    );
   }
 
   // Removes an allocation while its item is not released
@@ -616,14 +718,65 @@ export class PurchasesAllocationsService {
     return listPrice ?? { currencyCode, unitPrice: null, schemeBuyQty: null, schemeFreeQty: null };
   }
 
-  // The day an item's allocation is priced and sourced on: the given default order date, else when the item is needed,
-  // else today at its site
+  // The day an item's allocation is priced and sourced on: the given default order date, else today at its site
   private orderDayAt(item: DatedItem, sites: NatsSiteContext[], field: string): string {
     return this.allocationsService.orderDayOf(
       item.defaultOrderDate,
-      item.neededBy,
       this.orderingService.todayAt(this.siteTimezoneOf(sites, item.siteId, field)),
     );
+  }
+
+  // Each allocation's supplier lead time in its unit at its item's site, keyed by allocation; one lookup per supplier and
+  // site
+  private async allocationLeadTimes(
+    purchase: PurchaseRow,
+    allocations: (Pick<PurchaseItemAllocation, 'id' | 'supplierId' | 'uomId'> & {
+      inventoryItemId: string;
+      siteId: string;
+    })[],
+  ): Promise<Map<string, number | null>> {
+    const leadTimes = new Map<string, number | null>();
+    await Promise.all(
+      Object.values(_.groupBy(allocations, (allocation) => `${allocation.supplierId}|${allocation.siteId}`)).map(
+        async (ofSupplier) => {
+          const [{ supplierId, siteId }] = ofSupplier;
+          const terms = await this.supplierItemsService.findTermsAtSite(
+            supplierId,
+            { siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+            ofSupplier,
+          );
+          for (const allocation of ofSupplier) {
+            leadTimes.set(
+              allocation.id,
+              terms.get(SupplierItemsDomainService.termsKey(allocation))?.leadTimeDays ?? null,
+            );
+          }
+        },
+      ),
+    );
+    return leadTimes;
+  }
+
+  // A line's order-by date from when it is needed and its supplier's lead time, and whether its order day (its order date,
+  // else today at its site) is past it while the line is not released
+  private scheduleOf(
+    neededBy: string | null,
+    leadTimeDays: number | null,
+    orderDate: string | null,
+    released: boolean,
+    siteId: string,
+    sites: NatsSiteContext[],
+  ): OrderBySchedule {
+    const orderBy = this.allocationsService.orderByOf(neededBy, leadTimeDays);
+    const today = this.orderingService.todayAt(this.siteTimezoneOf(sites, siteId, 'id'));
+    const orderDay = this.allocationsService.orderDayOf(orderDate, today);
+    return {
+      today,
+      orderDay,
+      leadTimeDays,
+      orderBy,
+      lateToOrder: this.allocationsService.isLateToOrder(orderBy, orderDay, released),
+    };
   }
 
   // The timezone of one of the purchasing organization's sites, when it has one

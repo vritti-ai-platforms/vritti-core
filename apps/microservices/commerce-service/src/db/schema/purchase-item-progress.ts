@@ -1,5 +1,6 @@
 import {
   and,
+  desc,
   eq,
   gte,
   inArray,
@@ -18,6 +19,7 @@ import {
   GoodsReceiptStatusValues,
   InboundDeliveryStatusValues,
   OutboundDeliveryKindValues,
+  PurchaseApprovalStatusValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
   type PurchaseType,
@@ -227,6 +229,30 @@ export function allocationScheduled(allocationId: AnyPgColumn): SQL<number> {
     .where(and(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, allocationId), liveOrder))})`.mapWith(Number);
 }
 
+// The earliest delivery the live purchase orders expect for an allocation; null while it is on none
+export function allocationExpectedDelivery(allocationId: AnyPgColumn): SQL<string | null> {
+  return sql<string | null>`(${new QueryBuilder()
+    .select({ deliveryDate: sql`min(${purchaseOrderScheduleLines.deliveryDate})::text` })
+    .from(purchaseOrderScheduleLines)
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(and(eq(purchaseOrderScheduleLines.purchaseItemAllocationId, allocationId), liveOrder))})`;
+}
+
+// The earliest delivery the live purchase orders expect for any allocation of a purchase item; null while none is on one
+export function itemExpectedDelivery(purchaseItemId: AnyPgColumn): SQL<string | null> {
+  return sql<string | null>`(${new QueryBuilder()
+    .select({ deliveryDate: sql`min(${purchaseOrderScheduleLines.deliveryDate})::text` })
+    .from(purchaseOrderScheduleLines)
+    .innerJoin(
+      purchaseItemAllocations,
+      eq(purchaseItemAllocations.id, purchaseOrderScheduleLines.purchaseItemAllocationId),
+    )
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderScheduleLines.purchaseOrderItemId))
+    .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+    .where(and(eq(purchaseItemAllocations.purchaseItemId, purchaseItemId), liveOrder))})`;
+}
+
 export interface PurchaseAllocationProgress {
   scheduled: number;
   drafted: number;
@@ -351,7 +377,21 @@ export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuild
     ),
   )})`;
 
-// Whether the outer released item has an allocation to a supplier that orders on purchase orders (not a direct type)
+// Whether the outer item has an allocation not yet released
+const hasUnreleased = () =>
+  sql<boolean>`exists (${new QueryBuilder()
+    .select({ one: sql`1` })
+    .from(purchaseItemAllocations)
+    .where(
+      and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), isNull(purchaseItemAllocations.releasedAt)),
+    )})`;
+
+// Whether the outer item counts as released: what its allocations cover reaches its quantity and none is still to
+// release
+const isFullyReleased = () =>
+  sql`not ${hasUnreleased()} and ${purchaseItemProgress.allocated()} >= ${purchaseItems.primaryQty}`;
+
+// Whether the outer item has a released allocation to a supplier that orders on purchase orders (not a direct type)
 // with quantity still to put on one, on a purchase still receiving
 const readyToOrder = () =>
   sql`exists (${new QueryBuilder()
@@ -361,7 +401,7 @@ const readyToOrder = () =>
     .where(
       and(
         eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
-        isNotNull(purchaseItems.releasedAt),
+        isNotNull(purchaseItemAllocations.releasedAt),
         isNull(purchases.receivingClosedAt),
         inArray(allocationPurchaseType, ORDERED_FIRST_PURCHASE_TYPES),
         sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
@@ -375,6 +415,34 @@ export const purchaseItemProgress = {
       .select({ total: sql`coalesce(sum(${allocationCoveredQty}), 0)` })
       .from(purchaseItemAllocations)
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))})`.mapWith(Number),
+  // What its released allocations cover, paid and free
+  released: () =>
+    sql<number>`(${new QueryBuilder()
+      .select({ total: sql`coalesce(sum(${allocationCoveredQty}), 0)` })
+      .from(purchaseItemAllocations)
+      .where(
+        and(
+          eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
+          isNotNull(purchaseItemAllocations.releasedAt),
+        ),
+      )})`.mapWith(Number),
+  // When the item counts as released (its allocations cover it and all are released): its latest allocation's release;
+  // null otherwise
+  releasedAt: () =>
+    sql<Date | null>`case when ${isFullyReleased()} then (${new QueryBuilder()
+      .select({ at: sql`max(${purchaseItemAllocations.releasedAt})` })
+      .from(purchaseItemAllocations)
+      .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))}) end`.mapWith(
+      (value: string) => new Date(value),
+    ),
+  // Who released its latest allocation, while the item counts as released; null otherwise
+  releasedBy: () =>
+    sql<string | null>`case when ${isFullyReleased()} then (${new QueryBuilder()
+      .select({ by: purchaseItemAllocations.releasedBy })
+      .from(purchaseItemAllocations)
+      .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))
+      .orderBy(desc(purchaseItemAllocations.releasedAt))
+      .limit(1)}) end`,
   ordered: () => overScheduleLines((progress) => sql`${progress.ordered}`),
   onDraft: () => overScheduleLines((progress) => sql`${progress.drafted} + ${progress.awaitingApproval}`),
   // What the item's allocations hold beyond what their schedule lines on POs not cancelled hold
@@ -412,6 +480,58 @@ export const purchaseItemProgress = {
         ),
       )})`,
 };
+
+export const PurchaseSummaryValues = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  REJECTED: 'REJECTED',
+  TO_SOURCE: 'TO_SOURCE',
+  SOURCING: 'SOURCING',
+  RELEASED: 'RELEASED',
+  ORDERED: 'ORDERED',
+  PARTIALLY_RECEIVED: 'PARTIALLY_RECEIVED',
+  RECEIVED: 'RECEIVED',
+} as const;
+
+export type PurchaseSummary = (typeof PurchaseSummaryValues)[keyof typeof PurchaseSummaryValues];
+
+// Where the outer purchase stands while open or closed: its approval step until it is approved, then the furthest its
+// items have got — everything received, something received, something ordered or on its way, something released,
+// something allocated, or nothing yet; null once completed or cancelled
+export function purchaseSummary(): SQL<PurchaseSummary | null> {
+  const { RECEIVED, PARTIALLY_RECEIVED, ORDERED, RELEASED, SOURCING, TO_SOURCE } = PurchaseSummaryValues;
+  const literal = (value: PurchaseSummary) => sql.raw(`'${value}'`);
+  const items = new QueryBuilder()
+    .select({
+      requested: sql<number>`${purchaseItems.primaryQty}`.as('requested'),
+      allocated: purchaseItemProgress.allocated().as('allocated'),
+      released: purchaseItemProgress.released().as('released'),
+      ordered: purchaseItemProgress.ordered().as('ordered'),
+      inTransit: purchaseItemProgress.inTransit().as('in_transit'),
+      received: purchaseItemProgress.received().as('received'),
+      invoiced: purchaseItemProgress.invoiced().as('invoiced'),
+    })
+    .from(purchaseItems)
+    .where(eq(purchaseItems.purchaseId, purchases.id))
+    .as('summary_items');
+  const stage = new QueryBuilder()
+    .select({
+      summary: sql`case
+        when bool_and(greatest(${items.received}, ${items.invoiced}) >= ${items.requested}) then ${literal(RECEIVED)}
+        when bool_or(${items.received} > 0 or ${items.invoiced} > 0) then ${literal(PARTIALLY_RECEIVED)}
+        when bool_or(${items.ordered} > 0 or ${items.inTransit} > 0) then ${literal(ORDERED)}
+        when bool_or(${items.released} > 0) then ${literal(RELEASED)}
+        when bool_or(${items.allocated} > 0) then ${literal(SOURCING)}
+        else ${literal(TO_SOURCE)}
+      end`,
+    })
+    .from(items);
+  return sql<PurchaseSummary | null>`case
+    when ${notInArray(purchases.status, [PurchaseStatusValues.OPEN, PurchaseStatusValues.CLOSED])} then null
+    when ${ne(purchases.approvalStatus, PurchaseApprovalStatusValues.APPROVED)} then ${purchases.approvalStatus}::text
+    else (${stage})
+  end`;
+}
 
 // The lines of what is already coming to a site, in primary units — the receipts a purchase is netted against, as SAP MRP
 // nets open POs and purchase requisitions — each with the item and site it is for:
@@ -608,7 +728,7 @@ export const purchaseItemBucketCondition = (
         ? sql`${notAllocated} and ${progress.quotingSuppliers(quoting.today)} < ${quoting.minimum}`
         : sql`false`;
     case PurchaseItemBucketValues.ALLOCATED:
-      return sql`${purchaseItems.releasedAt} is null and ${progress.allocated()} > 0`;
+      return hasUnreleased();
     case PurchaseItemBucketValues.READY:
       return readyToOrder();
     case PurchaseItemBucketValues.ON_DRAFT:
@@ -638,11 +758,11 @@ export function allocationRowBucketCondition(bucket: PurchaseItemBucket): SQL {
     case PurchaseItemBucketValues.NEEDS_QUOTATIONS:
       return sql`false`;
     case PurchaseItemBucketValues.ALLOCATED:
-      return and(isAllocation, isNull(purchaseItems.releasedAt)) as SQL;
+      return and(isAllocation, isNull(purchaseItemAllocations.releasedAt)) as SQL;
     case PurchaseItemBucketValues.READY:
       return and(
         isAllocation,
-        isNotNull(purchaseItems.releasedAt),
+        isNotNull(purchaseItemAllocations.releasedAt),
         isNull(purchases.receivingClosedAt),
         sql`${purchaseItemAllocations.primaryUomQty} > ${progress.scheduled}`,
       ) as SQL;

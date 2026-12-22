@@ -1,3 +1,4 @@
+import { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
@@ -8,10 +9,12 @@ import type { PurchaseItemFacets } from '@domain/purchase-items/dto/entity/purch
 import type { BulkCreatePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-create-purchase-items.dto';
 import type { BulkDeletePurchaseItemsDto } from '@domain/purchase-items/dto/request/bulk-delete-purchase-items.dto';
 import type { BulkSetPurchaseItemsDefaultOrderDateDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-default-order-date.dto';
+import type { BulkSetPurchaseItemsNeededByDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-needed-by.dto';
 import type { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import type { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
 import {
   type PurchaseItemProgressRow,
+  type PurchaseItemRow,
   PurchaseItemsDomainRepository,
   type QuotingScope,
 } from '@domain/purchase-items/repositories/purchase-items.repository';
@@ -21,6 +24,7 @@ import {
 } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio.dto';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -33,6 +37,8 @@ import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { PurchaseActivityActionValues, purchaseActivitySubject } from '@vritti/commerce-activities';
+import { type ActivityQuantityRef, type ActivityRef, changesBetween } from '@vritti/platform/activity';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
 import { SiteItemStatusValues } from '@/db/schema';
 import { toSiteStockDisplay, upToMaxOf } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
@@ -73,6 +79,8 @@ export class PurchasesItemsService {
     private readonly inventoryItemsService: InventoryItemsDomainService,
     private readonly orderingService: PurchaseOrderingService,
     private readonly purchasesAllocationsService: PurchasesAllocationsService,
+    private readonly purchasingGroupsService: PurchasingGroupsDomainService,
+    private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
   // Adds an item enabled at one of the purchasing organization's sites to the purchase's items for that site, refusing
@@ -86,9 +94,14 @@ export class PurchasesItemsService {
     const site = this.purchasesRepository.requireSiteOf(sites, dto.siteId);
     this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    if (dto.defaultOrderDate) this.purchasesRepository.assertApproved(purchase, 'Cannot Set Order Date');
     const purchasingGroupId = await this.purchasingGroupForItem(dto.siteId, dto.inventoryItemId, dto.purchasingGroupId);
     this.purchasesRepository.assertPurchasingGroupAllowed(purchasingGroupId, headers.purchasingGroupIds);
-    const item = await this.itemsService.add(purchase, dto, purchasingGroupId);
+    const item = await this.database.runInTransaction(async () => {
+      const added = await this.itemsService.add(purchase, dto, purchasingGroupId);
+      await this.recordItemsAdded(purchase.id, [added.id]);
+      return added;
+    });
     this.logger.log(`purchases.items.create — ${purchase.purchaseNumber}, item: ${dto.inventoryItemId}`);
     return {
       success: true,
@@ -105,14 +118,26 @@ export class PurchasesItemsService {
     sites: NatsSiteContext[],
     headers: NatsHeaders,
   ): Promise<CreateResponseDto<{ added: number }>> {
-    this.purchasesRepository.requireSiteOf(sites, dto.siteId);
+    const site = this.purchasesRepository.requireSiteOf(sites, dto.siteId);
     this.purchasesRepository.assertPurchasingGroupAllowed(dto.purchasingGroupId, headers.purchasingGroupIds);
+    this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    if (dto.defaultOrderDate) this.purchasesRepository.assertApproved(purchase, 'Cannot Set Order Date');
     const lines = await this.linesForSite(purchase, dto.siteId, dto.items, {
       purchasingGroupId: dto.purchasingGroupId,
       callerGroupIds: headers.purchasingGroupIds,
     });
-    const items = await this.itemsService.addMany(purchase, dto.siteId, lines);
+    const items = await this.database.runInTransaction(async () => {
+      const added = await this.itemsService.addMany(purchase, dto.siteId, lines, {
+        neededBy: dto.neededBy ?? null,
+        defaultOrderDate: dto.defaultOrderDate ?? null,
+      });
+      await this.activitiesService.record(purchaseActivitySubject(purchase.id), {
+        action: PurchaseActivityActionValues.ITEMS_ADDED,
+        params: { items: PurchasesItemsService.quantityRefsOf(lines) },
+      });
+      return added;
+    });
     this.logger.log(`purchases.items.bulkCreate — ${purchase.purchaseNumber}, ${items.length} items`);
     return {
       success: true,
@@ -135,15 +160,24 @@ export class PurchasesItemsService {
     this.itemsService.assertCallersGroup([item]);
     const site = this.purchasesRepository.requireSiteOf(sites, item.siteId, 'itemId');
     this.orderingService.assertOrderDateNotAhead(dto.defaultOrderDate, site.timezone || undefined, 'defaultOrderDate');
+    const group =
+      dto.purchasingGroupId === undefined || dto.purchasingGroupId === item.purchasingGroupId
+        ? undefined
+        : await this.purchasingGroupsService.findById(dto.purchasingGroupId);
     if (dto.defaultOrderDate === undefined || dto.defaultOrderDate === item.defaultOrderDate) {
-      await this.itemsService.update(purchase, item, dto);
+      await this.database.runInTransaction(async () => {
+        await this.itemsService.update(purchase, item, dto);
+        await this.recordItemChange(purchase.id, item, dto, group);
+      });
       return { success: true, message: `"${item.inventoryItemName}" updated on "${purchase.purchaseNumber}".` };
     }
 
+    this.purchasesRepository.assertApproved(purchase, 'Cannot Set Order Date');
     const defaultOrderDate = dto.defaultOrderDate;
     const moved = await this.database.runInTransaction(async () => {
       const [locked] = await this.purchaseItemsRepository.lockOnPurchase(purchase.id, [item.id]);
       await this.itemsService.update(purchase, item, dto);
+      await this.recordItemChange(purchase.id, item, dto, group);
       return this.purchasesAllocationsService.followDefaultOrderDate(
         purchase,
         [{ item: locked, defaultOrderDate }],
@@ -170,6 +204,7 @@ export class PurchasesItemsService {
     sites: NatsSiteContext[],
   ): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    this.purchasesRepository.assertApproved(purchase, 'Cannot Set Order Date');
     const ids = _.uniq(dto.purchaseItemIds);
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, ids);
     this.itemsService.assertCallersGroup(items);
@@ -185,11 +220,20 @@ export class PurchasesItemsService {
     const moved = await this.database.runInTransaction(async () => {
       const locked = await this.purchaseItemsRepository.lockOnPurchase(purchase.id, ids);
       await this.itemsService.setDefaultOrderDate(purchase, ids, dto.defaultOrderDate);
-      return this.purchasesAllocationsService.followDefaultOrderDate(
+      const movedAllocations = await this.purchasesAllocationsService.followDefaultOrderDate(
         purchase,
         locked.map((item) => ({ item, defaultOrderDate: dto.defaultOrderDate })),
         sites,
       );
+      await this.activitiesService.record(purchaseActivitySubject(purchase.id), {
+        action: PurchaseActivityActionValues.ITEMS_ORDER_DATE_SET,
+        params: {
+          items: PurchasesItemsService.refsOf(items),
+          defaultOrderDate: dto.defaultOrderDate,
+          movedAllocations,
+        },
+      });
+      return movedAllocations;
     });
     this.logger.log(
       `purchases.items.bulkSetDefaultOrderDate — ${purchase.purchaseNumber}, ${ids.length} items, ${moved} allocations moved`,
@@ -204,25 +248,64 @@ export class PurchasesItemsService {
     };
   }
 
+  // Sets or clears the needed-by date of many of a purchase's items at once, all of them in the purchasing groups the caller
+  // buys for
+  async bulkSetNeededBy(dto: BulkSetPurchaseItemsNeededByDto): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    const ids = _.uniq(dto.purchaseItemIds);
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, ids);
+    this.itemsService.assertCallersGroup(items);
+    await this.setNeededBy(purchase, items, dto.neededBy);
+    this.logger.log(`purchases.items.bulkSetNeededBy — ${purchase.purchaseNumber}, ${ids.length} items`);
+    return {
+      success: true,
+      message: `Needed-by date ${dto.neededBy === null ? 'cleared' : 'set'} on ${pluralize('item', ids.length, true)}.`,
+    };
+  }
+
   // Returns one purchase item as its own page shows it: the item with its category and tax class and what stops it being
   // bought at its site
-  async findById(id: string, itemId: string): Promise<PurchaseItemViewDto> {
+  async findById(id: string, itemId: string, sites: NatsSiteContext[]): Promise<PurchaseItemViewDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const item = await this.purchaseItemsRepository.findViewOnPurchaseOrThrow(purchase.id, itemId);
+    const [schedule] = await this.purchasesAllocationsService.findItemOrderBys(
+      purchase,
+      [{ ...item, released: item.releasedAt !== null }],
+      sites,
+    );
     return PurchaseItemViewDto.fromView(
       item,
+      schedule,
       this.uomConversionsService.toDisplayUomQuantities(
-        { primaryQty: item.primaryQty, allocatedPrimaryQty: new Decimal(item.allocatedPrimaryQty).toNumber() },
+        {
+          primaryQty: item.primaryQty,
+          allocatedPrimaryQty: new Decimal(item.allocatedPrimaryQty).toNumber(),
+          releasedPrimaryQty: item.releasedPrimaryQty,
+        },
         item.displayUnitRatios,
       ),
     );
   }
 
   // Returns one page of a purchase's items with how far each has got, filtered by the bucket the table is on
-  async findForTable(id: string, state: TableState): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
+  async findForTable(
+    id: string,
+    state: TableState,
+    sites: NatsSiteContext[],
+  ): Promise<{ result: PurchaseItemRowDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const { result, count } = await this.itemsService.findForTable(purchase, this.quotingScopeOf(), state);
-    return { result: result.map((row) => PurchaseItemRowDto.fromRow(row, this.progressInDisplayUnit(row))), count };
+    const schedules = await this.purchasesAllocationsService.findItemOrderBys(
+      purchase,
+      result.map((row) => ({ ...row, released: row.releasedAt !== null })),
+      sites,
+    );
+    return {
+      result: result.map((row, index) =>
+        PurchaseItemRowDto.fromRow(row, schedules[index], this.progressInDisplayUnit(row)),
+      ),
+      count,
+    };
   }
 
   // Returns one page of a purchase's candidates at the purchasing organization's site picked in the table context; none
@@ -299,17 +382,26 @@ export class PurchasesItemsService {
 
   // Returns one page of a purchase's items, each with the quotation lines that quote it, cheapest per primary unit
   // first, and its allocations
-  async findComparison(id: string, state: TableState): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
+  async findComparison(
+    id: string,
+    state: TableState,
+    sites: NatsSiteContext[],
+  ): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const page = await this.itemsService.findForTable(purchase, this.quotingScopeOf(), state);
     const itemIds = page.result.map((item) => item.id);
-    const [allocations, quotations] = await Promise.all([
+    const [allocations, quotations, schedules] = await Promise.all([
       this.describeAllocations(purchase, itemIds),
       this.purchaseQuotationsService.findForItems(purchase, itemIds),
+      this.purchasesAllocationsService.findItemOrderBys(
+        purchase,
+        page.result.map((item) => ({ ...item, released: item.releasedAt !== null })),
+        sites,
+      ),
     ]);
     return {
-      result: page.result.map((item) => ({
-        item: PurchaseItemRowDto.fromRow(item, this.progressInDisplayUnit(item)),
+      result: page.result.map((item, index) => ({
+        item: PurchaseItemRowDto.fromRow(item, schedules[index], this.progressInDisplayUnit(item)),
         quotes: PurchaseItemQuoteDto.forItem(quotations, item.id),
         allocations: allocations.filter((allocation) => allocation.purchaseItemId === item.id),
       })),
@@ -416,7 +508,15 @@ export class PurchasesItemsService {
         errors.push({ field, message: 'Bought by another desk' });
         return [];
       }
-      return [{ inventoryItemId, inventoryItemName: row.name, primaryQty, purchasingGroupId }];
+      return [
+        {
+          inventoryItemId,
+          inventoryItemName: row.name,
+          primaryUomSymbol: row.uomSymbol,
+          primaryQty,
+          purchasingGroupId,
+        },
+      ];
     });
     if (errors.length > 0) {
       throw new ConflictException({
@@ -428,12 +528,69 @@ export class PurchasesItemsService {
     return lines;
   }
 
+  // Logs the given new lines of a purchase as added, each by its item's name with its quantity, in the caller's
+  // transaction
+  async recordItemsAdded(purchaseId: string, purchaseItemIds: string[]): Promise<void> {
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchaseId, purchaseItemIds);
+    await this.activitiesService.record(purchaseActivitySubject(purchaseId), {
+      action: PurchaseActivityActionValues.ITEMS_ADDED,
+      params: { items: PurchasesItemsService.quantityRefsOf(items) },
+    });
+  }
+
+  // Logs what an edit changed on a purchase item: its quantity, purchasing group, dates and note; nothing when nothing
+  // did. The new purchasing group comes loaded when it changes
+  async recordItemChange(
+    purchaseId: string,
+    item: PurchaseItemRow,
+    fields: Pick<UpdatePurchaseItemDto, 'primaryQty' | 'neededBy' | 'defaultOrderDate' | 'notes'>,
+    group: ActivityRef | undefined,
+  ): Promise<void> {
+    const changes = changesBetween(
+      {
+        quantity: item.primaryQty,
+        purchasingGroup: { id: item.purchasingGroupId, name: item.purchasingGroupName },
+        neededBy: item.neededBy,
+        defaultOrderDate: item.defaultOrderDate,
+        notes: item.notes,
+      },
+      {
+        quantity: fields.primaryQty,
+        purchasingGroup: group && { id: group.id, name: group.name },
+        neededBy: fields.neededBy,
+        defaultOrderDate: fields.defaultOrderDate,
+        notes: fields.notes,
+      },
+    );
+    if (changes.length === 0) return;
+    await this.activitiesService.record(purchaseActivitySubject(purchaseId), {
+      action: PurchaseActivityActionValues.ITEM_CHANGED,
+      params: { item: { id: item.inventoryItemId, name: item.inventoryItemName }, unit: item.primaryUomSymbol },
+      changes,
+    });
+  }
+
+  // Sets or clears the needed-by date of the given items of a purchase and logs it, in one transaction
+  async setNeededBy(purchase: PurchaseRow, items: PurchaseItemRow[], neededBy: string | null): Promise<void> {
+    await this.database.runInTransaction(async () => {
+      await this.itemsService.setNeededBy(
+        purchase,
+        items.map((item) => item.id),
+        neededBy,
+      );
+      await this.activitiesService.record(purchaseActivitySubject(purchase.id), {
+        action: PurchaseActivityActionValues.ITEMS_NEEDED_BY_SET,
+        params: { items: PurchasesItemsService.refsOf(items), neededBy },
+      });
+    });
+  }
+
   // Removes an item from a purchase's items
   async delete(id: string, itemId: string): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId);
     this.itemsService.assertCallersGroup([item]);
-    await this.itemsService.remove(purchase, item);
+    await this.removeItems(purchase, [item]);
     return { success: true, message: `"${item.inventoryItemName}" removed from "${purchase.purchaseNumber}".` };
   }
 
@@ -442,11 +599,39 @@ export class PurchasesItemsService {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
     this.itemsService.assertCallersGroup(items);
-    await this.itemsService.removeMany(purchase, items);
+    await this.removeItems(purchase, items);
     return {
       success: true,
       message: `${pluralize('item', items.length, true)} removed from "${purchase.purchaseNumber}".`,
     };
+  }
+
+  // Removes the given items from a purchase and logs it, in one transaction
+  async removeItems(purchase: PurchaseRow, items: PurchaseItemRow[]): Promise<void> {
+    await this.database.runInTransaction(async () => {
+      await this.itemsService.removeMany(purchase, items);
+      await this.activitiesService.record(purchaseActivitySubject(purchase.id), {
+        action: PurchaseActivityActionValues.ITEMS_REMOVED,
+        params: { items: PurchasesItemsService.quantityRefsOf(items) },
+      });
+    });
+  }
+
+  // Names purchase items for an activity by their inventory items, each with its quantity in its stock unit then
+  static quantityRefsOf(
+    items: Pick<PurchaseItemRow, 'inventoryItemId' | 'inventoryItemName' | 'primaryQty' | 'primaryUomSymbol'>[],
+  ): ActivityQuantityRef[] {
+    return items.map((item) => ({
+      id: item.inventoryItemId,
+      name: item.inventoryItemName,
+      quantity: item.primaryQty,
+      unit: item.primaryUomSymbol,
+    }));
+  }
+
+  // Names purchase items for an activity by their inventory items
+  private static refsOf(items: Pick<PurchaseItemRow, 'inventoryItemId' | 'inventoryItemName'>[]): ActivityRef[] {
+    return items.map((item) => ({ id: item.inventoryItemId, name: item.inventoryItemName }));
   }
 
   // Shapes a candidate the way the site stock table shows an item, with what is on order, up to its maximum and its units

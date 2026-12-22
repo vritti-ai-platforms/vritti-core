@@ -1,12 +1,9 @@
-import { Alert } from '@vritti/quantum-ui/Alert';
-import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { TextField } from '@vritti/quantum-ui/TextField';
-import { Typography } from '@vritti/quantum-ui/Typography';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm } from 'react-hook-form';
@@ -18,6 +15,7 @@ import {
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
 import type { ProcessingPurchasesBinding } from '../../bindings';
+import { ReleasePreviewSummary, releasedIds } from '../../release/ReleasePreviewSummary';
 
 type ReleasedItem = Pick<PurchaseItemTableRow, 'id' | 'inventoryItemName' | 'siteId' | 'siteName'>;
 
@@ -85,8 +83,7 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const blockedIds = preview.blockers.map((blocker) => blocker.itemId);
-  const orderDrafts = preview.drafts;
+  const blockedIds = releasedIds(preview, 'item').blocked;
   // The name of the site a draft is for, from the picked items at it
   const siteName = (siteId: string) => items.find((item) => item.siteId === siteId)?.siteName;
   const releasable = items.filter((item) => !blockedIds.includes(item.id));
@@ -111,61 +108,12 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
         exchangeRates: data.exchangeRates.length > 0 ? data.exchangeRates : undefined,
       })}
     >
-      {orderDrafts.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <Typography variant="body2" className="font-medium">
-            Draft purchase orders
-          </Typography>
-          {orderDrafts.map((draft) => (
-            <div
-              key={`${draft.siteId}-${draft.supplierId}-${draft.purchasingGroupId}-${draft.currencyCode}`}
-              className="flex flex-col gap-1 rounded-lg border bg-card p-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">{draft.supplierName}</span>
-                <Badge variant="secondary">{siteName(draft.siteId)}</Badge>
-                <Badge variant="outline">{draft.currencyCode}</Badge>
-                {draft.isNew ? (
-                  <Badge variant="info">New draft</Badge>
-                ) : (
-                  <Badge variant="secondary">{`Joins ${draft.poNumber}`}</Badge>
-                )}
-                {draft.needsRate && <Badge variant="warning">Needs a rate</Badge>}
-              </div>
-              <Typography variant="caption" intent="muted">
-                {`${pluralize('item', draft.itemIds.length, true)}: ${itemNames(items, draft.itemIds)}`}
-              </Typography>
-            </div>
-          ))}
-        </div>
-      )}
-      {preview.waitingItemIds.length > 0 && (
-        <Alert
-          variant="info"
-          title={`${pluralize('item', preview.waitingItemIds.length, true)} wait for a direct receipt`}
-          description={`${itemNames(items, preview.waitingItemIds)} — their suppliers are received directly or with their invoice, so they are ordered when the goods arrive.`}
-        />
-      )}
-      {preview.blockers.length > 0 && (
-        <Alert
-          variant="destructive"
-          title={`${pluralize('item', preview.blockers.length, true)} can't be released`}
-          description={
-            <ul className="list-disc pl-4">
-              {preview.blockers.map((blocker) => (
-                <li key={blocker.itemId}>
-                  {`${itemNames(items, [blocker.itemId])}: ${[
-                    ...blocker.problems,
-                    ...blocker.missingLegalEntities.map(
-                      (missing) => `${missing.supplierName} is not set up in the legal entity of the item's site`,
-                    ),
-                  ].join('; ')}`}
-                </li>
-              ))}
-            </ul>
-          }
-        />
-      )}
+      <ReleasePreviewSummary
+        preview={preview}
+        unit="item"
+        siteName={siteName}
+        namesOf={(ids) => itemNames(items, ids)}
+      />
       {preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }, index) => (
         <TextField
           key={`${currencyCode}-${toCurrencyCode}`}

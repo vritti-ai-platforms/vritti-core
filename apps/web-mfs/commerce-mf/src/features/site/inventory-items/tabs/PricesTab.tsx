@@ -1,5 +1,5 @@
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import { CalendarClock } from 'lucide-react';
 import type React from 'react';

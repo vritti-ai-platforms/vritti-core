@@ -395,11 +395,6 @@ export class SupplierQuotationsDomainService {
     return this.repository.countQuotingSuppliersByItem(purchaseId, [...new Set(purchaseItemIds)], onDate);
   }
 
-  // Counts the quotations the purchase requested that the workspace can read, drafts included
-  countForPurchase(purchaseId: string): Promise<number> {
-    return this.repository.countForPurchase(purchaseId);
-  }
-
   async requireItem(quotationId: string, itemId: string): Promise<SupplierQuotationItem> {
     const item = await this.repository.findItem(quotationId, itemId);
     if (!item) throw new NotFoundException('Quotation line not found.');

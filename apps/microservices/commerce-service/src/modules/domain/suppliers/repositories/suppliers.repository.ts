@@ -130,6 +130,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           isPreferred,
           soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
           itemPrice: computedAdditional<object | null>(),
+          leadTimeDays: computedAdditional<number | null>(),
         },
       },
     });

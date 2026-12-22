@@ -35,12 +35,7 @@ export const SendEmailDialog: React.FC<SendEmailDialogProps> = ({ binding, purch
       onCancel={onCancel}
       transformSubmit={(data) => ({ id: purchaseOrder.id, email: data.email })}
     >
-      <TextField
-        name="email"
-        label="Recipient Email (Optional)"
-        type="email"
-        placeholder="Uses supplier email if left empty"
-      />
+      <TextField name="email" label="Recipient Email" type="email" placeholder="Uses supplier email if left empty" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

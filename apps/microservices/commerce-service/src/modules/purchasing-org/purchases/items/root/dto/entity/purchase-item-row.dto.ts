@@ -1,4 +1,7 @@
-import { PurchaseItemTableRowDto } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
+import {
+  type ItemOrderBySchedule,
+  PurchaseItemTableRowDto,
+} from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import type { PurchaseItemTableRow } from '@domain/purchase-items/repositories/purchase-items.repository';
 import type { DisplayUomQuantityDto } from '@domain/uom-conversions/dto/entity/display-uom-quantity.dto';
 import type { PurchaseItemSupplierProgress } from '@/db/schema';
@@ -49,8 +52,12 @@ export class PurchaseItemRowDto extends PurchaseItemTableRowDto {
   display: PurchaseItemProgressDisplayDto;
 
   // Shapes a purchase item row with how far it has got, in all and per supplier, also in the item's display unit
-  static fromRow(row: PurchaseItemTableRow, progress: PurchaseItemProgressInDisplayUnit): PurchaseItemRowDto {
-    const dto = Object.assign(new PurchaseItemRowDto(), PurchaseItemTableRowDto.from(row));
+  static fromRow(
+    row: PurchaseItemTableRow,
+    schedule: ItemOrderBySchedule,
+    progress: PurchaseItemProgressInDisplayUnit,
+  ): PurchaseItemRowDto {
+    const dto = Object.assign(new PurchaseItemRowDto(), PurchaseItemTableRowDto.from(row, schedule));
     dto.suppliers = progress.suppliers;
     dto.display = progress.display;
     return dto;

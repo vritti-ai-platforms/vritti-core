@@ -34,7 +34,13 @@ export const PurchaseItemProgressCard: React.FC<PurchaseItemProgressCardProps> =
           <CardTitle>Progress</CardTitle>
           {progress ? (
             <CardDescription>
-              {`${fmt.quantity(progress.display.primaryQty).primary} needed · ${fmt.quantity(progress.display.allocatedPrimaryQty).primary} allocated to ${pluralize('supplier', progress.suppliers.length, true)}`}
+              {[
+                `${fmt.quantity(progress.display.primaryQty).primary} needed`,
+                `${fmt.quantity(progress.display.allocatedPrimaryQty).primary} allocated to ${pluralize('supplier', progress.suppliers.length, true)}`,
+                item.releasedPrimaryQty > 0 && `${fmt.quantity(item.display.releasedPrimaryQty).primary} released`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </CardDescription>
           ) : (
             <Skeleton className="h-4 w-56" />

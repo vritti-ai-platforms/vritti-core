@@ -80,7 +80,6 @@ export const AddVariantDialog: React.FC<AddVariantDialogProps> = ({
         <TextField
           name="externalSku"
           label="External Code"
-          placeholder="Optional"
           description="A marketplace or barcode reference. The internal Code is always derived."
         />
 

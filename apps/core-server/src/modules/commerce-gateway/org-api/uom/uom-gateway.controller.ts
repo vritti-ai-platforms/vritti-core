@@ -1,3 +1,7 @@
+import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
 import { CreateUomDimensionDto } from '@commerce/uom/dto/request/create-uom-dimension.dto';
 import { UomDimensionsQueryDto } from '@commerce/uom/dto/request/uom-dimensions-query.dto';
@@ -8,12 +12,13 @@ import type { UomDimensionResponseDto } from '@commerce/uom/dto/response/uom-dim
 import type { UomResponseDto } from '@commerce/uom/dto/response/uom-response.dto';
 import type { UomTableResponseDto } from '@commerce/uom/dto/response/uom-table-response.dto';
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { ORG_UOM } from '@vritti/commerce-permissions/uom';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import { UomGatewayService } from './services/uom-gateway.service';
 
 @ApiTags('Commerce - Units of Measure')
@@ -89,6 +94,41 @@ export class UomGatewayController {
   countDimensions(): Promise<UomDimensionCountResponseDto> {
     this.logger.log('GET /commerce-api/org/uom/dimensions/count');
     return this.uomGatewayService.countDimensions();
+  }
+
+  // Returns the newest activities on the units and dimensions and who did each, as the user's saved context asks
+  @Get('activities')
+  @RequirePermission(ORG_UOM.activity.view)
+  @ApiOperation({
+    summary: 'Get the units of measure activity',
+    description:
+      "Returns the newest activities on every unit and dimension and who did each, as the user's saved context asks (context state, slug commerce-org-uom-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. Each activity names its record as it was then, so a deleted unit's activity still reads.",
+  })
+  @ApiResponse({ status: 200, description: 'Activity retrieved.', type: ActivityPageResponseDto })
+  findActivities(
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log('GET /commerce-api/org/uom/activities');
+    return this.uomGatewayService.findActivities(query, orgId, userId);
+  }
+
+  // Returns the units of measure activity calendar: the first and last activity, counted by the hour or the day
+  @Get('activities/calendar')
+  @RequirePermission(ORG_UOM.activity.view)
+  @ApiOperation({
+    summary: 'Get the units of measure activity calendar',
+    description:
+      'Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.',
+  })
+  @ApiResponse({ status: 200, description: 'Calendar retrieved.', type: ActivityCalendarResponseDto })
+  findActivityCalendar(
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log('GET /commerce-api/org/uom/activities/calendar');
+    return this.uomGatewayService.findActivityCalendar(query, userId);
   }
 
   // Deletes a UOM by ID

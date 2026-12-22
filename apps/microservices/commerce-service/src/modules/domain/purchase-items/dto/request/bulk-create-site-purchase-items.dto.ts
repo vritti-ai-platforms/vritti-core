@@ -1,5 +1,14 @@
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayNotEmpty, IsArray, IsUUID, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  ArrayNotEmpty,
+  IsArray,
+  IsDateString,
+  IsOptional,
+  IsUUID,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
 import { BULK_ADD_LIMIT, BulkPurchaseItemDto } from './bulk-create-purchase-items.dto';
 
 export class BulkCreateSitePurchaseItemsDto {
@@ -14,4 +23,10 @@ export class BulkCreateSitePurchaseItemsDto {
   @ValidateNested({ each: true })
   @Type(() => BulkPurchaseItemDto)
   items: BulkPurchaseItemDto[];
+
+  // The day every item added is needed by
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
+  neededBy?: string;
 }

@@ -1,3 +1,4 @@
+import type { UserProfileChangeDto } from '@domain/user/dto/entity/user-profile-change.dto';
 import { CreateUserInternalDto } from '@domain/user/dto/request/create-user-internal.dto';
 import { UpdateUserInternalDto } from '@domain/user/dto/request/update-user-internal.dto';
 import type { UsersTableResponseDto } from '@domain/user/dto/response/users-table-response.dto';
@@ -15,11 +16,13 @@ import { MobileLookupResponseDto } from '../../auth/root/dto/response/mobile-loo
 import {
   ApiCreateUser,
   ApiDeleteUser,
+  ApiFindUserProfileChanges,
   ApiGetOrganizationsByEmail,
   ApiGetUsers,
   ApiResendInvite,
   ApiUpdateUser,
 } from '../docs/user.docs';
+import { UsersService } from '../services/users.service';
 
 @ApiTags('Users')
 @Controller('users')
@@ -27,7 +30,10 @@ import {
 export class UserController {
   private readonly logger = new Logger(UserController.name);
 
-  constructor(private readonly userService: UserDomainService) {}
+  constructor(
+    private readonly userService: UserDomainService,
+    private readonly usersService: UsersService,
+  ) {}
 
   @Get('organizations-by-email')
   @Require(AuthType.Public)
@@ -74,14 +80,23 @@ export class UserController {
     return this.userService.updateFromCloud(id, dto);
   }
 
-  // Permanently deletes a portal user and signs out their live connections
+  // Returns every recorded change to a portal user's name and email, the newest first
+  @Get('internal/:id/profile-changes')
+  @Require(AuthType.Cloud)
+  @ApiFindUserProfileChanges()
+  async findProfileChanges(@OrgId() orgId: string, @Param('id') id: string): Promise<UserProfileChangeDto[]> {
+    this.logger.log(`GET /users/internal/${id}/profile-changes — org ${orgId}`);
+    return this.userService.findProfileChanges(orgId, id);
+  }
+
+  // Permanently deletes a portal user with no recorded activity and signs out their live connections
   @Delete('internal/:id')
   @Require(AuthType.Cloud)
   @HttpCode(HttpStatus.OK)
   @ApiDeleteUser()
   async deleteFromCloud(@OrgId() orgId: string, @Param('id') id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /users/internal/${id} — org ${orgId}`);
-    return this.userService.deleteFromCloud(orgId, id);
+    return this.usersService.deleteFromCloud(orgId, id);
   }
 
   // Resends invitation email to a pending user with a fresh SET_PASSWORD token

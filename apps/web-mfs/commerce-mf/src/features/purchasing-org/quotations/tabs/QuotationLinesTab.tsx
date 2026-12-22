@@ -11,9 +11,10 @@ import {
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
-import { QuotationLineProblems } from '@/components/quotations/QuotationLineProblemBadges';
+import { quotationLineIssues } from '@/components/quotations/QuotationLineProblemBadges';
 import { PO_QUOTATION_KEY, useRemoveQuotationItem } from '@/hooks/purchasing-org/quotations';
 import { type QuotationDetail, type QuotationItemData, QuotationStatusValues } from '@/schemas/quotations';
 import { QuotationItemForm } from '../forms/QuotationItemForm';
@@ -63,7 +64,7 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
       {
         id: 'problems',
         header: 'Problems',
-        cell: ({ row }) => <QuotationLineProblems problems={row.original.problems} />,
+        cell: ({ row }) => <IssuesIndicator issues={quotationLineIssues(row.original.problems)} whenEmpty="dash" />,
       },
       {
         id: 'actions',

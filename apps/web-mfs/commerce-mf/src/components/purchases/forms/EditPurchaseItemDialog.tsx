@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
@@ -14,6 +14,7 @@ import {
   updatePurchaseItemSchema,
 } from '@/schemas/purchases';
 import { isProcessing, type PurchasesBinding } from '../bindings';
+import { isBuying } from '../purchaseState';
 import { useLatestOrderDate } from './useLatestOrderDate';
 
 interface EditPurchaseItemDialogProps {
@@ -46,7 +47,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
     },
   });
   const latestOrderDate = useLatestOrderDate(item.siteId);
-  const setsOrderDate = isProcessing(binding);
+  const setsOrderDate = isProcessing(binding) && isBuying(purchase);
   const updateMutation = binding.useUpdateItem({ onSuccess });
 
   return (
@@ -71,7 +72,7 @@ export const EditPurchaseItemDialog: React.FC<EditPurchaseItemDialogProps> = ({
         <DatePicker name="neededBy" label="Needed By" />
         {setsOrderDate && <DatePicker name="defaultOrderDate" label="Order Date" maxDate={latestOrderDate} clearable />}
       </div>
-      <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+      <TextArea name="notes" label="Notes" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -196,7 +196,7 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
         {!isInternal && (
           <CurrencyField
             name="unitPrice"
-            label="Unit Price (optional)"
+            label="Unit Price"
             currencyCode={allocation.unitPrice.currency}
             disabled={purchase.quotationsRequired}
             description={

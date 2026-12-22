@@ -3,7 +3,7 @@ import { LE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items
 import { Badge } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { type ColumnDef, CurrencyCell, DataTable, useDataTable } from '@vritti/quantum-ui/DataTable';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { usePermission } from '@vritti/quantum-ui/PermissionGate';

@@ -27,9 +27,12 @@ function setup(
       purchaseNumber: 'PUR-202611-0001',
       purchasingOrganizationId: 'po-org-1',
       status: 'OPEN',
+      approvalStatus: 'APPROVED',
       quotationsRequired: options.quotationsRequired ?? true,
     } as PurchaseRow),
     assertOpen: PurchasesDomainRepository.prototype.assertOpen,
+    assertApproved: PurchasesDomainRepository.prototype.assertApproved,
+    notApprovedDetail: PurchasesDomainRepository.prototype.notApprovedDetail,
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
   } as unknown as PurchasesDomainRepository;
   const createDraftForPurchase = jest.fn().mockResolvedValue({ quotationId: 'q-1' });

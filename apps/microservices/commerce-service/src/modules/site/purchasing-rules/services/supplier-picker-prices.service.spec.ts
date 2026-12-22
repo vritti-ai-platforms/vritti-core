@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
 import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
+import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { SupplierPickerPricesService } from './supplier-picker-prices.service';
 
@@ -21,12 +22,14 @@ const price = (value: bigint): SupplierItemPriceInForceDto =>
 
 const at = { siteId: 'site-1', purchasingOrgId: 'po-1' };
 
-function setup(prices: Map<string, SupplierItemPriceInForceDto>) {
+function setup(prices: Map<string, SupplierItemPriceInForceDto>, leadTimes = new Map<string, number | null>()) {
   const findPricesInForceBySupplier = jest.fn().mockResolvedValue(prices);
-  const service = new SupplierPickerPricesService({
-    findPricesInForceBySupplier,
-  } as unknown as SupplierItemPricesDomainService);
-  return { service, findPricesInForceBySupplier };
+  const findLeadTimesBySupplier = jest.fn().mockResolvedValue(leadTimes);
+  const service = new SupplierPickerPricesService(
+    { findPricesInForceBySupplier } as unknown as SupplierItemPricesDomainService,
+    { findLeadTimesBySupplier } as unknown as SupplierItemsDomainService,
+  );
+  return { service, findPricesInForceBySupplier, findLeadTimesBySupplier };
 }
 
 const page = (supplierIds: string[]): SelectQueryResult => ({
@@ -62,5 +65,14 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
     const { service, findPricesInForceBySupplier } = setup(new Map([['sup-1', price(900n)]]));
     await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at, '2026-12-01');
     expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-1'], '2026-12-01');
+  });
+});
+
+describe('SupplierPickerPricesService.withLeadTime', () => {
+  it("adds each supplier's lead time for the item, null where it has none", async () => {
+    const { service, findLeadTimesBySupplier } = setup(new Map(), new Map([['sup-1', 2]]));
+    const result = await service.withLeadTime(page(['sup-1', 'sup-2']), 'item-1', 'uom-strip', at);
+    expect(findLeadTimesBySupplier).toHaveBeenCalledWith(['sup-1', 'sup-2'], at, 'item-1', 'uom-strip');
+    expect(result.options.map((option) => option.additionals?.leadTimeDays)).toEqual([2, null]);
   });
 });

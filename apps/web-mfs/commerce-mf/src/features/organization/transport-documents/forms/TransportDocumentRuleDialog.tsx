@@ -48,7 +48,7 @@ export const AddTransportDocumentRuleDialog: React.FC<DialogProps> = ({ onSucces
       />
       <JurisdictionSelector
         name="jurisdictionId"
-        label="Region (optional)"
+        label="Region"
         placeholder="The whole country"
         description="Only for a region whose rule differs from its country's"
         country={countryCode}

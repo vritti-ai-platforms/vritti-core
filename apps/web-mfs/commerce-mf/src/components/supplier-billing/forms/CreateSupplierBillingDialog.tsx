@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -178,7 +178,7 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
       </FormSection>
 
       <FormSection title="Notes" contentClassName="block">
-        <TextArea name="notes" label="Notes (optional)" placeholder="e.g. Received with the second delivery" />
+        <TextArea name="notes" label="Notes" placeholder="e.g. Received with the second delivery" />
       </FormSection>
 
       <DialogActions>

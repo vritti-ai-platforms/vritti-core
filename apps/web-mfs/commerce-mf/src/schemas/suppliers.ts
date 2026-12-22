@@ -654,6 +654,8 @@ export interface SupplierSelectFields {
   suppliesItem: boolean;
   isPreferred: boolean;
   itemPrice: SupplierItemPrice | null;
+  // Its lead time for the picker's item at the site; null when it has none set or does not sell the item
+  leadTimeDays: number | null;
   soldUomIds: string[] | null;
   supplyingSite: SupplyingSite | null;
 }
@@ -709,7 +711,7 @@ export type LeSupplierSelectFields = Pick<
 >;
 
 export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
-  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice'>;
+  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice' | 'leadTimeDays'>;
 
 export type SiteSupplierSelectSource = 'id' | 'displayName' | 'code';
 
@@ -729,7 +731,7 @@ export type SiteSupplierSelectFields = Pick<
 >;
 
 export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
-  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice'>;
+  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice' | 'leadTimeDays'>;
 
 export const SupplierPickerModeValues = {
   PLAIN: 'plain',

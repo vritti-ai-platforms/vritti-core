@@ -3,8 +3,8 @@ import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
-import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
+import { DateTimePicker } from '@vritti/quantum-ui/DateTime';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useDialog, useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
@@ -269,8 +269,8 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
           <DateTimePicker name="receivedDate" label="Received" />
         </FormSection>
         <FormSection title="Delivery Note">
-          <TextField name="supplierDeliveryNoteNumber" label="Delivery Note No. (optional)" />
-          <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date (optional)" clearable />
+          <TextField name="supplierDeliveryNoteNumber" label="Delivery Note No." />
+          <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date" clearable />
         </FormSection>
         {foreignCurrencies.length > 0 && (
           <FormSection title="Exchange Rates" description="One per currency the lines are priced in">

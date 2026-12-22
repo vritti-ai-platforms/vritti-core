@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
@@ -53,8 +53,8 @@ export const AddLicenseDialog: React.FC<AddLicenseDialogProps> = ({ partyId, bin
           <Select name="licenseType" label="Type" placeholder="Select type" options={LICENSE_TYPE_OPTIONS} />
           <TextField name="licenseNumber" label="License Number" placeholder="e.g. DL-20B-123456" />
           <TextField name="region" label="Region" placeholder="e.g. Karnataka" />
-          <DatePicker name="validTo" label="Valid To (optional)" clearable />
-          <TextArea name="notes" label="Notes" placeholder="Optional notes" className="col-span-2" />
+          <DatePicker name="validTo" label="Valid To" clearable />
+          <TextArea name="notes" label="Notes" className="col-span-2" />
         </FormSection>
         <FormSection title="Status" contentClassName="grid grid-cols-1 gap-4">
           <Switch name="isActive" label="Active" description="Inactive licenses are ignored during compliance checks" />

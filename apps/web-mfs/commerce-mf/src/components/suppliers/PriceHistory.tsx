@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChartKey, useChart } from '@vritti/quantum-ui/Chart';
 import { ContextBar, type ContextStateInstance } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
-import { DateRangeFilter } from '@vritti/quantum-ui/DateRangePicker';
+import { DateRangeFilter } from '@vritti/quantum-ui/DateRange';
 import { filter } from '@vritti/quantum-ui/filter';
 import { useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { LineChart } from '@vritti/quantum-ui/LineChart';

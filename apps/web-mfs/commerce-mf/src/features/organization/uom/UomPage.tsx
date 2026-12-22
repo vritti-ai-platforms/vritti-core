@@ -24,6 +24,8 @@ export const UomPage = () => {
       <PageHeader
         title="Units of Measure"
         description={dimensionCount ? pluralize('dimension', dimensionCount.count, true) : undefined}
+        activityTo="activity"
+        activityPermission={ORG_UOM.activity.view}
         actions={
           <Button
             onClick={addDimensionDialog.open}

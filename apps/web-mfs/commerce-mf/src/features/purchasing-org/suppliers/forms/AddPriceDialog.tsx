@@ -2,7 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -116,7 +116,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             <InventoryItemMrpSelector
               key={`${item.inventoryItemId}:${item.uomId}`}
               name="mrpId"
-              label="MRP (optional)"
+              label="MRP"
               placeholder="Select MRP"
               inventoryItemId={item.inventoryItemId}
               uomId={item.uomId}
@@ -128,22 +128,18 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
 
         <div className="flex flex-col gap-6">
           <FormSection title="Site">
-            <SiteSelector name="siteId" label="Site (optional)" placeholder="Every site" clearable />
+            <SiteSelector name="siteId" label="Site" placeholder="Every site" clearable />
           </FormSection>
           <FormSection title="Validity">
             <DatePicker name="validFrom" label="Valid From" />
-            <DatePicker
-              name="validTo"
-              label="Valid To (optional)"
-              minDate={validFrom ? parseISO(validFrom) : undefined}
-            />
+            <DatePicker name="validTo" label="Valid To" minDate={validFrom ? parseISO(validFrom) : undefined} />
           </FormSection>
           <FormSection title="Free Goods Scheme">
             <TextField name="schemeBuyQty" label="Buy Qty" type="number" integer positive placeholder="e.g. 9" />
             <TextField name="schemeFreeQty" label="Free Qty" type="number" integer positive placeholder="e.g. 1" />
           </FormSection>
           <FormSection title="Note" contentClassName="block">
-            <TextArea name="note" label="Note (optional)" placeholder="e.g. Quotation ref, negotiated terms" />
+            <TextArea name="note" label="Note" placeholder="e.g. Quotation ref, negotiated terms" />
           </FormSection>
         </div>
       </div>

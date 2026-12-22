@@ -5,16 +5,11 @@ import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Scale } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import {
-  PurchaseActionValues,
-  type PurchaseDetail,
-  type PurchaseItemComparison,
-  purchaseStatusConfig,
-} from '@/schemas/purchases';
+import { PurchaseActionValues, type PurchaseDetail, type PurchaseItemComparison } from '@/schemas/purchases';
 import { CategoryFilter } from '@/selectors/category';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { PurchaseCoverage } from '../../PurchaseCoverage';
-import { coveragePercent } from '../../purchaseState';
+import { buyingTip, coveragePercent } from '../../purchaseState';
 import { PurchaseItemAllocations } from '../items/PurchaseItemAllocations';
 import { PurchaseItemQuotes } from '../items/PurchaseItemQuotes';
 import { usePurchaseItemBucketOptions } from '../items/usePurchaseItemBucketOptions';
@@ -33,7 +28,7 @@ export const PurchaseComparisonTab: React.FC<PurchaseComparisonTabProps> = ({ bi
   const comparisonQuery = binding.processing.usePurchaseItemComparison(purchase.id);
   const { data: actions } = binding.usePurchaseActions(purchase.id);
   const canAllocate = actions.availableActions.includes(PurchaseActionValues.EDIT_ALLOCATIONS);
-  const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
+  const closedTip = buyingTip(purchase);
 
   const bucketOptions = usePurchaseItemBucketOptions(binding, purchase.id);
 

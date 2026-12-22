@@ -2,6 +2,7 @@ import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-ite
 import { PO_PURCHASES } from '@vritti/commerce-permissions/purchases';
 import type { ProcessingPurchasesBinding } from '@/components/purchases/bindings';
 import {
+  PURCHASE_ACTIVITIES_KEY,
   PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
   PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
   PURCHASE_ITEM_COMPARISON_KEY,
@@ -15,6 +16,7 @@ import {
   useAddPurchaseAllocationsFromPreferred,
   useAddPurchaseAllocationsFromQuotation,
   useAddPurchaseItem,
+  useApprovePurchase,
   useBulkAddPurchaseItems,
   useBulkRemovePurchaseItems,
   useCancelPurchase,
@@ -28,6 +30,7 @@ import {
   useOrderListedPurchaseItems,
   usePurchase,
   usePurchaseActions,
+  usePurchaseAllocationReleasePreview,
   usePurchaseCounts,
   usePurchaseDocuments,
   usePurchaseItem,
@@ -47,18 +50,25 @@ import {
   usePurchaseReleasePreview,
   usePurchaseSuppliers,
   usePurchasesTable,
+  useRejectPurchase,
   useReleaseListedPurchaseItems,
+  useReleasePurchaseAllocations,
   useReleasePurchaseItems,
   useRemovePurchaseAllocation,
   useRemovePurchaseItem,
   useRequestPurchaseQuotation,
   useSetItemSitePurchasingGroup,
   useSetPurchaseItemsDefaultOrderDate,
+  useSetPurchaseItemsNeededBy,
+  useSubmitPurchase,
+  useUnreleasePurchaseAllocations,
   useUnreleasePurchaseItems,
   useUpdatePurchaseAllocation,
   useUpdatePurchaseItem,
+  useWithdrawPurchase,
 } from '@/hooks/purchasing-org/purchases';
 import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
+import { purchasePath } from '@/services/purchasing-org/purchases.service';
 import { purchaseOrdersPath } from '@/utils/featurePaths';
 
 // The purchasing organization's purchases: each item is for one of its sites; it buys them — raised by itself or by a
@@ -75,7 +85,8 @@ export const binding = {
   tableKey: PURCHASES_TABLE_KEY,
   tableSlug: 'commerce-po-purchases',
   purchaseTableSlug: (id, table) => `commerce-po-purchase-${id}-${table}`,
-  purchaseTableKeys: { items: PURCHASE_ITEMS_TABLE_KEY },
+  purchasePath,
+  purchaseTableKeys: { items: PURCHASE_ITEMS_TABLE_KEY, activity: PURCHASE_ACTIVITIES_KEY },
   purchaseItemTableSlug: (id, itemId, table) => `commerce-po-purchase-${id}-item-${itemId}-${table}`,
   purchaseItemTableKeys: {
     allocations: PURCHASE_ITEM_ALLOCATIONS_TABLE_KEY,
@@ -104,11 +115,17 @@ export const binding = {
   useUpdateItem: useUpdatePurchaseItem,
   useRemoveItem: useRemovePurchaseItem,
   useBulkRemoveItems: useBulkRemovePurchaseItems,
+  useSetItemsNeededBy: useSetPurchaseItemsNeededBy,
 
   addItems: {
     tableSlug: 'commerce-po-purchase-add-items',
     tableKey: PURCHASE_ITEM_CANDIDATES_TABLE_KEY,
     useTable: usePurchaseItemCandidatesTable,
+  },
+
+  submitting: {
+    useSubmit: useSubmitPurchase,
+    useWithdraw: useWithdrawPurchase,
   },
 
   processing: {
@@ -128,6 +145,7 @@ export const binding = {
     usePurchaseItemComparison,
     usePurchaseQuotationsTable,
     usePurchaseReleasePreview,
+    usePurchaseAllocationReleasePreview,
 
     useCreate: useCreatePurchase,
     useEnableQuotations: useEnablePurchaseQuotations,
@@ -145,6 +163,10 @@ export const binding = {
     useRemoveAllocation: useRemovePurchaseAllocation,
     useReleaseItems: useReleasePurchaseItems,
     useUnreleaseItems: useUnreleasePurchaseItems,
+    useApprove: useApprovePurchase,
+    useReject: useRejectPurchase,
+    useReleaseAllocations: useReleasePurchaseAllocations,
+    useUnreleaseAllocations: useUnreleasePurchaseAllocations,
 
     itemList: {
       tableSlug: 'commerce-po-purchase-items',

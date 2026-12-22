@@ -1,13 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
-import { SITE_PURCHASE_VIEWS, type SitePurchaseView } from '../../constants/purchase.constants';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsEnum, IsOptional } from 'class-validator';
+import { PURCHASE_OWNERSHIPS, type PurchaseOwnership } from '../../constants/purchase.constants';
 
 export class SitePurchasesTableQueryDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description:
-      "RAISED_HERE lists the purchases the site raised; FOR_THIS_SITE the purchasing organizations' own purchases holding items for the site",
-    enum: SITE_PURCHASE_VIEWS,
+      "SITE lists the purchases the site owns, raised by it or handed to it (Site Purchases); CENTRAL the purchasing organizations' own purchases holding items for the site (Central Purchases); left out, both",
+    enum: PURCHASE_OWNERSHIPS,
   })
-  @IsEnum(SITE_PURCHASE_VIEWS)
-  view: SitePurchaseView;
+  @IsOptional()
+  @IsEnum(PURCHASE_OWNERSHIPS)
+  ownership?: PurchaseOwnership;
 }

@@ -3,8 +3,8 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
-import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
+import { DateTimePicker } from '@vritti/quantum-ui/DateTime';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
@@ -308,8 +308,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       </FormSection>
       <FormSection title="Goods">
         <DateTimePicker name="receivedDate" label="Received" />
-        <TextField name="supplierDeliveryNoteNumber" label="Delivery Note No. (optional)" />
-        <TextArea name="notes" label="Notes (optional)" placeholder="e.g. Two cartons damaged in transit" />
+        <TextField name="supplierDeliveryNoteNumber" label="Delivery Note No." />
+        <TextArea name="notes" label="Notes" placeholder="e.g. Two cartons damaged in transit" />
       </FormSection>
     </>
   );

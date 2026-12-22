@@ -1,6 +1,11 @@
+import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import type { CreatedGoodsReceiptResponseDto } from '@commerce/goods-receipts/dto/response/created-goods-receipt-response.dto';
 import { BulkCreateSitePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-create-site-purchase-items.dto';
 import { BulkDeletePurchaseItemsDto } from '@commerce/purchases/dto/request/bulk-delete-purchase-items.dto';
+import { BulkSetPurchaseItemsNeededByDto } from '@commerce/purchases/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CancelPurchaseDto } from '@commerce/purchases/dto/request/cancel-purchase.dto';
 import { ChangePurchaseNotesDto } from '@commerce/purchases/dto/request/change-purchase-notes.dto';
 import { CreateDirectReceiptDto } from '@commerce/purchases/dto/request/create-direct-receipt.dto';
@@ -68,6 +73,7 @@ import { OrgId } from '@/security/decorators';
 import {
   ApiBulkCreateItems,
   ApiBulkDeleteItems,
+  ApiBulkSetItemsNeededBy,
   ApiCancel,
   ApiChangeNotes,
   ApiCreate,
@@ -78,6 +84,8 @@ import {
   ApiDeleteItem,
   ApiDiscardReceiveWithInvoice,
   ApiFindActions,
+  ApiFindActivities,
+  ApiFindActivityCalendar,
   ApiFindById,
   ApiFindCounts,
   ApiFindDirectReceiptOpenLines,
@@ -97,8 +105,10 @@ import {
   ApiGetItemsTable,
   ApiGetTable,
   ApiPostReceiveWithInvoice,
+  ApiSubmit,
   ApiUpdateItem,
   ApiUpdateReceiveWithInvoice,
+  ApiWithdraw,
 } from './docs/purchases-gateway.docs';
 import { PurchasesGatewayService } from './services/purchases-gateway.service';
 
@@ -195,6 +205,20 @@ export class PurchasesGatewayController {
     return this.service.updateItem(id, itemId, dto);
   }
 
+  // Sets or clears the needed-by date of many items of a purchase the site raised while none is allocated or released
+  @Patch(':id/items/needed-by')
+  @RequirePermission(SITE_PURCHASES.edit)
+  @ApiBulkSetItemsNeededBy()
+  bulkSetItemsNeededBy(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: BulkSetPurchaseItemsNeededByDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `PATCH /commerce-api/site/purchases/${id}/items/needed-by — ${dto.purchaseItemIds.length} selected`,
+    );
+    return this.service.bulkSetItemsNeededBy(id, dto);
+  }
+
   // Replaces a draft Receive with Invoice
   @Put('receive-with-invoices/:invoiceId')
   @RequirePermission(SITE_PURCHASES.receive)
@@ -219,7 +243,7 @@ export class PurchasesGatewayController {
     return this.service.changeNotes(id, dto);
   }
 
-  // Cancels a purchase the site raised while nothing of it is allocated, with a reason
+  // Cancels a draft or rejected purchase the site raised, with a reason
   @Post(':id/cancel')
   @RequirePermission(SITE_PURCHASES.delete)
   @HttpCode(HttpStatus.OK)
@@ -227,6 +251,26 @@ export class PurchasesGatewayController {
   cancel(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/purchases/${id}/cancel`);
     return this.service.cancel(id, dto);
+  }
+
+  // Sends a purchase the site raised to the purchasing organization for approval
+  @Post(':id/submit')
+  @RequirePermission(SITE_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiSubmit()
+  submit(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/purchases/${id}/submit`);
+    return this.service.submit(id);
+  }
+
+  // Takes a submitted purchase the site raised back to a draft
+  @Post(':id/withdraw')
+  @RequirePermission(SITE_PURCHASES.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiWithdraw()
+  withdraw(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/purchases/${id}/withdraw`);
+    return this.service.withdraw(id);
   }
 
   // Posts a draft Receive with Invoice
@@ -272,8 +316,8 @@ export class PurchasesGatewayController {
     return this.service.findReceiveWithInvoiceById(invoiceId);
   }
 
-  // Returns the purchases the site raised, or the purchasing organizations' purchases holding items for it, for the data
-  // table
+  // Returns the purchases the site raised, the purchasing organizations' purchases holding items for it, or both, for the
+  // data table
   @Get('table')
   @RequirePermission(SITE_PURCHASES.view)
   @ApiGetTable()
@@ -282,8 +326,8 @@ export class PurchasesGatewayController {
     @UserId() userId: string,
     @OrgId() orgId: string,
   ): Promise<PurchaseTableResponseDto> {
-    this.logger.log(`GET /commerce-api/site/purchases/table?view=${query.view}`);
-    return this.service.findForTable(query.view, userId, orgId);
+    this.logger.log(`GET /commerce-api/site/purchases/table?ownership=${query.ownership ?? 'all'}`);
+    return this.service.findForTable(query.ownership, userId, orgId);
   }
 
   // Returns one page of the site's items on a purchase with how far each has got
@@ -363,6 +407,33 @@ export class PurchasesGatewayController {
   findActions(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseActionsResponseDto> {
     this.logger.log(`GET /commerce-api/site/purchases/${id}/actions`);
     return this.service.findActions(id);
+  }
+
+  // Returns a page of what was done to a purchase the site sees and by whom, the newest first
+  @Get(':id/activities')
+  @RequirePermission(SITE_PURCHASES.activity.view)
+  @ApiFindActivities()
+  findActivities(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log(`GET /commerce-api/site/purchases/${id}/activities`);
+    return this.service.findActivities(id, query, orgId, userId);
+  }
+
+  // Returns a purchase's activity calendar: its first and last activity, counted by the hour or the day
+  @Get(':id/activities/calendar')
+  @RequirePermission(SITE_PURCHASES.activity.view)
+  @ApiFindActivityCalendar()
+  findActivityCalendar(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log(`GET /commerce-api/site/purchases/${id}/activities/calendar`);
+    return this.service.findActivityCalendar(id, query, userId);
   }
 
   // Counts the site's items on a purchase in each bucket of the items table

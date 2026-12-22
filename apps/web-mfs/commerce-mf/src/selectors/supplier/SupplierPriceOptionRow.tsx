@@ -6,7 +6,7 @@ import { Check, Star } from 'lucide-react';
 import type React from 'react';
 import type { SupplierSelectFields } from '@/schemas/suppliers';
 
-export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,isPreferred,itemPrice,soldUomIds';
+export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,isPreferred,itemPrice,soldUomIds,leadTimeDays';
 
 // A supplier picker's keys in priced mode: its own and the priced ones
 export type PricedSupplierKeys<TKeys extends string> = `${TKeys},${typeof PRICED_SUPPLIER_ADDITIONAL_KEYS}`;

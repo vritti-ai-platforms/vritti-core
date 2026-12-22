@@ -24,8 +24,6 @@ export const PurchaseItemInfoCard: React.FC<PurchaseItemInfoCardProps> = ({ item
         value={`${item.primaryUomSymbol}${item.primaryUomAllowDecimal ? '' : ' · whole units'}`}
       />
       <DetailField label="Source" type="string" value={purchaseItemSourceConfig[item.source].label} />
-      <DetailField label="Needed By" type="date" value={item.neededBy} />
-      <DetailField label="Order Date" type="date" value={item.defaultOrderDate} />
       <DetailField label="Notes" type="string" value={item.notes} className="col-span-full" />
     </CardContent>
   </Card>

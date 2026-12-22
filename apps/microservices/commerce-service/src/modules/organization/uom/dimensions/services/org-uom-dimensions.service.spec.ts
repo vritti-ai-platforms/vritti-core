@@ -1,21 +1,26 @@
 import 'reflect-metadata';
+import type { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import type { UomDomainService } from '@domain/uom/services/uom.service';
 import type { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { uomDimensionActivitySubject } from '@vritti/commerce-activities';
 import { OrgUomDimensionsService } from './org-uom-dimensions.service';
 
-const g = { id: 'g', symbol: 'g' };
-const kg = { id: 'kg', symbol: 'kg' };
-const tonne = { id: 't', symbol: 't' };
+const g = { id: 'g', name: 'Gram', symbol: 'g' };
+const kg = { id: 'kg', name: 'Kilogram', symbol: 'kg' };
+const tonne = { id: 't', name: 'Tonne', symbol: 't' };
 
-function setup(bases: { id: string; symbol: string }[], isPhysical = false) {
+function setup(bases: { id: string; name: string; symbol: string }[], isPhysical = false) {
+  const recordUomDimension = jest.fn();
   const update = jest.fn().mockResolvedValue({ success: true, message: 'Dimension "Weight" updated successfully.' });
   const joinUnits = jest.fn();
   const planJoin = jest.fn((base: unknown, joins: unknown[]) => Promise.resolve({ base, moves: joins }));
   const service = new OrgUomDimensionsService(
     { runInTransaction: jest.fn((run: () => Promise<unknown>) => run()) } as unknown as PrimaryDatabaseService,
     {
-      findById: jest.fn().mockResolvedValue({ id: 'weight', name: 'Weight', isPhysical }),
+      findById: jest
+        .fn()
+        .mockResolvedValue({ id: 'weight', code: 'weight', name: 'Weight', description: null, isPhysical }),
       update,
     } as unknown as UomDimensionsDomainService,
     {
@@ -23,8 +28,9 @@ function setup(bases: { id: string; symbol: string }[], isPhysical = false) {
       planJoin,
       joinUnits,
     } as unknown as UomDomainService,
+    { record: recordUomDimension } as unknown as ActivitiesDomainService,
   );
-  return { service, update, planJoin, joinUnits };
+  return { service, update, planJoin, joinUnits, recordUomDimension };
 }
 
 describe('OrgUomDimensionsService marking a dimension physical', () => {
@@ -61,7 +67,7 @@ describe('OrgUomDimensionsService marking a dimension physical', () => {
   });
 
   it('marks it and makes the other base units derive from the picked one, checking first', async () => {
-    const { service, update, planJoin, joinUnits } = setup([g, kg]);
+    const { service, update, planJoin, joinUnits, recordUomDimension } = setup([g, kg]);
     await service.update({
       id: 'weight',
       isPhysical: true,
@@ -73,12 +79,25 @@ describe('OrgUomDimensionsService marking a dimension physical', () => {
     expect(joinUnits).toHaveBeenCalledWith({ base: kg, moves: [{ unit: g, ratio }] });
     expect(update).toHaveBeenCalledWith('weight', { isPhysical: true });
     expect(planJoin.mock.invocationCallOrder[0]).toBeLessThan(update.mock.invocationCallOrder[0]);
+    expect(recordUomDimension).toHaveBeenCalledTimes(1);
+    expect(recordUomDimension).toHaveBeenCalledWith(uomDimensionActivitySubject('weight'), {
+      action: 'uom_dimension.made_physical',
+      params: {
+        baseUnit: { id: 'kg', name: 'Kilogram (kg)' },
+        joinedUnits: [{ id: 'g', name: 'Gram (g)', baseUomQty: 1, uomQty: 1000 }],
+      },
+    });
   });
 
   it('turns physical off without touching the units', async () => {
-    const { service, joinUnits, update } = setup([kg], true);
+    const { service, joinUnits, update, recordUomDimension } = setup([kg], true);
     await service.update({ id: 'weight', isPhysical: false });
     expect(joinUnits).not.toHaveBeenCalled();
+    expect(recordUomDimension).toHaveBeenCalledWith(uomDimensionActivitySubject('weight'), {
+      action: 'uom_dimension.changed',
+      params: {},
+      changes: [{ field: 'isPhysical', from: true, to: false }],
+    });
     expect(update).toHaveBeenCalledWith('weight', { isPhysical: false });
   });
 });

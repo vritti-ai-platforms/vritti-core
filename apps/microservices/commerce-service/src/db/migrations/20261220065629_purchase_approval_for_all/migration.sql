@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchases" DROP CONSTRAINT "purchases_approval_chk";--> statement-breakpoint
+ALTER TABLE "commerce"."purchases" ALTER COLUMN "approval_status" SET DEFAULT 'DRAFT'::"commerce"."purchase_approval_status";

@@ -50,6 +50,7 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
   return (
     <Form
       form={form}
+      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, allowDecimal: item.uomAllowDecimal })}
       mutation={updateMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({ inventoryItemId: item.id, data })}

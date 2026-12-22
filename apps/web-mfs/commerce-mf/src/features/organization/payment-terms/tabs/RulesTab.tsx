@@ -4,7 +4,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { CurrencyFieldFilter } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
-import { DateFilter } from '@vritti/quantum-ui/DateFilter';
+import { DateFilter } from '@vritti/quantum-ui/Date';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import {
   useCategoricalColors,

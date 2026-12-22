@@ -1,3 +1,5 @@
+import { COMMERCE_ACTIVITY_SUBJECT_TYPES } from '@vritti/commerce-activities';
+import { ACTIVITY_ACTOR_TYPES, ACTIVITY_PLATFORMS } from '@vritti/platform/activity';
 import { commerceSchema } from './commerce-schema';
 
 export const catalogChannelTypeEnum = commerceSchema.enum('catalog_channel_type', ['APP', 'POS', 'B2B']);
@@ -529,17 +531,25 @@ export const PurchaseStatusValues = {
   CANCELLED: 'CANCELLED',
 } as const satisfies Record<PurchaseStatus, PurchaseStatus>;
 
-export const purchaseQuotationChangeTypeEnum = commerceSchema.enum('purchase_quotation_change_type', [
-  'ENABLED',
-  'DISABLED',
-  'MINIMUM_CHANGED',
+export const purchaseApprovalStatusEnum = commerceSchema.enum('purchase_approval_status', [
+  'DRAFT',
+  'SUBMITTED',
+  'REJECTED',
+  'APPROVED',
 ]);
-export type PurchaseQuotationChangeType = (typeof purchaseQuotationChangeTypeEnum.enumValues)[number];
-export const PurchaseQuotationChangeTypeValues = {
-  ENABLED: 'ENABLED',
-  DISABLED: 'DISABLED',
-  MINIMUM_CHANGED: 'MINIMUM_CHANGED',
-} as const satisfies Record<PurchaseQuotationChangeType, PurchaseQuotationChangeType>;
+export type PurchaseApprovalStatus = (typeof purchaseApprovalStatusEnum.enumValues)[number];
+export const PurchaseApprovalStatusValues = {
+  DRAFT: 'DRAFT',
+  SUBMITTED: 'SUBMITTED',
+  REJECTED: 'REJECTED',
+  APPROVED: 'APPROVED',
+} as const satisfies Record<PurchaseApprovalStatus, PurchaseApprovalStatus>;
+
+export const activityActorTypeEnum = commerceSchema.enum('activity_actor_type', ACTIVITY_ACTOR_TYPES);
+
+export const activityPlatformEnum = commerceSchema.enum('activity_platform', ACTIVITY_PLATFORMS);
+
+export const activitySubjectTypeEnum = commerceSchema.enum('activity_subject_type', COMMERCE_ACTIVITY_SUBJECT_TYPES);
 
 export const purchaseItemSourceEnum = commerceSchema.enum('purchase_item_source', ['MANUAL']);
 export type PurchaseItemSource = (typeof purchaseItemSourceEnum.enumValues)[number];

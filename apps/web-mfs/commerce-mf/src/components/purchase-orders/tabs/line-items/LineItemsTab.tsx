@@ -14,6 +14,7 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
 import { Boxes, CalendarClock, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
@@ -34,7 +35,7 @@ import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
 import { TaxDateCell } from '../../TaxDateCell';
 import { AddPurchaseOrderItemDialog } from './forms/AddPurchaseOrderItemDialog';
 import { UpdatePurchaseOrderItemDialog } from './forms/UpdatePurchaseOrderItemDialog';
-import { LineProblemsMenu } from './problems/LineProblemsMenu';
+import { lineIssuesSummary, purchaseOrderLineIssues } from './problems/purchaseOrderLineIssues';
 import { ScheduleLinesDialog } from './ScheduleLinesDialog';
 
 const LINE_EDITABLE_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'SENT', 'CONFIRMED'];
@@ -138,7 +139,13 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
         size: 220,
         meta: { grow: true },
         cell: ({ row }) => {
-          const lineProblems = problemsByLine.get(row.original.id);
+          const lineProblems = problemsByLine.get(row.original.id) ?? [];
+          const issues = purchaseOrderLineIssues({
+            line: row.original,
+            problems: lineProblems,
+            formatDate: (date) => `${fmt.date(date).primary}`,
+            onOpen: openProblemDocument,
+          });
           return (
             <span className="inline-flex items-center gap-1.5">
               <span className="flex flex-col">
@@ -150,20 +157,11 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 )}
               </span>
               {row.original.cancelledPrimaryQty > 0 && <Badge variant="secondary">Delivery completed</Badge>}
-              {row.original.purchasingBlockedReason !== null && (
-                <Tooltip
-                  content={`Purchasing is blocked at this site: ${row.original.purchasingBlockedReason}. The line can be lowered but not raised.`}
-                >
-                  <Badge variant="destructive">Purchasing blocked</Badge>
-                </Tooltip>
-              )}
-              {lineProblems && (
-                <LineProblemsMenu
-                  itemName={row.original.inventoryItemName}
-                  problems={lineProblems}
-                  onOpen={openProblemDocument}
-                />
-              )}
+              <IssuesIndicator
+                issues={issues}
+                title={row.original.inventoryItemName}
+                summary={lineIssuesSummary(issues, lineProblems)}
+              />
             </span>
           );
         },

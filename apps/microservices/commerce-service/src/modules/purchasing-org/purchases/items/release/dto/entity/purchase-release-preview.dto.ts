@@ -11,6 +11,7 @@ export class PurchaseReleaseDraftDto {
   isNew: boolean;
   needsRate: boolean;
   itemIds: string[];
+  allocationIds: string[];
 }
 
 export class PurchaseReleaseRateDto {
@@ -26,6 +27,8 @@ export class PurchaseReleaseMissingLegalEntityDto {
 
 export class PurchaseReleaseBlockerDto {
   itemId: string;
+  // The allocation it stops, in an allocation release; null in an item release, which stops the whole item
+  allocationId: string | null;
   problems: string[];
   missingLegalEntities: PurchaseReleaseMissingLegalEntityDto[];
 }
@@ -34,5 +37,6 @@ export class PurchaseReleasePreviewDto {
   drafts: PurchaseReleaseDraftDto[];
   ratesNeeded: PurchaseReleaseRateDto[];
   waitingItemIds: string[];
+  waitingAllocationIds: string[];
   blockers: PurchaseReleaseBlockerDto[];
 }

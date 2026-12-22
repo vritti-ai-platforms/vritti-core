@@ -3,10 +3,12 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
+  IsDateString,
   IsNumber,
   IsOptional,
   IsPositive,
   IsUUID,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 
@@ -42,4 +44,16 @@ export class BulkCreatePurchaseItemsDto {
   @ValidateNested({ each: true })
   @Type(() => BulkPurchaseItemDto)
   items: BulkPurchaseItemDto[];
+
+  // The day every item added is needed by
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
+  neededBy?: string;
+
+  // The day the supplier is ordered for every item added, not after today at the site
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'defaultOrderDate must be YYYY-MM-DD' })
+  defaultOrderDate?: string;
 }

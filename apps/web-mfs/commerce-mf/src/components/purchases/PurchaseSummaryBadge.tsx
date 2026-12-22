@@ -5,7 +5,7 @@ interface PurchaseSummaryBadgeProps {
   purchase: Pick<PurchaseTableRow, 'summary'>;
 }
 
-// How far an open purchase's items have got as a whole: not started, sourcing, ordered, partly or fully received
+// Where an open purchase stands: its approval step until it is approved, then how far its items have got as a whole
 export const PurchaseSummaryBadge = ({ purchase }: PurchaseSummaryBadgeProps) => {
   if (!purchase.summary) return null;
   const { label, variant } = purchaseSummaryConfig[purchase.summary];

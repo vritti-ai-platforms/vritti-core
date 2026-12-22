@@ -11,6 +11,7 @@ import {
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
+import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { ListPlus, Pencil, Plus, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -24,7 +25,7 @@ import type { SupplierBillingBinding } from './bindings';
 import { SupplierBillingChargeLineDialog } from './forms/SupplierBillingChargeLineDialog';
 import { SupplierBillingItemLineDialog } from './forms/SupplierBillingItemLineDialog';
 import { invoiceLineMrp } from './lineMrp';
-import { SupplierBillingLineHolds } from './SupplierBillingHoldBadges';
+import { supplierBillingLineIssues } from './SupplierBillingHoldBadges';
 
 interface SupplierBillingLinesTableProps {
   binding: SupplierBillingBinding;
@@ -115,7 +116,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
       {
         id: 'holds',
         header: 'Holds',
-        cell: ({ row }) => <SupplierBillingLineHolds holds={row.original.holds} />,
+        cell: ({ row }) => <IssuesIndicator issues={supplierBillingLineIssues(row.original.holds)} whenEmpty="dash" />,
       },
       {
         id: 'actions',

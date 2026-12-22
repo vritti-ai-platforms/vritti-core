@@ -1,6 +1,6 @@
 import { AddressField } from '@vritti/quantum-ui/AddressField';
 import { Button } from '@vritti/quantum-ui/Button';
-import { DateTimePicker } from '@vritti/quantum-ui/DateTimePicker';
+import { DateTimePicker } from '@vritti/quantum-ui/DateTime';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useOrgCountryCode, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -76,7 +76,6 @@ export const DelhiveryShipmentDialog: React.FC<DelhiveryShipmentDialogProps> = (
           name="pickupEmail"
           label="Pickup contact email"
           type="email"
-          placeholder="Optional"
           description="Needed the first time this site ships with Delhivery, to register it as a pickup place."
         />
       </div>

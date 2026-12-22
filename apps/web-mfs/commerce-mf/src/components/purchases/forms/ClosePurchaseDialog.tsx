@@ -32,7 +32,7 @@ export const ClosePurchaseDialog: React.FC<ClosePurchaseDialogProps> = ({ bindin
     >
       <TextArea
         name="reason"
-        label="Reason (optional)"
+        label="Reason"
         placeholder="e.g. The rest is no longer needed this month"
         description="Saved with the purchase"
       />

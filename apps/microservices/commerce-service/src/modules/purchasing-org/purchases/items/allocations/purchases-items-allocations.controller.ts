@@ -67,10 +67,11 @@ export class PurchasesItemsAllocationsController {
   @MessagePattern({ cmd: 'po.purchases.items.allocations.table' })
   table(
     @Payload() data: { id: string; itemId: string } & TableState,
+    @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const { id, itemId, ...state } = data;
     this.logger.log(`po.purchases.items.allocations.table — id: ${id}, item: ${itemId}`);
-    return this.service.findForItemTable(id, itemId, state);
+    return this.service.findForItemTable(id, itemId, state, sites);
   }
 
   // Removes an allocation of an unreleased item

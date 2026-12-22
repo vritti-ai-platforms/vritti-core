@@ -132,7 +132,6 @@ export const ListingVariantCard: React.FC<ListingVariantCardProps> = ({
                       currencyCode={currencyCode}
                       disabled={!currencyCode}
                       disabledTip="This catalog carries no currency yet. Add one on the Prices tab."
-                      placeholder="Optional"
                     />
                   )}
                 />

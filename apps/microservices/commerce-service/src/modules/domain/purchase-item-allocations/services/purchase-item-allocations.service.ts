@@ -7,8 +7,10 @@ import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptio
 import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
+import { formatISO, parseISO, subDays } from 'date-fns';
 import {
   computeFreeQty,
+  PurchaseApprovalStatusValues,
   type PurchaseItem,
   type PurchaseItemAllocation,
   PurchaseStatusValues,
@@ -26,13 +28,13 @@ import {
   PurchaseItemAllocationsDomainRepository,
 } from '../repositories/purchase-item-allocations.repository';
 
-type EditablePurchase = Pick<AllocationPurchase, 'status' | 'receivingClosedAt'>;
+type EditablePurchase = Pick<AllocationPurchase, 'status' | 'approvalStatus' | 'receivingClosedAt'>;
 
-type EditableItem = Pick<PurchaseItem, 'releasedAt'>;
+type ReleasableAllocation = Pick<PurchaseItemAllocation, 'releasedAt'>;
 
 export interface AllocationContext {
   purchase: AllocationPurchase;
-  item: Pick<PurchaseItem, 'id' | 'releasedAt'>;
+  item: Pick<PurchaseItem, 'id'>;
   supplierId: string;
   allowsUnpriced: boolean;
   supplierCurrencies: string[];
@@ -224,7 +226,7 @@ export class PurchaseItemAllocationsDomainService {
     );
   }
 
-  // Changes an allocation's unit, quantity, price, scheme or order date while its item is not released, raising its
+  // Changes an allocation's unit, quantity, price, scheme or order date while it is not released, raising its
   // quantity no further than the item still needs save rounding up to a whole unit; on a purchase that requires
   // quotations only the quantity and order date change, and an allocation whose terms change no longer follows its
   // quotation line. An entered price marks it priced by hand; a re-pricing the caller worked out for a new order date
@@ -237,7 +239,7 @@ export class PurchaseItemAllocationsDomainService {
     need: AllocationNeed,
     repriced: AllocationPricing | null,
   ): Promise<void> {
-    this.assertEditable(context);
+    this.assertEditable(context, allocation);
     const schemeBefore = repriced ?? allocation;
     const scheme = this.schemeOf(
       dto.schemeBuyQty === undefined ? schemeBefore.schemeBuyQty : dto.schemeBuyQty,
@@ -418,9 +420,21 @@ export class PurchaseItemAllocationsDomainService {
     };
   }
 
-  // The day an allocation is priced and sourced on: its own order date, else when its item is needed, else today
-  orderDayOf(orderDate: string | null, neededBy: string | null, today: string): string {
-    return orderDate ?? neededBy ?? today;
+  // The day an allocation is priced and sourced on: its own order date, else today
+  orderDayOf(orderDate: string | null, today: string): string {
+    return orderDate ?? today;
+  }
+
+  // The latest day to order so the stock arrives when it is needed: the needed-by date less the supplier's lead time in
+  // calendar days, none when nothing is needed by a date; a supplier that gives no lead time delivers the day it is ordered
+  orderByOf(neededBy: string | null, leadTimeDays: number | null): string | null {
+    if (neededBy === null) return null;
+    return formatISO(subDays(parseISO(neededBy), leadTimeDays ?? 0), { representation: 'date' });
+  }
+
+  // Whether a line not yet released is ordered after its order-by date, so it cannot arrive when needed
+  isLateToOrder(orderBy: string | null, orderDay: string, released: boolean): boolean {
+    return !released && orderBy !== null && orderDay > orderBy;
   }
 
   // Whether the allocation was priced from the supplier's list, so a new order date prices it again: not entered by
@@ -429,14 +443,29 @@ export class PurchaseItemAllocationsDomainService {
     return !allocation.isManualPrice && allocation.supplierQuotationItemId === null;
   }
 
-  // Whether an allocation of the item may change: the purchase is open and still receiving and the item is not released
-  isEditable(purchase: EditablePurchase, item: EditableItem): boolean {
-    return this.isPurchaseSourcing(purchase) && item.releasedAt === null;
+  // Whether an allocation may change: the purchase is approved, open and still receiving and the allocation is not
+  // released
+  isEditable(purchase: EditablePurchase, allocation: ReleasableAllocation): boolean {
+    return this.isPurchaseSourcing(purchase) && allocation.releasedAt === null;
   }
 
-  // Removes an allocation while its item is not released
+  // Stamps the given allocations released for ordering by the user at the moment, in the caller's transaction; the caller
+  // has checked each one can be ordered
+  async release(purchase: AllocationPurchase, allocationIds: string[], userId: string | null): Promise<void> {
+    await this.repository.setReleased(allocationIds, { at: new Date(), by: userId });
+    this.logger.log(`Released ${pluralize('allocation', allocationIds.length, true)} on ${purchase.purchaseNumber}`);
+  }
+
+  // Clears the release of the given allocations, in the caller's transaction; the caller has taken them off their draft
+  // POs
+  async unrelease(purchase: AllocationPurchase, allocationIds: string[]): Promise<void> {
+    await this.repository.setReleased(allocationIds, null);
+    this.logger.log(`Unreleased ${pluralize('allocation', allocationIds.length, true)} on ${purchase.purchaseNumber}`);
+  }
+
+  // Removes an allocation while it is not released
   async remove(context: AllocationContext, allocation: PurchaseItemAllocation): Promise<void> {
-    this.assertEditable(context);
+    this.assertEditable(context, allocation);
     await this.repository.delete(allocation.id);
     this.logger.log(`Removed allocation ${allocation.id} from ${context.purchase.purchaseNumber}`);
   }
@@ -483,9 +512,16 @@ export class PurchaseItemAllocationsDomainService {
       .toNumber();
   }
 
-  // Rejects an allocation change unless the purchase is open and still receiving and the item is not released (409)
-  private assertEditable(context: AllocationContext): void {
-    const { purchase, item } = context;
+  // Rejects an allocation change unless the purchase is approved, open and still receiving and, for an existing
+  // allocation, it is not released (409)
+  private assertEditable(context: AllocationContext, allocation?: ReleasableAllocation): void {
+    const { purchase } = context;
+    if (purchase.approvalStatus !== PurchaseApprovalStatusValues.APPROVED) {
+      throw new ConflictException({
+        label: 'Not Approved',
+        detail: `"${purchase.purchaseNumber}" is not approved yet; approve it before allocating.`,
+      });
+    }
     if (!this.isPurchaseSourcing(purchase)) {
       throw new ConflictException({
         label: 'Allocations Locked',
@@ -495,17 +531,21 @@ export class PurchaseItemAllocationsDomainService {
             : `"${purchase.purchaseNumber}" is ${purchase.status.toLowerCase()}, so its allocations cannot change.`,
       });
     }
-    if (item.releasedAt !== null) {
+    if (allocation && allocation.releasedAt !== null) {
       throw new ConflictException({
-        label: 'Allocations Locked',
-        detail: 'This item is released for ordering, so its allocations are locked; unrelease it to change them.',
+        label: 'Allocation Released',
+        detail: 'This allocation is released for ordering, so it is locked; unrelease it to change it.',
       });
     }
   }
 
   // Whether the purchase is open and still receiving, where its allocations may change
   private isPurchaseSourcing(purchase: EditablePurchase): boolean {
-    return purchase.status === PurchaseStatusValues.OPEN && purchase.receivingClosedAt === null;
+    return (
+      purchase.approvalStatus === PurchaseApprovalStatusValues.APPROVED &&
+      purchase.status === PurchaseStatusValues.OPEN &&
+      purchase.receivingClosedAt === null
+    );
   }
 
   // Rejects a second allocation of the same purchase item to the same supplier; the existing one is edited instead

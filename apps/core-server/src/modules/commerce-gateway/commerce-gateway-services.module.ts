@@ -6,6 +6,8 @@ import { SiteDomainModule } from '@domain/site/site.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
 import { ScopedNatsClientService } from '@/services/scoped-nats-client.service';
+import { ActivitiesGatewayService } from './domain/activities/services/activities-gateway.service';
+import { UserActivityGatewayService } from './domain/activities/services/user-activity-gateway.service';
 import { CustomerBillingDocumentsService } from './domain/customer-billing/services/customer-billing-documents.service';
 import { CustomerBillingNamesService } from './domain/customer-billing/services/customer-billing-names.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
@@ -121,6 +123,8 @@ const services = [
   CustomerBillingGatewayService,
   PurchasesGatewayService,
   PurchaseNamesService,
+  ActivitiesGatewayService,
+  UserActivityGatewayService,
   StockAdjustmentsGatewayService,
   PoSupplierPricesGatewayService,
   PoSupplierItemsGatewayService,

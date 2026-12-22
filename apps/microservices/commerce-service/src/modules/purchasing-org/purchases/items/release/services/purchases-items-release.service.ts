@@ -7,8 +7,10 @@ import {
 } from '@domain/purchase-items/repositories/purchase-items.repository';
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
+import type { PurchaseAllocationIdsDto } from '@domain/purchases/dto/request/purchase-allocation-ids.dto';
 import type { PurchaseExchangeRateDto } from '@domain/purchases/dto/request/purchase-exchange-rate.dto';
 import type { PurchaseItemIdsDto } from '@domain/purchases/dto/request/purchase-item-ids.dto';
+import type { ReleasePurchaseAllocationsDto } from '@domain/purchases/dto/request/release-purchase-allocations.dto';
 import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
@@ -16,7 +18,7 @@ import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supp
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { ConflictException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -45,17 +47,33 @@ export interface PurchaseReleaseContext {
   purchasingGroupIds?: string;
 }
 
-interface ItemProblems {
+// What keeps an item or an allocation from being released, with the item it belongs to
+interface ReleaseProblems {
+  itemId: string;
   messages: string[];
   missingLegalEntities: PurchaseReleaseMissingLegalEntityDto[];
 }
 
+// One purchase's part of a release: its items concerned, the allocations to release, and what keeps each released unit
+// (an item in an item release, an allocation in an allocation release) from going, keyed by its id
 interface ReleaseCandidates {
   purchase: PurchaseRow;
   items: PurchaseItemRow[];
   allocations: OrderingAllocationRow[];
-  problems: Map<string, ItemProblems>;
+  problems: Map<string, ReleaseProblems>;
 }
+
+// What the checks found: an item's own problems (its group, its site's block, its quotations) apart from each
+// allocation's (its supplier's terms, enrollment, sourcing and price)
+interface FoundProblems {
+  ofItem: Map<string, string[]>;
+  ofAllocation: Map<string, ReleaseProblems>;
+}
+
+// Whether a release names items (each releasing all its allocations still to release) or allocations
+type ReleaseUnit = 'item' | 'allocation';
+
+const UNIT_FIELD: Record<ReleaseUnit, string> = { item: 'itemIds', allocation: 'allocationIds' };
 
 interface SiteOrdering {
   ordered: OrderingAllocationRow[];
@@ -80,34 +98,139 @@ export class PurchasesItemsReleaseService {
     private readonly orderingService: PurchaseOrderingService,
   ) {}
 
-  // Releases fully allocated items of an open purchase for ordering, refused whole naming each item that cannot be
-  // released and why: its suppliers are orderable at the item's site on their purchasing-org terms and enrolled in the
-  // site's legal entity, the site carries and buys the item from them, it has the quotations the purchase requires and
-  // every allocation is priced unless its supplier's invoice prices it. In one transaction the items are stamped released,
-  // the allocations of suppliers that order on purchase orders (our own sites included) join the open draft PO of their
-  // item's site, supplier, purchasing group and currency in the site's legal entity; direct purchases and receipts wait
-  // to be received
+  // Releases fully allocated items of an open purchase for ordering: each item's allocations still to release, refused
+  // whole naming each item that cannot be released and why — its suppliers are orderable at the item's site on their
+  // purchasing-org terms and enrolled in the site's legal entity, the site carries and buys the item from them, it has the
+  // quotations the purchase requires and every allocation is priced unless its supplier's invoice prices it. In one
+  // transaction the allocations are stamped released and those of suppliers that order on purchase orders (our own sites
+  // included) join the open draft PO of their item's site, supplier, purchasing group and currency in the site's legal
+  // entity; direct purchases and receipts wait to be received
   release(dto: ReleasePurchaseItemsDto, context: PurchaseReleaseContext): Promise<SuccessResponseDto> {
     return this.releaseAcrossPurchases([{ id: dto.id, itemIds: dto.itemIds }], dto.exchangeRates, context);
   }
 
   // Releases items of several open purchases at once as release does for one: every item is checked first and the whole
-  // release refused naming each item that cannot go, then in one transaction the items are stamped released and the
-  // allocations that order first join their draft POs, site by site
+  // release refused naming each item that cannot go
   async releaseAcrossPurchases(
     groups: PurchaseItemIdsDto[],
     exchangeRates: PurchaseExchangeRateDto[] | undefined,
     context: PurchaseReleaseContext,
   ): Promise<SuccessResponseDto> {
     const candidates: ReleaseCandidates[] = [];
-    for (const group of groups) candidates.push(await this.findCandidates(group, context));
+    for (const group of groups) candidates.push(await this.findItemCandidates(group, context));
+    return this.releaseCandidates(candidates, exchangeRates, context, 'item');
+  }
+
+  // Releases the given allocations of an open purchase on their own, as an item release does for all of an item's, without
+  // waiting for the item to be fully allocated; refused whole naming each allocation that cannot go and why
+  async releaseAllocations(
+    dto: ReleasePurchaseAllocationsDto,
+    context: PurchaseReleaseContext,
+  ): Promise<SuccessResponseDto> {
+    const candidates = await this.findAllocationCandidates(dto, context);
+    return this.releaseCandidates([candidates], dto.exchangeRates, context, 'allocation');
+  }
+
+  // Takes released items back while nothing of them is past a draft PO: every released allocation of each item comes off
+  // its draft (a draft left empty is deleted) and its release is cleared, in one transaction
+  async unrelease(dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    this.purchasesRepository.assertOpen(purchase, 'Cannot Unrelease');
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
+    this.itemsService.assertCallersGroup(items);
+    const allocations = (
+      await this.allocationsService.findForOrdering({ purchaseId: purchase.id, released: true })
+    ).filter((allocation) => dto.itemIds.includes(allocation.purchaseItemId));
+    const releasedItemIds = new Set(allocations.map((allocation) => allocation.purchaseItemId));
+    const notReleased = items
+      .filter((item) => !releasedItemIds.has(item.id))
+      .map((item) => ({ field: `itemIds.${item.id}`, message: 'Not released' }));
+    const change = await this.takeBack(purchase, allocations, 'item', notReleased);
+    this.logger.log(`purchases.items.unrelease — ${purchase.purchaseNumber}, items: ${items.length}`);
+    return {
+      success: true,
+      message: [
+        `${pluralize('item', items.length, true)} on "${purchase.purchaseNumber}" back to allocating.`,
+        this.deletedDraftsMessage(change.deletedOrderNumbers),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    };
+  }
+
+  // Takes released allocations back on their own while nothing of them is past a draft PO, as unrelease does for all of an
+  // item's
+  async unreleaseAllocations(dto: PurchaseAllocationIdsDto): Promise<SuccessResponseDto> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+    this.purchasesRepository.assertOpen(purchase, 'Cannot Unrelease');
+    const allocations = await this.allocationsOnPurchase(purchase, dto.allocationIds);
+    this.itemsService.assertCallersGroup(
+      await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
+        purchase.id,
+        _.uniq(allocations.map((allocation) => allocation.purchaseItemId)),
+      ),
+    );
+    const notReleased = allocations
+      .filter((allocation) => allocation.releasedAt === null)
+      .map((allocation) => ({ field: `allocationIds.${allocation.id}`, message: 'Not released' }));
+    const change = await this.takeBack(
+      purchase,
+      allocations.filter((allocation) => allocation.releasedAt !== null),
+      'allocation',
+      notReleased,
+    );
+    this.logger.log(`purchases.allocations.unrelease — ${purchase.purchaseNumber}, allocations: ${allocations.length}`);
+    return {
+      success: true,
+      message: [
+        `${pluralize('allocation', allocations.length, true)} on "${purchase.purchaseNumber}" back to allocating.`,
+        this.deletedDraftsMessage(change.deletedOrderNumbers),
+      ]
+        .filter(Boolean)
+        .join(' '),
+    };
+  }
+
+  // Previews an item release: per site, supplier, purchasing group and currency the open draft PO the items join or that a
+  // new one is made in the site's legal entity and whether it needs a rate, the items that wait to be received directly,
+  // and what keeps each item from being released, naming the legal entities a supplier is not enrolled in
+  async findReleasePreview(
+    dto: PurchaseItemIdsDto,
+    context: PurchaseReleaseContext,
+  ): Promise<PurchaseReleasePreviewDto> {
+    return this.previewOf(await this.findItemCandidates(dto, context), 'item', context);
+  }
+
+  // Previews an allocation release as findReleasePreview does an item release, what keeps each allocation from going
+  async findAllocationReleasePreview(
+    dto: PurchaseAllocationIdsDto,
+    context: PurchaseReleaseContext,
+  ): Promise<PurchaseReleasePreviewDto> {
+    return this.previewOf(await this.findAllocationCandidates(dto, context), 'allocation', context);
+  }
+
+  // Whether the caller may order for a purchasing group: the row has none, or the caller is limited to no groups or to it
+  isCallerGroup(purchasingGroupId: string, context: PurchaseReleaseContext): boolean {
+    if (!context.purchasingGroupIds) return true;
+    return context.purchasingGroupIds.split(',').includes(purchasingGroupId);
+  }
+
+  // Releases what the candidates name: refused whole while any unit has a problem, then every allocation is checked
+  // buyable, the drafts it joins planned and their rates required, and in one transaction the allocations are stamped
+  // released and those that order first join their draft POs, site by site
+  private async releaseCandidates(
+    candidates: ReleaseCandidates[],
+    exchangeRates: PurchaseExchangeRateDto[] | undefined,
+    context: PurchaseReleaseContext,
+    unit: ReleaseUnit,
+  ): Promise<SuccessResponseDto> {
     const problems = new Map(candidates.flatMap((candidate) => [...candidate.problems.entries()]));
     if (problems.size > 0) {
       throw new ConflictException({
-        label: 'Items Need Attention',
-        detail: `${pluralize('selected item', problems.size, true)} cannot be released; fix or untick them and release again.`,
-        errors: [...problems.entries()].map(([itemId, problem]) => ({
-          field: `itemIds.${itemId}`,
+        label: unit === 'item' ? 'Items Need Attention' : 'Allocations Need Attention',
+        detail: `${pluralize(unit === 'item' ? 'selected item' : 'selected allocation', problems.size, true)} cannot be released; fix or untick them and release again.`,
+        errors: [...problems.entries()].map(([id, problem]) => ({
+          field: `${UNIT_FIELD[unit]}.${id}`,
           message: problem.messages.join('; '),
         })),
       });
@@ -133,9 +256,9 @@ export class PurchasesItemsReleaseService {
 
     const drafts = await this.database.runInTransaction(async () => {
       for (const candidate of candidates) {
-        await this.itemsService.release(
+        await this.allocationsService.release(
           candidate.purchase,
-          candidate.items.map((item) => item.id),
+          candidate.allocations.map((allocation) => allocation.id),
           context.userId,
         );
       }
@@ -145,101 +268,95 @@ export class PurchasesItemsReleaseService {
       }
       return joined;
     });
-    const itemCount = _.sumBy(candidates, (candidate) => candidate.items.length);
-    const waitingCount = _.uniq(
-      allocations
-        .filter((allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType))
-        .map((allocation) => allocation.purchaseItemId),
-    ).length;
+    const waiting = allocations.filter(
+      (allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType),
+    );
+    const releasedCount =
+      unit === 'item' ? _.sumBy(candidates, (candidate) => candidate.items.length) : allocations.length;
+    const waitingCount =
+      unit === 'item' ? _.uniq(waiting.map((allocation) => allocation.purchaseItemId)).length : waiting.length;
     const where =
       candidates.length === 1
         ? `"${candidates[0].purchase.purchaseNumber}"`
         : pluralize('purchase', candidates.length, true);
-    this.logger.log(`purchases.items.release — ${where}, items: ${itemCount}, draft POs: ${drafts.length}`);
+    this.logger.log(`purchases.${unit}s.release — ${where}, ${unit}s: ${releasedCount}, draft POs: ${drafts.length}`);
     const draftNumbers = _.uniq(drafts.map((draft) => (draft.isNew ? `${draft.poNumber} (new)` : draft.poNumber)));
     return {
       success: true,
       message: [
-        `${pluralize('item', itemCount, true)} released on ${where}.`,
+        `${pluralize(unit, releasedCount, true)} released on ${where}.`,
         draftNumbers.length > 0
           ? `On draft ${pluralize('purchase order', draftNumbers.length)} ${draftNumbers.join(', ')}.`
           : '',
-        waitingCount > 0 ? `${pluralize('item', waitingCount, true)} wait to be received directly.` : '',
+        waitingCount > 0 ? `${pluralize(unit, waitingCount, true)} wait to be received directly.` : '',
       ]
         .filter(Boolean)
         .join(' '),
     };
   }
 
-  // Takes released items back to allocating while nothing of them is past a draft PO: their schedule lines come off the
-  // drafts (a draft left empty is deleted) and their release is cleared, in one transaction
-  async unrelease(dto: PurchaseItemIdsDto): Promise<SuccessResponseDto> {
-    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
-    this.purchasesRepository.assertOpen(purchase, 'Cannot Unrelease');
-    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
-    this.itemsService.assertCallersGroup(items);
-    const allocations = await this.allocationsService.findForOrdering({ purchaseId: purchase.id });
-    const allocationItem = new Map(
-      allocations
-        .filter((allocation) => dto.itemIds.includes(allocation.purchaseItemId))
-        .map((allocation) => [allocation.id, allocation.purchaseItemId]),
+  // Takes released allocations off their draft POs and clears their release in one transaction, refused whole (with the
+  // errors the caller found) while any is on a PO past its draft
+  private async takeBack(
+    purchase: PurchaseRow,
+    allocations: OrderingAllocationRow[],
+    unit: ReleaseUnit,
+    errors: { field: string; message: string }[],
+  ): Promise<{ deletedOrderNumbers: string[] }> {
+    const unitOf = new Map(
+      allocations.map((allocation) => [allocation.id, unit === 'item' ? allocation.purchaseItemId : allocation.id]),
     );
     const scheduleLines = (await this.scheduleLinesService.findForPurchase(purchase.id)).filter(
       (scheduleLine) =>
-        scheduleLine.purchaseItemAllocationId !== null && allocationItem.has(scheduleLine.purchaseItemAllocationId),
+        scheduleLine.purchaseItemAllocationId !== null && unitOf.has(scheduleLine.purchaseItemAllocationId),
     );
     const isLive = (status: string) =>
       status !== PurchaseOrderStatusValues.CANCELLED && status !== PurchaseOrderStatusValues.REJECTED;
-    const errors = items.flatMap((item) => {
-      if (item.releasedAt === null) return [{ field: `itemIds.${item.id}`, message: 'Not released' }];
-      const pastDraft = scheduleLines.find(
+    const pastDraft = _.uniqBy(
+      scheduleLines.filter(
         (scheduleLine) =>
-          allocationItem.get(scheduleLine.purchaseItemAllocationId ?? '') === item.id &&
           scheduleLine.poStatus !== PurchaseOrderStatusValues.DRAFT &&
           isLive(scheduleLine.poStatus) &&
           new Decimal(scheduleLine.primaryUomQty).gt(scheduleLine.cancelledPrimaryQty),
-      );
-      return pastDraft ? [{ field: `itemIds.${item.id}`, message: `On ${pastDraft.poNumber} past its draft` }] : [];
-    });
-    if (errors.length > 0) {
+      ),
+      (scheduleLine) => unitOf.get(scheduleLine.purchaseItemAllocationId ?? ''),
+    ).map((scheduleLine) => ({
+      field: `${UNIT_FIELD[unit]}.${unitOf.get(scheduleLine.purchaseItemAllocationId ?? '')}`,
+      message: `On ${scheduleLine.poNumber} past its draft`,
+    }));
+    const refused = [...errors, ...pastDraft];
+    if (refused.length > 0) {
       throw new ConflictException({
-        label: 'Items Need Attention',
-        detail: `${pluralize('selected item', errors.length, true)} cannot be unreleased; cancel what is ordered of them on the purchase order instead.`,
-        errors,
+        label: unit === 'item' ? 'Items Need Attention' : 'Allocations Need Attention',
+        detail: `${pluralize(unit === 'item' ? 'selected item' : 'selected allocation', refused.length, true)} cannot be unreleased; cancel what is ordered of them on the purchase order instead.`,
+        errors: refused,
       });
     }
     const drafted = scheduleLines.filter((scheduleLine) => scheduleLine.poStatus === PurchaseOrderStatusValues.DRAFT);
-
-    const change = await this.database.runInTransaction(async () => {
+    return this.database.runInTransaction(async () => {
       const removed = await this.orderingService.removeScheduleLines(drafted);
-      await this.itemsService.unrelease(
+      await this.allocationsService.unrelease(
         purchase,
-        items.map((item) => item.id),
+        allocations.map((allocation) => allocation.id),
       );
       return removed;
     });
-    this.logger.log(`purchases.items.unrelease — ${purchase.purchaseNumber}, items: ${items.length}`);
-    return {
-      success: true,
-      message: [
-        `${pluralize('item', items.length, true)} on "${purchase.purchaseNumber}" back to allocating.`,
-        change.deletedOrderNumbers.length > 0
-          ? `Draft ${pluralize('purchase order', change.deletedOrderNumbers.length)} ${change.deletedOrderNumbers.join(', ')} left empty and deleted.`
-          : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-    };
   }
 
-  // Previews a release: per site, supplier, purchasing group and currency the open draft PO the items join or that a new
-  // one is made in the site's legal entity and whether it needs a rate, the items that wait to be received directly, and
-  // what keeps each item from being released, naming the legal entities a supplier is not enrolled in
-  async findReleasePreview(
-    dto: PurchaseItemIdsDto,
+  // The sentence naming the draft POs a take-back left empty and deleted, or nothing
+  private deletedDraftsMessage(deletedOrderNumbers: string[]): string {
+    return deletedOrderNumbers.length > 0
+      ? `Draft ${pluralize('purchase order', deletedOrderNumbers.length)} ${deletedOrderNumbers.join(', ')} left empty and deleted.`
+      : '';
+  }
+
+  // A release's preview: the drafts its allocations join, the rates they need, what waits to be received directly and
+  // what keeps each unit from going
+  private async previewOf(
+    { allocations, problems }: ReleaseCandidates,
+    unit: ReleaseUnit,
     context: PurchaseReleaseContext,
   ): Promise<PurchaseReleasePreviewDto> {
-    const { allocations, problems } = await this.findCandidates(dto, context);
     const orderings = this.orderingsOf(allocations, undefined, context);
     const plans = (
       await Promise.all(orderings.map(({ ordered, ordering }) => this.orderingService.planDrafts(ordered, ordering)))
@@ -250,6 +367,9 @@ export class PurchasesItemsReleaseService {
     const ratesNeeded = plans
       .filter((plan) => plan.needsRate)
       .map((plan) => ({ currencyCode: plan.currencyCode, toCurrencyCode: plan.leCurrencyCode }));
+    const waiting = allocations.filter(
+      (allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType),
+    );
     return {
       drafts: plans.map((plan) => ({
         siteId: plan.siteId,
@@ -264,64 +384,133 @@ export class PurchasesItemsReleaseService {
         isNew: plan.draft === null,
         needsRate: plan.needsRate,
         itemIds: itemIdsOf(plan.allocationIds),
+        allocationIds: plan.allocationIds,
       })),
       ratesNeeded: _.uniqBy(ratesNeeded, (rate) => `${rate.currencyCode}|${rate.toCurrencyCode}`),
-      waitingItemIds: _.uniq(
-        allocations
-          .filter((allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType))
-          .map((allocation) => allocation.purchaseItemId),
-      ),
-      blockers: [...problems.entries()].map(([itemId, problem]) => ({
-        itemId,
+      waitingItemIds: _.uniq(waiting.map((allocation) => allocation.purchaseItemId)),
+      waitingAllocationIds: waiting.map((allocation) => allocation.id),
+      blockers: [...problems.entries()].map(([id, problem]) => ({
+        itemId: problem.itemId,
+        allocationId: unit === 'allocation' ? id : null,
         problems: problem.messages,
         missingLegalEntities: problem.missingLegalEntities,
       })),
     };
   }
 
-  // Whether the caller may order for a purchasing group: the row has none, or the caller is limited to no groups or to it
-  isCallerGroup(purchasingGroupId: string, context: PurchaseReleaseContext): boolean {
-    if (!context.purchasingGroupIds) return true;
-    return context.purchasingGroupIds.split(',').includes(purchasingGroupId);
-  }
-
-  // Loads the purchase, the named items and their allocations, and works out what keeps each item from being released
-  private async findCandidates(dto: PurchaseItemIdsDto, context: PurchaseReleaseContext): Promise<ReleaseCandidates> {
-    const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
+  // Loads an approved, open purchase still receiving, where items and allocations may be released
+  private async purchaseForRelease(id: string): Promise<PurchaseRow> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     this.purchasesRepository.assertOpen(purchase, 'Cannot Release');
+    this.purchasesRepository.assertApproved(purchase, 'Cannot Release');
     if (purchase.receivingClosedAt) {
       throw new ConflictException({
         label: 'Cannot Release',
         detail: `"${purchase.purchaseNumber}" is closed for receiving, so nothing more is released on it.`,
       });
     }
+    return purchase;
+  }
+
+  // The named allocations of a purchase's items, refusing any it does not have
+  private async allocationsOnPurchase(
+    purchase: PurchaseRow,
+    allocationIds: string[],
+  ): Promise<OrderingAllocationRow[]> {
+    const allocations = await this.allocationsService.findForOrdering({ purchaseId: purchase.id, allocationIds });
+    if (allocations.length !== allocationIds.length) {
+      throw new NotFoundException(`An allocation was not found on "${purchase.purchaseNumber}".`);
+    }
+    return allocations;
+  }
+
+  // The named items of a purchase, the allocations of theirs still to release, and what keeps each item from being
+  // released: already released in full, not fully allocated, its own checks and every one of those allocations'
+  private async findItemCandidates(
+    dto: PurchaseItemIdsDto,
+    context: PurchaseReleaseContext,
+  ): Promise<ReleaseCandidates> {
+    const purchase = await this.purchaseForRelease(dto.id);
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, dto.itemIds);
-    const allocations = (await this.allocationsService.findForOrdering({ purchaseId: purchase.id })).filter(
-      (allocation) => dto.itemIds.includes(allocation.purchaseItemId),
-    );
-    const problems = await this.findProblems(purchase, items, allocations, context);
+    const allocations = (
+      await this.allocationsService.findForOrdering({ purchaseId: purchase.id, released: false })
+    ).filter((allocation) => dto.itemIds.includes(allocation.purchaseItemId));
+    const found = await this.findProblems(purchase, items, allocations, context);
+    const allocationsOf = _.groupBy(allocations, 'purchaseItemId');
+    const problems = new Map<string, ReleaseProblems>();
+    for (const item of items) {
+      const status =
+        item.releasedAt !== null
+          ? ['Already released']
+          : new Decimal(item.allocatedPrimaryQty).lt(item.primaryQty)
+            ? ['Not fully allocated']
+            : [];
+      const merged = this.mergedProblems(item.id, status, found, allocationsOf[item.id] ?? []);
+      if (merged) problems.set(item.id, merged);
+    }
     return { purchase, items, allocations, problems };
   }
 
-  // Names what keeps each item from being released, keyed by item; an item missing from the map may be released. Each
-  // item is checked at its own site: the supplier's terms in force there, the site's block and sourcing rules, the
-  // quotations posted for it, and that the supplier is enrolled in the site's legal entity, which bills what it orders;
-  // a stock transfer from one of our sites needs no enrollment there but the supplying site must still carry the item
-  // unblocked
+  // The named allocations of a purchase, those still to release, and what keeps each from being released: already
+  // released, its item's own checks and its own
+  private async findAllocationCandidates(
+    dto: PurchaseAllocationIdsDto,
+    context: PurchaseReleaseContext,
+  ): Promise<ReleaseCandidates> {
+    const purchase = await this.purchaseForRelease(dto.id);
+    const named = await this.allocationsOnPurchase(purchase, dto.allocationIds);
+    const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
+      purchase.id,
+      _.uniq(named.map((allocation) => allocation.purchaseItemId)),
+    );
+    const allocations = named.filter((allocation) => allocation.releasedAt === null);
+    const found = await this.findProblems(purchase, items, allocations, context);
+    const problems = new Map<string, ReleaseProblems>();
+    for (const allocation of named) {
+      const merged =
+        allocation.releasedAt !== null
+          ? { itemId: allocation.purchaseItemId, messages: ['Already released'], missingLegalEntities: [] }
+          : this.mergedProblems(allocation.purchaseItemId, [], found, [allocation]);
+      if (merged) problems.set(allocation.id, merged);
+    }
+    return { purchase, items, allocations, problems };
+  }
+
+  // An item's status messages, its own checks and the named allocations' problems as one, or undefined when none
+  private mergedProblems(
+    itemId: string,
+    status: string[],
+    found: FoundProblems,
+    allocations: OrderingAllocationRow[],
+  ): ReleaseProblems | undefined {
+    const ofAllocations = allocations.flatMap((allocation) => {
+      const problem = found.ofAllocation.get(allocation.id);
+      return problem ? [problem] : [];
+    });
+    const messages = [
+      ...status,
+      ...(found.ofItem.get(itemId) ?? []),
+      ...ofAllocations.flatMap((problem) => problem.messages),
+    ];
+    if (messages.length === 0) return undefined;
+    return {
+      itemId,
+      messages,
+      missingLegalEntities: ofAllocations.flatMap((problem) => problem.missingLegalEntities),
+    };
+  }
+
+  // Works out what keeps items and allocations from being released, each item checked at its own site: the item's group,
+  // its site's block and the quotations posted for it; each allocation its supplier's terms in force there, the site's
+  // sourcing rules, that the supplier is enrolled in the site's legal entity, which bills what it orders (a stock transfer
+  // from one of our sites needs no enrollment there but the supplying site must still carry the item unblocked), and its
+  // price
   private async findProblems(
     purchase: PurchaseRow,
     items: PurchaseItemRow[],
     allocations: OrderingAllocationRow[],
     context: PurchaseReleaseContext,
-  ): Promise<Map<string, ItemProblems>> {
-    const problems = new Map<string, ItemProblems>();
-    const problemsOf = (itemId: string) => {
-      const existing = problems.get(itemId) ?? { messages: [], missingLegalEntities: [] };
-      problems.set(itemId, existing);
-      return existing;
-    };
-    const add = (itemId: string, message: string) => problemsOf(itemId).messages.push(message);
-    const allocationsOf = _.groupBy(allocations, 'purchaseItemId');
+  ): Promise<FoundProblems> {
     const siteIds = _.uniq(items.map((item) => item.siteId));
     const supplierSites = _.uniqBy(allocations, (allocation) => `${allocation.supplierId}|${allocation.siteId}`);
     const termsKey = (supplierId: string, siteId: string) => `${supplierId}|${siteId}`;
@@ -357,7 +546,7 @@ export class PurchasesItemsReleaseService {
               )
               .map((allocation) => ({
                 inventoryItemId: allocation.inventoryItemId,
-                onDate: allocation.orderDate ?? allocation.neededBy,
+                onDate: allocation.orderDate,
               })),
           ),
         ),
@@ -400,50 +589,56 @@ export class PurchasesItemsReleaseService {
     );
     const quotingOf = new Map(quoting.flatMap((counts) => [...counts.entries()]));
 
+    const ofItem = new Map<string, string[]>();
+    const addToItem = (itemId: string, message: string) => ofItem.set(itemId, [...(ofItem.get(itemId) ?? []), message]);
     for (const item of items) {
-      if (item.releasedAt !== null) {
-        add(item.id, 'Already released');
-        continue;
+      if (!this.isCallerGroup(item.purchasingGroupId, context)) {
+        addToItem(item.id, 'Its purchasing group is not one of yours');
       }
-      if (new Decimal(item.allocatedPrimaryQty).lt(item.primaryQty)) add(item.id, 'Not fully allocated');
-      if (!this.isCallerGroup(item.purchasingGroupId, context))
-        add(item.id, 'Its purchasing group is not one of yours');
-      if (blockedAtSite.has(`${item.siteId}|${item.inventoryItemId}`)) add(item.id, 'Purchasing blocked at its site');
+      if (blockedAtSite.has(`${item.siteId}|${item.inventoryItemId}`))
+        addToItem(item.id, 'Purchasing blocked at its site');
       if (purchase.quotationsRequired && (quotingOf.get(item.id) ?? 0) < purchase.minQuotations) {
-        add(item.id, `Fewer than ${pluralize('posted quotation', purchase.minQuotations, true)}`);
-      }
-      for (const allocation of allocationsOf[item.id] ?? []) {
-        const supplierTerms = termsOf.get(termsKey(allocation.supplierId, item.siteId));
-        if (allocation.supplyingSiteId !== null) {
-          const status = suppliedAt.get(`${allocation.supplyingSiteId}|${item.inventoryItemId}`);
-          if (!status) add(item.id, `${allocation.supplierName} no longer carries it`);
-          else if (status === SiteItemStatusValues.BLOCKED) add(item.id, `Blocked at ${allocation.supplierName}`);
-        }
-        if (
-          supplierTerms?.legalEntityId &&
-          !supplierTerms.hasLegalEntityRecord &&
-          !transfersStock(supplierTerms.purchaseType)
-        ) {
-          add(item.id, `${allocation.supplierName} is not enrolled in the legal entity of its site`);
-          problemsOf(item.id).missingLegalEntities.push({
-            supplierId: allocation.supplierId,
-            supplierName: allocation.supplierName,
-            legalEntityId: supplierTerms.legalEntityId,
-          });
-        }
-        const supplierProblem = this.supplierTermsService.purchasableProblemOf(
-          supplierTerms && { ...supplierTerms, hasLegalEntityRecord: true },
-        );
-        if (supplierProblem) add(item.id, `${allocation.supplierName}: ${supplierProblem}`);
-        if (unsourcedOf.get(termsKey(allocation.supplierId, item.siteId))?.has(item.inventoryItemId)) {
-          add(item.id, `Not one of ${allocation.supplierName}'s items`);
-        }
-        if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseType)) {
-          add(item.id, `Unpriced for ${allocation.supplierName}`);
-        }
+        addToItem(item.id, `Fewer than ${pluralize('posted quotation', purchase.minQuotations, true)}`);
       }
     }
-    return problems;
+
+    const ofAllocation = new Map<string, ReleaseProblems>();
+    const itemsById = _.keyBy(items, 'id');
+    for (const allocation of allocations) {
+      const item = itemsById[allocation.purchaseItemId];
+      const problem: ReleaseProblems = { itemId: item.id, messages: [], missingLegalEntities: [] };
+      const supplierTerms = termsOf.get(termsKey(allocation.supplierId, item.siteId));
+      if (allocation.supplyingSiteId !== null) {
+        const status = suppliedAt.get(`${allocation.supplyingSiteId}|${item.inventoryItemId}`);
+        if (!status) problem.messages.push(`${allocation.supplierName} no longer carries it`);
+        else if (status === SiteItemStatusValues.BLOCKED)
+          problem.messages.push(`Blocked at ${allocation.supplierName}`);
+      }
+      if (
+        supplierTerms?.legalEntityId &&
+        !supplierTerms.hasLegalEntityRecord &&
+        !transfersStock(supplierTerms.purchaseType)
+      ) {
+        problem.messages.push(`${allocation.supplierName} is not enrolled in the legal entity of its site`);
+        problem.missingLegalEntities.push({
+          supplierId: allocation.supplierId,
+          supplierName: allocation.supplierName,
+          legalEntityId: supplierTerms.legalEntityId,
+        });
+      }
+      const supplierProblem = this.supplierTermsService.purchasableProblemOf(
+        supplierTerms && { ...supplierTerms, hasLegalEntityRecord: true },
+      );
+      if (supplierProblem) problem.messages.push(`${allocation.supplierName}: ${supplierProblem}`);
+      if (unsourcedOf.get(termsKey(allocation.supplierId, item.siteId))?.has(item.inventoryItemId)) {
+        problem.messages.push(`Not one of ${allocation.supplierName}'s items`);
+      }
+      if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseType)) {
+        problem.messages.push(`Unpriced for ${allocation.supplierName}`);
+      }
+      if (problem.messages.length > 0) ofAllocation.set(allocation.id, problem);
+    }
+    return { ofItem, ofAllocation };
   }
 
   // Rejects buying what an item's site does not carry or has blocked, or from a supplier the site's rules do not allow
@@ -462,7 +657,7 @@ export class PurchasesItemsReleaseService {
           ofSupplier.map((allocation) => ({
             inventoryItemId: allocation.inventoryItemId,
             uomId: allocation.uomId,
-            onDate: allocation.orderDate ?? allocation.neededBy,
+            onDate: allocation.orderDate,
           })),
           'itemIds',
         );
@@ -470,11 +665,10 @@ export class PurchasesItemsReleaseService {
     }
   }
 
-  // The day an item's quotations count on: its default order date, else when it is needed, else today at its site
+  // The day an item's quotations count on: its default order date, else today at its site
   private orderDayOf(item: PurchaseItemRow, context: PurchaseReleaseContext): string {
     return this.allocationsService.orderDayOf(
       item.defaultOrderDate,
-      item.neededBy,
       this.orderingService.todayAt(
         this.purchasesRepository.requireSiteOf(context.sites, item.siteId, 'itemIds').timezone || undefined,
       ),

@@ -20,6 +20,7 @@ import type {
   ItemSiteSourcingTableResponse,
   OrderListedPurchaseItemsPayload,
   PurchaseActions,
+  PurchaseAllocationIdsPayload,
   PurchaseAllocationRef,
   PurchaseCounts,
   PurchaseDetail,
@@ -39,24 +40,33 @@ import type {
   PurchaseItemView,
   PurchaseProgressSummary,
   PurchaseQuotationsTableResponse,
+  PurchaseRefPayload,
   PurchaseReleasePreview,
   PurchaseSettingsRow,
   PurchaseSupplierDocuments,
   PurchaseSupplierSummary,
   PurchasesTableResponse,
+  RejectPurchasePayload,
   ReleaseListedPurchaseItemsPayload,
+  ReleasePurchaseAllocationsPayload,
   ReleasePurchaseItemsPayload,
   RequestedPurchaseQuotation,
   RequestPurchaseQuotationPayload,
   SetItemSitePurchasingGroupVars,
   SetItemSiteSourcingRulesRequiredVars,
   SetPurchaseItemsDefaultOrderDatePayload,
+  SetPurchaseItemsNeededByPayload,
   UpdatePurchaseAllocationPayload,
   UpdatePurchaseItemPayload,
   UpdatePurchaseSettingsPayload,
 } from '@/schemas/purchases';
 
 const BASE = 'commerce-api/po/purchases';
+
+// One purchase's API path in this workspace
+export function purchasePath(id: string): string {
+  return `${BASE}/${id}`;
+}
 
 // Fetches the site's purchases for the data table
 export function getPurchasesTable(): Promise<PurchasesTableResponse> {
@@ -198,6 +208,26 @@ export function cancelPurchase({ id, reason }: CancelPurchasePayload): Promise<S
   return axios.post<SuccessResponse>(`${BASE}/${id}/cancel`, { reason }).then((r) => r.data);
 }
 
+// Sends a draft or rejected purchase of the purchasing organization's own for approval
+export function submitPurchase({ id }: PurchaseRefPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/submit`).then((r) => r.data);
+}
+
+// Takes a submitted purchase of the purchasing organization's own back to a draft
+export function withdrawPurchase({ id }: PurchaseRefPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/withdraw`).then((r) => r.data);
+}
+
+// Approves a purchase, submitted or not; it is fixed for whoever raised it from then on
+export function approvePurchase({ id }: PurchaseRefPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/approve`).then((r) => r.data);
+}
+
+// Sends a submitted purchase back to whoever raised it with a reason
+export function rejectPurchase({ id, reason }: RejectPurchasePayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/reject`, { reason }).then((r) => r.data);
+}
+
 // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
 export function closePurchase({ id, ...data }: ClosePurchasePayload): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/${id}/close`, data).then((r) => r.data);
@@ -304,6 +334,22 @@ export function unreleasePurchaseItems({ id, itemIds }: PurchaseItemIdsPayload):
   return axios.post<SuccessResponse>(`${BASE}/${id}/items/unrelease`, { itemIds }).then((r) => r.data);
 }
 
+// Releases allocations on their own for ordering: ordered ones join their suppliers' open draft POs
+export function releasePurchaseAllocations({
+  id,
+  ...data
+}: ReleasePurchaseAllocationsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/allocations/release`, data).then((r) => r.data);
+}
+
+// Takes released allocations back to allocating while nothing of them is past a draft PO
+export function unreleasePurchaseAllocations({
+  id,
+  allocationIds,
+}: PurchaseAllocationIdsPayload): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`${BASE}/${id}/allocations/unrelease`, { allocationIds }).then((r) => r.data);
+}
+
 // Releases items picked on the item list for ordering, across their purchases
 export function releaseListedPurchaseItems(data: ReleaseListedPurchaseItemsPayload): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/items/release`, data).then((r) => r.data);
@@ -312,6 +358,16 @@ export function releaseListedPurchaseItems(data: ReleaseListedPurchaseItemsPaylo
 // Puts released allocations picked on the item list onto their suppliers' open draft POs
 export function orderListedPurchaseItems(data: OrderListedPurchaseItemsPayload): Promise<SuccessResponse> {
   return axios.post<SuccessResponse>(`${BASE}/items/order`, data).then((r) => r.data);
+}
+
+// Previews releasing allocations: the draft POs they join or make, the rates needed and what keeps any back
+export function getPurchaseAllocationReleasePreview({
+  id,
+  allocationIds,
+}: PurchaseAllocationIdsPayload): Promise<PurchaseReleasePreview> {
+  return axios
+    .post<PurchaseReleasePreview>(`${BASE}/${id}/allocations/release-preview`, { allocationIds })
+    .then((r) => r.data);
 }
 
 // Previews which draft POs releasing items joins or makes, the rates it needs and what keeps each item back
@@ -356,4 +412,9 @@ export function setItemSitePurchasingGroup({
   return axios
     .patch<SuccessResponse>(`${BASE}/settings/items/${inventoryItemId}/sites/${siteId}/purchasing-group`, data)
     .then((r) => r.data);
+}
+
+// Sets or clears the needed-by date of many of a purchase's items at once
+export function setPurchaseItemsNeededBy({ id, ...data }: SetPurchaseItemsNeededByPayload): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${id}/items/needed-by`, data).then((r) => r.data);
 }

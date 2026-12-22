@@ -4,8 +4,10 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
 import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { JetStreamModule } from '@vritti/api-sdk/jetstream';
 import { NatsClientModule } from '@vritti/api-sdk/nats';
+import { ActivityModule, NatsActivityActorInterceptor } from '@vritti/platform/activity/server';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { workspaceRoleOf } from '@vritti/platform/tenancy';
+import { activities, activitySubjects } from '@/db/schema';
 import { DB_SCHEMA } from '@/db/schema/commerce-schema';
 import { relations } from '@/db/schema/relations';
 import { ClientsModule } from './common/clients/clients.module';
@@ -25,6 +27,7 @@ import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.mo
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
+import { OrgActivitiesModule } from './modules/organization/activities/activities.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
 import { OrgCatalogChannelsModule } from './modules/organization/catalog-channels/catalog-channels.module';
 import { OrgCatalogsModule } from './modules/organization/catalogs/catalogs.module';
@@ -51,6 +54,7 @@ import { OrgTaxJurisdictionsModule } from './modules/organization/tax-jurisdicti
 import { OrgTransportDocumentRulesModule } from './modules/organization/transport-document-rules/transport-document-rules.module';
 import { OrgUomModule } from './modules/organization/uom/uom.module';
 import { OrgWishlistModule } from './modules/organization/wishlist/wishlist.module';
+import { PoActivitiesModule } from './modules/purchasing-org/activities/activities.module';
 import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items/inventory-items.module';
 import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
 import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.module';
@@ -58,6 +62,7 @@ import { PoQuotationsModule } from './modules/purchasing-org/quotations/quotatio
 import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SelectModule } from './modules/select/select.module';
+import { SiteActivitiesModule } from './modules/site/activities/activities.module';
 import { SiteAttributeTemplatesModule } from './modules/site/attribute-templates/attribute-templates.module';
 import { SiteCartsModule } from './modules/site/carts/carts.module';
 import { SiteCatalogChannelsModule } from './modules/site/catalog-channels/catalog-channels.module';
@@ -78,6 +83,7 @@ import { SitePurchaseOrdersModule } from './modules/site/purchase-orders/purchas
 import { SitePurchasesModule } from './modules/site/purchases/purchases.module';
 import { SiteStockAdjustmentsModule } from './modules/site/stock-adjustments/stock-adjustments.module';
 import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
+import { UserActivitiesModule } from './modules/user/activities/activities.module';
 
 @Module({
   imports: [
@@ -179,6 +185,9 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     OrgPaymentTermsModule,
     OrgSuppliersModule,
     OrgStorageTypesModule,
+    ActivityModule.forRoot({ table: activities, subjects: activitySubjects }),
+    OrgActivitiesModule,
+    UserActivitiesModule,
     OrgPackagingTypesModule,
     OrgTransportDocumentRulesModule,
     OrgTaxClassesModule,
@@ -213,8 +222,10 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     SiteInventoryItemsModule,
     SitePurchaseOrdersModule,
     SitePurchasesModule,
+    SiteActivitiesModule,
     PoInventoryItemsModule,
     PoPurchasesModule,
+    PoActivitiesModule,
     PoPurchaseOrdersModule,
     PoSupplierPricingModule,
     PoQuotationsModule,
@@ -238,6 +249,10 @@ import { SiteSuppliersModule } from './modules/site/suppliers/suppliers.module';
     {
       provide: APP_INTERCEPTOR,
       useClass: RlsInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: NatsActivityActorInterceptor,
     },
   ],
 })

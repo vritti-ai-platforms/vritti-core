@@ -1,10 +1,6 @@
+import type { PurchaseSummary } from '@/db/schema';
 import type { PurchaseProgressDetailRow } from '../../repositories/purchases.repository';
-import {
-  type PurchaseProgressSegments,
-  type PurchaseSummary,
-  purchaseProgress,
-  purchaseSummary,
-} from './purchase-table-row.dto';
+import { type PurchaseProgressSegments, purchaseProgress } from './purchase-table-row.dto';
 
 export class PurchaseProgressDto {
   itemCount: number;
@@ -17,7 +13,7 @@ export class PurchaseProgressDto {
     const dto = new PurchaseProgressDto();
     dto.itemCount = progress.itemCount;
     dto.segments = progress.segments;
-    dto.summary = purchaseSummary(row.status, progress.segments);
+    dto.summary = row.summary;
     return dto;
   }
 }

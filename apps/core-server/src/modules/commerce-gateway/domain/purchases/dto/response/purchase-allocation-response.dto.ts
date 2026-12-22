@@ -82,6 +82,13 @@ export class PurchaseAllocationResponseDto {
   })
   orderDate: string | null;
 
+  @ApiPropertyOptional({
+    description: 'When the allocation was released for ordering; null while it is not',
+    type: String,
+    nullable: true,
+  })
+  releasedAt: string | null;
+
   @ApiProperty({
     description:
       'Earliest stage the allocation still has quantity in: NOT_RELEASED, READY (released, to put on a PO), ON_DRAFT, PENDING_APPROVAL, ORDERED (not received), RECEIVED (not invoiced), INVOICED',

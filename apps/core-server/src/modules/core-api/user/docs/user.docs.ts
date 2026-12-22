@@ -1,3 +1,4 @@
+import { UserProfileChangeDto } from '@domain/user/dto/entity/user-profile-change.dto';
 import { CreateUserInternalDto } from '@domain/user/dto/request/create-user-internal.dto';
 import { UpdateUserInternalDto } from '@domain/user/dto/request/update-user-internal.dto';
 import { UsersTableResponseDto } from '@domain/user/dto/response/users-table-response.dto';
@@ -63,16 +64,31 @@ export function ApiUpdateUser() {
   );
 }
 
+export function ApiFindUserProfileChanges() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a portal user's name and email history",
+      description:
+        'Returns every recorded change to the user’s full name and email, the newest first: who the account was at any time. The history starts at the invite, or for users invited before it existed, at a baseline of the values they had then.',
+    }),
+    ApiParam({ name: 'id', description: 'User ID' }),
+    ApiResponse({ status: 200, description: 'History retrieved.', type: [UserProfileChangeDto] }),
+    ApiResponse({ status: 404, description: 'User not found in this organization.' }),
+    ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
+  );
+}
+
 export function ApiDeleteUser() {
   return applyDecorators(
     ApiOperation({
       summary: 'Delete portal user',
       description:
-        'Permanently deletes a portal user. Their sessions, verifications, saved table views and role assignments cascade away, and any live connections are signed out immediately. The organization’s last remaining user cannot be deleted.',
+        'Permanently deletes a portal user. Their sessions, verifications, saved table views, role assignments and name history cascade away, and any live connections are signed out immediately. The organization’s last remaining user cannot be deleted, nor can a user with recorded activity — suspend them instead, so the history keeps who did it.',
     }),
     ApiParam({ name: 'id', description: 'User ID' }),
     ApiResponse({ status: 200, description: 'User removed successfully.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'This is the organization’s last remaining portal user.' }),
+    ApiResponse({ status: 409, description: 'The user has recorded activity; suspend them instead.' }),
     ApiResponse({ status: 404, description: 'User not found in this organization.' }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
   );

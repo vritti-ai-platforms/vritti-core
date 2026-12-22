@@ -25,6 +25,9 @@ export interface PurchasingOrgRef {
   code: string;
 }
 
+// Who owns a purchasing organization's document: one of its sites, or the purchasing organization itself
+export type PurchasingOwnerRef = ({ scope: 'SITE' } & SiteRef) | ({ scope: 'PURCHASING_ORG' } & PurchasingOrgRef);
+
 @Injectable()
 export class OwnerNameService {
   constructor(
@@ -148,6 +151,40 @@ export class OwnerNameService {
     });
   }
 
+  // Fills each row's owner: its site when it names one, else its purchasing organization, each with id, name and code; a
+  // site or purchasing organization that no longer exists is an error
+  async withPurchasingOwners<T extends { siteId: string | null; purchasingOrganizationId: string }>(
+    orgId: string,
+    rows: T[],
+  ): Promise<(T & { owner: PurchasingOwnerRef })[]> {
+    const siteIds = [...new Set(rows.flatMap((row) => (row.siteId ? [row.siteId] : [])))];
+    const purchasingOrgIds = [...new Set(rows.flatMap((row) => (row.siteId ? [] : [row.purchasingOrganizationId])))];
+    const [sites, purchasingOrgs] = await Promise.all([
+      this.siteNamesAndCodes(orgId, siteIds),
+      this.purchasingOrgNamesAndCodes(orgId, purchasingOrgIds),
+    ]);
+    return rows.map((row): T & { owner: PurchasingOwnerRef } => {
+      if (row.siteId) {
+        const site = sites.get(row.siteId);
+        if (!site) throw new NotFoundException(`Site ${row.siteId} was not found.`);
+        return { ...row, owner: { scope: 'SITE', id: row.siteId, name: site.name, code: site.code } };
+      }
+      const purchasingOrg = purchasingOrgs.get(row.purchasingOrganizationId);
+      if (!purchasingOrg) {
+        throw new NotFoundException(`Purchasing organization ${row.purchasingOrganizationId} was not found.`);
+      }
+      return {
+        ...row,
+        owner: {
+          scope: 'PURCHASING_ORG',
+          id: row.purchasingOrganizationId,
+          name: purchasingOrg.name,
+          code: purchasingOrg.code,
+        },
+      };
+    });
+  }
+
   // Fills each row's supplying site — the site an internal supplier supplies from — with its id, name and code, or null
   // for an outside supplier; a site that no longer exists is an error
   withSupplyingSites<T extends { supplyingSiteId: string | null }>(
@@ -221,25 +258,9 @@ export class OwnerNameService {
 
   // Returns one purchasing organization's id, name and code, cached; one that no longer exists is an error
   async requirePurchasingOrgRef(orgId: string, purchasingOrgId: string): Promise<PurchasingOrgRef> {
-    const [names, codes] = await Promise.all([
-      this.cache.getMany('purchasingOrg', [purchasingOrgId]),
-      this.cache.getMany('purchasingOrgCode', [purchasingOrgId]),
-    ]);
-    if (names.missing.length > 0 || codes.missing.length > 0) {
-      const [purchasingOrg] = await this.purchasingOrganizationRepository.findByIds(orgId, [purchasingOrgId]);
-      if (!purchasingOrg) throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
-      await Promise.all([
-        this.cache.setMany('purchasingOrg', [{ id: purchasingOrg.id, name: purchasingOrg.name }]),
-        this.cache.setMany('purchasingOrgCode', [{ id: purchasingOrg.id, name: purchasingOrg.code }]),
-      ]);
-      return { id: purchasingOrg.id, name: purchasingOrg.name, code: purchasingOrg.code };
-    }
-    const name = names.names.get(purchasingOrgId);
-    const code = codes.names.get(purchasingOrgId);
-    if (name === undefined || code === undefined) {
-      throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
-    }
-    return { id: purchasingOrgId, name, code };
+    const purchasingOrg = (await this.purchasingOrgNamesAndCodes(orgId, [purchasingOrgId])).get(purchasingOrgId);
+    if (!purchasingOrg) throw new NotFoundException(`Purchasing organization ${purchasingOrgId} was not found.`);
+    return { id: purchasingOrgId, name: purchasingOrg.name, code: purchasingOrg.code };
   }
 
   // Names every site of a row by its id fields (e.g. a transfer's from and to sites); a site that no longer exists is an
@@ -288,6 +309,44 @@ export class OwnerNameService {
       if (name !== undefined && code !== undefined) sites.set(siteId, { name, code });
     }
     return sites;
+  }
+
+  // Reads the names and codes of the given purchasing organizations from the cache, fetching and caching whatever it lacks;
+  // one that no longer exists is left out, so callers decide whether that is an error
+  private async purchasingOrgNamesAndCodes(
+    orgId: string,
+    purchasingOrgIds: string[],
+  ): Promise<Map<string, { name: string; code: string }>> {
+    if (purchasingOrgIds.length === 0) return new Map();
+    const [names, codes] = await Promise.all([
+      this.cache.getMany('purchasingOrg', purchasingOrgIds),
+      this.cache.getMany('purchasingOrgCode', purchasingOrgIds),
+    ]);
+    const missing = [...new Set([...names.missing, ...codes.missing])];
+    if (missing.length > 0) {
+      const purchasingOrgs = await this.purchasingOrganizationRepository.findByIds(orgId, missing);
+      await Promise.all([
+        this.cache.setMany(
+          'purchasingOrg',
+          purchasingOrgs.map((purchasingOrg) => ({ id: purchasingOrg.id, name: purchasingOrg.name })),
+        ),
+        this.cache.setMany(
+          'purchasingOrgCode',
+          purchasingOrgs.map((purchasingOrg) => ({ id: purchasingOrg.id, name: purchasingOrg.code })),
+        ),
+      ]);
+      for (const purchasingOrg of purchasingOrgs) {
+        names.names.set(purchasingOrg.id, purchasingOrg.name);
+        codes.names.set(purchasingOrg.id, purchasingOrg.code);
+      }
+    }
+    const purchasingOrgs = new Map<string, { name: string; code: string }>();
+    for (const purchasingOrgId of purchasingOrgIds) {
+      const name = names.names.get(purchasingOrgId);
+      const code = codes.names.get(purchasingOrgId);
+      if (name !== undefined && code !== undefined) purchasingOrgs.set(purchasingOrgId, { name, code });
+    }
+    return purchasingOrgs;
   }
 
   // Serves what the cache holds and reads only the rest, caching whatever it had to fetch

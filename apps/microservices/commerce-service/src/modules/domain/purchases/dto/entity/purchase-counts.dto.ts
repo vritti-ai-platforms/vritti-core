@@ -6,11 +6,11 @@ export class PurchaseCountsDto {
   quotationCount: number;
 
   // Shapes how many item lines, suppliers and requested quotations a purchase has
-  static from(row: PurchaseCountsRow, quotationCount: number): PurchaseCountsDto {
+  static from(row: PurchaseCountsRow): PurchaseCountsDto {
     const dto = new PurchaseCountsDto();
     dto.itemCount = row.itemCount;
     dto.supplierCount = row.supplierCount;
-    dto.quotationCount = quotationCount;
+    dto.quotationCount = row.quotationCount;
     return dto;
   }
 }

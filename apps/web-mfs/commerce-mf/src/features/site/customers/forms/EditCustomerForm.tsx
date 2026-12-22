@@ -48,7 +48,7 @@ export const EditCustomerForm: React.FC<EditCustomerFormProps> = ({ customer, on
         <TextField name="name" label="Name" placeholder="e.g. Jane Doe" />
         <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
         <TextField name="email" label="Email" type="email" placeholder="e.g. jane@example.com" />
-        <TextArea name="notes" label="Notes" placeholder="Optional notes" rows={3} className="sm:col-span-2 w-full" />
+        <TextArea name="notes" label="Notes" rows={3} className="sm:col-span-2 w-full" />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" onClick={onCancel}>

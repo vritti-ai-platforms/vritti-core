@@ -1,4 +1,5 @@
-import type { Purchase, PurchaseStatus } from '@/db/schema';
+import type { PurchaseApprovalStatus, PurchaseStatus } from '@/db/schema';
+import type { PurchaseRow } from '../../repositories/purchases.repository';
 
 export const PurchaseActionValues = {
   CHANGE_NOTES: 'CHANGE_NOTES',
@@ -12,16 +13,20 @@ export const PurchaseActionValues = {
   EDIT_ALLOCATIONS: 'EDIT_ALLOCATIONS',
   RELEASE_ITEMS: 'RELEASE_ITEMS',
   CLOSE: 'CLOSE',
+  SUBMIT: 'SUBMIT',
+  WITHDRAW: 'WITHDRAW',
+  APPROVE: 'APPROVE',
+  REJECT: 'REJECT',
 } as const;
 
 export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof PurchaseActionValues];
 
-export const SitePurchaseViewValues = {
-  RAISED_HERE: 'RAISED_HERE',
-  FOR_THIS_SITE: 'FOR_THIS_SITE',
+export const PurchaseOwnershipValues = {
+  SITE: 'SITE',
+  CENTRAL: 'CENTRAL',
 } as const;
 
-export type SitePurchaseView = (typeof SitePurchaseViewValues)[keyof typeof SitePurchaseViewValues];
+export type PurchaseOwnership = (typeof PurchaseOwnershipValues)[keyof typeof PurchaseOwnershipValues];
 
 export const PurchaseStatusLabels: Record<PurchaseStatus, string> = {
   OPEN: 'Open',
@@ -30,10 +35,19 @@ export const PurchaseStatusLabels: Record<PurchaseStatus, string> = {
   CANCELLED: 'Cancelled',
 };
 
+export const PurchaseApprovalStatusLabels: Record<PurchaseApprovalStatus, string> = {
+  DRAFT: 'Draft',
+  SUBMITTED: 'Submitted',
+  REJECTED: 'Rejected',
+  APPROVED: 'Approved',
+};
+
 export class PurchaseDto {
   id: string;
   purchaseNumber: string;
   status: PurchaseStatus;
+  approvalStatus: PurchaseApprovalStatus;
+  rejectionReason: string | null;
   purchasingOrganizationId: string;
   siteId: string | null;
   quotationsRequired: boolean;
@@ -47,11 +61,13 @@ export class PurchaseDto {
   createdAt: string;
   updatedAt: string;
 
-  static from(row: Purchase): PurchaseDto {
+  static from(row: PurchaseRow): PurchaseDto {
     const dto = new PurchaseDto();
     dto.id = row.id;
     dto.purchaseNumber = row.purchaseNumber;
     dto.status = row.status;
+    dto.approvalStatus = row.approvalStatus;
+    dto.rejectionReason = row.rejectionReason;
     dto.purchasingOrganizationId = row.purchasingOrganizationId;
     dto.siteId = row.siteId;
     dto.quotationsRequired = row.quotationsRequired;

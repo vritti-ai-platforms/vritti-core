@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
@@ -72,18 +72,14 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
       />
       <DatePicker name="expectedDeliveryDate" label="Expected Delivery Date" />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField name="carrier" label="Carrier" placeholder="Optional carrier" />
-        <TextField name="trackingNumber" label="Tracking Number" placeholder="Optional tracking number" />
+        <TextField name="carrier" label="Carrier" />
+        <TextField name="trackingNumber" label="Tracking Number" />
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
-          name="supplierDeliveryNoteNumber"
-          label="Supplier Delivery Note No."
-          placeholder="Optional delivery note number"
-        />
+        <TextField name="supplierDeliveryNoteNumber" label="Supplier Delivery Note No." />
         <DatePicker name="supplierDeliveryNoteDate" label="Delivery Note Date" />
       </div>
-      <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+      <TextArea name="notes" label="Notes" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

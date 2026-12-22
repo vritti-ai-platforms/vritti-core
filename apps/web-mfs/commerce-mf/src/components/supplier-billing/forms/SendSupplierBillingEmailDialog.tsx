@@ -42,7 +42,7 @@ export const SendSupplierBillingEmailDialog: React.FC<SendSupplierBillingEmailDi
     >
       <TextField
         name="email"
-        label="Recipient Email (Optional)"
+        label="Recipient Email"
         type="email"
         placeholder="Uses the supplier's email if left empty"
       />

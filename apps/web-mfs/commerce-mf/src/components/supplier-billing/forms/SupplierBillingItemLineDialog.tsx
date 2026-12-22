@@ -180,9 +180,9 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
 
         <FormSection title="Amounts">
           <CurrencyField name="unitPrice" label="Unit Price" currencyCode={invoice.currencyCode} />
-          <CurrencyField name="discountAmount" label="Discount (optional)" currencyCode={invoice.currencyCode} />
-          <CurrencyField name="taxAmount" label="Tax (optional)" currencyCode={invoice.currencyCode} />
-          <TextField name="description" label="Description (optional)" placeholder="As printed on the invoice" />
+          <CurrencyField name="discountAmount" label="Discount" currencyCode={invoice.currencyCode} />
+          <CurrencyField name="taxAmount" label="Tax" currencyCode={invoice.currencyCode} />
+          <TextField name="description" label="Description" placeholder="As printed on the invoice" />
         </FormSection>
       </div>
       <DialogActions>

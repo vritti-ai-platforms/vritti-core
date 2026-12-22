@@ -98,7 +98,7 @@ export const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
         />
       </FormSection>
 
-      <FormSection title="Attributes" description="Optional details about this location." contentClassName="block">
+      <FormSection title="Attributes" description="Details about this location." contentClassName="block">
         <div className="grid grid-cols-2 gap-4">
           <TextField name="area" label="Area" placeholder="e.g. 500 sq ft" />
           <UserSelector name="managerId" label="Manager" placeholder="Select manager" clearable />

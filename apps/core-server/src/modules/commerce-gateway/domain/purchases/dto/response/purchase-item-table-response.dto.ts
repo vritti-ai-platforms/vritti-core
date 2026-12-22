@@ -72,11 +72,37 @@ export class PurchaseItemSupplierProgressResponseDto {
 }
 
 export class PurchaseItemProblemResponseDto {
-  @ApiProperty({ enum: PURCHASE_ITEM_PROBLEM_CODES, description: 'What stops the item being bought' })
+  @ApiProperty({ enum: PURCHASE_ITEM_PROBLEM_CODES, description: "What needs a buyer's attention on the item" })
   code: PurchaseItemProblemCode;
 
   @ApiProperty({ example: 'Purchasing is blocked at this site: Recalled batch' })
   detail: string;
+}
+
+export class SupplierOrderByResponseDto {
+  @ApiProperty({ description: 'The supplier the item is allocated to' })
+  supplierId: string;
+
+  @ApiProperty({ description: "The supplier's name" })
+  supplierName: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Latest day to order from it (YYYY-MM-DD): the item's needed-by date less its lead time; null when the item is needed by no date",
+    type: String,
+    nullable: true,
+  })
+  orderBy: string | null;
+
+  @ApiPropertyOptional({
+    description: "Its lead time in days at the item's site; null when none is set",
+    type: Number,
+    nullable: true,
+  })
+  leadTimeDays: number | null;
+
+  @ApiProperty({ description: 'Whether its allocation is not yet released and ordered after its order-by date' })
+  lateToOrder: boolean;
 }
 
 export class PurchaseItemTableRowResponseDto {
@@ -147,7 +173,8 @@ export class PurchaseItemTableRowResponseDto {
 
   @ApiProperty({
     type: [PurchaseItemProblemResponseDto],
-    description: 'What needs attention before the item can be bought, such as the site having blocked buying it',
+    description:
+      "What needs a buyer's attention on the item: its site having blocked buying it, or being past its order-by date",
   })
   problems: PurchaseItemProblemResponseDto[];
 
@@ -167,6 +194,41 @@ export class PurchaseItemTableRowResponseDto {
   neededBy: string | null;
 
   @ApiPropertyOptional({
+    description:
+      "The earliest of its suppliers' order-by dates (YYYY-MM-DD); null until it is allocated or when it is needed by no date",
+    type: String,
+    nullable: true,
+  })
+  orderBy: string | null;
+
+  @ApiProperty({ description: 'Its order date, else today at its site (YYYY-MM-DD)' })
+  orderDay: string;
+
+  @ApiProperty({ description: 'Today at its site (YYYY-MM-DD)' })
+  today: string;
+
+  @ApiPropertyOptional({
+    description: 'The lead time in days of the supplier its order-by date comes from; null when none is known',
+    type: Number,
+    nullable: true,
+  })
+  leadTimeDays: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while none is on one',
+    type: String,
+    nullable: true,
+  })
+  expectedDeliveryDate: string | null;
+
+  @ApiProperty({
+    type: [SupplierOrderByResponseDto],
+    description:
+      'Each supplier the item is allocated to with its own order-by date and lead time; empty until allocated',
+  })
+  supplierOrderBys: SupplierOrderByResponseDto[];
+
+  @ApiPropertyOptional({
     description: "Day the supplier is ordered (YYYY-MM-DD); the item's new allocations take it",
     type: String,
     nullable: true,
@@ -176,14 +238,21 @@ export class PurchaseItemTableRowResponseDto {
   @ApiPropertyOptional({ description: 'Notes', type: String, nullable: true })
   notes: string | null;
 
+  @ApiProperty({
+    description:
+      "What the item's released allocations cover, in the item's primary unit; releasedAt is set once they cover it all and none is left to release",
+  })
+  releasedPrimaryQty: number;
+
   @ApiPropertyOptional({
-    description: 'When the item was released for ordering; null while it is not',
+    description:
+      'When the item was released in full (its last allocation released, all of it covered); null while any of it is not',
     type: String,
     nullable: true,
   })
   releasedAt: string | null;
 
-  @ApiPropertyOptional({ description: 'User who released it', type: String, nullable: true })
+  @ApiPropertyOptional({ description: 'User who released its last allocation', type: String, nullable: true })
   releasedBy: string | null;
 
   @ApiProperty({

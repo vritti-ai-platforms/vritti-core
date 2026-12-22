@@ -112,7 +112,7 @@ export const EditInventoryItemForm: React.FC<EditInventoryItemFormProps> = ({ it
         </FormSection>
 
         <FormSection title="Notes" contentClassName="block">
-          <TextArea name="description" label="Description" placeholder="Optional description" />
+          <TextArea name="description" label="Description" />
         </FormSection>
       </div>
 

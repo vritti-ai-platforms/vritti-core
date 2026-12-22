@@ -41,7 +41,7 @@ export const EditPaymentTermDialog: React.FC<EditPaymentTermDialogProps> = ({ pa
     >
       <div className="space-y-4">
         <TextField name="name" label="Name" placeholder="e.g. Net 30" />
-        <TextArea name="description" label="Description" placeholder="Optional notes for buyers and accounts" />
+        <TextArea name="description" label="Description" placeholder="Notes for buyers and accounts" />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

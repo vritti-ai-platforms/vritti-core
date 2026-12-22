@@ -16,7 +16,12 @@ import {
   purchasingOrgOwnedPolicies,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { PurchaseStatusValues, purchaseStatusEnum } from './enums';
+import {
+  PurchaseApprovalStatusValues,
+  PurchaseStatusValues,
+  purchaseApprovalStatusEnum,
+  purchaseStatusEnum,
+} from './enums';
 
 export const purchases = commerceSchema.table(
   'purchases',
@@ -29,6 +34,8 @@ export const purchases = commerceSchema.table(
     quotationsRequired: boolean('quotations_required').notNull().default(false),
     minQuotations: smallint('min_quotations').notNull().default(1),
     status: purchaseStatusEnum('status').notNull().default('OPEN'),
+    approvalStatus: purchaseApprovalStatusEnum('approval_status').notNull().default('DRAFT'),
+    rejectionReason: text('rejection_reason'),
     notes: text('notes'),
     receivingClosedAt: timestamp('receiving_closed_at', { withTimezone: true }),
     closeReason: text('close_reason'),
@@ -55,6 +62,14 @@ export const purchases = commerceSchema.table(
     check(
       'purchases_closed_chk',
       sql`${table.status}::text <> ${sql.raw(`'${PurchaseStatusValues.CLOSED}'`)} or ${table.receivingClosedAt} is not null`,
+    ),
+    check(
+      'purchases_approved_to_close_chk',
+      sql`${table.status}::text not in (${sql.raw(`'${PurchaseStatusValues.CLOSED}', '${PurchaseStatusValues.COMPLETED}'`)}) or ${table.approvalStatus} = ${sql.raw(`'${PurchaseApprovalStatusValues.APPROVED}'`)}`,
+    ),
+    check(
+      'purchases_rejection_reason_chk',
+      sql`(${table.approvalStatus} = ${sql.raw(`'${PurchaseApprovalStatusValues.REJECTED}'`)}) = (${table.rejectionReason} is not null)`,
     ),
     ...purchasingOrgOwnedPolicies({ siteRows: true, siteWrites: true, servedUpdates: true }),
   ],

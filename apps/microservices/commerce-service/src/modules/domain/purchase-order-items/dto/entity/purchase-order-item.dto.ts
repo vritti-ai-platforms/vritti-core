@@ -12,6 +12,8 @@ export class PurchaseOrderItemDto {
   supplierItemCode: string | null;
   supplierItemName: string | null;
   expectedDeliveryDate: string;
+  // The earliest a purchase item the line orders for is needed by; null when the line orders for none with a date
+  neededBy: string | null;
   inboundDeliveryNumbers: string[];
   inboundDeliveryIds: string[];
   inboundDeliveryDates: string[];
@@ -65,6 +67,7 @@ export class PurchaseOrderItemDto {
     dto.supplierItemCode = row.supplierItemCode;
     dto.supplierItemName = row.supplierItemName;
     dto.expectedDeliveryDate = row.expectedDeliveryDate;
+    dto.neededBy = row.neededBy;
     dto.inboundDeliveryNumbers = row.inboundDeliveryNumbers;
     dto.inboundDeliveryIds = row.inboundDeliveryIds;
     dto.inboundDeliveryDates = row.inboundDeliveryDates;

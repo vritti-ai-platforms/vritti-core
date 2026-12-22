@@ -35,9 +35,16 @@ import {
 
 export type ItemsPurchase = Pick<Purchase, 'id' | 'purchaseNumber' | 'status' | 'siteId'>;
 
+// The dates every item of one bulk add takes; null leaves it unset
+export interface PurchaseItemBatchDates {
+  neededBy: string | null;
+  defaultOrderDate: string | null;
+}
+
 export interface PurchaseItemLine {
   inventoryItemId: string;
   inventoryItemName: string;
+  primaryUomSymbol: string;
   primaryQty: number;
   purchasingGroupId: string;
 }
@@ -105,7 +112,12 @@ export class PurchaseItemsDomainService {
 
   // Adds many items for one site to an open purchase in one insert, each a line of its own; refused whole, naming each
   // item, while the purchase already holds any of them for the site, and for any other site on a site's purchase
-  async addMany(purchase: ItemsPurchase, siteId: string, lines: PurchaseItemLine[]): Promise<PurchaseItem[]> {
+  async addMany(
+    purchase: ItemsPurchase,
+    siteId: string,
+    lines: PurchaseItemLine[],
+    dates: PurchaseItemBatchDates,
+  ): Promise<PurchaseItem[]> {
     this.isPurchaseOpen(purchase);
     this.assertSiteOfPurchase(purchase, siteId, 'siteId');
     const held = new Set(
@@ -131,32 +143,27 @@ export class PurchaseItemsDomainService {
         purchasingGroupId: line.purchasingGroupId,
         inventoryItemId: line.inventoryItemId,
         primaryQty: line.primaryQty,
+        neededBy: dates.neededBy,
+        defaultOrderDate: dates.defaultOrderDate,
       })),
     );
     this.logger.log(`Added ${items.length} items for site ${siteId} to purchase ${purchase.purchaseNumber}`);
     return items;
   }
 
-  // Changes a purchase item's quantity, never below what is already allocated nor once it is released, its purchasing
-  // group until it is released, its needed-by date, default order date or note; null clears a date or the note; in the
+  // Changes a purchase item's quantity, never below what is already allocated (released allocations included), its
+  // purchasing group while none of its allocations is released, its needed-by date, default order date or note; null
+  // clears a date or the note; in the
   // caller's transaction when it moves allocations to a new default order date; the quantity's field message
   // names the allocated amount as {{qty:<primary>}} for the quantity field to show in the unit being entered
   async update(purchase: ItemsPurchase, item: PurchaseItemRow, dto: UpdatePurchaseItemDto): Promise<void> {
     this.isPurchaseOpen(purchase);
-    const isQtyChange = dto.primaryQty !== undefined && !new Decimal(dto.primaryQty).eq(item.primaryQty);
     const isGroupChange = dto.purchasingGroupId !== undefined && dto.purchasingGroupId !== item.purchasingGroupId;
-    if (isGroupChange && item.releasedAt !== null) {
+    if (isGroupChange && item.releasedPrimaryQty > 0) {
       throw new ConflictException({
-        label: 'Item Released',
-        detail: `${item.inventoryItemName} is released for ordering; unrelease it to change its purchasing group.`,
+        label: 'Allocations Released',
+        detail: `Some of ${item.inventoryItemName} is released for ordering; unrelease its allocations to change its purchasing group.`,
         errors: [{ field: 'purchasingGroupId', message: 'Released for ordering' }],
-      });
-    }
-    if (isQtyChange && item.releasedAt !== null) {
-      throw new ConflictException({
-        label: 'Item Released',
-        detail: `${item.inventoryItemName} is released for ordering; unrelease it to change its quantity.`,
-        errors: [{ field: 'primaryQty', message: 'Released for ordering' }],
       });
     }
     if (dto.primaryQty !== undefined && new Decimal(dto.primaryQty).lt(item.allocatedPrimaryQty)) {
@@ -190,6 +197,15 @@ export class PurchaseItemsDomainService {
     );
   }
 
+  // Sets or clears the needed-by date of the given items of an open purchase in one statement
+  async setNeededBy(purchase: ItemsPurchase, itemIds: string[], neededBy: string | null): Promise<void> {
+    this.isPurchaseOpen(purchase);
+    await this.repository.setNeededBy(purchase.id, itemIds, neededBy);
+    this.logger.log(
+      `Set the needed-by date of ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`,
+    );
+  }
+
   // Rejects acting on purchase items of a purchasing group the caller does not buy for; they can still see them
   assertCallersGroup(items: Pick<PurchaseItemRow, 'inventoryItemName' | 'isCallersGroup'>[]): void {
     const others = items.filter((item) => !item.isCallersGroup);
@@ -203,36 +219,20 @@ export class PurchaseItemsDomainService {
   // Rejects changing items the purchasing organization has started buying — released for ordering or allocated to a
   // supplier — naming each so the table can flag them; what a site may still change on its own purchase
   assertNotSourced(items: PurchaseItemRow[]): void {
-    const sourced = items.filter((item) => item.releasedAt !== null || new Decimal(item.allocatedPrimaryQty).gt(0));
+    const sourced = items.filter((item) => new Decimal(item.allocatedPrimaryQty).gt(0));
     if (sourced.length === 0) return;
     const [first] = sourced;
     throw new ConflictException({
       label: 'Being Bought',
       detail:
         sourced.length === 1
-          ? `${first.inventoryItemName} is ${first.releasedAt !== null ? 'released for ordering' : 'allocated to a supplier'}; only the purchasing organization changes it now.`
+          ? `${first.inventoryItemName} is ${first.releasedPrimaryQty > 0 ? 'released for ordering' : 'allocated to a supplier'}; only the purchasing organization changes it now.`
           : `${pluralize('selected item', sourced.length, true)} are released or allocated; only the purchasing organization changes them now.`,
       errors: sourced.map((item) => ({
         field: `itemIds.${item.id}`,
-        message: item.releasedAt !== null ? 'Released for ordering' : 'Allocated to a supplier',
+        message: item.releasedPrimaryQty > 0 ? 'Released for ordering' : 'Allocated to a supplier',
       })),
     });
-  }
-
-  // Stamps the given items of an open purchase released for ordering by the user, in the caller's transaction; the caller
-  // has checked each one can be ordered
-  async release(purchase: ItemsPurchase, itemIds: string[], userId: string | null): Promise<void> {
-    this.isPurchaseOpen(purchase);
-    await this.repository.setReleased(purchase.id, itemIds, { at: new Date(), by: userId });
-    this.logger.log(`Released ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`);
-  }
-
-  // Clears the release of the given items of an open purchase, in the caller's transaction; the caller has taken them off
-  // their draft POs
-  async unrelease(purchase: ItemsPurchase, itemIds: string[]): Promise<void> {
-    this.isPurchaseOpen(purchase);
-    await this.repository.setReleased(purchase.id, itemIds, null);
-    this.logger.log(`Unreleased ${pluralize('item', itemIds.length, true)} on purchase ${purchase.purchaseNumber}`);
   }
 
   // Returns one page of a purchase's items with how far each has got, filtered by the bucket the table is on
@@ -248,6 +248,7 @@ export class PurchaseItemsDomainService {
         type: 'string',
       },
       categoryId: { column: inventoryItems.categoryId, type: 'string' },
+      siteId: { column: purchaseItems.siteId, type: 'string' },
       purchasingGroupId: { column: purchaseItems.purchasingGroupId, type: 'string' },
       supplierId: { expression: (value) => purchaseItemProgress.isAllocatedTo(String(value)), type: 'string' },
       inventoryItemName: { column: inventoryItems.name, type: 'string' },

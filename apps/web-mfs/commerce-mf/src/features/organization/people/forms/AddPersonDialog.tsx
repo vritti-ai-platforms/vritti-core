@@ -76,7 +76,7 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
           <PhoneField name="phone" label="Phone" placeholder="e.g. +91 98765 43210" />
           <TextField name="email" label="Email" type="email" placeholder="e.g. john@acme.com" />
         </FormSection>
-        <FormSection title="Identity Document" description="Optional — add more on the Identifiers tab.">
+        <FormSection title="Identity Document" description="Add more on the Identifiers tab.">
           <IdentifierTypeSelector
             name="identifierType"
             countryCode={countryCode}
@@ -89,11 +89,7 @@ export const AddPersonDialog: React.FC<AddPersonDialogProps> = ({ onSuccess, onC
             placeholder={identifierFormat ? `e.g. ${identifierFormat.example}` : 'As printed on the document'}
           />
         </FormSection>
-        <FormSection
-          title="Primary Address"
-          description="Optional — add more on the Addresses tab."
-          contentClassName="block"
-        >
+        <FormSection title="Primary Address" description="Add more on the Addresses tab." contentClassName="block">
           <AddressField name="address" />
         </FormSection>
       </div>

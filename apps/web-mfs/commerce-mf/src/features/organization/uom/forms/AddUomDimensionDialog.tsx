@@ -37,7 +37,7 @@ export const AddUomDimensionDialog: React.FC<AddUomDimensionDialogProps> = ({ on
     >
       <TextField name="code" label="Code" placeholder="e.g. weight" />
       <TextField name="name" label="Name" placeholder="e.g. Weight" />
-      <TextArea name="description" label="Description" placeholder="Optional description" />
+      <TextArea name="description" label="Description" />
       <Switch name="isPhysical" label="Physical measure" description="One base unit, e.g. kg for weight" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

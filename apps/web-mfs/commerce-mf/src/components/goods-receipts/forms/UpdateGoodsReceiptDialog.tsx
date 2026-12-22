@@ -53,7 +53,7 @@ export const UpdateGoodsReceiptDialog: React.FC<UpdateGoodsReceiptDialogProps> =
         ...(receipt.suppliedByOtherCompany ? { transitLossBorneBy: data.transitLossBorneBy ?? null } : {}),
       })}
     >
-      <TextArea name="notes" label="Notes" placeholder="Optional notes" />
+      <TextArea name="notes" label="Notes" />
       {shipped && (
         <TextArea name="writeOffReason" label="Write-off Reason" placeholder="e.g. Two cartons crushed in the van" />
       )}

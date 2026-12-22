@@ -16,6 +16,35 @@ export class PurchaseBlockersResponseDto {
   enableQuotations: string | null;
 
   @ApiPropertyOptional({
+    description:
+      'Why it cannot be submitted for approval now (empty, submitted already, approved, or a purchase only its site submits)',
+    type: String,
+    nullable: true,
+  })
+  submit: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Why it cannot be withdrawn now (not submitted, or a purchase only its site withdraws)',
+    type: String,
+    nullable: true,
+  })
+  withdraw: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Why it cannot be approved now (empty or approved already)',
+    type: String,
+    nullable: true,
+  })
+  approve: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Why it cannot be rejected now (only a submitted purchase is rejected)',
+    type: String,
+    nullable: true,
+  })
+  reject: string | null;
+
+  @ApiPropertyOptional({
     description: 'Why no item can be released now, such as every item being released already',
     type: String,
     nullable: true,
@@ -45,7 +74,8 @@ export class PurchaseCountsResponseDto {
 
 export class PurchaseProgressSummaryResponseDto extends PurchaseProgressResponseDto {
   @ApiPropertyOptional({
-    description: 'Where an open purchase stands, from its progress; null once completed or cancelled',
+    description:
+      'Where an open or closed purchase stands: its approval step until approved, then how far its items have got; null once completed or cancelled',
     enum: PURCHASE_SUMMARIES,
     nullable: true,
   })

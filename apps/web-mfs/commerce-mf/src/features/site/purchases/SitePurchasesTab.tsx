@@ -13,18 +13,18 @@ import { usePurchaseTableColumns } from '@/components/purchases/usePurchaseTable
 import { usePurchasesTable } from '@/hooks/site/purchases';
 import {
   type PurchaseData,
-  purchaseStatusConfig,
-  type SitePurchaseView,
-  SitePurchaseViewValues,
-  sitePurchaseViewConfig,
+  type PurchaseOwnership,
+  PurchaseOwnershipValues,
+  purchaseApprovalStatusOptions,
+  purchaseOwnershipConfig,
+  purchaseStatusFilterOptions,
 } from '@/schemas/purchases';
+import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SupplierFilter } from '@/selectors/supplier';
 import { CreateSitePurchaseDialog } from './forms/CreateSitePurchaseDialog';
 import { purchasesBinding } from './purchasesBinding';
 
-const STATUS_OPTIONS = Object.entries(purchaseStatusConfig).map(([value, { label }]) => ({ label, value }));
-
-const VIEW_OPTIONS = Object.entries(sitePurchaseViewConfig).map(([value, { label }]) => ({ label, value }));
+const OWNERSHIP_OPTIONS = Object.entries(purchaseOwnershipConfig).map(([value, { label }]) => ({ label, value }));
 
 // The site's purchases, newest first: those it raised — New Purchase raises one with the purchasing organization that
 // buys it — or those the purchasing organization raised for it; a row opens its purchase
@@ -32,9 +32,10 @@ export const SitePurchasesTab = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const createDialog = useDialog();
-  // The view is a request parameter, not saved with the table: the list opens on what the site raised
-  const [view, setView] = useState<SitePurchaseView>(SitePurchaseViewValues.RAISED_HERE);
-  const purchasesTableQuery = usePurchasesTable(view);
+  // Ownership is a request parameter, not saved with the table: the list opens on all of the site's purchases, narrowed to
+  // its own or the central ones when picked
+  const [ownership, setOwnership] = useState<PurchaseOwnership | undefined>();
+  const purchasesTableQuery = usePurchasesTable(ownership);
 
   const openPurchase = useCallback(
     (purchase: Pick<PurchaseData, 'id' | 'purchaseNumber'>) =>
@@ -43,7 +44,7 @@ export const SitePurchasesTab = () => {
   );
   const columns = usePurchaseTableColumns({
     viewPermission: SITE_PURCHASES.view,
-    showRaisedBy: view === SitePurchaseViewValues.FOR_THIS_SITE,
+    showOwner: ownership !== PurchaseOwnershipValues.SITE,
     onView: openPurchase,
   });
 
@@ -69,48 +70,66 @@ export const SitePurchasesTab = () => {
       New Purchase
     </Button>
   );
-  const raisedHere = view === SitePurchaseViewValues.RAISED_HERE;
+  const isCentral = ownership === PurchaseOwnershipValues.CENTRAL;
 
   return (
     <>
       <DataTable
         table={purchasesTable}
-        mode="tab"
         permission={SITE_PURCHASES.view}
         contextBar={
           <>
             <SelectFilter
-              key="view"
-              name="view"
-              label="Show"
-              options={VIEW_OPTIONS}
-              clearable={false}
-              value={view}
+              key="ownership"
+              name="ownership"
+              label="Ownership"
+              placeholder="All"
+              options={OWNERSHIP_OPTIONS}
+              value={ownership}
               onChange={(result) =>
-                setView(
-                  result?.value === SitePurchaseViewValues.FOR_THIS_SITE
-                    ? SitePurchaseViewValues.FOR_THIS_SITE
-                    : SitePurchaseViewValues.RAISED_HERE,
+                setOwnership(
+                  result?.value === PurchaseOwnershipValues.CENTRAL
+                    ? PurchaseOwnershipValues.CENTRAL
+                    : result?.value === PurchaseOwnershipValues.SITE
+                      ? PurchaseOwnershipValues.SITE
+                      : undefined,
                 )
               }
               mode="context"
             />
-            <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} mode="context" />
+            <PurchasingGroupFilter name="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+            <SelectFilter
+              key="status"
+              name="status"
+              label="Status"
+              multiple
+              options={purchaseStatusFilterOptions}
+              mode="context"
+            />
           </>
         }
         searchConfig={{
           columns: [{ id: 'purchaseNumber', label: 'Purchase Number' }],
           searchAll: true,
         }}
-        filters={[<SupplierFilter key="supplierId" />]}
+        filters={[
+          <SupplierFilter key="supplierId" />,
+          <SelectFilter
+            key="approvalStatus"
+            name="approvalStatus"
+            label="Approval"
+            multiple
+            options={purchaseApprovalStatusOptions}
+          />,
+        ]}
         toolbarActions={{ actions: newPurchaseAction }}
         emptyStateConfig={{
           icon: ShoppingCart,
           title: 'No purchases',
-          description: raisedHere
-            ? 'Raise a purchase with what the site needs; the purchasing organization buys it.'
-            : 'Nothing the purchasing organization raised is for this site.',
-          action: raisedHere ? newPurchaseAction : undefined,
+          description: isCentral
+            ? 'Nothing the purchasing organization raised is for this site.'
+            : 'Raise a purchase with what the site needs; the purchasing organization buys it.',
+          action: isCentral ? undefined : newPurchaseAction,
         }}
       />
 

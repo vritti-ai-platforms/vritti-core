@@ -10,13 +10,15 @@ import { ClosePurchaseDto } from '@domain/purchases/dto/request/close-purchase.d
 import { CreatePurchaseDto } from '@domain/purchases/dto/request/create-purchase.dto';
 import { DisablePurchaseQuotationsDto } from '@domain/purchases/dto/request/disable-purchase-quotations.dto';
 import { EnablePurchaseQuotationsDto } from '@domain/purchases/dto/request/enable-purchase-quotations.dto';
+import { PurchaseRefDto } from '@domain/purchases/dto/request/purchase-ref.dto';
+import { RejectPurchaseDto } from '@domain/purchases/dto/request/reject-purchase.dto';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type NatsHeaders } from '@vritti/platform/tenancy';
-import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import { PurchasesService } from './services/purchases-root.service';
 
 @Controller()
@@ -30,9 +32,13 @@ export class PurchasesRootController {
 
   // Creates a purchase in the purchasing organization
   @MessagePattern({ cmd: 'po.purchases.create' })
-  create(@Payload() dto: CreatePurchaseDto): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
-    this.logger.log('po.purchases.create');
-    return this.service.create(dto);
+  create(
+    @Payload() dto: CreatePurchaseDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<CreateResponseDto<{ id: string; purchaseNumber: string }>> {
+    this.logger.log(`po.purchases.create${dto.siteId ? ` — for site ${dto.siteId}` : ''}`);
+    return this.service.create(dto, headers, sites);
   }
 
   // Changes an open purchase's notes
@@ -44,32 +50,23 @@ export class PurchasesRootController {
 
   // Requires quotations on a purchase none of whose items is released yet
   @MessagePattern({ cmd: 'po.purchases.enableQuotations' })
-  enableQuotations(
-    @Payload() dto: EnablePurchaseQuotationsDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<SuccessResponseDto> {
+  enableQuotations(@Payload() dto: EnablePurchaseQuotationsDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.enableQuotations — id: ${dto.id}, minQuotations: ${dto.minQuotations}`);
-    return this.service.enableQuotations(dto, headers);
+    return this.service.enableQuotations(dto);
   }
 
   // Stops requiring quotations on an open purchase, with why
   @MessagePattern({ cmd: 'po.purchases.disableQuotations' })
-  disableQuotations(
-    @Payload() dto: DisablePurchaseQuotationsDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<SuccessResponseDto> {
+  disableQuotations(@Payload() dto: DisablePurchaseQuotationsDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.disableQuotations — id: ${dto.id}`);
-    return this.service.disableQuotations(dto, headers);
+    return this.service.disableQuotations(dto);
   }
 
   // Changes how many posted quotations each item needs before it is released
   @MessagePattern({ cmd: 'po.purchases.changeMinQuotations' })
-  changeMinQuotations(
-    @Payload() dto: ChangePurchaseMinQuotationsDto,
-    @RpcNatsHeaders() headers: NatsHeaders,
-  ): Promise<SuccessResponseDto> {
+  changeMinQuotations(@Payload() dto: ChangePurchaseMinQuotationsDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.changeMinQuotations — id: ${dto.id}, minQuotations: ${dto.minQuotations}`);
-    return this.service.changeMinQuotations(dto, headers);
+    return this.service.changeMinQuotations(dto);
   }
 
   // Closes a purchase for receiving: what is still open on its POs comes off them and nothing more is expected
@@ -84,6 +81,34 @@ export class PurchasesRootController {
   cancel(@Payload() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.cancel — id: ${dto.id}`);
     return this.service.cancel(dto);
+  }
+
+  // Sends a draft or rejected purchase of the purchasing organization's own for approval
+  @MessagePattern({ cmd: 'po.purchases.submit' })
+  submit(@Payload() dto: PurchaseRefDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.submit — id: ${dto.id}`);
+    return this.service.submit(dto);
+  }
+
+  // Takes a submitted purchase of the purchasing organization's own back to a draft
+  @MessagePattern({ cmd: 'po.purchases.withdraw' })
+  withdraw(@Payload() dto: PurchaseRefDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.withdraw — id: ${dto.id}`);
+    return this.service.withdraw(dto);
+  }
+
+  // Approves a purchase, submitted or not; it is fixed for whoever raised it from then on and bought from here
+  @MessagePattern({ cmd: 'po.purchases.approve' })
+  approve(@Payload() dto: PurchaseRefDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.approve — id: ${dto.id}`);
+    return this.service.approve(dto);
+  }
+
+  // Sends a submitted purchase back to whoever raised it with a reason
+  @MessagePattern({ cmd: 'po.purchases.reject' })
+  reject(@Payload() dto: RejectPurchaseDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchases.reject — id: ${dto.id}`);
+    return this.service.reject(dto);
   }
 
   // Returns one purchase

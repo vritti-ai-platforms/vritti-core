@@ -154,31 +154,49 @@ export class PurchaseOrdersItemsService {
     });
   }
 
-  // Returns one page of a PO's lines, each primary-unit counter also in its item's display unit
+  // Returns one page of a PO's lines, each with the earliest its supplier can deliver it and whether that misses when it
+  // is needed, each primary-unit counter also in its item's display unit
   async findForTable(
     purchaseOrderId: string,
     state: TableState,
   ): Promise<{ result: PurchaseOrderItemWithDisplayDto[]; count: number }> {
-    const { result, count } = await this.itemsService.findForTable(purchaseOrderId, state);
+    const [po, { result, count }] = await Promise.all([
+      this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId),
+      this.itemsService.findForTable(purchaseOrderId, state),
+    ]);
+    const terms = await this.supplierItemsService.findTermsAtSite(
+      po.supplierId,
+      { siteId: po.siteId, purchasingOrgId: po.purchasingOrganizationId },
+      result,
+    );
     return {
-      result: result.map(({ displayUnitRatios, ...line }) => ({
-        ...line,
-        display: this.uomConversionsService.toDisplayUomQuantities(
-          {
-            primaryUomQty: line.primaryUomQty,
-            expectedFreePrimaryQty: line.expectedFreePrimaryQty,
-            receivedPrimaryQty: line.receivedPrimaryQty,
-            rejectedPrimaryQty: line.rejectedPrimaryQty,
-            invoicedPrimaryQty: line.invoicedPrimaryQty,
-            returnedPrimaryQty: line.returnedPrimaryQty,
-            cancelledPrimaryQty: line.cancelledPrimaryQty,
-            duePrimaryQty: line.duePrimaryQty,
-            openToReceivePrimaryQty: line.openToReceivePrimaryQty,
-            openToInvoicePrimaryQty: line.openToInvoicePrimaryQty,
-          },
-          displayUnitRatios,
-        ),
-      })),
+      result: result.map(({ displayUnitRatios, ...line }) => {
+        const earliestDeliveryDate = formatISO(
+          addDays(parseISO(po.orderDate), terms.get(SupplierItemsDomainService.termsKey(line))?.leadTimeDays ?? 0),
+          { representation: 'date' },
+        );
+        return {
+          ...line,
+          earliestDeliveryDate,
+          missesNeededBy:
+            line.openToReceivePrimaryQty > 0 && line.neededBy !== null && earliestDeliveryDate > line.neededBy,
+          display: this.uomConversionsService.toDisplayUomQuantities(
+            {
+              primaryUomQty: line.primaryUomQty,
+              expectedFreePrimaryQty: line.expectedFreePrimaryQty,
+              receivedPrimaryQty: line.receivedPrimaryQty,
+              rejectedPrimaryQty: line.rejectedPrimaryQty,
+              invoicedPrimaryQty: line.invoicedPrimaryQty,
+              returnedPrimaryQty: line.returnedPrimaryQty,
+              cancelledPrimaryQty: line.cancelledPrimaryQty,
+              duePrimaryQty: line.duePrimaryQty,
+              openToReceivePrimaryQty: line.openToReceivePrimaryQty,
+              openToInvoicePrimaryQty: line.openToInvoicePrimaryQty,
+            },
+            displayUnitRatios,
+          ),
+        };
+      }),
       count,
     };
   }

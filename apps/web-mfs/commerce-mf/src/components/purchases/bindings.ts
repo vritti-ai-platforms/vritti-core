@@ -10,6 +10,7 @@ import type {
   UseAddPurchaseAllocationsFromPreferred,
   UseAddPurchaseAllocationsFromQuotation,
   UseAddPurchaseItem,
+  UseApprovePurchase,
   UseBulkAddPurchaseItems,
   UseBulkRemovePurchaseItems,
   UseCancelPurchase,
@@ -27,6 +28,7 @@ import type {
   UseOrderListedPurchaseItems,
   UsePurchase,
   UsePurchaseActions,
+  UsePurchaseAllocationReleasePreview,
   UsePurchaseCounts,
   UsePurchaseDocuments,
   UsePurchaseItem,
@@ -49,17 +51,23 @@ import type {
   UseReceiveWithInvoice,
   UseReceiveWithInvoiceAction,
   UseReceiveWithInvoiceOpenLines,
+  UseRejectPurchase,
   UseReleaseListedPurchaseItems,
+  UseReleasePurchaseAllocations,
   UseReleasePurchaseItems,
   UseRemovePurchaseAllocation,
   UseRemovePurchaseItem,
   UseRequestPurchaseQuotation,
   UseSetItemSitePurchasingGroup,
   UseSetPurchaseItemsDefaultOrderDate,
+  UseSetPurchaseItemsNeededBy,
+  UseSubmitPurchase,
+  UseUnreleasePurchaseAllocations,
   UseUnreleasePurchaseItems,
   UseUpdatePurchaseAllocation,
   UseUpdatePurchaseItem,
   UseUpdateReceiveWithInvoice,
+  UseWithdrawPurchase,
 } from './types';
 
 // How a purchase's quotations are reached: the purchasing organization prices and posts them in its Quotations feature
@@ -97,7 +105,7 @@ export interface PurchaseItemListBinding {
   purchasingGroup?: { permission: string; useSet: UseSetItemSitePurchasingGroup };
 }
 
-export type PurchaseDetailTable = 'items' | 'comparison' | 'quotations';
+export type PurchaseDetailTable = 'items' | 'comparison' | 'quotations' | 'activity';
 export type PurchaseItemTable = 'allocations' | 'quotes' | 'documents';
 
 // The Add Items page: the items the purchase's site carries that it does not hold yet, with their saved-state slug,
@@ -127,6 +135,7 @@ export interface PurchaseProcessingBinding {
   usePurchaseItemComparison: UsePurchaseItemComparison;
   usePurchaseQuotationsTable: UsePurchaseQuotationsTable;
   usePurchaseReleasePreview: UsePurchaseReleasePreview;
+  usePurchaseAllocationReleasePreview: UsePurchaseAllocationReleasePreview;
 
   useCreate: UseCreatePurchase;
   useEnableQuotations: UseEnablePurchaseQuotations;
@@ -144,8 +153,19 @@ export interface PurchaseProcessingBinding {
   useRemoveAllocation: UseRemovePurchaseAllocation;
   useReleaseItems: UseReleasePurchaseItems;
   useUnreleaseItems: UseUnreleasePurchaseItems;
+  useApprove: UseApprovePurchase;
+  useReject: UseRejectPurchase;
+  useReleaseAllocations: UseReleasePurchaseAllocations;
+  useUnreleaseAllocations: UseUnreleasePurchaseAllocations;
 
   itemList: PurchaseItemListBinding;
+}
+
+// What a workspace does with a purchase it raised before it is approved: send it for approval, or take a submitted one
+// back to a draft
+export interface PurchaseSubmittingBinding {
+  useSubmit: UseSubmitPurchase;
+  useWithdraw: UseWithdrawPurchase;
 }
 
 // A purchase as every workspace that raises one sees it: what it needs and how far it has got — each item, supplier and
@@ -162,10 +182,12 @@ export interface PurchasesBinding {
 
   tableKey: readonly unknown[];
   tableSlug: string;
-  // The saved-state slug of one purchase's table, matching the gateway's: items, comparison or quotations
+  // One purchase's API path in this workspace, under which its activity feed is read
+  purchasePath: (id: string) => string;
+  // The saved-state slug of one purchase's table or its activity feed, matching the gateway's
   purchaseTableSlug: (id: string, table: PurchaseDetailTable) => string;
-  // The query key of one purchase's items, refreshed when its saved state changes
-  purchaseTableKeys: Record<'items', (id: string) => readonly unknown[]>;
+  // The query keys of one purchase's items and activity feed, refreshed when their saved state changes
+  purchaseTableKeys: Record<'items' | 'activity', (id: string) => readonly unknown[]>;
   // The saved-state slug of one purchase item's table, matching the gateway's: allocations, quotes or documents
   purchaseItemTableSlug: (id: string, itemId: string, table: PurchaseItemTable) => string;
   // The query keys of one purchase item's allocations and documents, refreshed when their saved state changes
@@ -193,8 +215,12 @@ export interface PurchasesBinding {
   useUpdateItem: UseUpdatePurchaseItem;
   useRemoveItem: UseRemovePurchaseItem;
   useBulkRemoveItems: UseBulkRemovePurchaseItems;
+  useSetItemsNeededBy: UseSetPurchaseItemsNeededBy;
 
   addItems: PurchaseAddItemsBinding;
+  // Each workspace submits the purchases it raises for approval; the purchasing organization approves them in
+  // `processing`
+  submitting: PurchaseSubmittingBinding;
   processing?: PurchaseProcessingBinding;
 }
 

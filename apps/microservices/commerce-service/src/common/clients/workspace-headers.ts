@@ -5,6 +5,7 @@ export function workspaceOf(orgId: string, site?: { siteId: string; legalEntityI
   return {
     orgId,
     userId: '',
+    appId: '',
     siteId: site?.siteId ?? '',
     legalEntityId: site?.legalEntityId ?? '',
     siteGroupId: '',
@@ -15,5 +16,6 @@ export function workspaceOf(orgId: string, site?: { siteId: string; legalEntityI
     siteContexts: '',
     siteTimezone: '',
     leCurrencyCode: '',
+    platform: '',
   };
 }

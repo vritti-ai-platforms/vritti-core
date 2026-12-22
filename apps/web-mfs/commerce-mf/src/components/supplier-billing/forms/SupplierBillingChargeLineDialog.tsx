@@ -68,13 +68,13 @@ export const SupplierBillingChargeLineDialog: React.FC<SupplierBillingChargeLine
             description="Any active category except the item price one"
             chargeOnly
           />
-          <TextField name="description" label="Description (optional)" placeholder="e.g. Inward freight, Nov lot" />
+          <TextField name="description" label="Description" placeholder="e.g. Inward freight, Nov lot" />
         </FormSection>
 
         <FormSection title="Amounts">
           <CurrencyField name="unitPrice" label="Amount" currencyCode={invoice.currencyCode} />
-          <CurrencyField name="discountAmount" label="Discount (optional)" currencyCode={invoice.currencyCode} />
-          <CurrencyField name="taxAmount" label="Tax (optional)" currencyCode={invoice.currencyCode} />
+          <CurrencyField name="discountAmount" label="Discount" currencyCode={invoice.currencyCode} />
+          <CurrencyField name="taxAmount" label="Tax" currencyCode={invoice.currencyCode} />
         </FormSection>
       </div>
       <DialogActions>

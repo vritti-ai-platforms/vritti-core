@@ -1,6 +1,6 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
@@ -56,7 +56,7 @@ export const RecordSettlementDialog: React.FC<RecordSettlementDialogProps> = ({
       <CurrencyField name="amount" label="Amount" currencyCode={invoice.totalAmount.currency} />
       <DatePicker name="paymentDate" label="Date" minDate={parseISO(invoice.invoiceDate)} />
       <Select name="method" label="Method" options={METHOD_OPTIONS} />
-      <TextField name="reference" label="Reference (optional)" placeholder="e.g. UTR 412345678901" />
+      <TextField name="reference" label="Reference" placeholder="e.g. UTR 412345678901" />
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

@@ -1,11 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  PURCHASE_APPROVAL_STATUSES,
   PURCHASE_STATUSES,
   PURCHASE_SUMMARIES,
+  type PurchaseApprovalStatus,
   type PurchaseStatus,
   type PurchaseSummary,
 } from '../../constants/purchase.constants';
-import { PurchaseRaisedBySiteResponseDto } from './purchase-raised-by-site-response.dto';
+import { PurchaseOwnerResponseDto } from './purchase-owner-response.dto';
 
 export class PurchaseProgressSegmentsResponseDto {
   @ApiProperty({ description: 'Percent of the requested quantity invoiced', example: 20 })
@@ -38,6 +40,17 @@ export class PurchaseProgressResponseDto {
   segments: PurchaseProgressSegmentsResponseDto;
 }
 
+export class PurchaseGroupRefResponseDto {
+  @ApiProperty({ description: 'Purchasing group ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Purchasing group name', example: 'Medicines desk' })
+  name: string;
+
+  @ApiProperty({ description: 'Purchasing group code', example: 'medicines' })
+  code: string;
+}
+
 export class PurchaseTableRowResponseDto {
   @ApiProperty({ description: 'Purchase ID' })
   id: string;
@@ -48,26 +61,44 @@ export class PurchaseTableRowResponseDto {
   @ApiProperty({ description: 'Purchase status', enum: PURCHASE_STATUSES })
   status: PurchaseStatus;
 
+  @ApiProperty({
+    description: 'Whether the purchasing organization has accepted it: DRAFT, SUBMITTED, REJECTED or APPROVED',
+    enum: PURCHASE_APPROVAL_STATUSES,
+  })
+  approvalStatus: PurchaseApprovalStatus;
+
+  @ApiProperty({ description: 'Purchasing organization the purchase belongs to' })
+  purchasingOrganizationId: string;
+
   @ApiPropertyOptional({
-    description: 'Site that raised the purchase, for its own items; null when the purchasing organization raised it',
+    description:
+      "Site that owns the purchase (raised by it or handed to it); null for the purchasing organization's own",
     type: String,
     nullable: true,
   })
   siteId: string | null;
 
-  @ApiPropertyOptional({
-    type: () => PurchaseRaisedBySiteResponseDto,
-    description: 'The site that raised the purchase, named; null when the purchasing organization raised it',
-    nullable: true,
+  @ApiProperty({
+    type: () => PurchaseOwnerResponseDto,
+    description:
+      'Who owns the purchase, named: its site (raised by the site or handed to it), or the purchasing organization',
   })
-  raisedBySite: PurchaseRaisedBySiteResponseDto | null;
+  owner: PurchaseOwnerResponseDto;
 
   @ApiPropertyOptional({
-    description: 'Where an open purchase stands, from its progress; null once completed or cancelled',
+    description:
+      'Where an open or closed purchase stands: its approval step until approved, then how far its items have got; null once completed or cancelled',
     enum: PURCHASE_SUMMARIES,
     nullable: true,
   })
   summary: PurchaseSummary | null;
+
+  @ApiProperty({
+    type: [PurchaseGroupRefResponseDto],
+    description:
+      "The purchasing groups its items are bought by, each once, by name (at a site, over the site's own items)",
+  })
+  purchasingGroups: PurchaseGroupRefResponseDto[];
 
   @ApiProperty({ description: 'Number of items' })
   itemCount: number;

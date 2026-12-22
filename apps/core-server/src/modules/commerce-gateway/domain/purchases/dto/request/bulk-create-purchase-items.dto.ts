@@ -4,10 +4,12 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
+  IsDateString,
   IsNumber,
   IsOptional,
   IsPositive,
   IsUUID,
+  Matches,
   ValidateNested,
 } from 'class-validator';
 
@@ -49,4 +51,19 @@ export class BulkCreatePurchaseItemsDto {
   @ValidateNested({ each: true })
   @Type(() => BulkPurchaseItemDto)
   items: BulkPurchaseItemDto[];
+
+  @ApiPropertyOptional({ description: 'Day every item added is needed by (YYYY-MM-DD)', example: '2026-12-30' })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'neededBy must be YYYY-MM-DD' })
+  neededBy?: string;
+
+  @ApiPropertyOptional({
+    description: 'Day the supplier is ordered for every item added (YYYY-MM-DD), not after today at the site',
+    example: '2026-12-10',
+  })
+  @IsOptional()
+  @IsDateString({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'defaultOrderDate must be YYYY-MM-DD' })
+  defaultOrderDate?: string;
 }

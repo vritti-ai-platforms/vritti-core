@@ -1,0 +1,1 @@
+CREATE INDEX "idx_activities_org_subject" ON "commerce"."activities" ("organization_id","subject_type","id");

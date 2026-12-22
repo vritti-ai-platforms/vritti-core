@@ -38,8 +38,6 @@ export const purchaseItems = commerceSchema.table(
     neededBy: date('needed_by', { mode: 'string' }),
     defaultOrderDate: date('default_order_date', { mode: 'string' }),
     notes: text('notes'),
-    releasedAt: timestamp('released_at', { withTimezone: true }),
-    releasedBy: uuid('released_by'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -66,6 +64,6 @@ export const purchaseItems = commerceSchema.table(
 export type PurchaseItem = typeof purchaseItems.$inferSelect;
 export type NewPurchaseItem = typeof purchaseItems.$inferInsert;
 
-// The day the outer purchase item is priced and sourced on: its default order date, else when it is needed, else today
+// The day the outer purchase item is priced and sourced on: its default order date, else today
 export const purchaseItemOrderDay = (today?: string): SQL<string> =>
-  sql<string>`coalesce(${purchaseItems.defaultOrderDate}, ${purchaseItems.neededBy}, ${today === undefined ? sql`CURRENT_DATE` : sql`${today}::date`})`;
+  sql<string>`coalesce(${purchaseItems.defaultOrderDate}, ${today === undefined ? sql`CURRENT_DATE` : sql`${today}::date`})`;

@@ -84,7 +84,7 @@ export const ChangeOutboundDeliveryPickDialog: React.FC<ChangeOrderPickDialogPro
         options={PICK_OUTCOME_OPTIONS}
         orientation="horizontal"
       />
-      {isDamaged && <TextField name="note" label="Note" placeholder="What is wrong with it (optional)" />}
+      {isDamaged && <TextField name="note" label="Note" placeholder="What is wrong with it" />}
       <DialogActions>
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancel

@@ -52,7 +52,7 @@ export const EditOfferingDialog: React.FC<EditOfferingDialogProps> = ({ useUpdat
           }
         />
         <TextField name="name" label="Name" />
-        <TextField name="description" label="Description" placeholder="Optional" />
+        <TextField name="description" label="Description" />
         <CategorySelector name="categoryId" clearable />
       </div>
       <DialogActions>

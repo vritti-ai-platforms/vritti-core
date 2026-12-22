@@ -1,7 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
-import { DatePicker } from '@vritti/quantum-ui/DatePicker';
+import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parse } from '@vritti/quantum-ui/date-fns';
@@ -135,7 +135,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         {purchaseOrder.canAddItemMrps ? (
           <CurrencyField
             name="mrp"
-            label="MRP (optional)"
+            label="MRP"
             placeholder="No MRP"
             currencyCode={purchaseOrder.currencyCode}
             disabled={item.receivedQty > 0}
@@ -144,7 +144,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         ) : (
           <InventoryItemMrpSelector
             name="mrpId"
-            label="MRP (optional)"
+            label="MRP"
             placeholder="No MRP"
             clearable
             inventoryItemId={item.inventoryItemId}

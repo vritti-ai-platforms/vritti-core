@@ -77,7 +77,15 @@ describe('PurchaseItemsDomainService — a site purchase holds items for its own
   it('refuses a bulk add for another site as Wrong Site (400)', async () => {
     const { service, repository } = setupAdd();
     await expect(
-      service.addMany(sitePurchase, 'site-b', [{ ...fields, inventoryItemName: 'Item 1', purchasingGroupId: 'grp-1' }]),
+      service.addMany(
+        sitePurchase,
+        'site-b',
+        [{ ...fields, inventoryItemName: 'Item 1', primaryUomSymbol: 'tab', purchasingGroupId: 'grp-1' }],
+        {
+          neededBy: null,
+          defaultOrderDate: null,
+        },
+      ),
     ).rejects.toMatchObject({ status: 400, response: { label: 'Wrong Site' } });
     expect(repository.createMany).not.toHaveBeenCalled();
   });
@@ -93,7 +101,7 @@ describe('PurchaseItemsDomainService.assertNotSourced', () => {
   const { service } = setup();
 
   function unsourced(id: string, allocatedPrimaryQty = '0'): PurchaseItemRow {
-    return { ...item(id, allocatedPrimaryQty), releasedAt: null } as PurchaseItemRow;
+    return { ...item(id, allocatedPrimaryQty), releasedAt: null, releasedPrimaryQty: 0 } as PurchaseItemRow;
   }
 
   // The refusal assertNotSourced throws for the items
@@ -111,7 +119,7 @@ describe('PurchaseItemsDomainService.assertNotSourced', () => {
   });
 
   it('refuses allocated or released items (409), naming each one', () => {
-    const released = { ...unsourced('b'), releasedAt: new Date() } as PurchaseItemRow;
+    const released = { ...unsourced('b', '10'), releasedAt: new Date(), releasedPrimaryQty: 10 } as PurchaseItemRow;
     expect(refusalOf([unsourced('a', '5'), released])).toMatchObject({
       status: 409,
       response: {

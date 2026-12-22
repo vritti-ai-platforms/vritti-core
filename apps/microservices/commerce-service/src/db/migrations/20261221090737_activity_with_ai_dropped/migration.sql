@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."activities" DROP COLUMN "with_ai";

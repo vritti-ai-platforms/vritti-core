@@ -1,4 +1,4 @@
-import { IsCode } from '@vritti/api-sdk/decorators';
+import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
   IsArray,
@@ -48,6 +48,7 @@ export class UpdateUomDimensionDto {
   name?: string;
 
   @IsOptional()
+  @Trim()
   @IsString()
   description?: string | null;
 

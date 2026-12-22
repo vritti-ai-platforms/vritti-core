@@ -1,4 +1,5 @@
 export * from '@vritti/workspace-scope';
+export * from './activities';
 export * from './attribute-templates';
 export * from './b2b-order-terms';
 export * from './cart-items';
@@ -60,7 +61,6 @@ export * from './purchase-items';
 export * from './purchase-order-line-purchases';
 export * from './purchase-order-schedule-lines';
 export * from './purchase-orders';
-export * from './purchase-quotation-changes';
 export * from './purchase-types';
 export * from './purchases';
 export * from './purchasing-groups';

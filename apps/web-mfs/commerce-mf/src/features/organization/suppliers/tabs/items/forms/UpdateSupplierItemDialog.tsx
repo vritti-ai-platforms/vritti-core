@@ -79,12 +79,12 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
       <TextField
         name="supplierItemName"
         label="Supplier Item Name"
-        placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+        placeholder="e.g. Vanilla Powder TC 0720 500g"
         description="Printed on purchase orders instead of the item's name"
       />
       <TextField
         name="minOrderQuantity"
-        label="Min Order Qty (optional)"
+        label="Min Order Qty"
         type="number"
         positive
         integer={!allowDecimal}
@@ -93,7 +93,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
       />
       <TextField
         name="defaultLeadTimeDays"
-        label="Default Lead Time (days, optional)"
+        label="Default Lead Time (days)"
         type="number"
         integer
         min={0}

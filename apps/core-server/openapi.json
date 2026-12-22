@@ -2289,7 +2289,7 @@
         ]
       },
       "delete": {
-        "description": "Permanently deletes a portal user. Their sessions, verifications, saved table views and role assignments cascade away, and any live connections are signed out immediately. The organization’s last remaining user cannot be deleted.",
+        "description": "Permanently deletes a portal user. Their sessions, verifications, saved table views, role assignments and name history cascade away, and any live connections are signed out immediately. The organization’s last remaining user cannot be deleted, nor can a user with recorded activity — suspend them instead, so the history keeps who did it.",
         "operationId": "UserController_deleteFromCloud",
         "parameters": [
           {
@@ -2321,9 +2321,54 @@
           },
           "404": {
             "description": "User not found in this organization."
+          },
+          "409": {
+            "description": "The user has recorded activity; suspend them instead."
           }
         },
         "summary": "Delete portal user",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/users/internal/{id}/profile-changes": {
+      "get": {
+        "description": "Returns every recorded change to the user’s full name and email, the newest first: who the account was at any time. The history starts at the invite, or for users invited before it existed, at a baseline of the values they had then.",
+        "operationId": "UserController_findProfileChanges",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "User ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserProfileChangeDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or missing request signature."
+          },
+          "404": {
+            "description": "User not found in this organization."
+          }
+        },
+        "summary": "Get a portal user's name and email history",
         "tags": [
           "Users"
         ]
@@ -11636,6 +11681,110 @@
         "summary": "Revoke all other sessions",
         "tags": [
           "Account - Security"
+        ]
+      }
+    },
+    "/account/activities/commerce": {
+      "get": {
+        "description": "Returns the newest commerce activities the signed-in user did in the records the workspace reads, as their saved context asks (context state, slug commerce-user-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. The features come from a feature isAnyOf condition. Each activity names its record as it was then, so a deleted record's activity still reads.",
+        "operationId": "ActivityController_findCommercePage",
+        "parameters": [
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing authentication"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get my commerce activity",
+        "tags": [
+          "Account - Activity"
+        ]
+      }
+    },
+    "/account/activities/commerce/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "ActivityController_findCommerceCalendar",
+        "parameters": [
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized - Invalid or missing authentication"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get my commerce activity calendar",
+        "tags": [
+          "Account - Activity"
         ]
       }
     },
@@ -31169,7 +31318,7 @@
             "bearer": []
           }
         ],
-        "summary": "Open a package for a delivery",
+        "summary": "Open a package for an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -31287,7 +31436,7 @@
             }
           },
           "400": {
-            "description": "No items, more than 50, an item sent twice or a malformed quantity; or the delivery is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole."
+            "description": "No items, more than 50, an item sent twice or a malformed quantity; or the outbound delivery is not being packed, the package is sealed, an item is not packaging, or a quantity is fractional where the unit is whole."
           },
           "404": {
             "description": "Delivery or package not found."
@@ -31325,7 +31474,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateDeliveryStatusDto"
+                "$ref": "#/components/schemas/UpdateOutboundDeliveryStatusDto"
               }
             }
           }
@@ -31363,7 +31512,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateDeliveryShipmentStatusDto"
+                "$ref": "#/components/schemas/UpdateOutboundDeliveryShipmentStatusDto"
               }
             }
           }
@@ -31401,7 +31550,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SetDeliveryTransportDocumentDto"
+                "$ref": "#/components/schemas/SetOutboundDeliveryTransportDocumentDto"
               }
             }
           }
@@ -31465,7 +31614,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReverseDeliveryDto"
+                "$ref": "#/components/schemas/ReverseOutboundDeliveryDto"
               }
             }
           }
@@ -31594,7 +31743,7 @@
             "name": "restockLocationId",
             "required": false,
             "in": "query",
-            "description": "Storage location at the delivery’s site the material goes back to. Send this or wasted=true",
+            "description": "Storage location at the outbound delivery’s site the material goes back to. Send this or wasted=true",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -31622,7 +31771,7 @@
             }
           },
           "400": {
-            "description": "Neither or both of restockLocationId and wasted were sent, the delivery is not being packed, the package is sealed, or the location is not a storage location at the site."
+            "description": "Neither or both of restockLocationId and wasted were sent, the outbound delivery is not being packed, the package is sealed, or the location is not a storage location at the site."
           },
           "404": {
             "description": "Order, package or material not found."
@@ -31641,7 +31790,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/undo/pick-list": {
       "post": {
-        "description": "Takes the delivery back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the delivery is freed.",
+        "description": "Takes the outbound delivery back to unfulfilled. Its packages are deleted: each package material goes back to the storage location its return names, is written off as wasted when that is null, or goes back to where it came from when not listed. All the stock set aside for the outbound delivery is freed.",
         "operationId": "OutboundDeliveriesGatewayController_undoPickList",
         "parameters": [
           {
@@ -31659,7 +31808,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UndoDeliveryPickListDto"
+                "$ref": "#/components/schemas/UndoOutboundDeliveryPickListDto"
               }
             }
           }
@@ -31676,10 +31825,10 @@
             }
           },
           "400": {
-            "description": "A material return is malformed, or names a location that is not a storage location at the delivery’s site (`Not A Storage Location`)."
+            "description": "A material return is malformed, or names a location that is not a storage location at the outbound delivery’s site (`Not A Storage Location`)."
           },
           "404": {
-            "description": "Delivery not found, or a material named for return is not in the delivery’s packages."
+            "description": "Delivery not found, or a material named for return is not in the outbound delivery’s packages."
           },
           "409": {
             "description": "The order is on hold, or does not stand where this undo starts."
@@ -31690,7 +31839,7 @@
             "bearer": []
           }
         ],
-        "summary": "Undo the pick list of a delivery",
+        "summary": "Undo the pick list of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -31698,7 +31847,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/undo/packing": {
       "post": {
-        "description": "Reopens packing before the courier picks the delivery up: the delivery goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.",
+        "description": "Reopens packing before the courier picks the outbound delivery up: the outbound delivery goes back to packing in progress and its shipment back to not shipped. The packed stock stays in the shipping area (KEEP) or moves to the storage location in locationId (MOVE); with MOVE, clearShippingArea=true also clears the packages’ shipping area.",
         "operationId": "OutboundDeliveriesGatewayController_undoPacking",
         "parameters": [
           {
@@ -31716,7 +31865,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UndoDeliveryPackingDto"
+                "$ref": "#/components/schemas/UndoOutboundDeliveryPackingDto"
               }
             }
           }
@@ -31733,7 +31882,7 @@
             }
           },
           "400": {
-            "description": "Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the delivery’s site (`Not A Storage Location`)."
+            "description": "Stock is MOVE and locationId is missing (`Location Needed`) or not a storage location at the outbound delivery’s site (`Not A Storage Location`)."
           },
           "404": {
             "description": "Delivery not found."
@@ -31747,7 +31896,7 @@
             "bearer": []
           }
         ],
-        "summary": "Undo the packing of a delivery",
+        "summary": "Undo the packing of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -31891,7 +32040,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddDeliveryPackagingDto"
+                "$ref": "#/components/schemas/AddOutboundDeliveryPackagingDto"
               }
             }
           }
@@ -32004,7 +32153,7 @@
             "bearer": []
           }
         ],
-        "summary": "Seal a package of a delivery",
+        "summary": "Seal a package of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32057,7 +32206,7 @@
             "bearer": []
           }
         ],
-        "summary": "Reopen a sealed package of a delivery",
+        "summary": "Reopen a sealed package of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32065,7 +32214,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/move": {
       "post": {
-        "description": "Only once the delivery is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.",
+        "description": "Only once the outbound delivery is packed and before the courier picks it up. The stock packed in it moves with it; its material stays as it is.",
         "operationId": "OutboundDeliveriesGatewayController_movePackage",
         "parameters": [
           {
@@ -32120,7 +32269,7 @@
             "bearer": []
           }
         ],
-        "summary": "Move a package of a delivery to another shipping location",
+        "summary": "Move a package of an outbound delivery to another shipping location",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32177,7 +32326,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeliveryShipmentResponseDto"
+                  "$ref": "#/components/schemas/OutboundDeliveryShipmentResponseDto"
                 }
               }
             }
@@ -32197,7 +32346,7 @@
             "bearer": []
           }
         ],
-        "summary": "Book a delivery's sealed packages with a courier",
+        "summary": "Book an outbound delivery's sealed packages with a courier",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32297,7 +32446,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}": {
       "get": {
-        "description": "The delivery with its lines, each naming the order line or PO line it carries.",
+        "description": "The outbound delivery with its lines, each naming the order line or PO line it carries.",
         "operationId": "OutboundDeliveriesGatewayController_findById",
         "parameters": [
           {
@@ -32330,7 +32479,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get a delivery",
+        "summary": "Get an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32358,7 +32507,7 @@
             "bearer": []
           }
         ],
-        "summary": "List the site's deliveries",
+        "summary": "List the site's outbound deliveries",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32386,7 +32535,7 @@
             "bearer": []
           }
         ],
-        "summary": "Count the site's deliveries per tab",
+        "summary": "Count the site's outbound deliveries per tab",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32394,7 +32543,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/packages/{packageId}/materials/candidates/table": {
       "get": {
-        "description": "Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the delivery’s site and how much of it the package already holds — searched and sorted by the saved table state.",
+        "description": "Returns one page of the organization’s packaging items that are not serial-tracked — each with its free stock at the outbound delivery’s site and how much of it the package already holds — searched and sorted by the saved table state.",
         "operationId": "OutboundDeliveriesGatewayController_getPackageMaterialCandidatesTable",
         "parameters": [
           {
@@ -32444,7 +32593,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/not-packed/table": {
       "get": {
-        "description": "Returns one page of the delivery’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.",
+        "description": "Returns one page of the outbound delivery’s picks that still have units to pack — each with where it is stored and how much of it is packed and left — in walking order unless the saved table state searches or sorts them.",
         "operationId": "OutboundDeliveriesGatewayController_getNotPackedTable",
         "parameters": [
           {
@@ -32463,7 +32612,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeliveryNotPackedTableResponseDto"
+                  "$ref": "#/components/schemas/OutboundDeliveryNotPackedTableResponseDto"
                 }
               }
             }
@@ -32477,7 +32626,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get the picks of a delivery still to pack",
+        "summary": "Get the picks of an outbound delivery still to pack",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32513,7 +32662,7 @@
     },
     "/commerce-api/site/outbound-deliveries/{id}/shipments/{shipmentId}/tracking": {
       "get": {
-        "description": "Asks the courier where each package stands, records what it says so the delivery follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.",
+        "description": "Asks the courier where each package stands, records what it says so the outbound delivery follows, and returns its history per package. When the courier cannot be reached, `live` is false and no package has events. `lastCourierUpdateAt` is when the courier last sent us an update of its own.",
         "operationId": "OutboundDeliveriesGatewayController_getShipmentTracking",
         "parameters": [
           {
@@ -32541,7 +32690,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeliveryShipmentTrackingResponseDto"
+                  "$ref": "#/components/schemas/OutboundDeliveryShipmentTrackingResponseDto"
                 }
               }
             }
@@ -32555,7 +32704,7 @@
             "bearer": []
           }
         ],
-        "summary": "Track a shipment of a delivery at its courier",
+        "summary": "Track a shipment of an outbound delivery at its courier",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32591,7 +32740,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeliveryShipmentLabelsResponseDto"
+                  "$ref": "#/components/schemas/OutboundDeliveryShipmentLabelsResponseDto"
                 }
               }
             }
@@ -32608,7 +32757,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get the labels of a shipment of a delivery",
+        "summary": "Get the labels of a shipment of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32672,7 +32821,7 @@
     },
     "/commerce-api/site/outbound-deliveries/labels/file": {
       "post": {
-        "description": "Returns one PDF with the label of every package of each delivery's booked shipment, one page per label at the size the courier made it, in the delivery the deliverys were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
+        "description": "Returns one PDF with the label of every package of each outbound delivery's booked shipment, one page per label at the size the courier made it, in the outbound delivery the deliverys were given. A label the courier ran onto a second page is shrunk 5% to fit on one.",
         "operationId": "OutboundDeliveriesGatewayController_getLabelsFile",
         "parameters": [],
         "requestBody": {
@@ -32680,7 +32829,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/PrintDeliveryLabelsDto"
+                "$ref": "#/components/schemas/PrintOutboundDeliveryLabelsDto"
               }
             }
           }
@@ -32698,7 +32847,7 @@
             "bearer": []
           }
         ],
-        "summary": "Get the labels of several deliveries as one file",
+        "summary": "Get the labels of several outbound deliveries as one file",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -32731,7 +32880,7 @@
             "name": "restockLocationId",
             "required": false,
             "in": "query",
-            "description": "Storage location at the delivery’s site the material goes back to. Send this or wasted=true",
+            "description": "Storage location at the outbound delivery’s site the material goes back to. Send this or wasted=true",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -32759,7 +32908,7 @@
             }
           },
           "400": {
-            "description": "Neither or both of restockLocationId and wasted were sent, the delivery is not being packed, the package is sealed or holds items, or the location is not a storage location at the site."
+            "description": "Neither or both of restockLocationId and wasted were sent, the outbound delivery is not being packed, the package is sealed or holds items, or the location is not a storage location at the site."
           },
           "404": {
             "description": "Delivery or package not found."
@@ -32770,7 +32919,7 @@
             "bearer": []
           }
         ],
-        "summary": "Delete a package of a delivery",
+        "summary": "Delete a package of an outbound delivery",
         "tags": [
           "Commerce - Outbound Deliveries"
         ]
@@ -34234,6 +34383,63 @@
         ]
       }
     },
+    "/commerce-api/site/purchases/{id}/items/needed-by": {
+      "patch": {
+        "description": "Sets or clears (null) the needed-by date of up to 100 items on a purchase the site raised, while the purchasing organization has allocated or released none of them.",
+        "operationId": "PurchasesGatewayController_bulkSetItemsNeededBy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSetPurchaseItemsNeededByDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Needed-by date set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The site did not raise the purchase."
+          },
+          "404": {
+            "description": "Purchase or an item not found."
+          },
+          "409": {
+            "description": "The purchase is no longer open, or an item is allocated or released."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set many items' needed-by date",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
     "/commerce-api/site/purchases/receive-with-invoices/{invoiceId}": {
       "put": {
         "description": "Replaces a draft Receive with Invoice and every document it drafted.",
@@ -34431,7 +34637,7 @@
     },
     "/commerce-api/site/purchases/{id}/cancel": {
       "post": {
-        "description": "Cancels an open purchase the site raised, with a reason, while nothing of it is allocated to a supplier; once it is, only the purchasing organization cancels it.",
+        "description": "Cancels an open purchase the site raised, with a reason, while it is a draft or rejected; once submitted the site withdraws it first, and once approved only the purchasing organization cancels it.",
         "operationId": "PurchasesGatewayController_cancel",
         "parameters": [
           {
@@ -34472,7 +34678,7 @@
             "description": "Purchase not found."
           },
           "409": {
-            "description": "The purchase is no longer open, or an item is allocated."
+            "description": "The purchase is no longer open, or it is submitted or approved."
           }
         },
         "security": [
@@ -34481,6 +34687,100 @@
           }
         ],
         "summary": "Cancel a purchase",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/site/purchases/{id}/submit": {
+      "post": {
+        "description": "Sends a draft or rejected purchase the site raised, holding at least one item, to the purchasing organization for approval. From then on the site can't change it unless it withdraws it; once approved it is fixed for the site.",
+        "operationId": "PurchasesGatewayController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase submitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The site did not raise the purchase."
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not open, has no items, or is submitted or approved already."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a purchase for approval",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/site/purchases/{id}/withdraw": {
+      "post": {
+        "description": "Takes a submitted purchase the site raised back to a draft the site changes again, before the purchasing organization approves it.",
+        "operationId": "PurchasesGatewayController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The site did not raise the purchase."
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not submitted."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraw a submitted purchase",
         "tags": [
           "Commerce - Purchases"
         ]
@@ -34532,7 +34832,7 @@
     },
     "/commerce-api/site/purchases/{id}": {
       "get": {
-        "description": "Returns a purchase the site sees — one it raised, or a purchasing organization's holding items for it — with the site that raised it (`raisedBySite`, null when the purchasing organization raised it). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.",
+        "description": "Returns a purchase the site sees — one it raised, or a purchasing organization's holding items for it — with its owner (`owner`: the site or the purchasing organization). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.",
         "operationId": "PurchasesGatewayController_findById",
         "parameters": [
           {
@@ -34573,19 +34873,19 @@
     },
     "/commerce-api/site/purchases/table": {
       "get": {
-        "description": "Returns a page of the purchases the site raised (`view=RAISED_HERE`) or of the purchasing organizations' own purchases holding items for it (`view=FOR_THIS_SITE`), each counted over the site's items, using the user's saved table state.",
+        "description": "Returns a page of the site's purchases using the user's saved table state, each counted over the site's items: those the site owns (`ownership=SITE`), the purchasing organizations' own purchases holding items for it (`ownership=CENTRAL`), or both when left out. The `status` filter takes where a purchase stands (`summary`: DRAFT, SUBMITTED, REJECTED, TO_SOURCE, SOURCING, RELEASED, ORDERED, PARTIALLY_RECEIVED, RECEIVED) or COMPLETED / CANCELLED.",
         "operationId": "PurchasesGatewayController_getTable",
         "parameters": [
           {
-            "name": "view",
-            "required": true,
+            "name": "ownership",
+            "required": false,
             "in": "query",
-            "description": "RAISED_HERE lists the purchases the site raised; FOR_THIS_SITE the purchasing organizations' own purchases holding items for the site",
+            "description": "SITE lists the purchases the site owns, raised by it or handed to it (Site Purchases); CENTRAL the purchasing organizations' own purchases holding items for the site (Central Purchases); left out, both",
             "schema": {
               "type": "string",
               "enum": [
-                "RAISED_HERE",
-                "FOR_THIS_SITE"
+                "SITE",
+                "CENTRAL"
               ]
             }
           }
@@ -34602,7 +34902,7 @@
             }
           },
           "400": {
-            "description": "The view is missing or unknown."
+            "description": "The ownership is unknown."
           }
         },
         "security": [
@@ -34919,6 +35219,122 @@
           }
         ],
         "summary": "Get a purchase's actions",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/site/purchases/{id}/activities": {
+      "get": {
+        "description": "Returns the newest activities of the purchase and who did each, as the user's saved context asks (context state, slug <scope>-purchase-<id>-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. The feed saves a jump or filter to that context (PUT context-states) and loads this again.",
+        "operationId": "PurchasesGatewayController_findActivities",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseActivityPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a purchase's activity",
+        "tags": [
+          "Commerce - Purchases"
+        ]
+      }
+    },
+    "/commerce-api/site/purchases/{id}/activities/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "PurchasesGatewayController_findActivityCalendar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a purchase's activity calendar",
         "tags": [
           "Commerce - Purchases"
         ]
@@ -51145,6 +51561,104 @@
         ]
       }
     },
+    "/commerce-api/org/uom/activities": {
+      "get": {
+        "description": "Returns the newest activities on every unit and dimension and who did each, as the user's saved context asks (context state, slug commerce-org-uom-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. Each activity names its record as it was then, so a deleted unit's activity still reads.",
+        "operationId": "UomGatewayController_findActivities",
+        "parameters": [
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the units of measure activity",
+        "tags": [
+          "Commerce - Units of Measure"
+        ]
+      }
+    },
+    "/commerce-api/org/uom/activities/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "UomGatewayController_findActivityCalendar",
+        "parameters": [
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the units of measure activity calendar",
+        "tags": [
+          "Commerce - Units of Measure"
+        ]
+      }
+    },
     "/commerce-api/select-api/categories": {
       "get": {
         "description": "Returns paginated category options for the select component, scoped to the session site.",
@@ -58038,7 +58552,7 @@
     },
     "/commerce-api/po/purchases": {
       "post": {
-        "description": "Creates an open purchase in the purchasing organization, handled by one of the caller's purchasing groups when one is given. Its items are added per site.",
+        "description": "Creates an open draft purchase in the purchasing organization; its items are added per site, and it is bought once a user with the approve permission approves it. Given `siteId`, the purchase is handed to that site instead, as the site's own draft it changes and submits for approval (the purchasing organization may still change it and approve it directly).",
         "operationId": "PoPurchasesGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -58063,7 +58577,7 @@
             }
           },
           "400": {
-            "description": "Validation failed."
+            "description": "Validation failed, or the site is not one of the purchasing organization’s."
           }
         },
         "security": [
@@ -58801,6 +59315,63 @@
         ]
       }
     },
+    "/commerce-api/po/purchases/{id}/items/needed-by": {
+      "patch": {
+        "description": "Sets or clears (null) the needed-by date of up to 100 of an open purchase's items, the caller's purchasing groups' only. Their order-by dates follow it; purchase orders already made keep their delivery dates.",
+        "operationId": "PoPurchasesGatewayController_bulkSetItemsNeededBy",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkSetPurchaseItemsNeededByDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Needed-by date set.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An item belongs to a purchasing group that is not the caller's."
+          },
+          "404": {
+            "description": "Purchase or an item not found."
+          },
+          "409": {
+            "description": "The purchase is no longer open."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set many items' needed-by date",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
     "/commerce-api/po/purchases/{id}/notes": {
       "patch": {
         "description": "Changes an open purchase's notes; null clears them.",
@@ -59074,6 +59645,195 @@
         ]
       }
     },
+    "/commerce-api/po/purchases/{id}/submit": {
+      "post": {
+        "description": "Sends a draft or rejected purchase of the purchasing organization's own, holding at least one item, for approval by a user with the approve permission. A site's purchase is submitted by that site.",
+        "operationId": "PoPurchasesGatewayController_submit",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase submitted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not open, has no items, is a site's, or is submitted or approved already."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Submit a purchase for approval",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/withdraw": {
+      "post": {
+        "description": "Takes a submitted purchase of the purchasing organization's own back to a draft, before it is approved. A site's purchase is withdrawn by that site.",
+        "operationId": "PoPurchasesGatewayController_withdraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase withdrawn.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not submitted, or is a site's."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Withdraw a submitted purchase",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/approve": {
+      "post": {
+        "description": "Approves an open purchase holding at least one item — a draft, submitted or rejected one alike, the purchasing organization's own or a site's. It is fixed for whoever raised it from then on, and the purchasing organization allocates, quotes, sets order dates and releases it.",
+        "operationId": "PoPurchasesGatewayController_approve",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase approved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not open, has no items, or is approved already."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Approve a purchase",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/reject": {
+      "post": {
+        "description": "Sends a submitted purchase back to whoever raised it — the purchasing organization or a site — with a reason they see; they change it and submit it again.",
+        "operationId": "PoPurchasesGatewayController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectPurchaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Purchase rejected.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No reason given."
+          },
+          "404": {
+            "description": "Purchase not found."
+          },
+          "409": {
+            "description": "The purchase is not submitted."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reject a submitted purchase",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
     "/commerce-api/po/purchases/{id}/close": {
       "post": {
         "description": "Closes the purchase for receiving once something is received: schedule lines come off draft purchase orders, what is open on sent ones is cancelled, allocations never ordered are dropped and every item is lowered to what is ordered of it.",
@@ -59234,6 +59994,117 @@
           }
         ],
         "summary": "Unrelease items",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/allocations/release": {
+      "post": {
+        "description": "Releases the selected allocations on their own (at most 500), without waiting for their items to be fully allocated. Each allocation of a supplier that orders on purchase orders joins the supplier's open draft PO at its item's site for its purchasing group, in its currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. A released allocation can no longer be changed or removed. Refused whole when any allocation cannot be released — each named in `errors` as `allocationIds.<allocationId>`. Preview with allocations/release-preview first.",
+        "operationId": "PoPurchasesGatewayController_releaseAllocations",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleasePurchaseAllocationsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Allocations released.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No allocations, an allocation sent twice, or a rate missing for a new draft PO."
+          },
+          "404": {
+            "description": "Purchase not found, or an allocation is not on it."
+          },
+          "409": {
+            "description": "The purchase is not open or closed for receiving, or an allocation cannot be released."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Release allocations for ordering",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/allocations/unrelease": {
+      "post": {
+        "description": "Takes the selected released allocations back to allocating while nothing of them is past a draft PO: their schedule lines come off the drafts and a draft left empty is deleted; the item's other allocations stay as they are. Refused whole otherwise — each named in `errors` as `allocationIds.<allocationId>`.",
+        "operationId": "PoPurchasesGatewayController_unreleaseAllocations",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseAllocationIdsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Allocations unreleased.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found, or an allocation is not on it."
+          },
+          "409": {
+            "description": "An allocation is not released, or is on a purchase order past its draft."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Unrelease allocations",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -59555,7 +60426,7 @@
     },
     "/commerce-api/po/purchases/{id}": {
       "get": {
-        "description": "Returns the purchase with its purchasing organization and group, and the site that raised it (`raisedBySite`, null when the purchasing organization raised it). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.",
+        "description": "Returns the purchase with its purchasing organization and group, and its owner (`owner`: the site or the purchasing organization). Its counts, progress and actions come from `:id/counts`, `:id/progress` and `:id/actions`.",
         "operationId": "PoPurchasesGatewayController_findById",
         "parameters": [
           {
@@ -59638,7 +60509,7 @@
     },
     "/commerce-api/po/purchases/table": {
       "get": {
-        "description": "Returns a page of the purchasing organization's purchases using the user's saved table state, each one a site raised naming that site (`raisedBySite`). The `raisedBySiteId` filter takes site IDs and keeps the purchases those sites raised.",
+        "description": "Returns a page of the purchasing organization's purchases using the user's saved table state, each naming its owner (`owner`: the site or the purchasing organization). The `raisedBySiteId` filter takes site IDs and keeps the purchases those sites own; the `siteId` filter keeps those sites' own purchases and the purchasing organization's with items for them. The `status` filter takes where a purchase stands (`summary`: DRAFT, SUBMITTED, REJECTED, TO_SOURCE, SOURCING, RELEASED, ORDERED, PARTIALLY_RECEIVED, RECEIVED) or COMPLETED / CANCELLED.",
         "operationId": "PoPurchasesGatewayController_getTable",
         "parameters": [],
         "responses": {
@@ -60157,6 +61028,122 @@
         ]
       }
     },
+    "/commerce-api/po/purchases/{id}/activities": {
+      "get": {
+        "description": "Returns the newest activities of the purchase and who did each, as the user's saved context asks (context state, slug <scope>-purchase-<id>-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. The feed saves a jump or filter to that context (PUT context-states) and loads this again.",
+        "operationId": "PoPurchasesGatewayController_findActivities",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseActivityPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a purchase's activity",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/activities/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "PoPurchasesGatewayController_findActivityCalendar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a purchase's activity calendar",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
     "/commerce-api/po/purchases/{id}/items/facets": {
       "get": {
         "description": "Counts the items still to allocate, short of quotations, allocated but not released, ready to order, on a draft PO, ordered, on their way, received and invoiced.",
@@ -60397,6 +61384,60 @@
           }
         ],
         "summary": "Preview releasing items",
+        "tags": [
+          "Commerce - Purchasing Org Purchases"
+        ]
+      }
+    },
+    "/commerce-api/po/purchases/{id}/allocations/release-preview": {
+      "post": {
+        "description": "Returns, for the selected allocations, the draft POs the release joins or opens (per site, supplier, purchasing group and currency), the currency pairs that need an exchange rate into a legal entity's currency, the allocations that wait for a direct receipt and what keeps each allocation from being released (`blockers[].allocationId`). A POST because it carries the allocation list; it changes nothing.",
+        "operationId": "PoPurchasesGatewayController_findAllocationReleasePreview",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseAllocationIdsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Preview retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseReleasePreviewResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Purchase not found, or an allocation is not on it."
+          },
+          "409": {
+            "description": "The purchase is not open or closed for receiving."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Preview releasing allocations",
         "tags": [
           "Commerce - Purchasing Org Purchases"
         ]
@@ -69256,6 +70297,69 @@
           }
         }
       },
+      "UserProfileChangeFieldDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field that changed",
+            "enum": [
+              "fullName",
+              "email"
+            ]
+          },
+          "from": {
+            "type": "string",
+            "description": "Its value before; null when the record starts here",
+            "nullable": true
+          },
+          "to": {
+            "type": "string",
+            "description": "Its value after",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field",
+          "from",
+          "to"
+        ]
+      },
+      "UserProfileChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Change ID"
+          },
+          "type": {
+            "type": "string",
+            "description": "CREATED when the user was invited, UPDATED when an admin changed the name or email, BASELINE for the values a user already had when the history began",
+            "enum": [
+              "BASELINE",
+              "CREATED",
+              "UPDATED"
+            ]
+          },
+          "changes": {
+            "description": "The fields that changed, from their old value to their new one",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserProfileChangeFieldDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it changed (ISO 8601)"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "changes",
+          "createdAt"
+        ]
+      },
       "AssignRoleInternalDto": {
         "type": "object",
         "properties": {
@@ -72947,6 +74051,233 @@
           "device",
           "lastActive",
           "isCurrent"
+        ]
+      },
+      "ActivitySubjectResponseDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "The type of record the activity is about",
+            "enum": [
+              "PURCHASE",
+              "UOM",
+              "UOM_DIMENSION"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The record the activity is about"
+          },
+          "name": {
+            "type": "string",
+            "description": "The record's name when the activity happened (e.g. PUR-202612-0016, Kilogram (kg))"
+          },
+          "feature": {
+            "type": "string",
+            "description": "The feature the record belongs to",
+            "enum": [
+              "purchases",
+              "uom"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "name",
+          "feature"
+        ]
+      },
+      "ActivityActorResponseDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "USER when a person did it (on the web, the mobile app or through an AI client), APP when an app did it on its own credential, SYSTEM when it happened on its own",
+            "enum": [
+              "USER",
+              "APP",
+              "SYSTEM"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "The user or app who did it; null for the system",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "description": "The user's or app's name; null for the system, a user no longer in the organization or a removed app",
+            "nullable": true
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "ActivityChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "The field that changed"
+          },
+          "from": {
+            "type": "object",
+            "description": "Its value before: text, a number, a date (YYYY-MM-DD), or { id, name } for a reference",
+            "nullable": true
+          },
+          "to": {
+            "type": "object",
+            "description": "Its value after, in the same form",
+            "nullable": true
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "ActivityResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Activity ID"
+          },
+          "subject": {
+            "description": "The record the activity is about",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivitySubjectResponseDto"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "What was done, as '<record type>.<verb>' (e.g. purchase.items_added)"
+          },
+          "params": {
+            "type": "object",
+            "description": "The action's details, shaped by the action"
+          },
+          "actor": {
+            "description": "Who did it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityActorResponseDto"
+              }
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "description": "The platform it came through: WEB, MOBILE or AI for a user, GRAPHQL or HTTP for an app; null for the system and for activities recorded before platforms were kept",
+            "enum": [
+              "WEB",
+              "MOBILE",
+              "AI",
+              "GRAPHQL",
+              "HTTP"
+            ],
+            "nullable": true
+          },
+          "changes": {
+            "description": "The fields an edit changed, empty for other activities",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChangeResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it happened (ISO 8601)"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "action",
+          "params",
+          "actor",
+          "changes",
+          "createdAt"
+        ]
+      },
+      "ActivityPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "description": "The page of activities, the newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityResponseDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether older activities follow (past the window too, for a next page)"
+          }
+        },
+        "required": [
+          "activities",
+          "hasMore"
+        ]
+      },
+      "ActivityCalendarSlotResponseDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "The hour or day as the time zone's clock reads it: '2026-12-18' for a day, '2026-12-18T14' for 14:00",
+            "example": "2026-12-18"
+          },
+          "count": {
+            "type": "number",
+            "description": "How many activities fell in it",
+            "example": 4
+          }
+        },
+        "required": [
+          "period",
+          "count"
+        ]
+      },
+      "ActivityCalendarResponseDto": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "description": "How the history is counted, from the days its first and last activity fall on: HOURS under 3 days, DAYS up to 40, YEAR (one year of days at a time) beyond; NONE without activity",
+            "enum": [
+              "NONE",
+              "HOURS",
+              "DAYS",
+              "YEAR"
+            ]
+          },
+          "first": {
+            "type": "string",
+            "description": "When the first activity happened (ISO 8601); absent for NONE"
+          },
+          "last": {
+            "type": "string",
+            "description": "When the last activity happened (ISO 8601); absent for NONE"
+          },
+          "year": {
+            "type": "number",
+            "description": "The year the slots cover; only for YEAR",
+            "example": 2026
+          },
+          "slots": {
+            "description": "The hours or days holding any activity, oldest first; absent for NONE",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityCalendarSlotResponseDto"
+            }
+          }
+        },
+        "required": [
+          "view"
         ]
       },
       "CreateOfferingDto": {
@@ -82494,7 +83825,7 @@
           },
           "restockLocationId": {
             "type": "string",
-            "description": "Storage location at the delivery’s site the material goes back to; null writes it off as wasted",
+            "description": "Storage location at the outbound delivery’s site the material goes back to; null writes it off as wasted",
             "nullable": true
           }
         },
@@ -82708,7 +84039,7 @@
           },
           "label": {
             "type": "string",
-            "description": "The delivery number and the sequence",
+            "description": "The outbound delivery number and the sequence",
             "example": "DLV-00042-1"
           }
         },
@@ -82783,7 +84114,7 @@
           "items"
         ]
       },
-      "DamagedDeliveryPickDto": {
+      "DamagedOutboundDeliveryPickDto": {
         "type": "object",
         "properties": {
           "allocationId": {
@@ -82800,7 +84131,7 @@
           "allocationId"
         ]
       },
-      "UpdateDeliveryStatusDto": {
+      "UpdateOutboundDeliveryStatusDto": {
         "type": "object",
         "properties": {
           "status": {
@@ -82817,10 +84148,10 @@
             ]
           },
           "damagedPicks": {
-            "description": "The unverified picks to write off as damaged when this change ends the delivery’s packing; the rest go back to stock",
+            "description": "The unverified picks to write off as damaged when this change ends the outbound delivery’s packing; the rest go back to stock",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DamagedDeliveryPickDto"
+              "$ref": "#/components/schemas/DamagedOutboundDeliveryPickDto"
             }
           }
         },
@@ -82845,7 +84176,7 @@
           "shippingLocationId"
         ]
       },
-      "UpdateDeliveryShipmentStatusDto": {
+      "UpdateOutboundDeliveryShipmentStatusDto": {
         "type": "object",
         "properties": {
           "shipmentStatus": {
@@ -82869,7 +84200,7 @@
             "description": "The unverified picks to write off as damaged when this change ends the order’s packing; the rest go back to stock",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DamagedDeliveryPickDto"
+              "$ref": "#/components/schemas/DamagedOutboundDeliveryPickDto"
             }
           },
           "shippingLocationId": {
@@ -82895,7 +84226,7 @@
           "shipmentStatus"
         ]
       },
-      "SetDeliveryTransportDocumentDto": {
+      "SetOutboundDeliveryTransportDocumentDto": {
         "type": "object",
         "properties": {
           "number": {
@@ -82914,7 +84245,7 @@
           "date"
         ]
       },
-      "ReverseDeliveryDto": {
+      "ReverseOutboundDeliveryDto": {
         "type": "object",
         "properties": {
           "returnLocationId": {
@@ -82937,7 +84268,7 @@
           },
           "restockLocationId": {
             "type": "string",
-            "description": "Storage location at the delivery’s site the freed material goes back to when the quantity goes down; null writes it off as wasted",
+            "description": "Storage location at the outbound delivery’s site the freed material goes back to when the quantity goes down; null writes it off as wasted",
             "nullable": true
           }
         },
@@ -82945,7 +84276,7 @@
           "quantity"
         ]
       },
-      "UndoDeliveryPickListDto": {
+      "UndoOutboundDeliveryPickListDto": {
         "type": "object",
         "properties": {
           "materialReturns": {
@@ -82957,7 +84288,7 @@
           }
         }
       },
-      "UndoDeliveryPackingDto": {
+      "UndoOutboundDeliveryPackingDto": {
         "type": "object",
         "properties": {
           "stock": {
@@ -82971,7 +84302,7 @@
           },
           "locationId": {
             "type": "string",
-            "description": "Storage location at the delivery’s site the packed stock moves to. Required when stock is MOVE",
+            "description": "Storage location at the outbound delivery’s site the packed stock moves to. Required when stock is MOVE",
             "format": "uuid"
           },
           "clearShippingArea": {
@@ -83031,7 +84362,7 @@
           }
         }
       },
-      "AddDeliveryPackagingDto": {
+      "AddOutboundDeliveryPackagingDto": {
         "type": "object",
         "properties": {
           "inventoryItemId": {
@@ -83249,7 +84580,7 @@
           "occurredAt"
         ]
       },
-      "DeliveryShipmentPackageResponseDto": {
+      "OutboundDeliveryShipmentPackageResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -83315,7 +84646,7 @@
           "status"
         ]
       },
-      "DeliveryShipmentResponseDto": {
+      "OutboundDeliveryShipmentResponseDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -83448,7 +84779,7 @@
             "description": "The packages it carries, by sequence; empty for a shipment booked before packages were recorded",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DeliveryShipmentPackageResponseDto"
+              "$ref": "#/components/schemas/OutboundDeliveryShipmentPackageResponseDto"
             }
           }
         },
@@ -83768,7 +85099,7 @@
             }
           },
           "sale": {
-            "description": "The order a sale carries; null on a delivery to one of our sites",
+            "description": "The order a sale carries; null on an outbound delivery to one of our sites",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -84068,7 +85399,7 @@
           },
           "freeStock": {
             "type": "number",
-            "description": "Stock of the item free at the delivery’s site, outside shipping locations",
+            "description": "Stock of the item free at the outbound delivery’s site, outside shipping locations",
             "example": 120
           },
           "inPackage": {
@@ -84114,7 +85445,7 @@
           "state"
         ]
       },
-      "DeliveryNotPackedRowResponseDto": {
+      "OutboundDeliveryNotPackedRowResponseDto": {
         "type": "object",
         "properties": {
           "allocationId": {
@@ -84129,7 +85460,7 @@
           },
           "lineName": {
             "type": "string",
-            "description": "Name of the delivery line",
+            "description": "Name of the outbound delivery line",
             "example": "Whey Protein 1 kg"
           },
           "inventoryItemId": {
@@ -84221,13 +85552,13 @@
           "leftQuantity"
         ]
       },
-      "DeliveryNotPackedTableResponseDto": {
+      "OutboundDeliveryNotPackedTableResponseDto": {
         "type": "object",
         "properties": {
           "result": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DeliveryNotPackedRowResponseDto"
+              "$ref": "#/components/schemas/OutboundDeliveryNotPackedRowResponseDto"
             }
           },
           "count": {
@@ -84248,7 +85579,7 @@
           "state"
         ]
       },
-      "DeliveryShipmentTrackingPackageResponseDto": {
+      "OutboundDeliveryShipmentTrackingPackageResponseDto": {
         "type": "object",
         "properties": {
           "packageId": {
@@ -84285,7 +85616,7 @@
           "events"
         ]
       },
-      "DeliveryShipmentTrackingResponseDto": {
+      "OutboundDeliveryShipmentTrackingResponseDto": {
         "type": "object",
         "properties": {
           "shipmentId": {
@@ -84327,7 +85658,7 @@
             "description": "One per package, by sequence; a single entry for a shipment without packages recorded",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DeliveryShipmentTrackingPackageResponseDto"
+              "$ref": "#/components/schemas/OutboundDeliveryShipmentTrackingPackageResponseDto"
             }
           }
         },
@@ -84339,7 +85670,7 @@
           "packages"
         ]
       },
-      "DeliveryShipmentLabelResponseDto": {
+      "OutboundDeliveryShipmentLabelResponseDto": {
         "type": "object",
         "properties": {
           "packageId": {
@@ -84367,14 +85698,14 @@
           "url"
         ]
       },
-      "DeliveryShipmentLabelsResponseDto": {
+      "OutboundDeliveryShipmentLabelsResponseDto": {
         "type": "object",
         "properties": {
           "labels": {
             "description": "One per package, by sequence",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/DeliveryShipmentLabelResponseDto"
+              "$ref": "#/components/schemas/OutboundDeliveryShipmentLabelResponseDto"
             }
           }
         },
@@ -84382,7 +85713,7 @@
           "labels"
         ]
       },
-      "PrintDeliveryLabelsDto": {
+      "PrintOutboundDeliveryLabelsDto": {
         "type": "object",
         "properties": {
           "deliveryIds": {
@@ -85364,6 +86695,11 @@
             "type": "string",
             "description": "The line's own expected delivery date (YYYY-MM-DD); always editable, deliveries keep their own"
           },
+          "neededBy": {
+            "type": "string",
+            "description": "The earliest needed-by date (YYYY-MM-DD) of the purchase items the line orders for; null when it orders for none with a date",
+            "nullable": true
+          },
           "inboundDeliveryNumbers": {
             "description": "Numbers of the non-cancelled inbound deliveries the line is on",
             "type": "array",
@@ -85537,6 +86873,14 @@
             "type": "boolean",
             "description": "Whether a free-goods scheme applies."
           },
+          "earliestDeliveryDate": {
+            "type": "string",
+            "description": "The order date plus the supplier's lead time for the line's item in its unit at the site (YYYY-MM-DD)"
+          },
+          "missesNeededBy": {
+            "type": "boolean",
+            "description": "Whether the line, still open to receive, cannot arrive by the earliest needed-by date of what it orders for"
+          },
           "display": {
             "description": "Each primary-unit quantity of the line in its item's display unit",
             "allOf": [
@@ -85582,6 +86926,8 @@
           "primaryUomUnitPrice",
           "totalPrice",
           "hasScheme",
+          "earliestDeliveryDate",
+          "missesNeededBy",
           "display"
         ]
       },
@@ -86263,6 +87609,11 @@
             "items": {
               "$ref": "#/components/schemas/BulkPurchaseItemDto"
             }
+          },
+          "neededBy": {
+            "type": "string",
+            "description": "Day every item added is needed by (YYYY-MM-DD)",
+            "example": "2026-12-30"
           }
         },
         "required": [
@@ -86622,6 +87973,29 @@
           }
         }
       },
+      "BulkSetPurchaseItemsNeededByDto": {
+        "type": "object",
+        "properties": {
+          "purchaseItemIds": {
+            "description": "The purchase items to set it on",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "neededBy": {
+            "type": "string",
+            "description": "Day the items are needed by (YYYY-MM-DD); null clears it",
+            "nullable": true,
+            "example": "2026-12-20"
+          }
+        },
+        "required": [
+          "purchaseItemIds",
+          "neededBy"
+        ]
+      },
       "ChangePurchaseNotesDto": {
         "type": "object",
         "properties": {
@@ -86648,25 +88022,34 @@
           "reason"
         ]
       },
-      "PurchaseRaisedBySiteResponseDto": {
+      "PurchaseOwnerResponseDto": {
         "type": "object",
         "properties": {
+          "scope": {
+            "type": "string",
+            "description": "Who owns the purchase: SITE for a site's own purchase (raised by the site or handed to it), PURCHASING_ORG for the purchasing organization's",
+            "enum": [
+              "SITE",
+              "PURCHASING_ORG"
+            ]
+          },
           "id": {
             "type": "string",
-            "description": "Site ID"
+            "description": "ID of the site or purchasing organization"
           },
           "name": {
             "type": "string",
-            "description": "Site name",
+            "description": "Its name",
             "example": "Ruwi Outlet"
           },
           "code": {
             "type": "string",
-            "description": "Site code",
+            "description": "Its code",
             "example": "ruwi"
           }
         },
         "required": [
+          "scope",
           "id",
           "name",
           "code"
@@ -86694,22 +88077,35 @@
               "CANCELLED"
             ]
           },
+          "approvalStatus": {
+            "type": "string",
+            "description": "Whether a user with the approve permission has approved the purchase: DRAFT and REJECTED whoever raised it changes and submits, SUBMITTED waits for approval, APPROVED is bought and fixed for whoever raised it",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "REJECTED",
+              "APPROVED"
+            ]
+          },
+          "rejectionReason": {
+            "type": "string",
+            "description": "Why the purchasing organization rejected it, while it is rejected",
+            "nullable": true
+          },
           "purchasingOrganizationId": {
             "type": "string",
             "description": "Purchasing organization the purchase belongs to"
           },
           "siteId": {
             "type": "string",
-            "description": "Site that raised the purchase, for its own items; null when the purchasing organization raised it",
+            "description": "Site that owns the purchase (raised by it or handed to it); null for the purchasing organization's own",
             "nullable": true
           },
-          "raisedBySite": {
-            "description": "The site that raised the purchase, named; null when the purchasing organization raised it",
-            "nullable": true,
-            "type": "object",
+          "owner": {
+            "description": "Who owns the purchase, named: its site (raised by the site or handed to it), or the purchasing organization",
             "allOf": [
               {
-                "$ref": "#/components/schemas/PurchaseRaisedBySiteResponseDto"
+                "$ref": "#/components/schemas/PurchaseOwnerResponseDto"
               }
             ]
           },
@@ -86764,7 +88160,9 @@
           "id",
           "purchaseNumber",
           "status",
+          "approvalStatus",
           "purchasingOrganizationId",
+          "owner",
           "quotationsRequired",
           "minQuotations",
           "createdAt",
@@ -86777,9 +88175,10 @@
           "code": {
             "type": "string",
             "enum": [
-              "PURCHASING_BLOCKED"
+              "PURCHASING_BLOCKED",
+              "LATE_TO_ORDER"
             ],
-            "description": "What stops the item being bought"
+            "description": "What needs a buyer's attention on the item"
           },
           "detail": {
             "type": "string",
@@ -86789,6 +88188,38 @@
         "required": [
           "code",
           "detail"
+        ]
+      },
+      "SupplierOrderByResponseDto": {
+        "type": "object",
+        "properties": {
+          "supplierId": {
+            "type": "string",
+            "description": "The supplier the item is allocated to"
+          },
+          "supplierName": {
+            "type": "string",
+            "description": "The supplier's name"
+          },
+          "orderBy": {
+            "type": "string",
+            "description": "Latest day to order from it (YYYY-MM-DD): the item's needed-by date less its lead time; null when the item is needed by no date",
+            "nullable": true
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "Its lead time in days at the item's site; null when none is set",
+            "nullable": true
+          },
+          "lateToOrder": {
+            "type": "boolean",
+            "description": "Whether its allocation is not yet released and ordered after its order-by date"
+          }
+        },
+        "required": [
+          "supplierId",
+          "supplierName",
+          "lateToOrder"
         ]
       },
       "PurchaseItemViewDisplayResponseDto": {
@@ -86811,11 +88242,21 @@
                 "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
               }
             ]
+          },
+          "releasedPrimaryQty": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DisplayUomQuantityResponseDto"
+              }
+            ]
           }
         },
         "required": [
           "primaryQty",
-          "allocatedPrimaryQty"
+          "allocatedPrimaryQty",
+          "releasedPrimaryQty"
         ]
       },
       "PurchaseItemViewResponseDto": {
@@ -86889,14 +88330,18 @@
             "description": "Notes",
             "nullable": true
           },
+          "releasedPrimaryQty": {
+            "type": "number",
+            "description": "What the item's released allocations cover, in the item's primary unit; releasedAt is set once they cover it all and none is left to release"
+          },
           "releasedAt": {
             "type": "string",
-            "description": "When the item was released for ordering; null while it is not",
+            "description": "When the item was released in full (its last allocation released, all of it covered); null while any of it is not",
             "nullable": true
           },
           "releasedBy": {
             "type": "string",
-            "description": "User who released it",
+            "description": "User who released its last allocation",
             "nullable": true
           },
           "siteName": {
@@ -86920,7 +88365,7 @@
             "description": "Whether the item's primary unit can be counted in fractions"
           },
           "problems": {
-            "description": "What stops the item being bought, such as the purchase's site having blocked buying it",
+            "description": "What needs a buyer's attention on the item: its site having blocked buying it, or being past its order-by date",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseItemProblemResponseDto"
@@ -86934,6 +88379,40 @@
             "type": "string",
             "description": "The supplier the item is preferred from at its site on its needed-by date (today when it has none)",
             "nullable": true
+          },
+          "orderBy": {
+            "type": "string",
+            "description": "The earliest of its suppliers' order-by dates (YYYY-MM-DD); null until it is allocated or when it is needed by no date",
+            "nullable": true
+          },
+          "orderDay": {
+            "type": "string",
+            "description": "Its order date, else today at its site (YYYY-MM-DD)"
+          },
+          "today": {
+            "type": "string",
+            "description": "Today at its site (YYYY-MM-DD)"
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "The lead time in days of the supplier its order-by date comes from; null when none is known",
+            "nullable": true
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "description": "The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while none is on one",
+            "nullable": true
+          },
+          "supplierOrderBys": {
+            "description": "Each supplier the item is allocated to with its own order-by date and lead time; empty until allocated",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierOrderByResponseDto"
+            }
+          },
+          "receivedPrimaryQty": {
+            "type": "number",
+            "description": "How much of it has been received, in primary units"
           },
           "display": {
             "description": "The needed and allocated quantities in the item's display unit",
@@ -86956,6 +88435,7 @@
           "primaryQty",
           "allocatedPrimaryQty",
           "source",
+          "releasedPrimaryQty",
           "siteName",
           "siteCode",
           "categoryName",
@@ -86963,6 +88443,10 @@
           "primaryUomAllowDecimal",
           "problems",
           "sourcingRulesRequired",
+          "orderDay",
+          "today",
+          "supplierOrderBys",
+          "receivedPrimaryQty",
           "display"
         ]
       },
@@ -87290,6 +88774,30 @@
           "holds"
         ]
       },
+      "PurchaseGroupRefResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Purchasing group ID"
+          },
+          "name": {
+            "type": "string",
+            "description": "Purchasing group name",
+            "example": "Medicines desk"
+          },
+          "code": {
+            "type": "string",
+            "description": "Purchasing group code",
+            "example": "medicines"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "code"
+        ]
+      },
       "PurchaseProgressSegmentsResponseDto": {
         "type": "object",
         "properties": {
@@ -87377,32 +88885,55 @@
               "CANCELLED"
             ]
           },
+          "approvalStatus": {
+            "type": "string",
+            "description": "Whether the purchasing organization has accepted it: DRAFT, SUBMITTED, REJECTED or APPROVED",
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "REJECTED",
+              "APPROVED"
+            ]
+          },
+          "purchasingOrganizationId": {
+            "type": "string",
+            "description": "Purchasing organization the purchase belongs to"
+          },
           "siteId": {
             "type": "string",
-            "description": "Site that raised the purchase, for its own items; null when the purchasing organization raised it",
+            "description": "Site that owns the purchase (raised by it or handed to it); null for the purchasing organization's own",
             "nullable": true
           },
-          "raisedBySite": {
-            "description": "The site that raised the purchase, named; null when the purchasing organization raised it",
-            "nullable": true,
-            "type": "object",
+          "owner": {
+            "description": "Who owns the purchase, named: its site (raised by the site or handed to it), or the purchasing organization",
             "allOf": [
               {
-                "$ref": "#/components/schemas/PurchaseRaisedBySiteResponseDto"
+                "$ref": "#/components/schemas/PurchaseOwnerResponseDto"
               }
             ]
           },
           "summary": {
             "type": "string",
-            "description": "Where an open purchase stands, from its progress; null once completed or cancelled",
+            "description": "Where an open or closed purchase stands: its approval step until approved, then how far its items have got; null once completed or cancelled",
             "enum": [
-              "NOT_STARTED",
+              "DRAFT",
+              "SUBMITTED",
+              "REJECTED",
+              "TO_SOURCE",
               "SOURCING",
+              "RELEASED",
               "ORDERED",
               "PARTIALLY_RECEIVED",
               "RECEIVED"
             ],
             "nullable": true
+          },
+          "purchasingGroups": {
+            "description": "The purchasing groups its items are bought by, each once, by name (at a site, over the site's own items)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseGroupRefResponseDto"
+            }
           },
           "itemCount": {
             "type": "number",
@@ -87425,6 +88956,10 @@
           "id",
           "purchaseNumber",
           "status",
+          "approvalStatus",
+          "purchasingOrganizationId",
+          "owner",
+          "purchasingGroups",
           "itemCount",
           "progress",
           "createdAt"
@@ -87716,7 +89251,7 @@
             }
           },
           "problems": {
-            "description": "What needs attention before the item can be bought, such as the site having blocked buying it",
+            "description": "What needs a buyer's attention on the item: its site having blocked buying it, or being past its order-by date",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseItemProblemResponseDto"
@@ -87736,6 +89271,36 @@
             "description": "Date the item is needed by (YYYY-MM-DD)",
             "nullable": true
           },
+          "orderBy": {
+            "type": "string",
+            "description": "The earliest of its suppliers' order-by dates (YYYY-MM-DD); null until it is allocated or when it is needed by no date",
+            "nullable": true
+          },
+          "orderDay": {
+            "type": "string",
+            "description": "Its order date, else today at its site (YYYY-MM-DD)"
+          },
+          "today": {
+            "type": "string",
+            "description": "Today at its site (YYYY-MM-DD)"
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "The lead time in days of the supplier its order-by date comes from; null when none is known",
+            "nullable": true
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "description": "The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while none is on one",
+            "nullable": true
+          },
+          "supplierOrderBys": {
+            "description": "Each supplier the item is allocated to with its own order-by date and lead time; empty until allocated",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SupplierOrderByResponseDto"
+            }
+          },
           "defaultOrderDate": {
             "type": "string",
             "description": "Day the supplier is ordered (YYYY-MM-DD); the item's new allocations take it",
@@ -87746,14 +89311,18 @@
             "description": "Notes",
             "nullable": true
           },
+          "releasedPrimaryQty": {
+            "type": "number",
+            "description": "What the item's released allocations cover, in the item's primary unit; releasedAt is set once they cover it all and none is left to release"
+          },
           "releasedAt": {
             "type": "string",
-            "description": "When the item was released for ordering; null while it is not",
+            "description": "When the item was released in full (its last allocation released, all of it covered); null while any of it is not",
             "nullable": true
           },
           "releasedBy": {
             "type": "string",
-            "description": "User who released it",
+            "description": "User who released its last allocation",
             "nullable": true
           },
           "display": {
@@ -87787,6 +89356,10 @@
           "suppliers",
           "problems",
           "sourcingRulesRequired",
+          "orderDay",
+          "today",
+          "supplierOrderBys",
+          "releasedPrimaryQty",
           "display"
         ]
       },
@@ -88335,6 +89908,11 @@
             "description": "Day the supplier was ordered (YYYY-MM-DD); prices and sourcing rules are read on it, else on the item's needed-by date, else today, and on release it orders on a draft PO of its own dated that day",
             "nullable": true
           },
+          "releasedAt": {
+            "type": "string",
+            "description": "When the allocation was released for ordering; null while it is not",
+            "nullable": true
+          },
           "state": {
             "type": "string",
             "description": "Earliest stage the allocation still has quantity in: NOT_RELEASED, READY (released, to put on a PO), ON_DRAFT, PENDING_APPROVAL, ORDERED (not received), RECEIVED (not invoiced), INVOICED",
@@ -88386,6 +89964,33 @@
             "type": "boolean",
             "description": "Whether the allocation can still change: the purchase is open and receiving and its item is not released"
           },
+          "orderBy": {
+            "type": "string",
+            "description": "Latest day to order so it arrives by the item's needed-by date (YYYY-MM-DD): that date less its supplier's lead time in its unit at the item's site; null when the item is needed by no date",
+            "nullable": true
+          },
+          "lateToOrder": {
+            "type": "boolean",
+            "description": "Whether it is not yet released and its order date, else today at the site, is past its order-by date"
+          },
+          "orderDay": {
+            "type": "string",
+            "description": "Its order date, else today at the item's site (YYYY-MM-DD)"
+          },
+          "today": {
+            "type": "string",
+            "description": "Today at its site (YYYY-MM-DD)"
+          },
+          "leadTimeDays": {
+            "type": "number",
+            "description": "Its supplier's lead time in days in its unit at the item's site; null when none is known",
+            "nullable": true
+          },
+          "expectedDeliveryDate": {
+            "type": "string",
+            "description": "The earliest delivery (YYYY-MM-DD) its live purchase orders expect; null while it is on none",
+            "nullable": true
+          },
           "display": {
             "description": "Its allocated, ordered, received and invoiced primary-unit quantities in the item's display unit",
             "allOf": [
@@ -88421,6 +90026,9 @@
           "receivedPrimaryQty",
           "invoicedPrimaryQty",
           "isEditable",
+          "lateToOrder",
+          "orderDay",
+          "today",
           "display"
         ]
       },
@@ -88600,10 +90208,14 @@
           },
           "summary": {
             "type": "string",
-            "description": "Where an open purchase stands, from its progress; null once completed or cancelled",
+            "description": "Where an open or closed purchase stands: its approval step until approved, then how far its items have got; null once completed or cancelled",
             "enum": [
-              "NOT_STARTED",
+              "DRAFT",
+              "SUBMITTED",
+              "REJECTED",
+              "TO_SOURCE",
               "SOURCING",
+              "RELEASED",
               "ORDERED",
               "PARTIALLY_RECEIVED",
               "RECEIVED"
@@ -88622,6 +90234,26 @@
           "enableQuotations": {
             "type": "string",
             "description": "Why quotations cannot be required now: already required, or an item was released without them",
+            "nullable": true
+          },
+          "submit": {
+            "type": "string",
+            "description": "Why it cannot be submitted for approval now (empty, submitted already, approved, or a purchase only its site submits)",
+            "nullable": true
+          },
+          "withdraw": {
+            "type": "string",
+            "description": "Why it cannot be withdrawn now (not submitted, or a purchase only its site withdraws)",
+            "nullable": true
+          },
+          "approve": {
+            "type": "string",
+            "description": "Why it cannot be approved now (empty or approved already)",
+            "nullable": true
+          },
+          "reject": {
+            "type": "string",
+            "description": "Why it cannot be rejected now (only a submitted purchase is rejected)",
             "nullable": true
           },
           "release": {
@@ -88665,7 +90297,11 @@
                 "RELEASE_ITEMS",
                 "CLOSE",
                 "CANCEL",
-                "DELETE"
+                "DELETE",
+                "SUBMIT",
+                "WITHDRAW",
+                "APPROVE",
+                "REJECT"
               ]
             }
           },
@@ -88681,6 +90317,111 @@
         "required": [
           "availableActions",
           "blockers"
+        ]
+      },
+      "PurchaseActivityResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Activity ID"
+          },
+          "subject": {
+            "description": "The record the activity is about",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivitySubjectResponseDto"
+              }
+            ]
+          },
+          "action": {
+            "type": "string",
+            "description": "What was done to the purchase",
+            "enum": [
+              "purchase.created",
+              "purchase.notes_changed",
+              "purchase.submitted",
+              "purchase.withdrawn",
+              "purchase.approved",
+              "purchase.rejected",
+              "purchase.quotations_required",
+              "purchase.quotations_not_required",
+              "purchase.min_quotations_changed",
+              "purchase.items_added",
+              "purchase.item_changed",
+              "purchase.items_removed",
+              "purchase.items_needed_by_set",
+              "purchase.items_order_date_set",
+              "purchase.closed",
+              "purchase.cancelled",
+              "purchase.completed",
+              "purchase.deleted"
+            ]
+          },
+          "params": {
+            "type": "object",
+            "description": "The action's details: purchase.rejected, purchase.quotations_not_required and purchase.cancelled { reason }, purchase.closed and purchase.min_quotations_changed { reason | null }, purchase.quotations_required { minQuotations }, purchase.items_added and purchase.items_removed { items: { id, name, quantity, unit }[] }, purchase.item_changed { item: { id, name }, unit }, purchase.items_needed_by_set { items, neededBy }, purchase.items_order_date_set { items, defaultOrderDate, movedAllocations }; {} for the rest. An item's id is its inventory item's"
+          },
+          "actor": {
+            "description": "Who did it",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ActivityActorResponseDto"
+              }
+            ]
+          },
+          "platform": {
+            "type": "string",
+            "description": "The platform it came through: WEB, MOBILE or AI for a user, GRAPHQL or HTTP for an app; null for the system and for activities recorded before platforms were kept",
+            "enum": [
+              "WEB",
+              "MOBILE",
+              "AI",
+              "GRAPHQL",
+              "HTTP"
+            ],
+            "nullable": true
+          },
+          "changes": {
+            "description": "The fields an edit changed, empty for other activities",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityChangeResponseDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it happened (ISO 8601)"
+          }
+        },
+        "required": [
+          "id",
+          "subject",
+          "action",
+          "params",
+          "actor",
+          "changes",
+          "createdAt"
+        ]
+      },
+      "PurchaseActivityPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "activities": {
+            "description": "The page of activities, the newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseActivityResponseDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "Whether older activities follow (past the window too, for a next page)"
+          }
+        },
+        "required": [
+          "activities",
+          "hasMore"
         ]
       },
       "PurchaseItemFacetsResponseDto": {
@@ -103261,6 +105002,11 @@
             "type": "number",
             "description": "Suppliers that must have posted a quotation to complete quotations",
             "example": 2
+          },
+          "siteId": {
+            "type": "string",
+            "description": "A site of the purchasing organization to hand the purchase to: it becomes that site's own draft, which the site changes and submits for approval. Left out, the purchase is the purchasing organization's own draft, with items for any of its sites",
+            "format": "uuid"
           }
         },
         "required": [
@@ -103329,6 +105075,16 @@
             "items": {
               "$ref": "#/components/schemas/BulkPurchaseItemDto"
             }
+          },
+          "neededBy": {
+            "type": "string",
+            "description": "Day every item added is needed by (YYYY-MM-DD)",
+            "example": "2026-12-30"
+          },
+          "defaultOrderDate": {
+            "type": "string",
+            "description": "Day the supplier is ordered for every item added (YYYY-MM-DD), not after today at the site",
+            "example": "2026-12-10"
           }
         },
         "required": [
@@ -103588,6 +105344,19 @@
           "minQuotations"
         ]
       },
+      "RejectPurchaseDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the purchase goes back to its site",
+            "example": "Paracetamol quantity is too high."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "ClosePurchaseDto": {
         "type": "object",
         "properties": {
@@ -103636,6 +105405,45 @@
         },
         "required": [
           "itemIds"
+        ]
+      },
+      "ReleasePurchaseAllocationsDto": {
+        "type": "object",
+        "properties": {
+          "allocationIds": {
+            "description": "Allocations of the purchase's items to act on, each once",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exchangeRates": {
+            "description": "Rates for the draft POs the release opens in a currency other than the legal entity's, one per currency and legal entity currency (see allocations/release-preview ratesNeeded)",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseExchangeRateDto"
+            }
+          }
+        },
+        "required": [
+          "allocationIds"
+        ]
+      },
+      "PurchaseAllocationIdsDto": {
+        "type": "object",
+        "properties": {
+          "allocationIds": {
+            "description": "Allocations of the purchase's items to act on, each once",
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "allocationIds"
         ]
       },
       "ReleaseListedPurchaseItemsDto": {
@@ -104496,6 +106304,11 @@
             "description": "Day the supplier was ordered (YYYY-MM-DD); prices and sourcing rules are read on it, else on the item's needed-by date, else today, and on release it orders on a draft PO of its own dated that day",
             "nullable": true
           },
+          "releasedAt": {
+            "type": "string",
+            "description": "When the allocation was released for ordering; null while it is not",
+            "nullable": true
+          },
           "state": {
             "type": "string",
             "description": "Earliest stage the allocation still has quantity in: NOT_RELEASED, READY (released, to put on a PO), ON_DRAFT, PENDING_APPROVAL, ORDERED (not received), RECEIVED (not invoiced), INVOICED",
@@ -104882,6 +106695,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "allocationIds": {
+            "description": "Allocations the draft PO receives",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -104893,7 +106713,8 @@
           "currencyCode",
           "isNew",
           "needsRate",
-          "itemIds"
+          "itemIds",
+          "allocationIds"
         ]
       },
       "PurchaseReleaseRateResponseDto": {
@@ -104942,7 +106763,12 @@
         "properties": {
           "itemId": {
             "type": "string",
-            "description": "Purchase item that cannot be released"
+            "description": "Purchase item that cannot be released, or whose allocation cannot be"
+          },
+          "allocationId": {
+            "type": "string",
+            "description": "Allocation that cannot be released, in an allocation release; null in an item release",
+            "nullable": true
           },
           "problems": {
             "description": "Why it cannot be released",
@@ -104989,8 +106815,15 @@
               "type": "string"
             }
           },
+          "waitingAllocationIds": {
+            "description": "Allocations of direct purchase types, released without a PO to wait for a direct receipt or invoice",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "blockers": {
-            "description": "Items that cannot be released and why",
+            "description": "Items, or allocations in an allocation release, that cannot be released and why",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/PurchaseReleaseBlockerResponseDto"
@@ -105001,6 +106834,7 @@
           "drafts",
           "ratesNeeded",
           "waitingItemIds",
+          "waitingAllocationIds",
           "blockers"
         ]
       },

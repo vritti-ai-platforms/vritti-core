@@ -78,13 +78,12 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
           <TextField
             name="supplierItemCode"
             label="Supplier Item Code"
-            placeholder="Optional"
             description="The supplier's own code for this item"
           />
           <TextField
             name="supplierItemName"
             label="Supplier Item Name"
-            placeholder="Optional, e.g. Vanilla Powder TC 0720 500g"
+            placeholder="e.g. Vanilla Powder TC 0720 500g"
             description="Printed on purchase orders instead of the item's name"
           />
         </FormSection>
@@ -96,7 +95,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
             type="number"
             positive
             integer={!allowDecimal}
-            placeholder="Optional, e.g. 10"
+            placeholder="e.g. 10"
             description="The least the supplier sells per order, in this unit"
           />
           <TextField
@@ -106,7 +105,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
             integer
             min={0}
             max={365}
-            placeholder="Optional, e.g. 5"
+            placeholder="e.g. 5"
             description="0 is the same day as the order; every purchasing org follows it unless it sets its own"
           />
         </FormSection>

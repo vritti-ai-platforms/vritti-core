@@ -65,7 +65,7 @@ export const AddTaxComponentDialog: React.FC<AddTaxComponentDialogProps> = ({ co
         />
         <TaxComponentSelector
           name="standsInForId"
-          label="Stands In For (optional)"
+          label="Stands In For"
           country={selectedCountry}
           clearable
           description="Leave empty for a component charged directly. Pick one when this component replaces it where it has a rate of its own, like UTGST for SGST in a Union Territory."

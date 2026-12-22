@@ -37,7 +37,7 @@ export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, on
         ) : (
           <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />
         )}
-        <TextArea name="notes" label="Notes" placeholder="Optional notes" rows={3} />
+        <TextArea name="notes" label="Notes" rows={3} />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" onClick={onCancel}>
