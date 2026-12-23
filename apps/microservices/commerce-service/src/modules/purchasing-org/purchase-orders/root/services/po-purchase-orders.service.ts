@@ -6,6 +6,7 @@ import { Injectable } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
+import type { PurchaseOrderProblemsDto } from '@/modules/site/purchase-orders/root/dto/entity/purchase-order-problems.dto';
 import { PurchaseOrdersService } from '@/modules/site/purchase-orders/root/services/purchase-orders-root.service';
 import type { PoCreatePurchaseOrderDto } from '../dto/request/po-create-purchase-order.dto';
 
@@ -45,6 +46,12 @@ export class PoPurchaseOrdersService {
     sites: NatsSiteContext[],
   ): Promise<SuccessResponseDto> {
     return this.service.changeExchangeRate(dto, await this.leCurrencyOf(dto.id, sites));
+  }
+
+  // Returns a PO's receipt flags and open invoice holds by order line, its lots checked against the ordered MRP in its
+  // site's legal entity currency
+  async findProblems(id: string, sites: NatsSiteContext[]): Promise<PurchaseOrderProblemsDto> {
+    return this.service.findProblems(id, await this.leCurrencyOf(id, sites));
   }
 
   // The legal entity currency of a PO's site

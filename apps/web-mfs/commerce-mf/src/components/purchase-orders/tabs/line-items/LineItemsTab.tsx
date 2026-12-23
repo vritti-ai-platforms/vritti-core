@@ -52,13 +52,22 @@ function linesLockedReason(purchaseOrder: PurchaseOrderDetail): string | undefin
   return `This order is ${statusLabel}, so its lines can no longer change.`;
 }
 
-// A counter kept in the item's primary unit, shown in the item's display unit
-const PrimaryQuantityCell = ({ qty }: { qty: DisplayQuantity | null }) => {
+// Whether a quantity in the item's display unit reads as the line's own unit with nothing left over, so the line's
+// Unit column already says it
+function isInLineUnit(line: PurchaseOrderItemData, qty: DisplayQuantity): boolean {
+  return qty.displayUomSymbol === line.orderUomSymbol && qty.remainderPrimaryUomQty === 0;
+}
+
+// A counter kept in the item's primary unit: a plain number when it is whole units of the line's own unit, else the
+// quantity in the item's display unit with its units
+const PrimaryQuantityCell = ({ line, qty }: { line: PurchaseOrderItemData; qty: DisplayQuantity | null }) => {
   const fmt = useFormatters();
+  if (qty !== null && isInLineUnit(line, qty)) return <NumberCell value={qty.displayUomQty} />;
   return <span className="font-mono">{fmt.quantity(qty).primary}</span>;
 };
 
-// A line quantity in its own unit; a line ordered in a pack unit adds the item's quantity in its display unit under it
+// A line quantity in its own unit; a line ordered in a pack unit adds the item's quantity in its display unit under it,
+// unless that only repeats the line's own unit
 const LineQuantityCell = ({
   line,
   qty,
@@ -69,10 +78,11 @@ const LineQuantityCell = ({
   primaryQty: DisplayQuantity | null;
 }) => {
   const fmt = useFormatters();
+  const showsDisplayUnit = line.primaryUomQty !== line.uomQty && primaryQty !== null && !isInLineUnit(line, primaryQty);
   return (
     <span className="flex flex-col">
       <NumberCell value={qty} />
-      {line.primaryUomQty !== line.uomQty && (
+      {showsDisplayUnit && (
         <span className="font-mono text-xs text-muted-foreground">{fmt.quantity(primaryQty).primary}</span>
       )}
     </span>
@@ -218,7 +228,9 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
             header: 'To Receive',
             size: 96,
             enableSorting: false,
-            cell: ({ row }) => <PrimaryQuantityCell qty={row.original.display.openToReceivePrimaryQty} />,
+            cell: ({ row }) => (
+              <PrimaryQuantityCell line={row.original} qty={row.original.display.openToReceivePrimaryQty} />
+            ),
           },
         ],
       },
@@ -230,14 +242,18 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
             accessorKey: 'invoicedPrimaryQty',
             header: 'Invoiced',
             size: 96,
-            cell: ({ row }) => <PrimaryQuantityCell qty={row.original.display.invoicedPrimaryQty} />,
+            cell: ({ row }) => (
+              <PrimaryQuantityCell line={row.original} qty={row.original.display.invoicedPrimaryQty} />
+            ),
           },
           {
             accessorKey: 'openToInvoicePrimaryQty',
             header: 'To Invoice',
             size: 96,
             enableSorting: false,
-            cell: ({ row }) => <PrimaryQuantityCell qty={row.original.display.openToInvoicePrimaryQty} />,
+            cell: ({ row }) => (
+              <PrimaryQuantityCell line={row.original} qty={row.original.display.openToInvoicePrimaryQty} />
+            ),
           },
         ],
       },
