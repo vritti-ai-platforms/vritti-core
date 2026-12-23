@@ -51,8 +51,8 @@ export class SupplierBillingService {
   ) {}
 
   // Records a draft invoice of a supplier at the legal entity — for one of its sites when named — in the currencies of the
-  // supplier's terms in force there, on the LE record's term for invoices without a PO (the PO's term replaces it once
-  // its lines are known) and from the supplier's tax registration that bills the site
+  // supplier's terms in force there, on the LE record's term for invoices without a PO (the POs' term replaces it as soon
+  // as a line invoices one) and from the supplier's tax registration that bills the site
   async create(
     dto: CreateSupplierBillingDto,
     site: SupplierBillingSite,
@@ -128,7 +128,6 @@ export class SupplierBillingService {
     await this.invoicesService.assertPostable(invoice, leCurrencyCode);
     await this.assertSupplierPostable(invoice);
     await this.database.runInTransaction(async () => {
-      await this.followOrderPaymentTerm(invoice);
       await this.postDraft(invoice, leCurrencyCode, postedBy);
       await this.notifyPurchases(invoice.id);
     });
@@ -155,9 +154,10 @@ export class SupplierBillingService {
     });
   }
 
-  // Posts a checked draft: settles the cost of the stock it invoices, lands its charges, computes its holds and moves its
-  // PO lines' invoiced counters, in the caller's transaction
+  // Posts a checked draft on the payment term of the orders it invoices: settles the cost of the stock it invoices, lands
+  // its charges, computes its holds and moves its PO lines' invoiced counters, in the caller's transaction
   async postDraft(invoice: SupplierBillingRow, leCurrencyCode: string, postedBy: string | null): Promise<void> {
+    await this.followOrderPaymentTerm(invoice);
     await this.invoicesService.post(invoice, postedBy);
     await this.recostingService.revalue(invoice, leCurrencyCode, 'apply');
     await this.holdsService.sync(invoice.id, leCurrencyCode);
@@ -188,14 +188,28 @@ export class SupplierBillingService {
   }
 
   // Runs a change to an invoice's lines in the caller's transaction: a posted invoice's PO line invoiced counters and stock
-  // costing are taken back before the change and applied again after it, and the invoice's holds are recomputed
+  // costing are taken back before the change and applied again after it, the invoice follows its orders' payment term and
+  // its holds are recomputed
   async changeLines<T>(invoice: SupplierBillingRow, leCurrencyCode: string, change: () => Promise<T>): Promise<T> {
     this.assertNotReceiveWithInvoiceDraft(invoice);
     return this.withPostedInvoicing(invoice, async () => {
       const result = await this.recostingService.withPostedCosting(invoice, leCurrencyCode, change);
+      await this.followOrderPaymentTerm(invoice);
       await this.holdsService.sync(invoice.id, leCurrencyCode);
       return result;
     });
+  }
+
+  // Puts an invoice on the payment term of the POs its lines invoice, due by it from the invoice date, in the caller's
+  // transaction; an invoice with no line on a PO keeps the legal entity's term
+  async followOrderPaymentTerm(
+    invoice: Pick<SupplierBillingRow, 'id' | 'documentNumber' | 'documentDate' | 'paymentTermId'>,
+  ): Promise<void> {
+    const paymentTermId = await this.invoicesService.findOrderPaymentTermId(invoice);
+    if (!paymentTermId || paymentTermId === invoice.paymentTermId) return;
+    const paymentTerm = await this.paymentTermsService.findByIdOrThrow(paymentTermId);
+    const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, invoice.documentDate);
+    await this.invoicesService.setPaymentTerm(invoice, paymentTermId, dueDate);
   }
 
   // Rejects a change to a draft Receive with Invoice, which is edited, posted and discarded with its receipts (409)
@@ -232,15 +246,6 @@ export class SupplierBillingService {
     const invoice = await this.invoicesService.findDraftOrThrow(id, 'delete');
     this.assertNotReceiveWithInvoiceDraft(invoice);
     return this.invoicesService.delete(invoice);
-  }
-
-  // Puts a draft invoice on the payment term of the PO its lines invoice, due by it, in the caller's transaction
-  private async followOrderPaymentTerm(invoice: SupplierBillingRow): Promise<void> {
-    const paymentTermId = await this.invoicesService.findOrderPaymentTermId(invoice.id);
-    if (!paymentTermId || paymentTermId === invoice.paymentTermId) return;
-    const paymentTerm = await this.paymentTermsService.findByIdOrThrow(paymentTermId);
-    const dueDate = await this.paymentTermRulesService.findFinalDueDate(paymentTerm, invoice.documentDate);
-    await this.invoicesService.setPaymentTerm(invoice, paymentTermId, dueDate);
   }
 
   // Runs a change in the caller's transaction; a posted invoice's PO line invoiced counters are taken back before the

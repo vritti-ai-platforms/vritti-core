@@ -71,8 +71,8 @@ export class SelfBillingService {
     });
   }
 
-  // Creates one self-invoice dated on the receipt, in the order's currency and rate, with a line per open lot at the PO
-  // price
+  // Creates one self-invoice dated on the receipt, in the order's currency, rate and payment term, with a line per open lot
+  // at the PO price
   private async draft(receipts: InvoiceableGoodsReceiptRow[], site: SupplierBillingSite): Promise<string> {
     const [first] = receipts;
     const documentNumber = await this.invoicesService.generateSelfInvoiceNumber();
@@ -90,6 +90,7 @@ export class SelfBillingService {
       SupplierBillingSourceValues.SELF_INVOICED,
     );
     await this.invoiceLinesService.draftFromReceipts(data, receipts);
+    await this.supplierBillingService.followOrderPaymentTerm(data);
     await this.holdsService.sync(data.id, site.leCurrencyCode);
     this.logger.log(`Drafted self-invoice ${documentNumber} for receipt ${first.grNumber} — ${receipts.length} lots`);
     return data.id;

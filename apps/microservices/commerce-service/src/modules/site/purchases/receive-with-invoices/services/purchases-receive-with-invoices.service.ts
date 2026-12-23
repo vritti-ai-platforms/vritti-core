@@ -115,8 +115,8 @@ export class PurchasesReceiveWithInvoicesService {
 
   // Drafts a supplier's invoice entered with its goods: one confirmed PO in its currency at its prices for the released
   // direct purchase allocations it receives, across purchases, a delivery created behind the invoice for those and the
-  // confirmed PO lines of orders invoiced with the goods it receives, a draft receipt of it and one draft invoice whose
-  // lines name what the receipt puts away, all in one transaction
+  // confirmed PO lines of orders invoiced with the goods it receives, a draft receipt of it and one draft invoice on those
+  // orders' payment term whose lines name what the receipt puts away, all in one transaction
   async create(
     dto: ReceiveWithInvoiceDto,
     site: ReceiveWithInvoiceSite,
@@ -128,6 +128,7 @@ export class PurchasesReceiveWithInvoicesService {
         leCurrencyCode: site.leCurrencyCode,
       });
       await this.buildDocuments(invoice, dto, plan, site.leCurrencyCode);
+      await this.supplierBillingService.followOrderPaymentTerm(invoice);
       return invoice.id;
     });
     this.logger.log(`purchases.receiveWithInvoices.create — ${dto.documentNumber}, lines: ${plan.lines.length}`);
@@ -139,7 +140,8 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Replaces a draft Receive with Invoice: its header changes and its receipt, delivery, direct PO and invoice lines are
-  // drafted again from the invoice, in one transaction; the supplier and currency stay
+  // drafted again from the invoice and it follows its orders' payment term, in one transaction; the supplier and currency
+  // stay
   async update(dto: UpdateReceiveWithInvoiceDto, leCurrencyCode: string): Promise<SuccessResponseDto> {
     const invoice = await this.findDraftReceiveWithInvoiceOrThrow(dto.invoiceId);
     this.assertSameSupplierAndCurrency(invoice, dto);
@@ -171,6 +173,11 @@ export class PurchasesReceiveWithInvoicesService {
       await this.invoiceDocumentsService.remove(invoice, documents, true);
       await this.invoicesService.update(invoice, header, dueDate);
       await this.buildDocuments({ ...invoice, documentNumber: dto.documentNumber }, dto, plan, leCurrencyCode);
+      await this.supplierBillingService.followOrderPaymentTerm({
+        ...invoice,
+        documentNumber: dto.documentNumber,
+        documentDate: dto.documentDate,
+      });
     });
     this.logger.log(`purchases.receiveWithInvoices.update — ${dto.documentNumber}, lines: ${plan.lines.length}`);
     return { success: true, message: `Invoice "${dto.documentNumber}" updated.` };

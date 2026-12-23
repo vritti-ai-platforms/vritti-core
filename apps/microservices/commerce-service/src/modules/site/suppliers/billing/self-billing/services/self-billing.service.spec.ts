@@ -52,6 +52,7 @@ function setup(rows: InvoiceableGoodsReceiptRow[], invoice: Record<string, unkno
       data: { id: `bill-${dto.documentNumber}` },
     })),
     cancel: jest.fn().mockResolvedValue({ success: true, message: 'Invoice "SBI-1" cancelled.' }),
+    followOrderPaymentTerm: jest.fn(),
   } as unknown as SupplierBillingService;
   const linesService = { draftFromReceipts: jest.fn() } as unknown as SupplierBillingLinesDomainService;
   const holdsService = { sync: jest.fn() } as unknown as SupplierBillingHoldsDomainService;
@@ -83,6 +84,7 @@ describe('SelfBillingService.draftForReceipt', () => {
       'SELF_INVOICED',
     );
     expect(linesService.draftFromReceipts).toHaveBeenCalledWith({ id: 'bill-SBI-202611-0001' }, lots);
+    expect(supplierBillingService.followOrderPaymentTerm).toHaveBeenCalledWith({ id: 'bill-SBI-202611-0001' });
   });
 
   it('drafts one self-invoice per order currency and rate', async () => {
