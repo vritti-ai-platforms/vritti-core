@@ -254,8 +254,12 @@ export class SupplierBillingDomainService {
     return { success: true, message: `Invoice "${fields.documentNumber ?? invoice.documentNumber}" updated.` };
   }
 
-  // Puts a draft invoice on a payment term and the due date it gives, in the caller's transaction
-  async setPaymentTerm(invoice: SupplierBillingRow, paymentTermId: string, dueDate: string): Promise<void> {
+  // Puts an invoice on a payment term and the due date it gives, in the caller's transaction
+  async setPaymentTerm(
+    invoice: Pick<SupplierBillingRow, 'id' | 'documentNumber'>,
+    paymentTermId: string,
+    dueDate: string,
+  ): Promise<void> {
     await this.repository.update(invoice.id, { paymentTermId, dueDate });
     this.logger.log(`Moved supplier invoice ${invoice.documentNumber} onto payment term ${paymentTermId}`);
   }
@@ -324,9 +328,19 @@ export class SupplierBillingDomainService {
     return SupplierBillingCountsDto.from(await this.repository.findCountsOrThrow(id, scope));
   }
 
-  // Returns the payment term of the first PO the invoice's lines invoice, or undefined when no line is on a PO
-  findOrderPaymentTermId(supplierBillingId: string): Promise<string | null | undefined> {
-    return this.repository.findOrderPaymentTermId(supplierBillingId);
+  // Returns the payment term of the POs an invoice's lines invoice, or undefined when no line is on a PO with a term;
+  // refuses an invoice whose lines invoice orders on different terms, as each order's term is what was agreed
+  async findOrderPaymentTermId(
+    invoice: Pick<SupplierBillingRow, 'id' | 'documentNumber'>,
+  ): Promise<string | undefined> {
+    const paymentTermIds = await this.repository.findOrderPaymentTermIds(invoice.id);
+    if (paymentTermIds.length > 1) {
+      throw new BadRequestException({
+        label: 'Orders on Different Payment Terms',
+        detail: `Invoice "${invoice.documentNumber}" invoices purchase orders on different payment terms; invoice each order's lines on its own invoice.`,
+      });
+    }
+    return paymentTermIds[0];
   }
 
   // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice by hand —

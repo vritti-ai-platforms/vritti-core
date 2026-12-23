@@ -75,6 +75,25 @@ describe('SupplierBillingDomainService lookups', () => {
   });
 });
 
+describe('SupplierBillingDomainService.findOrderPaymentTermId', () => {
+  it("returns the term of the orders the invoice's lines invoice", async () => {
+    const service = serviceWith({ findOrderPaymentTermIds: jest.fn().mockResolvedValue(['net-15']) });
+    await expect(service.findOrderPaymentTermId(invoice())).resolves.toBe('net-15');
+  });
+
+  it('returns nothing when no line is on an order with a term', async () => {
+    const service = serviceWith({ findOrderPaymentTermIds: jest.fn().mockResolvedValue([]) });
+    await expect(service.findOrderPaymentTermId(invoice())).resolves.toBeUndefined();
+  });
+
+  it('refuses an invoice of orders on different terms', async () => {
+    const service = serviceWith({ findOrderPaymentTermIds: jest.fn().mockResolvedValue(['net-15', 'net-30']) });
+    await expect(service.findOrderPaymentTermId(invoice())).rejects.toMatchObject(
+      rejection('Orders on Different Payment Terms'),
+    );
+  });
+});
+
 describe('SupplierBillingDomainService.create', () => {
   it('refuses a currency the supplier does not trade in', async () => {
     await expect(serviceWith({}).create({ ...createDto, currencyCode: 'EUR' }, context)).rejects.toMatchObject(

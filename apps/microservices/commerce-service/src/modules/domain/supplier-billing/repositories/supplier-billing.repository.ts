@@ -1,7 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type { SearchState } from '@vritti/api-sdk/conditions';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, exists, getColumns, gt, ilike, inArray, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  getColumns,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  ne,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   customerBilling,
@@ -231,18 +244,17 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return row !== undefined;
   }
 
-  // Returns the payment term of the first PO the invoice's lines invoice; null for a PO from one of our own sites with no
-  // term
-  async findOrderPaymentTermId(supplierBillingId: string): Promise<string | null | undefined> {
-    const [row] = await this.db
-      .select({ paymentTermId: purchaseOrders.paymentTermId })
+  // Returns the distinct payment terms of the POs the invoice's lines invoice; a PO from one of our own sites has none
+  async findOrderPaymentTermIds(supplierBillingId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ paymentTermId: purchaseOrders.paymentTermId })
       .from(supplierBillingLines)
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
-      .where(eq(supplierBillingLines.supplierBillingId, supplierBillingId))
-      .orderBy(asc(supplierBillingLines.createdAt))
-      .limit(1);
-    return row?.paymentTermId;
+      .where(
+        and(eq(supplierBillingLines.supplierBillingId, supplierBillingId), isNotNull(purchaseOrders.paymentTermId)),
+      );
+    return rows.flatMap((row) => (row.paymentTermId ? [row.paymentTermId] : []));
   }
 
   // Selects an invoice with its supplier's name and its payment block at the invoice's LE, payment term, the numbers of the orders its lines
