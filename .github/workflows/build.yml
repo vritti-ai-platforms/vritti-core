@@ -1,11 +1,11 @@
 name: Build & Push
 
-# Auto-builds on merge to main via `nx affected`. Server images + web .tar.gz
+# Auto-builds on push to main or dev1 via `nx affected`. Server images + web .tar.gz
 # all land in GHCR; the manual Deploy workflow ships them to the VM.
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev1]
   workflow_dispatch:
     inputs:
       all:
@@ -44,6 +44,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: nrwl/nx-set-shas@v5
+        with:
+          # Compare each branch against its own last green build, so dev1 and main don't mix
+          main-branch-name: ${{ github.ref_name }}
       - id: aff
         run: |
           # Manual "Build ALL" toggle bypasses nx affected (forces every app to build).
