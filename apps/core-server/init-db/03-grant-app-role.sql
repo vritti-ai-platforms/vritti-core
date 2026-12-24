@@ -1,10 +1,9 @@
 -- Grants the least-privilege runtime role (vritti_core_app) the DML privileges it needs on the
 -- `core` schema. Mirrors what runMigrationsAndGrants applies on deploy, kept here so local dev can
--- re-apply grants after migrations without a build (see the `db:grant` script).
+-- re-apply grants after migrations without a build (`pnpm db:grant:dev` / `db:grant:prod`).
 --
--- SAFE to auto-run as an init script: on a fresh data dir the `core` schema does not exist yet
--- (migrations haven't run), so the guards below make it a no-op. Re-run it AFTER migrations, as the
--- owner, to grant the runtime role access to newly created objects. Idempotent.
+-- Guarded: a no-op until the `core` schema exists. Run it AFTER migrations, as the owner, to grant
+-- the runtime role access to newly created objects. Idempotent.
 --
 -- commerce-service owns the `commerce` schema and grants it separately (see that service's init-db).
 DO $$

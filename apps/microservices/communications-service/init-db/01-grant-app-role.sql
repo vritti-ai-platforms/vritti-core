@@ -1,10 +1,10 @@
 -- Grants the least-privilege runtime role (vritti_core_app) the DML privileges it needs on the
--- `communications` schema. communications-service shares core-server's database (vritti_local) but
+-- `communications` schema. communications-service shares core-server's database but
 -- owns its own `communications` schema, so it grants that schema here — the mirror of core-server's
 -- core-schema grant and commerce-service's commerce-schema grant.
 --
 -- Mirrors what runMigrationsAndGrants applies on deploy. Apply it AFTER communications migrations, as
--- the owner, via `pnpm db:grant`. Guarded + idempotent: a no-op until the role and schema exist.
+-- the owner, via `pnpm db:grant:dev` (or `db:grant:prod`). Guarded + idempotent: a no-op until the role and schema exist.
 DO $$
 DECLARE
   -- The runtime login, and the role the workspace roles take their privileges from (that one made by

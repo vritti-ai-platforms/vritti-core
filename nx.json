@@ -27,9 +27,6 @@
     "e2e": {
       "cache": false
     },
-    "dev": {
-      "cache": false
-    },
     "dev:ssl": {
       "cache": false
     },
@@ -39,37 +36,7 @@
     "db:generate:custom": {
       "cache": false
     },
-    "db:migrate": {
-      "cache": false
-    },
     "db:deploy": {
-      "cache": false
-    },
-    "db:studio": {
-      "cache": false
-    },
-    "db:start": {
-      "cache": false
-    },
-    "db:stop": {
-      "cache": false
-    },
-    "db:generate:w": {
-      "cache": false
-    },
-    "db:generate:custom:w": {
-      "cache": false
-    },
-    "db:migrate:w": {
-      "cache": false
-    },
-    "db:studio:w": {
-      "cache": false
-    },
-    "db:push": {
-      "cache": false
-    },
-    "db:reset": {
       "cache": false
     }
   },
