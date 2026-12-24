@@ -7,16 +7,15 @@
 # core-web, the web MFs, db:*, lint, build, test) stays with pnpm/nx — a wrapper here would just be
 # a second place to update.
 #
-# ENV: core-app reads its config from Infisical at /core-app. Three environments, and every recipe
+# ENV: core-app reads its config from Infisical at /core-app. Two environments, and every recipe
 # that needs one takes it as the first arg — omit it for a picker menu:
-#   local      → API on local.vrittiai.com  (loopback; simulator only)
-#   dev-local  → API on local.vrittiai.com:3001, data from a dev1 DbLab clone (`pnpm db:tunnel:dev <port>`)
+#   dev1-local → API on local.vrittiai.com:3001, data from a dev1 DbLab clone (`pnpm db:tunnel:dev <port>`)
 #   apw1-local → API on local.vrittiai.com:3001, data from apw1 (`pnpm db:tunnel:apw1`)
 #
 # DAY TO DAY: `just app-start` (multi-select the bundlers) then `just app-build` (pick ios/android,
 # device/simulator). Both preflight via app-doctor. New machine? `just app-bootstrap` first.
 
-app_envs := "local dev-local apw1-local"
+app_envs := "dev1-local apw1-local"
 quantum := "../quantum-ui-native"
 app := "apps/core-app"
 ma := "apps/micro-apps/commerce-ma"
@@ -40,7 +39,7 @@ app-doctor env="":
       echo "Select a core-app env:" >&2; PS3="> "
       select sel in {{app_envs}}; do [ -n "$sel" ] && break; done
     fi
-    case "$sel" in local|dev-local|apw1-local) ;; *) echo "app-doctor: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;; esac
+    case "$sel" in dev1-local|apw1-local) ;; *) echo "app-doctor: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;; esac
 
     fail=0
     ok()   { printf '  \033[32m✓\033[0m %s\n' "$1"; }
@@ -184,8 +183,7 @@ app-start env="":
       # runs, so it would pop its own env menu instead of reusing the one just chosen above.
       just app-doctor "$sel"
       case "$sel" in
-        local)      script=start;;
-        dev-local)  script=start:dev;;
+        dev1-local) script=start:dev;;
         apw1-local) script=start:apw1;;
         *) echo "app-start: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;;
       esac
@@ -268,8 +266,7 @@ app-metro env="":
       select sel in {{app_envs}}; do [ -n "$sel" ] && break; done
     fi
     case "$sel" in
-      local)      script=start;;
-      dev-local)  script=start:dev;;
+      dev1-local) script=start:dev;;
       apw1-local) script=start:apw1;;
       *) echo "app-metro: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;;
     esac

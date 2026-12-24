@@ -12,22 +12,6 @@
       "outputs": ["{projectRoot}/dist"],
       "cache": true
     },
-    "dev": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "pnpm run dev",
-        "cwd": "{projectRoot}"
-      },
-      "cache": false
-    },
-    "dev:ssl": {
-      "executor": "nx:run-commands",
-      "options": {
-        "command": "pnpm run dev:ssl",
-        "cwd": "{projectRoot}"
-      },
-      "cache": false
-    },
     "lint": {
       "executor": "nx:run-commands",
       "options": {
