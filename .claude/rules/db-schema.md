@@ -14,7 +14,7 @@ tenancy and workspace rules. Nothing in it should be re-implemented inline. Impo
 each service's schema barrel re-exports it, so `@/db/schema` works too.
 
 Services consume the lib's built `dist/`: rebuild it after an edit (`pnpm --filter @vritti/workspace-scope build`).
-`pnpm dev`, `dev:dev` and `dev:apw1` build it through `build:libs`, and each service's Dockerfile builds it first.
+`pnpm dev:dev1` and `dev:apw1` build it through `build:libs`, and each service's Dockerfile builds it first.
 
 | File in `libs/workspace-scope/src/` | Holds |
 |---|---|

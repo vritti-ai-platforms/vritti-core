@@ -1,6 +1,6 @@
 -- Grants the least-privilege runtime role (vritti_core_app) the DML privileges it needs on the
 -- `core` schema. Mirrors what runMigrationsAndGrants applies on deploy, kept here so local dev can
--- re-apply grants after migrations without a build (`pnpm db:grant:dev` / `db:grant:prod`).
+-- re-apply grants after migrations without a build (`pnpm db:grant:dev1` / `db:grant:prod`).
 --
 -- Guarded: a no-op until the `core` schema exists. Run it AFTER migrations, as the owner, to grant
 -- the runtime role access to newly created objects. Idempotent.

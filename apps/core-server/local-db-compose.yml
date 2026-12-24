@@ -1,5 +1,5 @@
-# Local backing services for `pnpm dev:dev` / `pnpm dev:apw1`: Redis + NATS only. There is no local
-# database — dev1-local reads a dev1 DbLab clone (`pnpm db:tunnel:dev <port>`) and apw1-local reads apw1
+# Local backing services for `pnpm dev:dev1` / `pnpm dev:apw1`: Redis + NATS only. There is no local
+# database — dev1-local reads a dev1 DbLab clone (`pnpm db:tunnel:dev1 <port>`) and apw1-local reads apw1
 # (`pnpm db:tunnel:apw1`), both through a tunnel on the laptop. Both scripts start these two services:
 #   docker compose -f local-db-compose.yml up -d redis nats
 services:

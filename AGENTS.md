@@ -16,8 +16,8 @@ pnpm workspace monorepo containing the VAP (Vritti AI Platform) backend and fron
 ## Commands
 
 ```bash
-pnpm dev              # Start both apps in parallel
-pnpm dev:ssl          # Start both with HTTPS
+pnpm dev:dev1         # Start every app on dev1-local (a dev1 DbLab clone — `pnpm db:tunnel:dev1 <port>` first)
+pnpm dev:apw1         # Start every app on apw1-local (production data — `pnpm db:tunnel:apw1` first)
 pnpm build            # Build all projects
 pnpm lint             # Lint all projects (Biome)
 pnpm test             # Run unit tests
