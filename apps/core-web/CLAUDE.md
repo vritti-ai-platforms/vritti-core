@@ -499,15 +499,8 @@ export const MyIcon: React.FC<{ className?: string }> = ({ className }) => (
 
 **Available npm scripts**:
 ```bash
-# HTTP mode (default)
-pnpm dev                    # Starts on http://local.vrittiai.com:3012
-
-# HTTPS mode
-pnpm dev:ssl                # Starts on https://local.vrittiai.com:3012
-
-# With cloud microfrontend
-pnpm dev:cloud              # HTTP mode with cloud remote
-pnpm dev:ssl:cloud          # HTTPS mode with cloud remote
+pnpm dev:dev1               # dev1-local config, on local.vrittiai.com:3012
+pnpm dev:apw1               # apw1-local config, on local.vrittiai.com:3012
 ```
 
 **Access URLs**:

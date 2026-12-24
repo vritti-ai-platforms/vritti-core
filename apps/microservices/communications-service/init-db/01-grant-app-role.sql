@@ -4,7 +4,7 @@
 -- core-schema grant and commerce-service's commerce-schema grant.
 --
 -- Mirrors what runMigrationsAndGrants applies on deploy. Apply it AFTER communications migrations, as
--- the owner, via `pnpm db:grant:dev` (or `db:grant:prod`). Guarded + idempotent: a no-op until the role and schema exist.
+-- the owner, via `pnpm db:grant:dev1` (or `db:grant:prod`). Guarded + idempotent: a no-op until the role and schema exist.
 DO $$
 DECLARE
   -- The runtime login, and the role the workspace roles take their privileges from (that one made by

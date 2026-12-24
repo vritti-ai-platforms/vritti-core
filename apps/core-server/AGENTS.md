@@ -14,8 +14,8 @@ Standalone NestJS API for the Vritti Platforms product.
 ## Commands
 
 ```bash
-pnpm dev              # Start in watch mode
-pnpm dev:ssl          # Start with HTTPS
+pnpm dev:dev1         # Watch mode on dev1-local (starts Redis + NATS from local-db-compose.yml)
+pnpm dev:apw1         # Watch mode on apw1-local (production data)
 pnpm build            # Build for production
 pnpm prod             # Run production build
 pnpm lint             # Biome lint
@@ -24,16 +24,17 @@ pnpm test             # Run unit tests
 pnpm test:watch       # Run tests in watch mode
 pnpm test:cov         # Run tests with coverage
 pnpm test:e2e         # Run e2e tests
-pnpm db:generate      # Generate Drizzle migrations
-pnpm db:push          # Push schema to database
-pnpm db:migrate       # Run migrations
-pnpm db:studio        # Open Drizzle Studio
-pnpm db:reset         # Force push schema (destructive)
-pnpm db:start         # Start local PostgreSQL via Docker
-pnpm db:stop          # Stop local PostgreSQL
+pnpm db:tunnel:dev1 <port>  # Tunnel a dev1 DbLab clone (6000–6009) to localhost:6000
+pnpm db:tunnel:apw1   # Tunnel apw1's database to localhost:5433
+pnpm db:tunnel:stop   # Stop DB tunnels
+pnpm db:generate      # Generate Drizzle migrations (reads dev1-local; no DB connection)
+pnpm db:migrate:dev1  # Run migrations on dev1-local (db:migrate:apw1 for apw1)
+pnpm db:grant:dev1    # Re-apply the runtime role's grants (db:grant:prod for apw1)
+pnpm db:studio:dev1   # Open Drizzle Studio on dev1-local (db:studio:apw1 for apw1)
 ```
 
-Commands suffixed with `:w` (e.g. `db:push:w`) use `dotenv-cli` for Windows/cross-env compatibility.
+There is no local database: every `:dev1` command needs `pnpm db:tunnel:dev1 <port>` running, every `:apw1`
+one `pnpm db:tunnel:apw1`.
 
 ## Structure
 

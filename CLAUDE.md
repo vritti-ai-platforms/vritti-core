@@ -24,8 +24,8 @@ app's `package.json`; their source lives outside this repo at `../quantum-ui`, `
 ## Commands
 
 ```bash
-pnpm dev              # Start both apps in parallel
-pnpm dev:ssl          # Start both with HTTPS
+pnpm dev:dev1         # Start every app on dev1-local (a dev1 DbLab clone — `pnpm db:tunnel:dev1 <port>` first)
+pnpm dev:apw1         # Start every app on apw1-local (production data — `pnpm db:tunnel:apw1` first)
 pnpm build            # Build all projects
 pnpm lint             # Lint all projects (Biome)
 pnpm test             # Run unit tests
@@ -194,7 +194,7 @@ loads micro-apps over Module Federation.
 ### Commands
 
 ```bash
-pnpm dev:app                                       # Metro for core-app (:8081)
+pnpm dev:app:dev1                                  # Metro for core-app (:8081) on dev1-local (dev:app:apw1 for apw1)
 pnpm dev:app:ios                                   # run iOS
 pnpm dev:app:android                               # run Android
 npx tsc --noEmit -p apps/core-app/tsconfig.json    # typecheck core-app only

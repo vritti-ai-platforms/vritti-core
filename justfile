@@ -9,7 +9,7 @@
 #
 # ENV: core-app reads its config from Infisical at /core-app. Two environments, and every recipe
 # that needs one takes it as the first arg — omit it for a picker menu:
-#   dev1-local → API on local.vrittiai.com:3001, data from a dev1 DbLab clone (`pnpm db:tunnel:dev <port>`)
+#   dev1-local → API on local.vrittiai.com:3001, data from a dev1 DbLab clone (`pnpm db:tunnel:dev1 <port>`)
 #   apw1-local → API on local.vrittiai.com:3001, data from apw1 (`pnpm db:tunnel:apw1`)
 #
 # DAY TO DAY: `just app-start` (multi-select the bundlers) then `just app-build` (pick ios/android,
@@ -183,7 +183,7 @@ app-start env="":
       # runs, so it would pop its own env menu instead of reusing the one just chosen above.
       just app-doctor "$sel"
       case "$sel" in
-        dev1-local) script=start:dev;;
+        dev1-local) script=start:dev1;;
         apw1-local) script=start:apw1;;
         *) echo "app-start: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;;
       esac
@@ -266,7 +266,7 @@ app-metro env="":
       select sel in {{app_envs}}; do [ -n "$sel" ] && break; done
     fi
     case "$sel" in
-      dev1-local) script=start:dev;;
+      dev1-local) script=start:dev1;;
       apw1-local) script=start:apw1;;
       *) echo "app-metro: env must be one of: {{app_envs}} (got '$sel')" >&2; exit 1;;
     esac
