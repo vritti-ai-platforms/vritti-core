@@ -10,8 +10,8 @@
 # ENV: core-app reads its config from Infisical at /core-app. Three environments, and every recipe
 # that needs one takes it as the first arg — omit it for a picker menu:
 #   local      → API on local.vrittiai.com  (loopback; simulator only)
-#   dev-local  → API on dev.vrittiai.com
-#   apw1-local → API on apw1.vrittiai.com
+#   dev-local  → API on local.vrittiai.com:3001, data from a dev1 DbLab clone (`pnpm db:tunnel:dev <port>`)
+#   apw1-local → API on local.vrittiai.com:3001, data from apw1 (`pnpm db:tunnel:apw1`)
 #
 # DAY TO DAY: `just app-start` (multi-select the bundlers) then `just app-build` (pick ios/android,
 # device/simulator). Both preflight via app-doctor. New machine? `just app-bootstrap` first.
