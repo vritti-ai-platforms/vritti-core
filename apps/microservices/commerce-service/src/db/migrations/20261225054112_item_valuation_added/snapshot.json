@@ -1,10 +1,10 @@
 {
-  "id": "b3090a37-168d-43b5-9832-c308072f0275",
-  "prevIds": [
-    "55f9cfb9-d596-4fe0-8153-330abd6e8cb6"
-  ],
   "version": "8",
   "dialect": "postgres",
+  "id": "c3deb03d-212b-4f05-bad2-79e238ae9804",
+  "prevIds": [
+    "014076fa-f0e1-473e-a1fe-425a80771986"
+  ],
   "ddl": [
     {
       "name": "commerce",

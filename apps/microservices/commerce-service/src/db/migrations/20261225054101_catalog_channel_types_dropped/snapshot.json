@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "f20a5d36-3c23-4573-9e48-ad775d215a4e",
+  "id": "014076fa-f0e1-473e-a1fe-425a80771986",
   "prevIds": [
-    "dad9f283-4e45-4f3b-96b0-6bf7869a0be6"
+    "44ad4104-14a1-49f7-ba5b-595ea2217a8a"
   ],
   "ddl": [
     {
@@ -39,25 +39,6 @@
         "UOM_DIMENSION"
       ],
       "name": "activity_subject_type",
-      "entityType": "enums",
-      "schema": "commerce"
-    },
-    {
-      "values": [
-        "APP",
-        "POS",
-        "B2B"
-      ],
-      "name": "catalog_channel_type",
-      "entityType": "enums",
-      "schema": "commerce"
-    },
-    {
-      "values": [
-        "STATIC",
-        "NARROWING"
-      ],
-      "name": "catalog_filter_mode",
       "entityType": "enums",
       "schema": "commerce"
     },
