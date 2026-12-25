@@ -27,6 +27,7 @@ import { formatCategoryPath } from '@/selectors/category';
 import { AddCategoryDialog } from '../forms/AddCategoryDialog';
 import { EditCategoryDialog } from '../forms/EditCategoryDialog';
 import { CategoryDetailPanelSkeleton } from './CategoryDetailPanelSkeleton';
+import { CategoryPropertiesSection } from './CategoryPropertiesSection';
 import { CATEGORY_ROLE_ICON } from './CategoryRow';
 
 interface CategoryDetailPanelProps {
@@ -204,6 +205,8 @@ const CategoryDetailContent: React.FC<CategoryDetailContentProps> = ({ category,
           )}
         </DetailSection>
       </div>
+
+      <CategoryPropertiesSection categoryId={category.id} categoryName={category.name} />
 
       {isGroup ? (
         <div>

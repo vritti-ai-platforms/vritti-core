@@ -11,14 +11,18 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgOfferingsService } from './services/org-offerings.service';
 
 @Controller()
 export class OrgOfferingsController {
   private readonly logger = new Logger(OrgOfferingsController.name);
 
-  constructor(private readonly service: OfferingsDomainService) {}
+  constructor(
+    private readonly service: OfferingsDomainService,
+    private readonly orgService: OrgOfferingsService,
+  ) {}
 
-  // Creates a organization-owned offering; dimensions and variants follow
+  // Creates a organization-owned offering; properties and variants follow
   @MessagePattern({ cmd: 'org.offerings.create' })
   create(@Payload() dto: CreateOfferingDto): Promise<CreateResponseDto<OfferingDto>> {
     this.logger.log(`offerings.create — code: ${dto.code}`);
@@ -28,9 +32,8 @@ export class OrgOfferingsController {
   // Updates an offering this organization owns
   @MessagePattern({ cmd: 'org.offerings.update' })
   update(@Payload() dto: UpdateOfferingDto): Promise<SuccessResponseDto> {
-    const { id, ...data } = dto;
-    this.logger.log(`offerings.update — id: ${id}`);
-    return this.service.update(id, data);
+    this.logger.log(`offerings.update — id: ${dto.id}`);
+    return this.orgService.update(dto);
   }
 
   // Sets the tax class and cascades it to every variant that has not been overridden Changes what the offering is,
@@ -82,7 +85,7 @@ export class OrgOfferingsController {
     return this.service.findForExport(data);
   }
 
-  // Counts an offering's dimensions, attributes and variants, one per tab of its detail page
+  // Counts an offering's variant options and variants, one per tab of its detail page
   @MessagePattern({ cmd: 'org.offerings.findCounts' })
   findCounts(@Payload() data: { id: string }): Promise<OfferingCountsDto> {
     this.logger.log(`offerings.findCounts — id: ${data.id}`);

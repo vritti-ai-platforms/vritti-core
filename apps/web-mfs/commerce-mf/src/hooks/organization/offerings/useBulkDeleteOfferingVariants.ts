@@ -14,9 +14,8 @@ export function useBulkDeleteOfferingVariants(
     mutationFn: bulkDeleteVariants,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [
-        Tables.offeringVariantValues,
+        Tables.offeringVariantPropertyValues,
         Tables.offeringVariants,
-        Tables.offeringVariantAttributeValues,
         Tables.offeringBom,
         Tables.catalogListings,
       ]);

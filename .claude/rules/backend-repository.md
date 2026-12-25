@@ -44,8 +44,8 @@ is the base `create()` written again by hand — delete it and call the base.
 
 ```typescript
 // WRONG — this is create()
-async insertDimension(data: NewOfferingDimension): Promise<OfferingDimension> {
-  const [row] = await this.db.insert(offeringDimensions).values(data).returning();
+async insertProperty(data: NewOfferingProperty): Promise<OfferingProperty> {
+  const [row] = await this.db.insert(offeringProperties).values(data).returning();
   return row;
 }
 
@@ -67,7 +67,7 @@ private selection() {
   return {
     ...getColumns(offerings),
     isOwned: ownedByWorkspaceExpression(),
-    dimensionCount: this.db.$count(offeringDimensions, eq(offeringDimensions.offeringId, offerings.id)),
+    propertyCount: this.db.$count(offeringProperties, eq(offeringProperties.offeringId, offerings.id)),
     variantCount: this.db.$count(offeringVariants, eq(offeringVariants.offeringId, offerings.id)),
     variantsWithoutBom: this.db.$count(
       offeringVariants,

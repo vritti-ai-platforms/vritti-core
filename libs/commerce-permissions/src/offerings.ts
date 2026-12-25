@@ -8,19 +8,11 @@ export const ORG_OFFERINGS = {
   setFulfilment: 'org.offerings.set-fulfilment',
   toggle: 'org.offerings.toggle',
   export: 'org.offerings.export',
-  dimensions: {
-    view: 'org.offerings.dimensions.view',
-    add: 'org.offerings.dimensions.add',
-    addFromTemplate: 'org.offerings.dimensions.add-from-template',
-    edit: 'org.offerings.dimensions.edit',
-    delete: 'org.offerings.dimensions.delete',
-  },
-  attributes: {
-    view: 'org.offerings.attributes.view',
-    add: 'org.offerings.attributes.add',
-    addFromTemplate: 'org.offerings.attributes.add-from-template',
-    edit: 'org.offerings.attributes.edit',
-    delete: 'org.offerings.attributes.delete',
+  properties: {
+    view: 'org.offerings.properties.view',
+    add: 'org.offerings.properties.add',
+    edit: 'org.offerings.properties.edit',
+    delete: 'org.offerings.properties.delete',
   },
   variantOptions: 'org.offerings.variant-options',
   variants: {
@@ -30,7 +22,7 @@ export const ORG_OFFERINGS = {
     edit: 'org.offerings.variants.edit',
     delete: 'org.offerings.variants.delete',
     setTaxClass: 'org.offerings.variants.set-tax-class',
-    setAttributes: 'org.offerings.variants.set-attributes',
+    setProperties: 'org.offerings.variants.set-properties',
     export: 'org.offerings.variants.export',
     bom: {
       view: 'org.offerings.variants.bom.view',

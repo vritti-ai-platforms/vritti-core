@@ -14,36 +14,10 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.offerings.taxClassId,
       to: r.taxClasses.id,
     }),
-    dimensions: r.many.offeringDimensions(),
-    attributes: r.many.offeringAttributes(),
+    properties: r.many.offeringProperties(),
+    propertyValues: r.many.offeringPropertyValues(),
     variants: r.many.offeringVariants(),
     orderItems: r.many.orderItems(),
-  },
-  offeringDimensions: {
-    offering: r.one.offerings({
-      from: r.offeringDimensions.offeringId,
-      to: r.offerings.id,
-    }),
-    values: r.many.offeringDimensionValues(),
-  },
-  offeringDimensionValues: {
-    dimension: r.one.offeringDimensions({
-      from: r.offeringDimensionValues.dimensionId,
-      to: r.offeringDimensions.id,
-    }),
-  },
-  offeringAttributes: {
-    offering: r.one.offerings({
-      from: r.offeringAttributes.offeringId,
-      to: r.offerings.id,
-    }),
-    values: r.many.offeringAttributeValues(),
-  },
-  offeringAttributeValues: {
-    attribute: r.one.offeringAttributes({
-      from: r.offeringAttributeValues.attributeId,
-      to: r.offeringAttributes.id,
-    }),
   },
   offeringVariants: {
     offering: r.one.offerings({
@@ -54,37 +28,69 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.offeringVariants.salesUomId,
       to: r.uom.id,
     }),
-    dimensionValues: r.many.offeringVariantValues(),
-    attributeValues: r.many.offeringVariantAttributeValues(),
+    propertyValues: r.many.offeringVariantPropertyValues(),
     bom: r.many.offeringBom(),
     orderItems: r.many.orderItems(),
   },
-  offeringVariantValues: {
-    variant: r.one.offeringVariants({
-      from: r.offeringVariantValues.variantId,
-      to: r.offeringVariants.id,
+  properties: {
+    unitGroup: r.one.uomDimensions({
+      from: r.properties.uomDimensionId,
+      to: r.uomDimensions.id,
     }),
-    dimension: r.one.offeringDimensions({
-      from: r.offeringVariantValues.dimensionId,
-      to: r.offeringDimensions.id,
-    }),
-    value: r.one.offeringDimensionValues({
-      from: r.offeringVariantValues.valueId,
-      to: r.offeringDimensionValues.id,
+    values: r.many.propertyValues(),
+  },
+  propertyValues: {
+    property: r.one.properties({
+      from: r.propertyValues.propertyId,
+      to: r.properties.id,
     }),
   },
-  offeringVariantAttributeValues: {
+  categoryProperties: {
+    category: r.one.categories({
+      from: r.categoryProperties.categoryId,
+      to: r.categories.id,
+    }),
+    property: r.one.properties({
+      from: r.categoryProperties.propertyId,
+      to: r.properties.id,
+    }),
+  },
+  offeringProperties: {
+    offering: r.one.offerings({
+      from: r.offeringProperties.offeringId,
+      to: r.offerings.id,
+    }),
+    property: r.one.properties({
+      from: r.offeringProperties.propertyId,
+      to: r.properties.id,
+    }),
+  },
+  offeringPropertyValues: {
+    offering: r.one.offerings({
+      from: r.offeringPropertyValues.offeringId,
+      to: r.offerings.id,
+    }),
+    property: r.one.properties({
+      from: r.offeringPropertyValues.propertyId,
+      to: r.properties.id,
+    }),
+    value: r.one.propertyValues({
+      from: r.offeringPropertyValues.valueId,
+      to: r.propertyValues.id,
+    }),
+  },
+  offeringVariantPropertyValues: {
     variant: r.one.offeringVariants({
-      from: r.offeringVariantAttributeValues.variantId,
+      from: r.offeringVariantPropertyValues.variantId,
       to: r.offeringVariants.id,
     }),
-    attribute: r.one.offeringAttributes({
-      from: r.offeringVariantAttributeValues.attributeId,
-      to: r.offeringAttributes.id,
+    property: r.one.properties({
+      from: r.offeringVariantPropertyValues.propertyId,
+      to: r.properties.id,
     }),
-    value: r.one.offeringAttributeValues({
-      from: r.offeringVariantAttributeValues.valueId,
-      to: r.offeringAttributeValues.id,
+    value: r.one.propertyValues({
+      from: r.offeringVariantPropertyValues.valueId,
+      to: r.propertyValues.id,
     }),
   },
   offeringBom: {
@@ -654,15 +660,6 @@ export const relations = defineRelations(schema, (r) => ({
     uom: r.one.uom({
       from: r.inventoryItemUomConversions.uomId,
       to: r.uom.id,
-    }),
-  },
-  dimensionTemplates: {
-    values: r.many.dimensionTemplateValues(),
-  },
-  dimensionTemplateValues: {
-    template: r.one.dimensionTemplates({
-      from: r.dimensionTemplateValues.templateId,
-      to: r.dimensionTemplates.id,
     }),
   },
   packagingTypes: {

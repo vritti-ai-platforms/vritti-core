@@ -9,7 +9,7 @@ import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { stepNumber, toStepDefs } from '@/components/wizardSteps';
-import type { OfferingData, OfferingDimensionData, VariantCombinationData } from '@/schemas/offerings';
+import type { OfferingData, VariantCombinationData, VariantOptionData } from '@/schemas/offerings';
 import { UomSelector } from '@/selectors/uom';
 import { CodeOrderStrip } from '../../../components/CodeOrderStrip';
 import type { UseGenerateOfferingVariants, UsePreviewOfferingVariantCombinations } from '../../../types';
@@ -19,7 +19,7 @@ interface GenerateVariantsWizardProps {
   useGenerate: UseGenerateOfferingVariants;
   usePreview: UsePreviewOfferingVariantCombinations;
   offering: OfferingData;
-  dimensions: OfferingDimensionData[];
+  dimensions: VariantOptionData[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -35,7 +35,7 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
   const steps = VARIANT_WIZARD_STEPS;
   const [step, setStep] = useState<VariantWizardStep>('values');
   const [salesUomId, setSalesUomId] = useState<string>('');
-  // Every dimension and value starts selected — the common case is "generate the whole matrix".
+  // Every variant option and value starts selected — the common case is "generate the whole matrix".
   const [selected, setSelected] = useState<Record<string, Set<string>>>(() =>
     Object.fromEntries(dimensions.map((d) => [d.id, new Set(d.values.map((v) => v.id))])),
   );
@@ -52,7 +52,7 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
   const axes = useMemo(
     () =>
       activeDimensions.map((dimension) => ({
-        dimensionId: dimension.id,
+        propertyId: dimension.id,
         valueIds: [...(selected[dimension.id] ?? [])],
       })),
     [activeDimensions, selected],
@@ -75,9 +75,9 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
     setSelected((current) => ({ ...current, [dimensionId]: new Set(valueIds) }));
   };
 
-  // A dimension with nothing selected is simply not one of this batch's axes — the variants created will not carry it
+  // A variant option with nothing selected is simply not one of this batch's axes — the variants created will not carry it
   // at all, and its segment is absent from their SKUs
-  const toggleDimension = (dimension: OfferingDimensionData) => {
+  const toggleDimension = (dimension: VariantOptionData) => {
     setSelected((current) => ({
       ...current,
       [dimension.id]:
@@ -157,11 +157,11 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
               );
             })}
 
-            {activeDimensions.length > 0 && <CodeOrderStrip offering={offering} dimensions={activeDimensions} />}
+            {activeDimensions.length > 0 && <CodeOrderStrip offering={offering} options={activeDimensions} />}
 
             <div className="rounded-lg bg-muted/50 px-4 py-3 text-sm">
               {activeDimensions.map((d) => `${d.name} ${selected[d.id]?.size}`).join('  ×  ') ||
-                'No dimensions selected'}
+                'No variant options selected'}
               <span className="ml-2 font-mono font-semibold">= {expected}</span>{' '}
               <span className="text-muted-foreground">combinations</span>
             </div>

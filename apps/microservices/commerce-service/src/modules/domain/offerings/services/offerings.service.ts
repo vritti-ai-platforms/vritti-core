@@ -11,7 +11,7 @@ import {
   catalogListings,
   type FulfilmentType,
   FulfilmentTypeValues,
-  offeringDimensions,
+  offeringProperties,
   offerings,
   offeringVariants,
 } from '@/db/schema';
@@ -44,9 +44,9 @@ export class OfferingsDomainService {
     categoryId: { column: offerings.categoryId, type: 'string' },
     taxClassId: { column: offerings.taxClassId, type: 'string' },
     isActive: { column: offerings.isActive, type: 'boolean' },
-    dimensionCount: {
+    variantOptionCount: {
       expression: compareCount(
-        sql`(select count(*) from ${offeringDimensions} where ${offeringDimensions.offeringId} = ${offerings.id})`,
+        sql`(select count(*) from ${offeringProperties} where ${offeringProperties.offeringId} = ${offerings.id} and ${offeringProperties.isVariant})`,
       ),
       type: 'number',
     },
@@ -82,9 +82,9 @@ export class OfferingsDomainService {
     this.logger.log(`Created offering ${entity.code} (${entity.id})`);
     return {
       success: true,
-      message: `"${entity.name}" created. Add its dimensions, then generate variants.`,
+      message: `"${entity.name}" created. Pick its variant options, then generate variants.`,
       data: OfferingDto.from(entity, {
-        dimensionCount: 0,
+        variantOptionCount: 0,
         variantCount: 0,
         variantsFollowingTaxClassCount: 0,
         variantsMissingBomCount: 0,
@@ -257,18 +257,18 @@ export class OfferingsDomainService {
       Name: row.name,
       Description: row.description ?? '',
       Fulfilment: row.fulfilmentType,
-      Dimensions: row.dimensionCount,
+      'Variant Options': row.variantOptionCount,
       Variants: row.variantCount,
       Status: row.isActive ? 'Active' : 'Inactive',
     }));
   }
 
-  // Counts an offering's dimensions, attributes and variants, one per tab of its detail page
+  // Counts an offering's variant options and variants, one per tab of its detail page
   async findCounts(id: string): Promise<OfferingCountsDto> {
     return OfferingCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
-  // Deleting cascades into dimensions and variants, so it is blocked while any variant exists — each variant goes
+  // Deleting cascades into properties and variants, so it is blocked while any variant exists — each variant goes
   // through its own delete rules first. Order and checkout lines keep their own copy and lose only the link
   async delete(id: string): Promise<SuccessResponseDto> {
     const existing = await this.requireOffering(id);
@@ -324,7 +324,7 @@ export class OfferingsDomainService {
   // The list read measures no tax-class or BOM counts, so the row it returns does not carry them
   private toTableDto(row: OfferingTableRow): OfferingTableRowDto {
     return OfferingDto.fromTableRow(row, {
-      dimensionCount: row.dimensionCount,
+      variantOptionCount: row.variantOptionCount,
       variantCount: row.variantCount,
       canDelete: row.variantCount === 0,
     });
@@ -333,7 +333,7 @@ export class OfferingsDomainService {
   // A SERVICE offering needs no BOM line, so nothing is ever "missing" for one
   private toDto(row: OfferingDetailRow): OfferingDto {
     return OfferingDto.from(row, {
-      dimensionCount: row.dimensionCount,
+      variantOptionCount: row.variantOptionCount,
       variantCount: row.variantCount,
       variantsFollowingTaxClassCount: row.variantsFollowingTaxClass,
       variantsMissingBomCount: row.fulfilmentType === FulfilmentTypeValues.SERVICE ? 0 : row.variantsWithoutBom,

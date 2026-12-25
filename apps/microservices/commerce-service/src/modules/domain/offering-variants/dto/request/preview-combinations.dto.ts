@@ -3,7 +3,7 @@ import { ArrayNotEmpty, IsArray, IsUUID, ValidateNested } from 'class-validator'
 
 export class CombinationAxisDto {
   @IsUUID('7')
-  dimensionId: string;
+  propertyId: string;
 
   @IsArray()
   @ArrayNotEmpty()

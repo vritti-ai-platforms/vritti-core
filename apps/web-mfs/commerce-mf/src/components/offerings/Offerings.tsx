@@ -57,9 +57,9 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
         enableSorting: false,
       },
       {
-        accessorKey: 'dimensionCount',
-        header: 'Dimensions',
-        cell: ({ row }) => <NumberCell value={row.original.dimensionCount} />,
+        accessorKey: 'variantOptionCount',
+        header: 'Variant Options',
+        cell: ({ row }) => <NumberCell value={row.original.variantOptionCount} />,
         enableSorting: false,
       },
       {
@@ -179,7 +179,7 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
               { label: 'Inactive', value: 'false' },
             ]}
           />,
-          <ValueFilter key="dimensionCount" name="dimensionCount" label="Dimensions" fieldType="number" />,
+          <ValueFilter key="variantOptionCount" name="variantOptionCount" label="Variant Options" fieldType="number" />,
           <ValueFilter key="variantCount" name="variantCount" label="Variants" fieldType="number" />,
         ]}
         toolbarActions={{
@@ -195,7 +195,7 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
             { key: 'code', label: 'Code' },
             { key: 'name', label: 'Name' },
             { key: 'fulfilmentType', label: 'Fulfilment' },
-            { key: 'dimensionCount', label: 'Dimensions' },
+            { key: 'variantOptionCount', label: 'Variant Options' },
             { key: 'variantCount', label: 'Variants' },
             { key: 'isActive', label: 'Status' },
           ],
@@ -206,7 +206,7 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
         emptyStateConfig={{
           icon: ShoppingBag,
           title: 'No offerings yet',
-          description: 'Create an offering, add its dimensions, then generate variants from the combinations.',
+          description: 'Create an offering, pick its variant options, then generate variants from the combinations.',
         }}
       />
 

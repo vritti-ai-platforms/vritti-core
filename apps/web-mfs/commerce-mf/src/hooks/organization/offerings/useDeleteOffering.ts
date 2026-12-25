@@ -13,13 +13,7 @@ export function useDeleteOffering(
     ...options,
     mutationFn: deleteOffering,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [
-        Tables.offerings,
-        Tables.offeringDimensions,
-        Tables.offeringDimensionValues,
-        Tables.offeringAttributes,
-        Tables.offeringAttributeValues,
-      ]);
+      invalidateWrites(queryClient, [Tables.offerings, Tables.offeringProperties, Tables.offeringPropertyValues]);
       options?.onSuccess?.(...args);
     },
   });

@@ -14,9 +14,8 @@ export function useDeleteOfferingVariant(
     mutationFn: deleteVariant,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [
-        Tables.offeringVariantValues,
+        Tables.offeringVariantPropertyValues,
         Tables.offeringVariants,
-        Tables.offeringVariantAttributeValues,
         Tables.offeringBom,
         Tables.catalogListings,
       ]);

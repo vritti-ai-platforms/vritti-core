@@ -151,6 +151,29 @@ off while items stocked in the unit have records in a fraction of it; sizes abov
 **Drizzle pitfall:** in a subquery over a single table, drizzle writes the selected columns without their table name, so
 an outer table's column used there silently reads the inner table. Keep outer columns out of such select fields.
 
+## Properties (what describes an offering)
+
+One organization list (commerce-service `properties`, feature **Properties** in the Products app): Size, Brand,
+Weight are all properties, each with a type — Text, Number (optionally in a physical unit group), Boolean, Date or
+Value list. There are no per-offering dimensions or attributes and no templates.
+
+- **Values are never copied.** `property_values` holds the organization's values: a value list's entries, and each
+  distinct number + unit, date or boolean, added on first use (`PropertiesDomainService.resolveTypedValues`; a number's
+  `base_number_value` is its size in the unit group's base unit). Offerings and variants only link to them
+  (`offering_property_values`, `offering_variant_property_values`); free text is the one value kept on the link row.
+- **An offering's properties** = those of its category and every category above it (`category_properties`, ltree) plus
+  those chosen on it (`offering_properties`). Never stored per offering; values of a property that stops applying stay
+  stored and are not read.
+- **Variant option** is a usage, not a table: `offering_properties.is_variant`. The offering holds every value the
+  option comes in, each variant holds one. Text and several-values properties cannot make variants.
+- **A describing value** sits on the offering and reaches its variants; a variant holds its own only to differ.
+- **Cached facets** (`offering_variants.dimensions` = variant options, `.attributes` = describing properties) keep the
+  `VariantFacet` shape the storefront reads; `variantOptionsFacetSql()` / `detailPropertiesFacetSql()` in
+  `db/schema/offering-properties.ts` are the only builders. Rebuild them after any write that changes what a variant
+  shows (`OfferingVariantsDomainService.refreshFacetsOfOffering` / `refreshFacetsShowing` / `refreshFacetsUnderCategory`)
+  — the API-layer services do, since domain modules never call each other.
+- Pickers: `PropertySelector`, `PropertyValueSelector` (`propertyId`), `UomDimensionSelector` (`mode` physical).
+
 ## Conventions
 
 See `.claude/rules/` for detailed pattern documentation:

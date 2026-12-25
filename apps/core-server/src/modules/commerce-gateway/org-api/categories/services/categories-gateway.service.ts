@@ -1,3 +1,4 @@
+import type { AddCategoryPropertyDto } from '@commerce/categories/dto/request/add-category-property.dto';
 import type { CreateCategoryDto } from '@commerce/categories/dto/request/create-category.dto';
 import type { ReorderCategoriesDto } from '@commerce/categories/dto/request/reorder-categories.dto';
 import type { UpdateCategoryDto } from '@commerce/categories/dto/request/update-category.dto';
@@ -5,6 +6,7 @@ import type { CategoryChildrenTableResponseDto } from '@commerce/categories/dto/
 import type { CategoryCountResponseDto } from '@commerce/categories/dto/response/category-count-response.dto';
 import type { CategoryItemResponseDto } from '@commerce/categories/dto/response/category-item-response.dto';
 import type { CategoryItemTableResponseDto } from '@commerce/categories/dto/response/category-item-table-response.dto';
+import type { CategoryPropertyResponseDto } from '@commerce/categories/dto/response/category-property-response.dto';
 import type { CategoryResponseDto } from '@commerce/categories/dto/response/category-response.dto';
 import type { CategoryTreeResponseDto } from '@commerce/categories/dto/response/category-tree-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
@@ -25,6 +27,12 @@ export class CategoriesGatewayService {
   async create(dto: CreateCategoryDto): Promise<CreateResponseDto<CategoryResponseDto>> {
     this.logger.log(`categories.create — name: ${dto.name}`);
     return this.nats.send('commerce', 'org.categories.create', dto);
+  }
+
+  // Attaches a property to a category
+  addProperty(categoryId: string, dto: AddCategoryPropertyDto): Promise<CreateResponseDto<{ id: string }>> {
+    this.logger.log(`org.categories.properties.add — categoryId: ${categoryId}, propertyId: ${dto.propertyId}`);
+    return this.nats.send('commerce', 'org.categories.properties.add', { categoryId, propertyId: dto.propertyId });
   }
 
   // Updates a category by ID
@@ -84,9 +92,21 @@ export class CategoriesGatewayService {
     return this.nats.send('commerce', 'org.categories.tree', { search });
   }
 
+  // Returns the properties a category's offerings get, its own and those from the categories above it
+  listProperties(categoryId: string): Promise<CategoryPropertyResponseDto[]> {
+    this.logger.log(`org.categories.properties.list — categoryId: ${categoryId}`);
+    return this.nats.send('commerce', 'org.categories.properties.list', { categoryId });
+  }
+
   // Deletes a category by ID
   async delete(id: string): Promise<{ success: boolean; message: string }> {
     this.logger.log(`categories.delete — id: ${id}`);
     return this.nats.send('commerce', 'org.categories.delete', { id });
+  }
+
+  // Takes a property off a category
+  removeProperty(categoryId: string, id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.categories.properties.remove — categoryId: ${categoryId}, id: ${id}`);
+    return this.nats.send('commerce', 'org.categories.properties.remove', { categoryId, id });
   }
 }

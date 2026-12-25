@@ -1,23 +1,18 @@
 import type { UseCreateVariantInventoryItem } from '../inventory-items/types';
 import type {
   OfferingPermissions,
+  UseAddOfferingProperty,
   UseAddOfferingVariantBomLine,
   UseAddOfferingVariantSuggestedComponent,
   UseBulkClearOfferingVariantsTaxClass,
   UseBulkDeleteOfferingVariants,
-  UseBulkSetOfferingVariantsAttribute,
+  UseBulkSetOfferingVariantsPropertyValues,
   UseBulkSetOfferingVariantsTaxClass,
   UseClearOfferingVariantFulfilment,
   UseClearOfferingVariantTaxClass,
   UseCreateOffering,
-  UseCreateOfferingAttribute,
-  UseCreateOfferingAttributeFromTemplate,
-  UseCreateOfferingDimension,
-  UseCreateOfferingDimensionFromTemplate,
   UseCreateOfferingVariant,
   UseDeleteOffering,
-  UseDeleteOfferingAttribute,
-  UseDeleteOfferingDimension,
   UseDeleteOfferingVariant,
   UseDeleteOfferingVariantBomLine,
   UseGenerateOfferingVariants,
@@ -25,31 +20,28 @@ import type {
   UseMarkOfferingsInactive,
   UseMarkOfferingVariantsActive,
   UseMarkOfferingVariantsInactive,
-  UseOfferingAttributes,
   UseOfferingCounts,
-  UseOfferingDimensions,
+  UseOfferingProperties,
   UseOfferingsTable,
   UseOfferingVariantBom,
   UseOfferingVariantCounts,
   UseOfferingVariantsTable,
   UsePreviewOfferingVariantCombinations,
-  UseReorderOfferingAttributes,
-  UseReorderOfferingDimensions,
+  UseRemoveOfferingProperty,
+  UseReorderOfferingVariantOptions,
   UseSetOfferingFulfilment,
+  UseSetOfferingPropertyValues,
+  UseSetOfferingPropertyVariant,
   UseSetOfferingStatus,
   UseSetOfferingTaxClass,
-  UseSetOfferingVariantAttributes,
   UseSetOfferingVariantFulfilment,
+  UseSetOfferingVariantPropertyValues,
   UseSetOfferingVariantTaxClass,
   UseSuspenseOffering,
   UseSuspenseOfferingVariant,
   UseUpdateOffering,
-  UseUpdateOfferingAttribute,
-  UseUpdateOfferingDimension,
   UseUpdateOfferingVariant,
   UseUpdateOfferingVariantBomLine,
-  UseUpsertOfferingAttributeValues,
-  UseUpsertOfferingDimensionValues,
 } from './types';
 
 export interface OfferingsBinding {
@@ -74,23 +66,14 @@ export interface OfferingsBinding {
   useSetOfferingTaxClass: UseSetOfferingTaxClass;
   useSetOfferingFulfilment: UseSetOfferingFulfilment;
 
-  useOfferingAttributes: UseOfferingAttributes;
-  useCreateOfferingAttribute: UseCreateOfferingAttribute;
-  useCreateOfferingAttributeFromTemplate: UseCreateOfferingAttributeFromTemplate;
-  useUpsertOfferingAttributeValues: UseUpsertOfferingAttributeValues;
-  useUpdateOfferingAttribute: UseUpdateOfferingAttribute;
-  useReorderOfferingAttributes: UseReorderOfferingAttributes;
-  useDeleteOfferingAttribute: UseDeleteOfferingAttribute;
-  useSetOfferingVariantAttributes: UseSetOfferingVariantAttributes;
-  useBulkSetOfferingVariantsAttribute: UseBulkSetOfferingVariantsAttribute;
-
-  useOfferingDimensions: UseOfferingDimensions;
-  useCreateOfferingDimension: UseCreateOfferingDimension;
-  useCreateOfferingDimensionFromTemplate: UseCreateOfferingDimensionFromTemplate;
-  useUpsertOfferingDimensionValues: UseUpsertOfferingDimensionValues;
-  useUpdateOfferingDimension: UseUpdateOfferingDimension;
-  useReorderOfferingDimensions: UseReorderOfferingDimensions;
-  useDeleteOfferingDimension: UseDeleteOfferingDimension;
+  useOfferingProperties: UseOfferingProperties;
+  useAddOfferingProperty: UseAddOfferingProperty;
+  useSetOfferingPropertyValues: UseSetOfferingPropertyValues;
+  useSetOfferingPropertyVariant: UseSetOfferingPropertyVariant;
+  useReorderOfferingVariantOptions: UseReorderOfferingVariantOptions;
+  useRemoveOfferingProperty: UseRemoveOfferingProperty;
+  useSetOfferingVariantPropertyValues: UseSetOfferingVariantPropertyValues;
+  useBulkSetOfferingVariantsPropertyValues: UseBulkSetOfferingVariantsPropertyValues;
 
   useOfferingVariantsTable: UseOfferingVariantsTable;
   useOfferingVariant: UseSuspenseOfferingVariant;

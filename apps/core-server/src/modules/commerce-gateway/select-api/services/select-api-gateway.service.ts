@@ -15,6 +15,7 @@ import type { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/p
 import type { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import type { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
 import type { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
+import type { PropertyValuesSelectQueryDto } from '@commerce/properties/dto/request/property-values-select-query.dto';
 import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
@@ -25,6 +26,7 @@ import type { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/supp
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import type { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import type { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
+import type { UOM_DIMENSION_SELECT_MODES } from '@commerce/uom/dto/request/uom-dimensions-select-query.dto';
 import type { UOM_SELECT_MODES } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -149,16 +151,16 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.offeringVariants', query);
   }
 
-  // Returns dimension template options for select dropdowns
-  selectDimensionTemplates(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.dimensionTemplates');
-    return this.nats.send<SelectQueryResult>('commerce', 'select.dimensionTemplates', query);
+  // Returns active property options for select dropdowns
+  selectProperties(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.properties');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.properties', query);
   }
 
-  // Returns attribute template options for select dropdowns
-  selectAttributeTemplates(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.attributeTemplates');
-    return this.nats.send<SelectQueryResult>('commerce', 'select.attributeTemplates', query);
+  // Returns the values of one property as options for select dropdowns
+  selectPropertyValues(query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.propertyValues — propertyId: ${query.propertyId}`);
+    return this.nats.send<SelectQueryResult>('commerce', 'select.propertyValues', query);
   }
 
   // Returns catalog options for select dropdowns
@@ -342,8 +344,8 @@ export class SelectApiGatewayService {
   }
 
   // Returns unit of measure dimension options for select dropdowns
-  selectUomDimensions(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.uomDimensions');
+  selectUomDimensions(query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>): Promise<SelectQueryResult> {
+    this.logger.log(`select.uomDimensions — ${query.mode}`);
     return this.nats.send<SelectQueryResult>('commerce', 'select.uomDimensions', query);
   }
 

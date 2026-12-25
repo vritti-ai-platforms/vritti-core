@@ -5,9 +5,8 @@ import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   type FulfilmentType,
   type Offering,
-  offeringAttributes,
   offeringBom,
-  offeringDimensions,
+  offeringProperties,
   offerings,
   offeringVariants,
 } from '@/db/schema';
@@ -18,12 +17,12 @@ export interface ExportOfferingRow {
   description: string | null;
   fulfilmentType: FulfilmentType;
   isActive: boolean;
-  dimensionCount: number;
+  variantOptionCount: number;
   variantCount: number;
 }
 
 export type OfferingTableRow = Offering & {
-  dimensionCount: number;
+  variantOptionCount: number;
   variantCount: number;
 };
 
@@ -33,8 +32,7 @@ export type OfferingDetailRow = OfferingTableRow & {
 };
 
 export type OfferingCounts = {
-  dimensionCount: number;
-  attributeCount: number;
+  variantOptionCount: number;
   variantCount: number;
 };
 
@@ -49,10 +47,18 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
   }
 
   // Each read selects what it shows.
+  // Counts the properties the offering's variants are made from
+  private variantOptionCount() {
+    return this.db.$count(
+      offeringProperties,
+      and(eq(offeringProperties.offeringId, offerings.id), eq(offeringProperties.isVariant, true)),
+    );
+  }
+
   private tableSelection() {
     return {
       ...getColumns(offerings),
-      dimensionCount: this.db.$count(offeringDimensions, eq(offeringDimensions.offeringId, offerings.id)),
+      variantOptionCount: this.variantOptionCount(),
       variantCount: this.db.$count(offeringVariants, eq(offeringVariants.offeringId, offerings.id)),
     };
   }
@@ -77,11 +83,10 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
     };
   }
 
-  // Counts the rows each of an offering's tabs lists: its dimensions, its attributes and its variants
+  // Counts the rows each of an offering's tabs lists: its variant options and its variants
   private counts() {
     return {
-      dimensionCount: this.db.$count(offeringDimensions, eq(offeringDimensions.offeringId, offerings.id)),
-      attributeCount: this.db.$count(offeringAttributes, eq(offeringAttributes.offeringId, offerings.id)),
+      variantOptionCount: this.variantOptionCount(),
       variantCount: this.db.$count(offeringVariants, eq(offeringVariants.offeringId, offerings.id)),
     };
   }
@@ -107,7 +112,7 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
     return this.findById<OfferingDetailRow>(id, { select: this.detailSelection() });
   }
 
-  // Counts an offering's dimensions, attributes and variants, throwing when it is out of reach
+  // Counts an offering's variant options and variants, throwing when it is out of reach
   async findCountsOrThrow(id: string): Promise<OfferingCounts> {
     const counts = await this.findById<OfferingCounts>(id, { select: this.counts() });
     if (!counts) throw new NotFoundException('Offering not found.');
@@ -160,7 +165,7 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
         description: offerings.description,
         fulfilmentType: offerings.fulfilmentType,
         isActive: offerings.isActive,
-        dimensionCount: this.db.$count(offeringDimensions, eq(offeringDimensions.offeringId, offerings.id)),
+        variantOptionCount: this.variantOptionCount(),
         variantCount: this.db.$count(offeringVariants, eq(offeringVariants.offeringId, offerings.id)),
       })
       .from(offerings)

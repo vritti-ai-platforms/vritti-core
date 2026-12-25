@@ -1,8 +1,6 @@
-import { AttributeTemplatesDomainModule } from '@domain/attribute-templates/attribute-templates.module';
 import { CategoriesDomainModule } from '@domain/categories/categories.module';
 import { CostCategoriesDomainModule } from '@domain/cost-categories/cost-categories.module';
 import { CustomersDomainModule } from '@domain/customers/customers.module';
-import { DimensionTemplatesDomainModule } from '@domain/dimension-templates/dimension-templates.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemLotsDomainModule } from '@domain/inventory-item-lots/inventory-item-lots.module';
 import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inventory-item-mrps.module';
@@ -24,6 +22,7 @@ import { PriceElementsDomainModule } from '@domain/price-elements/price-elements
 import { PriceListsDomainModule } from '@domain/price-lists/price-lists.module';
 import { PriceSearchSequencesDomainModule } from '@domain/price-search-sequences/price-search-sequences.module';
 import { PricingSchemesDomainModule } from '@domain/pricing-schemes/pricing-schemes.module';
+import { PropertiesDomainModule } from '@domain/properties/properties.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
@@ -53,8 +52,6 @@ import { UnitPickersService } from './services/unit-pickers.service';
     SitePurchaseOrderingModule,
     CategoriesDomainModule,
     InventoryItemsDomainModule,
-    AttributeTemplatesDomainModule,
-    DimensionTemplatesDomainModule,
     OfferingsDomainModule,
     OfferingVariantsDomainModule,
     UomDomainModule,
@@ -82,6 +79,7 @@ import { UnitPickersService } from './services/unit-pickers.service';
     SupplierItemsDomainModule,
     SuppliersDomainModule,
     PaymentTermsDomainModule,
+    PropertiesDomainModule,
     StorageTypesDomainModule,
     PackagingTypesDomainModule,
     PriceListsDomainModule,

@@ -261,28 +261,29 @@ export function ApiOfferingsSelect() {
   );
 }
 
-export function ApiDimensionTemplatesSelect() {
+export function ApiPropertiesSelect() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Get dimension template select options',
+      summary: 'Get property select options',
       description:
-        'Returns paginated active dimension template options for the select component. Templates owned by a wider scope are included, so a site sees its own plus those of its legal entity and organization.',
+        'Returns paginated active properties of the organization for the select component. Ask for the additionals code, type, uomDimensionId, decimalPlaces or isMultiValued to know how a picked property takes its values.',
     }),
     ...BASE_SELECT_QUERIES,
-    ApiResponse({ status: 200, description: 'Dimension template select options retrieved successfully.' }),
+    ApiResponse({ status: 200, description: 'Property select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }
 
-export function ApiAttributeTemplatesSelect() {
+export function ApiPropertyValuesSelect() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Get attribute template select options',
+      summary: 'Get the values of a property as select options',
       description:
-        'Returns paginated active attribute template options for the select component. Templates owned by a wider scope are included, so a site sees its own plus those of its legal entity and organization.',
+        "Returns one property's values in the property's own order: the list of a value list property, or every number, date or boolean entered so far on a typed one.",
     }),
     ...BASE_SELECT_QUERIES,
-    ApiResponse({ status: 200, description: 'Attribute template select options retrieved successfully.' }),
+    ApiQuery({ name: 'propertyId', required: true, description: 'The property whose values are listed' }),
+    ApiResponse({ status: 200, description: 'Property value select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }
@@ -662,7 +663,8 @@ export function ApiUomDimensionsSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get UOM dimension select options',
-      description: 'Returns paginated dimension options for select dropdowns.',
+      description:
+        'Returns paginated unit dimension options for select dropdowns: every dimension (mode all, the default) or only the physical ones, which have a single base unit (mode physical).',
     }),
     ...BASE_SELECT_QUERIES,
     ApiResponse({ status: 200, description: 'UOM dimension select options retrieved successfully.' }),

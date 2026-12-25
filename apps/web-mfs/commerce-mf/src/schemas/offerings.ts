@@ -1,6 +1,7 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { InventoryItemType, InventoryPickStrategy, InventoryTracking } from '@/schemas/inventory-items';
+import { type PropertyType, PropertyTypeValues } from './properties';
 
 export const FULFILMENT_TYPES = ['STOCK', 'ASSEMBLY', 'COMPOSITE', 'SERVICE'] as const;
 export type FulfilmentType = (typeof FULFILMENT_TYPES)[number];
@@ -76,36 +77,6 @@ export const setTaxClassSchema = z.object({
   taxClassId: z.uuid('Tax class is required'),
 });
 
-// A custom dimension is created empty; its values are set afterwards from the card
-export const createDimensionSchema = z.object({
-  code: zodCodeField({ max: 50 }),
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters'),
-});
-
-// A custom attribute is created empty; its values are set afterwards from the card
-export const createAttributeSchema = z.object({
-  code: zodCodeField({ max: 50 }),
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters'),
-});
-
-export const createDimensionFromTemplateSchema = z.object({
-  templateId: z.uuid('Select a template'),
-  code: zodCodeField({ max: 50 }),
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters').nullable(),
-  valueCodes: z.array(z.string()).min(1, 'Pick at least one value'),
-});
-
-export const createAttributeFromTemplateSchema = z.object({
-  templateId: z.uuid('Select a template'),
-  code: zodCodeField({ max: 50 }),
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters').nullable(),
-  valueCodes: z.array(z.string()).min(1, 'Pick at least one value'),
-});
-
 export type OfferingSelectSource = 'id' | 'name' | 'code';
 
 export type OfferingSelectSort = 'name' | 'code';
@@ -118,71 +89,13 @@ export interface OfferingVariantSelectFields {
   facets: string | null;
 }
 
-export interface DimensionTemplateValueOption {
-  code: string;
-  value: string;
-}
-
-export interface AttributeTemplateValueOption {
-  code: string;
-  value: string;
-}
-
-export const dimensionValueSchema = z.object({
-  id: z.string().optional(),
-  code: zodCodeField({ max: 50 }),
-  value: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-});
-
-export const attributeValueSchema = z.object({
-  id: z.string().optional(),
-  code: zodCodeField({ max: 50 }),
-  value: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-});
-
-export const dimensionValuesSchema = z.object({
-  values: z.array(dimensionValueSchema).min(1, 'Add at least one value'),
-  templateId: z.uuid().nullable().optional(),
-});
-
-export const attributeValuesSchema = z.object({
-  values: z.array(attributeValueSchema).min(1, 'Add at least one value'),
-  templateId: z.uuid().nullable().optional(),
-});
-
-// valueIds has no minimum: clearing the attribute across the selection is a legitimate save
-export const bulkSetVariantsAttributeSchema = z.object({
-  attributeId: z.uuid('Select an attribute'),
-  valueIds: z.array(z.string()),
-});
-
-export const updateDimensionSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters'),
-});
-
-export const updateAttributeSchema = z.object({
-  name: z.string().min(1, 'Name is required').max(100, 'Name cannot exceed 100 characters'),
-  description: z.string().max(500, 'Description cannot exceed 500 characters'),
-});
-
 export type CreateOfferingFormData = z.infer<typeof createOfferingSchema>;
 export type UpdateOfferingFormData = z.infer<typeof updateOfferingSchema>;
 export type SetTaxClassFormData = z.infer<typeof setTaxClassSchema>;
-export type CreateDimensionFormData = z.infer<typeof createDimensionSchema>;
-export type CreateDimensionFromTemplateFormData = z.infer<typeof createDimensionFromTemplateSchema>;
-export type UpdateDimensionFormData = z.infer<typeof updateDimensionSchema>;
-export type DimensionValuesFormData = z.infer<typeof dimensionValuesSchema>;
-export type CreateAttributeFormData = z.infer<typeof createAttributeSchema>;
-export type CreateAttributeFromTemplateFormData = z.infer<typeof createAttributeFromTemplateSchema>;
-export type UpdateAttributeFormData = z.infer<typeof updateAttributeSchema>;
-export type AttributeValuesFormData = z.infer<typeof attributeValuesSchema>;
-export type BulkSetVariantsAttributeFormData = z.infer<typeof bulkSetVariantsAttributeSchema>;
 
 // How many rows each tab of an offering's detail page lists
 export interface OfferingCounts {
-  dimensionCount: number;
-  attributeCount: number;
+  variantOptionCount: number;
   variantCount: number;
 }
 
@@ -195,7 +108,7 @@ export interface OfferingData {
   fulfilmentType: FulfilmentType;
   taxClassId: string;
   isActive: boolean;
-  dimensionCount: number;
+  variantOptionCount: number;
   variantCount: number;
   variantsFollowingTaxClassCount: number;
   variantsMissingBomCount: number;
@@ -209,63 +122,9 @@ export type OfferingTableRow = Omit<OfferingData, 'variantsFollowingTaxClassCoun
 export type OfferingsTableResponse = TableResponse<OfferingTableRow>;
 export type OfferingVariantsTableResponse = TableResponse<OfferingVariantData>;
 
-export interface DimensionValueData {
-  id: string;
-  dimensionId: string;
-  code: string;
-  value: string;
-  sortOrder: number;
-  canDelete: boolean;
-}
-
-export interface AttributeValueData {
-  id: string;
-  attributeId: string;
-  code: string;
-  value: string;
-  sortOrder: number;
-  canDelete: boolean;
-}
-
-export interface OfferingDimensionData {
-  id: string;
-  offeringId: string;
-  code: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-  values: DimensionValueData[];
-  valueCount: number;
-  canDelete: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface OfferingAttributeData {
-  id: string;
-  offeringId: string;
-  code: string;
-  name: string;
-  description: string | null;
-  sortOrder: number;
-  values: AttributeValueData[];
-  valueCount: number;
-  canDelete: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface VariantValueRefData {
-  dimensionId: string;
-  dimensionName: string;
-  valueId: string;
-  value: string;
-  valueCode: string;
-}
-
-export interface VariantAttributeValueRefData {
-  attributeId: string;
-  attributeName: string;
+  propertyId: string;
+  propertyName: string;
   valueId: string;
   value: string;
   valueCode: string;
@@ -311,7 +170,7 @@ export interface OfferingVariantData {
   isOfferingActive: boolean;
   sortOrder: number;
   values: VariantValueRefData[];
-  attributeValues: VariantAttributeValueRefData[];
+  propertyValues: VariantPropertyValueRefData[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
@@ -335,7 +194,7 @@ export interface CreateOfferingData {
 }
 
 export interface CombinationAxisData {
-  dimensionId: string;
+  propertyId: string;
   valueIds: string[];
 }
 
@@ -358,76 +217,11 @@ export interface VariantCombinationsData {
   existingCount: number;
 }
 
-export interface CreateDimensionData {
-  offeringId: string;
-  code: string;
-  name: string;
-  description: string | null;
-}
-
-export interface CreateAttributeData {
-  offeringId: string;
-  code: string;
-  name: string;
-  description: string | null;
-}
-
-export interface CreateDimensionFromTemplateData {
-  offeringId: string;
-  templateId: string;
-  code: string;
-  name: string;
-  description: string | null;
-  values: DimensionTemplateValueOption[];
-}
-
-export interface CreateAttributeFromTemplateData {
-  offeringId: string;
-  templateId: string;
-  code: string;
-  name: string;
-  description: string | null;
-  values: AttributeTemplateValueOption[];
-}
-
-// One field per dimension, each optional — a variant carries whichever axes apply to it, so leaving one blank simply
-// omits it from the combination and from the derived code
-export function buildAddVariantSchema(dimensions: OfferingDimensionData[]) {
-  const axes = Object.fromEntries(dimensions.map((dimension) => [dimension.id, z.string()]));
-  return z.object({
-    ...axes,
-    salesUomId: z.uuid('Unit is required'),
-    externalSku: z.string().max(100, 'External SKU cannot exceed 100 characters'),
-  });
-}
-
 export interface CreateVariantData {
   offeringId: string;
   salesUomId: string;
   valueIds: string[];
   externalSku?: string | null;
-}
-
-export interface UpdateDimensionData {
-  id: string;
-  name: string;
-  description: string | null;
-}
-
-export interface UpdateAttributeData {
-  id: string;
-  name: string;
-  description: string | null;
-}
-
-export interface ReorderDimensionsData {
-  offeringId: string;
-  dimensionIds: string[];
-}
-
-export interface ReorderAttributesData {
-  offeringId: string;
-  attributeIds: string[];
 }
 
 export interface SetOfferingTaxClassData {
@@ -448,28 +242,6 @@ export interface SetOfferingFulfilmentData {
 export interface SetVariantFulfilmentData {
   variantId: string;
   fulfilmentType: FulfilmentType;
-}
-
-export interface UpsertDimensionValuesData {
-  dimensionId: string;
-  values: { id?: string; code: string; value: string }[];
-}
-
-export interface UpsertAttributeValuesData {
-  attributeId: string;
-  values: { id?: string; code: string; value: string }[];
-}
-
-export interface SetVariantAttributesData {
-  variantId: string;
-  valueIds: string[];
-}
-
-export interface BulkSetVariantsAttributeData {
-  offeringId: string;
-  ids: string[];
-  attributeId: string;
-  valueIds: string[];
 }
 
 export interface GenerateVariantsData {
@@ -522,12 +294,209 @@ export const addBomLineSchema = editBomLineSchema.extend({
 export type AddBomLineFormData = z.infer<typeof addBomLineSchema>;
 export type EditBomLineFormData = z.infer<typeof editBomLineSchema>;
 
-// Every combination of the selected values, in dimension order — the matrix the wizard reviews The variant code =
-// offering code + one value code per dimension, in dimension order.
-export function deriveCode(offeringCode: string, dimensions: OfferingDimensionData[], valueIds: string[]): string {
-  const codes = dimensions.map((dimension) => {
-    const match = dimension.values.find((value) => valueIds.includes(value.id));
-    return match?.code ?? '';
+export interface VariantPropertyValueRefData {
+  propertyId: string;
+  propertyName: string;
+  valueId: string | null;
+  value: string;
+  valueCode: string | null;
+}
+
+export const OfferingPropertySourceValues = {
+  CATEGORY: 'CATEGORY',
+  OFFERING: 'OFFERING',
+} as const;
+export type OfferingPropertySource = (typeof OfferingPropertySourceValues)[keyof typeof OfferingPropertySourceValues];
+
+export interface OfferingPropertyValueData {
+  id: string;
+  valueId: string | null;
+  code: string | null;
+  value: string;
+  numberValue: string | null;
+  uomId: string | null;
+  uomSymbol: string | null;
+  booleanValue: boolean | null;
+  dateValue: string | null;
+  variantCount: number;
+}
+
+export interface OfferingPropertyData {
+  propertyId: string;
+  code: string;
+  name: string;
+  type: PropertyType;
+  uomDimensionId: string | null;
+  decimalPlaces: number | null;
+  isMultiValued: boolean;
+  isPropertyActive: boolean;
+  source: OfferingPropertySource;
+  categoryName: string | null;
+  isVariant: boolean;
+  values: OfferingPropertyValueData[];
+  canRemove: boolean;
+}
+
+export interface PropertyValueEntries {
+  valueIds?: string[];
+  numbers?: { number: string; uomId?: string }[];
+  dates?: string[];
+  boolean?: boolean;
+  text?: string | null;
+}
+
+export interface AddOfferingPropertyData {
+  offeringId: string;
+  propertyId: string;
+}
+
+export interface SetOfferingPropertyValuesData extends PropertyValueEntries {
+  offeringId: string;
+  propertyId: string;
+}
+
+export interface SetOfferingPropertyVariantData {
+  offeringId: string;
+  propertyId: string;
+  isVariant: boolean;
+}
+
+export interface ReorderOfferingVariantOptionsData {
+  offeringId: string;
+  propertyIds: string[];
+}
+
+export interface RemoveOfferingPropertyData {
+  offeringId: string;
+  propertyId: string;
+}
+
+export interface SetVariantPropertyValuesData extends PropertyValueEntries {
+  variantId: string;
+  propertyId: string;
+}
+
+export interface BulkSetVariantsPropertyValuesData extends PropertyValueEntries {
+  offeringId: string;
+  ids: string[];
+  propertyId: string;
+}
+
+export const addOfferingPropertySchema = z.object({
+  propertyId: z.uuid('Property is required'),
+});
+export type AddOfferingPropertyFormData = z.infer<typeof addOfferingPropertySchema>;
+
+const numberEntrySchema = z.object({
+  number: z
+    .string({ error: 'Enter a number' })
+    .trim()
+    .regex(/^-?\d+(\.\d+)?$/, 'Enter a number'),
+  uomId: z.uuid('Unit is required').optional(),
+});
+
+// Builds the form schema for entering what an offering or a variant holds for one property; a property an offering's
+// variants are made from, or one that holds several values, takes a list
+export function buildPropertyValuesSchema(property: {
+  type: PropertyType;
+  uomDimensionId: string | null;
+  takesSeveral: boolean;
+}) {
+  if (property.type === PropertyTypeValues.TEXT) return z.object({ text: z.string().max(5000) });
+  if (property.type === PropertyTypeValues.NUMBER) {
+    const entry =
+      property.uomDimensionId === null ? numberEntrySchema.omit({ uomId: true }) : numberEntrySchema.required();
+    return z.object({ numbers: z.array(entry) });
+  }
+  if (property.type === PropertyTypeValues.DATE) {
+    return z.object({ dates: z.array(z.object({ date: z.iso.date('Enter a date') })) });
+  }
+  return property.takesSeveral ? z.object({ valueIds: z.array(z.uuid()) }) : z.object({ valueId: z.uuid().optional() });
+}
+
+export interface PropertyValuesFormData {
+  text?: string;
+  numbers?: { number: string; uomId?: string }[];
+  dates?: { date: string }[];
+  valueIds?: string[];
+  valueId?: string;
+}
+
+// Returns the form's starting values from what is held for the property today
+export function toPropertyValuesForm(
+  property: { type: PropertyType; takesSeveral: boolean },
+  held: Pick<OfferingPropertyValueData, 'valueId' | 'value' | 'numberValue' | 'uomId' | 'dateValue'>[],
+): PropertyValuesFormData {
+  if (property.type === PropertyTypeValues.TEXT) return { text: held.length > 0 ? held[0].value : '' };
+  if (property.type === PropertyTypeValues.NUMBER) {
+    return {
+      numbers: held.flatMap((entry) =>
+        entry.numberValue === null
+          ? []
+          : [{ number: entry.numberValue, ...(entry.uomId !== null && { uomId: entry.uomId }) }],
+      ),
+    };
+  }
+  if (property.type === PropertyTypeValues.DATE) {
+    return { dates: held.flatMap((entry) => (entry.dateValue === null ? [] : [{ date: entry.dateValue }])) };
+  }
+  const valueIds = held.flatMap((entry) => (entry.valueId === null ? [] : [entry.valueId]));
+  return property.takesSeveral ? { valueIds } : { valueId: valueIds[0] };
+}
+
+// Shapes the entered values as the request takes them
+export function toPropertyValueEntries(data: PropertyValuesFormData): PropertyValueEntries {
+  if (data.text !== undefined) return { text: data.text === '' ? null : data.text };
+  if (data.numbers) return { numbers: data.numbers };
+  if (data.dates) return { dates: data.dates.map((entry) => entry.date) };
+  if (data.valueIds) return { valueIds: data.valueIds };
+  return { valueIds: data.valueId === undefined ? [] : [data.valueId] };
+}
+
+export interface VariantOptionData {
+  id: string;
+  code: string;
+  name: string;
+  values: { id: string; code: string; value: string }[];
+}
+
+// Returns the properties an offering's variants are made from, each with the values the offering comes in
+export function variantOptionsOf(properties: OfferingPropertyData[]): VariantOptionData[] {
+  return properties
+    .filter((property) => property.isVariant)
+    .map((property) => ({
+      id: property.propertyId,
+      code: property.code,
+      name: property.name,
+      values: property.values.flatMap((value) =>
+        value.valueId === null || value.code === null
+          ? []
+          : [{ id: value.valueId, code: value.code, value: value.value }],
+      ),
+    }));
+}
+
+// Returns the properties that describe an offering without making its variants
+export function detailPropertiesOf(properties: OfferingPropertyData[]): OfferingPropertyData[] {
+  return properties.filter((property) => !property.isVariant);
+}
+
+// The variant code = offering code + one value code per variant option, in option order
+export function deriveCode(offeringCode: string, options: VariantOptionData[], valueIds: string[]): string {
+  const codes = options.flatMap((option) => {
+    const match = option.values.find((value) => valueIds.includes(value.id));
+    return match ? [match.code] : [];
   });
-  return [offeringCode, ...codes.filter(Boolean)].join('-');
+  return [offeringCode, ...codes].join('-');
+}
+
+// One field per variant option, each optional — a variant carries whichever options apply to it, so leaving one blank
+// simply omits it from the combination and from the derived code
+export function buildAddVariantSchema(options: VariantOptionData[]) {
+  const axes = Object.fromEntries(options.map((option) => [option.id, z.string()]));
+  return z.object({
+    ...axes,
+    salesUomId: z.uuid('Unit is required'),
+    externalSku: z.string().max(100, 'External SKU cannot exceed 100 characters'),
+  });
 }

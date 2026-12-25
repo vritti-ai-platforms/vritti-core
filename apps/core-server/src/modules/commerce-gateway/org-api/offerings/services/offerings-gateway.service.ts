@@ -1,31 +1,24 @@
+import type { AddOfferingPropertyDto } from '@commerce/offerings/dto/request/add-offering-property.dto';
 import type { AddBomLineDto, UpdateBomLineDto } from '@commerce/offerings/dto/request/bom-line.dto';
 import type { BulkClearVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-clear-variants-tax-class.dto';
 import type { BulkDeleteVariantsDto } from '@commerce/offerings/dto/request/bulk-delete-variants.dto';
 import type { BulkSetOfferingStatusDto } from '@commerce/offerings/dto/request/bulk-set-offering-status.dto';
-import type { BulkSetVariantsAttributeDto } from '@commerce/offerings/dto/request/bulk-set-variants-attribute.dto';
+import type { BulkSetVariantsPropertyValuesDto } from '@commerce/offerings/dto/request/bulk-set-variants-property-values.dto';
 import type { BulkSetVariantsStatusDto } from '@commerce/offerings/dto/request/bulk-set-variants-status.dto';
 import type { BulkSetVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-set-variants-tax-class.dto';
 import type { CreateOfferingDto } from '@commerce/offerings/dto/request/create-offering.dto';
-import type { CreateOfferingAttributeDto } from '@commerce/offerings/dto/request/create-offering-attribute.dto';
-import type { CreateOfferingAttributeWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-attribute-with-values-and-template.dto';
-import type { CreateOfferingDimensionDto } from '@commerce/offerings/dto/request/create-offering-dimension.dto';
-import type { CreateOfferingDimensionWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-dimension-with-values-and-template.dto';
 import type { CreateVariantDto } from '@commerce/offerings/dto/request/create-variant.dto';
 import type { CreateVariantInventoryItemDto } from '@commerce/offerings/dto/request/create-variant-inventory-item.dto';
 import type { GenerateVariantsDto } from '@commerce/offerings/dto/request/generate-variants.dto';
 import type { SetFulfilmentDto } from '@commerce/offerings/dto/request/set-fulfilment.dto';
+import type { SetOfferingPropertyValuesDto } from '@commerce/offerings/dto/request/set-offering-property-values.dto';
 import type { SetTaxClassDto } from '@commerce/offerings/dto/request/set-tax-class.dto';
-import type { SetVariantAttributesDto } from '@commerce/offerings/dto/request/set-variant-attributes.dto';
+import type { SetVariantPropertyValuesDto } from '@commerce/offerings/dto/request/set-variant-property-values.dto';
 import type { UpdateOfferingDto } from '@commerce/offerings/dto/request/update-offering.dto';
-import type { UpdateOfferingAttributeDto } from '@commerce/offerings/dto/request/update-offering-attribute.dto';
-import type { UpdateOfferingDimensionDto } from '@commerce/offerings/dto/request/update-offering-dimension.dto';
 import type { UpdateVariantDto } from '@commerce/offerings/dto/request/update-variant.dto';
-import type { UpsertOfferingAttributeValuesDto } from '@commerce/offerings/dto/request/upsert-offering-attribute-values.dto';
-import type { UpsertOfferingDimensionValuesDto } from '@commerce/offerings/dto/request/upsert-offering-dimension-values.dto';
 import type { CreatedVariantInventoryItemResponseDto } from '@commerce/offerings/dto/response/created-variant-inventory-item-response.dto';
-import type { OfferingAttributeResponseDto } from '@commerce/offerings/dto/response/offering-attribute-response.dto';
 import type { OfferingCountsResponseDto } from '@commerce/offerings/dto/response/offering-counts-response.dto';
-import type { OfferingDimensionResponseDto } from '@commerce/offerings/dto/response/offering-dimension-response.dto';
+import type { OfferingPropertyResponseDto } from '@commerce/offerings/dto/response/offering-property-response.dto';
 import type { OfferingResponseDto } from '@commerce/offerings/dto/response/offering-response.dto';
 import type { OfferingTableResponseDto } from '@commerce/offerings/dto/response/offering-table-response.dto';
 import type { OfferingVariantCountsResponseDto } from '@commerce/offerings/dto/response/offering-variant-counts-response.dto';
@@ -62,40 +55,10 @@ export class OrgOfferingsGatewayService {
     return this.nats.send('commerce', 'org.offerings.create', dto);
   }
 
-  // Appends a dimension seeded from a template — the copy keeps no link back to the template
-  async createDimension(
-    offeringId: string,
-    dto: CreateOfferingDimensionDto,
-  ): Promise<CreateResponseDto<OfferingDimensionResponseDto>> {
-    this.logger.log(`offerings.dimensions.create — offeringId: ${offeringId}, code: ${dto.code}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.create', { offeringId, ...dto });
-  }
-
-  // The template supplies code, name and values — the microservice copies them
-  async createDimensionWithValuesAndTemplate(
-    offeringId: string,
-    dto: CreateOfferingDimensionWithValuesAndTemplateDto,
-  ): Promise<CreateResponseDto<OfferingDimensionResponseDto>> {
-    this.logger.log(`org.offerings.dimensions.createWithValuesAndTemplate — ${dto.code}, ${dto.values.length} values`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.createWithValuesAndTemplate', { offeringId, ...dto });
-  }
-
-  // Appends an attribute seeded from a template — the copy keeps no link back to the template
-  async createAttribute(
-    offeringId: string,
-    dto: CreateOfferingAttributeDto,
-  ): Promise<CreateResponseDto<OfferingAttributeResponseDto>> {
-    this.logger.log(`offerings.attributes.create — offeringId: ${offeringId}, code: ${dto.code}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.create', { offeringId, ...dto });
-  }
-
-  // The template supplies code, name and values — the microservice copies them
-  async createAttributeWithValuesAndTemplate(
-    offeringId: string,
-    dto: CreateOfferingAttributeWithValuesAndTemplateDto,
-  ): Promise<CreateResponseDto<OfferingAttributeResponseDto>> {
-    this.logger.log(`org.offerings.attributes.createWithValuesAndTemplate — ${dto.code}, ${dto.values.length} values`);
-    return this.nats.send('commerce', 'org.offerings.attributes.createWithValuesAndTemplate', { offeringId, ...dto });
+  // Puts a property directly on one offering
+  addProperty(offeringId: string, dto: AddOfferingPropertyDto): Promise<CreateResponseDto<{ id: string }>> {
+    this.logger.log(`org.offerings.properties.add — offeringId: ${offeringId}, propertyId: ${dto.propertyId}`);
+    return this.nats.send('commerce', 'org.offerings.properties.add', { offeringId, propertyId: dto.propertyId });
   }
 
   async generateVariants(offeringId: string, dto: GenerateVariantsDto): Promise<SuccessResponseDto> {
@@ -137,26 +100,6 @@ export class OrgOfferingsGatewayService {
     return this.nats.send('commerce', 'org.offerings.update', { id, ...dto });
   }
 
-  async upsertDimensionValues(dimensionId: string, dto: UpsertOfferingDimensionValuesDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.offerings.dimensions.values.upsert — dimensionId: ${dimensionId}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.values.upsert', { dimensionId, ...dto });
-  }
-
-  async updateDimension(dimensionId: string, dto: UpdateOfferingDimensionDto): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.dimensions.update — id: ${dimensionId}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.update', { id: dimensionId, ...dto });
-  }
-
-  async upsertAttributeValues(attributeId: string, dto: UpsertOfferingAttributeValuesDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.offerings.attributes.values.upsert — attributeId: ${attributeId}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.values.upsert', { attributeId, ...dto });
-  }
-
-  async updateAttribute(attributeId: string, dto: UpdateOfferingAttributeDto): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.attributes.update — id: ${attributeId}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.update', { id: attributeId, ...dto });
-  }
-
   async updateVariant(variantId: string, dto: UpdateVariantDto): Promise<SuccessResponseDto> {
     this.logger.log(`offerings.variants.update — id: ${variantId}`);
     return this.nats.send('commerce', 'org.offerings.variants.update', { id: variantId, ...dto });
@@ -193,14 +136,56 @@ export class OrgOfferingsGatewayService {
     return this.nats.send('commerce', 'org.offerings.variants.bulkSetStatus', { offeringId, ...dto });
   }
 
-  async reorderDimensions(offeringId: string, dimensionIds: string[]): Promise<SuccessResponseDto> {
-    this.logger.log(`org.offerings.dimensions.reorder — offeringId: ${offeringId}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.reorder', { offeringId, dimensionIds });
+  // Replaces what the offering holds for one property
+  setPropertyValues(
+    offeringId: string,
+    propertyId: string,
+    dto: SetOfferingPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`org.offerings.properties.setValues — offeringId: ${offeringId}, propertyId: ${propertyId}`);
+    return this.nats.send('commerce', 'org.offerings.properties.setValues', { offeringId, propertyId, ...dto });
   }
 
-  async reorderAttributes(offeringId: string, attributeIds: string[]): Promise<SuccessResponseDto> {
-    this.logger.log(`org.offerings.attributes.reorder — offeringId: ${offeringId}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.reorder', { offeringId, attributeIds });
+  // Marks or unmarks a property as one the offering's variants are made from
+  setPropertyVariant(offeringId: string, propertyId: string, isVariant: boolean): Promise<SuccessResponseDto> {
+    this.logger.log(`org.offerings.properties.setVariant — offeringId: ${offeringId}, isVariant: ${isVariant}`);
+    return this.nats.send('commerce', 'org.offerings.properties.setVariant', { offeringId, propertyId, isVariant });
+  }
+
+  // Sets the order of the offering's variant options
+  reorderVariantOptions(offeringId: string, propertyIds: string[]): Promise<SuccessResponseDto> {
+    this.logger.log(`org.offerings.properties.reorderVariantOptions — offeringId: ${offeringId}`);
+    return this.nats.send('commerce', 'org.offerings.properties.reorderVariantOptions', { offeringId, propertyIds });
+  }
+
+  // Replaces what one variant holds of its own for a property its offering has
+  setVariantPropertyValues(
+    variantId: string,
+    propertyId: string,
+    dto: SetVariantPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`org.offerings.variants.setPropertyValues — id: ${variantId}, propertyId: ${propertyId}`);
+    return this.nats.send('commerce', 'org.offerings.variants.setPropertyValues', {
+      id: variantId,
+      propertyId,
+      ...dto,
+    });
+  }
+
+  // Sets one property across many variants of one offering
+  bulkSetVariantsPropertyValues(
+    offeringId: string,
+    propertyId: string,
+    dto: BulkSetVariantsPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `org.offerings.variants.bulkSetPropertyValues — count: ${dto.ids.length}, propertyId: ${propertyId}`,
+    );
+    return this.nats.send('commerce', 'org.offerings.variants.bulkSetPropertyValues', {
+      offeringId,
+      propertyId,
+      ...dto,
+    });
   }
 
   // Cascades to every variant that has not pinned its own tax class Changes what the offering is; the microservice
@@ -225,18 +210,6 @@ export class OrgOfferingsGatewayService {
   async setTaxClass(id: string, dto: SetTaxClassDto): Promise<SuccessResponseDto> {
     this.logger.log(`offerings.setTaxClass — id: ${id}`);
     return this.nats.send('commerce', 'org.offerings.setTaxClass', { id, ...dto });
-  }
-
-  // Flat value ids: the attribute each belongs to is derived by the microservice from the offering Only the named
-  // attribute is replaced; the microservice leaves the selection's other attributes alone
-  async bulkSetVariantsAttribute(offeringId: string, dto: BulkSetVariantsAttributeDto): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.variants.bulkSetAttribute — count: ${dto.ids.length}, attributeId: ${dto.attributeId}`);
-    return this.nats.send('commerce', 'org.offerings.variants.bulkSetAttribute', { offeringId, ...dto });
-  }
-
-  async setVariantAttributes(variantId: string, dto: SetVariantAttributesDto): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.variants.setAttributes — id: ${variantId}, values: ${dto.valueIds.length}`);
-    return this.nats.send('commerce', 'org.offerings.variants.setAttributes', { id: variantId, ...dto });
   }
 
   async setVariantTaxClass(variantId: string, dto: SetTaxClassDto): Promise<SuccessResponseDto> {
@@ -303,19 +276,13 @@ export class OrgOfferingsGatewayService {
     );
   }
 
-  // Returns an offering's dimensions with their values, in code segment order
-  async listDimensions(offeringId: string): Promise<OfferingDimensionResponseDto[]> {
-    this.logger.log(`offerings.dimensions.list — offeringId: ${offeringId}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.list', { offeringId });
-  }
+  // Returns an offering's variants with the values they are made from and their bill of materials
 
-  // Returns an offering's attributes with their values
-  async listAttributes(offeringId: string): Promise<OfferingAttributeResponseDto[]> {
-    this.logger.log(`offerings.attributes.list — offeringId: ${offeringId}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.list', { offeringId });
+  // Returns every property the offering has, with the values it holds
+  listProperties(offeringId: string): Promise<OfferingPropertyResponseDto[]> {
+    this.logger.log(`org.offerings.properties.list — offeringId: ${offeringId}`);
+    return this.nats.send('commerce', 'org.offerings.properties.list', { offeringId });
   }
-
-  // Returns an offering's variants with their dimension values and bill of materials
 
   // Additive — combinations that already exist are skipped, never recreated or removed
   async previewVariantCombinations(
@@ -344,7 +311,7 @@ export class OrgOfferingsGatewayService {
     return this.nats.send('commerce', 'org.offerings.variants.appOptions', query);
   }
 
-  // Counts an offering's dimensions, attributes and variants, one per tab of its detail page
+  // Counts an offering's variant options and variants, one per tab of its detail page
   findCounts(id: string): Promise<OfferingCountsResponseDto> {
     this.logger.log(`org.offerings.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'org.offerings.findCounts', { id });
@@ -361,14 +328,10 @@ export class OrgOfferingsGatewayService {
     return this.nats.send('commerce', 'org.offerings.delete', { id });
   }
 
-  async deleteDimension(dimensionId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.dimensions.delete — id: ${dimensionId}`);
-    return this.nats.send('commerce', 'org.offerings.dimensions.delete', { id: dimensionId });
-  }
-
-  async deleteAttribute(attributeId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.attributes.delete — id: ${attributeId}`);
-    return this.nats.send('commerce', 'org.offerings.attributes.delete', { id: attributeId });
+  // Takes a property chosen on the offering off it
+  removeProperty(offeringId: string, propertyId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.offerings.properties.remove — offeringId: ${offeringId}, propertyId: ${propertyId}`);
+    return this.nats.send('commerce', 'org.offerings.properties.remove', { offeringId, propertyId });
   }
 
   async deleteBomLine(lineId: string): Promise<SuccessResponseDto> {

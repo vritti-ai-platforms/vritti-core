@@ -3,7 +3,7 @@ import { Type } from 'class-transformer';
 import { ArrayMinSize, IsArray, IsUUID, ValidateNested } from 'class-validator';
 
 export class VariantCombinationInputDto {
-  @ApiProperty({ type: [String], description: 'Exactly one value id per dimension on the offering' })
+  @ApiProperty({ type: [String], description: 'At most one value id per variant option of the offering' })
   @IsArray()
   @ArrayMinSize(1)
   @IsUUID('7', { each: true })

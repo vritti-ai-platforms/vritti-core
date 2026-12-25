@@ -7,7 +7,7 @@ export class CreateVariantDto {
   @IsUUID('7')
   salesUomId: string;
 
-  @ApiProperty({ type: [String], description: 'Exactly one value per dimension — a variant is a complete combination' })
+  @ApiProperty({ type: [String], description: 'At most one value per variant option of the offering' })
   @IsArray()
   @ArrayMinSize(1)
   @IsUUID('7', { each: true })

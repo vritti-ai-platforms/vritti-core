@@ -2,6 +2,7 @@ import type { CreateResponse, SuccessResponse, TableResponse } from '@vritti/qua
 import { z, zodNumericField, zodResolver } from '@vritti/quantum-ui/zod';
 import type { Resolver } from 'react-hook-form';
 import type { InventoryItemType, InventoryTracking } from '@/schemas/inventory-items';
+import type { PropertyType } from './properties';
 
 // GROUP holds sub-categories; CATEGORY is a leaf that holds inventory items.
 export const CategoryRoleValues = {
@@ -104,3 +105,30 @@ export type CategoryChildrenTableResponse = TableResponse<CategoryData>;
 
 export type CategoryCreateResponse = CreateResponse<CategoryData>;
 export type { SuccessResponse };
+
+export interface CategoryPropertyData {
+  id: string;
+  categoryId: string;
+  categoryName: string;
+  propertyId: string;
+  propertyCode: string;
+  propertyName: string;
+  propertyType: PropertyType;
+  isPropertyActive: boolean;
+  isInherited: boolean;
+}
+
+export interface AddCategoryPropertyData {
+  categoryId: string;
+  propertyId: string;
+}
+
+export interface RemoveCategoryPropertyData {
+  categoryId: string;
+  id: string;
+}
+
+export const addCategoryPropertySchema = z.object({
+  propertyId: z.uuid('Property is required'),
+});
+export type AddCategoryPropertyFormData = z.infer<typeof addCategoryPropertySchema>;

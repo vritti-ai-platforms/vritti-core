@@ -3,9 +3,8 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { BulkDeleteVariantsDto } from '../dto/request/bulk-delete-variants.dto';
-import { OfferingAttributeResponseDto } from '../dto/response/offering-attribute-response.dto';
 import { OfferingCountsResponseDto } from '../dto/response/offering-counts-response.dto';
-import { OfferingDimensionResponseDto } from '../dto/response/offering-dimension-response.dto';
+import { OfferingPropertyResponseDto } from '../dto/response/offering-property-response.dto';
 import { OfferingResponseDto } from '../dto/response/offering-response.dto';
 import { OfferingTableResponseDto } from '../dto/response/offering-table-response.dto';
 import { OfferingVariantCountsResponseDto } from '../dto/response/offering-variant-counts-response.dto';
@@ -31,7 +30,10 @@ export function ApiOfferingsTable() {
 
 export function ApiGetOffering() {
   return applyDecorators(
-    ApiOperation({ summary: 'Get an offering', description: 'One offering with its dimension and variant counts.' }),
+    ApiOperation({
+      summary: 'Get an offering',
+      description: 'One offering with its variant option and variant counts.',
+    }),
     ApiParam(ID),
     ApiResponse({ status: 200, type: OfferingResponseDto, description: 'Offering retrieved.' }),
     ApiResponse(NOT_FOUND),
@@ -42,7 +44,7 @@ export function ApiGetOffering() {
 export function ApiFindOfferingCounts() {
   return applyDecorators(
     ApiOperation({
-      summary: "Count an offering's dimensions, attributes and variants",
+      summary: "Count an offering's variant options and variants",
       description: "One count per tab of the offering's detail page, so each tab can show how many rows it lists.",
     }),
     ApiParam(ID),
@@ -114,170 +116,6 @@ export function ApiDeleteOffering() {
   );
 }
 
-export function ApiListOfferingDimensions() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'List an offering’s dimensions',
-      description: 'Dimensions with their values, in the order their codes appear in a derived variant code.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 200, type: [OfferingDimensionResponseDto], description: 'Dimensions retrieved.' }),
-    ApiResponse(NOT_FOUND),
-  );
-}
-
-export function ApiCreateOfferingDimension() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add a custom dimension',
-      description:
-        'Appends an empty dimension defined inline. Existing variants are unaffected — a variant carries whichever dimensions apply to it. Its values are set through the values endpoint.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 201, type: OfferingDimensionResponseDto, description: 'Dimension added.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiCreateOfferingDimensionWithValuesAndTemplate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add a dimension from a template',
-      description:
-        'Appends a dimension seeded from a template — its code, name and values are copied server-side, so the request carries only the template reference. The copy keeps no link back, so editing the template later never reshapes the offering.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 201, type: OfferingDimensionResponseDto, description: 'Dimension added from template.' }),
-    ApiResponse({ status: 400, description: 'Template has no values.' }),
-    ApiResponse(NOT_FOUND),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiUpsertOfferingDimensionValues() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Set a dimension's values",
-      description:
-        'Replaces the value set. Values already carried by a variant cannot be dropped — the variant holds a foreign key to them and their codes are part of its stored code.',
-    }),
-    ApiParam({ name: 'dimensionId', description: 'Dimension identifier' }),
-    ApiResponse({ status: 200, description: 'Values saved.' }),
-    ApiResponse({ status: 400, description: 'Duplicate value code.' }),
-    ApiResponse({ status: 409, description: 'A value in use by existing variants was removed.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiReorderOfferingDimensions() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Reorder dimensions',
-      description:
-        'Sets the axis order, which is the order their codes appear in a derived variant code. Refused once the offering has variants — their codes are built from the current order, so changing it would rewrite identifiers already in use.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 200, description: 'Order updated.' }),
-    ApiResponse({ status: 400, description: "The list does not match the offering's dimensions." }),
-    ApiResponse({ status: 409, description: 'Variants exist, so the order is locked.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiDeleteOfferingDimension() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Remove a dimension',
-      description: 'Refused while any variant holds one of its values.',
-    }),
-    ApiParam({ name: 'dimensionId', description: 'Dimension identifier' }),
-    ApiResponse({ status: 200, description: 'Dimension removed.' }),
-    ApiResponse({ status: 409, description: 'In use by variants.' }),
-  );
-}
-
-export function ApiListOfferingAttributes() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'List an offering’s attributes',
-      description: 'Attributes with their values, in the order a storefront renders them.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 200, type: [OfferingAttributeResponseDto], description: 'Attributes retrieved.' }),
-    ApiResponse(NOT_FOUND),
-  );
-}
-
-export function ApiCreateOfferingAttribute() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add a custom attribute',
-      description:
-        'Appends an empty attribute defined inline. Its values are set through the values endpoint, and which of them a variant carries is set on the variant.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 201, type: OfferingAttributeResponseDto, description: 'Attribute added.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiCreateOfferingAttributeWithValuesAndTemplate() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add an attribute from a template',
-      description:
-        'Appends an attribute seeded from a template — its code, name and values are copied server-side, so the request carries only the template reference. The copy keeps no link back, so editing the template later never reshapes the offering.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 201, type: OfferingAttributeResponseDto, description: 'Attribute added from template.' }),
-    ApiResponse({ status: 400, description: 'Template has no values.' }),
-    ApiResponse(NOT_FOUND),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiUpsertOfferingAttributeValues() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Set an attribute's values",
-      description:
-        'Replaces the value set. Values already carried by a variant cannot be dropped — the variant holds a foreign key to them.',
-    }),
-    ApiParam({ name: 'attributeId', description: 'Attribute identifier' }),
-    ApiResponse({ status: 200, description: 'Values saved.' }),
-    ApiResponse({ status: 400, description: 'Duplicate value code.' }),
-    ApiResponse({ status: 409, description: 'A value in use by existing variants was removed.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiReorderOfferingAttributes() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Reorder attributes',
-      description:
-        'Sets the order a storefront renders these filter groups in. Nothing derived is stored, so this is always allowed.',
-    }),
-    ApiParam(ID),
-    ApiResponse({ status: 200, description: 'Order updated.' }),
-    ApiResponse({ status: 400, description: "The list does not match the offering's attributes." }),
-    ApiResponse({ status: 409, description: 'Variants exist, so the order is locked.' }),
-    ApiResponse(NOT_OWNED),
-  );
-}
-
-export function ApiDeleteOfferingAttribute() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Remove an attribute',
-      description: 'Refused while any variant holds one of its values.',
-    }),
-    ApiParam({ name: 'attributeId', description: 'Attribute identifier' }),
-    ApiResponse({ status: 200, description: 'Attribute removed.' }),
-    ApiResponse({ status: 409, description: 'In use by variants.' }),
-  );
-}
-
 export function ApiOfferingVariantsTable() {
   return applyDecorators(
     ApiOperation({
@@ -308,12 +146,12 @@ export function ApiGenerateOfferingVariants() {
     ApiOperation({
       summary: 'Generate variants',
       description:
-        'Creates every selected combination that does not already exist. Additive — a combination left out is never deleted. Each variant’s code is derived from the offering code plus one value code per dimension, so it is unique by construction.',
+        'Creates every selected combination that does not already exist. Additive — a combination left out is never deleted. Each variant’s code is derived from the offering code plus one value code per variant option, so it is unique by construction.',
     }),
     ApiParam(ID),
     ApiResponse({ status: 200, description: 'Variants generated.' }),
     ApiResponse({ status: 400, description: 'Incomplete combination.' }),
-    ApiResponse({ status: 409, description: 'The offering has no dimensions.' }),
+    ApiResponse({ status: 409, description: 'The offering has no variant options.' }),
   );
 }
 
@@ -330,7 +168,7 @@ export function ApiGetOfferingVariant() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get a variant',
-      description: 'One variant with its dimension values and bill of materials.',
+      description: 'One variant with the values it is made from and its bill of materials.',
     }),
     ApiParam({ name: 'variantId', description: 'Variant identifier' }),
     ApiResponse({ status: 200, type: OfferingVariantResponseDto, description: 'Variant retrieved.' }),
@@ -537,34 +375,6 @@ export function ApiSetOfferingTaxClass() {
   );
 }
 
-export function ApiBulkSetVariantsAttribute() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Set one attribute across many variants',
-      description:
-        "Replaces only the named attribute's values on every selected variant, leaving their other attributes alone. " +
-        'An empty value list clears the attribute across the selection.',
-    }),
-    ApiParam({ name: 'id', description: 'Offering identifier' }),
-    ApiResponse({ status: 200, description: 'Attribute set.' }),
-    ApiResponse(NOT_FOUND),
-  );
-}
-
-export function ApiSetVariantAttributes() {
-  return applyDecorators(
-    ApiOperation({
-      summary: "Set a variant's attributes",
-      description:
-        'Replaces every attribute value this variant carries. Attributes sit outside the combination matrix, so the ' +
-        'The code and the variant matrix are untouched. An empty list clears them.',
-    }),
-    ApiParam({ name: 'variantId', description: 'Variant identifier' }),
-    ApiResponse({ status: 200, description: 'Attributes set.' }),
-    ApiResponse(NOT_FOUND),
-  );
-}
-
 export function ApiSetVariantTaxClass() {
   return applyDecorators(
     ApiOperation({
@@ -630,28 +440,120 @@ export function ApiClearVariantFulfilment() {
   );
 }
 
-export function ApiUpdateOfferingDimension() {
+export function ApiListOfferingProperties() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Rename a dimension',
+      summary: 'List an offering’s properties',
       description:
-        'Changes the label only. The code is fixed once the dimension exists, because it is a segment of every code derived from it.',
+        'Every property the offering has: those of its category and of every category above it, then those chosen on the offering. Each carries the values the offering holds and whether its variants are made from it. Values held for a property the offering no longer has are not returned.',
     }),
-    ApiParam({ name: 'dimensionId', description: 'Dimension identifier' }),
-    ApiResponse({ status: 200, description: 'Dimension renamed.' }),
-    ApiResponse(NOT_OWNED),
+    ApiParam(ID),
+    ApiResponse({ status: 200, type: [OfferingPropertyResponseDto], description: 'Properties retrieved.' }),
+    ApiResponse(NOT_FOUND),
   );
 }
 
-export function ApiUpdateOfferingAttribute() {
+export function ApiAddOfferingProperty() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Rename an attribute',
+      summary: 'Add a property to an offering',
       description:
-        'Changes the label only. The code is fixed once the attribute exists, because a storefront filters on it.',
+        'Puts an active property directly on one offering. Refused when the offering already gets it from its category.',
     }),
-    ApiParam({ name: 'attributeId', description: 'Attribute identifier' }),
-    ApiResponse({ status: 200, description: 'Attribute renamed.' }),
-    ApiResponse(NOT_OWNED),
+    ApiParam(ID),
+    ApiResponse({ status: 201, description: 'Property added.' }),
+    ApiResponse({ status: 409, description: 'The offering already has the property.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiSetOfferingPropertyValues() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Set what an offering holds for a property',
+      description:
+        'Replaces the offering’s values of one property. Send the field that fits its type: valueIds for a value list, numbers (each with a unit where the property measures in a unit group), dates, boolean or text. A typed value the organization does not hold yet is added to the property. For a variant option, send every value the offering comes in; a value its variants are made from cannot be dropped.',
+    }),
+    ApiParam(ID),
+    ApiParam({ name: 'propertyId', description: 'Property identifier' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'A value of the wrong kind, of another property, or more than one where the property holds one.',
+    }),
+    ApiResponse({ status: 409, description: 'A value used by existing variants was dropped.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiSetOfferingPropertyVariant() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Mark a property as a variant option',
+      description:
+        'Marks or unmarks a property the offering has as one its variants are made from. Free text and several-values properties cannot make variants. The mark cannot be taken off while variants hold values of the property.',
+    }),
+    ApiParam(ID),
+    ApiParam({ name: 'propertyId', description: 'Property identifier' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 409, description: 'Variants are made from the property.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiReorderOfferingVariantOptions() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Reorder an offering’s variant options',
+      description:
+        'Sets the order variant options appear in, which is the order of the segments in a new variant’s code.',
+    }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The list does not name every variant option exactly once.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiRemoveOfferingProperty() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Remove a property from an offering',
+      description:
+        'Takes a property chosen on the offering off it. A property that comes from the category is removed there. The values the offering held stay stored and are shown again if the property comes back.',
+    }),
+    ApiParam(ID),
+    ApiParam({ name: 'propertyId', description: 'Property identifier' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 409, description: 'The property comes from the category, or variants hold values of it.' }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiSetVariantPropertyValues() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Set what a variant holds for a property',
+      description:
+        'Replaces the variant’s own values of one property its offering has and its variants are not made from. A variant with none shows the offering’s value. Sending nothing clears the variant’s own.',
+    }),
+    ApiParam({ name: 'variantId', description: 'Variant identifier' }),
+    ApiParam({ name: 'propertyId', description: 'Property identifier' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse(NOT_FOUND),
+  );
+}
+
+export function ApiBulkSetVariantsPropertyValues() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Set one property across many variants',
+      description:
+        'Replaces only the named property’s values on every selected variant, leaving what they hold for other properties alone. Sending nothing clears the property across the selection.',
+    }),
+    ApiParam(ID),
+    ApiParam({ name: 'propertyId', description: 'Property identifier' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse(NOT_FOUND),
   );
 }
