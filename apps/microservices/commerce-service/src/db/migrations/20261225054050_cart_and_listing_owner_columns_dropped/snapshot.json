@@ -1,9 +1,9 @@
 {
   "version": "8",
   "dialect": "postgres",
-  "id": "dad9f283-4e45-4f3b-96b0-6bf7869a0be6",
+  "id": "44ad4104-14a1-49f7-ba5b-595ea2217a8a",
   "prevIds": [
-    "d1095159-c388-4055-9822-bd8d66400bd8"
+    "2f11b6f6-54d9-43c6-9024-0a959163b460"
   ],
   "ddl": [
     {
@@ -2394,19 +2394,6 @@
       "generated": null,
       "identity": null,
       "name": "legal_entity_id",
-      "entityType": "columns",
-      "schema": "commerce",
-      "table": "carts"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "site_id",
       "entityType": "columns",
       "schema": "commerce",
       "table": "carts"

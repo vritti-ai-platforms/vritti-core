@@ -122,12 +122,12 @@ ALTER TABLE "commerce"."checkouts" ADD COLUMN "sales_organization_id" uuid;--> s
 ALTER TABLE "commerce"."checkouts" ADD COLUMN "distribution_channel_id" uuid;--> statement-breakpoint
 ALTER TABLE "commerce"."orders" ADD COLUMN "sales_organization_id" uuid;--> statement-breakpoint
 ALTER TABLE "commerce"."orders" ADD COLUMN "distribution_channel_id" uuid;--> statement-breakpoint
-ALTER TABLE "commerce"."catalog_listings" DROP COLUMN "legal_entity_id";--> statement-breakpoint
-ALTER TABLE "commerce"."catalog_listings" DROP COLUMN "site_id";--> statement-breakpoint
 ALTER TABLE "commerce"."catalogs" DROP COLUMN "legal_entity_id";--> statement-breakpoint
 ALTER TABLE "commerce"."catalogs" DROP COLUMN "site_id";--> statement-breakpoint
 ALTER TABLE "commerce"."catalogs" DROP COLUMN "filter_mode";--> statement-breakpoint
 ALTER TABLE "commerce"."carts" ALTER COLUMN "site_id" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "commerce"."catalog_listings" ALTER COLUMN "legal_entity_id" DROP DEFAULT;--> statement-breakpoint
+ALTER TABLE "commerce"."catalog_listings" ALTER COLUMN "site_id" DROP DEFAULT;--> statement-breakpoint
 DROP INDEX "commerce"."idx_carts_party";--> statement-breakpoint
 CREATE INDEX "idx_carts_party" ON "commerce"."carts" ("organization_id","party_id");--> statement-breakpoint
 ALTER TABLE "commerce"."carts" ADD CONSTRAINT "uq_carts_party_channel" UNIQUE("sales_organization_id","distribution_channel_id","party_id");--> statement-breakpoint
