@@ -1,19 +1,19 @@
 // Carts permission codes — MUST match the cloud catalog's authored codes exactly.
 export const SO_CARTS = {
   featureCode: 'carts',
-  view: 'so.carts.view',
-  add: 'so.carts.add',
-  edit: 'so.carts.edit',
-  delete: 'so.carts.delete',
+  view: 'sales-org.carts.view',
+  add: 'sales-org.carts.add',
+  edit: 'sales-org.carts.edit',
+  delete: 'sales-org.carts.delete',
   wishlist: {
-    view: 'so.carts.wishlist.view',
-    add: 'so.carts.wishlist.add',
-    delete: 'so.carts.wishlist.delete',
+    view: 'sales-org.carts.wishlist.view',
+    add: 'sales-org.carts.wishlist.add',
+    delete: 'sales-org.carts.wishlist.delete',
   },
   checkout: {
-    view: 'so.carts.checkout.view',
-    add: 'so.carts.checkout.add',
-    edit: 'so.carts.checkout.edit',
-    delete: 'so.carts.checkout.delete',
+    view: 'sales-org.carts.checkout.view',
+    add: 'sales-org.carts.checkout.add',
+    edit: 'sales-org.carts.checkout.edit',
+    delete: 'sales-org.carts.checkout.delete',
   },
 } as const;
