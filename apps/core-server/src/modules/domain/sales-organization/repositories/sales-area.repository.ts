@@ -8,7 +8,7 @@ export type SalesAreaDetail = SalesArea & {
   salesOrganizationName: string;
   channelName: string;
   divisionName: string;
-  billingSiteCount: number;
+  internalSupplySiteCount: number;
 };
 
 @Injectable()
@@ -17,7 +17,7 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
     super(database, salesAreas);
   }
 
-  // The sales area with its sales org, channel and division names and how many sites it bills for, shared by every read
+  // The sales area with its sales org, channel and division names and how many sites supply other sites through it, shared by every read
   private detailQuery() {
     return this.db
       .select({
@@ -25,7 +25,7 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
         salesOrganizationName: salesOrganizations.name,
         channelName: distributionChannels.name,
         divisionName: divisions.name,
-        billingSiteCount: this.db.$count(sites, eq(sites.billingSalesAreaId, salesAreas.id)),
+        internalSupplySiteCount: this.db.$count(sites, eq(sites.internalSupplySalesAreaId, salesAreas.id)),
       })
       .from(salesAreas)
       .innerJoin(salesOrganizations, eq(salesOrganizations.id, salesAreas.salesOrganizationId))
@@ -46,7 +46,7 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
     ];
   }
 
-  // Finds a sales area with its names and billing count
+  // Finds a sales area with its names and internal supply site count
   async findDetailById(id: string): Promise<SalesAreaDetail | undefined> {
     const [row] = await this.detailQuery().where(eq(salesAreas.id, id)).limit(1);
     return row;
@@ -76,7 +76,7 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
   }
 
   // Returns active sales areas as select options labelled "sales org · channel · division", optionally of one legal
-  // entity — a site's billing sales area is one of its own legal entity's
+  // entity — a site's internal supply sales area is one of its own legal entity's
   async findForSelectOptions(query: SelectOptionsQueryDto, legalEntityId?: string): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...selectPageOptions(query),

@@ -141,27 +141,27 @@ describe('SiteService (tax registration rule)', () => {
     expect(codes.setSiteCode).not.toHaveBeenCalled();
   });
 
-  it("sets a billing sales area of the site's own legal entity", async () => {
-    await service.update(SITE_ID, { billingSalesAreaId: SALES_AREA_ID });
+  it("sets a internal supply sales area of the site's own legal entity", async () => {
+    await service.update(SITE_ID, { internalSupplySalesAreaId: SALES_AREA_ID });
     expect(salesAreas.findByIdInOrg).toHaveBeenCalledWith(SALES_AREA_ID);
-    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { billingSalesAreaId: SALES_AREA_ID });
+    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { internalSupplySalesAreaId: SALES_AREA_ID });
   });
 
-  it('refuses a billing sales area of another legal entity (400)', async () => {
+  it('refuses a internal supply sales area of another legal entity (400)', async () => {
     salesAreas.findByIdInOrg.mockResolvedValue({
       id: SALES_AREA_ID,
       salesOrganizationName: 'Other India',
       legalEntityId: 'le-2',
     });
-    await expect(service.update(SITE_ID, { billingSalesAreaId: SALES_AREA_ID })).rejects.toMatchObject({
+    await expect(service.update(SITE_ID, { internalSupplySalesAreaId: SALES_AREA_ID })).rejects.toMatchObject({
       response: { label: 'Other Legal Entity' },
     });
     expect(sites.update).not.toHaveBeenCalled();
   });
 
-  it('clears the billing sales area without looking one up', async () => {
-    await service.update(SITE_ID, { billingSalesAreaId: null });
+  it('clears the internal supply sales area without looking one up', async () => {
+    await service.update(SITE_ID, { internalSupplySalesAreaId: null });
     expect(salesAreas.findByIdInOrg).not.toHaveBeenCalled();
-    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { billingSalesAreaId: null });
+    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { internalSupplySalesAreaId: null });
   });
 });

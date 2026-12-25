@@ -49,7 +49,7 @@ describe('SalesOrganizationDomainService', () => {
         legalEntityName: 'Sanjeevani Healthcare',
         salesAreaCount: 1,
         deliveringSiteCount: 0,
-        billingSiteCount: 0,
+        internalSupplySiteCount: 0,
       }),
       findById: jest.fn().mockResolvedValue(ROW),
       countRoleAssignments: jest.fn().mockResolvedValue(0),
@@ -60,7 +60,6 @@ describe('SalesOrganizationDomainService', () => {
       replace: jest.fn().mockResolvedValue(undefined),
     };
     channels = {
-      findChannelByCode: jest.fn().mockResolvedValue({ id: INTERCOMPANY_ID }),
       findChannels: jest.fn().mockResolvedValue([{ id: WHOLESALE_ID, name: 'Wholesale' }]),
       findBySalesOrg: jest
         .fn()
@@ -126,13 +125,13 @@ describe('SalesOrganizationDomainService', () => {
     ).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it('refuses deleting a sales organization sites still bill through (409)', async () => {
+  it('refuses deleting a sales organization sites still supply other sites through (409)', async () => {
     repository.findDetailById.mockResolvedValue({
       ...ROW,
       legalEntityName: 'Sanjeevani Healthcare',
       salesAreaCount: 1,
       deliveringSiteCount: 0,
-      billingSiteCount: 2,
+      internalSupplySiteCount: 2,
     });
     await expect(service.remove(SO_ID)).rejects.toMatchObject({ response: { label: 'Cannot Delete' } });
     expect(repository.delete).not.toHaveBeenCalled();

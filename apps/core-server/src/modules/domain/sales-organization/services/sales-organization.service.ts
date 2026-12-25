@@ -62,7 +62,7 @@ export class SalesOrganizationDomainService {
       legalEntityName: legalEntity.name,
       salesAreaCount: 0,
       deliveringSiteCount: 0,
-      billingSiteCount: 0,
+      internalSupplySiteCount: 0,
     });
   }
 
@@ -311,7 +311,7 @@ export class SalesOrganizationDomainService {
     return salesOrganization;
   }
 
-  // Deletes a sales organization no role assignment targets and no site bills through; its sales areas, channels and
+  // Deletes a sales organization no role assignment targets and no site supplies other sites through; its sales areas, channels and
   // delivering sites go with it
   async remove(id: string): Promise<SuccessResponseDto> {
     const salesOrganization = await this.salesOrganizationRepository.findDetailById(id);
@@ -324,10 +324,10 @@ export class SalesOrganizationDomainService {
         detail: `"${salesOrganization.name}" has ${pluralize('role assignment', assignmentCount, true)}. Remove them first.`,
       });
     }
-    if (salesOrganization.billingSiteCount > 0) {
+    if (salesOrganization.internalSupplySiteCount > 0) {
       throw new ConflictException({
         label: 'Cannot Delete',
-        detail: `${pluralize('site', salesOrganization.billingSiteCount, true)} bill through "${salesOrganization.name}". Give them another billing sales area first.`,
+        detail: `${pluralize('site', salesOrganization.internalSupplySiteCount, true)} supply other sites through "${salesOrganization.name}". Give them another internal supply sales area first.`,
       });
     }
 

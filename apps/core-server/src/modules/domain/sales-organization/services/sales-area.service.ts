@@ -113,13 +113,13 @@ export class SalesAreaDomainService {
     return area;
   }
 
-  // Deletes a sales area no site bills through
+  // Deletes a sales area no site supplies other sites through
   async remove(salesOrganization: SalesOrganization, areaId: string): Promise<SuccessResponseDto> {
     const area = await this.findById(salesOrganization.id, areaId);
-    if (area.billingSiteCount > 0) {
+    if (area.internalSupplySiteCount > 0) {
       throw new ConflictException({
         label: 'Sales Area In Use',
-        detail: `${pluralize('site', area.billingSiteCount, true)} bill through "${area.channelName} · ${area.divisionName}". Give them another billing sales area first.`,
+        detail: `${pluralize('site', area.internalSupplySiteCount, true)} supply other sites through "${area.channelName} · ${area.divisionName}". Give them another internal supply sales area first.`,
       });
     }
     await this.salesAreaRepository.delete(areaId);

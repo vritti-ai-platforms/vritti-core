@@ -16,7 +16,7 @@ export type SalesOrganizationDetail = SalesOrganization & {
   legalEntityName: string;
   salesAreaCount: number;
   deliveringSiteCount: number;
-  billingSiteCount: number;
+  internalSupplySiteCount: number;
 };
 
 @Injectable()
@@ -26,7 +26,7 @@ export class SalesOrganizationDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // The sales organization with its legal entity's name, how many sales areas it has, how many sites may ship for it
-  // and how many its sales areas bill for, shared by every detail read
+  // and how many sites supply other sites through its sales areas, shared by every detail read
   private selection() {
     const ownAreas = this.db
       .select({ id: salesAreas.id })
@@ -41,7 +41,7 @@ export class SalesOrganizationDomainRepository extends PrimaryBaseRepository<typ
       legalEntityName: legalEntities.name,
       salesAreaCount: this.db.$count(salesAreas, eq(salesAreas.salesOrganizationId, salesOrganizations.id)),
       deliveringSiteCount: this.db.$count(sites, inArray(sites.id, ownDeliveringSites)),
-      billingSiteCount: this.db.$count(sites, inArray(sites.billingSalesAreaId, ownAreas)),
+      internalSupplySiteCount: this.db.$count(sites, inArray(sites.internalSupplySalesAreaId, ownAreas)),
     };
   }
 

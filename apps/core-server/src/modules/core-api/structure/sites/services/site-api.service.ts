@@ -38,8 +38,8 @@ export class SiteService {
   }
 
   // Updates a site; the registration rule holds for what the site will have, so a legal entity registered since the
-  // site was made gets the site's registration picked at its next edit. A billing sales area is one of its own legal
-  // entity's. A new code goes to the site's internal supplier too, refused up front while another supplier has it
+  // site was made gets the site's registration picked at its next edit. An internal supply sales area is one of its own
+  // legal entity's. A new code goes to the site's internal supplier too, refused up front while another supplier has it
   async update(id: string, dto: UpdateSiteInternalDto): Promise<SuccessResponseDto> {
     const site = await this.siteService.findById(id);
     await this.assertRegistration(
@@ -47,7 +47,8 @@ export class SiteService {
       dto.registrationId !== undefined ? dto.registrationId : site.registrationId,
       dto.address !== undefined ? dto.address : site.address,
     );
-    if (dto.billingSalesAreaId) await this.assertBillingSalesArea(site.legalEntityId, dto.billingSalesAreaId);
+    if (dto.internalSupplySalesAreaId)
+      await this.assertInternalSupplySalesArea(site.legalEntityId, dto.internalSupplySalesAreaId);
     const newCode = dto.code !== undefined && dto.code !== site.code ? dto.code : undefined;
     if (newCode) await this.internalSupplierCodesService.assertSiteCodeFree(site.organizationId, id, newCode);
     const updated = await this.siteService.update(id, dto);
@@ -122,14 +123,14 @@ export class SiteService {
     }
   }
 
-  // Refuses a billing sales area of another legal entity than the site's own
-  private async assertBillingSalesArea(legalEntityId: string, salesAreaId: string): Promise<void> {
+  // Refuses a internal supply sales area of another legal entity than the site's own
+  private async assertInternalSupplySalesArea(legalEntityId: string, salesAreaId: string): Promise<void> {
     const salesArea = await this.salesAreaService.findByIdInOrg(salesAreaId);
     if (salesArea.legalEntityId !== legalEntityId) {
       throw new BadRequestException({
         label: 'Other Legal Entity',
-        detail: `"${salesArea.salesOrganizationName}" sells for another legal entity; a site bills through a sales area of its own legal entity's sales organizations.`,
-        errors: [{ field: 'billingSalesAreaId', message: "Must be one of the site's legal entity's" }],
+        detail: `"${salesArea.salesOrganizationName}" sells for another legal entity; a site supplies other sites through a sales area of its own legal entity's sales organizations.`,
+        errors: [{ field: 'internalSupplySalesAreaId', message: "Must be one of the site's legal entity's" }],
       });
     }
   }

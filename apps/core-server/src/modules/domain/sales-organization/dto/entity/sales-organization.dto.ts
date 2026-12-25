@@ -32,8 +32,8 @@ export class SalesOrganizationDto {
   @ApiProperty({ example: 4, description: 'Sites allowed to ship for any of its channels' })
   deliveringSiteCount: number;
 
-  @ApiProperty({ example: 3, description: 'Sites whose shipments to other companies one of its sales areas bills' })
-  billingSiteCount: number;
+  @ApiProperty({ example: 3, description: 'Sites that supply other sites through one of its sales areas' })
+  internalSupplySiteCount: number;
 
   @ApiProperty({ example: '2026-12-24T10:30:00Z' })
   createdAt: string;
@@ -54,7 +54,7 @@ export class SalesOrganizationDto {
     dto.sortOrder = row.sortOrder;
     dto.salesAreaCount = row.salesAreaCount;
     dto.deliveringSiteCount = row.deliveringSiteCount;
-    dto.billingSiteCount = row.billingSiteCount;
+    dto.internalSupplySiteCount = row.internalSupplySiteCount;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
     return dto;
