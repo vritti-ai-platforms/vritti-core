@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { CommerceGatewayServicesModule } from '@/modules/commerce-gateway/commerce-gateway-services.module';
 import { BankAccountInternalController } from './bank-accounts/bank-account-internal.controller';
+import { DistributionChannelController } from './distribution-channels/distribution-channel.controller';
+import { DivisionController } from './divisions/division.controller';
 import { LegalEntityController } from './legal-entities/legal-entity.controller';
 import { LogisticsProviderAccountInternalController } from './logistics-provider-accounts/logistics-provider-account-internal.controller';
 import { LogisticsProviderAssignmentInternalController } from './logistics-provider-assignments/logistics-provider-assignment-internal.controller';
@@ -9,7 +11,7 @@ import { PayoutAccountInternalController } from './payout-accounts/payout-accoun
 import { PayoutChannelInternalController } from './payout-channels/payout-channel-internal.controller';
 import { PurchasingOrganizationController } from './purchasing-organizations/purchasing-organization.controller';
 import { StructureController } from './root/structure.controller';
-import { SiteGroupController } from './site-groups/site-group.controller';
+import { SalesOrganizationController } from './sales-organizations/sales-organization.controller';
 import { SiteController } from './sites/site.controller';
 import { StructureServicesModule } from './structure-services.module';
 import { TaxJurisdictionInternalController } from './tax-jurisdictions/tax-jurisdiction-internal.controller';
@@ -22,8 +24,10 @@ import { TaxRegistrationInternalController } from './tax-registrations/tax-regis
     StructureController,
     LegalEntityController,
     SiteController,
-    SiteGroupController,
     PurchasingOrganizationController,
+    SalesOrganizationController,
+    DivisionController,
+    DistributionChannelController,
     TaxRegistrationInternalController,
     TaxJurisdictionInternalController,
     BankAccountInternalController,

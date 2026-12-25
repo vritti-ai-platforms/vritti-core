@@ -26,6 +26,10 @@ import { PartyCommunicationsDomainService } from '@domain/party-communications/s
 import { PartyRelationshipsDomainService } from '@domain/party-relationships/services/party-relationships.service';
 import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
 import { PosTerminalsDomainService } from '@domain/pos-terminals/services/pos-terminals.service';
+import { PriceElementsDomainService } from '@domain/price-elements/services/price-elements.service';
+import { PriceListsDomainService } from '@domain/price-lists/services/price-lists.service';
+import { PriceSearchSequencesDomainService } from '@domain/price-search-sequences/services/price-search-sequences.service';
+import { PricingSchemesDomainService } from '@domain/pricing-schemes/services/pricing-schemes.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
@@ -97,6 +101,10 @@ export class SelectController {
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly partyAddressesService: PartyAddressesDomainService,
+    private readonly priceListsService: PriceListsDomainService,
+    private readonly priceSearchSequencesService: PriceSearchSequencesDomainService,
+    private readonly priceElementsService: PriceElementsDomainService,
+    private readonly pricingSchemesService: PricingSchemesDomainService,
     private readonly taxClassesService: TaxClassesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly storageTypesService: StorageTypesDomainService,
@@ -396,6 +404,30 @@ export class SelectController {
   async packagingTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.packagingTypes');
     return this.packagingTypesService.findForSelect(query);
+  }
+
+  @MessagePattern({ cmd: 'select.priceLists' })
+  async priceLists(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceLists');
+    return this.priceListsService.findForSelect(query);
+  }
+
+  @MessagePattern({ cmd: 'select.priceSearchSequences' })
+  async priceSearchSequences(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceSearchSequences');
+    return this.priceSearchSequencesService.findForSelect(query);
+  }
+
+  @MessagePattern({ cmd: 'select.priceElements' })
+  async priceElements(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceElements');
+    return this.priceElementsService.findForSelect(query);
+  }
+
+  @MessagePattern({ cmd: 'select.pricingSchemes' })
+  async pricingSchemes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.pricingSchemes');
+    return this.pricingSchemesService.findForSelect(query);
   }
 
   @MessagePattern({ cmd: 'select.taxClasses' })

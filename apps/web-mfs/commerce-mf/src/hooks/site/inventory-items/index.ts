@@ -45,6 +45,7 @@ export {
 } from './useInventoryItemSourcingRules';
 export { useInventoryItemStocks } from './useInventoryItemStocks';
 export { useInventoryItemsStockTable } from './useInventoryItemsStockTable';
+export { useItemValuation, useSetItemValuation } from './useItemValuation';
 export { useDeletePurchasingData, usePurchasingDataTable, useSetPurchasingData } from './usePurchasingData';
 export {
   useAddToSite,

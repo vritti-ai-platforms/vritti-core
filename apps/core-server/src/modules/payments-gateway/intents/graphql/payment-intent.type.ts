@@ -1,5 +1,5 @@
 import { Field, ID, ObjectType, registerEnumType } from '@nestjs/graphql';
-import { Money } from '@/modules/commerce-gateway/org-api/catalog-channels/graphql/catalog-listing.type';
+import { Money } from '@/modules/commerce-gateway/so-api/storefront/graphql/catalog-listing.type';
 import { DeliveryStatus } from '@/modules/logistics-gateway/delivery-check/graphql/delivery-check.type';
 
 export enum PaymentIntentStatus {

@@ -1,13 +1,5 @@
 import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
-import { Badge } from '@vritti/quantum-ui/Badge';
-import {
-  type ColumnDef,
-  CurrencyCell,
-  DataTable,
-  DateTimeCell,
-  StringCell,
-  useDataTable,
-} from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, DataTable, DateTimeCell, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Heart } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -33,23 +25,6 @@ export const WishlistTab: React.FC<WishlistTabProps> = ({ partyId }) => {
         accessorKey: 'code',
         header: 'Code',
         cell: ({ row }) => <StringCell value={row.original.code} mono />,
-      },
-      {
-        accessorKey: 'price',
-        header: 'Price',
-        cell: ({ row }) => <CurrencyCell value={row.original.price} />,
-      },
-      {
-        accessorKey: 'isAvailable',
-        header: 'Status',
-        cell: ({ row }) =>
-          row.original.isAvailable ? (
-            <Badge variant="secondary" className="bg-success/15 text-success-ink">
-              Available
-            </Badge>
-          ) : (
-            <Badge variant="outline">Unavailable</Badge>
-          ),
       },
       {
         accessorKey: 'createdAt',

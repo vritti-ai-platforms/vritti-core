@@ -20,10 +20,6 @@ export class UpdatePosTerminalDto {
   @IsUUID('7')
   locationId?: string;
 
-  @IsOptional()
-  @IsUUID('7')
-  catalogId?: string;
-
   @Trim()
   @IsOptional()
   @IsString()

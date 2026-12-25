@@ -526,6 +526,54 @@ export function ApiPackagingTypesSelect() {
   );
 }
 
+export function ApiPriceListsSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get price list select options',
+      description: 'Returns paginated price list options for the select component.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Price list select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiPriceSearchSequencesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get price search sequence select options',
+      description: 'Returns paginated price search sequence options for the select component.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Price search sequence select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiPriceElementsSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get price element select options',
+      description: 'Returns paginated price element options for the select component.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Price element select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiPricingSchemesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get pricing scheme select options',
+      description: 'Returns paginated pricing scheme options for the select component.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Pricing scheme select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
 export function ApiTaxClassesSelect() {
   return applyDecorators(
     ApiOperation({

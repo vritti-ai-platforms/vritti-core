@@ -10,13 +10,7 @@ import { useNow } from '../../hooks/workspace';
 import { useAuth } from '../../providers/AuthProvider';
 import { usePermissionContext } from '../../providers/PermissionProvider';
 import type { HostAppRoute } from '../../routes';
-import type {
-  ActiveWorkspace,
-  AssignedLegalEntity,
-  AssignedRole,
-  AssignedSite,
-  AssignedSiteGroup,
-} from '../../types/permissions';
+import type { ActiveWorkspace, AssignedLegalEntity, AssignedRole, AssignedSite } from '../../types/permissions';
 import { BadgeRow } from './components/BadgeRow';
 import { CardTitle } from './components/CardTitle';
 import { ContinueCard } from './components/ContinueCard';
@@ -39,9 +33,9 @@ import {
   workspaceOverview,
 } from './utils';
 
-// Post-login gate that asks which workspace to work in, grouped by scope (sites, groups, companies, org).
+// Post-login gate that asks which workspace to work in, grouped by scope (sites, companies, org).
 export const WorkspaceSelectionScreen = () => {
-  const { org, sites, legalEntities, siteGroups, assignments, selectWorkspace } = usePermissionContext();
+  const { org, sites, legalEntities, assignments, selectWorkspace } = usePermissionContext();
   const { user } = useAuth();
   const { canPop, pop, push } = usePushNavigator<HostAppRoute>();
   const locale = useLocale();
@@ -68,7 +62,6 @@ export const WorkspaceSelectionScreen = () => {
   };
 
   const siteById = useMemo(() => new Map(sites.map((s) => [s.id, s])), [sites]);
-  const groupById = useMemo(() => new Map(siteGroups.map((g) => [g.id, g])), [siteGroups]);
   const leById = useMemo(() => new Map(legalEntities.map((le) => [le.id, le])), [legalEntities]);
 
   const siteCards = useMemo(
@@ -81,18 +74,6 @@ export const WorkspaceSelectionScreen = () => {
         }))
         .filter((c): c is { assignment: AssignedRole; site: AssignedSite } => !!c.site),
     [assignments, siteById],
-  );
-
-  const groupCards = useMemo(
-    () =>
-      assignments
-        .filter((a) => a.targetType === 'SITE_GROUP')
-        .map((assignment) => ({
-          assignment,
-          group: assignment.targetId ? groupById.get(assignment.targetId) : undefined,
-        }))
-        .filter((c): c is { assignment: AssignedRole; group: AssignedSiteGroup } => !!c.group),
-    [assignments, groupById],
   );
 
   const leCards = useMemo(
@@ -110,14 +91,12 @@ export const WorkspaceSelectionScreen = () => {
   const orgAssignments = useMemo(() => assignments.filter((a) => a.targetType === 'ORG'), [assignments]);
 
   const hasSites = siteCards.length > 0;
-  const hasGroups = groupCards.length > 0;
   const hasLes = leCards.length > 0;
   const hasOrg = orgAssignments.length > 0 && !!org;
 
   // Hero copy derived from the per-kind counts (config-driven — see workspaceOverview in utils).
   const { lede, summary } = workspaceOverview({
     sites: siteCards.length,
-    groups: groupCards.length,
     les: leCards.length,
     org: hasOrg,
   });
@@ -139,16 +118,6 @@ export const WorkspaceSelectionScreen = () => {
         workspace: { kind, id: s.id },
       };
     }
-    if (kind === 'group') {
-      const g = id ? groupById.get(id) : undefined;
-      if (!g) return null;
-      return {
-        icon: SCOPE_ICON.group,
-        name: g.name,
-        role: roleOf('SITE_GROUP', g.id),
-        workspace: { kind, id: g.id },
-      };
-    }
     if (kind === 'le') {
       const e = id ? leById.get(id) : undefined;
       if (!e) return null;
@@ -163,7 +132,7 @@ export const WorkspaceSelectionScreen = () => {
       role: role || undefined,
       workspace: { kind: 'org' as const, id: org.id },
     };
-  }, [lastWorkspace, assignments, siteById, groupById, leById, org, orgAssignments]);
+  }, [lastWorkspace, assignments, siteById, leById, org, orgAssignments]);
 
   if (assignments.length === 0) {
     return (
@@ -224,45 +193,6 @@ export const WorkspaceSelectionScreen = () => {
         </View>
       ) : null}
 
-      {hasGroups ? (
-        <View className="gap-3">
-          <SectionHead label="Site Groups" count={groupCards.length} />
-          {groupCards.map(({ assignment, group }, index) => {
-            const memberSites = sites.filter((s) => s.groupId === group.id);
-            const covers = memberSites.length
-              ? `covers ${memberSites
-                  .slice(0, 2)
-                  .map((s) => s.name)
-                  .join(', ')}${memberSites.length > 2 ? ` +${memberSites.length - 2}` : ''}`
-              : null;
-            const companyCount = new Set(memberSites.map((s) => s.legalEntityId).filter(Boolean)).size;
-            return (
-              <WorkspaceCard
-                key={`${assignment.roleCode}-${group.id}`}
-                accent={SCOPE_ACCENTS.group}
-                icon={SCOPE_ICON.group}
-                index={index}
-                onPress={() => handleSelect({ kind: 'group', id: group.id })}
-              >
-                <CardTitle name={group.name} code={group.code} />
-                <BadgeRow>
-                  <Badge variant="outline" className="border-primary/25 bg-primary/10">
-                    <Text className="font-semibold text-primary">Site Group</Text>
-                  </Badge>
-                  {covers ? <MetaChip>{covers}</MetaChip> : null}
-                  <RoleChip role={assignment.roleName} />
-                </BadgeRow>
-                {memberSites.length ? (
-                  <Text className="mt-1.5 text-xs text-muted-foreground">
-                    {`${plural(memberSites.length, 'site')} · ${plural(companyCount, 'company', 'companies')}`}
-                  </Text>
-                ) : null}
-              </WorkspaceCard>
-            );
-          })}
-        </View>
-      ) : null}
-
       {hasLes ? (
         <View className="gap-3">
           <SectionHead label="Companies" count={leCards.length} />
@@ -309,7 +239,6 @@ export const WorkspaceSelectionScreen = () => {
               {legalEntities.length ? (
                 <MetaChip>{plural(legalEntities.length, 'company', 'companies')}</MetaChip>
               ) : null}
-              {siteGroups.length ? <MetaChip>{plural(siteGroups.length, 'group')}</MetaChip> : null}
               {sites.length ? <MetaChip>{plural(sites.length, 'site')}</MetaChip> : null}
             </BadgeRow>
           </WorkspaceCard>

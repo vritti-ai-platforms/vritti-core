@@ -57,6 +57,10 @@ import {
   ApiPartyCommunicationsSelect,
   ApiPaymentTermsSelect,
   ApiPosTerminalsSelect,
+  ApiPriceElementsSelect,
+  ApiPriceListsSelect,
+  ApiPriceSearchSequencesSelect,
+  ApiPricingSchemesSelect,
   ApiPurchaseOrderItemsSelect,
   ApiPurchaseOrdersSelect,
   ApiPurchasesSelect,
@@ -344,6 +348,38 @@ export class SelectApiController {
   selectPackagingTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/packaging-types');
     return this.service.selectPackagingTypes(query);
+  }
+
+  // Returns price list options for select dropdowns
+  @Get('price-lists')
+  @ApiPriceListsSelect()
+  selectPriceLists(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/price-lists');
+    return this.service.selectPriceLists(query);
+  }
+
+  // Returns price search sequence options for select dropdowns
+  @Get('price-search-sequences')
+  @ApiPriceSearchSequencesSelect()
+  selectPriceSearchSequences(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/price-search-sequences');
+    return this.service.selectPriceSearchSequences(query);
+  }
+
+  // Returns price element options for select dropdowns
+  @Get('price-elements')
+  @ApiPriceElementsSelect()
+  selectPriceElements(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/price-elements');
+    return this.service.selectPriceElements(query);
+  }
+
+  // Returns pricing scheme options for select dropdowns
+  @Get('pricing-schemes')
+  @ApiPricingSchemesSelect()
+  selectPricingSchemes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/pricing-schemes');
+    return this.service.selectPricingSchemes(query);
   }
 
   // Returns tax class options for select dropdowns

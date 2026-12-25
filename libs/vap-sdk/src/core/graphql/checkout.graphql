@@ -66,3 +66,27 @@ query ActiveCheckout {
     ...CheckoutFields
   }
 }
+
+mutation PayCheckout($input: CheckoutPaymentInput!) {
+  payCheckout(input: $input) {
+    ...PaymentIntentFields
+  }
+}
+
+mutation ConfirmCheckoutPayment($input: ConfirmPaymentInput!) {
+  confirmCheckoutPayment(input: $input) {
+    ...PaymentIntentFields
+  }
+}
+
+query CheckoutPayment($input: PaymentIntentRefInput!) {
+  checkoutPayment(input: $input) {
+    ...PaymentIntentFields
+  }
+}
+
+mutation CancelCheckoutPayment($input: PaymentIntentRefInput!) {
+  cancelCheckoutPayment(input: $input) {
+    ...PaymentIntentFields
+  }
+}

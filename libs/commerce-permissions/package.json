@@ -17,10 +17,6 @@
       "types": "./dist/carts.d.ts",
       "default": "./dist/carts.js"
     },
-    "./catalog-channels": {
-      "types": "./dist/catalog-channels.d.ts",
-      "default": "./dist/catalog-channels.js"
-    },
     "./catalogs": {
       "types": "./dist/catalogs.d.ts",
       "default": "./dist/catalogs.js"
@@ -112,6 +108,10 @@
     "./payment-terms": {
       "types": "./dist/payment-terms.d.ts",
       "default": "./dist/payment-terms.js"
+    },
+    "./pricing": {
+      "types": "./dist/pricing.d.ts",
+      "default": "./dist/pricing.js"
     },
     "./tax-classes": {
       "types": "./dist/tax-classes.d.ts",

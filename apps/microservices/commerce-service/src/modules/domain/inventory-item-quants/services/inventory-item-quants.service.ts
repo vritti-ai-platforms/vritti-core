@@ -29,7 +29,10 @@ import { LocationItemDto } from '../dto/entity/location-item.dto';
 import { LocationItemQuantDto } from '../dto/entity/location-item-quant.dto';
 import { type QUANT_SELECT_MODES, QuantSelectModeValues } from '../dto/request/inventory-item-quants-select-query.dto';
 import { InventoryItemCostsDomainRepository } from '../repositories/inventory-item-costs.repository';
-import { InventoryItemQuantsDomainRepository } from '../repositories/inventory-item-quants.repository';
+import {
+  InventoryItemQuantsDomainRepository,
+  type RevaluedQuant,
+} from '../repositories/inventory-item-quants.repository';
 
 export type CreateQuantParams = {
   inventoryItemId: string;
@@ -229,8 +232,8 @@ export class InventoryItemQuantsDomainService {
   }
 
   // Moves a quant's cost laid in and its on-hand value by a revaluation, re-deriving its unit cost, in the caller's transaction
-  async revalueQuant(quantId: string, costDelta: bigint, onHandDelta: bigint): Promise<void> {
-    await this.repository.revalueQuant(quantId, costDelta, onHandDelta);
+  revalueQuant(quantId: string, costDelta: bigint, onHandDelta: bigint): Promise<RevaluedQuant> {
+    return this.repository.revalueQuant(quantId, costDelta, onHandDelta);
   }
 
   // Books a cost header with one allocation per quant, in the caller's transaction

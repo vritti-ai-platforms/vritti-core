@@ -22,7 +22,6 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ offering }) => {
           <CardContent className="flex flex-col gap-3">
             <DetailField label="Code" type="string" value={offering.code} mono />
             <DetailField label="Fulfilment type" type="string" value={<Badge variant="outline">{meta.label}</Badge>} />
-            <DetailField label="Owner" type="string" value={offering.ownerName} />
             <DetailField
               label="Status"
               type="string"

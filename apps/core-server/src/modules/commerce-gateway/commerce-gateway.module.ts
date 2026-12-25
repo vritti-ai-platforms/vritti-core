@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommerceGatewayServicesModule } from './commerce-gateway-services.module';
 import { LeAttributeTemplatesGatewayController } from './le-api/attribute-templates/attribute-templates-gateway.controller';
-import { LeCartsGatewayController } from './le-api/carts/carts-gateway.controller';
-import { LeCatalogChannelsGatewayController } from './le-api/catalog-channels/catalog-channels-gateway.controller';
-import { LeCatalogsGatewayController } from './le-api/catalogs/catalogs-gateway.controller';
 import { LeCustomerBillingGatewayController } from './le-api/customer-billing/le-customer-billing-gateway.controller';
 import { LeDimensionTemplatesGatewayController } from './le-api/dimension-templates/dimension-templates-gateway.controller';
 import { LeEntityDetailsGatewayController } from './le-api/entity-details/entity-details-gateway.controller';
@@ -11,13 +8,10 @@ import { LeGoodsReceiptsGatewayController } from './le-api/goods-receipts/goods-
 import { LeInboundDeliveriesGatewayController } from './le-api/inbound-deliveries/inbound-deliveries-gateway.controller';
 import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items/inventory-item-prices-gateway.controller';
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
-import { LeOfferingsGatewayController } from './le-api/offerings/offerings-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
 import { OrgAttributeTemplatesGatewayController } from './org-api/attribute-templates/attribute-templates-gateway.controller';
-import { CatalogChannelsGatewayController } from './org-api/catalog-channels/catalog-channels-gateway.controller';
-import { CatalogsGatewayController } from './org-api/catalogs/catalogs-gateway.controller';
 import { CategoriesGatewayController } from './org-api/categories/categories-gateway.controller';
 import { CompaniesGatewayController } from './org-api/companies/companies-gateway.controller';
 import { CostCategoriesGatewayController } from './org-api/cost-categories/cost-categories-gateway.controller';
@@ -30,6 +24,7 @@ import { PackagingTypesGatewayController } from './org-api/packaging-types/packa
 import { PaymentTermsGatewayController } from './org-api/payment-terms/payment-terms-gateway.controller';
 import { PeopleAppController } from './org-api/people/people.app.controller';
 import { PeopleGatewayController } from './org-api/people/people-gateway.controller';
+import { PricingGatewayController } from './org-api/pricing/pricing-gateway.controller';
 import { PurchasingGroupsGatewayController } from './org-api/purchasing-groups/purchasing-groups-gateway.controller';
 import { StorageTypesGatewayController } from './org-api/storage-types/storage-types-gateway.controller';
 import { OrgSuppliersGatewayController } from './org-api/suppliers/org-suppliers-gateway.controller';
@@ -41,13 +36,17 @@ import { TaxJurisdictionsGatewayController } from './org-api/tax-jurisdictions/t
 import { TransportDocumentRulesGatewayController } from './org-api/transport-document-rules/transport-document-rules-gateway.controller';
 import { UomGatewayController } from './org-api/uom/uom-gateway.controller';
 import { UomResolver } from './org-api/uom/uom-gateway.resolver';
-import { PoApiModule } from './po-api/po-api.module';
+import { PoPurchaseOrdersGatewayController } from './po-api/purchase-orders/po-purchase-orders-gateway.controller';
+import { PoPurchasesGatewayController } from './po-api/purchases/po-purchases-gateway.controller';
+import { PoQuotationsGatewayController } from './po-api/quotations/po-quotations-gateway.controller';
+import { PoSupplierItemsGatewayController } from './po-api/suppliers/items/po-supplier-items-gateway.controller';
+import { PoSuppliersGatewayController } from './po-api/suppliers/po-suppliers-gateway.controller';
+import { PoSupplierPricesGatewayController } from './po-api/suppliers/prices/po-supplier-prices-gateway.controller';
+import { PoSupplierQuotationsGatewayController } from './po-api/suppliers/quotations/po-supplier-quotations-gateway.controller';
+import { PoSupplierSourcingRulesGatewayController } from './po-api/suppliers/sourcing-rules/po-supplier-sourcing-rules-gateway.controller';
 import { SelectApiController } from './select-api/select-api.controller';
 import { SelectApiResolver } from './select-api/select-api.resolver';
 import { SiteAttributeTemplatesGatewayController } from './site-api/attribute-templates/attribute-templates-gateway.controller';
-import { CartsGatewayController } from './site-api/carts/carts-gateway.controller';
-import { SiteCatalogChannelsGatewayController } from './site-api/catalog-channels/catalog-channels-gateway.controller';
-import { SiteCatalogsGatewayController } from './site-api/catalogs/catalogs-gateway.controller';
 import { CustomerBillingGatewayController } from './site-api/customer-billing/customer-billing-gateway.controller';
 import { CustomersGatewayController } from './site-api/customers/customers-gateway.controller';
 import { SiteDimensionTemplatesGatewayController } from './site-api/dimension-templates/dimension-templates-gateway.controller';
@@ -65,81 +64,92 @@ import { InventoryItemUomConversionsResolver } from './site-api/inventory-items/
 import { SiteInventoryItemsGatewayController } from './site-api/inventory-items/inventory-items-gateway.controller';
 import { InventoryItemsResolver } from './site-api/inventory-items/inventory-items-gateway.resolver';
 import { LocationsGatewayController } from './site-api/locations/locations-gateway.controller';
-import { SiteOfferingsGatewayController } from './site-api/offerings/offerings-gateway.controller';
 import { OrdersGatewayController } from './site-api/orders/orders-gateway.controller';
 import { OutboundDeliveriesGatewayController } from './site-api/outbound-deliveries/outbound-deliveries-gateway.controller';
 import { PosTerminalsGatewayController } from './site-api/pos-terminals/pos-terminals-gateway.controller';
 import { PurchaseOrdersGatewayController } from './site-api/purchase-orders/purchase-orders-gateway.controller';
 import { PurchasesGatewayController } from './site-api/purchases/purchases-gateway.controller';
 import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/stock-adjustments-gateway.controller';
+import { SoCartsGatewayController } from './so-api/carts/carts-gateway.controller';
+import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.controller';
 
 @Module({
-  imports: [CommerceGatewayServicesModule, PoApiModule],
+  imports: [CommerceGatewayServicesModule],
   controllers: [
-    OrgOfferingsGatewayController,
-    LeOfferingsGatewayController,
-    LeEntityDetailsGatewayController,
-    SiteOfferingsGatewayController,
+    // Organization (org-api/)
+    OrgAttributeTemplatesGatewayController,
     CategoriesGatewayController,
-    InventoryItemQuantsGatewayController,
+    CompaniesGatewayController,
     CostCategoriesGatewayController,
-    LeInventoryItemsGatewayController,
+    OrgCustomerBillingGatewayController,
+    OrgDimensionTemplatesGatewayController,
+    OrgInventoryItemsGatewayController,
+    OrgOfferingsGatewayController,
+    PackagingTypesGatewayController,
+    PaymentTermsGatewayController,
+    PeopleGatewayController,
+    PeopleAppController,
+    PurchasingGroupsGatewayController,
+    StorageTypesGatewayController,
+    OrgSuppliersGatewayController,
+    OrgSupplierSettingsGatewayController,
+    PricingGatewayController,
+    TaxClassesGatewayController,
+    TaxComponentsGatewayController,
+    TaxGroupsGatewayController,
+    TaxJurisdictionsGatewayController,
+    TransportDocumentRulesGatewayController,
+    UomGatewayController,
+    // Legal entity (le-api/)
+    LeAttributeTemplatesGatewayController,
+    LeCustomerBillingGatewayController,
+    LeDimensionTemplatesGatewayController,
+    LeEntityDetailsGatewayController,
+    LeGoodsReceiptsGatewayController,
+    LeInboundDeliveriesGatewayController,
     LeInventoryItemPricesGatewayController,
-    SiteInventoryItemPricesGatewayController,
-    CartsGatewayController,
-    LeCartsGatewayController,
+    LeInventoryItemsGatewayController,
+    LePurchaseOrdersGatewayController,
+    SupplierBillingGatewayController,
+    SuppliersGatewayController,
+    // Sales organization (so-api/)
+    SoCartsGatewayController,
+    SoCatalogsGatewayController,
+    // Purchasing organization (po-api/)
+    PoPurchaseOrdersGatewayController,
+    PoPurchasesGatewayController,
+    PoQuotationsGatewayController,
+    PoSupplierItemsGatewayController,
+    PoSuppliersGatewayController,
+    PoSupplierPricesGatewayController,
+    PoSupplierQuotationsGatewayController,
+    PoSupplierSourcingRulesGatewayController,
+    // Site (site-api/)
+    SiteAttributeTemplatesGatewayController,
+    CustomerBillingGatewayController,
     CustomersGatewayController,
+    SiteDimensionTemplatesGatewayController,
     GoodsReceiptsGatewayController,
     InboundDeliveriesGatewayController,
+    InventoryItemQuantsGatewayController,
+    SiteInventoryItemPricesGatewayController,
     SiteInventoryItemsGatewayController,
     LocationsGatewayController,
-    CatalogChannelsGatewayController,
-    LeCatalogChannelsGatewayController,
-    SiteCatalogChannelsGatewayController,
-    CatalogsGatewayController,
-    LeCatalogsGatewayController,
-    SiteCatalogsGatewayController,
     OrdersGatewayController,
     OutboundDeliveriesGatewayController,
     PosTerminalsGatewayController,
     PurchaseOrdersGatewayController,
     PurchasesGatewayController,
     StockAdjustmentsGatewayController,
-    CustomerBillingGatewayController,
-    LeCustomerBillingGatewayController,
-    OrgCustomerBillingGatewayController,
-    SupplierBillingGatewayController,
-    LePurchaseOrdersGatewayController,
-    LeGoodsReceiptsGatewayController,
-    LeInboundDeliveriesGatewayController,
-    SuppliersGatewayController,
-    OrgInventoryItemsGatewayController,
-    PeopleGatewayController,
-    PeopleAppController,
-    CompaniesGatewayController,
-    PaymentTermsGatewayController,
-    OrgSupplierSettingsGatewayController,
-    OrgSuppliersGatewayController,
-    PurchasingGroupsGatewayController,
-    StorageTypesGatewayController,
-    PackagingTypesGatewayController,
-    TransportDocumentRulesGatewayController,
-    TaxClassesGatewayController,
-    TaxComponentsGatewayController,
-    TaxGroupsGatewayController,
-    TaxJurisdictionsGatewayController,
-    OrgAttributeTemplatesGatewayController,
-    OrgDimensionTemplatesGatewayController,
-    LeAttributeTemplatesGatewayController,
-    LeDimensionTemplatesGatewayController,
-    SiteAttributeTemplatesGatewayController,
-    SiteDimensionTemplatesGatewayController,
-    UomGatewayController,
+    // Pickers for every workspace (select-api/)
     SelectApiController,
   ],
+  // Mobile GraphQL resolvers (MOBILE-only @Require(AuthType.Session); thin forwards to the gateway services), by scope
   providers: [
-    // Mobile GraphQL resolvers (MOBILE-only @Require(AuthType.Session); thin forwards to the gateway services above)
-    InventoryItemsResolver,
+    // Organization (org-api/)
+    CostCategoriesResolver,
+    UomResolver,
+    // Site (site-api/)
     GoodsReceiptsResolver,
     InventoryItemLedgerResolver,
     InventoryItemLocationsResolver,
@@ -147,8 +157,8 @@ import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/
     InventoryItemStockLevelsResolver,
     InventoryItemSuppliersResolver,
     InventoryItemUomConversionsResolver,
-    UomResolver,
-    CostCategoriesResolver,
+    InventoryItemsResolver,
+    // Pickers for every workspace (select-api/)
     SelectApiResolver,
   ],
 })

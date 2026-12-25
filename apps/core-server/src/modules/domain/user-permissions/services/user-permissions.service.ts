@@ -48,7 +48,6 @@ export interface AssignedSite {
   timezone: string;
   currencyCode: string;
   legalEntityId: string | null;
-  groupId: string | null;
 }
 
 export interface AssignedLegalEntity {
@@ -61,31 +60,31 @@ export interface AssignedLegalEntity {
   parentId: string | null;
 }
 
-export interface AssignedSiteGroup {
-  id: string;
-  name: string;
-  code: string;
-  parentId: string | null;
-}
-
 export interface AssignedPurchasingOrg {
   id: string;
   name: string;
   code: string;
 }
 
+export interface AssignedSalesOrg {
+  id: string;
+  name: string;
+  code: string;
+  legalEntityId: string;
+}
+
 export interface AssignedRole {
   roleCode: string;
   roleName: string;
-  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
+  targetType: 'SITE' | 'SALES_ORG' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   targetId: string | null;
 }
 
 export interface AssignedStructure {
   sites: AssignedSite[];
   legalEntities: AssignedLegalEntity[];
-  siteGroups: AssignedSiteGroup[];
   purchasingOrganizations: AssignedPurchasingOrg[];
+  salesOrganizations: AssignedSalesOrg[];
   assignments: AssignedRole[];
 }
 
@@ -93,8 +92,8 @@ export interface AssignedStructure {
 const SCOPE_CODE_PREFIX: Record<ScopeType, string> = {
   ORG: 'org',
   LE: 'le',
+  SALES_ORG: 'sales-org',
   PURCHASING_ORG: 'purchasing-org',
-  SITE_GROUP: 'site-group',
   SITE: 'site',
 };
 
@@ -204,14 +203,6 @@ export class UserPermissionsDomainService {
           siteType: site.type,
         };
       }
-      case 'SITE_GROUP': {
-        const group = await this.siteRepository.findSiteGroupById(ctx.id);
-        if (!group) throw new ForbiddenException('Site group not found in this organization.');
-        return {
-          org: await this.organizationRepository.findById(group.organizationId),
-          locks: group.featureLocks ?? undefined,
-        };
-      }
       case 'PURCHASING_ORG': {
         const purchasingOrganization = await this.userRoleAssignmentRepository.findPurchasingOrganizationById(ctx.id);
         if (!purchasingOrganization) {
@@ -220,6 +211,14 @@ export class UserPermissionsDomainService {
         return {
           org: await this.organizationRepository.findById(purchasingOrganization.organizationId),
           locks: purchasingOrganization.featureLocks ?? undefined,
+        };
+      }
+      case 'SALES_ORG': {
+        const salesOrganization = await this.userRoleAssignmentRepository.findSalesOrganizationById(ctx.id);
+        if (!salesOrganization) throw new ForbiddenException('Sales organization not found in this organization.');
+        return {
+          org: await this.organizationRepository.findById(salesOrganization.organizationId),
+          locks: salesOrganization.featureLocks ?? undefined,
         };
       }
       case 'LE': {
@@ -268,8 +267,8 @@ export class UserPermissionsDomainService {
     switch (ctx.scope) {
       case 'SITE':
         return this.getPermissions(userId, ctx.id, '', platform, availableServices);
-      case 'SITE_GROUP':
-        return this.getSiteGroupPermissions(userId, ctx.id, platform, availableServices);
+      case 'SALES_ORG':
+        return this.getSalesOrgPermissions(userId, ctx.id, platform, availableServices);
       case 'PURCHASING_ORG':
         return this.getPurchasingOrgPermissions(userId, ctx.id, platform, availableServices);
       case 'LE':
@@ -279,7 +278,7 @@ export class UserPermissionsDomainService {
     }
   }
 
-  // Returns the sites a user can access as select options: direct, via a group chain, via its legal entity, or org-wide
+  // Returns the sites a user can access as select options: direct, via its legal entity, or org-wide
   async findAssignedSitesForSelect(
     userId: string,
     orgId: string,
@@ -288,58 +287,59 @@ export class UserPermissionsDomainService {
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
     if (grants.length === 0) return { options: [], hasMore: false, totalCount: 0 };
 
-    const [sites, groups, snapshot, org] = await Promise.all([
+    const [sites, snapshot, org] = await Promise.all([
       this.siteRepository.findAccessKeysByOrg(orgId),
-      this.siteRepository.findGroupParentsByOrg(orgId),
       this.catalogService.getActiveSnapshot(),
       this.organizationRepository.findById(orgId),
     ]);
-    const parentMap = new Map(groups.map((group) => [group.id, group.parentId]));
 
     const accessibleSiteIds = sites
       .filter((site) => {
-        const chain = this.groupChainFromMap(site.groupId, parentMap);
         const typed = this.filterGrantsBySiteType(
           grants,
           snapshot ?? undefined,
           org?.businessCode ?? undefined,
           site.type,
         );
-        return this.selectNearestGrants(typed, site, chain).length > 0;
+        return this.selectNearestGrants(typed, site).length > 0;
       })
       .map((site) => site.id);
 
     return this.siteRepository.findForAccessSelectOptions(orgId, accessibleSiteIds, query);
   }
 
-  // Resolves the user's accessible structure — sites plus the legal entities and site groups they touch
+  // Resolves the user's accessible structure — sites plus the legal entities they touch
   async getAssignedStructure(userId: string, orgId: string): Promise<AssignedStructure> {
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
     if (grants.length === 0) {
-      return { sites: [], legalEntities: [], siteGroups: [], purchasingOrganizations: [], assignments: [] };
+      return {
+        sites: [],
+        legalEntities: [],
+        purchasingOrganizations: [],
+        salesOrganizations: [],
+        assignments: [],
+      };
     }
 
-    const [sites, groups, entities, purchasingOrganizations, snapshot, org] = await Promise.all([
+    const [sites, entities, purchasingOrganizations, salesOrganizations, snapshot, org] = await Promise.all([
       this.siteRepository.findByOrg(orgId),
-      this.siteRepository.findGroupsByOrg(orgId),
       this.siteRepository.findLegalEntitiesByOrg(orgId),
       this.userRoleAssignmentRepository.findPurchasingOrganizationsByOrg(orgId),
+      this.userRoleAssignmentRepository.findSalesOrganizationsByOrg(orgId),
       this.catalogService.getActiveSnapshot(),
       this.organizationRepository.findById(orgId),
     ]);
-    const parentMap = new Map(groups.map((g) => [g.id, g.parentId]));
     const currencyByLe = new Map(entities.map((le) => [le.id, le.currencyCode]));
 
     const assigned: AssignedSite[] = [];
     for (const site of sites) {
-      const chain = this.groupChainFromMap(site.groupId, parentMap);
       const typed = this.filterGrantsBySiteType(
         grants,
         snapshot ?? undefined,
         org?.businessCode ?? undefined,
         site.type,
       );
-      const applicable = this.selectNearestGrants(typed, site, chain);
+      const applicable = this.selectNearestGrants(typed, site);
       if (applicable.length === 0) continue;
       assigned.push({
         id: site.id,
@@ -349,7 +349,6 @@ export class UserPermissionsDomainService {
         timezone: site.timezone,
         currencyCode: (site.legalEntityId && currencyByLe.get(site.legalEntityId)) || '',
         legalEntityId: site.legalEntityId,
-        groupId: site.groupId,
       });
     }
 
@@ -368,31 +367,26 @@ export class UserPermissionsDomainService {
     for (const site of assigned) addLeWithAncestors(site.legalEntityId);
     for (const grant of grants) addLeWithAncestors(grant.legalEntityId);
 
-    // Relevant groups = chains of assigned sites' groups ∪ chains of direct group grants
-    const groupIds = new Set<string>();
-    const addGroupChain = (id: string | null) => {
-      for (const gid of this.groupChainFromMap(id, parentMap)) groupIds.add(gid);
-    };
-    for (const site of assigned) addGroupChain(site.groupId);
-    for (const grant of grants) addGroupChain(grant.siteGroupId);
-
     // Relevant purchasing organizations = direct purchasing-org grants, or every active one under an org-wide grant
     const hasOrgWideGrant = grants.some((grant) => this.isOrgWide(grant));
     const purchasingOrgIds = new Set(grants.flatMap((grant) => grant.purchasingOrganizationId ?? []));
+    // Relevant sales organizations = direct sales-org grants, or every active one under an org-wide grant
+    const salesOrgIds = new Set(grants.flatMap((grant) => grant.salesOrganizationId ?? []));
 
     const assignments: AssignedRole[] = grants.map((grant) => ({
       roleCode: grant.code,
       roleName: grant.name,
       targetType: grant.siteId
         ? 'SITE'
-        : grant.siteGroupId
-          ? 'SITE_GROUP'
+        : grant.salesOrganizationId
+          ? 'SALES_ORG'
           : grant.purchasingOrganizationId
             ? 'PURCHASING_ORG'
             : grant.legalEntityId
               ? 'LE'
               : 'ORG',
-      targetId: grant.siteId ?? grant.siteGroupId ?? grant.purchasingOrganizationId ?? grant.legalEntityId ?? null,
+      targetId:
+        grant.siteId ?? grant.salesOrganizationId ?? grant.purchasingOrganizationId ?? grant.legalEntityId ?? null,
     }));
 
     return {
@@ -409,12 +403,12 @@ export class UserPermissionsDomainService {
           taxRegime: le.taxRegime,
           parentId: le.parentId,
         })),
-      siteGroups: groups
-        .filter((g) => groupIds.has(g.id))
-        .map((g) => ({ id: g.id, name: g.name, code: g.code, parentId: g.parentId })),
       purchasingOrganizations: purchasingOrganizations
         .filter((po) => po.isActive && (hasOrgWideGrant || purchasingOrgIds.has(po.id)))
         .map((po) => ({ id: po.id, name: po.name, code: po.code })),
+      salesOrganizations: salesOrganizations
+        .filter((so) => so.isActive && (hasOrgWideGrant || salesOrgIds.has(so.id)))
+        .map((so) => ({ id: so.id, name: so.name, code: so.code, legalEntityId: so.legalEntityId })),
     };
   }
 
@@ -429,8 +423,7 @@ export class UserPermissionsDomainService {
     const site = await this.siteRepository.findById(siteId);
     if (!site) throw new NotFoundException('Site not found.');
 
-    // Nearest-wins target selection: site > nearer group > farther group > legal entity > org-wide
-    const chain = site.groupId ? await this.siteRepository.findGroupChainIds(site.groupId) : [];
+    // Nearest-wins target selection: site > legal entity > org-wide
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
 
     const snapshot = await this.catalogService.getActiveSnapshot();
@@ -438,7 +431,7 @@ export class UserPermissionsDomainService {
 
     // Grants from templates that target another site type are dropped BEFORE nearest-wins, so broader levels can still apply
     const typed = this.filterGrantsBySiteType(grants, snapshot ?? undefined, org?.businessCode ?? undefined, site.type);
-    const applicable = this.selectNearestGrants(typed, site, chain);
+    const applicable = this.selectNearestGrants(typed, site);
 
     // Compose each role's effective grants first: base template (live from the snapshot) ∪ additions − revoked
     const effectiveGrants = applicable.map((a) =>
@@ -464,33 +457,6 @@ export class UserPermissionsDomainService {
 
     this.logger.log(`Resolved ${features.length} features for user ${userId} at site ${siteId} (platform=${platform})`);
     return { features };
-  }
-
-  // Resolves SITE_GROUP-scoped features for a user at a site group: direct grant > nearest ancestor group > org-wide
-  private async getSiteGroupPermissions(
-    userId: string,
-    siteGroupId: string,
-    platform: ClientPlatform,
-    availableServices?: ServiceCode[],
-  ): Promise<{ features: PermissionFeature[] }> {
-    const group = await this.siteRepository.findSiteGroupById(siteGroupId);
-    if (!group) throw new ForbiddenException('Site group not found in this organization.');
-
-    const chain = await this.siteRepository.findGroupChainIds(siteGroupId);
-    const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
-    const applicable = this.selectNearestChainGrants(grants, chain, (g) => g.siteGroupId);
-
-    return this.resolveScopedFeatures(
-      userId,
-      group.organizationId,
-      applicable,
-      group.featureLocks ?? undefined,
-      'SITE_GROUP',
-      platform,
-      `site group ${siteGroupId}`,
-      undefined,
-      availableServices,
-    );
   }
 
   // Resolves PURCHASING_ORG-scoped features for a user at a purchasing organization: direct grant > org-wide
@@ -526,6 +492,32 @@ export class UserPermissionsDomainService {
     );
   }
 
+  // Resolves SALES_ORG-scoped features for a user at a sales organization: direct grant > org-wide
+  private async getSalesOrgPermissions(
+    userId: string,
+    salesOrganizationId: string,
+    platform: ClientPlatform,
+    availableServices?: ServiceCode[],
+  ): Promise<{ features: PermissionFeature[] }> {
+    const salesOrganization = await this.userRoleAssignmentRepository.findSalesOrganizationById(salesOrganizationId);
+    if (!salesOrganization) throw new ForbiddenException('Sales organization not found in this organization.');
+
+    const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
+    const applicable = this.selectNearestChainGrants(grants, [salesOrganizationId], (g) => g.salesOrganizationId);
+
+    return this.resolveScopedFeatures(
+      userId,
+      salesOrganization.organizationId,
+      applicable,
+      salesOrganization.featureLocks ?? undefined,
+      'SALES_ORG',
+      platform,
+      `sales organization ${salesOrganizationId}`,
+      undefined,
+      availableServices,
+    );
+  }
+
   // Resolves LE-scoped features for a user at a legal entity: direct grant > nearest ancestor LE > org-wide
   private async getLegalEntityPermissions(
     userId: string,
@@ -538,7 +530,7 @@ export class UserPermissionsDomainService {
 
     const entities = await this.siteRepository.findLegalEntitiesByOrg(legalEntity.organizationId);
     const parentMap = new Map(entities.map((le) => [le.id, le.parentId]));
-    const chain = this.groupChainFromMap(legalEntityId, parentMap);
+    const chain = this.parentChainFromMap(legalEntityId, parentMap);
     const grants = await this.userRoleAssignmentRepository.findGrantsByUser(userId);
     const applicable = this.selectNearestChainGrants(grants, chain, (g) => g.legalEntityId);
 
@@ -647,15 +639,9 @@ export class UserPermissionsDomainService {
   private selectNearestGrants(
     grants: AssignmentRoleGrants[],
     site: Pick<Site, 'id' | 'legalEntityId'>,
-    groupChainIds: string[],
   ): AssignmentRoleGrants[] {
     const direct = grants.filter((g) => g.siteId === site.id);
     if (direct.length) return direct;
-
-    for (const groupId of groupChainIds) {
-      const atGroup = grants.filter((g) => g.siteGroupId === groupId);
-      if (atGroup.length) return atGroup;
-    }
 
     if (site.legalEntityId) {
       const atLe = grants.filter((g) => g.legalEntityId === site.legalEntityId);
@@ -665,15 +651,15 @@ export class UserPermissionsDomainService {
     return grants.filter((g) => this.isOrgWide(g));
   }
 
-  // Whether an assignment targets no site, site group, legal entity or purchasing organization — an org-wide role
+  // Whether an assignment targets no site, legal entity, purchasing or sales organization — an org-wide role
   private isOrgWide(grant: AssignmentRoleGrants): boolean {
-    return !grant.siteId && !grant.siteGroupId && !grant.legalEntityId && !grant.purchasingOrganizationId;
+    return !grant.siteId && !grant.legalEntityId && !grant.purchasingOrganizationId && !grant.salesOrganizationId;
   }
 
-  // Walks a site's group chain (group + ancestors, nearest first) from a preloaded parent map
-  private groupChainFromMap(groupId: string | null, parentMap: Map<string, string | null>): string[] {
+  // Walks a node's chain (the node + its ancestors, nearest first) from a preloaded parent map
+  private parentChainFromMap(nodeId: string | null, parentMap: Map<string, string | null>): string[] {
     const chain: string[] = [];
-    let cursor = groupId;
+    let cursor = nodeId;
     let guard = 0;
     while (cursor && guard < 100 && !chain.includes(cursor)) {
       chain.push(cursor);

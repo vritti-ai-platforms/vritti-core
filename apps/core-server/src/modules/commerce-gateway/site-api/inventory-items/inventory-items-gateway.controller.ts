@@ -12,6 +12,7 @@ import {
   REPLENISHMENT_DTOS,
   type ReplenishmentDto,
 } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import { SetValuationDto } from '@commerce/inventory-item-sites/dto/request/set-valuation.dto';
 import { UpdateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item-location.dto';
 import type { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import type { InventoryItemLocationResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-location-response.dto';
@@ -21,6 +22,7 @@ import type { InventoryItemQuantTableResponseDto } from '@commerce/inventory-ite
 import type { SiteInventoryItemResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-response.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-stock-response.dto';
+import type { ItemValuationResponseDto } from '@commerce/inventory-item-sites/dto/response/item-valuation-response.dto';
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import type { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import type { SiteStockTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
@@ -72,6 +74,7 @@ import {
   ApiFindInventoryItemCounts,
   ApiFindSourcingRuleMoveDefaults,
   ApiFindSourcingRulesTable,
+  ApiFindValuation,
   ApiGetCandidatesTable,
   ApiGetLedgerTable,
   ApiGetLotsTable,
@@ -82,6 +85,7 @@ import {
   ApiPreviewSourcingRules,
   ApiPreviewSourcingRuleUpdate,
   ApiSetSitePurchasingData,
+  ApiSetValuation,
   ApiUpdateReplenishment,
   ApiUpdateSourcingRule,
 } from './docs/inventory-items-gateway.docs';
@@ -142,6 +146,18 @@ export class SiteInventoryItemsGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/sourcing-rules`);
     return this.service.createSourcingRules(id, dto);
+  }
+
+  // Sets an inventory item's price control and valuation price at the current site
+  @Patch(':id/setup/valuation')
+  @RequirePermission(SITE_INVENTORY_ITEMS.setup.edit)
+  @ApiSetValuation()
+  setValuation(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SetValuationDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/site/inventory-items/${id}/setup/valuation`);
+    return this.service.setValuation(id, dto);
   }
 
   // Changes how the current site replenishes an inventory item
@@ -359,6 +375,15 @@ export class SiteInventoryItemsGatewayController {
   findSiteItem(@Param('id', new ParseUUIDPipe()) id: string): Promise<InventoryItemSiteResponseDto | null> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.findSiteItem(id);
+  }
+
+  // Returns an inventory item's price control and valuation price at the current site
+  @Get(':id/setup/valuation')
+  @RequirePermission(SITE_INVENTORY_ITEMS.setup.view)
+  @ApiFindValuation()
+  findValuation(@Param('id', new ParseUUIDPipe()) id: string): Promise<ItemValuationResponseDto> {
+    this.logger.log(`GET /commerce-api/site/inventory-items/${id}/setup/valuation`);
+    return this.service.findValuation(id);
   }
 
   // Returns location-wise stock aggregates for an inventory item (sourced from inventory_item_quants)

@@ -12,8 +12,8 @@ import {
   type VersionSnapshot,
 } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
+import { SiteContextCacheService } from '@/context/site-context/site-context-cache.service';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
-import { SiteContextCacheService } from '@/site-context/site-context-cache.service';
 import { CatalogDomainRepository } from '../repositories/catalog.repository';
 
 @Injectable()

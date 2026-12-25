@@ -50,9 +50,10 @@ import { OrgWhatsappOtpsModule } from './modules/organization/whatsapp-otps/what
               parts.push(`set_config('app.le_id', $${values.length + 1}, true)`);
               values.push(r.legalEntityId);
             }
-            if (r.siteGroupId) {
-              parts.push(`set_config('app.site_group_id', $${values.length + 1}, true)`);
-              values.push(r.siteGroupId);
+            // A sales-org workspace: its legal entity comes in le_id, and the sales org's branch of every policy decides
+            if (r.salesOrgId) {
+              parts.push(`set_config('app.sales_org_id', $${values.length + 1}, true)`);
+              values.push(r.salesOrgId);
             }
             await client.query(`SELECT ${parts.join(', ')}`, values);
           },

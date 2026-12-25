@@ -3,36 +3,38 @@
 import { getSdk, type PayloadLike } from '@vritti/vap-sdk/payload';
 import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
+import { getCurrentParty } from './party.js';
 import { resolvePayload } from './payload-adapter.js';
 import { formField, type PartyActionState, returnToFrom, withPartyErrors } from './state.js';
 import { mintPointer, pointerSecret, pointerSid, VISITOR_COOKIE, VISITOR_TTL_SECONDS } from './visitor-pointer.js';
-import {
-  defaultCurrency,
-  resolveWorkspace,
-  type VisitorSessionRow,
-  visitorSessionExpiry,
-  workspaceCurrencies,
-} from './visitor-session.js';
+import { resolveWorkspace, type VisitorSessionRow, visitorSessionExpiry, type Workspace } from './visitor-session.js';
 
 // Changing where a visitor is shopping, as server actions a storefront imports directly.
 
-// Switches to one of the shop's stores.
-export async function setWorkspaceAction(_previous: PartyActionState, formData: FormData): Promise<PartyActionState> {
+// Chooses the store the visitor buys from, or clears the choice when the form names none.
+export async function setStoreAction(_previous: PartyActionState, formData: FormData): Promise<PartyActionState> {
   const returnTo = returnToFrom(formData);
   const payload = await resolvePayload();
-  const siteId = formField(formData, 'siteId');
-  if (!siteId) return { error: 'No store was chosen.' };
+  const siteId = formField(formData, 'siteId') || null;
 
   const result = await withPartyErrors(payload, async () => {
-    const site = await getSdk(payload).structure.findSite(siteId);
-    if (!site) return { error: 'That store is not available.', field: 'siteId' };
-
     const current = await resolveWorkspace();
-    const workspace = { siteId: site.id, legalEntityId: site.legalEntityId };
-    await writeWorkspace(payload, {
-      ...workspace,
-      currencyCode: await defaultCurrency(payload, workspace, current.currencyCode),
-    });
+    if (siteId) {
+      const organization = await getSdk(payload).structure.findSalesOrganization(current.salesOrganizationId);
+      const channel = organization?.channels.find((entry) => entry.id === current.channelId);
+      if (!channel?.deliveringSiteIds.includes(siteId)) {
+        return { error: 'That store is not available.', field: 'siteId' };
+      }
+    }
+
+    await writeWorkspace(payload, { ...current, siteId });
+    // A signed-in visitor's cart follows the store they chose, so its lines ship from it
+    const party = await getCurrentParty();
+    if (party?.partyId) {
+      await getSdk(payload)
+        .forContext({ ...current, siteId, partyId: party.partyId })
+        .cart.selectStore(siteId);
+    }
     return { ok: true };
   });
 
@@ -40,48 +42,24 @@ export async function setWorkspaceAction(_previous: PartyActionState, formData: 
   return result;
 }
 
-// Switches to selling at a legal entity's level rather than from one store.
-export async function setLegalEntityWorkspaceAction(
+// Switches the sales organization and channel the visitor buys through; the store choice starts over.
+export async function setSalesChannelAction(
   _previous: PartyActionState,
   formData: FormData,
 ): Promise<PartyActionState> {
   const returnTo = returnToFrom(formData);
   const payload = await resolvePayload();
-  const legalEntityId = formField(formData, 'legalEntityId');
-  if (!legalEntityId) return { error: 'Nothing was chosen.' };
+  const salesOrganizationId = formField(formData, 'salesOrganizationId');
+  const channelId = formField(formData, 'channelId');
+  if (!salesOrganizationId || !channelId) return { error: 'Nothing was chosen.' };
 
   const result = await withPartyErrors(payload, async () => {
-    const entity = await getSdk(payload).structure.findLegalEntity(legalEntityId);
-    if (!entity) return { error: 'That is not available.', field: 'legalEntityId' };
-
-    const current = await resolveWorkspace();
-    const workspace = { siteId: null, legalEntityId: entity.id };
-    await writeWorkspace(payload, {
-      ...workspace,
-      currencyCode: await defaultCurrency(payload, workspace, current.currencyCode),
-    });
-    return { ok: true };
-  });
-
-  revalidatePath(returnTo);
-  return result;
-}
-
-// Switches what the visitor is quoted in, leaving the store alone.
-export async function setCurrencyAction(_previous: PartyActionState, formData: FormData): Promise<PartyActionState> {
-  const returnTo = returnToFrom(formData);
-  const payload = await resolvePayload();
-  const currencyCode = formField(formData, 'currencyCode');
-  if (!currencyCode) return { error: 'No currency was chosen.' };
-
-  const result = await withPartyErrors(payload, async () => {
-    const workspace = await resolveWorkspace();
-    const offered = await workspaceCurrencies(payload, workspace);
-    if (!offered.includes(currencyCode)) {
-      return { error: 'This shop does not price in that currency.', field: 'currencyCode' };
+    const organization = await getSdk(payload).structure.findSalesOrganization(salesOrganizationId);
+    if (!organization?.channels.some((entry) => entry.id === channelId)) {
+      return { error: 'That is not available.', field: 'channelId' };
     }
 
-    await writeWorkspace(payload, { ...workspace, currencyCode });
+    await writeWorkspace(payload, { salesOrganizationId: organization.id, channelId, siteId: null });
     return { ok: true };
   });
 
@@ -91,17 +69,12 @@ export async function setCurrencyAction(_previous: PartyActionState, formData: F
 
 // The same two switches in the plain-form shape: `<form action={switchStoreAction}>`.
 export async function switchStoreAction(formData: FormData): Promise<void> {
-  await setWorkspaceAction({}, formData);
+  await setStoreAction({}, formData);
 }
 
-// The plain-form shape for the currency switch.
-export async function switchCurrencyAction(formData: FormData): Promise<void> {
-  await setCurrencyAction({}, formData);
-}
-
-// The plain-form shape for selling at a legal entity's level.
-export async function switchLegalEntityAction(formData: FormData): Promise<void> {
-  await setLegalEntityWorkspaceAction({}, formData);
+// The plain-form shape for the sales organization and channel switch.
+export async function switchSalesChannelAction(formData: FormData): Promise<void> {
+  await setSalesChannelAction({}, formData);
 }
 
 // The sid to write against, minting one when the visitor has none.
@@ -124,10 +97,7 @@ async function requirePointerSid(): Promise<string> {
 }
 
 // Writes the visitor's chosen context onto their session row, creating it on first use.
-async function writeWorkspace(
-  payload: PayloadLike,
-  workspace: { siteId: string | null; legalEntityId: string; currencyCode: string },
-): Promise<void> {
+async function writeWorkspace(payload: PayloadLike, workspace: Workspace): Promise<void> {
   const sid = await requirePointerSid();
 
   const { docs } = await payload.find({

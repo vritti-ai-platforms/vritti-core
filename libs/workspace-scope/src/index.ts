@@ -3,6 +3,7 @@ export {
   legalEntityIdColumn,
   organizationIdColumn,
   purchasingOrganizationIdColumn,
+  salesOrganizationIdColumn,
   siteDocumentColumns,
   siteIdColumn,
   siteStratum,
@@ -17,6 +18,7 @@ export {
   legalEntityOwnedPolicies,
   orgIsolationPolicy,
   purchasingOrgOwnedPolicies,
+  salesOrgOwnedPolicies,
   siteDocumentPolicies,
   workspaceHierarchyPolicies,
   workspaceScopePolicies,
@@ -24,12 +26,13 @@ export {
 export {
   currentLegalEntityId,
   currentPurchasingOrgId,
+  currentSalesOrgId,
   currentSiteId,
   LE_GUC,
   ORG_GUC,
   PURCHASING_ORG_GUC,
   readPurchasingOrgIds,
-  SITE_GROUP_GUC,
+  SALES_ORG_GUC,
   SITE_GUC,
 } from './settings';
 export {

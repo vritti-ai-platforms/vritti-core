@@ -1,0 +1,36 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Trim } from '@vritti/api-sdk/decorators';
+import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+
+export const PRICING_SCHEME_STEP_KINDS = ['ELEMENT', 'SUBTOTAL'] as const;
+
+export class PricingSchemeStepDto {
+  @ApiProperty({ example: 10 })
+  @IsInt()
+  @Min(1)
+  @Max(9990)
+  stepNumber: number;
+
+  @ApiProperty({ enum: PRICING_SCHEME_STEP_KINDS })
+  @IsIn(PRICING_SCHEME_STEP_KINDS)
+  kind: (typeof PRICING_SCHEME_STEP_KINDS)[number];
+
+  @ApiPropertyOptional({ description: 'The price element an ELEMENT step applies' })
+  @IsOptional()
+  @IsUUID('7')
+  priceElementId?: string;
+
+  @ApiPropertyOptional({ description: 'The label of a SUBTOTAL step', example: 'Net price' })
+  @IsOptional()
+  @Trim({ nullify: false })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  label?: string;
+
+  @ApiPropertyOptional({ description: 'The earlier step a percent is taken from', example: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  fromStepNumber?: number;
+}

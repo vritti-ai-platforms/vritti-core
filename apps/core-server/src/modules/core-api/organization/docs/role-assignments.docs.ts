@@ -6,7 +6,7 @@ export function ApiListOrgRoleAssignments() {
     ApiOperation({
       summary: 'List org-wide role assignments',
       description:
-        'Returns all role assignments with no site, site group, or legal entity target — org-wide assignments — with user and role names. Org resolved from the signed x-org-id header.',
+        'Returns all role assignments with no site, legal entity, purchasing or sales organization target — org-wide assignments — with user and role names. Org resolved from the signed x-org-id header.',
     }),
     ApiHeader({ name: 'x-timestamp', description: 'Unix seconds when the request was signed', required: true }),
     ApiHeader({

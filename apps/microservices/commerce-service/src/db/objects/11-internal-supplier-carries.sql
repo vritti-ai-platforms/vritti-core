@@ -29,7 +29,6 @@ AS $$
         (
           nullif(current_setting('app.le_id', true), '') IS NULL
           AND nullif(current_setting('app.site_id', true), '') IS NULL
-          AND nullif(current_setting('app.site_group_id', true), '') IS NULL
           AND nullif(current_setting('app.purchasing_org_id', true), '') IS NULL
         )
         OR EXISTS (

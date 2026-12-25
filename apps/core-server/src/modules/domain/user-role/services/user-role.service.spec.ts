@@ -6,7 +6,7 @@ import { SiteDomainRepository } from '@domain/site/repositories/site.repository'
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
+import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
 import { UserRoleAssignmentDomainRepository } from '../repositories/user-role-assignment.repository';
 import { UserRoleDomainService } from './user-role.service';

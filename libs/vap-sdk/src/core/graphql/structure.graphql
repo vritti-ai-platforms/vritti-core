@@ -21,3 +21,19 @@ query AppLegalEntities {
     sortOrder
   }
 }
+
+query AppSalesOrganizations {
+  appSalesOrganizations {
+    id
+    code
+    name
+    legalEntityId
+    sortOrder
+    channels {
+      id
+      code
+      name
+      deliveringSiteIds
+    }
+  }
+}

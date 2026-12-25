@@ -12,7 +12,7 @@ import {
   uuid,
   varchar,
 } from '@vritti/api-sdk/drizzle-pg-core';
-import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { fulfilmentTypeEnum } from './enums';
 import { inventoryItems } from './inventory-items';
@@ -64,7 +64,7 @@ export const offeringVariants = commerceSchema.table(
     unique('uq_offering_variants_offering_combination').on(table.offeringId, table.combinationKey),
     unique('uq_offering_variants_org_external_sku').on(table.organizationId, table.externalSku),
     index('idx_offering_variants_offering').on(table.offeringId, table.code),
-    ...scopeFromOwnerPolicies({ owner: offerings, fk: table.offeringId }),
+    orgIsolationPolicy(),
   ],
 );
 
@@ -90,11 +90,7 @@ export const offeringVariantValues = commerceSchema.table(
     unique('uq_offering_variant_values_variant_dimension').on(table.variantId, table.dimensionId),
     index('idx_offering_variant_values_value').on(table.valueId),
     index('idx_offering_variant_values_dimension').on(table.dimensionId),
-    ...scopeFromOwnerPolicies({
-      owner: offerings,
-      fk: table.variantId,
-      through: [{ table: offeringVariants, fk: (parent) => parent.offeringId }],
-    }),
+    orgIsolationPolicy(),
   ],
 );
 
@@ -120,11 +116,7 @@ export const offeringVariantAttributeValues = commerceSchema.table(
     unique('uq_offering_variant_attribute_values_variant_value').on(table.variantId, table.valueId),
     index('idx_offering_variant_attribute_values_value').on(table.valueId),
     index('idx_offering_variant_attribute_values_attribute').on(table.attributeId),
-    ...scopeFromOwnerPolicies({
-      owner: offerings,
-      fk: table.variantId,
-      through: [{ table: offeringVariants, fk: (parent) => parent.offeringId }],
-    }),
+    orgIsolationPolicy(),
   ],
 );
 
@@ -157,11 +149,7 @@ export const offeringBom = commerceSchema.table(
     unique('uq_offering_bom_variant_item_uom').on(table.variantId, table.inventoryItemId, table.uomId),
     index('idx_offering_bom_variant').on(table.variantId, table.sortOrder),
     index('idx_offering_bom_item').on(table.inventoryItemId),
-    ...scopeFromOwnerPolicies({
-      owner: offerings,
-      fk: table.variantId,
-      through: [{ table: offeringVariants, fk: (parent) => parent.offeringId }],
-    }),
+    orgIsolationPolicy(),
   ],
 );
 

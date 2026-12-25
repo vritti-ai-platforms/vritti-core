@@ -1,7 +1,7 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { pgPolicy } from '@vritti/api-sdk/drizzle-pg-core';
 import { WORKSPACE_ROLES, type WorkspaceRole, WorkspaceRoleValues } from '@vritti/platform/tenancy';
-import { LE_GUC, ORG_GUC, PURCHASING_ORG_GUC, SITE_GROUP_GUC, SITE_GUC, SITE_SET_WORKSPACE } from './settings';
+import { LE_GUC, ORG_GUC, PURCHASING_ORG_GUC, SALES_ORG_GUC, SITE_GUC } from './settings';
 
 export type WorkspaceCondition = { sql: string; byRole: Record<WorkspaceRole, string> };
 
@@ -15,26 +15,20 @@ export const forSite = (condition: string, comment?: string): WorkspaceBranch =>
   comment,
 });
 
-// Answers for a site group and a purchasing org alike, both being sets of sites
-export const forSiteSets = (condition: string, comment?: string): WorkspaceBranch => ({
-  roles: [WorkspaceRoleValues.PURCHASING_ORG, WorkspaceRoleValues.SITE_GROUP],
-  when: SITE_SET_WORKSPACE,
+// Answers for a sales org workspace
+export const forSalesOrg = (condition: string, comment?: string): WorkspaceBranch => ({
+  roles: [WorkspaceRoleValues.SALES_ORG],
+  when: `${SALES_ORG_GUC} is not null`,
   condition,
   comment,
 });
 
-// Answers for a purchasing org workspace alone
-export const forPurchasingOrg = (condition: string): WorkspaceBranch => ({
+// Answers for a purchasing org workspace
+export const forPurchasingOrg = (condition: string, comment?: string): WorkspaceBranch => ({
   roles: [WorkspaceRoleValues.PURCHASING_ORG],
   when: `${PURCHASING_ORG_GUC} is not null`,
   condition,
-});
-
-// Answers for a site group workspace alone
-export const forSiteGroup = (condition: string): WorkspaceBranch => ({
-  roles: [WorkspaceRoleValues.SITE_GROUP],
-  when: `${SITE_GROUP_GUC} is not null`,
-  condition,
+  comment,
 });
 
 // Answers for a legal entity workspace
@@ -53,8 +47,12 @@ export const forOrg = (condition: string, comment?: string): WorkspaceBranch => 
   comment,
 });
 
-// Builds a condition that takes the branch of the request's workspace — as one CASE and as each role's own branch
-export const byWorkspace = (branches: WorkspaceBranch[]): WorkspaceCondition => {
+// Builds a condition that takes the branch of the request's workspace — as one CASE and as each role's own branch. A
+// sales-org workspace also names its legal entity, so its branch always comes first — false when none is given — and
+// a sales org never falls through to the legal entity's or the organization's
+export const byWorkspace = (given: WorkspaceBranch[]): WorkspaceCondition => {
+  const salesOrg = given.find((branch) => branch.roles.includes(WorkspaceRoleValues.SALES_ORG)) ?? forSalesOrg('false');
+  const branches = [salesOrg, ...given.filter((branch) => branch !== salesOrg)];
   const sql = `
   case
 ${branches.map((branch) => `${branch.comment ? `    -- ${branch.comment}\n` : ''}    when ${branch.when} then ${branch.condition}`).join('\n')}
@@ -83,8 +81,8 @@ export const combineConditions = (
 
 const ROLE_POLICY_SUFFIX: Record<WorkspaceRole, string> = {
   [WorkspaceRoleValues.SITE]: 'site',
+  [WorkspaceRoleValues.SALES_ORG]: 'so',
   [WorkspaceRoleValues.PURCHASING_ORG]: 'po',
-  [WorkspaceRoleValues.SITE_GROUP]: 'sg',
   [WorkspaceRoleValues.LEGAL_ENTITY]: 'le',
   [WorkspaceRoleValues.ORG]: 'org',
 };

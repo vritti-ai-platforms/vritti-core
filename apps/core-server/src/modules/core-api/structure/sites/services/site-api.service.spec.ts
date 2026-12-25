@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { SalesAreaDomainService } from '@domain/sales-organization/services/sales-area.service';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { UserRoleDomainService } from '@domain/user-role/services/user-role.service';
 import { Test } from '@nestjs/testing';
@@ -10,6 +11,7 @@ import { SiteService } from './site-api.service';
 
 const ORG_ID = '019a0000-0000-7000-8000-000000000001';
 const LE_ID = '019a0000-0000-7000-8000-000000000002';
+const SALES_AREA_ID = '019a0000-0000-7000-8000-0000000000a1';
 const REG_TS = '019a0000-0000-7000-8000-000000000003';
 const REG_KA = '019a0000-0000-7000-8000-000000000004';
 const SITE_ID = '019a0000-0000-7000-8000-000000000005';
@@ -44,6 +46,7 @@ describe('SiteService (tax registration rule)', () => {
   let sites: { create: jest.Mock; update: jest.Mock; findById: jest.Mock };
   let parties: { listRegistrations: jest.Mock };
   let codes: { assertSiteCodeFree: jest.Mock; setSiteCode: jest.Mock };
+  let salesAreas: { findByIdInOrg: jest.Mock };
 
   beforeEach(async () => {
     sites = {
@@ -63,6 +66,11 @@ describe('SiteService (tax registration rule)', () => {
       assertSiteCodeFree: jest.fn().mockResolvedValue(undefined),
       setSiteCode: jest.fn().mockResolvedValue({ success: true }),
     };
+    salesAreas = {
+      findByIdInOrg: jest
+        .fn()
+        .mockResolvedValue({ id: SALES_AREA_ID, salesOrganizationName: 'Acme India', legalEntityId: LE_ID }),
+    };
     const moduleRef = await Test.createTestingModule({
       providers: [
         SiteService,
@@ -71,6 +79,7 @@ describe('SiteService (tax registration rule)', () => {
         { provide: StructureReferencesGatewayService, useValue: {} },
         { provide: InternalSupplierCodesGatewayService, useValue: codes },
         { provide: LegalEntityPartiesGatewayService, useValue: parties },
+        { provide: SalesAreaDomainService, useValue: salesAreas },
       ],
     }).compile();
     service = moduleRef.get(SiteService);
@@ -130,5 +139,29 @@ describe('SiteService (tax registration rule)', () => {
     await service.update(SITE_ID, { code: 'kom-wh', name: 'Kompally DC' });
     expect(codes.assertSiteCodeFree).not.toHaveBeenCalled();
     expect(codes.setSiteCode).not.toHaveBeenCalled();
+  });
+
+  it("sets a billing sales area of the site's own legal entity", async () => {
+    await service.update(SITE_ID, { billingSalesAreaId: SALES_AREA_ID });
+    expect(salesAreas.findByIdInOrg).toHaveBeenCalledWith(SALES_AREA_ID);
+    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { billingSalesAreaId: SALES_AREA_ID });
+  });
+
+  it('refuses a billing sales area of another legal entity (400)', async () => {
+    salesAreas.findByIdInOrg.mockResolvedValue({
+      id: SALES_AREA_ID,
+      salesOrganizationName: 'Other India',
+      legalEntityId: 'le-2',
+    });
+    await expect(service.update(SITE_ID, { billingSalesAreaId: SALES_AREA_ID })).rejects.toMatchObject({
+      response: { label: 'Other Legal Entity' },
+    });
+    expect(sites.update).not.toHaveBeenCalled();
+  });
+
+  it('clears the billing sales area without looking one up', async () => {
+    await service.update(SITE_ID, { billingSalesAreaId: null });
+    expect(salesAreas.findByIdInOrg).not.toHaveBeenCalled();
+    expect(sites.update).toHaveBeenCalledWith(SITE_ID, { billingSalesAreaId: null });
   });
 });

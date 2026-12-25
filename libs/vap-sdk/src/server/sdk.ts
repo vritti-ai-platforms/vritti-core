@@ -1,6 +1,6 @@
 import { resolveConfig, type VapSdkOptions } from '../core/config.js';
 import { createCartOperations } from '../core/domains/cart.js';
-import { createCatalogChannelsOperations } from '../core/domains/catalog-channels.js';
+import { createCatalogOperations } from '../core/domains/catalog.js';
 import { createCheckoutOperations } from '../core/domains/checkout.js';
 import { createDeliveryOperations } from '../core/domains/delivery.js';
 import { createOfferingsOperations } from '../core/domains/offerings.js';
@@ -35,14 +35,16 @@ export function createVapSdk(options: VapSdkOptions = {}) {
 
   // Configuration seeds the scope; the caller's own context wins.
   const scoped = (context: SdkContext): SdkContext => ({
+    salesOrganizationId: config.salesOrganizationId,
+    channelId: config.channelId,
     siteId: config.siteId,
     legalEntityId: config.legalEntityId,
     ...context,
   });
 
   const build = (rawContext: SdkContext = {}) => {
-    const { currencyCode, ...context } = scoped(rawContext);
-    const people = createPeopleOperations(client, withoutWorkspace(context), currencyCode);
+    const { channelId, ...context } = scoped(rawContext);
+    const people = createPeopleOperations(client, context, channelId);
     const whatsappOtp = createWhatsappOtpOperations(client, withoutWorkspace(context));
     const smsOtp = createSmsOtpOperations(client, withoutWorkspace(context));
     return {
@@ -50,12 +52,12 @@ export function createVapSdk(options: VapSdkOptions = {}) {
       whatsappOtp,
       smsOtp,
       people,
-      cart: createCartOperations(client, context, currencyCode),
-      catalogChannels: createCatalogChannelsOperations(client, context, currencyCode),
+      cart: createCartOperations(client, context, channelId),
+      catalog: createCatalogOperations(client, context, channelId),
       structure: createStructureOperations(client, context, config.siteTypes),
       offerings: createOfferingsOperations(client, context),
       payments: createPaymentsOperations(client, context, coreOrigin),
-      checkout: createCheckoutOperations(client, context, currencyCode, coreOrigin),
+      checkout: createCheckoutOperations(client, context, channelId, coreOrigin),
       delivery: createDeliveryOperations(client, context),
       auth: createAuthFlows(people, whatsappOtp, smsOtp),
     };
@@ -68,6 +70,8 @@ export function createVapSdk(options: VapSdkOptions = {}) {
     client,
 
     defaults: {
+      salesOrganizationId: config.salesOrganizationId ?? null,
+      channelId: config.channelId ?? null,
       siteId: config.siteId ?? null,
       legalEntityId: config.legalEntityId ?? null,
       siteTypes: config.siteTypes ?? [],

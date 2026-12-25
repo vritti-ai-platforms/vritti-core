@@ -11,6 +11,17 @@ export function ApiSelectApps() {
   );
 }
 
+export function ApiSelectDistributionChannels() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Distribution channel options',
+      description:
+        'In a sales organization workspace, the channels that sales organization sells through; in any other workspace, every channel of the organization.',
+    }),
+    ApiResponse({ status: 200, description: 'Select options.' }),
+  );
+}
+
 export function ApiSelectSites() {
   return applyDecorators(
     ApiOperation({

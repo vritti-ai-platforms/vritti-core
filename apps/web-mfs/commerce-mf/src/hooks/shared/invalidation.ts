@@ -1,21 +1,15 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { ATTRIBUTE_TEMPLATES_KEY as LE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/legal-entity/attribute-templates/keys';
-import { LE_CARTS_KEY } from '@/hooks/legal-entity/carts/keys';
-import { CATALOG_CHANNELS_KEY as LE_CATALOG_CHANNELS_KEY } from '@/hooks/legal-entity/catalog-channels/keys';
-import { CATALOGS_KEY as LE_CATALOGS_KEY } from '@/hooks/legal-entity/catalogs/keys';
 import { LE_CUSTOMER_BILLING_KEY } from '@/hooks/legal-entity/customer-billing/keys';
 import { DIMENSION_TEMPLATES_KEY as LE_DIMENSION_TEMPLATES_KEY } from '@/hooks/legal-entity/dimension-templates/keys';
 import { LE_ENTITY_DETAILS_KEY } from '@/hooks/legal-entity/entity-details/keys';
 import { GOODS_RECEIPTS_KEY as LE_GOODS_RECEIPTS_KEY } from '@/hooks/legal-entity/goods-receipts/keys';
 import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/legal-entity/inbound-deliveries/keys';
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
-import { OFFERINGS_KEY as LE_OFFERINGS_KEY } from '@/hooks/legal-entity/offerings/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as ORG_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/organization/attribute-templates/keys';
-import { CATALOG_CHANNELS_KEY as ORG_CATALOG_CHANNELS_KEY } from '@/hooks/organization/catalog-channels/keys';
-import { CATALOGS_KEY as ORG_CATALOGS_KEY } from '@/hooks/organization/catalogs/keys';
 import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
@@ -27,6 +21,7 @@ import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
 import { PARTY_TAX_REGISTRATIONS_KEY } from '@/hooks/organization/party-tax-registrations/keys';
 import { PAYMENT_TERMS_KEY } from '@/hooks/organization/payment-terms/keys';
 import { PEOPLE_KEY } from '@/hooks/organization/people/keys';
+import { PRICING_KEY } from '@/hooks/organization/pricing/keys';
 import { PURCHASING_GROUPS_KEY } from '@/hooks/organization/purchasing-groups/keys';
 import { STORAGE_TYPES_KEY } from '@/hooks/organization/storage-types/keys';
 import { ORG_SUPPLIERS_KEY } from '@/hooks/organization/suppliers/keys';
@@ -40,10 +35,9 @@ import { UOM_DIMENSIONS_KEY } from '@/hooks/organization/uom-dimensions/keys';
 import { PURCHASES_KEY as PO_PURCHASES_KEY } from '@/hooks/purchasing-org/purchases/keys';
 import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
+import { SO_CARTS_KEY } from '@/hooks/sales-org/carts/keys';
+import { SO_CATALOGS_KEY } from '@/hooks/sales-org/catalogs/keys';
 import { ATTRIBUTE_TEMPLATES_KEY as SITE_ATTRIBUTE_TEMPLATES_KEY } from '@/hooks/site/attribute-templates/keys';
-import { CARTS_KEY as SITE_CARTS_KEY } from '@/hooks/site/carts/keys';
-import { CATALOG_CHANNELS_KEY as SITE_CATALOG_CHANNELS_KEY } from '@/hooks/site/catalog-channels/keys';
-import { CATALOGS_KEY as SITE_CATALOGS_KEY } from '@/hooks/site/catalogs/keys';
 import { CUSTOMER_BILLING_KEY } from '@/hooks/site/customer-billing/keys';
 import { CUSTOMERS_KEY } from '@/hooks/site/customers/keys';
 import { DIMENSION_TEMPLATES_KEY as SITE_DIMENSION_TEMPLATES_KEY } from '@/hooks/site/dimension-templates/keys';
@@ -52,7 +46,6 @@ import { INBOUND_DELIVERIES_KEY as SITE_INBOUND_DELIVERIES_KEY } from '@/hooks/s
 import { INVENTORY_ITEM_QUANTS_KEY } from '@/hooks/site/inventory-item-quants/keys';
 import { INVENTORY_ITEMS_KEY as SITE_INVENTORY_ITEMS_KEY } from '@/hooks/site/inventory-items/keys';
 import { LOCATIONS_KEY } from '@/hooks/site/locations/keys';
-import { OFFERINGS_KEY as SITE_OFFERINGS_KEY } from '@/hooks/site/offerings/keys';
 import { ORDERS_KEY } from '@/hooks/site/orders/keys';
 import { OUTBOUND_DELIVERIES_KEY } from '@/hooks/site/outbound-deliveries/keys';
 import { POS_TERMINALS_KEY } from '@/hooks/site/pos-terminals/keys';
@@ -65,11 +58,8 @@ export const Tables = {
   attributeTemplates: 'attributeTemplates',
   cartItems: 'cartItems',
   carts: 'carts',
-  catalogChannels: 'catalogChannels',
-  catalogCurrencies: 'catalogCurrencies',
-  catalogListingChannelExclusions: 'catalogListingChannelExclusions',
-  catalogListingPrices: 'catalogListingPrices',
   catalogListings: 'catalogListings',
+  catalogPriceRecords: 'catalogPriceRecords',
   catalogs: 'catalogs',
   categories: 'categories',
   checkoutLines: 'checkoutLines',
@@ -163,6 +153,11 @@ export const Tables = {
   supplierQuotations: 'supplierQuotations',
   inventoryItemSourcingRules: 'inventoryItemSourcingRules',
   suppliers: 'suppliers',
+  priceListMembers: 'priceListMembers',
+  priceLists: 'priceLists',
+  priceSearchSequences: 'priceSearchSequences',
+  priceElements: 'priceElements',
+  pricingSchemes: 'pricingSchemes',
   taxClassGroups: 'taxClassGroups',
   taxClasses: 'taxClasses',
   taxComponents: 'taxComponents',
@@ -218,6 +213,10 @@ const PICKERS = {
   suppliers: selectResolveKey('commerce-api/select-api/suppliers'),
   storageTypes: selectResolveKey('commerce-api/select-api/storage-types'),
   supplierItems: selectResolveKey('commerce-api/select-api/supplier-items'),
+  priceElements: selectResolveKey('commerce-api/select-api/price-elements'),
+  priceLists: selectResolveKey('commerce-api/select-api/price-lists'),
+  priceSearchSequences: selectResolveKey('commerce-api/select-api/price-search-sequences'),
+  pricingSchemes: selectResolveKey('commerce-api/select-api/pricing-schemes'),
   taxClasses: selectResolveKey('commerce-api/select-api/tax-classes'),
   taxComponents: selectResolveKey('commerce-api/select-api/tax-components'),
   taxGroups: selectResolveKey('commerce-api/select-api/tax-groups'),
@@ -245,81 +244,17 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_ATTRIBUTE_TEMPLATES_KEY,
     PICKERS.attributeTemplates,
   ],
-  [Tables.cartItems]: [SITE_CARTS_KEY, LE_CARTS_KEY],
-  [Tables.carts]: [SITE_CARTS_KEY, LE_CARTS_KEY],
-  [Tables.catalogChannels]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PEOPLE_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
-  ],
-  [Tables.catalogCurrencies]: [
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-  ],
-  [Tables.catalogListingChannelExclusions]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-  ],
-  [Tables.catalogListingPrices]: [
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PEOPLE_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
-  ],
+  [Tables.cartItems]: [SO_CARTS_KEY, PEOPLE_KEY],
+  [Tables.carts]: [SO_CARTS_KEY, PEOPLE_KEY],
   [Tables.catalogListings]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
+    SO_CATALOGS_KEY,
     PEOPLE_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
     PICKERS.inventoryItemMrps,
     PICKERS.offeringVariants,
     PICKERS.offerings,
   ],
-  [Tables.catalogs]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PICKERS.catalogs,
-  ],
+  [Tables.catalogPriceRecords]: [SO_CATALOGS_KEY, PEOPLE_KEY],
+  [Tables.catalogs]: [SO_CATALOGS_KEY, PICKERS.catalogs],
   [Tables.categories]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -460,12 +395,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     ORG_INVENTORY_ITEMS_KEY,
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
     PICKERS.inventoryItemMrps,
   ],
   [Tables.inventoryItemQuantCosts]: [],
@@ -538,8 +467,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     STOCK_ADJUSTMENTS_KEY,
     LOCATIONS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
     CATEGORIES_KEY,
     PACKAGING_TYPES_KEY,
     UOM_KEY,
@@ -571,48 +498,17 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.locations,
     PICKERS.posTerminalLocations,
   ],
-  [Tables.offeringAttributeValues]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringAttributes]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringBom]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY, PICKERS.inventoryItemMrps],
-  [Tables.offeringDimensionValues]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringDimensions]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringVariantAttributeValues]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringVariantValues]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
-  [Tables.offeringVariants]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PEOPLE_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
-    PICKERS.offeringVariants,
-    PICKERS.offerings,
-  ],
-  [Tables.offerings]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PEOPLE_KEY,
-    CATEGORIES_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
-    PICKERS.offeringVariants,
-    PICKERS.offerings,
-  ],
+  [Tables.offeringAttributeValues]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringAttributes]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringBom]: [ORG_OFFERINGS_KEY, PICKERS.inventoryItemMrps],
+  [Tables.offeringDimensionValues]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringDimensions]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringVariantAttributeValues]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringVariantValues]: [ORG_OFFERINGS_KEY],
+  [Tables.offeringVariants]: [ORG_OFFERINGS_KEY, PEOPLE_KEY, PICKERS.offeringVariants, PICKERS.offerings],
+  [Tables.offerings]: [ORG_OFFERINGS_KEY, PEOPLE_KEY, CATEGORIES_KEY, PICKERS.offeringVariants, PICKERS.offerings],
   [Tables.orderItemComponents]: [ORDERS_KEY],
-  [Tables.orderItems]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY, ORDERS_KEY],
+  [Tables.orderItems]: [ORG_OFFERINGS_KEY, ORDERS_KEY],
   [Tables.orderManualPayments]: [ORDERS_KEY],
   [Tables.orders]: [ORDERS_KEY, OUTBOUND_DELIVERIES_KEY],
   [Tables.outboundDeliveries]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
@@ -640,8 +536,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_ENTITY_DETAILS_KEY,
     PEOPLE_KEY,
     TAX_JURISDICTIONS_KEY,
-    SITE_CARTS_KEY,
-    LE_CARTS_KEY,
     PICKERS.companies,
     PICKERS.people,
     PICKERS.receivableInboundDeliveries,
@@ -725,18 +619,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PAYMENT_TERMS_KEY,
     PICKERS.paymentTerms,
   ],
-  [Tables.posTerminals]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    POS_TERMINALS_KEY,
-  ],
+  [Tables.posTerminals]: [ORG_OFFERINGS_KEY, POS_TERMINALS_KEY],
   [Tables.purchaseItemAllocations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PICKERS.siteSuppliers, PICKERS.suppliers],
   [Tables.purchaseItems]: [
     SITE_PURCHASES_KEY,
@@ -942,6 +825,11 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
   ],
+  [Tables.priceElements]: [PRICING_KEY, PICKERS.priceElements],
+  [Tables.priceListMembers]: [SO_CATALOGS_KEY],
+  [Tables.priceLists]: [PRICING_KEY, PICKERS.priceLists, SO_CATALOGS_KEY],
+  [Tables.priceSearchSequences]: [PRICING_KEY, PICKERS.priceSearchSequences],
+  [Tables.pricingSchemes]: [PRICING_KEY, PICKERS.pricingSchemes],
   [Tables.taxClassGroups]: [TAX_CLASSES_KEY, TAX_GROUPS_KEY],
   [Tables.taxClasses]: [
     SITE_PURCHASES_KEY,
@@ -950,8 +838,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
     TAX_CLASSES_KEY,
     TAX_GROUPS_KEY,
     CATEGORIES_KEY,
@@ -992,11 +878,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     STOCK_ADJUSTMENTS_KEY,
     LOCATIONS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
     CATEGORIES_KEY,
     PACKAGING_TYPES_KEY,
     UOM_KEY,
@@ -1011,15 +892,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.uomDimensions]: [UOM_DIMENSIONS_KEY, PICKERS.uom],
   [Tables.wishlistItems]: [PEOPLE_KEY],
-  [Tables.externalCoreApps]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-    PICKERS.apps,
-  ],
+  [Tables.externalCoreApps]: [ORG_OFFERINGS_KEY, PICKERS.apps],
   [Tables.externalCoreLegalEntities]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -1028,14 +901,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PO_SUPPLIERS_KEY,
     LE_INVENTORY_ITEMS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
     ORG_ATTRIBUTE_TEMPLATES_KEY,
     LE_ATTRIBUTE_TEMPLATES_KEY,
     SITE_ATTRIBUTE_TEMPLATES_KEY,
@@ -1050,14 +915,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
     ORG_ATTRIBUTE_TEMPLATES_KEY,
     LE_ATTRIBUTE_TEMPLATES_KEY,
     SITE_ATTRIBUTE_TEMPLATES_KEY,
@@ -1077,14 +934,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PO_SUPPLIERS_KEY,
     LE_INVENTORY_ITEMS_KEY,
     ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
     ORG_ATTRIBUTE_TEMPLATES_KEY,
     LE_ATTRIBUTE_TEMPLATES_KEY,
     SITE_ATTRIBUTE_TEMPLATES_KEY,
@@ -1094,17 +943,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.inventoryItems,
     PICKERS.sites,
   ],
-  [Tables.externalCoreTableStates]: [
-    ORG_OFFERINGS_KEY,
-    LE_OFFERINGS_KEY,
-    SITE_OFFERINGS_KEY,
-    ORG_CATALOGS_KEY,
-    LE_CATALOGS_KEY,
-    SITE_CATALOGS_KEY,
-    ORG_CATALOG_CHANNELS_KEY,
-    LE_CATALOG_CHANNELS_KEY,
-    SITE_CATALOG_CHANNELS_KEY,
-  ],
+  [Tables.externalCoreTableStates]: [ORG_OFFERINGS_KEY],
   [Tables.externalCoreUsers]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -1114,7 +953,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.users,
   ],
   [Tables.externalPaymentsPaymentIntents]: [ORDERS_KEY],
-  [Tables.externalStorefrontProductStatuses]: [ORG_OFFERINGS_KEY, LE_OFFERINGS_KEY, SITE_OFFERINGS_KEY],
+  [Tables.externalStorefrontProductStatuses]: [ORG_OFFERINGS_KEY],
 };
 
 // Checks whether every segment of prefix matches the start of key

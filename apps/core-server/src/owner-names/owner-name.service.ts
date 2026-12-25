@@ -1,6 +1,7 @@
 import { LegalEntityDomainRepository } from '@domain/legal-entity/repositories/legal-entity.repository';
 import { OrganizationDomainRepository } from '@domain/organization/repositories/organization.repository';
 import { PurchasingOrganizationDomainRepository } from '@domain/purchasing-organization/repositories/purchasing-organization.repository';
+import { SalesOrganizationDomainRepository } from '@domain/sales-organization/repositories/sales-organization.repository';
 import { SiteDomainRepository } from '@domain/site/repositories/site.repository';
 import { Injectable } from '@nestjs/common';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
@@ -35,6 +36,7 @@ export class OwnerNameService {
     private readonly legalEntityRepository: LegalEntityDomainRepository,
     private readonly siteRepository: SiteDomainRepository,
     private readonly purchasingOrganizationRepository: PurchasingOrganizationDomainRepository,
+    private readonly salesOrganizationRepository: SalesOrganizationDomainRepository,
     private readonly cache: OwnerNameCacheService,
   ) {}
 
@@ -212,6 +214,23 @@ export class OwnerNameService {
     });
   }
 
+  // Fills each row's sales organization name; one that no longer exists is an error
+  async withSalesOrgNames<T extends { salesOrganizationId: string }>(
+    orgId: string,
+    rows: T[],
+  ): Promise<(T & { salesOrganizationName: string })[]> {
+    const ids = [...new Set(rows.map((row) => row.salesOrganizationId))];
+    const names = await this.namesFor('salesOrg', ids, (missing) =>
+      this.salesOrganizationRepository.findByIds(orgId, missing),
+    );
+    return rows.map((row) => {
+      const name = names.get(row.salesOrganizationId);
+      if (name === undefined)
+        throw new NotFoundException(`Sales organization ${row.salesOrganizationId} was not found.`);
+      return { ...row, salesOrganizationName: name };
+    });
+  }
+
   // Fills each row's legal entity name; one that no longer exists is an error
   async withLegalEntityNames<T extends { legalEntityId: string }>(
     orgId: string,
@@ -351,7 +370,7 @@ export class OwnerNameService {
 
   // Serves what the cache holds and reads only the rest, caching whatever it had to fetch
   private async namesFor(
-    kind: 'org' | 'le' | 'purchasingOrg' | 'site',
+    kind: 'org' | 'le' | 'purchasingOrg' | 'salesOrg' | 'site',
     ids: string[],
     fetch: (missing: string[]) => Promise<{ id: string; name: string }[]>,
   ): Promise<Map<string, string>> {

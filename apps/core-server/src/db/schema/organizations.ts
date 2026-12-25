@@ -15,7 +15,7 @@ export const organizations = coreSchema.table('organizations', {
   plan: orgPlanEnum('plan').notNull().default('FREE'),
   planCode: varchar('plan_code', { length: 100 }),
   businessCode: varchar('business_code', { length: 100 }),
-  // ISO 4217. Pushed from cloud; prices org and site-group workspaces, which hold no ledger of their own
+  // ISO 4217. Pushed from cloud; prices the org workspace, which holds no ledger of its own
   defaultCurrencyCode: char('default_currency_code', { length: 3 }).notNull(),
   // ISO 3166-1 alpha-2. Pushed from cloud; the country org-level screens open on
   countryCode: char('country_code', { length: 2 }).notNull(),

@@ -7,7 +7,6 @@ import { OfferingDetailSkeleton } from '@/components/offerings/OfferingDetailSke
 import { VariantDetailSkeleton } from '@/components/offerings/tabs/variants/VariantDetailSkeleton';
 import { OfferingDetailPage } from './OfferingDetailPage';
 import { OfferingsPage } from './OfferingsPage';
-import { OfferingChannelPage } from './tabs/channels/OfferingChannelPage';
 import { GenerateVariantsPage } from './tabs/variants/GenerateVariantsPage';
 import { VariantDetailPage } from './tabs/variants/VariantDetailPage';
 
@@ -30,11 +29,6 @@ const routes: RouteObject[] = [
   { path: ':slug/:tab?', element: gated(ORG_OFFERINGS.view, <OfferingDetailPage />) },
   // Three segments, so it never collides with the two-segment tab route above
   { path: ':slug/variants/generate', element: gated(ORG_OFFERINGS.variants.add, <GenerateVariantsPage />) },
-  // Three segments again, so it never collides with the two-segment tab route
-  {
-    path: ':slug/channels/:targetSlug',
-    element: gated(ORG_OFFERINGS.channels.view, <OfferingChannelPage />),
-  },
   // Ranks below the static `generate` above — React Router prefers a literal segment over a param
   {
     path: ':slug/variants/:variantSlug',

@@ -1,4 +1,4 @@
-import type { StaffWishlistItemDto } from '@domain/wishlist/dto/entity/wishlist.dto';
+import { SavedItemDto } from '@domain/wishlist/dto/entity/wishlist.dto';
 import { WishlistDomainService } from '@domain/wishlist/services/wishlist.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -9,9 +9,11 @@ export class PeopleShopperController {
 
   constructor(private readonly wishlist: WishlistDomainService) {}
 
+  // Everything a person has saved, across every storefront
   @MessagePattern({ cmd: 'org.people.wishlist.list' })
-  listWishlist(@Payload() data: { partyId: string; currencyCode: string }): Promise<StaffWishlistItemDto[]> {
+  async listWishlist(@Payload() data: { partyId: string }): Promise<SavedItemDto[]> {
     this.logger.log(`people.wishlist.list — partyId: ${data.partyId}`);
-    return this.wishlist.findAllForParty(data.partyId, data.currencyCode);
+    const lines = await this.wishlist.findAllLinesForParty(data.partyId);
+    return lines.map((line) => SavedItemDto.from(line));
   }
 }

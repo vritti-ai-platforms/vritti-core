@@ -8,10 +8,12 @@ import { BulkSetSiteItemsPurchasingGroupDto } from '@commerce/inventory-item-sit
 import { BulkSiteItemsDto } from '@commerce/inventory-item-sites/dto/request/bulk-site-items.dto';
 import { CREATE_SITE_ITEM_DTOS } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import { REPLENISHMENT_DTOS } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import { SetValuationDto } from '@commerce/inventory-item-sites/dto/request/set-valuation.dto';
 import { InventoryItemLedgerTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-table-response.dto';
 import { InventoryItemLotTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-lot-table-response.dto';
 import { InventoryItemQuantTableResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-quant-table-response.dto';
 import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
+import { ItemValuationResponseDto } from '@commerce/inventory-item-sites/dto/response/item-valuation-response.dto';
 import { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
@@ -75,6 +77,30 @@ export function ApiBulkAddToSite() {
 }
 
 // Swagger decorator for PATCH :id/setup
+export function ApiSetValuation() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set an inventory item's valuation price at the site",
+      description:
+        'Sets how the item is valued at the current site and what one stock unit is worth there. With a moving average every receipt is averaged into the price; a standard price stays until it is set again.',
+    }),
+    ApiParam({ name: 'id', description: 'Inventory item ID' }),
+    ApiBody({ type: SetValuationDto }),
+    ApiResponse({ status: 200, description: 'Valuation price updated.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: "The price is not above zero or not in the legal entity's currency." }),
+    ApiResponse({ status: 404, description: 'The site does not carry this item.' }),
+  );
+}
+
+export function ApiFindValuation() {
+  return applyDecorators(
+    ApiOperation({ summary: "Get an inventory item's valuation price at the site" }),
+    ApiParam({ name: 'id', description: 'Inventory item ID' }),
+    ApiResponse({ status: 200, type: ItemValuationResponseDto }),
+    ApiResponse({ status: 404, description: 'The site does not carry this item.' }),
+  );
+}
+
 export function ApiUpdateReplenishment() {
   return applyDecorators(
     ApiOperation({

@@ -1,0 +1,55 @@
+fragment ListingFields on CatalogListing {
+  id
+  code
+  name
+  price {
+    ...MoneyFields
+  }
+}
+
+query CatalogListings($channelId: ID!, $filters: [FilterInput!], $page: Int, $perPage: Int, $sort: ListingSort) {
+  catalogListings(channelId: $channelId, filters: $filters, page: $page, perPage: $perPage, sort: $sort) {
+    items {
+      ...ListingFields
+    }
+    total
+    page
+    perPage
+    filters {
+      kind
+      code
+      name
+      sortOrder
+      values {
+        code
+        name
+        count
+      }
+    }
+  }
+}
+
+query CatalogListingByCode($channelId: ID!, $code: String!) {
+  catalogListingByCode(channelId: $channelId, code: $code) {
+    listing {
+      ...ListingFields
+    }
+    axes {
+      code
+      name
+      sortOrder
+      options {
+        code
+        name
+        selected
+        variantCode
+      }
+    }
+  }
+}
+
+query CatalogListingsByCodes($channelId: ID!, $codes: [String!]!, $filters: [FilterInput!]) {
+  catalogListingsByCodes(channelId: $channelId, codes: $codes, filters: $filters) {
+    ...ListingFields
+  }
+}

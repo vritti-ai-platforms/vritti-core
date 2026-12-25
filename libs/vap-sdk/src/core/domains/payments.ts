@@ -54,8 +54,11 @@ export type PaymentIntent = {
   createdAt: string;
 };
 
-// What every payment takes, whatever it is for
-type PaymentIntentBase = {
+// A payment for anything the app sells, at the store or legal entity the request names. A cart's checkout is paid with
+// `checkout.pay` instead
+export type CreatePaymentIntentInput = {
+  amount: Money;
+  reference: PaymentReference;
   description?: string;
   customer?: { name?: string; email?: string; phone?: string };
   idempotencyKey: string;
@@ -68,12 +71,6 @@ type PaymentIntentBase = {
   returnUrl?: string;
   checkoutUrl?: string;
 };
-
-// A payment for anything the app sells, or for a checkout from `checkout.start` — whose amount, reference and stores
-// come from the checkout. Paying a checkout again opens a new payment and cancels the earlier one still waiting
-export type CreatePaymentIntentInput =
-  | (PaymentIntentBase & { amount: Money; reference: PaymentReference; checkoutId?: never })
-  | (PaymentIntentBase & { checkoutId: string; amount?: never; reference?: never });
 
 export type GatewayResponse = { orderId: string; paymentId: string; signature: string };
 
@@ -151,12 +148,8 @@ export function createPaymentsOperations(client: ApolloClient, context: RequestC
             mutation: CREATE_PAYMENT_INTENT,
             variables: {
               input: {
-                ...(input.amount && input.reference
-                  ? {
-                      amount: { currency: input.amount.currency, value: input.amount.value },
-                      reference: { type: input.reference.type, id: input.reference.id },
-                    }
-                  : { checkoutId: input.checkoutId }),
+                amount: { currency: input.amount.currency, value: input.amount.value },
+                reference: { type: input.reference.type, id: input.reference.id },
                 paymentMethod: input.paymentMethod,
                 description: input.description,
                 customer: input.customer,

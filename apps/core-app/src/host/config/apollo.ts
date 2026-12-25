@@ -10,8 +10,7 @@ const created = createApolloClient({
   getToken,
   resolveBaseURL: getStoredMobileBaseURL,
   // Tenant + platform headers mirror the axios interceptor; Authorization is added from the token.
-  // The active workspace resolves to exactly one context header (x-site-id / x-sg-id / x-po-id / x-le-id /
-  // x-org-id).
+  // The active workspace resolves to exactly one context header (x-site-id / x-po-id / x-le-id / x-org-id).
   buildHeaders: () => ({
     'X-Platform': Platform.OS,
     ...getActiveWorkspaceHeader(),

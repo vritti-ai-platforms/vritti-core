@@ -7,16 +7,9 @@ import {
   inventoryItems,
   type NewOfferingBomLine,
   offeringBom,
-  offerings,
   offeringVariants,
-  ownedByWorkspaceExpression,
   uom,
 } from '@/db/schema';
-
-export interface BomOfferingRef {
-  id: string;
-  isOwned: boolean;
-}
 
 export interface BomVariantRef {
   id: string;
@@ -42,16 +35,6 @@ export class OfferingBomDomainRepository extends PrimaryBaseRepository<typeof of
       })
       .from(offeringVariants)
       .where(eq(offeringVariants.id, variantId))
-      .limit(1);
-    return row;
-  }
-
-  // The offering above the variant, for the ownership check a write needs
-  async findOffering(offeringId: string): Promise<BomOfferingRef | undefined> {
-    const [row] = await this.db
-      .select({ id: offerings.id, isOwned: ownedByWorkspaceExpression(offerings) })
-      .from(offerings)
-      .where(eq(offerings.id, offeringId))
       .limit(1);
     return row;
   }

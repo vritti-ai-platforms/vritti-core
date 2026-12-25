@@ -1,4 +1,5 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
+import type { ItemValuationDto } from '@domain/inventory-item-sites/dto/entity/item-valuation.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
 import { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
@@ -9,7 +10,9 @@ import {
   type CreateSiteItemDto,
 } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import { REPLENISHMENT_DTOS, type ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
+import { SetValuationDto } from '@domain/inventory-item-sites/dto/request/set-valuation.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
 import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
@@ -19,7 +22,8 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { SiteStockTableRowDto } from './dto/entity/site-stock-table-row.dto';
 import { SiteInventoryItemsService } from './services/inventory-items-root.service';
 
@@ -27,7 +31,10 @@ import { SiteInventoryItemsService } from './services/inventory-items-root.servi
 export class InventoryItemsRootController {
   private readonly logger = new Logger(InventoryItemsRootController.name);
 
-  constructor(private readonly rootService: SiteInventoryItemsService) {}
+  constructor(
+    private readonly rootService: SiteInventoryItemsService,
+    private readonly itemValuationService: ItemValuationDomainService,
+  ) {}
 
   // Adds an item to the current site with how it is replenished here
   @MessagePattern({ cmd: 'site.inventoryItems.setup.create' })
@@ -53,6 +60,13 @@ export class InventoryItemsRootController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.update — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.updateReplenishment(dto);
+  }
+
+  // Sets an item's price control and valuation price at the current site
+  @MessagePattern({ cmd: 'site.inventoryItems.setup.setValuation' })
+  setValuation(@Payload() dto: SetValuationDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.setValuation — inventoryItemId: ${dto.inventoryItemId}`);
+    return this.itemValuationService.setPrice(dto, headers);
   }
 
   // Stops the current site buying an item, with why
@@ -126,6 +140,13 @@ export class InventoryItemsRootController {
   findSiteItem(@Payload() dto: SiteItemRefDto): Promise<InventoryItemSiteDto | null> {
     this.logger.log(`site.inventoryItems.setup.find — inventoryItemId: ${dto.inventoryItemId}`);
     return this.rootService.findSiteItem(dto.inventoryItemId);
+  }
+
+  // Returns an item's price control and valuation price at the current site
+  @MessagePattern({ cmd: 'site.inventoryItems.setup.findValuation' })
+  findValuation(@Payload() dto: SiteItemRefDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<ItemValuationDto> {
+    this.logger.log(`site.inventoryItems.setup.findValuation — inventoryItemId: ${dto.inventoryItemId}`);
+    return this.itemValuationService.find(dto.inventoryItemId, headers.siteId, headers.leCurrencyCode);
   }
 
   // Removes an item from the current site

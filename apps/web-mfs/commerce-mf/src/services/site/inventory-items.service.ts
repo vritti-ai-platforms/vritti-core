@@ -9,6 +9,7 @@ import type {
   SiteInventoryItemCounts,
   SiteStockTableResponse,
 } from '@/schemas/inventory-items';
+import type { ItemValuationData, SetItemValuationFormData } from '@/schemas/item-valuation';
 import type { SetPurchasingGroupPayload } from '@/schemas/purchasing-groups';
 import type {
   AddToSitePayload,
@@ -52,6 +53,11 @@ export function bulkAddToSite(data: BulkAddToSitePayload): Promise<SuccessRespon
   return axios.post<SuccessResponse>(`${BASE}/setup/bulk`, data).then((r) => r.data);
 }
 
+// Sets an item's price control and valuation price at the current site
+export function setItemValuation(inventoryItemId: string, data: SetItemValuationFormData): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${inventoryItemId}/setup/valuation`, data).then((r) => r.data);
+}
+
 // Changes how the current site replenishes an item
 export function updateReplenishment(inventoryItemId: string, data: ReplenishmentPayload): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${inventoryItemId}/setup`, data).then((r) => r.data);
@@ -90,6 +96,13 @@ export function bulkSetSiteItemsPurchasingGroup(
 // How the current site carries an item, or null while it does not
 export function getSiteItem(inventoryItemId: string): Promise<InventoryItemSiteData | null> {
   return axios.get<InventoryItemSiteData | null>(`${BASE}/${inventoryItemId}/setup`).then((r) => r.data);
+}
+
+// An item's price control and valuation price at the current site
+export function getItemValuation(inventoryItemId: string): Promise<ItemValuationData> {
+  return axios
+    .get<ItemValuationData>(`${BASE}/${inventoryItemId}/setup/valuation`, { showSuccessToast: false })
+    .then((r) => r.data);
 }
 
 // Removes an item from the current site

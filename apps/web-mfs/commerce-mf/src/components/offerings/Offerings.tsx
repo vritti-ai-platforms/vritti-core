@@ -57,12 +57,6 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
         enableSorting: false,
       },
       {
-        accessorKey: 'ownerName',
-        header: 'Owner',
-        cell: ({ row }) => <Badge variant="secondary">{row.original.ownerName}</Badge>,
-        enableSorting: false,
-      },
-      {
         accessorKey: 'dimensionCount',
         header: 'Dimensions',
         cell: ({ row }) => <NumberCell value={row.original.dimensionCount} />,
@@ -84,9 +78,7 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
               permission={PERMISSIONS.toggle}
               disabled={!row.original.canMarkActive}
               isLoading={setStatusMutation.isPending}
-              disabledTip={
-                row.original.canEdit ? 'Generate a variant first' : 'This offering belongs to a wider scope.'
-              }
+              disabledTip="Generate a variant first"
               onCheckedChange={(isActive) => setStatusMutation.mutate({ id: row.original.id, isActive })}
               ariaLabel={`Mark ${row.original.name} active`}
             />
@@ -203,7 +195,6 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
             { key: 'code', label: 'Code' },
             { key: 'name', label: 'Name' },
             { key: 'fulfilmentType', label: 'Fulfilment' },
-            { key: 'ownerName', label: 'Owner' },
             { key: 'dimensionCount', label: 'Dimensions' },
             { key: 'variantCount', label: 'Variants' },
             { key: 'isActive', label: 'Status' },

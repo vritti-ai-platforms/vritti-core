@@ -5,7 +5,7 @@ const TTL_SECONDS = 5 * 60;
 const PREFIX = 'owner:name';
 
 // A site's or purchasing organization's code is cached beside its name: rows that name one often show both
-export type OwnerKind = 'org' | 'le' | 'purchasingOrg' | 'purchasingOrgCode' | 'site' | 'siteCode';
+export type OwnerKind = 'org' | 'le' | 'purchasingOrg' | 'purchasingOrgCode' | 'salesOrg' | 'site' | 'siteCode';
 
 @Injectable()
 export class OwnerNameCacheService {

@@ -13,7 +13,6 @@ import {
   offerings,
   offeringVariantAttributeValues,
   offeringVariants,
-  ownedByWorkspaceExpression,
 } from '@/db/schema';
 import type { AttributeValueSource } from '../dto/entity/offering-attribute.dto';
 
@@ -29,18 +28,11 @@ export class OfferingAttributesDomainRepository extends PrimaryBaseRepository<ty
 
   // The parent offering, read here rather than through the offerings module — a domain module owns its own cross-table
   // reads.
-  async findOffering(
-    offeringId: string,
-    options: { requireOwned?: boolean } = {},
-  ): Promise<{ id: string; code: string; name: string } | undefined> {
+  async findOffering(offeringId: string): Promise<{ id: string; code: string; name: string } | undefined> {
     const [row] = await this.db
       .select({ id: offerings.id, code: offerings.code, name: offerings.name })
       .from(offerings)
-      .where(
-        options.requireOwned
-          ? sql`${offerings.id} = ${offeringId} and ${ownedByWorkspaceExpression(offerings)}`
-          : eq(offerings.id, offeringId),
-      )
+      .where(eq(offerings.id, offeringId))
       .limit(1);
     return row;
   }

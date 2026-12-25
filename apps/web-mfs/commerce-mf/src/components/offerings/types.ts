@@ -1,13 +1,11 @@
-import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
+import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
   AddBomLineData,
   BulkSetVariantsAttributeData,
-  ChannelVariantsTableResponse,
   CreateAttributeData,
   CreateAttributeFromTemplateData,
-  CreateChannelPagesData,
   CreateDimensionData,
   CreateDimensionFromTemplateData,
   CreateOfferingData,
@@ -15,7 +13,6 @@ import type {
   DeleteBomLineData,
   GenerateVariantsData,
   OfferingAttributeData,
-  OfferingChannelTypeData,
   OfferingCounts,
   OfferingData,
   OfferingDimensionData,
@@ -28,7 +25,6 @@ import type {
   ReorderDimensionsData,
   SetOfferingFulfilmentData,
   SetOfferingTaxClassData,
-  SetTargetAvailabilityData,
   SetVariantAttributesData,
   SetVariantFulfilmentData,
   SetVariantTaxClassData,
@@ -51,7 +47,6 @@ export interface OfferingPermissions {
   toggle: string;
   setTaxClass: string;
   export: string;
-  channels: { view: string; createPage: string; setAvailability: string };
   dimensions: { view: string; add: string; addFromTemplate: string; edit: string; delete: string };
   attributes: { view: string; add: string; addFromTemplate: string; edit: string; delete: string };
   variants: {
@@ -157,17 +152,3 @@ export type UseAddOfferingVariantSuggestedComponent = MutationHook<SuccessRespon
 export type UseDeleteOfferingVariant = MutationHook<SuccessResponse, string>;
 export type UseBulkDeleteOfferingVariants = MutationHook<SuccessResponse, { offeringId: string; ids: string[] }>;
 export type UseDeleteOffering = MutationHook<SuccessResponse, string>;
-
-export type UseOfferingChannels = (offeringId: string) => UseQueryResult<OfferingChannelTypeData[], AxiosError>;
-export type UseOfferingChannelVariantsTable = (
-  offeringId: string,
-  channelType: string,
-  targetId: string,
-) => UseQueryResult<ChannelVariantsTableResponse, AxiosError>;
-export type UseCreateOfferingChannelPages = (options?: {
-  onSuccess?: () => void;
-}) => UseMutationResult<SuccessResponse, AxiosError, CreateChannelPagesData>;
-
-export type UseSetOfferingTargetAvailability = (options?: {
-  onSuccess?: () => void;
-}) => UseMutationResult<SuccessResponse, AxiosError, SetTargetAvailabilityData>;

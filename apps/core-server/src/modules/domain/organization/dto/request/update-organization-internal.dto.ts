@@ -15,7 +15,7 @@ export class UpdateOrganizationInternalDto {
   @IsEnum(OrgSizeValues)
   size?: string;
 
-  @ApiPropertyOptional({ description: 'ISO 4217 currency of org and site-group workspaces', example: 'INR' })
+  @ApiPropertyOptional({ description: 'ISO 4217 currency of the org workspace', example: 'INR' })
   @IsOptional()
   @IsCurrencyCode()
   defaultCurrencyCode?: string;

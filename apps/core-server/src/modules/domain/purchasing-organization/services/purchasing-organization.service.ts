@@ -7,9 +7,9 @@ import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/s
 import type { FeatureLocks, VersionSnapshot } from '@vritti/platform/licensing';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { AUTH_STATUS_EVENTS, PurchasingOrgUpdatedEvent } from '@/common/events/auth-status.events';
+import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
 import type { PurchasingOrganization } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
-import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
 import { sequentialSortOrders } from '@/utils/sort-order';
 import { PurchasingOrganizationDto } from '../dto/entity/purchasing-organization.dto';

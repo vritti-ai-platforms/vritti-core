@@ -26,6 +26,7 @@ import {
   CheckoutPaymentsService,
   COMMERCE_CHECKOUT_REFERENCE_TYPE,
 } from '../payments/services/checkout-payments.service';
+import { CheckoutCartService } from './checkout-cart.service';
 import { CheckoutDeliveryService, deliveryUnavailable } from './checkout-delivery.service';
 
 type Shopper = Pick<ShopperCheckoutsDto, 'partyId' | 'appId'>;
@@ -50,6 +51,7 @@ export class CheckoutsService {
     private readonly payments: PaymentsClientService,
     private readonly checkoutPayments: CheckoutPaymentsService,
     private readonly delivery: CheckoutDeliveryService,
+    private readonly checkoutCart: CheckoutCartService,
   ) {}
 
   // Freezes the party's cart into a checkout, once the payments of the one it replaces are checked with their gateway
@@ -74,17 +76,19 @@ export class CheckoutsService {
     if (dto.addressId) await this.delivery.assertCartDeliverable(dto, headers);
 
     this.logger.log(`checkouts.start — party: ${partyId}, store: ${dto.siteId ?? 'all'}`);
+    const cart = await this.checkoutCart.findForCheckout(dto, dto.siteId);
     const checkout = await this.checkoutsService.start(
       {
         appId: dto.appId,
         partyId,
-        currencyCode: dto.currencyCode,
+        salesOrganizationId: dto.salesOrganizationId,
+        distributionChannelId: dto.distributionChannelId,
+        currencyCode: cart.currencyCode,
         ...(open ? { replaceCheckoutId: open.checkoutId } : {}),
-        ...(dto.siteId ? { siteIds: [dto.siteId] } : {}),
         ...(dto.addressId ? { addressId: dto.addressId } : {}),
         sites: dto.sites,
       },
-      headers,
+      cart.lines,
     );
     // A different cart replaced the open checkout, so its payments still waiting on the shopper end with it
     if (open && open.checkoutId !== checkout.checkoutId) {

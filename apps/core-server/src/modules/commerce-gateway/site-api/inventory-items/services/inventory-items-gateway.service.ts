@@ -7,6 +7,7 @@ import type { CreateSiteInventoryItemDto } from '@commerce/inventory-item-sites/
 import type { CreateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/create-inventory-item-location.dto';
 import type { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
+import type { SetValuationDto } from '@commerce/inventory-item-sites/dto/request/set-valuation.dto';
 import type { UpdateSiteInventoryItemDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item.dto';
 import type { UpdateInventoryItemLocationDto } from '@commerce/inventory-item-sites/dto/request/update-inventory-item-location.dto';
 import type { InventoryItemLedgerResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-ledger-response.dto';
@@ -21,6 +22,7 @@ import type { SiteInventoryItemResponseDto } from '@commerce/inventory-item-site
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { InventoryItemStockResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-stock-response.dto';
 import type { SiteInventoryItemUomConversionResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-uom-conversion-response.dto';
+import type { ItemValuationResponseDto } from '@commerce/inventory-item-sites/dto/response/item-valuation-response.dto';
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import type { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import type {
@@ -108,6 +110,12 @@ export class SiteInventoryItemsGatewayService {
   async update(id: string, dto: UpdateSiteInventoryItemDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.inventoryItems.update — id: ${id}`);
     return this.nats.send('commerce', 'org.inventoryItems.update', { id, ...dto });
+  }
+
+  // Sets an inventory item's price control and valuation price at the current site
+  setValuation(inventoryItemId: string, dto: SetValuationDto): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.setValuation — inventoryItemId: ${inventoryItemId}`);
+    return this.nats.send('commerce', 'site.inventoryItems.setup.setValuation', { inventoryItemId, ...dto });
   }
 
   // Changes how the current site replenishes an inventory item
@@ -378,6 +386,13 @@ export class SiteInventoryItemsGatewayService {
     this.logger.log(`site.inventoryItems.setup.find — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.find', { inventoryItemId });
   }
+
+  // Returns an inventory item's price control and valuation price at the current site
+  findValuation(inventoryItemId: string): Promise<ItemValuationResponseDto> {
+    this.logger.log(`site.inventoryItems.setup.findValuation — inventoryItemId: ${inventoryItemId}`);
+    return this.nats.send('commerce', 'site.inventoryItems.setup.findValuation', { inventoryItemId });
+  }
+
   // What adding the item's sourcing rules at the current site would do, without adding them
   findSourcingRulesAddPreview(
     inventoryItemId: string,

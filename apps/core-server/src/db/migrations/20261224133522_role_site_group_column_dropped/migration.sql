@@ -1,0 +1,1 @@
+ALTER TABLE "core"."user_role_assignments" DROP COLUMN "site_group_id";

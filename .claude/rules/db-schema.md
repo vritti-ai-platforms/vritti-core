@@ -19,7 +19,7 @@ Services consume the lib's built `dist/`: rebuild it after an edit (`pnpm --filt
 | File in `libs/workspace-scope/src/` | Holds |
 |---|---|
 | `settings.ts` | the request's workspace as SQL (`app.*` settings) and `currentSiteId()`-style values |
-| `workspace-condition.ts` | `byWorkspace` and the `forSite` / `forSiteSets` / … branches; the per-role read policies |
+| `workspace-condition.ts` | `byWorkspace` and the `forSite` / `forSalesOrg` / `forPurchasingOrg` / … branches; the per-role read policies |
 | `building-blocks.ts` | column names, `anyOf`, `orFalse`, small reusable conditions |
 | `read-conditions.ts` | which rows each workspace sees |
 | `write-conditions.ts` | which rows each workspace may change, and the same as can-write columns |
@@ -31,19 +31,19 @@ Services consume the lib's built `dist/`: rebuild it after an edit (`pnpm --filt
 
 ### A request runs in one workspace
 
-Every request runs in exactly one workspace: the **organization**, a **legal entity (LE)**, a **site**, a **site group**
-or a **purchasing organization**. core-server sends it in the NATS headers; commerce's `applyRlsContext` copies it into
+Every request runs in exactly one workspace: the **organization**, a **legal entity (LE)**, a **site**, a **sales
+organization** or a **purchasing organization**. core-server sends it in the NATS headers; commerce's `applyRlsContext` copies it into
 transaction settings and switches to the workspace's database role:
 
 | Setting | Holds |
 |---|---|
 | `app.org_id` | the organization (every request) |
 | `app.site_id` / `app.le_id` | the site, and its LE (a site request carries both) / the LE |
-| `app.site_group_id` / `app.purchasing_org_id` | the site group / the purchasing org |
-| `app.site_ids` | the sites of a site group or purchasing org workspace |
+| `app.sales_org_id` / `app.purchasing_org_id` | the sales org (its LE in `app.le_id`) / the purchasing org |
+| `app.site_ids` | the sites of a sales org's areas or of a purchasing org workspace |
 | `app.purchasing_org_ids` | the purchasing orgs serving a site or LE workspace |
 | `app.purchasing_group_ids` | the buyer groups the caller is limited to in a purchasing org (unset = all) |
-| role `vritti_ws_<workspace>` | `site`, `purchasing_org`, `site_group`, `le` or `org` — `workspaceRoleOf` in `@vritti/platform/tenancy` |
+| role `vritti_ws_<workspace>` | `site`, `sales_org`, `purchasing_org`, `le` or `org` — `workspaceRoleOf` in `@vritti/platform/tenancy` |
 
 ### Who owns a row
 
@@ -66,10 +66,10 @@ Postgres allows a row when **one permissive policy passes and every restrictive 
 ### Conditions, branches and the per-role read policies
 
 A **condition** is the SQL boolean a policy checks on each row. Most depend on the workspace, so the lib writes
-them as one **branch** per workspace — `forSite(…)`, `forSiteSets(…)` (a site group and a purchasing org alike),
-`forPurchasingOrg(…)`, `forSiteGroup(…)`, `forLegalEntity(…)`, `forOrg(…)` — and `byWorkspace` renders them as one
+them as one **branch** per workspace — `forSite(…)`, `forSalesOrg(…)`, `forPurchasingOrg(…)`, `forLegalEntity(…)`,
+`forOrg(…)` — and `byWorkspace` renders them as one
 `CASE` on the settings. Postgres cannot use an index through a `CASE`, so every read condition also gets **one
-restrictive SELECT policy per workspace role** holding just that role's branch (`reach_read_site`, `reach_read_po_sg`,
+restrictive SELECT policy per workspace role** holding just that role's branch (`reach_read_site`, `reach_read_po`,
 `reach_read_le`, …). A request reads through both: the `CASE` and its role's plain comparison, which an index serves.
 The branch passes exactly the rows the `CASE` passes for that workspace, so what each workspace reads is unchanged.
 Roles sharing a branch share a policy; a branch that passes every row (`true`) gets none.
@@ -87,9 +87,9 @@ switches the role along with the settings.
 |---|---|---|
 | `workspaceScopePolicies(name)` | its own rows and those of every workspace above it | exactly its own rows |
 | `workspaceHierarchyPolicies()` | its own, those above, and those below (an LE its sites'); sibling sites never | exactly its own rows |
-| `legalEntityOwnedPolicies()` | an LE and its sites the LE's rows; site groups, purchasing orgs and the org every LE's | the LE |
-| `purchasingOrgOwnedPolicies()` | the purchasing org its own; a site or LE those of the purchasing orgs serving it; site groups and the org all | the purchasing org |
-| `legalEntityDocumentPolicies()` | a site its own; a site group or purchasing org its sites'; an LE its sites'; the org all | a site its own; the LE all its rows |
+| `legalEntityOwnedPolicies()` | an LE and its sites the LE's rows; purchasing orgs and the org every LE's | the LE |
+| `purchasingOrgOwnedPolicies()` | the purchasing org its own; a site or LE those of the purchasing orgs serving it; the org all | the purchasing org |
+| `legalEntityDocumentPolicies()` | a site its own; a purchasing org its sites'; an LE its sites'; the org all | a site its own; the LE all its rows |
 | `siteDocumentPolicies()` | as `legalEntityDocumentPolicies` | a site its own rows; an LE its sites' |
 | `scopeFromOwnerPolicies({…})` | whatever its parent reads | only under an owner this workspace may write |
 
@@ -119,7 +119,7 @@ Options:
   `column` names it (a transfer it supplies, a sales invoice billed to it); its sites' reach stays their own.
 - `siteDocumentPolicies({ purchasingOrgReadsBy: column })` — a purchasing org also reads (never writes) rows whose
   `column` names one of its sites (a transfer's issues, read by the receiving site's purchasing org). Only the
-  purchasing-org branch widens, so its role policy splits from the site group's (`reach_read_po` / `reach_read_sg`).
+  purchasing-org branch widens.
 - `siteDocumentPolicies({ legalEntityWritesOnly })` — only the LE writes; each site only reads its own.
 - `siteDocumentPolicies({ purchasingOrgWrites, purchasingGroups })` — the purchasing org also writes the documents of its
   sites raised in it (POs), only in the caller's groups when grouped.
@@ -249,7 +249,7 @@ narrows — if it is missing, the table is either fully open (RLS never enabled)
 Known debt, do NOT drive-by fix: `document-counters`, `invoice-items`,
 `payments`, `tax-rates` have no policy helper, and 20 legacy tables carry permissive-only `site_*`
 policies that OR with `org_isolation` and therefore restrict nothing. Both are deferred to the
-LE/SITE_GROUP re-scoping.
+LE re-scoping.
 
 ## 6. Constraint naming
 

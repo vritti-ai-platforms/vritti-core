@@ -2,30 +2,38 @@ import type {
   AssignedLegalEntity,
   AssignedPurchasingOrg,
   AssignedRole,
+  AssignedSalesOrg,
   AssignedSite,
-  AssignedSiteGroup,
 } from '@services/permissions.service';
 import { SITE_TYPE_ACCENTS, SITE_TYPE_ICONS, SITE_TYPE_LABELS, type WorkspaceAccent } from '@utils/siteTypes';
 import { workspacePath } from '@utils/workspace';
 import { cn } from '@vritti/quantum-ui/cn';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
-import { Building2, ChevronRight, Landmark, type LucideIcon, Network, ShoppingCart, Store } from 'lucide-react';
+import {
+  Building2,
+  ChevronRight,
+  Landmark,
+  type LucideIcon,
+  ShoppingBag,
+  ShoppingCart,
+  Store,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';
 import { LAST_SITE_STORAGE_KEY, usePermissionContext } from '../providers/PermissionProvider';
 
-type Scope = 'group' | 'purchasingOrg' | 'le' | 'org';
+type Scope = 'salesOrg' | 'purchasingOrg' | 'le' | 'org';
 
 // Each kind of workspace that isn't a site in its own colour; a site is drawn in its type's (SITE_TYPE_ACCENTS)
 const SCOPE_ACCENTS: Record<Scope, WorkspaceAccent> = {
-  group: {
-    rail: 'bg-primary',
-    tile: 'bg-primary/10 text-primary-ink',
-    kind: 'bg-primary/10 text-primary-ink border-primary/25',
-    hover: 'hover:border-primary/40 hover:shadow-primary/15',
-    text: 'text-primary-ink',
+  salesOrg: {
+    rail: 'bg-group-rose',
+    tile: 'bg-group-rose/10 text-group-rose',
+    kind: 'bg-group-rose/10 text-group-rose border-group-rose/25',
+    hover: 'hover:border-group-rose/40 hover:shadow-group-rose/15',
+    text: 'text-group-rose',
   },
   purchasingOrg: {
     rail: 'bg-group-cyan',
@@ -187,8 +195,8 @@ export const WorkspaceSelectionPage = () => {
   const {
     sites,
     legalEntities,
-    siteGroups,
     purchasingOrganizations,
+    salesOrganizations,
     assignments,
     isLoadingSites,
     selectSite,
@@ -206,18 +214,18 @@ export const WorkspaceSelectionPage = () => {
     [selectSite, navigate],
   );
 
-  const openGroup = useCallback(
-    (group: AssignedSiteGroup) => {
-      selectWorkspace({ kind: 'group', id: group.id });
-      navigate(workspacePath('group', group.id));
-    },
-    [selectWorkspace, navigate],
-  );
-
   const openPurchasingOrg = useCallback(
     (purchasingOrg: AssignedPurchasingOrg) => {
       selectWorkspace({ kind: 'purchasingOrg', id: purchasingOrg.id });
       navigate(workspacePath('purchasingOrg', purchasingOrg.id));
+    },
+    [selectWorkspace, navigate],
+  );
+
+  const openSalesOrg = useCallback(
+    (salesOrg: AssignedSalesOrg) => {
+      selectWorkspace({ kind: 'salesOrg', id: salesOrg.id });
+      navigate(workspacePath('salesOrg', salesOrg.id));
     },
     [selectWorkspace, navigate],
   );
@@ -245,15 +253,6 @@ export const WorkspaceSelectionPage = () => {
     [assignments, sites],
   );
 
-  const groupCards = useMemo(
-    () =>
-      assignments
-        .filter((a) => a.targetType === 'SITE_GROUP')
-        .map((assignment) => ({ assignment, group: siteGroups.find((g) => g.id === assignment.targetId) }))
-        .filter((c): c is { assignment: AssignedRole; group: AssignedSiteGroup } => !!c.group),
-    [assignments, siteGroups],
-  );
-
   const purchasingOrgCards = useMemo(
     () =>
       assignments
@@ -264,6 +263,18 @@ export const WorkspaceSelectionPage = () => {
         }))
         .filter((c): c is { assignment: AssignedRole; purchasingOrg: AssignedPurchasingOrg } => !!c.purchasingOrg),
     [assignments, purchasingOrganizations],
+  );
+
+  const salesOrgCards = useMemo(
+    () =>
+      assignments
+        .filter((a) => a.targetType === 'SALES_ORG')
+        .map((assignment) => ({
+          assignment,
+          salesOrg: salesOrganizations.find((so) => so.id === assignment.targetId),
+        }))
+        .filter((c): c is { assignment: AssignedRole; salesOrg: AssignedSalesOrg } => !!c.salesOrg),
+    [assignments, salesOrganizations],
   );
 
   const leCards = useMemo(
@@ -340,11 +351,11 @@ export const WorkspaceSelectionPage = () => {
   const greeting = `${timeOfDayGreeting()}${displayName ? `, ${displayName.toUpperCase()}` : ''}`;
 
   const hasSites = siteCards.length > 0;
-  const hasGroups = groupCards.length > 0;
   const hasPurchasingOrgs = purchasingOrgCards.length > 0;
+  const hasSalesOrgs = salesOrgCards.length > 0;
   const hasLes = leCards.length > 0;
   const hasOrg = orgAssignments.length > 0;
-  const kindCount = [hasSites, hasGroups, hasPurchasingOrgs, hasLes, hasOrg].filter(Boolean).length;
+  const kindCount = [hasSites, hasPurchasingOrgs, hasSalesOrgs, hasLes, hasOrg].filter(Boolean).length;
 
   const lede =
     kindCount > 1
@@ -353,10 +364,10 @@ export const WorkspaceSelectionPage = () => {
         ? 'Pick your site'
         : hasLes
           ? 'Pick a legal entity'
-          : hasGroups
-            ? 'Pick a site group'
-            : hasPurchasingOrgs
-              ? 'Pick a purchasing organization'
+          : hasPurchasingOrgs
+            ? 'Pick a purchasing organization'
+            : hasSalesOrgs
+              ? 'Pick a sales organization'
               : 'Your workspace';
 
   const subtitle =
@@ -366,8 +377,8 @@ export const WorkspaceSelectionPage = () => {
         ? `You keep the books of ${pluralize('legal entity', leCards.length, true)}.`
         : [
             hasSites ? pluralize('site', siteCards.length, true) : null,
-            hasGroups ? pluralize('site group', groupCards.length, true) : null,
             hasPurchasingOrgs ? pluralize('purchasing organization', purchasingOrgCards.length, true) : null,
+            hasSalesOrgs ? pluralize('sales organization', salesOrgCards.length, true) : null,
             hasLes ? pluralize('legal entity', leCards.length, true) : null,
             hasOrg ? 'organization' : null,
           ]
@@ -452,45 +463,6 @@ export const WorkspaceSelectionPage = () => {
           </section>
         )}
 
-        {hasGroups && (
-          <section className="mt-6">
-            <SectionHead label="SITE GROUPS" count={groupCards.length} />
-            <div className={cn('grid gap-3.5', gridColumns(groupCards.length))}>
-              {groupCards.map(({ assignment, group }, index) => {
-                const members = sites.filter((s) => s.groupId === group.id);
-                const names = members.map((m) => m.name);
-                const covers =
-                  names.length > 0
-                    ? `covers ${names.slice(0, 2).join(' + ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`
-                    : null;
-                const companyCount = new Set(members.map((m) => m.legalEntityId).filter(Boolean)).size;
-                return (
-                  <WorkspaceCard
-                    key={`${assignment.roleCode}-${group.id}`}
-                    accent={SCOPE_ACCENTS.group}
-                    icon={Network}
-                    watermark={Network}
-                    index={index}
-                    onClick={() => openGroup(group)}
-                  >
-                    <CardTitle name={group.name} code={group.code} />
-                    <span className="mt-2 flex flex-wrap gap-1.5">
-                      <Chip className={SCOPE_ACCENTS.group.kind}>Site Group</Chip>
-                      {covers && <Chip>{covers}</Chip>}
-                      <RoleChip roleName={assignment.roleName} />
-                    </span>
-                    {members.length > 0 && (
-                      <span className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
-                        {pluralize('site', members.length, true)} · {pluralize('legal entity', companyCount, true)}
-                      </span>
-                    )}
-                  </WorkspaceCard>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
         {hasPurchasingOrgs && (
           <section className="mt-6">
             <SectionHead label="PURCHASING ORGANIZATIONS" count={purchasingOrgCards.length} />
@@ -507,6 +479,30 @@ export const WorkspaceSelectionPage = () => {
                   <CardTitle name={purchasingOrg.name} code={purchasingOrg.code} />
                   <span className="mt-2 flex flex-wrap gap-1.5">
                     <Chip className={SCOPE_ACCENTS.purchasingOrg.kind}>Purchasing Organization</Chip>
+                    <RoleChip roleName={assignment.roleName} />
+                  </span>
+                </WorkspaceCard>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {hasSalesOrgs && (
+          <section className="mt-6">
+            <SectionHead label="SALES ORGANIZATIONS" count={salesOrgCards.length} />
+            <div className={cn('grid gap-3.5', gridColumns(salesOrgCards.length))}>
+              {salesOrgCards.map(({ assignment, salesOrg }, index) => (
+                <WorkspaceCard
+                  key={`${assignment.roleCode}-${salesOrg.id}`}
+                  accent={SCOPE_ACCENTS.salesOrg}
+                  icon={ShoppingBag}
+                  watermark={ShoppingBag}
+                  index={index}
+                  onClick={() => openSalesOrg(salesOrg)}
+                >
+                  <CardTitle name={salesOrg.name} code={salesOrg.code} />
+                  <span className="mt-2 flex flex-wrap gap-1.5">
+                    <Chip className={SCOPE_ACCENTS.salesOrg.kind}>Sales Organization</Chip>
                     <RoleChip roleName={assignment.roleName} />
                   </span>
                 </WorkspaceCard>
@@ -565,9 +561,11 @@ export const WorkspaceSelectionPage = () => {
               </span>
               <span className="ml-auto hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">
                 {legalEntities.length > 0 && <Chip>{pluralize('legal entity', legalEntities.length, true)}</Chip>}
-                {siteGroups.length > 0 && <Chip>{pluralize('group', siteGroups.length, true)}</Chip>}
                 {purchasingOrganizations.length > 0 && (
                   <Chip>{pluralize('purchasing org', purchasingOrganizations.length, true)}</Chip>
+                )}
+                {salesOrganizations.length > 0 && (
+                  <Chip>{pluralize('sales org', salesOrganizations.length, true)}</Chip>
                 )}
                 {sites.length > 0 && <Chip>{pluralize('site', sites.length, true)}</Chip>}
               </span>

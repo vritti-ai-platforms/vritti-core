@@ -166,7 +166,6 @@ export const DimensionsTab: React.FC<DimensionsTabProps> = ({
           <SortableItem key={dimension.id} id={dimension.id}>
             <DimensionCard
               dimension={dimension}
-              canEdit={offering.canEdit}
               permissions={permissions}
               useUpsertValues={useUpsertValues}
               useUpdate={useUpdate}

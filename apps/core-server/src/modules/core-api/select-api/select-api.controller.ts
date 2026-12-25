@@ -1,3 +1,4 @@
+import { DistributionChannelDomainService } from '@domain/organization/services/distribution-channel.service';
 import { Controller, Get, Logger, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
@@ -10,9 +11,10 @@ import {
 } from '@vritti/api-sdk/select';
 import { SessionTypeValues } from '@/db/schema';
 import { AppDomainService } from '@/modules/domain/app/services/app.service';
-import { LegalEntityId, OrgId, PurchasingOrgId, SiteId } from '@/security/decorators';
+import { LegalEntityId, OrgId, PurchasingOrgId, SalesOrgId, SiteId } from '@/security/decorators';
 import {
   ApiSelectApps,
+  ApiSelectDistributionChannels,
   ApiSelectLegalEntities,
   ApiSelectPurchasingOrganizations,
   ApiSelectSites,
@@ -33,6 +35,7 @@ export class CoreSelectApiController {
 
   constructor(
     private readonly appService: AppDomainService,
+    private readonly distributionChannelService: DistributionChannelDomainService,
     private readonly siteSelectApiService: SiteSelectApiService,
     private readonly legalEntitySelectApiService: LegalEntitySelectApiService,
     private readonly purchasingOrgSelectApiService: PurchasingOrgSelectApiService,
@@ -47,7 +50,7 @@ export class CoreSelectApiController {
   }
 
   // Returns active sites for select dropdowns in the request's mode: workspace (the default) the session workspace's — a
-  // purchasing organization's, else the legal entity's — optionally only the given ones; organization every site of the
+  // purchasing organization's, a sales organization's delivering sites, else the legal entity's — optionally only the given ones; organization every site of the
   // organization, in the organization workspace
   @Get('sites')
   @ApiSelectSites()
@@ -56,11 +59,26 @@ export class CoreSelectApiController {
     @OrgId() orgId: string,
     @LegalEntityId() legalEntityId: string | undefined,
     @PurchasingOrgId() purchasingOrganizationId: string | undefined,
+    @SalesOrgId() salesOrganizationId: string | undefined,
     @SiteId() siteId: string | undefined,
     @SelectModeQuery(SITE_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SELECT_MODES>,
   ): Promise<SelectQueryResult> {
     this.logger.log(`GET /select-api/sites — ${query.mode} (search=${query.search ?? 'none'})`);
-    return this.siteSelectApiService.findForSelect({ orgId, legalEntityId, purchasingOrganizationId, siteId }, query);
+    return this.siteSelectApiService.findForSelect(
+      { orgId, legalEntityId, purchasingOrganizationId, salesOrganizationId, siteId },
+      query,
+    );
+  }
+
+  // Returns the channels the session's sales organization sells through; every channel of the organization elsewhere
+  @Get('distribution-channels')
+  @ApiSelectDistributionChannels()
+  selectDistributionChannels(
+    @SalesOrgId() salesOrganizationId: string | undefined,
+    @Query() query: SelectOptionsQueryDto,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`GET /select-api/distribution-channels (search=${query.search ?? 'none'})`);
+    return this.distributionChannelService.findForSelect(query, salesOrganizationId);
   }
 
   // Returns the organization's legal entities as select options, in the request's mode

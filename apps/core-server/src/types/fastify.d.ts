@@ -4,8 +4,8 @@ declare module 'fastify' {
   interface VrittiAuthBase {
     organizationId?: string;
     siteId?: string;
-    siteGroupId?: string;
     purchasingOrganizationId?: string;
+    salesOrganizationId?: string;
     legalEntityId?: string;
   }
 

@@ -10,13 +10,13 @@ import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/select';
 import { type WorkspaceFeatureLocks } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
+import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
+import { SiteContextCacheService } from '@/context/site-context/site-context-cache.service';
 import { type LegalEntity, type SiteMetadata, type SiteType, sites } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
 import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
-import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { normalizeLocks } from '@/rbac/permission-dependencies';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
-import { SiteContextCacheService } from '@/site-context/site-context-cache.service';
 import { sequentialSortOrders } from '@/utils/sort-order';
 import type { AppSiteRow } from '../dto/entity/app-site.dto';
 import { SiteDto } from '../dto/entity/site.dto';
@@ -55,8 +55,6 @@ export class SiteDomainService {
       });
     }
 
-    if (dto.groupId) await this.validateGroup(orgId, dto.groupId);
-
     const legalEntity = await this.requireLegalEntity(orgId, dto.legalEntityId);
 
     const site = await this.siteRepository.create({
@@ -64,7 +62,6 @@ export class SiteDomainService {
       name: dto.name,
       code,
       type: dto.type as SiteType,
-      groupId: dto.groupId ?? null,
       timezone: dto.timezone,
       legalEntityId: dto.legalEntityId,
       registrationId: dto.registrationId ?? null,
@@ -188,8 +185,6 @@ export class SiteDomainService {
       }
     }
 
-    if (dto.groupId) await this.validateGroup(site.organizationId, dto.groupId);
-
     const legalEntity = await this.requireLegalEntity(site.organizationId, site.legalEntityId);
     const checkedAddress = dto.address ? this.siteAddress(dto.address, legalEntity) : undefined;
 
@@ -197,9 +192,11 @@ export class SiteDomainService {
       ...(dto.name && { name: dto.name }),
       ...(code !== undefined && { code }),
       ...(dto.type && { type: dto.type as SiteType }),
-      ...(dto.groupId !== undefined && { groupId: dto.groupId }),
       ...(dto.timezone !== undefined && { timezone: dto.timezone }),
       ...(dto.registrationId !== undefined && { registrationId: dto.registrationId }),
+      ...(dto.billingSalesAreaId !== undefined && {
+        billingSalesAreaId: dto.billingSalesAreaId,
+      }),
       ...(checkedAddress && { address: checkedAddress }),
       ...(dto.metadata !== undefined && { metadata: dto.metadata as SiteMetadata }),
       ...(dto.isActive !== undefined && { isActive: dto.isActive }),
@@ -279,17 +276,6 @@ export class SiteDomainService {
     const siblings = await this.siteRepository.siblingsOrdered(orgId, legalEntityId);
     if (siblings.length === 0) return;
     await this.siteRepository.setSortOrders(sequentialSortOrders(siblings.map((sibling) => sibling.id)));
-  }
-
-  // Ensures the site group exists in the same organization
-  private async validateGroup(orgId: string, groupId: string): Promise<void> {
-    const group = await this.siteRepository.findSiteGroupById(groupId);
-    if (!group || group.organizationId !== orgId) {
-      throw new BadRequestException({
-        label: 'Invalid Site Group',
-        detail: 'The site group does not exist or belongs to a different organization.',
-      });
-    }
   }
 
   // The site's address checked against its country, refused outside its legal entity's country

@@ -11,7 +11,6 @@ import {
   forOrg,
   forPurchasingOrg,
   forSite,
-  forSiteGroup,
   workspaceReadPolicies,
 } from './workspace-condition';
 import {
@@ -175,7 +174,6 @@ const activityReadCondition = (table: ActivityOwnerColumns) => {
       ),
     ),
     forPurchasingOrg(orFalse(anyOf(`${po} = ${PURCHASING_ORG_GUC}`, organizations))),
-    forSiteGroup(orFalse(anyOf(`${site} = any(${WORKSPACE_SITE_IDS})`, organizations))),
     forLegalEntity(orFalse(anyOf(`${le} = ${LE_GUC}`, `${po} = any(${SERVING_PURCHASING_ORG_IDS})`, organizations))),
     forOrg('true'),
   ]);

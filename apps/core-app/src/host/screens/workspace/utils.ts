@@ -9,7 +9,7 @@ export const SITE_TYPE_LABELS: Record<SiteType, string> = {
 };
 
 // Scope icons — SF Symbol (iOS) + Material Symbol (Android) equivalents of the web's lucide icons.
-// Sites vary by type (Store / Warehouse / Factory on web); groups/companies/org are fixed.
+// Sites vary by type (Store / Warehouse / Factory on web); companies/org are fixed.
 export const SITE_TYPE_ICON: Record<SiteType, PlatformIconDescriptor> = {
   OUTLET: { sfSymbol: 'storefront', materialSymbol: 'storefront' },
   WAREHOUSE: { sfSymbol: 'shippingbox.fill', materialSymbol: 'warehouse' },
@@ -17,7 +17,6 @@ export const SITE_TYPE_ICON: Record<SiteType, PlatformIconDescriptor> = {
 };
 
 export const SCOPE_ICON: Record<Exclude<WorkspaceKind, 'site'>, PlatformIconDescriptor> = {
-  group: { sfSymbol: 'point.3.connected.trianglepath.dotted', materialSymbol: 'hub' },
   purchasingOrg: { sfSymbol: 'cart.fill', materialSymbol: 'shopping_cart' },
   le: { sfSymbol: 'building.columns.fill', materialSymbol: 'account_balance' },
   org: { sfSymbol: 'building.2.fill', materialSymbol: 'corporate_fare' },
@@ -45,7 +44,6 @@ export interface ScopeAccent {
 
 export const SCOPE_ACCENTS: Record<WorkspaceKind, ScopeAccent> = {
   site: { rail: 'bg-success', tile: 'bg-success/10', icon: 'text-success' },
-  group: { rail: 'bg-primary', tile: 'bg-primary/10', icon: 'text-primary' },
   purchasingOrg: { rail: 'bg-info', tile: 'bg-info/10', icon: 'text-info' },
   le: { rail: 'bg-warning', tile: 'bg-warning/10', icon: 'text-warning' },
   org: { rail: 'bg-foreground', tile: 'bg-foreground/10', icon: 'text-foreground' },
@@ -67,7 +65,6 @@ export function plural(n: number, one: string, many?: string): string {
 
 export interface WorkspaceOverviewCounts {
   sites: number;
-  groups: number;
   les: number;
   org: boolean;
 }
@@ -78,19 +75,18 @@ type OverviewKind = keyof Omit<WorkspaceOverviewCounts, 'org'> | 'org';
 // lede ternary chain and hand-built summary array. ORDER fixes the summary's display sequence.
 const OVERVIEW_KINDS: Record<OverviewKind, { lede: string; label: (n: number) => string }> = {
   sites: { lede: 'Pick your site', label: (n) => plural(n, 'site') },
-  groups: { lede: 'Pick a site group', label: (n) => plural(n, 'site group') },
   les: { lede: 'Pick a company', label: (n) => plural(n, 'company', 'companies') },
   org: { lede: 'Your workspace', label: () => 'organization' },
 };
-const OVERVIEW_ORDER: OverviewKind[] = ['sites', 'groups', 'les', 'org'];
+const OVERVIEW_ORDER: OverviewKind[] = ['sites', 'les', 'org'];
 
 // Hero copy for the workspace picker: the lede ("Where are you working today?" across kinds, the kind's
 // own line when only one) and the "2 sites · 1 company · organization" summary.
-export function workspaceOverview({ sites, groups, les, org }: WorkspaceOverviewCounts): {
+export function workspaceOverview({ sites, les, org }: WorkspaceOverviewCounts): {
   lede: string;
   summary: string;
 } {
-  const counts: Record<OverviewKind, number> = { sites, groups, les, org: org ? 1 : 0 };
+  const counts: Record<OverviewKind, number> = { sites, les, org: org ? 1 : 0 };
   const present = OVERVIEW_ORDER.filter((kind) => counts[kind] > 0);
   const lede =
     present.length > 1

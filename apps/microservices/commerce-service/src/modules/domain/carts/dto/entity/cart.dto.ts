@@ -4,8 +4,10 @@ import type { VariantFacet } from '@/db/schema';
 export interface CartTableRow {
   id: string;
   organizationId: string;
+  salesOrganizationId: string;
+  distributionChannelId: string;
   legalEntityId: string;
-  siteId: string | null;
+  selectedSiteId: string | null;
   partyId: string;
   partyName: string;
   checkoutStartedAt: Date | null;
@@ -14,29 +16,41 @@ export interface CartTableRow {
   updatedAt: Date;
 }
 
-export interface CartItemRow {
+// A cart line as the cart holds it: the product, how many, and the site it ships from
+export interface CartLineRow {
   id: string;
-  catalogListingId: string | null;
+  cartId: string;
   offeringId: string;
   offeringVariantId: string;
   quantity: number;
-  amount: bigint | null;
-  currencyCode: string | null;
+  deliveringSiteId: string | null;
   code: string;
-  offeringName: string | null;
+  offeringName: string;
   dimensions: VariantFacet[];
   attributes: VariantFacet[];
-  listingActive: boolean;
-  variantActive: boolean;
-  offeringActive: boolean;
   createdAt: Date;
 }
 
-export type StaffCartItemRow = CartItemRow & { cartId: string; siteId: string | null; legalEntityId: string };
+// What the catalog says about a line: where it is listed, whether it may sell, and its price when it has one
+export type CartLinePrice =
+  | { listed: false }
+  | { listed: true; catalogListingId: string; isSellable: boolean; unitPrice: bigint | null };
+
+export type CartItemRow = CartLineRow & { price: CartLinePrice };
+
+// Whether a line can be bought: listed, switched on, priced and with a site to ship from
+function isAvailable(row: CartItemRow): boolean {
+  return row.price.listed && row.price.isSellable && row.price.unitPrice !== null && row.deliveringSiteId !== null;
+}
+
+// A line's unit price in minor units, when the catalog prices it
+function unitMinor(row: CartItemRow): bigint | null {
+  return row.price.listed ? row.price.unitPrice : null;
+}
 
 export class CartItemDto {
   id: string;
-  // Null once the catalogue stops carrying it — the line stays, as `isAvailable` explains
+  // Null once the catalog stops carrying it — the line stays, as `isAvailable` explains
   catalogListingId: string | null;
   // What a storefront joins its own product page on
   offeringVariantId: string;
@@ -45,85 +59,85 @@ export class CartItemDto {
   code: string;
   dimensions: VariantFacet[];
   attributes: VariantFacet[];
-  // Null when nothing in the catalogue prices this listing in the cart's currency
+  // The site this line ships from; null when none can supply it yet
+  deliveringSiteId: string | null;
+  // Null when the catalog has no price for this line
   unitPrice: CurrencyAmountDto | null;
   lineTotal: CurrencyAmountDto | null;
   // Whether this line can still be bought
   isAvailable: boolean;
 
-  static from(row: CartItemRow): CartItemDto {
+  static from(row: CartItemRow, currencyCode: string): CartItemDto {
     const dto = new CartItemDto();
     dto.id = row.id;
-    dto.catalogListingId = row.catalogListingId;
+    dto.catalogListingId = row.price.listed ? row.price.catalogListingId : null;
     dto.offeringVariantId = row.offeringVariantId;
     dto.quantity = row.quantity;
-    dto.name = row.offeringName ?? row.code;
+    dto.name = row.offeringName;
     dto.code = row.code;
     dto.dimensions = row.dimensions;
     dto.attributes = row.attributes;
+    dto.deliveringSiteId = row.deliveringSiteId;
 
-    const priced = row.amount != null && row.currencyCode != null;
-    dto.unitPrice = priced ? CurrencyAmountDto.from(row.amount as bigint, row.currencyCode as string) : null;
-    dto.lineTotal = priced ? CurrencyAmountDto.from(lineMinor(row) as bigint, row.currencyCode as string) : null;
-
-    // An unpriced line counts as unavailable: it can be shown, but nothing can be charged for it.
-    dto.isAvailable = row.listingActive && row.variantActive && row.offeringActive && priced;
+    const unit = unitMinor(row);
+    dto.unitPrice = unit === null ? null : CurrencyAmountDto.from(unit, currencyCode);
+    dto.lineTotal = unit === null ? null : CurrencyAmountDto.from(unit * BigInt(row.quantity), currencyCode);
+    dto.isAvailable = isAvailable(row);
     return dto;
   }
 }
 
-// Whether a line can be bought — the same rule `CartItemDto` reports as `isAvailable`
-function isAvailable(row: CartItemRow): boolean {
-  return row.listingActive && row.variantActive && row.offeringActive && row.amount != null;
-}
-
-// A line's total in minor units
-function lineMinor(row: CartItemRow): bigint | null {
-  return row.amount == null ? null : row.amount * BigInt(row.quantity);
-}
-
 export class CartDto {
-  // The currency the lines were priced in — the one the caller asked for
+  // The currency the catalog prices in
   currencyCode: string;
+  // The store the shopper chose to buy from, when the shop works that way
+  selectedSiteId: string | null;
   items: CartItemDto[];
   // The sum of the lines that can actually be bought
   subtotal: CurrencyAmountDto;
   // Quantity summed across available lines, for a cart badge
   itemCount: number;
 
-  static from(currencyCode: string, items: CartItemRow[]): CartDto {
+  static from(currencyCode: string, selectedSiteId: string | null, items: CartItemRow[]): CartDto {
     const dto = new CartDto();
     dto.currencyCode = currencyCode;
-    dto.items = items.map((item) => CartItemDto.from(item));
+    dto.selectedSiteId = selectedSiteId;
+    dto.items = items.map((item) => CartItemDto.from(item, currencyCode));
 
-    // Summed from the rows rather than from the DTOs, in minor units, for the reason on `lineMinor`.
-    const total = items.reduce((sum, item) => (isAvailable(item) ? sum + (lineMinor(item) as bigint) : sum), 0n);
+    // Summed from the rows rather than from the DTOs, in minor units
+    const available = items.filter((item) => isAvailable(item));
+    const total = available.reduce((sum, item) => sum + (unitMinor(item) as bigint) * BigInt(item.quantity), 0n);
     dto.subtotal = CurrencyAmountDto.from(total, currencyCode);
-    dto.itemCount = items.reduce((sum, item) => (isAvailable(item) ? sum + item.quantity : sum), 0);
+    dto.itemCount = available.reduce((sum, item) => sum + item.quantity, 0);
     return dto;
   }
 }
 
 export class StaffCartItemDto extends CartItemDto {
-  // Which cart this line sits in — a person may hold one at each outlet, so an edit must name it
+  // Which cart this line sits in — a person may hold one per sales organization and channel, so an edit names it
   cartId: string;
-  siteId: string | null;
-  legalEntityId: string;
+  salesOrganizationId: string;
+  distributionChannelId: string;
 
-  static fromStaffRow(row: StaffCartItemRow): StaffCartItemDto {
-    const dto = Object.assign(new StaffCartItemDto(), CartItemDto.from(row));
+  static fromStaffRow(
+    row: CartItemRow,
+    cart: { salesOrganizationId: string; distributionChannelId: string },
+    currencyCode: string,
+  ): StaffCartItemDto {
+    const dto = Object.assign(new StaffCartItemDto(), CartItemDto.from(row, currencyCode));
     dto.cartId = row.cartId;
-    dto.siteId = row.siteId;
-    dto.legalEntityId = row.legalEntityId;
+    dto.salesOrganizationId = cart.salesOrganizationId;
+    dto.distributionChannelId = cart.distributionChannelId;
     return dto;
   }
 }
 
 export class CartDetailDto {
   id: string;
-  // The outlet whose cart it is. Null on a cart the company itself holds
-  siteId: string | null;
-  legalEntityId: string | null;
+  salesOrganizationId: string;
+  distributionChannelId: string;
+  legalEntityId: string;
+  selectedSiteId: string | null;
   partyId: string;
   partyName: string;
   // Set while a payment is in flight, which is what freezes the cart
@@ -135,11 +149,13 @@ export class CartDetailDto {
   static from(row: CartTableRow): CartDetailDto {
     const dto = new CartDetailDto();
     dto.id = row.id;
-    dto.siteId = row.siteId;
+    dto.salesOrganizationId = row.salesOrganizationId;
+    dto.distributionChannelId = row.distributionChannelId;
     dto.legalEntityId = row.legalEntityId;
+    dto.selectedSiteId = row.selectedSiteId;
     dto.partyId = row.partyId;
     dto.partyName = row.partyName;
-    dto.checkoutStartedAt = row.checkoutStartedAt?.toISOString() ?? null;
+    dto.checkoutStartedAt = row.checkoutStartedAt ? row.checkoutStartedAt.toISOString() : null;
     dto.itemCount = Number(row.itemCount);
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();

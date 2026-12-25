@@ -19,13 +19,13 @@ export function resolvePermissionCaller(auth: FastifyRequest['auth']): Permissio
   const orgId = auth?.organizationId;
   if (!orgId || (auth?.kind !== 'session' && auth?.kind !== 'app')) return null;
 
-  // Workspace context by precedence: SITE > PURCHASING_ORG > SITE_GROUP > LE > ORG (no context header = org workspace)
+  // Workspace context by precedence: SITE > SALES_ORG > PURCHASING_ORG > LE > ORG (no context header = org workspace)
   const ctx: PermissionContext = auth.siteId
     ? { scope: 'SITE', id: auth.siteId }
-    : auth.purchasingOrganizationId
-      ? { scope: 'PURCHASING_ORG', id: auth.purchasingOrganizationId }
-      : auth.siteGroupId
-        ? { scope: 'SITE_GROUP', id: auth.siteGroupId }
+    : auth.salesOrganizationId
+      ? { scope: 'SALES_ORG', id: auth.salesOrganizationId }
+      : auth.purchasingOrganizationId
+        ? { scope: 'PURCHASING_ORG', id: auth.purchasingOrganizationId }
         : auth.legalEntityId
           ? { scope: 'LE', id: auth.legalEntityId }
           : { scope: 'ORG', id: orgId };

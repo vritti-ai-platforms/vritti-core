@@ -20,6 +20,4 @@ export class AssignedSiteResponseDto {
   currencyCode: string;
   @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
   legalEntityId: string | null;
-  @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
-  groupId: string | null;
 }

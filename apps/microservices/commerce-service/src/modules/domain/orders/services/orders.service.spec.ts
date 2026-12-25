@@ -56,6 +56,8 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
     needsReview: false,
     checkoutId: null,
     purchaseOrderId: null,
+    salesOrganizationId: null,
+    distributionChannelId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     allocationCount: 0,
@@ -182,6 +184,8 @@ describe('OrdersDomainService create', () => {
     const { service, repository } = setup();
     await service.createPaid({
       partyId: 'party-1',
+      salesOrganizationId: 'sales-org-1',
+      distributionChannelId: 'channel-1',
       currencyCode: 'INR',
       type: OrderTypeValues.TAKEAWAY,
       customerName: null,

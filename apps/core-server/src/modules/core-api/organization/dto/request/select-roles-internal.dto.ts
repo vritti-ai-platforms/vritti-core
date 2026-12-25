@@ -5,7 +5,7 @@ import { IsIn, IsOptional, IsUUID } from 'class-validator';
 
 export class SelectRolesInternalDto extends SelectOptionsQueryDto {
   @ApiProperty({ description: 'Exact assignment scope to match', example: 'SITE' })
-  @IsIn(['ORG', 'LE', 'PURCHASING_ORG', 'SITE_GROUP', 'SITE'])
+  @IsIn(['ORG', 'LE', 'SALES_ORG', 'PURCHASING_ORG', 'SITE'])
   scope: ScopeType;
 
   @ApiPropertyOptional({

@@ -3,8 +3,8 @@ export const AUTH_STATUS_EVENTS = {
   USER_UPDATED: 'auth-status.user-updated',
   SITE_UPDATED: 'auth-status.site-updated',
   LEGAL_ENTITY_UPDATED: 'auth-status.legal-entity-updated',
-  SITE_GROUP_UPDATED: 'auth-status.site-group-updated',
   PURCHASING_ORG_UPDATED: 'auth-status.purchasing-org-updated',
+  SALES_ORG_UPDATED: 'auth-status.sales-org-updated',
   ORG_UPDATED: 'auth-status.org-updated',
 };
 
@@ -30,16 +30,16 @@ export class LegalEntityUpdatedEvent {
   ) {}
 }
 
-export class SiteGroupUpdatedEvent {
+export class PurchasingOrgUpdatedEvent {
   constructor(
-    public readonly siteGroupId: string,
+    public readonly purchasingOrgId: string,
     public readonly orgId: string,
   ) {}
 }
 
-export class PurchasingOrgUpdatedEvent {
+export class SalesOrgUpdatedEvent {
   constructor(
-    public readonly purchasingOrgId: string,
+    public readonly salesOrgId: string,
     public readonly orgId: string,
   ) {}
 }

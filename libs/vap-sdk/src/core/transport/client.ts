@@ -2,7 +2,7 @@ import { ApolloClient, ApolloLink, InMemoryCache } from '@apollo/client';
 import { SetContextLink } from '@apollo/client/link/context';
 import { HttpLink } from '@apollo/client/link/http';
 import type { RequestContext } from '../types.js';
-import { LEGAL_ENTITY_ID_HEADER, PARTY_ID_HEADER, SITE_ID_HEADER } from './headers.js';
+import { LEGAL_ENTITY_ID_HEADER, PARTY_ID_HEADER, SALES_ORGANIZATION_ID_HEADER, SITE_ID_HEADER } from './headers.js';
 
 export interface VapClientOptions {
   endpoint: string;
@@ -27,6 +27,7 @@ export function createVapClient(options: VapClientOptions): ApolloClient {
         // Read back off the outgoing headers by `createSignedFetch` and folded into the canonical, so the scope a
         // request claims is the scope it was signed for.
         ...(context.siteId ? { [SITE_ID_HEADER]: context.siteId } : {}),
+        ...(context.salesOrganizationId ? { [SALES_ORGANIZATION_ID_HEADER]: context.salesOrganizationId } : {}),
         ...(context.legalEntityId ? { [LEGAL_ENTITY_ID_HEADER]: context.legalEntityId } : {}),
       },
     };

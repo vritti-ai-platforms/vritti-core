@@ -62,6 +62,8 @@ export const orders = commerceSchema.table(
     needsReview: boolean('needs_review').notNull().default(false),
     checkoutId: uuid('checkout_id').references(() => checkouts.id, { onDelete: 'set null' }),
     purchaseOrderId: uuid('purchase_order_id').references(() => purchaseOrders.id, { onDelete: 'restrict' }),
+    salesOrganizationId: uuid('sales_organization_id'),
+    distributionChannelId: uuid('distribution_channel_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -75,6 +77,7 @@ export const orders = commerceSchema.table(
     index('idx_orders_site').on(table.organizationId, table.siteId),
     index('idx_orders_status').on(table.status),
     index('idx_orders_checkout').on(table.checkoutId),
+    index('idx_orders_sales_org').on(table.salesOrganizationId, table.distributionChannelId),
     unique('uq_orders_purchase_order').on(table.purchaseOrderId),
     check(
       'orders_b2b_chk',

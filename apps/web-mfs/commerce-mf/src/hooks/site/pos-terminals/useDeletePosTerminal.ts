@@ -14,11 +14,7 @@ export function useDeletePosTerminal(
     ...options,
     mutationFn: deletePosTerminal,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [
-        Tables.posTerminals,
-        Tables.catalogChannels,
-        Tables.catalogListingChannelExclusions,
-      ]);
+      invalidateWrites(queryClient, [Tables.posTerminals]);
       options?.onSuccess?.(...args);
     },
   });

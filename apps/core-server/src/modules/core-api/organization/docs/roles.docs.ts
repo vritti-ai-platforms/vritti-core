@@ -140,7 +140,7 @@ export function ApiSelectRoles() {
     ApiHeader({ name: 'x-org-id', description: 'Organization ID scoping the request', required: true }),
     ApiQuery({
       name: 'scope',
-      description: 'Exact scope: ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE',
+      description: 'Exact scope: ORG, LE, SALES_ORG, PURCHASING_ORG, or SITE',
       required: true,
     }),
     ApiQuery({
@@ -169,7 +169,7 @@ export function ApiRolesForTarget() {
     }),
     ApiQuery({
       name: 'targetType',
-      description: 'Target type: ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE',
+      description: 'Target type: ORG, LE, SALES_ORG, PURCHASING_ORG, or SITE',
       required: true,
     }),
     ApiQuery({ name: 'targetId', description: 'Target ID (required for SITE targets)', required: false }),

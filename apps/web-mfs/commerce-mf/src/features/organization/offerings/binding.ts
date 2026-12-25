@@ -1,7 +1,6 @@
 import { ORG_OFFERINGS } from '@vritti/commerce-permissions/offerings';
 import type { OfferingsBinding } from '@/components/offerings/bindings';
 import {
-  CHANNEL_VARIANTS_KEY,
   ORG_OFFERING_VARIANTS_TABLE_KEY,
   ORG_OFFERINGS_TABLE_KEY,
   useAddOfferingVariantBomLine,
@@ -15,7 +14,6 @@ import {
   useCreateOffering,
   useCreateOfferingAttribute,
   useCreateOfferingAttributeFromTemplate,
-  useCreateOfferingChannelPages,
   useCreateOfferingDimension,
   useCreateOfferingDimensionFromTemplate,
   useCreateOfferingVariant,
@@ -32,8 +30,6 @@ import {
   useMarkOfferingVariantsInactive,
   useOffering,
   useOfferingAttributes,
-  useOfferingChannels,
-  useOfferingChannelVariantsTable,
   useOfferingCounts,
   useOfferingDimensions,
   useOfferingsTable,
@@ -46,7 +42,6 @@ import {
   useReorderOfferingDimensions,
   useSetOfferingFulfilment,
   useSetOfferingStatus,
-  useSetOfferingTargetAvailability,
   useSetOfferingTaxClass,
   useSetOfferingVariantAttributes,
   useSetOfferingVariantFulfilment,
@@ -67,8 +62,6 @@ export const binding: OfferingsBinding = {
   tableSlug: 'commerce-org-offerings',
   variantsTableKey: ORG_OFFERING_VARIANTS_TABLE_KEY,
   variantsTableSlug: (offeringId) => `commerce-org-offering-${offeringId}-variants`,
-  channelVariantsKey: CHANNEL_VARIANTS_KEY,
-  channelVariantsSlug: (offeringId, targetId) => `commerce-org-offering-${offeringId}-target-${targetId}-variants`,
   exportEndpoint: 'commerce-api/org/offerings/export',
   variantsExportEndpoint: (offeringId) => `commerce-api/org/offerings/${offeringId}/variants/export`,
 
@@ -126,9 +119,4 @@ export const binding: OfferingsBinding = {
   useDeleteOfferingVariantBomLine,
   useAddOfferingVariantSuggestedComponent,
   useCreateOfferingVariantInventoryItem,
-
-  useOfferingChannels,
-  useOfferingChannelVariantsTable,
-  useCreateOfferingChannelPages,
-  useSetOfferingTargetAvailability,
 };

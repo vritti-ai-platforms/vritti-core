@@ -1,6 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, uuid } from '@vritti/api-sdk/drizzle-pg-core';
-import { LE_GUC, PURCHASING_ORG_GUC, SITE_GUC } from './settings';
+import { LE_GUC, PURCHASING_ORG_GUC, SALES_ORG_GUC, SITE_GUC } from './settings';
 
 export const WorkspaceScopeValues = {
   ORG: 'ORG',
@@ -23,6 +23,9 @@ export const legalEntityIdColumn = () => uuid('legal_entity_id').default(sql.raw
 // Declares the purchasing organization a row belongs to, defaulted from the request's purchasing organization
 export const purchasingOrganizationIdColumn = () =>
   uuid('purchasing_organization_id').default(sql.raw(PURCHASING_ORG_GUC));
+
+// Declares the sales organization a row belongs to, defaulted from the request's sales organization
+export const salesOrganizationIdColumn = () => uuid('sales_organization_id').default(sql.raw(SALES_ORG_GUC));
 
 // Declares the site a row belongs to, defaulted from the request's site
 export const siteIdColumn = () => uuid('site_id').default(sql.raw(SITE_GUC));

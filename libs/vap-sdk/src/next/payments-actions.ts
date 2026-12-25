@@ -78,7 +78,6 @@ export async function startCheckoutAction(input: {
   const payload = await resolvePayload();
   return withPartyErrors<StartCheckoutActionState>(payload, async () => ({
     checkout: await (await vapSdk(payload, { partyId: party.partyId })).checkout.start({
-      idempotencyKey: input.idempotencyKey,
       ...(siteId ? { siteId } : {}),
       ...(addressId ? { addressId } : {}),
     }),
@@ -102,7 +101,6 @@ export async function beginCheckoutAction(formData: FormData): Promise<void> {
     const addresses = await sdk.people.addresses();
     const address = addresses.find((entry) => entry.isDefault) ?? addresses[0];
     const checkout = await sdk.checkout.start({
-      idempotencyKey: globalThis.crypto.randomUUID(),
       ...(siteId ? { siteId } : {}),
       ...(address ? { addressId: address.id } : {}),
     });
@@ -144,7 +142,7 @@ export async function payCheckoutAction(input: {
   const back = (path: string) => (origin ? withCheckout(`${origin}${path}`, input.checkoutId) : undefined);
   const payload = await resolvePayload();
   return withPartyErrors<PayCheckoutActionState>(payload, async () => {
-    const intent = await (await vapSdk(payload, { partyId: party.partyId })).payments.createPaymentIntent({
+    const intent = await (await vapSdk(payload, { partyId: party.partyId })).checkout.pay({
       checkoutId: input.checkoutId,
       gatewayCode: input.gatewayCode,
       ...(paymentMethod ? { paymentMethod } : {}),
@@ -260,7 +258,7 @@ export async function confirmPaymentAction(input: {
   const payload = await resolvePayload();
   const result = await withPartyErrors<ConfirmPaymentActionState>(payload, async () => {
     const sdk = await vapSdk(payload, party?.partyId ? { partyId: party.partyId } : {});
-    const intent = await sdk.payments.confirmPayment({
+    const intent = await sdk.checkout.confirmPayment({
       paymentIntentId,
       gatewayResponse: {
         orderId: gatewayResponse.orderId,
@@ -286,9 +284,9 @@ export async function getPaymentIntentAction(paymentIntentId: string): Promise<P
   const party = await getCurrentParty();
   const payload = await resolvePayload();
   return withPartyErrors<PaymentIntentActionState>(payload, async () => ({
-    paymentIntent: await (
-      await vapSdk(payload, party?.partyId ? { partyId: party.partyId } : {})
-    ).payments.paymentIntent(paymentIntentId),
+    paymentIntent: await (await vapSdk(payload, party?.partyId ? { partyId: party.partyId } : {})).checkout.payment(
+      paymentIntentId,
+    ),
   }));
 }
 
@@ -304,9 +302,7 @@ export async function cancelPaymentAction(
 
   const payload = await resolvePayload();
   const result = await withPartyErrors<CancelPaymentActionState>(payload, async () => {
-    const intent = await (await vapSdk(payload, { partyId: party.partyId })).payments.cancelPaymentIntent(
-      paymentIntentId,
-    );
+    const intent = await (await vapSdk(payload, { partyId: party.partyId })).checkout.cancelPayment(paymentIntentId);
     return { ok: true, status: intent.status };
   });
   revalidatePath(returnTo);

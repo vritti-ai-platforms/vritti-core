@@ -6,7 +6,6 @@ export const FULFILMENT_TYPES = ['STOCK', 'ASSEMBLY', 'COMPOSITE', 'SERVICE'] as
 export type FulfilmentType = (typeof FULFILMENT_TYPES)[number];
 
 // What each type means at picking, and what its bill of materials must contain
-export const OWNER_SCOPE_LABEL: Record<OfferingOwnerScope, string> = { ORG: 'Org', LE: 'Company', SITE: 'Outlet' };
 
 export const FULFILMENT_TYPE_META: Record<
   FulfilmentType,
@@ -180,8 +179,6 @@ export type UpdateAttributeFormData = z.infer<typeof updateAttributeSchema>;
 export type AttributeValuesFormData = z.infer<typeof attributeValuesSchema>;
 export type BulkSetVariantsAttributeFormData = z.infer<typeof bulkSetVariantsAttributeSchema>;
 
-export type OfferingOwnerScope = 'ORG' | 'LE' | 'SITE';
-
 // How many rows each tab of an offering's detail page lists
 export interface OfferingCounts {
   dimensionCount: number;
@@ -198,15 +195,10 @@ export interface OfferingData {
   fulfilmentType: FulfilmentType;
   taxClassId: string;
   isActive: boolean;
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: OfferingOwnerScope;
-  ownerName: string;
   dimensionCount: number;
   variantCount: number;
   variantsFollowingTaxClassCount: number;
   variantsMissingBomCount: number;
-  canEdit: boolean;
   canMarkActive: boolean;
   canDelete: boolean;
   createdAt: string;
@@ -539,55 +531,3 @@ export function deriveCode(offeringCode: string, dimensions: OfferingDimensionDa
   });
   return [offeringCode, ...codes.filter(Boolean)].join('-');
 }
-
-export interface OfferingChannelTargetData {
-  targetId: string;
-  targetKind: 'APP' | 'TERMINAL';
-  name: string;
-  catalogId: string;
-  catalogName: string;
-  isAssigned: boolean;
-  storefront: boolean;
-  variants: number;
-  listed: number;
-  available: number;
-}
-
-export interface OfferingChannelTypeData {
-  type: 'APP' | 'POS' | 'B2B';
-  targets: OfferingChannelTargetData[];
-}
-
-export interface ChannelVariantData extends OfferingVariantData {
-  listed: boolean;
-  availableHere: boolean;
-  exists: boolean | null;
-  metadataComplete: boolean | null;
-}
-
-export type ChannelVariantsTableResponse = TableResponse<ChannelVariantData> & {
-  storefront: boolean;
-  catalogName: string;
-  isOwn: boolean;
-};
-
-export interface CreateChannelPagesData {
-  offeringId: string;
-  channelType: string;
-  targetId: string;
-  variantCodes: string[];
-}
-
-export interface SetTargetAvailabilityData {
-  offeringId: string;
-  channelType: string;
-  targetId: string;
-  variantId: string;
-  availableHere: boolean;
-}
-
-export const addStorefrontPagesSchema = z.object({
-  variantCodes: z.array(z.string()).min(1, 'Choose at least one variant'),
-});
-
-export type AddStorefrontPagesFormData = z.infer<typeof addStorefrontPagesSchema>;

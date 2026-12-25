@@ -7,8 +7,8 @@ import {
   ValidatorConstraint,
   type ValidatorConstraintInterface,
 } from 'class-validator';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
-import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
+import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import { WorkspaceContextService } from '../services/workspace-context.service';
 
 @Injectable()

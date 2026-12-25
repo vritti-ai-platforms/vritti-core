@@ -1,17 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, desc, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import {
-  catalogListingPrices,
-  catalogListings,
-  listingPriceSpecificity,
-  offerings,
-  offeringVariants,
-  partyChannelCatalogId,
-  type WishlistItem,
-  wishlistItems,
-} from '@/db/schema';
-import type { WishlistItemRow } from '../dto/entity/wishlist.dto';
+import { and, desc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
+import { offerings, offeringVariants, type WishlistItem, wishlistItems } from '@/db/schema';
+import type { WishlistLineRow } from '../dto/entity/wishlist.dto';
 
 @Injectable()
 export class WishlistDomainRepository extends PrimaryBaseRepository<typeof wishlistItems> {
@@ -19,67 +10,17 @@ export class WishlistDomainRepository extends PrimaryBaseRepository<typeof wishl
     super(database, wishlistItems);
   }
 
-  // The price that applies to the reader: reach narrows the rows to the ones this workspace inherits, and the narrowest
-  // of those wins — the same precedence the storefront listing resolves with.
-  private priceLateral(currencyCode: string) {
-    return this.db
-      .select({ amount: catalogListingPrices.amount, currencyCode: catalogListingPrices.currencyCode })
-      .from(catalogListingPrices)
-      .where(
-        and(
-          eq(catalogListingPrices.catalogListingId, catalogListings.id),
-          eq(catalogListingPrices.currencyCode, currencyCode),
-        ),
-      )
-      .orderBy(desc(listingPriceSpecificity))
-      .limit(1)
-      .as('price');
-  }
-
   // One shopper's wishlist in one storefront, newest first
-  async findForParty(appId: string, partyId: string, currencyCode: string): Promise<WishlistItemRow[]> {
-    const price = this.priceLateral(currencyCode);
-
-    const rows = await this.db
-      .select({
-        id: wishlistItems.id,
-        catalogListingId: catalogListings.id,
-        offeringVariantId: offeringVariants.id,
-        amount: price.amount,
-        currencyCode: price.currencyCode,
-        code: offeringVariants.code,
-        offeringName: offerings.name,
-        dimensions: offeringVariants.dimensions,
-        attributes: offeringVariants.attributes,
-        listingActive: sql<boolean>`${catalogListings.id} is not null`,
-        variantActive: offeringVariants.isActive,
-        offeringActive: offerings.isActive,
-        createdAt: wishlistItems.createdAt,
-      })
-      .from(wishlistItems)
-      .innerJoin(
-        offeringVariants,
-        and(
-          eq(offeringVariants.organizationId, wishlistItems.organizationId),
-          eq(offeringVariants.code, wishlistItems.code),
-        ),
-      )
-      .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .leftJoin(
-        catalogListings,
-        and(
-          eq(catalogListings.offeringVariantId, offeringVariants.id),
-          eq(catalogListings.catalogId, partyChannelCatalogId(partyId, appId)),
-        ),
-      )
-      .leftJoinLateral(price, sql`true`)
-      .where(and(eq(wishlistItems.appId, appId), eq(wishlistItems.partyId, partyId)))
-      .orderBy(desc(wishlistItems.createdAt));
-
-    return rows as WishlistItemRow[];
+  findForParty(appId: string, partyId: string): Promise<WishlistLineRow[]> {
+    return this.findLines(and(eq(wishlistItems.appId, appId), eq(wishlistItems.partyId, partyId)) as SQL);
   }
 
-  // Which products the party has saved in this storefront — codes only, no catalogue, no price
+  // Everything a person has saved, across every storefront, newest first
+  findAllForParty(partyId: string): Promise<WishlistLineRow[]> {
+    return this.findLines(eq(wishlistItems.partyId, partyId));
+  }
+
+  // Which products the party has saved in this storefront — codes only
   async findCodesForParty(appId: string, partyId: string): Promise<string[]> {
     const rows = (await this.db
       .select({ code: wishlistItems.code })
@@ -115,25 +56,17 @@ export class WishlistDomainRepository extends PrimaryBaseRepository<typeof wishl
     return count;
   }
 
-  // Everything a person has saved, across every storefront
-  async findAllForParty(partyId: string, currencyCode: string): Promise<(WishlistItemRow & { appId: string })[]> {
-    const price = this.priceLateral(currencyCode);
-
-    const rows = await this.db
+  // Saved products with the variant and offering each names; what one costs is the catalog's to say
+  private async findLines(where: SQL): Promise<WishlistLineRow[]> {
+    return this.db
       .select({
         id: wishlistItems.id,
         appId: wishlistItems.appId,
-        catalogListingId: catalogListings.id,
         offeringVariantId: offeringVariants.id,
-        amount: price.amount,
-        currencyCode: price.currencyCode,
         code: offeringVariants.code,
         offeringName: offerings.name,
         dimensions: offeringVariants.dimensions,
         attributes: offeringVariants.attributes,
-        listingActive: sql<boolean>`${catalogListings.id} is not null`,
-        variantActive: offeringVariants.isActive,
-        offeringActive: offerings.isActive,
         createdAt: wishlistItems.createdAt,
       })
       .from(wishlistItems)
@@ -145,22 +78,7 @@ export class WishlistDomainRepository extends PrimaryBaseRepository<typeof wishl
         ),
       )
       .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .leftJoin(
-        catalogListings,
-        and(
-          eq(catalogListings.offeringVariantId, offeringVariants.id),
-          eq(
-            catalogListings.catalogId,
-            partyChannelCatalogId(sql`${wishlistItems.partyId}`, sql`${wishlistItems.appId}`),
-          ),
-        ),
-      )
-      .leftJoinLateral(price, sql`true`)
-      .where(eq(wishlistItems.partyId, partyId))
+      .where(where)
       .orderBy(desc(wishlistItems.createdAt));
-
-    return rows as (WishlistItemRow & { appId: string })[];
   }
-
-  // Whether this organization has such a product at all
 }

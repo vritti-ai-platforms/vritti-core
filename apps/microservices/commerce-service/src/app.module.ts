@@ -14,23 +14,17 @@ import { ClientsModule } from './common/clients/clients.module';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
 import { LeAttributeTemplatesModule } from './modules/legal-entity/attribute-templates/attribute-templates.module';
-import { LeCartsModule } from './modules/legal-entity/carts/carts.module';
-import { LeCatalogChannelsModule } from './modules/legal-entity/catalog-channels/catalog-channels.module';
-import { LeCatalogsModule } from './modules/legal-entity/catalogs/catalogs.module';
 import { LeCustomerBillingModule } from './modules/legal-entity/customer-billing/customer-billing.module';
 import { LeDimensionTemplatesModule } from './modules/legal-entity/dimension-templates/dimension-templates.module';
 import { LeEntityDetailsModule } from './modules/legal-entity/entity-details/entity-details.module';
 import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goods-receipts.module';
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
-import { LeOfferingsModule } from './modules/legal-entity/offerings/offerings.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { OrgActivitiesModule } from './modules/organization/activities/activities.module';
 import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
-import { OrgCatalogChannelsModule } from './modules/organization/catalog-channels/catalog-channels.module';
-import { OrgCatalogsModule } from './modules/organization/catalogs/catalogs.module';
 import { OrgCategoriesModule } from './modules/organization/categories/categories.module';
 import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.module';
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
@@ -43,6 +37,7 @@ import { OrgOfferingsModule } from './modules/organization/offerings/offerings.m
 import { OrgPackagingTypesModule } from './modules/organization/packaging-types/packaging-types.module';
 import { OrgPaymentTermsModule } from './modules/organization/payment-terms/payment-terms.module';
 import { OrgPeopleModule } from './modules/organization/people/people.module';
+import { OrgPricingModule } from './modules/organization/pricing/pricing.module';
 import { OrgPurchasingGroupsModule } from './modules/organization/purchasing-groups/purchasing-groups.module';
 import { OrgStorageTypesModule } from './modules/organization/storage-types/storage-types.module';
 import { OrgStructureReferencesModule } from './modules/organization/structure-references/structure-references.module';
@@ -53,7 +48,6 @@ import { OrgTaxGroupsModule } from './modules/organization/tax-groups/tax-groups
 import { OrgTaxJurisdictionsModule } from './modules/organization/tax-jurisdictions/tax-jurisdictions.module';
 import { OrgTransportDocumentRulesModule } from './modules/organization/transport-document-rules/transport-document-rules.module';
 import { OrgUomModule } from './modules/organization/uom/uom.module';
-import { OrgWishlistModule } from './modules/organization/wishlist/wishlist.module';
 import { PoActivitiesModule } from './modules/purchasing-org/activities/activities.module';
 import { PoInventoryItemsModule } from './modules/purchasing-org/inventory-items/inventory-items.module';
 import { PoPurchaseOrdersModule } from './modules/purchasing-org/purchase-orders/purchase-orders.module';
@@ -61,12 +55,13 @@ import { PoPurchasesModule } from './modules/purchasing-org/purchases/purchases.
 import { PoQuotationsModule } from './modules/purchasing-org/quotations/quotations.module';
 import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supplier-pricing.module';
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
+import { SoCartsModule } from './modules/sales-org/carts/carts.module';
+import { SoCatalogsModule } from './modules/sales-org/catalogs/catalogs.module';
+import { SoStorefrontModule } from './modules/sales-org/storefront/storefront.module';
+import { SoWishlistModule } from './modules/sales-org/wishlist/wishlist.module';
 import { SelectModule } from './modules/select/select.module';
 import { SiteActivitiesModule } from './modules/site/activities/activities.module';
 import { SiteAttributeTemplatesModule } from './modules/site/attribute-templates/attribute-templates.module';
-import { SiteCartsModule } from './modules/site/carts/carts.module';
-import { SiteCatalogChannelsModule } from './modules/site/catalog-channels/catalog-channels.module';
-import { SiteCatalogsModule } from './modules/site/catalogs/catalogs.module';
 import { SiteCustomerBillingModule } from './modules/site/customer-billing/customer-billing.module';
 import { SiteCustomersModule } from './modules/site/customers/customers.module';
 import { SiteDimensionTemplatesModule } from './modules/site/dimension-templates/dimension-templates.module';
@@ -75,7 +70,6 @@ import { SiteInboundDeliveriesModule } from './modules/site/inbound-deliveries/i
 import { SiteInventoryItemsModule } from './modules/site/inventory-items/inventory-items.module';
 import { SiteLocationsModule } from './modules/site/locations/locations.module';
 import { SiteLocationQuantsModule } from './modules/site/locations/quants/location-quants.module';
-import { SiteOfferingsModule } from './modules/site/offerings/offerings.module';
 import { SiteOrdersModule } from './modules/site/orders/orders.module';
 import { SiteOutboundDeliveriesModule } from './modules/site/outbound-deliveries/outbound-deliveries.module';
 import { SitePosTerminalsModule } from './modules/site/pos-terminals/pos-terminals.module';
@@ -128,9 +122,10 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
               parts.push(`set_config('app.le_id', $${values.length + 1}, true)`);
               values.push(r.legalEntityId);
             }
-            if (r.siteGroupId) {
-              parts.push(`set_config('app.site_group_id', $${values.length + 1}, true)`);
-              values.push(r.siteGroupId);
+            // A sales-org workspace: its legal entity comes in le_id, and the sales org's branch of every policy decides
+            if (r.salesOrgId) {
+              parts.push(`set_config('app.sales_org_id', $${values.length + 1}, true)`);
+              values.push(r.salesOrgId);
             }
             if (r.purchasingOrgId) {
               parts.push(`set_config('app.purchasing_org_id', $${values.length + 1}, true)`);
@@ -140,6 +135,11 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
             if (r.purchasingOrgIds) {
               parts.push(`set_config('app.purchasing_org_ids', $${values.length + 1}, true)`);
               values.push(r.purchasingOrgIds);
+            }
+            // The sales orgs a site workspace delivers for, whose catalogs and prices it reads
+            if (r.salesOrgIds) {
+              parts.push(`set_config('app.sales_org_ids', $${values.length + 1}, true)`);
+              values.push(r.salesOrgIds);
             }
             // The purchasing groups the caller is limited to in a purchasing org — absent means every group
             if (r.purchasingGroupIds) {
@@ -173,9 +173,6 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     }),
     ClientsModule,
     OrgCategoriesModule,
-    LeCartsModule,
-    SiteCartsModule,
-    OrgWishlistModule,
     OrgCheckoutsModule,
     OrgPeopleModule,
     OrgPurchasingGroupsModule,
@@ -190,17 +187,16 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     UserActivitiesModule,
     OrgPackagingTypesModule,
     OrgTransportDocumentRulesModule,
+    OrgPricingModule,
     OrgTaxClassesModule,
+    SoCatalogsModule,
+    SoCartsModule,
+    SoStorefrontModule,
+    SoWishlistModule,
     OrgTaxComponentsModule,
     OrgTaxGroupsModule,
     OrgTaxJurisdictionsModule,
     OrgUomModule,
-    OrgCatalogsModule,
-    LeCatalogsModule,
-    SiteCatalogsModule,
-    OrgCatalogChannelsModule,
-    LeCatalogChannelsModule,
-    SiteCatalogChannelsModule,
     OrgInventoryItemsModule,
     OrgAttributeTemplatesModule,
     OrgDimensionTemplatesModule,
@@ -215,10 +211,8 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     LeInboundDeliveriesModule,
     LeAttributeTemplatesModule,
     LeDimensionTemplatesModule,
-    LeOfferingsModule,
     SiteAttributeTemplatesModule,
     SiteDimensionTemplatesModule,
-    SiteOfferingsModule,
     SiteInventoryItemsModule,
     SitePurchaseOrdersModule,
     SitePurchasesModule,

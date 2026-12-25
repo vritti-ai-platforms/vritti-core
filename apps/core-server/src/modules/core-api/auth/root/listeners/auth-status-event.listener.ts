@@ -6,8 +6,8 @@ import {
   type LegalEntityUpdatedEvent,
   type OrgUpdatedEvent,
   type PurchasingOrgUpdatedEvent,
+  type SalesOrgUpdatedEvent,
   type SessionRevokedEvent,
-  type SiteGroupUpdatedEvent,
   type SiteUpdatedEvent,
   type UserUpdatedEvent,
 } from '@/common/events/auth-status.events';
@@ -70,17 +70,17 @@ export class AuthStatusEventListener {
     await this.rePushToOrg(event.orgId);
   }
 
-  // Rebuilds and re-pushes fresh auth-state to the org's assigned users when a site group changes
-  @OnEvent(AUTH_STATUS_EVENTS.SITE_GROUP_UPDATED)
-  async handleSiteGroupUpdated(event: SiteGroupUpdatedEvent) {
-    this.logger.log(`Handling SITE_GROUP_UPDATED for site group ${event.siteGroupId}`);
-    await this.rePushToOrg(event.orgId);
-  }
-
   // Rebuilds and re-pushes fresh auth-state to the org's assigned users when a purchasing organization changes
   @OnEvent(AUTH_STATUS_EVENTS.PURCHASING_ORG_UPDATED)
   async handlePurchasingOrgUpdated(event: PurchasingOrgUpdatedEvent) {
     this.logger.log(`Handling PURCHASING_ORG_UPDATED for purchasing organization ${event.purchasingOrgId}`);
+    await this.rePushToOrg(event.orgId);
+  }
+
+  // Rebuilds and re-pushes fresh auth-state to the org's assigned users when a sales organization changes
+  @OnEvent(AUTH_STATUS_EVENTS.SALES_ORG_UPDATED)
+  async handleSalesOrgUpdated(event: SalesOrgUpdatedEvent) {
+    this.logger.log(`Handling SALES_ORG_UPDATED for sales organization ${event.salesOrgId}`);
     await this.rePushToOrg(event.orgId);
   }
 

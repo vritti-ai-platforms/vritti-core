@@ -33,8 +33,10 @@ org-api/uom/
 - **Resolver sits parallel to the controller** — at the feature-folder root, NEVER in a
   `resolvers/` subfolder. Multiple resolvers per feature are fine, but they all inject the one
   gateway service.
-- **No per-feature `*.module.ts`.** A feature never gets its own module. Every controller,
-  resolver and service registers into the **surface module** for its audience (below).
+- **No per-feature `*.module.ts`.** A feature never gets its own module — not for a new workspace
+  scope either (a `po-api/` or `so-api/` area is folders, not modules). Every controller,
+  resolver and service registers into the **surface module** for its audience (below). See
+  "Never add a feature module" for why.
 - NATS `cmd` namespaces nest to match the microservice: `org.uom.*` (root) + `org.uom.dimensions.*`
   (sub-resource). The gateway `send(...)` cmd MUST match the microservice `@MessagePattern` exactly.
 - The final segment is the **service method name**, verbatim. Single-row read by primary key is
@@ -83,6 +85,60 @@ Rules that make this work:
   which is invisible until someone puts state on it. Put it in `CommerceGatewayServicesModule` and
   import that.
 
+## Registration order — by workspace scope
+
+Inside each surface module, every list — `controllers`, `providers` (resolvers) and the `services` array of
+`CommerceGatewayServicesModule` — is grouped by the **workspace scope folder** the file lives in, each group headed by
+a comment, in this fixed order:
+
+| # | Group comment | Folder |
+|---|---|---|
+| 1 | `// Organization (org-api/)` | `org-api/` |
+| 2 | `// Legal entity (le-api/)` | `le-api/` |
+| 3 | `// Sales organization (so-api/)` | `so-api/` |
+| 4 | `// Purchasing organization (po-api/)` | `po-api/` |
+| 5 | `// Site (site-api/)` | `site-api/` |
+| 6 | `// Pickers for every workspace (select-api/)` | `select-api/` |
+| 7 | `// Shared by every workspace (domain/)` | `domain/` |
+
+- Within a group, entries sort by their **feature folder path** (`org-api/catalogs/…` before `org-api/uom/…`), so a
+  feature's controllers sit together.
+- A new file goes **into its group at its sorted place** — never appended at the end of the list.
+- A group with no entries is left out; a new scope folder takes its row above.
+
+```ts
+controllers: [
+  // Organization (org-api/)
+  CatalogsGatewayController,
+  UomGatewayController,
+  // Legal entity (le-api/)
+  LeInventoryItemsGatewayController,
+  // Purchasing organization (po-api/)
+  PoPurchasesGatewayController,
+  // Site (site-api/)
+  SiteInventoryItemsGatewayController,
+  // Pickers for every workspace (select-api/)
+  SelectApiController,
+],
+```
+
+## Never add a feature module
+
+The only `RouterModule` entry for commerce is `RouterModule.register([{ path: 'commerce-api', module:
+CommerceGatewayModule }])` in `app.module.ts`. Its prefix applies **only to controllers declared in
+`CommerceGatewayModule` itself** — not to controllers of modules it imports. So a feature module:
+
+- serves its routes **without** `/commerce-api` (`/po/purchases` instead of `/commerce-api/po/purchases`), and the web
+  app gets 404s — unless someone also adds it to `RouterModule` `children`, a second place to keep in step;
+- provides its service outside `CommerceGatewayServicesModule`, so no other gateway file can use it, and it isn't in
+  the one place a reviewer checks for providers;
+- drifts from the GraphQL surface rule — a resolver in a feature module lands in whichever schema imports it.
+
+This happened once: the purchasing-org endpoints were built as five feature modules under a `PoApiModule`, with a
+`children` list on the router to put `/commerce-api` back. They were folded into the surface modules on 2026-12-24.
+**There is no `children` list and there must not be one** — if a route is missing `/commerce-api`, its controller is
+registered in the wrong place.
+
 ## Controller — thin HTTP layer with logs
 
 Every endpoint must log `METHOD /commerce-api/<path>` before calling the service:
@@ -105,7 +161,7 @@ delete(@Param('id') id: string): Promise<SuccessResponseDto> {
 
 The `tableStateService.getTableState(userId, key)` key (and the frontend `useDataTable({ slug })` that must match it
 EXACTLY) is `commerce-<scope>-<feature>`, where `<scope>` is the gateway sub-app: `org-api`→`org`,
-`le-api`→`le`, `site-api`→`site`, `site-group-api`→`site-group`.
+`le-api`→`le`, `so-api`→`so`, `po-api`→`po`, `site-api`→`site`.
 
 ```typescript
 // org-api/tax-classes  →  scope 'org'

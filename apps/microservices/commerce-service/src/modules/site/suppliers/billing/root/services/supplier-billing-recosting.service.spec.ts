@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type {
   CostingPlan,
   SupplierBillingCostingDomainService,
@@ -25,22 +26,32 @@ function setup() {
   };
   const quants = {
     removeCostsBySources: record('removeCostsBySources'),
-    revalueQuant: record('revalueQuant'),
+    revalueQuant: jest.fn(async () => {
+      calls.push('revalueQuant');
+      return { inventoryItemId: 'item-1', siteId: 'site-1' };
+    }),
     bookCost: record('bookCost'),
   };
+  const valuation = { applyInvoiceDifference: record('applyInvoiceDifference') };
   const service = new SupplierBillingRecostingService(
     costing as unknown as SupplierBillingCostingDomainService,
     quants as unknown as InventoryItemQuantsDomainService,
+    valuation as unknown as ItemValuationDomainService,
   );
-  return { service, costing, quants, calls };
+  return { service, costing, quants, valuation, calls };
 }
 
 describe('SupplierBillingRecostingService', () => {
   it('has the inventory domain write the plan and the invoice record its variances', async () => {
-    const { service, quants, costing } = setup();
+    const { service, quants, costing, valuation } = setup();
     await service.revalue({ id: 'inv-1', status: 'POSTED', documentNumber: 'INV-1' }, 'INR', 'apply');
     expect(quants.removeCostsBySources).toHaveBeenCalledWith('SUPPLIER_BILLING', ['inv-1']);
     expect(quants.revalueQuant).toHaveBeenCalledWith('quant-1', 20n, 10n);
+    expect(valuation.applyInvoiceDifference).toHaveBeenCalledWith(
+      { inventoryItemId: 'item-1', siteId: 'site-1', sourceType: 'SUPPLIER_BILLING', sourceId: 'inv-1' },
+      20n,
+      10n,
+    );
     expect(costing.recordVariances).toHaveBeenCalledWith(itemPlan.lineVariances);
     expect(costing.planChargeCosting).toHaveBeenCalledWith(expect.anything(), 'INR', 'apply');
   });

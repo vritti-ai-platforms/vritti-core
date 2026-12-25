@@ -15,7 +15,6 @@ import type { OfferingPermissions, UseUpdateOfferingDimension, UseUpsertOffering
 interface DimensionCardProps {
   permissions: OfferingPermissions;
   dimension: OfferingDimensionData;
-  canEdit: boolean;
   useUpsertValues: UseUpsertOfferingDimensionValues;
   useUpdate: UseUpdateOfferingDimension;
   onDelete: (dimension: OfferingDimensionData) => void;
@@ -24,7 +23,6 @@ interface DimensionCardProps {
 export const DimensionCard: React.FC<DimensionCardProps> = ({
   permissions,
   dimension,
-  canEdit,
   useUpsertValues,
   useUpdate,
   onDelete,
@@ -66,7 +64,6 @@ export const DimensionCard: React.FC<DimensionCardProps> = ({
               id: 'edit',
               icon: Pencil,
               label: 'Edit',
-              hidden: !canEdit,
               permission: permissions.dimensions.edit,
               onClick: editDialog.open,
             },
@@ -76,7 +73,6 @@ export const DimensionCard: React.FC<DimensionCardProps> = ({
               icon: Trash2,
               label: 'Delete',
               variant: 'destructive',
-              hidden: !canEdit,
               permission: permissions.dimensions.delete,
               disabled: !dimension.canDelete,
               onClick: () => onDelete(dimension),
@@ -107,18 +103,16 @@ export const DimensionCard: React.FC<DimensionCardProps> = ({
                 <span className="font-mono text-muted-foreground text-xs">{value.code}</span>
               </span>
             ))}
-            {canEdit ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-muted-foreground text-xs"
-                startAdornment={<Pencil className="size-3" />}
-                permission={permissions.dimensions.edit}
-                onClick={valuesDialog.open}
-              >
-                Edit
-              </Button>
-            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-muted-foreground text-xs"
+              startAdornment={<Pencil className="size-3" />}
+              permission={permissions.dimensions.edit}
+              onClick={valuesDialog.open}
+            >
+              Edit
+            </Button>
           </>
         )}
       </CardContent>

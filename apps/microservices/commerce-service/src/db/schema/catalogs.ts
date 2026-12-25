@@ -1,18 +1,22 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, check, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
-import { organizationIdColumn, workspaceScopeColumns, workspaceScopePolicies } from '@vritti/workspace-scope';
+import { boolean, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { organizationIdColumn, salesOrganizationIdColumn, salesOrgOwnedPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { catalogFilterModeEnum } from './enums';
+import { pricingSchemes } from './pricing-schemes';
 
 export const catalogs = commerceSchema.table(
   'catalogs',
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    ...workspaceScopeColumns(),
+    salesOrganizationId: salesOrganizationIdColumn().notNull(),
+    distributionChannelId: uuid('distribution_channel_id').notNull(),
     name: varchar('name', { length: 255 }).notNull(),
+    currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    pricingSchemeId: uuid('pricing_scheme_id')
+      .notNull()
+      .references(() => pricingSchemes.id, { onDelete: 'restrict' }),
     taxInclusive: boolean('tax_inclusive').notNull().default(false),
-    filterMode: catalogFilterModeEnum('filter_mode').notNull().default('STATIC'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -21,15 +25,10 @@ export const catalogs = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    // Scoped, so two legal entities may each own a catalog of the same name
-    unique('uq_catalogs_owner_name')
-      .on(table.organizationId, table.legalEntityId, table.siteId, table.name)
-      .nullsNotDistinct(),
-    index('idx_catalogs_org').on(table.organizationId, table.name),
-    check('ck_catalogs_site_needs_le', sql`${table.siteId} is null or ${table.legalEntityId} is not null`),
-    // Same reach as its listings: a workspace sees catalogs owned by itself or any workspace above it, and may only
-    // write its own.
-    ...workspaceScopePolicies('catalog_reach'),
+    unique('uq_catalogs_sales_org_channel').on(table.salesOrganizationId, table.distributionChannelId),
+    unique('uq_catalogs_sales_org_name').on(table.salesOrganizationId, table.name),
+    index('idx_catalogs_pricing_scheme').on(table.pricingSchemeId),
+    ...salesOrgOwnedPolicies({ servedReads: true }),
   ],
 );
 

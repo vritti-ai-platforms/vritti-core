@@ -1,77 +1,28 @@
-export const ORG_CATALOGS = {
+// Catalogs permission codes — MUST match the cloud catalog's authored codes exactly.
+export const SO_CATALOGS = {
   featureCode: 'catalogs',
-  view: 'org.catalogs.view',
-  add: 'org.catalogs.add',
-  edit: 'org.catalogs.edit',
-  delete: 'org.catalogs.delete',
-  currencies: {
-    view: 'org.catalogs.currencies.view',
-    add: 'org.catalogs.currencies.add',
-    delete: 'org.catalogs.currencies.delete',
-  },
-  prices: {
-    view: 'org.catalogs.prices.view',
-    set: 'org.catalogs.prices.set',
-    clear: 'org.catalogs.prices.clear',
-  },
+  view: 'so.catalogs.view',
+  add: 'so.catalogs.add',
+  edit: 'so.catalogs.edit',
+  delete: 'so.catalogs.delete',
+  toggle: 'so.catalogs.toggle',
+  // What a storefront reads: the catalog's listings with their prices
+  storefront: 'so.catalogs.storefront',
   listings: {
-    view: 'org.catalogs.listings.view',
-    add: 'org.catalogs.listings.add',
-    edit: 'org.catalogs.listings.edit',
-    delete: 'org.catalogs.listings.delete',
-    // Where a listing shows, which is a channel's exclusions rather than the listing's own fields
-    setAvailability: 'org.catalogs.listings.set-availability',
+    view: 'so.catalogs.listings.view',
+    add: 'so.catalogs.listings.add',
+    edit: 'so.catalogs.listings.edit',
+    delete: 'so.catalogs.listings.delete',
   },
-} as const;
-
-export const LE_CATALOGS = {
-  featureCode: 'catalogs',
-  view: 'le.catalogs.view',
-  add: 'le.catalogs.add',
-  edit: 'le.catalogs.edit',
-  delete: 'le.catalogs.delete',
-  currencies: {
-    view: 'le.catalogs.currencies.view',
-    add: 'le.catalogs.currencies.add',
-    delete: 'le.catalogs.currencies.delete',
+  priceRecords: {
+    view: 'so.catalogs.price-records.view',
+    add: 'so.catalogs.price-records.add',
+    edit: 'so.catalogs.price-records.edit',
+    delete: 'so.catalogs.price-records.delete',
   },
-  prices: {
-    view: 'le.catalogs.prices.view',
-    set: 'le.catalogs.prices.set',
-    clear: 'le.catalogs.prices.clear',
-  },
-  listings: {
-    view: 'le.catalogs.listings.view',
-    add: 'le.catalogs.listings.add',
-    edit: 'le.catalogs.listings.edit',
-    delete: 'le.catalogs.listings.delete',
-    // Where a listing shows, which is a channel's exclusions rather than the listing's own fields
-    setAvailability: 'le.catalogs.listings.set-availability',
-  },
-} as const;
-
-export const SITE_CATALOGS = {
-  featureCode: 'catalogs',
-  view: 'site.catalogs.view',
-  add: 'site.catalogs.add',
-  edit: 'site.catalogs.edit',
-  delete: 'site.catalogs.delete',
-  currencies: {
-    view: 'site.catalogs.currencies.view',
-    add: 'site.catalogs.currencies.add',
-    delete: 'site.catalogs.currencies.delete',
-  },
-  prices: {
-    view: 'site.catalogs.prices.view',
-    set: 'site.catalogs.prices.set',
-    clear: 'site.catalogs.prices.clear',
-  },
-  listings: {
-    view: 'site.catalogs.listings.view',
-    add: 'site.catalogs.listings.add',
-    edit: 'site.catalogs.listings.edit',
-    delete: 'site.catalogs.listings.delete',
-    // Where a listing shows, which is a channel's exclusions rather than the listing's own fields
-    setAvailability: 'site.catalogs.listings.set-availability',
+  priceListMembers: {
+    view: 'so.catalogs.price-list-members.view',
+    add: 'so.catalogs.price-list-members.add',
+    delete: 'so.catalogs.price-list-members.delete',
   },
 } as const;

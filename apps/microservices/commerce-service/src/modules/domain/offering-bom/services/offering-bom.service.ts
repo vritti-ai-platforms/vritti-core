@@ -1,10 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { BOM_RULES } from '@/db/schema';
@@ -20,7 +15,7 @@ export class OfferingBomDomainService {
 
   // Adds one component, refusing once the variant's fulfilment type is already satisfied
   async addLine(data: AddBomLineDto): Promise<SuccessResponseDto> {
-    const variant = await this.requireOwnedVariant(data.variantId);
+    const variant = await this.requireReachableVariant(data.variantId);
     const rule = BOM_RULES[variant.fulfilmentType];
 
     if ((await this.repository.countLines(data.variantId)) >= rule.max) {
@@ -43,7 +38,7 @@ export class OfferingBomDomainService {
 
   // Links the inventory item already carrying this variant's code, at quantity 1 in that item's own stocking unit.
   async addSuggested(variantId: string): Promise<SuccessResponseDto> {
-    const variant = await this.requireOwnedVariant(variantId);
+    const variant = await this.requireReachableVariant(variantId);
 
     const suggestion = await this.repository.findInventoryItemBySku(variant.code);
     if (!suggestion) {
@@ -76,14 +71,14 @@ export class OfferingBomDomainService {
 
   // Re-quantifies a line, or moves it to a different unit of the same item
   async updateLine(data: UpdateBomLineDto): Promise<SuccessResponseDto> {
-    const { line, variant } = await this.requireOwnedLine(data.id);
+    const { line, variant } = await this.requireLine(data.id);
     await this.repository.updateLine(line.id, { quantity: data.quantity, uomId: data.uomId });
     return { success: true, message: `Component updated on "${variant.code}".` };
   }
 
   // Replaces a variant's bill of materials, then reconciles whether it can still be sold
   async replace(data: UpsertBomDto): Promise<SuccessResponseDto> {
-    const variant = await this.requireOwnedVariant(data.variantId);
+    const variant = await this.requireReachableVariant(data.variantId);
     const rule = BOM_RULES[variant.fulfilmentType];
 
     if (data.lines.length > rule.max) {
@@ -136,7 +131,7 @@ export class OfferingBomDomainService {
 
   // Removes one component, deactivating the variant if that drops it below its type's minimum
   async deleteLine(lineId: string): Promise<SuccessResponseDto> {
-    const { line, variant } = await this.requireOwnedLine(lineId);
+    const { line, variant } = await this.requireLine(lineId);
     const rule = BOM_RULES[variant.fulfilmentType];
     const remaining = (await this.repository.countLines(variant.id)) - 1;
     const deactivate = await this.repository.isVariantActive(variant.id);
@@ -153,33 +148,17 @@ export class OfferingBomDomainService {
     };
   }
 
-  // A line is addressed by its own id, so the variant it belongs to is what ownership is checked on
-  private async requireOwnedLine(lineId: string) {
+  // A line is addressed by its own id, so its variant is loaded with it
+  private async requireLine(lineId: string) {
     const line = await this.repository.findLine(lineId);
     if (!line) throw new NotFoundException('Component not found.');
-    const variant = await this.requireOwnedVariant(line.variantId);
+    const variant = await this.requireReachableVariant(line.variantId);
     return { line, variant };
   }
 
-  // Reading a bill of materials only needs the variant to be in reach
   private async requireReachableVariant(variantId: string): Promise<BomVariantRef> {
     const variant = await this.repository.findVariant(variantId);
     if (!variant) throw new NotFoundException('Variant not found.');
-    const offering = await this.repository.findOffering(variant.offeringId);
-    if (!offering) throw new NotFoundException('Variant not found.');
-    return variant;
-  }
-
-  // RLS already refuses a write to someone else's offering; this fails earlier with a clearer message
-  private async requireOwnedVariant(variantId: string): Promise<BomVariantRef> {
-    const variant = await this.requireReachableVariant(variantId);
-    const offering = await this.repository.findOffering(variant.offeringId);
-    if (!offering?.isOwned) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail: 'This offering belongs to a wider scope. Switch to the workspace that owns it to change its variants.',
-      });
-    }
     return variant;
   }
 }

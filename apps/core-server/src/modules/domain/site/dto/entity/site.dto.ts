@@ -18,9 +18,6 @@ export class SiteDto {
   @ApiProperty({ enum: ['OUTLET', 'WAREHOUSE', 'PRODUCTION'] })
   type: SiteType;
 
-  @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
-  groupId: string | null;
-
   @ApiProperty({ example: true })
   isActive: boolean;
 
@@ -35,6 +32,14 @@ export class SiteDto {
 
   @ApiPropertyOptional({ example: 'uuid-here', nullable: true })
   registrationId: string | null;
+
+  @ApiPropertyOptional({
+    example: 'uuid-here',
+    nullable: true,
+    description:
+      'The sales area (sales organization, channel, division) that bills what the site ships to another company',
+  })
+  billingSalesAreaId: string | null;
 
   @ApiProperty({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
   address: AddressDto;
@@ -56,12 +61,12 @@ export class SiteDto {
     dto.name = site.name;
     dto.code = site.code;
     dto.type = site.type;
-    dto.groupId = site.groupId ?? null;
     dto.isActive = site.isActive;
     dto.sortOrder = site.sortOrder;
     dto.timezone = site.timezone;
     dto.legalEntityId = site.legalEntityId;
     dto.registrationId = site.registrationId;
+    dto.billingSalesAreaId = site.billingSalesAreaId;
     dto.address = site.address;
     dto.metadata = site.metadata ?? null;
     dto.createdAt = site.createdAt.toISOString();

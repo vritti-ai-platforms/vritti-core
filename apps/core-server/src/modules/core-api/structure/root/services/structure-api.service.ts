@@ -1,8 +1,11 @@
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
+import { DistributionChannelDomainService } from '@domain/organization/services/distribution-channel.service';
+import { DivisionDomainService } from '@domain/organization/services/division.service';
 import { OrganizationDomainService } from '@domain/organization/services/organization.service';
 import { PurchasingOrganizationDomainService } from '@domain/purchasing-organization/services/purchasing-organization.service';
+import { SalesAreaDomainService } from '@domain/sales-organization/services/sales-area.service';
+import { SalesOrganizationDomainService } from '@domain/sales-organization/services/sales-organization.service';
 import { SiteDomainService } from '@domain/site/services/site.service';
-import { SiteGroupDomainService } from '@domain/site-group/services/site-group.service';
 import { Injectable } from '@nestjs/common';
 import { InternalServerErrorException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -14,8 +17,11 @@ export class StructureService {
     private readonly organizationService: OrganizationDomainService,
     private readonly legalEntityService: LegalEntityDomainService,
     private readonly siteService: SiteDomainService,
-    private readonly siteGroupService: SiteGroupDomainService,
     private readonly purchasingOrganizationService: PurchasingOrganizationDomainService,
+    private readonly salesOrganizationService: SalesOrganizationDomainService,
+    private readonly salesAreaService: SalesAreaDomainService,
+    private readonly divisionService: DivisionDomainService,
+    private readonly channelService: DistributionChannelDomainService,
     private readonly legalEntityPartiesService: LegalEntityPartiesGatewayService,
   ) {}
 
@@ -28,17 +34,29 @@ export class StructureService {
       legalEntities,
       tradeNames,
       taxRegistrations,
-      siteGroups,
       purchasingOrganizations,
       purchasingOrganizationSites,
+      salesOrganizations,
+      salesAreas,
+      deliveringSites,
+      divisions,
+      salesOrganizationDivisions,
+      distributionChannels,
+      salesOrganizationChannels,
       sites,
     ] = await Promise.all([
       this.legalEntityService.listByOrg(orgId),
       this.legalEntityPartiesService.listTradeNames(),
       this.legalEntityPartiesService.listAllRegistrations(),
-      this.siteGroupService.findByOrg(orgId),
       this.purchasingOrganizationService.findByOrg(orgId),
       this.purchasingOrganizationService.findMembershipsByOrg(orgId),
+      this.salesOrganizationService.findByOrg(orgId),
+      this.salesAreaService.findByOrg(orgId),
+      this.salesOrganizationService.findDeliveringSitesByOrg(orgId),
+      this.divisionService.findByOrg(orgId),
+      this.salesOrganizationService.findDivisionAssignmentsByOrg(orgId),
+      this.channelService.findByOrg(orgId),
+      this.salesOrganizationService.findChannelAssignmentsByOrg(orgId),
       this.siteService.findByOrg(orgId),
     ]);
 
@@ -55,9 +73,17 @@ export class StructureService {
         return { ...legalEntity, tradeName };
       }),
       taxRegistrations,
-      siteGroups,
       purchasingOrganizations,
       purchasingOrganizationSites,
+      {
+        salesOrganizations,
+        salesAreas,
+        deliveringSites,
+        divisions,
+        salesOrganizationDivisions,
+        distributionChannels,
+        salesOrganizationChannels,
+      },
       sites,
     );
   }

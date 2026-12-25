@@ -44,7 +44,7 @@ export class RolesController {
     return this.roleService.findForSite(siteId);
   }
 
-  // Returns the org's roles assignable at a target (ORG, LE, PURCHASING_ORG, SITE_GROUP, or SITE)
+  // Returns the org's roles assignable at a target (ORG, LE, SALES_ORG, PURCHASING_ORG, or SITE)
   @Get('for-target')
   @ApiRolesForTarget()
   async findForTarget(

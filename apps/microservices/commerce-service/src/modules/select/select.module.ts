@@ -20,6 +20,10 @@ import { PartyCommunicationsDomainModule } from '@domain/party-communications/pa
 import { PartyRelationshipsDomainModule } from '@domain/party-relationships/party-relationships.module';
 import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.module';
 import { PosTerminalsDomainModule } from '@domain/pos-terminals/pos-terminals.module';
+import { PriceElementsDomainModule } from '@domain/price-elements/price-elements.module';
+import { PriceListsDomainModule } from '@domain/price-lists/price-lists.module';
+import { PriceSearchSequencesDomainModule } from '@domain/price-search-sequences/price-search-sequences.module';
+import { PricingSchemesDomainModule } from '@domain/pricing-schemes/pricing-schemes.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
@@ -80,6 +84,10 @@ import { UnitPickersService } from './services/unit-pickers.service';
     PaymentTermsDomainModule,
     StorageTypesDomainModule,
     PackagingTypesDomainModule,
+    PriceListsDomainModule,
+    PriceSearchSequencesDomainModule,
+    PriceElementsDomainModule,
+    PricingSchemesDomainModule,
     TaxClassesDomainModule,
     TaxComponentsDomainModule,
     TaxGroupsDomainModule,

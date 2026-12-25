@@ -35,7 +35,7 @@ export async function CheckoutResultPage({ searchParams, brandName, paths }: Che
   try {
     let checkoutId = checkoutParam ?? '';
     if (!checkoutId && attempt) {
-      const intent = await sdk.payments.paymentIntent(attempt.paymentIntentId);
+      const intent = await sdk.checkout.payment(attempt.paymentIntentId);
       checkoutId = intent.checkoutId ?? (intent.reference.type === CHECKOUT_REFERENCE_TYPE ? intent.reference.id : '');
     }
     if (checkoutId) checkout = await sdk.checkout.find(checkoutId);

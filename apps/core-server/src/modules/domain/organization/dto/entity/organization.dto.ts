@@ -22,7 +22,7 @@ export class OrganizationDto {
   })
   size: OrgSize;
 
-  @ApiProperty({ description: 'ISO 4217 currency of org and site-group workspaces', example: 'INR' })
+  @ApiProperty({ description: 'ISO 4217 currency of the org workspace', example: 'INR' })
   defaultCurrencyCode: string;
 
   @ApiProperty({ description: 'ISO 3166-1 alpha-2 country of the organization', example: 'IN' })

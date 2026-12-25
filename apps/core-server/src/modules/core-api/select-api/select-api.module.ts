@@ -2,7 +2,9 @@ import { LegalEntityDomainModule } from '@domain/legal-entity/legal-entity.modul
 import { PurchasingOrganizationDomainModule } from '@domain/purchasing-organization/purchasing-organization.module';
 import { UserDomainModule } from '@domain/user/user.module';
 import { Module } from '@nestjs/common';
+import { SalesOrgContextModule } from '@/context/sales-org-context/sales-org-context.module';
 import { AppDomainModule } from '@/modules/domain/app/app.module';
+import { OrganizationDomainModule } from '@/modules/domain/organization/organization.module';
 import { SiteDomainModule } from '@/modules/domain/site/site.module';
 import { CoreSelectApiController } from './select-api.controller';
 import { CoreSelectApiResolver } from './select-api.resolver';
@@ -17,6 +19,8 @@ import { SiteSelectApiService } from './services/site-select-api.service';
     SiteDomainModule,
     LegalEntityDomainModule,
     PurchasingOrganizationDomainModule,
+    OrganizationDomainModule,
+    SalesOrgContextModule,
   ],
   controllers: [CoreSelectApiController],
   providers: [CoreSelectApiResolver, SiteSelectApiService, LegalEntitySelectApiService, PurchasingOrgSelectApiService],

@@ -2,7 +2,8 @@ import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { SelectModeQueryOf, SelectQueryResult } from '@vritti/api-sdk/select';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
+import { SalesOrgContextResolverService } from '@/context/sales-org-context/sales-org-context-resolver.service';
 import {
   type OrganizationSiteSelectQueryDto,
   SITE_SELECT_MODES,
@@ -14,6 +15,7 @@ export interface SiteSelectWorkspace {
   orgId: string;
   legalEntityId?: string;
   purchasingOrganizationId?: string;
+  salesOrganizationId?: string;
   siteId?: string;
 }
 
@@ -26,6 +28,7 @@ export class SiteSelectApiService {
   constructor(
     private readonly siteService: SiteDomainService,
     private readonly purchasingOrgContext: PurchasingOrgContextResolverService,
+    private readonly salesOrgContext: SalesOrgContextResolverService,
     private readonly nats: NatsClientService,
   ) {}
 
@@ -56,6 +59,16 @@ export class SiteSelectApiService {
       );
       return this.siteService.findForPurchasingOrgSelect(
         ids ? ownSiteIds.filter((id) => ids.includes(id)) : ownSiteIds,
+        select,
+      );
+    }
+    // A sales organization's workspace offers the sites that deliver for it
+    if (workspace.salesOrganizationId) {
+      const deliveringSiteIds = (await this.salesOrgContext.resolve(workspace.salesOrganizationId)).siteContexts.map(
+        (site) => site.siteId,
+      );
+      return this.siteService.findForPurchasingOrgSelect(
+        ids ? deliveringSiteIds.filter((id) => ids.includes(id)) : deliveringSiteIds,
         select,
       );
     }

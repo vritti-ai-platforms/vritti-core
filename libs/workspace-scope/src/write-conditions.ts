@@ -17,17 +17,16 @@ import {
   PURCHASING_ORG_GUC,
   SERVING_PURCHASING_ORG_IDS,
   SITE_GUC,
-  SITE_SET_WORKSPACE,
   WORKSPACE_SITE_IDS,
 } from './settings';
-import { byWorkspace, forLegalEntity, forOrg, forSite, forSiteSets } from './workspace-condition';
+import { byWorkspace, forLegalEntity, forOrg, forPurchasingOrg, forSite } from './workspace-condition';
 
 // Matches rows whose owner columns are exactly the request's workspace
 export const ownedByThisWorkspaceSql = (table?: string) => {
   const { le, site } = columnNames(table);
   return byWorkspace([
     forSite(`${site} = ${SITE_GUC} and ${le} = ${LE_GUC}`),
-    forSiteSets('false'),
+    forPurchasingOrg('false'),
     forLegalEntity(`${le} = ${LE_GUC} and ${site} is null`),
     forOrg(`${le} is null and ${site} is null`),
   ]).sql;
@@ -38,14 +37,14 @@ export const siteDocumentWriteSql = (table?: string) => {
   const { le, site } = columnNames(table);
   return byWorkspace([
     forSite(`${site} = ${SITE_GUC} and ${le} = ${LE_GUC}`),
-    forSiteSets('false'),
+    forPurchasingOrg('false'),
     forLegalEntity(legalEntitySiteRowSql(table)),
   ]).sql;
 };
 
 // Matches the site documents only the LE writes: its sites', which the sites themselves only read
 export const legalEntityWritesSiteRowsSql = (table?: string) =>
-  byWorkspace([forSite('false'), forSiteSets('false'), forLegalEntity(legalEntitySiteRowSql(table))]).sql;
+  byWorkspace([forSite('false'), forPurchasingOrg('false'), forLegalEntity(legalEntitySiteRowSql(table))]).sql;
 
 // Matches rows a workspace owns, and for an LE also the rows of its sites
 export const legalEntityWritesSitesSql = (table?: string) =>
@@ -54,7 +53,7 @@ export const legalEntityWritesSitesSql = (table?: string) =>
 // Matches LE-owned rows the LE itself writes
 export const legalEntityWriteSql = (table?: string) => {
   const { le } = columnNames(table);
-  return byWorkspace([forSite('false'), forSiteSets('false'), forLegalEntity(`${le} = ${LE_GUC}`)]).sql;
+  return byWorkspace([forSite('false'), forPurchasingOrg('false'), forLegalEntity(`${le} = ${LE_GUC}`)]).sql;
 };
 
 // Matches site documents and the whole-LE rows among them, each written by its owner
@@ -121,7 +120,7 @@ export const servedByPurchasingOrgSql = (table?: string) => {
 
 // Passes in the organization workspace itself, with no narrower workspace set
 const orgWorkspaceSql = () =>
-  `${ORG_GUC} is not null and ${LE_GUC} is null and ${SITE_GUC} is null and not ${SITE_SET_WORKSPACE}`;
+  `${ORG_GUC} is not null and ${LE_GUC} is null and ${SITE_GUC} is null and ${PURCHASING_ORG_GUC} is null`;
 
 // Matches rows the organization writes for a purchasing org it names
 export const orgWritesForPurchasingOrgSql = (table?: string) =>

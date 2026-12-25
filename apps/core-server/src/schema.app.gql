@@ -2,6 +2,49 @@
 # THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
 # ------------------------------------------------------
 
+type OfferingVariantOption {
+  id: ID!
+  code: String!
+}
+
+type OfferingVariantOptions {
+  items: [OfferingVariantOption!]!
+
+  """Matching variants across every page, after excludeIds"""
+  total: Int!
+}
+
+type PartyAddress {
+  id: ID!
+  countryCode: String!
+  line1: String!
+  line2: String
+  dependentLocality: String
+  city: String
+
+  """The region as the country's list stores it"""
+  region: String
+  postalCode: String
+  isDefault: Boolean!
+}
+
+type Person {
+  id: ID!
+  displayName: String!
+  firstName: String
+  lastName: String
+  email: String
+  phone: String
+}
+
+type PersonCommunication {
+  id: ID!
+  channel: String!
+  value: String!
+  isPrimary: Boolean!
+  isActive: Boolean!
+}
+
 type Money {
   currency: String!
   value: String!
@@ -25,6 +68,61 @@ type CatalogListing {
   dimensions: [VariantFacet!]!
   attributes: [VariantFacet!]!
   price: Money!
+}
+
+type CartItem {
+  id: ID!
+  catalogListingId: ID
+  quantity: Int!
+  name: String!
+  code: String!
+  unitPrice: Money
+  lineTotal: Money
+  isAvailable: Boolean!
+}
+
+type CartSite {
+  siteId: ID!
+  siteName: String!
+  items: [CartItem!]!
+  subtotal: Money!
+  itemCount: Int!
+
+  """Gateway codes this store accepts, e.g. razorpay."""
+  gateways: [String!]!
+}
+
+type CartCheckout {
+  """
+  Gateway codes that pay for every store in one payment. Empty when the stores share none.
+  """
+  gateways: [String!]!
+}
+
+type CartGatewayLogo {
+  """The gateway code, e.g. razorpay."""
+  gatewayCode: String!
+
+  """Its logo for light backgrounds; null when none is uploaded."""
+  logoUrl: String
+}
+
+type Cart {
+  currencyCode: String!
+  selectedSiteId: ID
+  sites: [CartSite!]!
+  unassignedItems: [CartItem!]!
+  subtotal: Money!
+  itemCount: Int!
+  checkout: CartCheckout!
+
+  """Each gateway the cart can be paid through, with its logo."""
+  gatewayLogos: [CartGatewayLogo!]!
+}
+
+type CartQuantity {
+  code: String!
+  quantity: Int!
 }
 
 type ListingFilterValue {
@@ -89,49 +187,6 @@ type CatalogListingDetail {
   axes: [VariantAxis!]!
 }
 
-type OfferingVariantOption {
-  id: ID!
-  code: String!
-}
-
-type OfferingVariantOptions {
-  items: [OfferingVariantOption!]!
-
-  """Matching variants across every page, after excludeIds"""
-  total: Int!
-}
-
-type PartyAddress {
-  id: ID!
-  countryCode: String!
-  line1: String!
-  line2: String
-  dependentLocality: String
-  city: String
-
-  """The region as the country's list stores it"""
-  region: String
-  postalCode: String
-  isDefault: Boolean!
-}
-
-type Person {
-  id: ID!
-  displayName: String!
-  firstName: String
-  lastName: String
-  email: String
-  phone: String
-}
-
-type PersonCommunication {
-  id: ID!
-  channel: String!
-  value: String!
-  isPrimary: Boolean!
-  isActive: Boolean!
-}
-
 type WishlistItem {
   id: ID!
   catalogListingId: ID
@@ -145,59 +200,6 @@ type WishlistItem {
 type WishlistAddResult {
   alreadyExists: Boolean!
   wishlist: [WishlistItem!]!
-}
-
-type CartItem {
-  id: ID!
-  catalogListingId: ID
-  quantity: Int!
-  name: String!
-  code: String!
-  unitPrice: Money
-  lineTotal: Money
-  isAvailable: Boolean!
-}
-
-type CartSite {
-  siteId: ID!
-  siteName: String!
-  items: [CartItem!]!
-  subtotal: Money!
-  itemCount: Int!
-
-  """Gateway codes this store accepts, e.g. razorpay."""
-  gateways: [String!]!
-}
-
-type CartCheckout {
-  """
-  Gateway codes that pay for every store in one payment. Empty when the stores share none.
-  """
-  gateways: [String!]!
-}
-
-type CartGatewayLogo {
-  """The gateway code, e.g. razorpay."""
-  gatewayCode: String!
-
-  """Its logo for light backgrounds; null when none is uploaded."""
-  logoUrl: String
-}
-
-type Cart {
-  currencyCode: String!
-  sites: [CartSite!]!
-  subtotal: Money!
-  itemCount: Int!
-  checkout: CartCheckout!
-
-  """Each gateway the cart can be paid through, with its logo."""
-  gatewayLogos: [CartGatewayLogo!]!
-}
-
-type CartQuantity {
-  code: String!
-  quantity: Int!
 }
 
 type Uom {
@@ -461,6 +463,26 @@ type AppLegalEntity {
   sortOrder: Int!
 }
 
+type AppSalesChannel {
+  id: String!
+  code: String!
+  name: String!
+
+  """The sites that deliver what this channel sells"""
+  deliveringSiteIds: [String!]!
+}
+
+type AppSalesOrganization {
+  id: String!
+  code: String!
+  name: String!
+
+  """The legal entity that sells through it"""
+  legalEntityId: String!
+  sortOrder: Int!
+  channels: [AppSalesChannel!]!
+}
+
 type AppSite {
   id: String!
   code: String!
@@ -636,31 +658,24 @@ enum CheckoutStatus {
 
 type Query {
   deliveryChecks(input: DeliveryChecksInput!): [DeliveryCheck!]!
-  paymentIntent(input: PaymentIntentRefInput!): PaymentIntent!
-  activeCheckout: Checkout
   checkout(input: CheckoutRefInput!): Checkout!
+  activeCheckout: Checkout
+  checkoutPayment(input: PaymentIntentRefInput!): PaymentIntent!
+  paymentIntent(input: PaymentIntentRefInput!): PaymentIntent!
   appSites(types: [AppSiteType!]): [AppSite!]!
   appLegalEntities: [AppLegalEntity!]!
+  appSalesOrganizations: [AppSalesOrganization!]!
+  offeringVariants(search: String, excludeIds: [ID!], limit: Int, offset: Int): OfferingVariantOptions!
   peopleByCommunication(input: FindPeopleByCommunicationInput!): [Person!]!
   partyProfile: Person!
   partyAddresses: [PartyAddress!]!
+  cart(input: CartScopeInput!): Cart!
+  cartQuantities(input: CartScopeInput!): [CartQuantity!]!
+  catalogListings(channelId: ID!, filters: [FilterInput!], page: Int, perPage: Int, sort: ListingSort): CatalogListings!
+  catalogListingByCode(channelId: ID!, code: String!): CatalogListingDetail
+  catalogListingsByCodes(channelId: ID!, codes: [String!]!, filters: [FilterInput!]): [CatalogListing!]!
   wishlist(input: WishlistQueryInput!): [WishlistItem!]!
   wishlistCodes: [String!]!
-  cart(input: CartScopeInput!): Cart!
-  cartQuantities: [CartQuantity!]!
-  catalogCurrencies: [String!]!
-  catalogListings(currencyCode: String!, filters: [FilterInput!], page: Int, perPage: Int, sort: ListingSort): CatalogListings!
-  catalogListingByCode(code: String!, currencyCode: String!): CatalogListingDetail
-  catalogListingsByCodes(codes: [String!]!, currencyCode: String!, filters: [FilterInput!]): [CatalogListing!]!
-  leCatalogCurrencies: [String!]!
-  leCatalogListings(currencyCode: String!, filters: [FilterInput!], page: Int, perPage: Int, sort: ListingSort): CatalogListings!
-  leCatalogListingByCode(code: String!, currencyCode: String!): CatalogListingDetail
-  leCatalogListingsByCodes(codes: [String!]!, currencyCode: String!, filters: [FilterInput!]): [CatalogListing!]!
-  siteCatalogCurrencies: [String!]!
-  siteCatalogListings(currencyCode: String!, filters: [FilterInput!], page: Int, perPage: Int, sort: ListingSort): CatalogListings!
-  siteCatalogListingByCode(code: String!, currencyCode: String!): CatalogListingDetail
-  siteCatalogListingsByCodes(codes: [String!]!, currencyCode: String!, filters: [FilterInput!]): [CatalogListing!]!
-  offeringVariants(search: String, excludeIds: [ID!], limit: Int, offset: Int): OfferingVariantOptions!
 }
 
 input DeliveryChecksInput {
@@ -671,12 +686,12 @@ input DeliveryChecksInput {
   siteIds: [ID!]!
 }
 
-input PaymentIntentRefInput {
-  paymentIntentId: ID!
-}
-
 input CheckoutRefInput {
   checkoutId: ID!
+}
+
+input PaymentIntentRefInput {
+  paymentIntentId: ID!
 }
 
 input FindPeopleByCommunicationInput {
@@ -684,12 +699,8 @@ input FindPeopleByCommunicationInput {
   value: String!
 }
 
-input WishlistQueryInput {
-  currencyCode: String!
-}
-
 input CartScopeInput {
-  currencyCode: String!
+  channelId: ID!
 }
 
 input FilterInput {
@@ -704,14 +715,21 @@ enum ListingSort {
   NEWEST
 }
 
+input WishlistQueryInput {
+  channelId: ID!
+}
+
 type Mutation {
+  startCheckout(input: CheckoutStartInput!): Checkout!
+  payCheckout(input: CheckoutPaymentInput!): PaymentIntent!
+  changeCheckoutAddress(input: CheckoutAddressInput!): Checkout!
+  changeCheckoutContact(input: CheckoutContactInput!): Checkout!
+  confirmCheckoutPayment(input: ConfirmPaymentInput!): PaymentIntent!
+  cancelCheckout(input: CheckoutRefInput!): Checkout!
+  cancelCheckoutPayment(input: PaymentIntentRefInput!): PaymentIntent!
   createPaymentIntent(input: CreatePaymentIntentInput!): PaymentIntent!
   confirmPayment(input: ConfirmPaymentInput!): PaymentIntent!
   cancelPaymentIntent(input: PaymentIntentRefInput!): PaymentIntent!
-  startCheckout(input: CheckoutStartInput!): Checkout!
-  changeCheckoutAddress(input: CheckoutAddressInput!): Checkout!
-  changeCheckoutContact(input: CheckoutContactInput!): Checkout!
-  cancelCheckout(input: CheckoutRefInput!): Checkout!
   sendSmsOtp(input: SendSmsOtpInput!): SendSmsOtpResult!
   verifySmsOtp(input: VerifySmsOtpInput!): VerifySmsOtpResult!
   sendWhatsappOtp(input: SendWhatsappOtpInput!): SendWhatsappOtpResult!
@@ -722,25 +740,89 @@ type Mutation {
   removePartyAddress(input: PartyAddressRefInput!): [PartyAddress!]!
   createPerson(input: CreatePersonInput!): Person!
   addPersonCommunication(input: AddPersonCommunicationInput!): PersonCommunication!
-  addToWishlist(input: WishlistRefInput!): WishlistAddResult!
-  removeFromWishlist(input: WishlistRefInput!): [WishlistItem!]!
   addToCart(input: AddCartItemInput!): Cart!
   updateCartItem(input: UpdateCartItemInput!): Cart!
-  removeFromCart(input: CartItemRefInput!): Cart!
+  selectCartStore(input: SelectCartStoreInput!): Cart!
   clearCart(input: CartScopeInput!): Cart!
+  removeFromCart(input: CartItemRefInput!): Cart!
+  addToWishlist(input: WishlistRefInput!): WishlistAddResult!
+  removeFromWishlist(input: WishlistRefInput!): [WishlistItem!]!
+}
+
+input CheckoutStartInput {
+  """
+  The channel the storefront sells through; with the sales organization it names the cart being paid for.
+  """
+  channelId: ID!
+
+  """
+  One store to check out on its own; left out, every store the cart holds lines at.
+  """
+  siteId: ID
+  addressId: ID
+  idempotencyKey: String @deprecated(reason: "Ignored: the checkout is keyed by the cart itself, so the same cart opens the same checkout.")
+}
+
+input CheckoutPaymentInput {
+  """
+  The checkout to pay (from startCheckout). Pressing Pay again opens a new payment and cancels the previous one still waiting.
+  """
+  checkoutId: ID!
+
+  """
+  The gateway the shopper picked, e.g. razorpay; one of cart.checkout.gateways.
+  """
+  gatewayCode: String!
+
+  """
+  The method the shopper chose, e.g. upi, card, netbanking, wallet; the gateway's page opens on it.
+  """
+  paymentMethod: String
+  idempotencyKey: String!
+
+  """
+  Where the hosted checkout sends the shopper once paid. Its origin must be one of the app's allowed origins.
+  """
+  returnUrl: String
+
+  """
+  Where the hosted checkout sends the shopper back to after a failed or cancelled payment. Its origin must be one of the app's allowed origins.
+  """
+  checkoutUrl: String
+}
+
+input CheckoutAddressInput {
+  checkoutId: ID!
+
+  """One of the party’s saved addresses."""
+  addressId: ID!
+}
+
+input CheckoutContactInput {
+  checkoutId: ID!
+
+  """The name the orders are for."""
+  name: String!
+
+  """In international form, e.g. +919876543210."""
+  phone: String!
+  email: String
+}
+
+input ConfirmPaymentInput {
+  paymentIntentId: ID!
+  gatewayResponse: GatewayResponseInput!
+}
+
+input GatewayResponseInput {
+  orderId: String!
+  paymentId: String!
+  signature: String!
 }
 
 input CreatePaymentIntentInput {
-  """
-  Pays this checkout (from startCheckout): amount and reference are taken from it and must be left out. Pressing Pay again opens a new payment and cancels the previous one still waiting.
-  """
-  checkoutId: ID
-
-  """Required unless checkoutId is given."""
-  amount: MoneyInput
-
-  """Required unless checkoutId is given."""
-  reference: PaymentReferenceInput
+  amount: MoneyInput!
+  reference: PaymentReferenceInput!
 
   """
   The method the shopper chose, e.g. upi, card, netbanking, wallet; the gateway's page opens on it.
@@ -793,49 +875,6 @@ enum PaymentChannel {
   APP
   POS
   B2B
-}
-
-input ConfirmPaymentInput {
-  paymentIntentId: ID!
-  gatewayResponse: GatewayResponseInput!
-}
-
-input GatewayResponseInput {
-  orderId: String!
-  paymentId: String!
-  signature: String!
-}
-
-input CheckoutStartInput {
-  """
-  ISO 4217. The currency every store’s lines are priced and the one payment is taken in.
-  """
-  currencyCode: String!
-
-  """
-  One store to check out on its own; left out, every store the cart holds lines at.
-  """
-  siteId: ID
-  addressId: ID
-  idempotencyKey: String @deprecated(reason: "Ignored: the checkout is keyed by the cart itself, so the same cart opens the same checkout.")
-}
-
-input CheckoutAddressInput {
-  checkoutId: ID!
-
-  """One of the party’s saved addresses."""
-  addressId: ID!
-}
-
-input CheckoutContactInput {
-  checkoutId: ID!
-
-  """The name the orders are for."""
-  name: String!
-
-  """In international form, e.g. +919876543210."""
-  phone: String!
-  email: String
 }
 
 input SendSmsOtpInput {
@@ -902,24 +941,29 @@ input AddPersonCommunicationInput {
   value: String!
 }
 
-input WishlistRefInput {
-  currencyCode: String!
-  code: String!
-}
-
 input AddCartItemInput {
-  currencyCode: String!
+  channelId: ID!
   code: String!
   quantity: Int! = 1
 }
 
 input UpdateCartItemInput {
-  currencyCode: String!
+  channelId: ID!
   code: String!
   quantity: Int!
 }
 
+input SelectCartStoreInput {
+  channelId: ID!
+  siteId: ID
+}
+
 input CartItemRefInput {
-  currencyCode: String!
+  channelId: ID!
+  code: String!
+}
+
+input WishlistRefInput {
+  channelId: ID!
   code: String!
 }

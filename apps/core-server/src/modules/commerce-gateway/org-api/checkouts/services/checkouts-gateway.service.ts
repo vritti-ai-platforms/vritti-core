@@ -10,8 +10,8 @@ import type { CheckoutViewResponseDto } from '@/modules/payments-gateway/intents
 import type { PaymentIntentResponseDto } from '@/modules/payments-gateway/intents/dto/response/payment-intent-response.dto';
 import type {
   CheckoutContactInput,
+  CheckoutPaymentInput,
   CheckoutStartInput,
-  CreatePaymentIntentInput,
 } from '@/modules/payments-gateway/intents/graphql/payment-intent.input';
 import type { Checkout, PaymentIntent } from '@/modules/payments-gateway/intents/graphql/payment-intent.type';
 import {
@@ -44,15 +44,26 @@ export class CheckoutsGatewayService {
   ) {}
 
   // Freezes the party's cart, every store it holds lines at or one, into a checkout with no payment opened yet
-  async start(caller: PaymentCallerContext, input: CheckoutStartInput): Promise<Checkout> {
+  async start(
+    caller: PaymentCallerContext,
+    salesOrganizationId: string | undefined,
+    input: CheckoutStartInput,
+  ): Promise<Checkout> {
     const partyId = requireParty(caller, 'Checkout needs the signed-in party whose cart is being paid for.');
+    if (!salesOrganizationId) {
+      throw new BadRequestException({
+        label: 'Sales Organization Required',
+        detail: 'A checkout is started for the sales organization the storefront sells for.',
+      });
+    }
     const sites = await this.findSites(caller.orgId);
 
     this.logger.log(`org.checkouts.start — party: ${partyId}, store: ${input.siteId ?? 'all'}`);
     const view = await this.nats.send<CheckoutViewResponseDto>('commerce', 'org.checkouts.start', {
       appId: caller.appId,
       partyId,
-      currencyCode: input.currencyCode,
+      salesOrganizationId,
+      distributionChannelId: input.channelId,
       ...(input.siteId ? { siteId: input.siteId } : {}),
       ...(input.addressId ? { addressId: input.addressId } : {}),
       sites,
@@ -61,15 +72,8 @@ export class CheckoutsGatewayService {
   }
 
   // Opens a payment for one of the party's open checkouts through the gateway and method the shopper picked
-  async pay(caller: PaymentCallerContext, input: CreatePaymentIntentInput): Promise<PaymentIntent> {
+  async pay(caller: PaymentCallerContext, input: CheckoutPaymentInput): Promise<PaymentIntent> {
     const partyId = requireParty(caller, 'A checkout is paid by the signed-in party it belongs to.');
-    if (input.amount || input.reference) {
-      throw new BadRequestException({
-        label: 'Checkout Sets The Amount',
-        detail: 'A checkout payment takes its amount and reference from the checkout. Leave them out.',
-        errors: [{ field: input.amount ? 'amount' : 'reference', message: 'Not allowed with checkoutId' }],
-      });
-    }
     const urls = await this.requireAllowedUrls(caller, input);
     const sites = await this.findSites(caller.orgId);
 

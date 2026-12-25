@@ -6,7 +6,7 @@ import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
 import { AppTypeValues } from '@/db/schema';
 import type { PartyAddressResponseDto } from '@/modules/commerce-gateway/domain/party-addresses/dto/response/party-address-response.dto';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
-import { AppId, OrgId, PartyId } from '@/security/decorators';
+import { OrgId, PartyId } from '@/security/decorators';
 import { PartyAddress, PartyAddressInput, PartyAddressRefInput, UpdatePartyAddressInput } from './graphql/address.type';
 import { Person } from './graphql/person.type';
 import { PersonCommunication } from './graphql/person-communication.type';
@@ -16,8 +16,6 @@ import {
   FindPeopleByCommunicationInput,
   UpdatePartyProfileInput,
 } from './graphql/person-mutation.input';
-import { WishlistQueryInput, WishlistRefInput } from './graphql/wishlist.input';
-import { WishlistAddResult, WishlistItem } from './graphql/wishlist.type';
 import { PeopleGatewayService } from './services/people-gateway.service';
 
 @Resolver()
@@ -112,61 +110,6 @@ export class PeopleAppResolver {
     this.logger.log(`MUTATION addPersonCommunication — channel: ${communication.channel}`);
     const { data } = await this.peopleGatewayService.createCommunication(personId, communication);
     return data;
-  }
-
-  // ── Wishlist: the things a party marked to come back to ── Both mutations answer with the whole list rather than the
-  // row they touched, because the caller is redrawing a row of hearts and a single row would leave it guessing at the
-  // rest.
-
-  @Query(() => [WishlistItem], { name: 'wishlist' })
-  @RequirePermission(ORG_PEOPLE.wishlist.view)
-  wishlist(
-    @AppId() appId: string,
-    @PartyId() partyId: string,
-    @Args('input') input: WishlistQueryInput,
-  ): Promise<WishlistItem[]> {
-    this.logger.log('QUERY wishlist');
-    return this.peopleGatewayService.listShopperWishlist(appId, partyId, input.currencyCode) as Promise<WishlistItem[]>;
-  }
-
-  // Which products the party has saved — a product page draws its Saved state from this
-  @Query(() => [String], { name: 'wishlistCodes' })
-  @RequirePermission(ORG_PEOPLE.wishlist.view)
-  wishlistCodes(@AppId() appId: string, @PartyId() partyId: string): Promise<string[]> {
-    this.logger.log('QUERY wishlistCodes');
-    return this.peopleGatewayService.listShopperWishlistCodes(appId, partyId);
-  }
-
-  // Saving something already saved is the same row, not an error
-  @Mutation(() => WishlistAddResult, { name: 'addToWishlist' })
-  @RequirePermission(ORG_PEOPLE.wishlist.add)
-  addToWishlist(
-    @AppId() appId: string,
-    @PartyId() partyId: string,
-    @Args('input') input: WishlistRefInput,
-  ): Promise<WishlistAddResult> {
-    this.logger.log('MUTATION addToWishlist');
-    return this.peopleGatewayService.addToShopperWishlist({
-      appId,
-      partyId,
-      ...input,
-    });
-  }
-
-  // Unmarking something that was never marked leaves the list in the state asked for
-  @Mutation(() => [WishlistItem], { name: 'removeFromWishlist' })
-  @RequirePermission(ORG_PEOPLE.wishlist.delete)
-  removeFromWishlist(
-    @AppId() appId: string,
-    @PartyId() partyId: string,
-    @Args('input') input: WishlistRefInput,
-  ): Promise<WishlistItem[]> {
-    this.logger.log('MUTATION removeFromWishlist');
-    return this.peopleGatewayService.removeFromShopperWishlist({
-      appId,
-      partyId,
-      ...input,
-    }) as Promise<WishlistItem[]>;
   }
 }
 

@@ -21,6 +21,9 @@ export interface CheckoutOrderInput {
   notes: string | null;
   lines: PaidOrderLine[];
   checkoutId: string;
+  // The sales organization and channel the checkout sold through; none on a checkout from before carts moved there
+  salesOrganizationId: string | null;
+  distributionChannelId: string | null;
 }
 
 // An order placed already paid — one store's share of a converted checkout
