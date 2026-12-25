@@ -3,6 +3,7 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import type { DisplayUnitRatios } from '@/db/schema';
+import type { BaseUnitSizeDto } from '../dto/entity/base-unit-size.dto';
 import { type DisplayQuantityPartDto, DisplayUomQuantityDto } from '../dto/entity/display-uom-quantity.dto';
 import type { UnitRatioDto } from '../dto/entity/unit-ratio.dto';
 import { UomFactorLookup } from '../dto/entity/uom-factor-lookup.dto';
@@ -103,6 +104,22 @@ export class UomConversionsDomainService {
     const primaryUomId = await this.repository.findInventoryItemPrimaryUomId(inventoryItemId);
     if (!primaryUomId) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
     return this.findUnitRatios(inventoryItemId, primaryUomId, uomIds);
+  }
+
+  // Returns each unit's symbol, unit group and size in the base unit of its group, keyed by unit
+  async findBaseUnitSizes(uomIds: string[]): Promise<Map<string, BaseUnitSizeDto>> {
+    const units = await this.repository.findUoms([...new Set(uomIds)]);
+    return new Map(
+      [...units].map(([id, unit]) => [
+        id,
+        {
+          symbol: unit.symbol,
+          dimensionId: unit.dimensionId,
+          allowDecimal: unit.allowDecimal,
+          baseUnits: new Decimal(unit.baseUomQty).dividedBy(unit.uomQty),
+        },
+      ]),
+    );
   }
 
   // Resolves primary units per unit for many (item, unit) pairs in three reads, leaving out those it can't convert

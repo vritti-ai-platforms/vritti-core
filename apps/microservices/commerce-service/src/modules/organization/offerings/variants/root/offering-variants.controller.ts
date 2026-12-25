@@ -7,14 +7,14 @@ import type { OfferingVariantCountsDto } from '@domain/offering-variants/dto/ent
 import type { VariantCombinationsDto } from '@domain/offering-variants/dto/entity/variant-combination.dto';
 import type { BulkClearVariantsTaxClassDto } from '@domain/offering-variants/dto/request/bulk-clear-variants-tax-class.dto';
 import { BulkDeleteVariantsDto } from '@domain/offering-variants/dto/request/bulk-delete-variants.dto';
-import { BulkSetVariantsAttributeDto } from '@domain/offering-variants/dto/request/bulk-set-variants-attribute.dto';
+import { BulkSetVariantsPropertyValuesDto } from '@domain/offering-variants/dto/request/bulk-set-variants-property-values.dto';
 import { BulkSetVariantsStatusDto } from '@domain/offering-variants/dto/request/bulk-set-variants-status.dto';
 import type { BulkSetVariantsTaxClassDto } from '@domain/offering-variants/dto/request/bulk-set-variants-tax-class.dto';
 import { CreateVariantDto } from '@domain/offering-variants/dto/request/create-variant.dto';
 import { GenerateVariantsDto } from '@domain/offering-variants/dto/request/generate-variants.dto';
 import type { PreviewCombinationsDto } from '@domain/offering-variants/dto/request/preview-combinations.dto';
-import { SetVariantAttributesDto } from '@domain/offering-variants/dto/request/set-variant-attributes.dto';
 import { SetVariantFulfilmentDto } from '@domain/offering-variants/dto/request/set-variant-fulfilment.dto';
+import { SetVariantPropertyValuesDto } from '@domain/offering-variants/dto/request/set-variant-property-values.dto';
 import { SetVariantTaxClassDto } from '@domain/offering-variants/dto/request/set-variant-tax-class.dto';
 import { UpdateVariantDto } from '@domain/offering-variants/dto/request/update-variant.dto';
 import type { VariantOptionRow } from '@domain/offering-variants/repositories/offering-variants.repository';
@@ -23,6 +23,7 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgOfferingPropertiesService } from '../../properties/services/org-offering-properties.service';
 
 @Controller()
 export class OrgOfferingVariantsController {
@@ -30,6 +31,7 @@ export class OrgOfferingVariantsController {
 
   constructor(
     private readonly service: OfferingVariantsDomainService,
+    private readonly propertiesService: OrgOfferingPropertiesService,
     readonly _bom: OfferingBomDomainService,
   ) {}
 
@@ -76,21 +78,20 @@ export class OrgOfferingVariantsController {
     return this.service.bulkSetStatus(dto);
   }
 
-  // Sets ONE attribute across many variants, replacing only that attribute's values on each
-  @MessagePattern({ cmd: 'org.offerings.variants.bulkSetAttribute' })
-  bulkSetAttribute(@Payload() dto: BulkSetVariantsAttributeDto): Promise<SuccessResponseDto> {
+  // Sets ONE property across many variants, replacing only what each holds of its own for it
+  @MessagePattern({ cmd: 'org.offerings.variants.bulkSetPropertyValues' })
+  bulkSetPropertyValues(@Payload() dto: BulkSetVariantsPropertyValuesDto): Promise<SuccessResponseDto> {
     this.logger.log(
-      `offerings.variants.bulkSetAttribute — count: ${dto.ids.length}, attributeId: ${dto.attributeId}, values: ${dto.valueIds.length}`,
+      `offerings.variants.bulkSetPropertyValues — count: ${dto.ids.length}, propertyId: ${dto.propertyId}`,
     );
-    return this.service.bulkSetAttribute(dto);
+    return this.propertiesService.bulkSetVariantValues(dto);
   }
 
-  // Replaces the attribute values this variant carries; attributes sit outside the combination matrix, so nothing about
-  // the variant's identity changes
-  @MessagePattern({ cmd: 'org.offerings.variants.setAttributes' })
-  setAttributes(@Payload() dto: SetVariantAttributesDto): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.variants.setAttributes — id: ${dto.id}, values: ${dto.valueIds.length}`);
-    return this.service.setAttributes(dto.id, dto.valueIds);
+  // Replaces what this variant holds of its own for a property its offering has
+  @MessagePattern({ cmd: 'org.offerings.variants.setPropertyValues' })
+  setPropertyValues(@Payload() dto: SetVariantPropertyValuesDto): Promise<SuccessResponseDto> {
+    this.logger.log(`offerings.variants.setPropertyValues — id: ${dto.id}, propertyId: ${dto.propertyId}`);
+    return this.propertiesService.setVariantValues(dto);
   }
 
   // Pins this variant's own tax class, exempting it from the offering's cascade

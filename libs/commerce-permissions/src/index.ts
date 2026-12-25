@@ -1,21 +1,11 @@
 // Barrel — prefer the per-feature subpaths (@vritti/commerce-permissions/uom) in app code.
 
-export {
-  LE_ATTRIBUTE_TEMPLATES,
-  ORG_ATTRIBUTE_TEMPLATES,
-  SITE_ATTRIBUTE_TEMPLATES,
-} from './attribute-templates';
 export { SO_CARTS } from './carts';
 export { SO_CATALOGS } from './catalogs';
 export { ORG_CATEGORIES } from './categories';
 export { ORG_COMPANIES } from './companies';
 export { ORG_COST_CATEGORIES } from './cost-categories';
 export { CUSTOMER_BILLING_FEATURE, SITE_CUSTOMER_BILLING } from './customer-billing';
-export {
-  LE_DIMENSION_TEMPLATES,
-  ORG_DIMENSION_TEMPLATES,
-  SITE_DIMENSION_TEMPLATES,
-} from './dimension-templates';
 export { LE_ENTITY_DETAILS } from './entity-details';
 export { GOODS_RECEIPTS_FEATURE, LE_GOODS_RECEIPTS, SITE_GOODS_RECEIPTS } from './goods-receipts';
 export { INBOUND_DELIVERIES_FEATURE, LE_INBOUND_DELIVERIES, SITE_INBOUND_DELIVERIES } from './inbound-deliveries';
@@ -32,6 +22,7 @@ export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
 export { ORG_PRICING } from './pricing';
+export { ORG_PROPERTIES } from './properties';
 export {
   LE_PURCHASE_ORDERS,
   PO_PURCHASE_ORDERS,

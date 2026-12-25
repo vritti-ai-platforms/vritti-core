@@ -6,9 +6,9 @@ import type React from 'react';
 import { FULFILMENT_TYPE_META } from '@/schemas/offerings';
 import type { OfferingsBinding } from '../../bindings';
 import { VariantHeaderActions } from '../../components/VariantHeaderActions';
-import { AttributesTab } from './tabs/AttributesTab';
 import { BomTab } from './tabs/BomTab';
 import { OverviewTab } from './tabs/OverviewTab';
+import { PropertiesTab } from './tabs/PropertiesTab';
 
 interface VariantDetailProps {
   binding: OfferingsBinding;
@@ -62,16 +62,16 @@ export const VariantDetail: React.FC<VariantDetailProps> = ({ binding }) => {
             content: <OverviewTab offering={offering} variant={variant} />,
           },
           {
-            value: 'attributes',
-            label: 'Attributes',
-            permission: PERMISSIONS.attributes.view,
+            value: 'properties',
+            label: 'Properties',
+            permission: PERMISSIONS.properties.view,
             content: (
-              <AttributesTab
+              <PropertiesTab
                 permissions={PERMISSIONS}
                 offering={offering}
                 variant={variant}
-                useOfferingAttributes={binding.useOfferingAttributes}
-                useSetAttributes={binding.useSetOfferingVariantAttributes}
+                useOfferingProperties={binding.useOfferingProperties}
+                useSetValues={binding.useSetOfferingVariantPropertyValues}
               />
             ),
           },

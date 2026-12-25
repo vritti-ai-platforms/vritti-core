@@ -1,27 +1,31 @@
-export const COMMERCE_ACTIVITY_SUBJECT_TYPES = ['PURCHASE', 'UOM', 'UOM_DIMENSION'] as const;
+export const COMMERCE_ACTIVITY_SUBJECT_TYPES = ['PURCHASE', 'UOM', 'UOM_DIMENSION', 'PROPERTY'] as const;
 export type CommerceActivitySubjectType = (typeof COMMERCE_ACTIVITY_SUBJECT_TYPES)[number];
 export const CommerceActivitySubjectTypeValues = {
   PURCHASE: 'PURCHASE',
   UOM: 'UOM',
   UOM_DIMENSION: 'UOM_DIMENSION',
+  PROPERTY: 'PROPERTY',
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivitySubjectType>;
 
-export const COMMERCE_ACTIVITY_FEATURES = ['purchases', 'uom'] as const;
+export const COMMERCE_ACTIVITY_FEATURES = ['purchases', 'uom', 'properties'] as const;
 export type CommerceActivityFeature = (typeof COMMERCE_ACTIVITY_FEATURES)[number];
 export const CommerceActivityFeatureValues = {
   PURCHASES: 'purchases',
   UOM: 'uom',
+  PROPERTIES: 'properties',
 } as const satisfies Record<string, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   PURCHASE: CommerceActivityFeatureValues.PURCHASES,
   UOM: CommerceActivityFeatureValues.UOM,
   UOM_DIMENSION: CommerceActivityFeatureValues.UOM,
+  PROPERTY: CommerceActivityFeatureValues.PROPERTIES,
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, string> = {
   purchases: 'Purchases',
   uom: 'Units of Measure',
+  properties: 'Properties',
 };
 
 export const COMMERCE_ACTIVITY_SCOPES = ['org', 'le', 'po', 'site'] as const;

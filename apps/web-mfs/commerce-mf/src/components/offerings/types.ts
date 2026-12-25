@@ -3,37 +3,31 @@ import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/a
 import type { AxiosError } from 'axios';
 import type {
   AddBomLineData,
-  BulkSetVariantsAttributeData,
-  CreateAttributeData,
-  CreateAttributeFromTemplateData,
-  CreateDimensionData,
-  CreateDimensionFromTemplateData,
+  AddOfferingPropertyData,
+  BulkSetVariantsPropertyValuesData,
   CreateOfferingData,
   CreateVariantData,
   DeleteBomLineData,
   GenerateVariantsData,
-  OfferingAttributeData,
   OfferingCounts,
   OfferingData,
-  OfferingDimensionData,
+  OfferingPropertyData,
   OfferingsTableResponse,
   OfferingVariantCounts,
   OfferingVariantData,
   OfferingVariantsTableResponse,
   PreviewCombinationsData,
-  ReorderAttributesData,
-  ReorderDimensionsData,
+  RemoveOfferingPropertyData,
+  ReorderOfferingVariantOptionsData,
   SetOfferingFulfilmentData,
+  SetOfferingPropertyValuesData,
+  SetOfferingPropertyVariantData,
   SetOfferingTaxClassData,
-  SetVariantAttributesData,
   SetVariantFulfilmentData,
+  SetVariantPropertyValuesData,
   SetVariantTaxClassData,
-  UpdateAttributeData,
   UpdateBomLineData,
-  UpdateDimensionData,
   UpdateOfferingFormData,
-  UpsertAttributeValuesData,
-  UpsertDimensionValuesData,
   VariantBomData,
   VariantCombinationsData,
 } from '@/schemas/offerings';
@@ -47,15 +41,14 @@ export interface OfferingPermissions {
   toggle: string;
   setTaxClass: string;
   export: string;
-  dimensions: { view: string; add: string; addFromTemplate: string; edit: string; delete: string };
-  attributes: { view: string; add: string; addFromTemplate: string; edit: string; delete: string };
+  properties: { view: string; add: string; edit: string; delete: string };
   variants: {
     view: string;
     add: string;
     edit: string;
     delete: string;
     setTaxClass: string;
-    setAttributes: string;
+    setProperties: string;
     export: string;
     bom: {
       view: string;
@@ -72,14 +65,6 @@ type MutationHook<TData, TVars> = (
   options?: Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>,
 ) => UseMutationResult<TData, AxiosError, TVars>;
 
-export type UseOfferingDimensions = (offeringId: string) => {
-  data: OfferingDimensionData[] | undefined;
-  isLoading: boolean;
-};
-export type UseOfferingAttributes = (offeringId: string) => {
-  data: OfferingAttributeData[] | undefined;
-  isLoading: boolean;
-};
 export type UseOfferingVariantsTable = (offeringId: string) => {
   data: OfferingVariantsTableResponse | undefined;
   isLoading: boolean;
@@ -100,28 +85,7 @@ export type UseOfferingVariantBom = (variantId: string) => {
 
 export type UseCreateOffering = MutationHook<CreateResponse<OfferingData>, CreateOfferingData>;
 export type UseUpdateOffering = MutationHook<SuccessResponse, { id: string; data: UpdateOfferingFormData }>;
-export type UseCreateOfferingDimension = MutationHook<CreateResponse<OfferingDimensionData>, CreateDimensionData>;
-export type UseCreateOfferingAttribute = MutationHook<CreateResponse<OfferingAttributeData>, CreateAttributeData>;
-export type UseCreateOfferingDimensionFromTemplate = MutationHook<
-  CreateResponse<OfferingDimensionData>,
-  CreateDimensionFromTemplateData
->;
-export type UseCreateOfferingAttributeFromTemplate = MutationHook<
-  CreateResponse<OfferingAttributeData>,
-  CreateAttributeFromTemplateData
->;
-export type UseUpsertOfferingDimensionValues = MutationHook<SuccessResponse, UpsertDimensionValuesData>;
-export type UseUpsertOfferingAttributeValues = MutationHook<SuccessResponse, UpsertAttributeValuesData>;
 
-export type UseSetOfferingVariantAttributes = MutationHook<SuccessResponse, SetVariantAttributesData>;
-
-export type UseBulkSetOfferingVariantsAttribute = MutationHook<SuccessResponse, BulkSetVariantsAttributeData>;
-export type UseReorderOfferingDimensions = MutationHook<SuccessResponse, ReorderDimensionsData>;
-export type UseReorderOfferingAttributes = MutationHook<SuccessResponse, ReorderAttributesData>;
-export type UseUpdateOfferingDimension = MutationHook<SuccessResponse, UpdateDimensionData>;
-export type UseUpdateOfferingAttribute = MutationHook<SuccessResponse, UpdateAttributeData>;
-export type UseDeleteOfferingDimension = MutationHook<SuccessResponse, string>;
-export type UseDeleteOfferingAttribute = MutationHook<SuccessResponse, string>;
 export type UseCreateOfferingVariant = MutationHook<CreateResponse<OfferingVariantData>, CreateVariantData>;
 export type UsePreviewOfferingVariantCombinations = MutationHook<VariantCombinationsData, PreviewCombinationsData>;
 export type UseGenerateOfferingVariants = MutationHook<SuccessResponse, GenerateVariantsData>;
@@ -152,3 +116,15 @@ export type UseAddOfferingVariantSuggestedComponent = MutationHook<SuccessRespon
 export type UseDeleteOfferingVariant = MutationHook<SuccessResponse, string>;
 export type UseBulkDeleteOfferingVariants = MutationHook<SuccessResponse, { offeringId: string; ids: string[] }>;
 export type UseDeleteOffering = MutationHook<SuccessResponse, string>;
+
+export type UseOfferingProperties = (offeringId: string) => {
+  data: OfferingPropertyData[] | undefined;
+  isLoading: boolean;
+};
+export type UseAddOfferingProperty = MutationHook<CreateResponse<{ id: string }>, AddOfferingPropertyData>;
+export type UseSetOfferingPropertyValues = MutationHook<SuccessResponse, SetOfferingPropertyValuesData>;
+export type UseSetOfferingPropertyVariant = MutationHook<SuccessResponse, SetOfferingPropertyVariantData>;
+export type UseReorderOfferingVariantOptions = MutationHook<SuccessResponse, ReorderOfferingVariantOptionsData>;
+export type UseRemoveOfferingProperty = MutationHook<SuccessResponse, RemoveOfferingPropertyData>;
+export type UseSetOfferingVariantPropertyValues = MutationHook<SuccessResponse, SetVariantPropertyValuesData>;
+export type UseBulkSetOfferingVariantsPropertyValues = MutationHook<SuccessResponse, BulkSetVariantsPropertyValuesData>;

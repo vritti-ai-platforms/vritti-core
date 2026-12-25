@@ -12,6 +12,7 @@ import { PartyAddressSelectQueryDto } from '@commerce/parties/dto/request/party-
 import { PARTY_COMMUNICATION_SELECT_MODES } from '@commerce/parties/dto/request/party-communication-select-query.dto';
 import { PartySelectQueryDto } from '@commerce/parties/dto/request/party-select-query.dto';
 import { PaymentTermsSelectQueryDto } from '@commerce/payment-terms/dto/request/payment-terms-select-query.dto';
+import { PropertyValuesSelectQueryDto } from '@commerce/properties/dto/request/property-values-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
@@ -22,6 +23,7 @@ import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
+import { UOM_DIMENSION_SELECT_MODES } from '@commerce/uom/dto/request/uom-dimensions-select-query.dto';
 import { UOM_SELECT_MODES } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { Controller, Get, Logger, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -36,13 +38,11 @@ import {
 import { SessionTypeValues } from '@/db/schema';
 import { LegalEntityId, OrgId, PurchasingOrgId, SiteId } from '@/security/decorators';
 import {
-  ApiAttributeTemplatesSelect,
   ApiCatalogsSelect,
   ApiCategoriesSelect,
   ApiCostCategoriesSelect,
   ApiCustomersSelect,
   ApiDeliverablePurchaseOrderItemsSelect,
-  ApiDimensionTemplatesSelect,
   ApiInventoryItemLotsSelect,
   ApiInventoryItemMrpsSelect,
   ApiInventoryItemQuantsSelect,
@@ -61,6 +61,8 @@ import {
   ApiPriceListsSelect,
   ApiPriceSearchSequencesSelect,
   ApiPricingSchemesSelect,
+  ApiPropertiesSelect,
+  ApiPropertyValuesSelect,
   ApiPurchaseOrderItemsSelect,
   ApiPurchaseOrdersSelect,
   ApiPurchasesSelect,
@@ -201,20 +203,20 @@ export class SelectApiController {
     return this.service.selectOfferingVariants(query);
   }
 
-  // Returns dimension template options for select dropdowns
-  @Get('dimension-templates')
-  @ApiDimensionTemplatesSelect()
-  selectDimensionTemplates(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/dimension-templates');
-    return this.service.selectDimensionTemplates(query);
+  // Returns active property options for select dropdowns
+  @Get('properties')
+  @ApiPropertiesSelect()
+  selectProperties(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/properties');
+    return this.service.selectProperties(query);
   }
 
-  // Returns attribute template options for select dropdowns
-  @Get('attribute-templates')
-  @ApiAttributeTemplatesSelect()
-  selectAttributeTemplates(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/attribute-templates');
-    return this.service.selectAttributeTemplates(query);
+  // Returns the values of one property as options for select dropdowns
+  @Get('property-values')
+  @ApiPropertyValuesSelect()
+  selectPropertyValues(@Query() query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/property-values');
+    return this.service.selectPropertyValues(query);
   }
 
   // Returns catalog options for select dropdowns
@@ -482,7 +484,10 @@ export class SelectApiController {
   // Returns unit of measure dimension options for select dropdowns
   @Get('uom-dimensions')
   @ApiUomDimensionsSelect()
-  selectUomDimensions(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  @ApiSelectModes(UOM_DIMENSION_SELECT_MODES)
+  selectUomDimensions(
+    @SelectModeQuery(UOM_DIMENSION_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/uom-dimensions');
     return this.service.selectUomDimensions(query);
   }

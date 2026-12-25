@@ -201,6 +201,22 @@ export const CategoryRoleValues = {
 };
 export type CategoryRole = (typeof categoryRoleEnum.enumValues)[number];
 
+export const propertyTypeEnum = commerceSchema.enum('property_type', [
+  'TEXT',
+  'NUMBER',
+  'BOOLEAN',
+  'DATE',
+  'VALUE_LIST',
+]);
+export type PropertyType = (typeof propertyTypeEnum.enumValues)[number];
+export const PropertyTypeValues = {
+  TEXT: 'TEXT',
+  NUMBER: 'NUMBER',
+  BOOLEAN: 'BOOLEAN',
+  DATE: 'DATE',
+  VALUE_LIST: 'VALUE_LIST',
+} as const satisfies Record<PropertyType, PropertyType>;
+
 export const taxIdTypeEnum = commerceSchema.enum('tax_id_type', ['GST', 'VAT', 'EIN', 'SALES_TAX', 'OTHER']);
 export const TaxIdTypeValues = {
   GST: 'GST' as const,

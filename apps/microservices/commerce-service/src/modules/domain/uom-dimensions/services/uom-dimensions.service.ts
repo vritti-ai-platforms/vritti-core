@@ -3,10 +3,14 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
+import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { uomDimensions } from '@/db/schema';
 import { UomDimensionDto } from '../dto/entity/uom-dimension.dto';
 import type { CreateUomDimensionDto } from '../dto/request/create-uom-dimension.dto';
+import {
+  type UOM_DIMENSION_SELECT_MODES,
+  UomDimensionSelectModeValues,
+} from '../dto/request/uom-dimensions-select-query.dto';
 import type { UpdateUomDimensionDto } from '../dto/request/update-uom-dimension.dto';
 import { UomDimensionsDomainRepository } from '../repositories/uom-dimensions.repository';
 
@@ -84,13 +88,14 @@ export class UomDimensionsDomainService {
     return rows.map((r) => UomDimensionDto.from(r));
   }
 
-  // Returns paginated dimension options for the select component
-  findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+  // Returns dimension options for select dropdowns: every dimension, or only the physical ones
+  findForSelect(query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>): Promise<SelectQueryResult> {
     return this.repository.findForSelect({
       ...selectPageOptions(query),
       value: { default: 'id', allowed: { id: uomDimensions.id } },
       label: { default: 'name', allowed: { name: uomDimensions.name } },
       orderBy: { default: 'name', allowed: { name: uomDimensions.name } },
+      ...(query.mode === UomDimensionSelectModeValues.PHYSICAL && { where: { isPhysical: true } }),
     });
   }
 

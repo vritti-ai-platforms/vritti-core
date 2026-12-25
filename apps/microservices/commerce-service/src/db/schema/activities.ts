@@ -4,6 +4,7 @@ import { activityColumns, activityIndexes } from '@vritti/platform/activity/serv
 import { activityPolicies, organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { activityActorTypeEnum, activityPlatformEnum, activitySubjectTypeEnum } from './enums';
+import { properties } from './properties';
 import { purchases } from './purchases';
 import { uom } from './uom';
 import { uomDimensions } from './uom-dimensions';
@@ -31,6 +32,14 @@ export const activitySubjects = {
     name: uomDimensions.name,
     scope: {},
     feature: CommerceActivityFeatureValues.UOM,
+    ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.PROPERTY]: {
+    table: properties,
+    id: properties.id,
+    name: properties.name,
+    scope: {},
+    feature: CommerceActivityFeatureValues.PROPERTIES,
     ownerIs: 'organization',
   },
 } as const;

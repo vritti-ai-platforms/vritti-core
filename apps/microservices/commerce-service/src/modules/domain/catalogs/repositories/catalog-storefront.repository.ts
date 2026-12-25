@@ -1,16 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   catalogListings,
-  offeringAttributes,
-  offeringAttributeValues,
-  offeringDimensions,
-  offeringDimensionValues,
+  offeringProperties,
   offerings,
-  offeringVariantAttributeValues,
   offeringVariants,
-  offeringVariantValues,
+  properties,
+  propertyValues,
   type VariantFacet,
 } from '@/db/schema';
 import type { ListingFilterRow } from '../dto/entity/listing-filter.dto';
@@ -96,19 +94,28 @@ export class CatalogStorefrontDomainRepository extends PrimaryBaseRepository<typ
       .selectDistinct({
         variantId: offeringVariants.id,
         code: offeringVariants.code,
-        dimensionCode: offeringDimensions.code,
-        dimensionName: offeringDimensions.name,
-        dimensionSortOrder: offeringDimensions.sortOrder,
-        valueCode: offeringDimensionValues.code,
-        valueName: offeringDimensionValues.value,
-        valueSortOrder: offeringDimensionValues.sortOrder,
+        dimensionCode: properties.code,
+        dimensionName: properties.name,
+        dimensionSortOrder: offeringProperties.sortOrder,
+        valueCode: propertyValues.code,
+        valueName: propertyValues.value,
+        valueSortOrder: CatalogStorefrontDomainRepository.valuePosition(),
       })
       .from(catalogListings)
       .innerJoin(offeringVariants, eq(offeringVariants.id, catalogListings.offeringVariantId))
       .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .innerJoin(offeringVariantValues, eq(offeringVariantValues.variantId, offeringVariants.id))
-      .innerJoin(offeringDimensions, eq(offeringDimensions.id, offeringVariantValues.dimensionId))
-      .innerJoin(offeringDimensionValues, eq(offeringDimensionValues.id, offeringVariantValues.valueId))
+      .innerJoin(
+        offeringProperties,
+        and(eq(offeringProperties.offeringId, offeringVariants.offeringId), eq(offeringProperties.isVariant, true)),
+      )
+      .innerJoin(properties, eq(properties.id, offeringProperties.propertyId))
+      .innerJoin(
+        propertyValues,
+        and(
+          eq(propertyValues.propertyId, properties.id),
+          CatalogStorefrontDomainRepository.showsValue(offeringVariants.dimensions),
+        ),
+      )
       .where(
         and(
           eq(catalogListings.catalogId, catalogId),
@@ -116,63 +123,63 @@ export class CatalogStorefrontDomainRepository extends PrimaryBaseRepository<typ
           eq(offeringVariants.offeringId, offeringId),
         ),
       )
-      .orderBy(asc(offeringDimensions.sortOrder), asc(offeringDimensionValues.sortOrder));
+      .orderBy(asc(offeringProperties.sortOrder), CatalogStorefrontDomainRepository.valuePosition());
   }
 
-  // The dimension groups present on the listings a catalog offers, with a count per value
+  // The variant option groups present on the listings a catalog offers, with a count per value
   findListingDimensions(catalogId: string): Promise<ListingFilterRow[]> {
+    return this.findListingFacets(catalogId, offeringVariants.dimensions);
+  }
+
+  // The describing property groups, same shape and same grouping rule
+  findListingAttributes(catalogId: string): Promise<ListingFilterRow[]> {
+    return this.findListingFacets(catalogId, offeringVariants.attributes);
+  }
+
+  // The groups one cached facet column shows on the listings a catalog offers, each value with how many variants show it
+  private findListingFacets(catalogId: string, facets: AnyPgColumn): Promise<ListingFilterRow[]> {
     return this.db
       .select({
-        code: offeringDimensions.code,
-        name: sql<string>`(array_agg(${offeringDimensions.name} order by ${offeringDimensions.sortOrder}, ${offeringDimensions.id}))[1]`,
-        sortOrder: sql<number>`min(${offeringDimensions.sortOrder})::int`,
-        valueCode: offeringDimensionValues.code,
-        valueName: sql<string>`(array_agg(${offeringDimensionValues.value} order by ${offeringDimensionValues.sortOrder}, ${offeringDimensionValues.id}))[1]`,
-        valueSortOrder: sql<number>`min(${offeringDimensionValues.sortOrder})::int`,
+        code: properties.code,
+        name: properties.name,
+        sortOrder: properties.sortOrder,
+        valueCode: propertyValues.code,
+        valueName: propertyValues.value,
+        valueSortOrder: CatalogStorefrontDomainRepository.valuePosition(),
         count: sql<number>`count(distinct ${offeringVariants.id})::int`,
       })
       .from(catalogListings)
       .innerJoin(offeringVariants, eq(offeringVariants.id, catalogListings.offeringVariantId))
       .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .innerJoin(offeringVariantValues, eq(offeringVariantValues.variantId, offeringVariants.id))
-      .innerJoin(offeringDimensions, eq(offeringDimensions.id, offeringVariantValues.dimensionId))
-      .innerJoin(offeringDimensionValues, eq(offeringDimensionValues.id, offeringVariantValues.valueId))
+      .innerJoin(properties, sql`${facets} @> jsonb_build_array(jsonb_build_object('code', ${properties.code}))`)
+      .innerJoin(
+        propertyValues,
+        and(eq(propertyValues.propertyId, properties.id), CatalogStorefrontDomainRepository.showsValue(facets)),
+      )
       .where(and(eq(catalogListings.catalogId, catalogId), CatalogStorefrontDomainRepository.onSale()))
-      .groupBy(offeringDimensions.code, offeringDimensionValues.code)
+      .groupBy(properties.id, propertyValues.id)
       .orderBy(
-        sql`min(${offeringDimensions.sortOrder})`,
-        offeringDimensions.code,
-        sql`min(${offeringDimensionValues.sortOrder})`,
-        offeringDimensionValues.code,
+        asc(properties.sortOrder),
+        asc(properties.code),
+        CatalogStorefrontDomainRepository.valuePosition(),
+        asc(propertyValues.code),
       );
   }
 
-  // The attribute groups, same shape and same grouping rule
-  findListingAttributes(catalogId: string): Promise<ListingFilterRow[]> {
-    return this.db
-      .select({
-        code: offeringAttributes.code,
-        name: sql<string>`(array_agg(${offeringAttributes.name} order by ${offeringAttributes.sortOrder}, ${offeringAttributes.id}))[1]`,
-        sortOrder: sql<number>`min(${offeringAttributes.sortOrder})::int`,
-        valueCode: offeringAttributeValues.code,
-        valueName: sql<string>`(array_agg(${offeringAttributeValues.value} order by ${offeringAttributeValues.sortOrder}, ${offeringAttributeValues.id}))[1]`,
-        valueSortOrder: sql<number>`min(${offeringAttributeValues.sortOrder})::int`,
-        count: sql<number>`count(distinct ${offeringVariants.id})::int`,
-      })
-      .from(catalogListings)
-      .innerJoin(offeringVariants, eq(offeringVariants.id, catalogListings.offeringVariantId))
-      .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .innerJoin(offeringVariantAttributeValues, eq(offeringVariantAttributeValues.variantId, offeringVariants.id))
-      .innerJoin(offeringAttributes, eq(offeringAttributes.id, offeringVariantAttributeValues.attributeId))
-      .innerJoin(offeringAttributeValues, eq(offeringAttributeValues.id, offeringVariantAttributeValues.valueId))
-      .where(and(eq(catalogListings.catalogId, catalogId), CatalogStorefrontDomainRepository.onSale()))
-      .groupBy(offeringAttributes.code, offeringAttributeValues.code)
-      .orderBy(
-        sql`min(${offeringAttributes.sortOrder})`,
-        offeringAttributes.code,
-        sql`min(${offeringAttributeValues.sortOrder})`,
-        offeringAttributeValues.code,
-      );
+  // Whether a cached facet column shows the joined property with the joined value
+  private static showsValue(facets: AnyPgColumn): SQL {
+    return sql`${facets} @> jsonb_build_array(jsonb_build_object(
+      'code', ${properties.code},
+      'values', jsonb_build_array(jsonb_build_object('code', ${propertyValues.code}))
+    ))`;
+  }
+
+  // A value's position among its property's values: the list order, then smallest number or earliest date first
+  private static valuePosition(): SQL<number> {
+    return sql<number>`(dense_rank() over (
+      partition by ${properties.id}
+      order by ${propertyValues.sortOrder}, ${propertyValues.baseNumberValue}, ${propertyValues.dateValue}, ${propertyValues.value}
+    ))::int`;
   }
 
   // A listing that is switched on, for a live variant of a live offering
@@ -184,31 +191,16 @@ export class CatalogStorefrontDomainRepository extends PrimaryBaseRepository<typ
     ) as SQL;
   }
 
-  // One selected group, matched against whichever junction its code lives in
+  // One selected group, matched against whichever cached facet column shows its code
   private static filterPredicate(selection: ListingFilterSelection): SQL {
-    const values = sql.join(
-      selection.values.map((value) => sql`${value}`),
-      sql`, `,
-    );
-
-    return sql`(
-      exists (
-        select 1 from ${offeringVariantValues} ovv
-          join ${offeringDimensions} d on d.id = ovv.dimension_id
-          join ${offeringDimensionValues} dv on dv.id = ovv.value_id
-        where ovv.variant_id = ${offeringVariants.id}
-          and d.code = ${selection.code}
-          and dv.code in (${values})
-      )
-      or exists (
-        select 1 from ${offeringVariantAttributeValues} ova
-          join ${offeringAttributes} a on a.id = ova.attribute_id
-          join ${offeringAttributeValues} av on av.id = ova.value_id
-        where ova.variant_id = ${offeringVariants.id}
-          and a.code = ${selection.code}
-          and av.code in (${values})
-      )
-    )`;
+    const shown = selection.values.map((value) => {
+      const facet = sql`jsonb_build_array(jsonb_build_object(
+        'code', ${selection.code}::text,
+        'values', jsonb_build_array(jsonb_build_object('code', ${value}::text))
+      ))`;
+      return sql`(${offeringVariants.dimensions} @> ${facet} or ${offeringVariants.attributes} @> ${facet})`;
+    });
+    return sql`(${sql.join(shown, sql` or `)})`;
   }
 
   // AND across groups, OR within one

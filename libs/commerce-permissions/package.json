@@ -89,14 +89,6 @@
       "types": "./dist/cost-categories.d.ts",
       "default": "./dist/cost-categories.js"
     },
-    "./attribute-templates": {
-      "types": "./dist/attribute-templates.d.ts",
-      "default": "./dist/attribute-templates.js"
-    },
-    "./dimension-templates": {
-      "types": "./dist/dimension-templates.d.ts",
-      "default": "./dist/dimension-templates.js"
-    },
     "./orders": {
       "types": "./dist/orders.d.ts",
       "default": "./dist/orders.js"
@@ -148,6 +140,10 @@
     "./entity-details": {
       "types": "./dist/entity-details.d.ts",
       "default": "./dist/entity-details.js"
+    },
+    "./properties": {
+      "types": "./dist/properties.d.ts",
+      "default": "./dist/properties.js"
     }
   },
   "files": [

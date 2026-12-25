@@ -12,9 +12,8 @@ import { useNavigate } from 'react-router-dom';
 import type { OfferingsBinding } from './bindings';
 import { EditOfferingDialog } from './forms/EditOfferingDialog';
 import { SetTaxClassDialog } from './forms/SetTaxClassDialog';
-import { AttributesTab } from './tabs/attributes/AttributesTab';
-import { DimensionsTab } from './tabs/dimensions/DimensionsTab';
 import { OverviewTab } from './tabs/OverviewTab';
+import { PropertiesTab } from './tabs/properties/PropertiesTab';
 import { VariantsTab } from './tabs/variants/VariantsTab';
 
 interface OfferingDetailProps {
@@ -82,42 +81,19 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
             content: <OverviewTab offering={offering} />,
           },
           {
-            value: 'dimensions',
-            label: 'Dimensions',
-            count: counts?.dimensionCount,
-            countLoading: countsLoading,
-            permission: PERMISSIONS.dimensions.view,
+            value: 'properties',
+            label: 'Properties',
+            permission: PERMISSIONS.properties.view,
             content: (
-              <DimensionsTab
+              <PropertiesTab
                 permissions={PERMISSIONS}
                 offering={offering}
-                useOfferingDimensions={binding.useOfferingDimensions}
-                useCreate={binding.useCreateOfferingDimension}
-                useCreateFromTemplate={binding.useCreateOfferingDimensionFromTemplate}
-                useUpsertValues={binding.useUpsertOfferingDimensionValues}
-                useUpdate={binding.useUpdateOfferingDimension}
-                useReorder={binding.useReorderOfferingDimensions}
-                useDelete={binding.useDeleteOfferingDimension}
-              />
-            ),
-          },
-          {
-            value: 'attributes',
-            label: 'Attributes',
-            count: counts?.attributeCount,
-            countLoading: countsLoading,
-            permission: PERMISSIONS.attributes.view,
-            content: (
-              <AttributesTab
-                permissions={PERMISSIONS}
-                offering={offering}
-                useOfferingAttributes={binding.useOfferingAttributes}
-                useCreate={binding.useCreateOfferingAttribute}
-                useCreateFromTemplate={binding.useCreateOfferingAttributeFromTemplate}
-                useUpsertValues={binding.useUpsertOfferingAttributeValues}
-                useUpdate={binding.useUpdateOfferingAttribute}
-                useReorder={binding.useReorderOfferingAttributes}
-                useDelete={binding.useDeleteOfferingAttribute}
+                useOfferingProperties={binding.useOfferingProperties}
+                useAdd={binding.useAddOfferingProperty}
+                useSetValues={binding.useSetOfferingPropertyValues}
+                useSetVariant={binding.useSetOfferingPropertyVariant}
+                useReorder={binding.useReorderOfferingVariantOptions}
+                useRemove={binding.useRemoveOfferingProperty}
               />
             ),
           },
@@ -132,8 +108,7 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
                 permissions={PERMISSIONS}
                 offering={offering}
                 useOfferingVariantsTable={binding.useOfferingVariantsTable}
-                useOfferingDimensions={binding.useOfferingDimensions}
-                useOfferingAttributes={binding.useOfferingAttributes}
+                useOfferingProperties={binding.useOfferingProperties}
                 useCreateOfferingVariant={binding.useCreateOfferingVariant}
                 useDelete={binding.useDeleteOfferingVariant}
                 useBulkDelete={binding.useBulkDeleteOfferingVariants}
@@ -142,7 +117,7 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
                 useMarkInactive={binding.useMarkOfferingVariantsInactive}
                 useBulkSetTaxClass={binding.useBulkSetOfferingVariantsTaxClass}
                 useBulkClearTaxClass={binding.useBulkClearOfferingVariantsTaxClass}
-                useBulkSetAttribute={binding.useBulkSetOfferingVariantsAttribute}
+                useBulkSetProperty={binding.useBulkSetOfferingVariantsPropertyValues}
                 tableKey={binding.variantsTableKey(offering.id)}
                 tableSlug={binding.variantsTableSlug(offering.id)}
                 exportEndpoint={binding.variantsExportEndpoint(offering.id)}
@@ -154,12 +129,13 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
 
       <DangerZone
         title="Delete this offering"
-        description="This action cannot be undone. Its dimensions and their values will be removed with it."
+        description="This action cannot be undone. What it holds for its properties will be removed with it."
         buttonText="Delete Offering"
         permission={PERMISSIONS.delete}
         confirm={{
           title: `Delete "${offering.name}"?`,
-          description: 'The offering and its dimensions will be permanently removed. This cannot be undone.',
+          description:
+            'The offering and what it holds for its properties will be permanently removed. This cannot be undone.',
           confirmLabel: 'Delete',
           variant: 'destructive',
         }}

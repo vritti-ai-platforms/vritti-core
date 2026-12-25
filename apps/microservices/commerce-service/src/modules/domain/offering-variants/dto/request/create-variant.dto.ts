@@ -8,7 +8,6 @@ export class CreateVariantDto {
   @IsUUID('7')
   salesUomId: string;
 
-  // Exactly one value per dimension — a variant is a complete combination
   @IsArray()
   @ArrayMinSize(1)
   @IsUUID('7', { each: true })

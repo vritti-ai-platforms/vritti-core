@@ -14,7 +14,7 @@ export function useGenerateOfferingVariants(
     ...options,
     mutationFn: generateVariants,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.offeringVariants, Tables.offeringVariantValues]);
+      invalidateWrites(queryClient, [Tables.offeringVariants, Tables.offeringVariantPropertyValues]);
       options?.onSuccess?.(...args);
     },
   });

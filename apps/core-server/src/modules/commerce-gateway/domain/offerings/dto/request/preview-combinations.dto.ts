@@ -3,9 +3,9 @@ import { Type } from 'class-transformer';
 import { ArrayNotEmpty, IsArray, IsUUID, ValidateNested } from 'class-validator';
 
 export class CombinationAxisDto {
-  @ApiProperty({ description: 'Dimension the values belong to' })
+  @ApiProperty({ description: 'Variant option (property) the values belong to' })
   @IsUUID('7')
-  dimensionId: string;
+  propertyId: string;
 
   @ApiProperty({ type: [String], description: 'Values selected on this axis' })
   @IsArray()
@@ -15,7 +15,7 @@ export class CombinationAxisDto {
 }
 
 export class PreviewCombinationsDto {
-  @ApiProperty({ type: [CombinationAxisDto], description: 'One entry per dimension taking part in this batch' })
+  @ApiProperty({ type: [CombinationAxisDto], description: 'One entry per variant option taking part in this batch' })
   @IsArray()
   @ArrayNotEmpty()
   @ValidateNested({ each: true })

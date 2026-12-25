@@ -6,7 +6,7 @@ export class VariantFacetValueResponseDto {
 }
 
 export class VariantFacetResponseDto {
-  @ApiProperty({ description: 'The dimension or attribute code, e.g. pack-size' })
+  @ApiProperty({ description: 'The property code, e.g. pack-size' })
   code: string;
 
   @ApiProperty({ description: 'Its name, for a label' })

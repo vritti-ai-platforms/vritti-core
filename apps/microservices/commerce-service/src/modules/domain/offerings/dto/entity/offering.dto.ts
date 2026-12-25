@@ -9,7 +9,7 @@ export class OfferingDto {
   fulfilmentType: FulfilmentType;
   taxClassId: string;
   isActive: boolean;
-  dimensionCount: number;
+  variantOptionCount: number;
   variantCount: number;
   variantsFollowingTaxClassCount: number;
   // Variants with no bill of materials — they cannot be activated until one is added
@@ -23,9 +23,9 @@ export class OfferingDto {
   // run, so the row does not claim a number it never measured
   static fromTableRow(
     entity: Offering,
-    options: { dimensionCount: number; variantCount: number; canDelete: boolean },
+    options: { variantOptionCount: number; variantCount: number; canDelete: boolean },
   ): OfferingTableRowDto {
-    const { dimensionCount, variantCount, canDelete } = options;
+    const { variantOptionCount, variantCount, canDelete } = options;
     return {
       id: entity.id,
       code: entity.code,
@@ -35,7 +35,7 @@ export class OfferingDto {
       fulfilmentType: entity.fulfilmentType,
       taxClassId: entity.taxClassId,
       isActive: entity.isActive,
-      dimensionCount,
+      variantOptionCount,
       variantCount,
       canMarkActive: entity.isActive || variantCount > 0,
       canDelete,
@@ -48,7 +48,7 @@ export class OfferingDto {
   static from(
     entity: Offering,
     options: {
-      dimensionCount: number;
+      variantOptionCount: number;
       variantCount: number;
       variantsFollowingTaxClassCount: number;
       variantsMissingBomCount: number;

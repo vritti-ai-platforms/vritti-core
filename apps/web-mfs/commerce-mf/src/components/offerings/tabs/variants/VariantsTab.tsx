@@ -34,31 +34,35 @@ import {
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { FULFILMENT_TYPE_META, type OfferingData, type OfferingVariantData } from '@/schemas/offerings';
+import {
+  detailPropertiesOf,
+  FULFILMENT_TYPE_META,
+  type OfferingData,
+  type OfferingVariantData,
+  variantOptionsOf,
+} from '@/schemas/offerings';
 import { facetFilters } from '../../components/facetFilters';
 import { BulkSetVariantsTaxClassDialog } from '../../forms/SetTaxClassDialog';
 import type {
   OfferingPermissions,
   UseBulkClearOfferingVariantsTaxClass,
   UseBulkDeleteOfferingVariants,
-  UseBulkSetOfferingVariantsAttribute,
+  UseBulkSetOfferingVariantsPropertyValues,
   UseBulkSetOfferingVariantsTaxClass,
   UseCreateOfferingVariant,
   UseDeleteOfferingVariant,
   UseMarkOfferingVariantsActive,
   UseMarkOfferingVariantsInactive,
-  UseOfferingAttributes,
-  UseOfferingDimensions,
+  UseOfferingProperties,
   UseOfferingVariantsTable,
   UseUpdateOfferingVariant,
 } from '../../types';
 import { AddVariantDialog } from './forms/AddVariantDialog';
-import { BulkSetVariantsAttributeDialog } from './forms/BulkSetVariantsAttributeDialog';
+import { BulkSetVariantsPropertyDialog } from './forms/BulkSetVariantsPropertyDialog';
 
 interface VariantsTabProps {
   useOfferingVariantsTable: UseOfferingVariantsTable;
-  useOfferingDimensions: UseOfferingDimensions;
-  useOfferingAttributes: UseOfferingAttributes;
+  useOfferingProperties: UseOfferingProperties;
   useCreateOfferingVariant: UseCreateOfferingVariant;
   useDelete: UseDeleteOfferingVariant;
   useBulkDelete: UseBulkDeleteOfferingVariants;
@@ -67,7 +71,7 @@ interface VariantsTabProps {
   useMarkInactive: UseMarkOfferingVariantsInactive;
   useBulkSetTaxClass: UseBulkSetOfferingVariantsTaxClass;
   useBulkClearTaxClass: UseBulkClearOfferingVariantsTaxClass;
-  useBulkSetAttribute: UseBulkSetOfferingVariantsAttribute;
+  useBulkSetProperty: UseBulkSetOfferingVariantsPropertyValues;
   tableKey: readonly unknown[];
   tableSlug: string;
   exportEndpoint: string;
@@ -79,8 +83,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   permissions,
   offering,
   useOfferingVariantsTable,
-  useOfferingDimensions,
-  useOfferingAttributes,
+  useOfferingProperties,
   useCreateOfferingVariant,
   useDelete,
   useBulkDelete,
@@ -89,7 +92,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   useMarkInactive,
   useBulkSetTaxClass,
   useBulkClearTaxClass,
-  useBulkSetAttribute,
+  useBulkSetProperty,
   tableKey,
   tableSlug,
   exportEndpoint,
@@ -109,8 +112,9 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
     [goTo],
   );
   const offeringVariantsTableQuery = useOfferingVariantsTable(offering.id);
-  const { data: dimensions = [] } = useOfferingDimensions(offering.id);
-  const { data: attributes = [] } = useOfferingAttributes(offering.id);
+  const { data: properties = [] } = useOfferingProperties(offering.id);
+  const variantOptions = useMemo(() => variantOptionsOf(properties), [properties]);
+  const detailProperties = useMemo(() => detailPropertiesOf(properties), [properties]);
   const addDialog = useDialog();
   const confirm = useConfirm();
   const deleteMutation = useDelete();
@@ -118,10 +122,9 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
   const setStatusMutation = useUpdate();
   const markActiveMutation = useMarkActive();
   const markInactiveMutation = useMarkInactive();
-  // Each opens for the selection as it is then, so closing the selection bar cannot strand it; the attribute dialog
-  // takes the rows themselves, reading what they already carry to seed its ticks
+  // Each opens for the selection as it is then, so closing the selection bar cannot strand it
   const taxClassDialog = useDataDialog<string[]>();
-  const attributeDialog = useDataDialog<OfferingVariantData[]>();
+  const propertyDialog = useDataDialog<OfferingVariantData[]>();
   const clearTaxClassMutation = useBulkClearTaxClass();
 
   const meta = FULFILMENT_TYPE_META[offering.fulfilmentType];
@@ -325,13 +328,13 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.variants.setAttributes}
+                permission={permissions.variants.setProperties}
                 startAdornment={<Tags className="size-4" />}
-                disabled={attributes.length === 0}
-                disabledTip="This product has no attributes yet. Add one on the Attributes tab."
-                onClick={() => attributeDialog.open(rows.map((row) => row.original))}
+                disabled={detailProperties.length === 0}
+                disabledTip="This offering has no describing properties yet. Add one on the Properties tab."
+                onClick={() => propertyDialog.open(rows.map((row) => row.original))}
               >
-                Set Attribute
+                Set Property
               </Button>
               <Button
                 size="sm"
@@ -382,8 +385,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
           searchAll: true,
         }}
         filters={[
-          ...facetFilters('dimension', dimensions),
-          ...facetFilters('attribute', attributes),
+          ...facetFilters(variantOptions),
           <ValueFilter key="bomLineCount" name="bomLineCount" label="Bill of Materials" fieldType="number" />,
           <SelectFilter
             key="isTaxClassOverridden"
@@ -413,7 +415,8 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 variant="outline"
                 startAdornment={<Plus className="size-4" />}
                 onClick={addDialog.open}
-                disabled={dimensions.length === 0}
+                disabled={variantOptions.length === 0}
+                disabledTip="Mark a property as a variant option on the Properties tab first."
                 permission={permissions.variants.add}
               >
                 Add Variant
@@ -448,18 +451,18 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
           icon: Boxes,
           title: 'No variants yet',
           description:
-            offering.dimensionCount === 0
-              ? 'Add a dimension first — variants are combinations of dimension values.'
-              : 'Generate variants from the combinations of your dimension values.',
+            offering.variantOptionCount === 0
+              ? 'Mark a property as a variant option first — variants are combinations of its values.'
+              : 'Generate variants from the combinations of your variant option values.',
           action:
-            offering.dimensionCount === 0 ? (
+            offering.variantOptionCount === 0 ? (
               <Button
                 variant="outline"
-                onClick={() => goTo('dimensions')}
+                onClick={() => goTo('properties')}
                 startAdornment={<SwatchBook className="size-4" />}
-                permission={permissions.dimensions.view}
+                permission={permissions.properties.view}
               >
-                Go to Dimensions
+                Go to Properties
               </Button>
             ) : undefined,
         }}
@@ -473,7 +476,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
         content={(close) => (
           <AddVariantDialog
             offering={offering}
-            dimensions={dimensions}
+            options={variantOptions}
             useCreate={useCreateOfferingVariant}
             onSuccess={close}
             onCancel={close}
@@ -482,15 +485,15 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
       />
 
       <Dialog
-        handle={attributeDialog}
+        handle={propertyDialog}
         icon={Tags}
-        title="Set Attribute"
-        description="One attribute across the selection. Its values are replaced; the others are left alone."
+        title="Set Property"
+        description="One property across the selection. What they hold for it is replaced; the rest is left alone."
         render={(close, variants) => (
-          <BulkSetVariantsAttributeDialog
-            useSet={useBulkSetAttribute}
+          <BulkSetVariantsPropertyDialog
+            useSet={useBulkSetProperty}
             offeringId={offering.id}
-            attributes={attributes}
+            properties={detailProperties}
             variants={variants}
             onSuccess={() => {
               table.resetRowSelection();

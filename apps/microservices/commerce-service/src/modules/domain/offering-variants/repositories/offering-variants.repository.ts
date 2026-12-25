@@ -8,35 +8,37 @@ import {
   getColumns,
   inArray,
   notExists,
+  or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
-import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
+import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
-  attributesFacetSql,
   CheckoutStatusValues,
   catalogListings,
+  categories,
   checkoutLines,
   checkouts,
-  dimensionsFacetSql,
+  detailPropertiesFacetSql,
   type FulfilmentType,
   FulfilmentTypeValues,
   inventoryItems,
   type NewOfferingVariant,
+  type NewOfferingVariantPropertyValue,
   type OfferingVariant,
-  offeringAttributes,
-  offeringAttributeValues,
   offeringBom,
-  offeringDimensions,
-  offeringDimensionValues,
+  offeringProperties,
+  offeringPropertyValues,
   offerings,
-  offeringVariantAttributeValues,
+  offeringVariantPropertyValues,
   offeringVariants,
-  offeringVariantValues,
+  properties,
+  propertyValues,
   taxClasses,
   uom,
+  variantOptionsFacetSql,
 } from '@/db/schema';
 
 export interface OfferingRef {
@@ -48,19 +50,19 @@ export interface OfferingRef {
 }
 
 export interface VariantValueRef {
-  dimensionId: string;
-  dimensionName: string;
+  propertyId: string;
+  propertyName: string;
   valueId: string;
   value: string;
   valueCode: string;
 }
 
-export interface VariantAttributeValueRef {
-  attributeId: string;
-  attributeName: string;
-  valueId: string;
+export interface VariantPropertyValueRef {
+  propertyId: string;
+  propertyName: string;
+  valueId: string | null;
   value: string;
-  valueCode: string;
+  valueCode: string | null;
 }
 
 export interface VariantOptionRow {
@@ -98,25 +100,25 @@ export type OfferingVariantTableRow = OfferingVariant & {
   salesUomName: string;
   taxClassName: string;
   values: VariantValueRef[];
-  attributeValues: VariantAttributeValueRef[];
+  propertyValues: VariantPropertyValueRef[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
 };
 
-export interface DimensionValueRow {
-  dimensionId: string;
-  dimensionCode: string;
-  dimensionName: string;
-  dimensionSortOrder: number;
+export interface VariantOptionValueRow {
+  propertyId: string;
+  propertyCode: string;
+  propertyName: string;
+  optionSortOrder: number;
   valueId: string;
   value: string;
   valueCode: string;
 }
 
-export interface AttributeValueRow {
-  attributeId: string;
-  valueId: string;
+export interface VariantProperty {
+  id: string;
+  name: string;
 }
 
 @Injectable()
@@ -141,39 +143,60 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     return row;
   }
 
+  // The values the variant is made from, in the offering's variant option order
   private valuesJson() {
     return this.db
       .select({
         json: sql`coalesce(json_agg(json_build_object(
-          'dimensionId', ${offeringDimensions.id},
-          'dimensionName', ${offeringDimensions.name},
-          'valueId', ${offeringDimensionValues.id},
-          'value', ${offeringDimensionValues.value},
-          'valueCode', ${offeringDimensionValues.code}
-        ) order by ${offeringDimensions.sortOrder}), '[]'::json)`,
+          'propertyId', ${properties.id},
+          'propertyName', ${properties.name},
+          'valueId', ${propertyValues.id},
+          'value', ${propertyValues.value},
+          'valueCode', ${propertyValues.code}
+        ) order by ${offeringProperties.sortOrder}), '[]'::json)`,
       })
-      .from(offeringVariantValues)
-      .innerJoin(offeringDimensions, eq(offeringDimensions.id, offeringVariantValues.dimensionId))
-      .innerJoin(offeringDimensionValues, eq(offeringDimensionValues.id, offeringVariantValues.valueId))
-      .where(eq(offeringVariantValues.variantId, offeringVariants.id));
+      .from(offeringVariantPropertyValues)
+      .innerJoin(
+        offeringProperties,
+        and(
+          eq(offeringProperties.offeringId, offeringVariants.offeringId),
+          eq(offeringProperties.propertyId, offeringVariantPropertyValues.propertyId),
+          eq(offeringProperties.isVariant, true),
+        ),
+      )
+      .innerJoin(properties, eq(properties.id, offeringVariantPropertyValues.propertyId))
+      .innerJoin(propertyValues, eq(propertyValues.id, offeringVariantPropertyValues.valueId))
+      .where(eq(offeringVariantPropertyValues.variantId, offeringVariants.id));
   }
 
-  // The attribute values the variant carries.
-  private attributeValuesJson() {
+  // The values the variant holds of its own for the properties it is not made from
+  private propertyValuesJson() {
     return this.db
       .select({
         json: sql`coalesce(json_agg(json_build_object(
-          'attributeId', ${offeringAttributes.id},
-          'attributeName', ${offeringAttributes.name},
-          'valueId', ${offeringAttributeValues.id},
-          'value', ${offeringAttributeValues.value},
-          'valueCode', ${offeringAttributeValues.code}
-        ) order by ${offeringAttributes.sortOrder}, ${offeringAttributeValues.sortOrder}), '[]'::json)`,
+          'propertyId', ${properties.id},
+          'propertyName', ${properties.name},
+          'valueId', ${propertyValues.id},
+          'value', coalesce(${propertyValues.value}, ${offeringVariantPropertyValues.textValue}),
+          'valueCode', ${propertyValues.code}
+        ) order by ${properties.name}, ${propertyValues.sortOrder}, ${propertyValues.value}), '[]'::json)`,
       })
-      .from(offeringVariantAttributeValues)
-      .innerJoin(offeringAttributes, eq(offeringAttributes.id, offeringVariantAttributeValues.attributeId))
-      .innerJoin(offeringAttributeValues, eq(offeringAttributeValues.id, offeringVariantAttributeValues.valueId))
-      .where(eq(offeringVariantAttributeValues.variantId, offeringVariants.id));
+      .from(offeringVariantPropertyValues)
+      .innerJoin(properties, eq(properties.id, offeringVariantPropertyValues.propertyId))
+      .leftJoin(propertyValues, eq(propertyValues.id, offeringVariantPropertyValues.valueId))
+      .leftJoin(
+        offeringProperties,
+        and(
+          eq(offeringProperties.offeringId, offeringVariants.offeringId),
+          eq(offeringProperties.propertyId, offeringVariantPropertyValues.propertyId),
+        ),
+      )
+      .where(
+        and(
+          eq(offeringVariantPropertyValues.variantId, offeringVariants.id),
+          sql`${offeringProperties.isVariant} is not true`,
+        ),
+      );
   }
 
   async findCodesInOffering(offeringId: string, codes: string[]): Promise<string[]> {
@@ -192,7 +215,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       salesUomName: uom.name,
       taxClassName: taxClasses.name,
       values: sql<VariantValueRef[]>`(${this.valuesJson()})`,
-      attributeValues: sql<VariantAttributeValueRef[]>`(${this.attributeValuesJson()})`,
+      propertyValues: sql<VariantPropertyValueRef[]>`(${this.propertyValuesJson()})`,
       bomLineCount: this.db.$count(offeringBom, eq(offeringBom.variantId, offeringVariants.id)),
       canMarkActive: sql<boolean>`${offeringVariants.isActive} or ${this.db.$count(
         offeringBom,
@@ -268,39 +291,53 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     });
   }
 
-  // Every dimension value of an offering, ordered so a code can be assembled straight from it
-  async findDimensionValues(offeringId: string): Promise<DimensionValueRow[]> {
+  // Every value the offering's variant options come in, ordered so a code can be assembled straight from it
+  async findVariantOptionValues(offeringId: string): Promise<VariantOptionValueRow[]> {
     return this.db
       .select({
-        dimensionId: offeringDimensions.id,
-        dimensionCode: offeringDimensions.code,
-        dimensionName: offeringDimensions.name,
-        dimensionSortOrder: offeringDimensions.sortOrder,
-        valueId: offeringDimensionValues.id,
-        value: offeringDimensionValues.value,
-        valueCode: offeringDimensionValues.code,
+        propertyId: properties.id,
+        propertyCode: properties.code,
+        propertyName: properties.name,
+        optionSortOrder: offeringProperties.sortOrder,
+        valueId: propertyValues.id,
+        value: propertyValues.value,
+        valueCode: propertyValues.code,
       })
-      .from(offeringDimensions)
-      .innerJoin(offeringDimensionValues, eq(offeringDimensionValues.dimensionId, offeringDimensions.id))
-      .where(eq(offeringDimensions.offeringId, offeringId))
-      .orderBy(asc(offeringDimensions.sortOrder), asc(offeringDimensionValues.sortOrder));
+      .from(offeringProperties)
+      .innerJoin(properties, eq(properties.id, offeringProperties.propertyId))
+      .innerJoin(
+        offeringPropertyValues,
+        and(
+          eq(offeringPropertyValues.offeringId, offeringProperties.offeringId),
+          eq(offeringPropertyValues.propertyId, offeringProperties.propertyId),
+        ),
+      )
+      .innerJoin(propertyValues, eq(propertyValues.id, offeringPropertyValues.valueId))
+      .where(and(eq(offeringProperties.offeringId, offeringId), eq(offeringProperties.isVariant, true)))
+      .orderBy(
+        asc(offeringProperties.sortOrder),
+        asc(propertyValues.sortOrder),
+        asc(propertyValues.baseNumberValue),
+        asc(propertyValues.value),
+      );
   }
 
-  // Every attribute value an offering offers, so an assignment can be checked against the offering that owns it.
-  async findAttributeValues(offeringId: string): Promise<AttributeValueRow[]> {
-    return this.db
-      .select({ attributeId: offeringAttributes.id, valueId: offeringAttributeValues.id })
-      .from(offeringAttributes)
-      .innerJoin(offeringAttributeValues, eq(offeringAttributeValues.attributeId, offeringAttributes.id))
-      .where(eq(offeringAttributes.offeringId, offeringId));
+  // Counts the properties the offering's variants are made from
+  countVariantOptions(offeringId: string): Promise<number> {
+    return this.db.$count(
+      offeringProperties,
+      and(eq(offeringProperties.offeringId, offeringId), eq(offeringProperties.isVariant, true)),
+    );
   }
 
-  async countDimensions(offeringId: string): Promise<number> {
-    const [row] = await this.db
-      .select({ n: sql<number>`count(*)::int` })
-      .from(offeringDimensions)
-      .where(eq(offeringDimensions.offeringId, offeringId));
-    return row?.n ?? 0;
+  // Returns which of the given values belong to the property
+  async findValueIdsOfProperty(propertyId: string, valueIds: string[]): Promise<string[]> {
+    if (valueIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: propertyValues.id })
+      .from(propertyValues)
+      .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.id, valueIds)));
+    return rows.map((row) => row.id);
   }
 
   // Active variants for a picker, joined to their offering so its name can label them; search matches the
@@ -348,19 +385,38 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
   // Rewrites the cached facets from the junctions in one statement, so the copy cannot disagree with them
   async refreshFacets(variantIds: string[]): Promise<void> {
     if (variantIds.length === 0) return;
-    await this.db
-      .update(offeringVariants)
-      .set({ dimensions: dimensionsFacetSql(), attributes: attributesFacetSql() })
-      .where(inArray(offeringVariants.id, variantIds));
+    await this.db.update(offeringVariants).set(this.facets()).where(inArray(offeringVariants.id, variantIds));
   }
 
-  // Every variant of an offering, for when a dimension, an attribute or one of their values is renamed
-  async findVariantIdsForOffering(offeringId: string): Promise<string[]> {
-    const rows = await this.db
-      .select({ id: offeringVariants.id })
-      .from(offeringVariants)
-      .where(eq(offeringVariants.offeringId, offeringId));
-    return rows.map((row) => row.id);
+  // Rewrites the cached facets of every variant of an offering, after its properties or their values change
+  async refreshFacetsOfOffering(offeringId: string): Promise<void> {
+    await this.db.update(offeringVariants).set(this.facets()).where(eq(offeringVariants.offeringId, offeringId));
+  }
+
+  // Rewrites the cached facets of every variant showing a property, in one statement, after it or a value is renamed
+  async refreshFacetsShowing(propertyCode: string): Promise<void> {
+    const showsProperty = sql`jsonb_build_array(jsonb_build_object('code', ${propertyCode}::text))`;
+    await this.db
+      .update(offeringVariants)
+      .set(this.facets())
+      .where(
+        or(
+          sql`${offeringVariants.dimensions} @> ${showsProperty}`,
+          sql`${offeringVariants.attributes} @> ${showsProperty}`,
+        ),
+      );
+  }
+
+  // Rewrites the cached facets of every variant sold under a category or a category below it
+  async refreshFacetsUnderCategory(categoryId: string): Promise<void> {
+    const top = alias(categories, 'top');
+    const under = this.db
+      .select({ id: offerings.id })
+      .from(offerings)
+      .innerJoin(categories, eq(categories.id, offerings.categoryId))
+      .innerJoin(top, sql`${top.path} @> ${categories.path}`)
+      .where(eq(top.id, categoryId));
+    await this.db.update(offeringVariants).set(this.facets()).where(inArray(offeringVariants.offeringId, under));
   }
 
   // Variant options for a picker, across every offering this workspace can reach; codes carry every value code, so
@@ -480,9 +536,9 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     return this.db.insert(offeringVariants).values(rows).returning();
   }
 
-  async insertVariantValues(rows: { variantId: string; dimensionId: string; valueId: string }[]): Promise<void> {
+  async insertVariantValues(rows: NewOfferingVariantPropertyValue[]): Promise<void> {
     if (rows.length === 0) return;
-    await this.db.insert(offeringVariantValues).values(rows);
+    await this.db.insert(offeringVariantPropertyValues).values(rows);
   }
 
   // BOM lines with the item and unit names the UI shows
@@ -525,51 +581,26 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     return row?.n ?? 0;
   }
 
-  // Clears the combination values of the given variants, which carry no cascade of their own
-  async deleteVariantValues(variantIds: string[]): Promise<void> {
-    await this.db.delete(offeringVariantValues).where(inArray(offeringVariantValues.variantId, variantIds));
-  }
-
   // Deletes the given variants at once; the caller has already checked each one may go
   async bulkDelete(ids: string[]): Promise<void> {
     await this.db.delete(offeringVariants).where(inArray(offeringVariants.id, ids));
   }
 
-  async insertVariantAttributeValues(
-    rows: { variantId: string; attributeId: string; valueId: string }[],
-  ): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(offeringVariantAttributeValues).values(rows);
-  }
-
-  async deleteVariantAttributeValues(variantId: string): Promise<void> {
-    await this.db.delete(offeringVariantAttributeValues).where(eq(offeringVariantAttributeValues.variantId, variantId));
-  }
-
-  // Clears ONE attribute across many variants, leaving their other attributes alone — the bulk action sets a single
-  // axis, so it must not touch what it was not shown
-  async deleteVariantAttributeValuesForAttribute(variantIds: string[], attributeId: string): Promise<void> {
+  // Clears what the given variants hold of their own for one property
+  async deleteVariantValuesOfProperty(variantIds: string[], propertyId: string): Promise<void> {
     if (variantIds.length === 0) return;
     await this.db
-      .delete(offeringVariantAttributeValues)
+      .delete(offeringVariantPropertyValues)
       .where(
         and(
-          inArray(offeringVariantAttributeValues.variantId, variantIds),
-          eq(offeringVariantAttributeValues.attributeId, attributeId),
+          inArray(offeringVariantPropertyValues.variantId, variantIds),
+          eq(offeringVariantPropertyValues.propertyId, propertyId),
         ),
       );
   }
 
-  // One attribute, restricted to an offering — an id from another offering simply does not come back
-  async findAttributeInOffering(
-    attributeId: string,
-    offeringId: string,
-  ): Promise<{ id: string; name: string } | undefined> {
-    const [row] = await this.db
-      .select({ id: offeringAttributes.id, name: offeringAttributes.name })
-      .from(offeringAttributes)
-      .where(and(eq(offeringAttributes.id, attributeId), eq(offeringAttributes.offeringId, offeringId)))
-      .limit(1);
-    return row;
+  // The two cached columns as the junctions render them
+  private facets() {
+    return { dimensions: variantOptionsFacetSql(), attributes: detailPropertiesFacetSql() };
   }
 }

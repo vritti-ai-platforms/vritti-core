@@ -12,7 +12,7 @@ export class OfferingResponseDto {
 
   @ApiProperty({ description: 'Name of the organization, company or outlet that owns it', example: 'Mumbai Warehouse' })
   @ApiProperty()
-  dimensionCount: number;
+  variantOptionCount: number;
   @ApiProperty() variantCount: number;
   @ApiProperty() variantsFollowingTaxClassCount: number;
 

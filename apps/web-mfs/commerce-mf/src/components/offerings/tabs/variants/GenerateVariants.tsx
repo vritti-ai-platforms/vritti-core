@@ -1,6 +1,7 @@
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { variantOptionsOf } from '@/schemas/offerings';
 import type { OfferingsBinding } from '../../bindings';
 import { GenerateVariantsWizard } from './forms/GenerateVariantsWizard';
 
@@ -15,7 +16,7 @@ export const GenerateVariants: React.FC<GenerateVariantsProps> = ({ binding }) =
   const navigate = useNavigate();
 
   const { data: offering } = binding.useOffering(id);
-  const { data: dimensions = [] } = binding.useOfferingDimensions(id);
+  const { data: properties = [] } = binding.useOfferingProperties(id);
 
   // `relative: 'path'` walks URL segments; the default walks the route tree, and this route is a flat sibling of the
   // tab route rather than nested under it
@@ -24,7 +25,7 @@ export const GenerateVariants: React.FC<GenerateVariantsProps> = ({ binding }) =
   return (
     <GenerateVariantsWizard
       offering={offering}
-      dimensions={dimensions}
+      dimensions={variantOptionsOf(properties)}
       usePreview={binding.usePreviewOfferingVariantCombinations}
       useGenerate={binding.useGenerateOfferingVariants}
       onSuccess={backToVariants}

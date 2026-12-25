@@ -1,3 +1,4 @@
+import type { ResolvedPropertyValues } from '@domain/properties/dto/entity/resolved-property-values.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { compareCount, type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
@@ -11,19 +12,16 @@ import {
   type FulfilmentType,
   FulfilmentTypeValues,
   type OfferingVariant,
-  offeringAttributes,
   offeringBom,
-  offeringDimensions,
-  offeringVariantAttributeValues,
+  offeringPropertyValues,
+  offeringVariantPropertyValues,
   offeringVariants,
-  offeringVariantValues,
 } from '@/db/schema';
 import { OfferingVariantDto, type OfferingVariantTableRowDto } from '../dto/entity/offering-variant.dto';
 import { OfferingVariantCountsDto } from '../dto/entity/offering-variant-counts.dto';
 import type { VariantCombinationsDto } from '../dto/entity/variant-combination.dto';
 import type { BulkClearVariantsTaxClassDto } from '../dto/request/bulk-clear-variants-tax-class.dto';
 import type { BulkDeleteVariantsDto } from '../dto/request/bulk-delete-variants.dto';
-import type { BulkSetVariantsAttributeDto } from '../dto/request/bulk-set-variants-attribute.dto';
 import type { BulkSetVariantsStatusDto } from '../dto/request/bulk-set-variants-status.dto';
 import type { BulkSetVariantsTaxClassDto } from '../dto/request/bulk-set-variants-tax-class.dto';
 import type { CreateVariantDto } from '../dto/request/create-variant.dto';
@@ -33,11 +31,12 @@ import type { SetVariantFulfilmentDto } from '../dto/request/set-variant-fulfilm
 import type { SetVariantTaxClassDto } from '../dto/request/set-variant-tax-class.dto';
 import type { UpdateVariantDto } from '../dto/request/update-variant.dto';
 import {
-  type DimensionValueRow,
   type OfferingRef,
   OfferingVariantsDomainRepository,
   type OfferingVariantTableRow,
   type VariantOptionRow,
+  type VariantOptionValueRow,
+  type VariantProperty,
   type VariantWithBomCount,
 } from '../repositories/offering-variants.repository';
 
@@ -62,37 +61,20 @@ export class OfferingVariantsDomainService {
       ),
       type: 'number',
     },
-    'dimension:*': {
-      wildcardExpression: ({ key: dimensionId, values: valueIds, operator }) => {
-        const carriesValue = sql`exists (
-          select 1 from ${offeringVariantValues}
-          where ${offeringVariantValues.variantId} = ${offeringVariants.id}
-            and ${offeringVariantValues.dimensionId} = ${dimensionId}
-            and ${inArray(offeringVariantValues.valueId, valueIds)}
-        )`;
-        return sql`(not exists (
-          select 1 from ${offeringDimensions}
-          where ${offeringDimensions.id} = ${dimensionId}
-            and ${offeringDimensions.offeringId} = ${offeringVariants.offeringId}
-        ) or ${operator === 'isNotAnyOf' ? sql`not ${carriesValue}` : carriesValue})`;
-      },
-      keyFormat: 'uuid',
-      valueFormat: 'uuid',
-      type: 'string',
-    },
-    'attribute:*': {
-      wildcardExpression: ({ key: attributeId, values: valueIds, operator }) => {
-        const carriesValue = sql`exists (
-          select 1 from ${offeringVariantAttributeValues}
-          where ${offeringVariantAttributeValues.variantId} = ${offeringVariants.id}
-            and ${offeringVariantAttributeValues.attributeId} = ${attributeId}
-            and ${inArray(offeringVariantAttributeValues.valueId, valueIds)}
-        )`;
-        return sql`(not exists (
-          select 1 from ${offeringAttributes}
-          where ${offeringAttributes.id} = ${attributeId}
-            and ${offeringAttributes.offeringId} = ${offeringVariants.offeringId}
-        ) or ${operator === 'isNotAnyOf' ? sql`not ${carriesValue}` : carriesValue})`;
+    'property:*': {
+      wildcardExpression: ({ key: propertyId, values: valueIds, operator }) => {
+        const holdsValue = sql`(exists (
+          select 1 from ${offeringVariantPropertyValues}
+          where ${offeringVariantPropertyValues.variantId} = ${offeringVariants.id}
+            and ${offeringVariantPropertyValues.propertyId} = ${propertyId}
+            and ${inArray(offeringVariantPropertyValues.valueId, valueIds)}
+        ) or exists (
+          select 1 from ${offeringPropertyValues}
+          where ${offeringPropertyValues.offeringId} = ${offeringVariants.offeringId}
+            and ${offeringPropertyValues.propertyId} = ${propertyId}
+            and ${inArray(offeringPropertyValues.valueId, valueIds)}
+        ))`;
+        return operator === 'isNotAnyOf' ? sql`not ${holdsValue}` : holdsValue;
       },
       keyFormat: 'uuid',
       valueFormat: 'uuid',
@@ -126,7 +108,7 @@ export class OfferingVariantsDomainService {
     return { success: true, message };
   }
 
-  // The one variant an offering without dimensions sells as: it names no values, so its Code is the offering's own
+  // The one variant an offering without variant options sells as: it names no values, so its Code is the offering's own
   async createStandalone(offeringId: string, salesUomId: string): Promise<OfferingVariant> {
     const { created } = await this.runGenerate(
       { offeringId, salesUomId, combinations: [{ valueIds: [] }] },
@@ -206,83 +188,68 @@ export class OfferingVariantsDomainService {
     };
   }
 
-  // Replaces every attribute value this variant carries.
-  async setAttributes(id: string, valueIds: string[]): Promise<SuccessResponseDto> {
-    const { variant, offering } = await this.requireVariant(id);
-
-    const available = await this.repository.findAttributeValues(offering.id);
-    const byValueId = new Map(available.map((row) => [row.valueId, row.attributeId]));
-    const rows = [...new Set(valueIds)].map((valueId) => {
-      const attributeId = byValueId.get(valueId);
-      if (!attributeId) {
-        throw new BadRequestException({
-          label: 'Unknown Value',
-          detail: 'One of the selected values does not belong to this offering.',
-          errors: [{ field: 'valueIds', message: 'Unknown value' }],
-        });
-      }
-      return { variantId: id, attributeId, valueId };
-    });
+  // Replaces what one variant holds of its own for a property it is not made from
+  async setPropertyValues(
+    id: string,
+    property: VariantProperty,
+    values: ResolvedPropertyValues,
+  ): Promise<SuccessResponseDto> {
+    const { variant } = await this.requireVariant(id);
+    await this.assertValuesOfProperty(property, values);
 
     await this.repository.transaction(async () => {
-      await this.repository.deleteVariantAttributeValues(id);
-      await this.repository.insertVariantAttributeValues(rows);
+      await this.repository.deleteVariantValuesOfProperty([id], property.id);
+      await this.repository.insertVariantValues(this.valueRows([id], property, values));
+      await this.repository.refreshFacets([id]);
     });
 
-    this.logger.log(`Set ${rows.length} attribute values on variant ${variant.code} (${id})`);
+    this.logger.log(`Set ${property.name} on variant ${variant.code} (${id})`);
     return {
       success: true,
-      message:
-        rows.length === 0
-          ? `"${variant.code}" no longer carries any attributes.`
-          : `"${variant.code}" now carries ${pluralize('attribute value', rows.length, true)}.`,
+      message: this.holdsNothing(values)
+        ? `"${property.name}" cleared on "${variant.code}".`
+        : `"${property.name}" saved on "${variant.code}".`,
     };
   }
 
-  // The batch form of setAttributes, narrowed to ONE attribute.
-  async bulkSetAttribute(data: BulkSetVariantsAttributeDto): Promise<SuccessResponseDto> {
+  // The batch form of setPropertyValues: one property across many variants of one offering
+  async bulkSetPropertyValues(
+    data: { offeringId: string; ids: string[] },
+    property: VariantProperty,
+    values: ResolvedPropertyValues,
+  ): Promise<SuccessResponseDto> {
     const offering = await this.requireReachableOffering(data.offeringId);
     const variants = await this.requireVariantsInOffering(offering, data.ids);
-
-    const attribute = await this.repository.findAttributeInOffering(data.attributeId, offering.id);
-    if (!attribute) {
-      throw new NotFoundException({
-        label: 'Attribute Not Found',
-        detail: `That attribute does not belong to "${offering.name}".`,
-      });
-    }
-
-    const available = await this.repository.findAttributeValues(offering.id);
-    const onAttribute = new Set(
-      available.filter((row) => row.attributeId === data.attributeId).map((row) => row.valueId),
-    );
-    const valueIds = [...new Set(data.valueIds)];
-    if (valueIds.some((valueId) => !onAttribute.has(valueId))) {
-      throw new BadRequestException({
-        label: 'Unknown Value',
-        detail: `One of the selected values does not belong to "${attribute.name}".`,
-        errors: [{ field: 'valueIds', message: 'Unknown value' }],
-      });
-    }
+    await this.assertValuesOfProperty(property, values);
 
     await this.repository.transaction(async () => {
-      await this.repository.deleteVariantAttributeValuesForAttribute(data.ids, data.attributeId);
-      await this.repository.insertVariantAttributeValues(
-        data.ids.flatMap((variantId) => valueIds.map((valueId) => ({ variantId, attributeId: attribute.id, valueId }))),
-      );
+      await this.repository.deleteVariantValuesOfProperty(data.ids, property.id);
+      await this.repository.insertVariantValues(this.valueRows(data.ids, property, values));
       await this.repository.refreshFacets(data.ids);
     });
 
-    this.logger.log(
-      `Bulk set ${valueIds.length} "${attribute.name}" values on ${data.ids.length} variants of ${offering.code}`,
-    );
+    this.logger.log(`Bulk set "${property.name}" on ${data.ids.length} variants of ${offering.code}`);
     return {
       success: true,
-      message:
-        valueIds.length === 0
-          ? `"${attribute.name}" cleared on ${pluralize('variant', variants.length, true)}.`
-          : `"${attribute.name}" set to ${pluralize('value', valueIds.length, true)} on ${pluralize('variant', variants.length, true)}.`,
+      message: this.holdsNothing(values)
+        ? `"${property.name}" cleared on ${pluralize('variant', variants.length, true)}.`
+        : `"${property.name}" set on ${pluralize('variant', variants.length, true)}.`,
     };
+  }
+
+  // Rewrites the cached facets of an offering's variants, after its properties or the values it holds change
+  async refreshFacetsOfOffering(offeringId: string): Promise<void> {
+    await this.repository.refreshFacetsOfOffering(offeringId);
+  }
+
+  // Rewrites the cached facets of every variant showing a property, after it or one of its values is renamed
+  async refreshFacetsShowing(propertyCode: string): Promise<void> {
+    await this.repository.refreshFacetsShowing(propertyCode);
+  }
+
+  // Rewrites the cached facets of every variant sold under a category, after a property joins or leaves it
+  async refreshFacetsUnderCategory(categoryId: string): Promise<void> {
+    await this.repository.refreshFacetsUnderCategory(categoryId);
   }
 
   // Pins this variant's own tax class, exempting it from the offering's cascade from here on
@@ -420,17 +387,17 @@ export class OfferingVariantsDomainService {
 
   async previewCombinations(data: PreviewCombinationsDto): Promise<VariantCombinationsDto> {
     const offering = await this.requireReachableOffering(data.offeringId);
-    const valueRows = await this.repository.findDimensionValues(data.offeringId);
+    const valueRows = await this.repository.findVariantOptionValues(data.offeringId);
     const byValueId = new Map(valueRows.map((row) => [row.valueId, row]));
 
     const axes = data.axes
-      .map((axis) => axis.valueIds.map((id) => this.requireValueOnDimension(id, axis.dimensionId, byValueId)))
+      .map((axis) => axis.valueIds.map((id) => this.requireValueOnOption(id, axis.propertyId, byValueId)))
       .filter((axis) => axis.length > 0)
-      .sort((a, b) => a[0].dimensionSortOrder - b[0].dimensionSortOrder);
+      .sort((a, b) => a[0].optionSortOrder - b[0].optionSortOrder);
 
     if (axes.length === 0) return { combinations: [], total: 0, existingCount: 0 };
 
-    const product = axes.reduce<DimensionValueRow[][]>(
+    const product = axes.reduce<VariantOptionValueRow[][]>(
       (acc, axis) => acc.flatMap((row) => axis.map((value) => [...row, value])),
       [[]],
     );
@@ -468,12 +435,7 @@ export class OfferingVariantsDomainService {
       });
     }
 
-    await this.repository.transaction(async () => {
-      // offering_bom and offering_variant_values both cascade on the variant, so only the values need clearing here —
-      // they carry no cascade of their own
-      await this.repository.deleteVariantValues([id]);
-      await this.repository.delete(id);
-    });
+    await this.repository.delete(id);
     return { success: true, message: `"${variant.code}" deleted.` };
   }
 
@@ -503,10 +465,7 @@ export class OfferingVariantsDomainService {
       });
     }
 
-    await this.repository.transaction(async () => {
-      await this.repository.deleteVariantValues(requested);
-      await this.repository.bulkDelete(requested);
-    });
+    await this.repository.bulkDelete(requested);
     this.logger.log(`Bulk deleted ${requested.length} variants of ${offering.code}`);
     return { success: true, message: `${pluralize('variant', requested.length, true)} removed.` };
   }
@@ -518,25 +477,25 @@ export class OfferingVariantsDomainService {
     options: { standalone?: boolean } = {},
   ): Promise<{ created: OfferingVariant[]; message: string }> {
     const offering = await this.requireReachableOffering(data.offeringId);
-    const dimensionCount = await this.repository.countDimensions(data.offeringId);
-    if (dimensionCount === 0 && !options.standalone) {
+    const optionCount = await this.repository.countVariantOptions(data.offeringId);
+    if (optionCount === 0 && !options.standalone) {
       throw new ConflictException({
-        label: 'No Dimensions',
-        detail: `"${offering.name}" has no dimensions yet. Add at least one before generating variants.`,
+        label: 'No Variant Options',
+        detail: `"${offering.name}" has no variant options yet. Mark at least one property as a variant option first.`,
       });
     }
-    if (dimensionCount > 0 && options.standalone) {
+    if (optionCount > 0 && options.standalone) {
       throw new ConflictException({
-        label: 'Has Dimensions',
-        detail: `"${offering.name}" has dimensions, so its variants are generated from them.`,
+        label: 'Has Variant Options',
+        detail: `"${offering.name}" has variant options, so its variants are generated from them.`,
       });
     }
 
-    const valueRows = await this.repository.findDimensionValues(data.offeringId);
+    const valueRows = await this.repository.findVariantOptionValues(data.offeringId);
     const byValueId = new Map(valueRows.map((row) => [row.valueId, row]));
     const existing = await this.existingCombinationKeys(data.offeringId);
 
-    const planned: { valueIds: string[]; ordered: DimensionValueRow[]; code: string; key: string }[] = [];
+    const planned: { valueIds: string[]; ordered: VariantOptionValueRow[]; code: string; key: string }[] = [];
     const seen = new Set<string>();
 
     for (const combination of data.combinations) {
@@ -570,7 +529,7 @@ export class OfferingVariantsDomainService {
         inserted.flatMap((variant, index) =>
           planned[index].ordered.map((row) => ({
             variantId: variant.id,
-            dimensionId: row.dimensionId,
+            propertyId: row.propertyId,
             valueId: row.valueId,
           })),
         ),
@@ -588,8 +547,8 @@ export class OfferingVariantsDomainService {
     };
   }
 
-  // Code = offering code + one value code per dimension, in dimension order
-  private deriveCode(offeringCode: string, ordered: DimensionValueRow[]): string {
+  // Code = offering code + one value code per variant option, in option order
+  private deriveCode(offeringCode: string, ordered: VariantOptionValueRow[]): string {
     return [offeringCode, ...ordered.map((row) => row.valueCode)].join('-');
   }
 
@@ -601,7 +560,7 @@ export class OfferingVariantsDomainService {
     return new Set(await this.repository.findCombinationKeys(offeringId));
   }
 
-  // Two different combinations can derive the same Code once a variant may skip a dimension — a value coded "s" on Size
+  // Two different combinations can derive the same Code once a variant may skip an option — a value coded "s" on Size
   // and another on Colour both yield "<offering>-s".
   private async assertCodesFree(codes: string[]): Promise<void> {
     const seen = new Set<string>();
@@ -626,15 +585,15 @@ export class OfferingVariantsDomainService {
     }
   }
 
-  // A combination names at most one value per dimension, and need not name them all — an offering's dimensions are the
-  // axes available, not a set every variant has to fill.
-  private requireValueOnDimension(
+  // A combination names at most one value per variant option, and need not name them all — an offering's options are
+  // the axes available, not a set every variant has to fill.
+  private requireValueOnOption(
     valueId: string,
-    dimensionId: string,
-    byValueId: Map<string, DimensionValueRow>,
-  ): DimensionValueRow {
+    propertyId: string,
+    byValueId: Map<string, VariantOptionValueRow>,
+  ): VariantOptionValueRow {
     const row = byValueId.get(valueId);
-    if (!row || row.dimensionId !== dimensionId) {
+    if (!row || row.propertyId !== propertyId) {
       throw new BadRequestException({
         label: 'Unknown Value',
         detail: 'One of the selected values does not belong to this offering.',
@@ -644,7 +603,10 @@ export class OfferingVariantsDomainService {
     return row;
   }
 
-  private resolveCombination(valueIds: string[], byValueId: Map<string, DimensionValueRow>): DimensionValueRow[] {
+  private resolveCombination(
+    valueIds: string[],
+    byValueId: Map<string, VariantOptionValueRow>,
+  ): VariantOptionValueRow[] {
     const rows = valueIds.map((id) => {
       const row = byValueId.get(id);
       if (!row) {
@@ -656,15 +618,15 @@ export class OfferingVariantsDomainService {
       }
       return row;
     });
-    const dimensions = new Set(rows.map((row) => row.dimensionId));
-    if (dimensions.size !== rows.length) {
+    const options = new Set(rows.map((row) => row.propertyId));
+    if (options.size !== rows.length) {
       throw new BadRequestException({
-        label: 'Duplicate Dimension',
-        detail: 'A combination may name only one value per dimension.',
-        errors: [{ field: 'valueIds', message: 'Two values from one dimension' }],
+        label: 'Duplicate Option',
+        detail: 'A combination may name only one value per variant option.',
+        errors: [{ field: 'valueIds', message: 'Two values from one option' }],
       });
     }
-    return rows.sort((a, b) => a.dimensionSortOrder - b.dimensionSortOrder);
+    return rows.sort((a, b) => a.optionSortOrder - b.optionSortOrder);
   }
 
   // Whether the components a variant already holds are legal under a fulfilment type it is moving to
@@ -702,7 +664,7 @@ export class OfferingVariantsDomainService {
   private toTableRow(variant: OfferingVariantTableRow): OfferingVariantTableRowDto {
     return OfferingVariantDto.fromTableRow(variant, {
       values: variant.values,
-      attributeValues: variant.attributeValues,
+      propertyValues: variant.propertyValues,
       bomLineCount: variant.bomLineCount,
       salesUomName: variant.salesUomName,
       taxClassName: variant.taxClassName,
@@ -716,13 +678,37 @@ export class OfferingVariantsDomainService {
   private toDto(variant: OfferingVariantTableRow): OfferingVariantDto {
     return OfferingVariantDto.from(variant, {
       values: variant.values,
-      attributeValues: variant.attributeValues,
+      propertyValues: variant.propertyValues,
       bomLineCount: variant.bomLineCount,
       salesUomName: variant.salesUomName,
       canMarkActive: variant.canMarkActive,
       canDelete: variant.canDelete,
       taxClassName: variant.taxClassName,
     });
+  }
+
+  // Refuses a value that is not one of the property's
+  private async assertValuesOfProperty(property: VariantProperty, values: ResolvedPropertyValues): Promise<void> {
+    const distinct = [...new Set(values.valueIds)];
+    const known = await this.repository.findValueIdsOfProperty(property.id, distinct);
+    if (known.length === distinct.length) return;
+    throw new BadRequestException({
+      label: 'Unknown Value',
+      detail: `One of the values is not a value of "${property.name}".`,
+      errors: [{ field: 'valueIds', message: 'Unknown value' }],
+    });
+  }
+
+  // Builds the rows each of the variants holds for the property
+  private valueRows(variantIds: string[], property: VariantProperty, values: ResolvedPropertyValues) {
+    return variantIds.flatMap((variantId) => [
+      ...[...new Set(values.valueIds)].map((valueId) => ({ variantId, propertyId: property.id, valueId })),
+      ...(values.text === null ? [] : [{ variantId, propertyId: property.id, textValue: values.text }]),
+    ]);
+  }
+
+  private holdsNothing(values: ResolvedPropertyValues): boolean {
+    return values.valueIds.length === 0 && values.text === null;
   }
 
   private async requireReachableOffering(offeringId: string): Promise<OfferingRef> {

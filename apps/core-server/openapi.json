@@ -70032,7 +70032,8 @@
             "enum": [
               "PURCHASE",
               "UOM",
-              "UOM_DIMENSION"
+              "UOM_DIMENSION",
+              "PROPERTY"
             ]
           },
           "id": {
@@ -70048,7 +70049,8 @@
             "description": "The feature the record belongs to",
             "enum": [
               "purchases",
-              "uom"
+              "uom",
+              "properties"
             ]
           }
         },

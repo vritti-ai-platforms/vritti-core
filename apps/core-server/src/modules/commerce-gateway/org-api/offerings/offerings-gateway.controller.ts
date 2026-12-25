@@ -1,25 +1,20 @@
 import {
   ApiAddBomLine,
+  ApiAddOfferingProperty,
   ApiAddSuggestedComponent,
   ApiBulkClearVariantsTaxClass,
   ApiBulkDeleteVariants,
   ApiBulkSetOfferingStatus,
-  ApiBulkSetVariantsAttribute,
+  ApiBulkSetVariantsPropertyValues,
   ApiBulkSetVariantsStatus,
   ApiBulkSetVariantsTaxClass,
   ApiClearVariantFulfilment,
   ApiClearVariantTaxClass,
   ApiCreateOffering,
-  ApiCreateOfferingAttribute,
-  ApiCreateOfferingAttributeWithValuesAndTemplate,
-  ApiCreateOfferingDimension,
-  ApiCreateOfferingDimensionWithValuesAndTemplate,
   ApiCreateOfferingVariant,
   ApiCreateVariantInventoryItem,
   ApiDeleteBomLine,
   ApiDeleteOffering,
-  ApiDeleteOfferingAttribute,
-  ApiDeleteOfferingDimension,
   ApiDeleteOfferingVariant,
   ApiExportOfferings,
   ApiExportOfferingVariants,
@@ -28,59 +23,49 @@ import {
   ApiGenerateOfferingVariants,
   ApiGetOffering,
   ApiGetOfferingVariant,
-  ApiListOfferingAttributes,
-  ApiListOfferingDimensions,
+  ApiListOfferingProperties,
   ApiOfferingsTable,
   ApiOfferingVariantsTable,
   ApiPreviewOfferingVariantCombinations,
-  ApiReorderOfferingAttributes,
-  ApiReorderOfferingDimensions,
+  ApiRemoveOfferingProperty,
+  ApiReorderOfferingVariantOptions,
   ApiSetOfferingFulfilment,
+  ApiSetOfferingPropertyValues,
+  ApiSetOfferingPropertyVariant,
   ApiSetOfferingStatus,
   ApiSetOfferingTaxClass,
-  ApiSetVariantAttributes,
   ApiSetVariantFulfilment,
+  ApiSetVariantPropertyValues,
   ApiSetVariantTaxClass,
   ApiUpdateBomLine,
   ApiUpdateOffering,
-  ApiUpdateOfferingAttribute,
-  ApiUpdateOfferingDimension,
   ApiUpdateOfferingVariant,
-  ApiUpsertOfferingAttributeValues,
-  ApiUpsertOfferingDimensionValues,
   ApiVariantBom,
 } from '@commerce/offerings/docs/offerings-gateway.docs';
+import { AddOfferingPropertyDto } from '@commerce/offerings/dto/request/add-offering-property.dto';
 import { AddBomLineDto, UpdateBomLineDto } from '@commerce/offerings/dto/request/bom-line.dto';
 import { BulkClearVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-clear-variants-tax-class.dto';
 import { BulkDeleteVariantsDto } from '@commerce/offerings/dto/request/bulk-delete-variants.dto';
 import { BulkSetOfferingStatusDto } from '@commerce/offerings/dto/request/bulk-set-offering-status.dto';
-import { BulkSetVariantsAttributeDto } from '@commerce/offerings/dto/request/bulk-set-variants-attribute.dto';
+import { BulkSetVariantsPropertyValuesDto } from '@commerce/offerings/dto/request/bulk-set-variants-property-values.dto';
 import { BulkSetVariantsStatusDto } from '@commerce/offerings/dto/request/bulk-set-variants-status.dto';
 import { BulkSetVariantsTaxClassDto } from '@commerce/offerings/dto/request/bulk-set-variants-tax-class.dto';
 import { CreateOfferingDto } from '@commerce/offerings/dto/request/create-offering.dto';
-import { CreateOfferingAttributeDto } from '@commerce/offerings/dto/request/create-offering-attribute.dto';
-import { CreateOfferingAttributeWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-attribute-with-values-and-template.dto';
-import { CreateOfferingDimensionDto } from '@commerce/offerings/dto/request/create-offering-dimension.dto';
-import { CreateOfferingDimensionWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-dimension-with-values-and-template.dto';
 import { CreateVariantDto } from '@commerce/offerings/dto/request/create-variant.dto';
 import { CreateVariantInventoryItemDto } from '@commerce/offerings/dto/request/create-variant-inventory-item.dto';
 import { GenerateVariantsDto } from '@commerce/offerings/dto/request/generate-variants.dto';
-import { ReorderOfferingAttributesDto } from '@commerce/offerings/dto/request/reorder-offering-attributes.dto';
-import { ReorderOfferingDimensionsDto } from '@commerce/offerings/dto/request/reorder-offering-dimensions.dto';
+import { ReorderOfferingVariantOptionsDto } from '@commerce/offerings/dto/request/reorder-offering-variant-options.dto';
 import { SetFulfilmentDto } from '@commerce/offerings/dto/request/set-fulfilment.dto';
+import { SetOfferingPropertyValuesDto } from '@commerce/offerings/dto/request/set-offering-property-values.dto';
+import { SetOfferingPropertyVariantDto } from '@commerce/offerings/dto/request/set-offering-property-variant.dto';
 import { SetOfferingStatusDto } from '@commerce/offerings/dto/request/set-offering-status.dto';
 import { SetTaxClassDto } from '@commerce/offerings/dto/request/set-tax-class.dto';
-import { SetVariantAttributesDto } from '@commerce/offerings/dto/request/set-variant-attributes.dto';
+import { SetVariantPropertyValuesDto } from '@commerce/offerings/dto/request/set-variant-property-values.dto';
 import { UpdateOfferingDto } from '@commerce/offerings/dto/request/update-offering.dto';
-import { UpdateOfferingAttributeDto } from '@commerce/offerings/dto/request/update-offering-attribute.dto';
-import { UpdateOfferingDimensionDto } from '@commerce/offerings/dto/request/update-offering-dimension.dto';
 import { UpdateVariantDto } from '@commerce/offerings/dto/request/update-variant.dto';
-import { UpsertOfferingAttributeValuesDto } from '@commerce/offerings/dto/request/upsert-offering-attribute-values.dto';
-import { UpsertOfferingDimensionValuesDto } from '@commerce/offerings/dto/request/upsert-offering-dimension-values.dto';
 import type { CreatedVariantInventoryItemResponseDto } from '@commerce/offerings/dto/response/created-variant-inventory-item-response.dto';
-import type { OfferingAttributeResponseDto } from '@commerce/offerings/dto/response/offering-attribute-response.dto';
 import type { OfferingCountsResponseDto } from '@commerce/offerings/dto/response/offering-counts-response.dto';
-import type { OfferingDimensionResponseDto } from '@commerce/offerings/dto/response/offering-dimension-response.dto';
+import type { OfferingPropertyResponseDto } from '@commerce/offerings/dto/response/offering-property-response.dto';
 import type { OfferingResponseDto } from '@commerce/offerings/dto/response/offering-response.dto';
 import type { OfferingTableResponseDto } from '@commerce/offerings/dto/response/offering-table-response.dto';
 import type { OfferingVariantCountsResponseDto } from '@commerce/offerings/dto/response/offering-variant-counts-response.dto';
@@ -96,6 +81,7 @@ import {
   HttpStatus,
   Logger,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -133,56 +119,17 @@ export class OrgOfferingsGatewayController {
     return this.service.create(dto);
   }
 
-  // Appends a dimension seeded from a template — code, name and values are copied server-side
-  @Post(':id/dimensions')
+  // Puts a property directly on one offering
+  @Post(':id/properties')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_OFFERINGS.dimensions.add)
-  @ApiCreateOfferingDimension()
-  createDimension(
+  @RequirePermission(ORG_OFFERINGS.properties.add)
+  @ApiAddOfferingProperty()
+  addProperty(
     @Param('id') id: string,
-    @Body() dto: CreateOfferingDimensionDto,
-  ): Promise<CreateResponseDto<OfferingDimensionResponseDto>> {
-    this.logger.log(`POST /commerce-api/org/offerings/${id}/dimensions`);
-    return this.service.createDimension(id, dto);
-  }
-
-  // Appends a dimension together with the values the caller chose
-  @Post(':id/dimensions/with-values-and-template')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_OFFERINGS.dimensions.addFromTemplate)
-  @ApiCreateOfferingDimensionWithValuesAndTemplate()
-  createDimensionWithValuesAndTemplate(
-    @Param('id') id: string,
-    @Body() dto: CreateOfferingDimensionWithValuesAndTemplateDto,
-  ): Promise<CreateResponseDto<OfferingDimensionResponseDto>> {
-    this.logger.log(`POST /commerce-api/org/offerings/${id}/dimensions/with-values-and-template`);
-    return this.service.createDimensionWithValuesAndTemplate(id, dto);
-  }
-
-  // Appends an attribute defined inline; its values are set separately
-  @Post(':id/attributes')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_OFFERINGS.attributes.add)
-  @ApiCreateOfferingAttribute()
-  createAttribute(
-    @Param('id') id: string,
-    @Body() dto: CreateOfferingAttributeDto,
-  ): Promise<CreateResponseDto<OfferingAttributeResponseDto>> {
-    this.logger.log(`POST /commerce-api/org/offerings/${id}/attributes`);
-    return this.service.createAttribute(id, dto);
-  }
-
-  // Appends an attribute together with the values the caller chose
-  @Post(':id/attributes/with-values-and-template')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_OFFERINGS.attributes.addFromTemplate)
-  @ApiCreateOfferingAttributeWithValuesAndTemplate()
-  createAttributeWithValuesAndTemplate(
-    @Param('id') id: string,
-    @Body() dto: CreateOfferingAttributeWithValuesAndTemplateDto,
-  ): Promise<CreateResponseDto<OfferingAttributeResponseDto>> {
-    this.logger.log(`POST /commerce-api/org/offerings/${id}/attributes/with-values-and-template`);
-    return this.service.createAttributeWithValuesAndTemplate(id, dto);
+    @Body() dto: AddOfferingPropertyDto,
+  ): Promise<CreateResponseDto<{ id: string }>> {
+    this.logger.log(`POST /commerce-api/org/offerings/${id}/properties`);
+    return this.service.addProperty(id, dto);
   }
 
   // Creates every selected combination that does not exist yet
@@ -248,55 +195,6 @@ export class OrgOfferingsGatewayController {
     return this.service.update(id, dto);
   }
 
-  // Replaces a dimension's value set
-  @Put('dimensions/:dimensionId/values')
-  @RequirePermission(ORG_OFFERINGS.dimensions.edit)
-  @ApiUpsertOfferingDimensionValues()
-  upsertDimensionValues(
-    @Param('dimensionId') dimensionId: string,
-    @Body() dto: UpsertOfferingDimensionValuesDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/dimensions/${dimensionId}/values`);
-    return this.service.upsertDimensionValues(dimensionId, dto);
-  }
-
-  // Removes a dimension; refused while variants use its values Renames a dimension; its code is fixed because every
-  // derived code carries it
-  @Patch('dimensions/:dimensionId')
-  @RequirePermission(ORG_OFFERINGS.dimensions.edit)
-  @ApiUpdateOfferingDimension()
-  updateDimension(
-    @Param('dimensionId') dimensionId: string,
-    @Body() dto: UpdateOfferingDimensionDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/org/offerings/dimensions/${dimensionId}`);
-    return this.service.updateDimension(dimensionId, dto);
-  }
-
-  // Replaces an attribute's value set
-  @Put('attributes/:attributeId/values')
-  @RequirePermission(ORG_OFFERINGS.attributes.edit)
-  @ApiUpsertOfferingAttributeValues()
-  upsertAttributeValues(
-    @Param('attributeId') attributeId: string,
-    @Body() dto: UpsertOfferingAttributeValuesDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/attributes/${attributeId}/values`);
-    return this.service.upsertAttributeValues(attributeId, dto);
-  }
-
-  // Renames an attribute; its code is fixed because a storefront filters on it
-  @Patch('attributes/:attributeId')
-  @RequirePermission(ORG_OFFERINGS.attributes.edit)
-  @ApiUpdateOfferingAttribute()
-  updateAttribute(
-    @Param('attributeId') attributeId: string,
-    @Body() dto: UpdateOfferingAttributeDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/org/offerings/attributes/${attributeId}`);
-    return this.service.updateAttribute(attributeId, dto);
-  }
-
   @Patch('variants/:variantId')
   @RequirePermission(ORG_OFFERINGS.variants.edit)
   @ApiUpdateOfferingVariant()
@@ -313,22 +211,70 @@ export class OrgOfferingsGatewayController {
     return this.service.updateBomLine(lineId, dto);
   }
 
-  // Reorders the axes. Stored SKUs are never recomputed, so this only affects variants created after it
-  @Put(':id/dimensions/order')
-  @RequirePermission(ORG_OFFERINGS.dimensions.edit)
-  @ApiReorderOfferingDimensions()
-  reorderDimensions(@Param('id') id: string, @Body() dto: ReorderOfferingDimensionsDto): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/${id}/dimensions/order`);
-    return this.service.reorderDimensions(id, dto.dimensionIds);
+  // Replaces what the offering holds for one property
+  @Put(':id/properties/:propertyId/values')
+  @RequirePermission(ORG_OFFERINGS.properties.edit)
+  @ApiSetOfferingPropertyValues()
+  setPropertyValues(
+    @Param('id') id: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Body() dto: SetOfferingPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/org/offerings/${id}/properties/${propertyId}/values`);
+    return this.service.setPropertyValues(id, propertyId, dto);
   }
 
-  // Reorders the groups — the order a storefront renders its filters in
-  @Put(':id/attributes/order')
-  @RequirePermission(ORG_OFFERINGS.attributes.edit)
-  @ApiReorderOfferingAttributes()
-  reorderAttributes(@Param('id') id: string, @Body() dto: ReorderOfferingAttributesDto): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/${id}/attributes/order`);
-    return this.service.reorderAttributes(id, dto.attributeIds);
+  // Marks or unmarks a property as one the offering's variants are made from
+  @Patch(':id/properties/:propertyId/variant')
+  @RequirePermission(ORG_OFFERINGS.properties.edit)
+  @ApiSetOfferingPropertyVariant()
+  setPropertyVariant(
+    @Param('id') id: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Body() dto: SetOfferingPropertyVariantDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/org/offerings/${id}/properties/${propertyId}/variant`);
+    return this.service.setPropertyVariant(id, propertyId, dto.isVariant);
+  }
+
+  // Sets the order of the offering's variant options
+  @Put(':id/properties/variant-options/order')
+  @RequirePermission(ORG_OFFERINGS.properties.edit)
+  @ApiReorderOfferingVariantOptions()
+  reorderVariantOptions(
+    @Param('id') id: string,
+    @Body() dto: ReorderOfferingVariantOptionsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/org/offerings/${id}/properties/variant-options/order`);
+    return this.service.reorderVariantOptions(id, dto.propertyIds);
+  }
+
+  // Replaces what one variant holds of its own for a property its offering has
+  @Put('variants/:variantId/properties/:propertyId/values')
+  @RequirePermission(ORG_OFFERINGS.variants.setProperties)
+  @ApiSetVariantPropertyValues()
+  setVariantPropertyValues(
+    @Param('variantId') variantId: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Body() dto: SetVariantPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/org/offerings/variants/${variantId}/properties/${propertyId}/values`);
+    return this.service.setVariantPropertyValues(variantId, propertyId, dto);
+  }
+
+  // Sets one property across many variants of one offering, leaving what they hold for other properties alone
+  @Put(':id/variants/properties/:propertyId/values')
+  @RequirePermission(ORG_OFFERINGS.variants.setProperties)
+  @ApiBulkSetVariantsPropertyValues()
+  bulkSetVariantsPropertyValues(
+    @Param('id') id: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+    @Body() dto: BulkSetVariantsPropertyValuesDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(
+      `PUT /commerce-api/org/offerings/${id}/variants/properties/${propertyId}/values — ${dto.ids.length} selected`,
+    );
+    return this.service.bulkSetVariantsPropertyValues(id, propertyId, dto);
   }
 
   // Replaces a variant's bill of materials as a set Its own route rather than a field on update: setting it cascades to
@@ -366,17 +312,6 @@ export class OrgOfferingsGatewayController {
   setTaxClass(@Param('id') id: string, @Body() dto: SetTaxClassDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/offerings/${id}/tax-class`);
     return this.service.setTaxClass(id, dto);
-  }
-
-  @Put('variants/:variantId/attributes')
-  @RequirePermission(ORG_OFFERINGS.variants.setAttributes)
-  @ApiSetVariantAttributes()
-  setVariantAttributes(
-    @Param('variantId') variantId: string,
-    @Body() dto: SetVariantAttributesDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/variants/${variantId}/attributes`);
-    return this.service.setVariantAttributes(variantId, dto);
   }
 
   @Patch('variants/:variantId/tax-class')
@@ -428,18 +363,6 @@ export class OrgOfferingsGatewayController {
     return this.service.bulkSetVariantsTaxClass(id, dto);
   }
 
-  // Sets one attribute across many variants of one offering, leaving their other attributes alone
-  @Put(':id/variants/attributes')
-  @RequirePermission(ORG_OFFERINGS.variants.setAttributes)
-  @ApiBulkSetVariantsAttribute()
-  bulkSetVariantsAttribute(
-    @Param('id') id: string,
-    @Body() dto: BulkSetVariantsAttributeDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/offerings/${id}/variants/attributes — ${dto.ids.length} selected`);
-    return this.service.bulkSetVariantsAttribute(id, dto);
-  }
-
   // Bulk-activates or deactivates variants of one offering
   @Patch(':id/variants/status')
   @RequirePermission(ORG_OFFERINGS.variants.edit)
@@ -458,7 +381,7 @@ export class OrgOfferingsGatewayController {
     return this.service.setStatus(id, dto.isActive);
   }
 
-  // Returns one offering with its dimension and variant counts
+  // Returns one offering with its variant option and variant counts
   @Get(':id')
   @RequirePermission(ORG_OFFERINGS.view)
   @ApiGetOffering()
@@ -485,22 +408,13 @@ export class OrgOfferingsGatewayController {
     return this.service.findVariantsForTable(userId, id);
   }
 
-  // Returns an offering's dimensions, in code segment order
-  @Get(':id/dimensions')
-  @RequirePermission(ORG_OFFERINGS.dimensions.view)
-  @ApiListOfferingDimensions()
-  listDimensions(@Param('id') id: string): Promise<OfferingDimensionResponseDto[]> {
-    this.logger.log(`GET /commerce-api/org/offerings/${id}/dimensions`);
-    return this.service.listDimensions(id);
-  }
-
-  // Returns an offering's attributes
-  @Get(':id/attributes')
-  @RequirePermission(ORG_OFFERINGS.attributes.view)
-  @ApiListOfferingAttributes()
-  listAttributes(@Param('id') id: string): Promise<OfferingAttributeResponseDto[]> {
-    this.logger.log(`GET /commerce-api/org/offerings/${id}/attributes`);
-    return this.service.listAttributes(id);
+  // Returns every property the offering has, with the values it holds
+  @Get(':id/properties')
+  @RequirePermission(ORG_OFFERINGS.properties.view)
+  @ApiListOfferingProperties()
+  listProperties(@Param('id') id: string): Promise<OfferingPropertyResponseDto[]> {
+    this.logger.log(`GET /commerce-api/org/offerings/${id}/properties`);
+    return this.service.listProperties(id);
   }
 
   // Every combination the selected values produce, flagged with the ones that already exist
@@ -557,7 +471,7 @@ export class OrgOfferingsGatewayController {
     this.sendExport(reply, rows, format, 'offering-variants');
   }
 
-  // Counts an offering's dimensions, attributes and variants, one per tab of its detail page
+  // Counts an offering's variant options and variants, one per tab of its detail page
   @Get(':id/counts')
   @RequirePermission(ORG_OFFERINGS.view)
   @ApiFindOfferingCounts()
@@ -584,20 +498,16 @@ export class OrgOfferingsGatewayController {
     return this.service.delete(id);
   }
 
-  @Delete('dimensions/:dimensionId')
-  @RequirePermission(ORG_OFFERINGS.dimensions.delete)
-  @ApiDeleteOfferingDimension()
-  deleteDimension(@Param('dimensionId') dimensionId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/org/offerings/dimensions/${dimensionId}`);
-    return this.service.deleteDimension(dimensionId);
-  }
-
-  @Delete('attributes/:attributeId')
-  @RequirePermission(ORG_OFFERINGS.attributes.delete)
-  @ApiDeleteOfferingAttribute()
-  deleteAttribute(@Param('attributeId') attributeId: string): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/org/offerings/attributes/${attributeId}`);
-    return this.service.deleteAttribute(attributeId);
+  // Takes a property chosen on the offering off it
+  @Delete(':id/properties/:propertyId')
+  @RequirePermission(ORG_OFFERINGS.properties.delete)
+  @ApiRemoveOfferingProperty()
+  removeProperty(
+    @Param('id') id: string,
+    @Param('propertyId', new ParseUUIDPipe()) propertyId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/org/offerings/${id}/properties/${propertyId}`);
+    return this.service.removeProperty(id, propertyId);
   }
 
   @Delete('variants/:variantId/bom/lines/:lineId')

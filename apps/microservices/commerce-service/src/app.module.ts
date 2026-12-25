@@ -13,9 +13,7 @@ import { relations } from '@/db/schema/relations';
 import { ClientsModule } from './common/clients/clients.module';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
-import { LeAttributeTemplatesModule } from './modules/legal-entity/attribute-templates/attribute-templates.module';
 import { LeCustomerBillingModule } from './modules/legal-entity/customer-billing/customer-billing.module';
-import { LeDimensionTemplatesModule } from './modules/legal-entity/dimension-templates/dimension-templates.module';
 import { LeEntityDetailsModule } from './modules/legal-entity/entity-details/entity-details.module';
 import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goods-receipts.module';
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
@@ -24,12 +22,10 @@ import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/p
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { OrgActivitiesModule } from './modules/organization/activities/activities.module';
-import { OrgAttributeTemplatesModule } from './modules/organization/attribute-templates/attribute-templates.module';
 import { OrgCategoriesModule } from './modules/organization/categories/categories.module';
 import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.module';
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
 import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
-import { OrgDimensionTemplatesModule } from './modules/organization/dimension-templates/dimension-templates.module';
 import { OrgIntercompanyBalancesModule } from './modules/organization/intercompany-balances/intercompany-balances.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
@@ -38,6 +34,7 @@ import { OrgPackagingTypesModule } from './modules/organization/packaging-types/
 import { OrgPaymentTermsModule } from './modules/organization/payment-terms/payment-terms.module';
 import { OrgPeopleModule } from './modules/organization/people/people.module';
 import { OrgPricingModule } from './modules/organization/pricing/pricing.module';
+import { OrgPropertiesModule } from './modules/organization/properties/properties.module';
 import { OrgPurchasingGroupsModule } from './modules/organization/purchasing-groups/purchasing-groups.module';
 import { OrgStorageTypesModule } from './modules/organization/storage-types/storage-types.module';
 import { OrgStructureReferencesModule } from './modules/organization/structure-references/structure-references.module';
@@ -61,10 +58,8 @@ import { SoStorefrontModule } from './modules/sales-org/storefront/storefront.mo
 import { SoWishlistModule } from './modules/sales-org/wishlist/wishlist.module';
 import { SelectModule } from './modules/select/select.module';
 import { SiteActivitiesModule } from './modules/site/activities/activities.module';
-import { SiteAttributeTemplatesModule } from './modules/site/attribute-templates/attribute-templates.module';
 import { SiteCustomerBillingModule } from './modules/site/customer-billing/customer-billing.module';
 import { SiteCustomersModule } from './modules/site/customers/customers.module';
-import { SiteDimensionTemplatesModule } from './modules/site/dimension-templates/dimension-templates.module';
 import { SiteGoodsReceiptsModule } from './modules/site/goods-receipts/goods-receipts.module';
 import { SiteInboundDeliveriesModule } from './modules/site/inbound-deliveries/inbound-deliveries.module';
 import { SiteInventoryItemsModule } from './modules/site/inventory-items/inventory-items.module';
@@ -181,6 +176,7 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgLegalEntityPartiesModule,
     OrgPaymentTermsModule,
     OrgSuppliersModule,
+    OrgPropertiesModule,
     OrgStorageTypesModule,
     ActivityModule.forRoot({ table: activities, subjects: activitySubjects }),
     OrgActivitiesModule,
@@ -198,8 +194,6 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgTaxJurisdictionsModule,
     OrgUomModule,
     OrgInventoryItemsModule,
-    OrgAttributeTemplatesModule,
-    OrgDimensionTemplatesModule,
     OrgOfferingsModule,
     OrgCostCategoriesModule,
     LeInventoryItemsModule,
@@ -209,10 +203,6 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     LePurchaseOrdersModule,
     LeGoodsReceiptsModule,
     LeInboundDeliveriesModule,
-    LeAttributeTemplatesModule,
-    LeDimensionTemplatesModule,
-    SiteAttributeTemplatesModule,
-    SiteDimensionTemplatesModule,
     SiteInventoryItemsModule,
     SitePurchaseOrdersModule,
     SitePurchasesModule,

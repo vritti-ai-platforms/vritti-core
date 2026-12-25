@@ -179,7 +179,9 @@ const activityReadCondition = (table: ActivityOwnerColumns) => {
   ]);
 };
 
-// Renders a CASE on an activity's record type, one branch per record type the service records, refusing any other
+// Renders a CASE on an activity's record type, one branch per record type the service records, refusing any other; it
+// reads the type as text so a migration can add a record type and its branch together (Postgres refuses a new enum
+// value used before the transaction adding it commits)
 const bySubjectTypeSql = (
   subjectType: AnyPgColumn,
   subjects: Record<string, ActivitySubject>,
@@ -189,7 +191,7 @@ const bySubjectTypeSql = (
     if (!/^[A-Z][A-Z_]*$/.test(type)) throw new Error(`Activity record type ${type} must be UPPER_SNAKE.`);
     return ` when '${type}' then ${branch(subject)}`;
   });
-  return `case ${childColumnSql(subjectType)}${branches.join('')} else false end`;
+  return `case ${childColumnSql(subjectType)}::text${branches.join('')} else false end`;
 };
 
 // Passes when an activity's owner columns are its record's: each column the record has equals it, the others are empty

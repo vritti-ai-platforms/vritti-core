@@ -1,8 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommerceGatewayServicesModule } from './commerce-gateway-services.module';
-import { LeAttributeTemplatesGatewayController } from './le-api/attribute-templates/attribute-templates-gateway.controller';
 import { LeCustomerBillingGatewayController } from './le-api/customer-billing/le-customer-billing-gateway.controller';
-import { LeDimensionTemplatesGatewayController } from './le-api/dimension-templates/dimension-templates-gateway.controller';
 import { LeEntityDetailsGatewayController } from './le-api/entity-details/entity-details-gateway.controller';
 import { LeGoodsReceiptsGatewayController } from './le-api/goods-receipts/goods-receipts-gateway.controller';
 import { LeInboundDeliveriesGatewayController } from './le-api/inbound-deliveries/inbound-deliveries-gateway.controller';
@@ -11,13 +9,11 @@ import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inve
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
-import { OrgAttributeTemplatesGatewayController } from './org-api/attribute-templates/attribute-templates-gateway.controller';
 import { CategoriesGatewayController } from './org-api/categories/categories-gateway.controller';
 import { CompaniesGatewayController } from './org-api/companies/companies-gateway.controller';
 import { CostCategoriesGatewayController } from './org-api/cost-categories/cost-categories-gateway.controller';
 import { CostCategoriesResolver } from './org-api/cost-categories/cost-categories-gateway.resolver';
 import { OrgCustomerBillingGatewayController } from './org-api/customer-billing/org-customer-billing-gateway.controller';
-import { OrgDimensionTemplatesGatewayController } from './org-api/dimension-templates/dimension-templates-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
 import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
@@ -25,6 +21,7 @@ import { PaymentTermsGatewayController } from './org-api/payment-terms/payment-t
 import { PeopleAppController } from './org-api/people/people.app.controller';
 import { PeopleGatewayController } from './org-api/people/people-gateway.controller';
 import { PricingGatewayController } from './org-api/pricing/pricing-gateway.controller';
+import { PropertiesGatewayController } from './org-api/properties/properties-gateway.controller';
 import { PurchasingGroupsGatewayController } from './org-api/purchasing-groups/purchasing-groups-gateway.controller';
 import { StorageTypesGatewayController } from './org-api/storage-types/storage-types-gateway.controller';
 import { OrgSuppliersGatewayController } from './org-api/suppliers/org-suppliers-gateway.controller';
@@ -46,10 +43,8 @@ import { PoSupplierQuotationsGatewayController } from './po-api/suppliers/quotat
 import { PoSupplierSourcingRulesGatewayController } from './po-api/suppliers/sourcing-rules/po-supplier-sourcing-rules-gateway.controller';
 import { SelectApiController } from './select-api/select-api.controller';
 import { SelectApiResolver } from './select-api/select-api.resolver';
-import { SiteAttributeTemplatesGatewayController } from './site-api/attribute-templates/attribute-templates-gateway.controller';
 import { CustomerBillingGatewayController } from './site-api/customer-billing/customer-billing-gateway.controller';
 import { CustomersGatewayController } from './site-api/customers/customers-gateway.controller';
-import { SiteDimensionTemplatesGatewayController } from './site-api/dimension-templates/dimension-templates-gateway.controller';
 import { GoodsReceiptsGatewayController } from './site-api/goods-receipts/goods-receipts-gateway.controller';
 import { GoodsReceiptsResolver } from './site-api/goods-receipts/goods-receipts-gateway.resolver';
 import { InboundDeliveriesGatewayController } from './site-api/inbound-deliveries/inbound-deliveries-gateway.controller';
@@ -77,18 +72,17 @@ import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.
   imports: [CommerceGatewayServicesModule],
   controllers: [
     // Organization (org-api/)
-    OrgAttributeTemplatesGatewayController,
     CategoriesGatewayController,
     CompaniesGatewayController,
     CostCategoriesGatewayController,
     OrgCustomerBillingGatewayController,
-    OrgDimensionTemplatesGatewayController,
     OrgInventoryItemsGatewayController,
     OrgOfferingsGatewayController,
     PackagingTypesGatewayController,
     PaymentTermsGatewayController,
     PeopleGatewayController,
     PeopleAppController,
+    PropertiesGatewayController,
     PurchasingGroupsGatewayController,
     StorageTypesGatewayController,
     OrgSuppliersGatewayController,
@@ -101,9 +95,7 @@ import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.
     TransportDocumentRulesGatewayController,
     UomGatewayController,
     // Legal entity (le-api/)
-    LeAttributeTemplatesGatewayController,
     LeCustomerBillingGatewayController,
-    LeDimensionTemplatesGatewayController,
     LeEntityDetailsGatewayController,
     LeGoodsReceiptsGatewayController,
     LeInboundDeliveriesGatewayController,
@@ -125,10 +117,8 @@ import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.
     PoSupplierQuotationsGatewayController,
     PoSupplierSourcingRulesGatewayController,
     // Site (site-api/)
-    SiteAttributeTemplatesGatewayController,
     CustomerBillingGatewayController,
     CustomersGatewayController,
-    SiteDimensionTemplatesGatewayController,
     GoodsReceiptsGatewayController,
     InboundDeliveriesGatewayController,
     InventoryItemQuantsGatewayController,

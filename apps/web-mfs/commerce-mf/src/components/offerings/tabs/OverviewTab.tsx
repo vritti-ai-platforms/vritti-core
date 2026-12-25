@@ -47,8 +47,8 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ offering }) => {
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardContent className="py-4">
-            <div className="text-muted-foreground text-xs">Dimensions</div>
-            <div className="font-mono font-semibold text-2xl">{offering.dimensionCount}</div>
+            <div className="text-muted-foreground text-xs">Variant Options</div>
+            <div className="font-mono font-semibold text-2xl">{offering.variantOptionCount}</div>
           </CardContent>
         </Card>
         <Card>

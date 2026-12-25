@@ -1,19 +1,19 @@
 import type { FulfilmentType, OfferingVariant } from '@/db/schema';
 
 export class OfferingVariantValueRefDto {
-  dimensionId: string;
-  dimensionName: string;
+  propertyId: string;
+  propertyName: string;
   valueId: string;
   value: string;
   valueCode: string;
 }
 
-export class OfferingVariantAttributeValueRefDto {
-  attributeId: string;
-  attributeName: string;
-  valueId: string;
+export class OfferingVariantPropertyValueRefDto {
+  propertyId: string;
+  propertyName: string;
+  valueId: string | null;
   value: string;
-  valueCode: string;
+  valueCode: string | null;
 }
 
 export class OfferingVariantDto {
@@ -31,8 +31,7 @@ export class OfferingVariantDto {
   isActive: boolean;
   isOfferingActive: boolean;
   values: OfferingVariantValueRefDto[];
-  // Several entries may share an attributeId — an attribute is multi-valued, unlike a dimension
-  attributeValues: OfferingVariantAttributeValueRefDto[];
+  propertyValues: OfferingVariantPropertyValueRefDto[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
@@ -45,7 +44,7 @@ export class OfferingVariantDto {
     entity: OfferingVariant,
     options: {
       values?: OfferingVariantValueRefDto[];
-      attributeValues?: OfferingVariantAttributeValueRefDto[];
+      propertyValues?: OfferingVariantPropertyValueRefDto[];
       bomLineCount?: number;
       salesUomName: string;
       canMarkActive?: boolean;
@@ -55,7 +54,7 @@ export class OfferingVariantDto {
   ): OfferingVariantTableRowDto {
     const {
       values = [],
-      attributeValues = [],
+      propertyValues = [],
       bomLineCount = 0,
       salesUomName,
       canMarkActive = false,
@@ -77,7 +76,7 @@ export class OfferingVariantDto {
       isActive: entity.isActive && entity.isOfferingActive,
       isOfferingActive: entity.isOfferingActive,
       values,
-      attributeValues,
+      propertyValues,
       bomLineCount,
       canMarkActive,
       canDelete,
@@ -90,7 +89,7 @@ export class OfferingVariantDto {
     entity: OfferingVariant,
     options: {
       values?: OfferingVariantValueRefDto[];
-      attributeValues?: OfferingVariantAttributeValueRefDto[];
+      propertyValues?: OfferingVariantPropertyValueRefDto[];
       bomLineCount?: number;
       salesUomName: string;
       canMarkActive?: boolean;

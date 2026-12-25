@@ -8,13 +8,13 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { buildAddVariantSchema, deriveCode, type OfferingData, type OfferingDimensionData } from '@/schemas/offerings';
+import { buildAddVariantSchema, deriveCode, type OfferingData, type VariantOptionData } from '@/schemas/offerings';
 import { UomSelector } from '@/selectors/uom';
 import type { UseCreateOfferingVariant } from '../../../types';
 
 interface AddVariantDialogProps {
   offering: OfferingData;
-  dimensions: OfferingDimensionData[];
+  options: VariantOptionData[];
   useCreate: UseCreateOfferingVariant;
   onSuccess: () => void;
   onCancel: () => void;
@@ -23,16 +23,16 @@ interface AddVariantDialogProps {
 // The matrix wizard covers batches; this is the one-off — a single combination picked by hand.
 export const AddVariantDialog: React.FC<AddVariantDialogProps> = ({
   offering,
-  dimensions,
+  options,
   useCreate,
   onSuccess,
   onCancel,
 }) => {
-  const schema = useMemo(() => buildAddVariantSchema(dimensions), [dimensions]);
+  const schema = useMemo(() => buildAddVariantSchema(options), [options]);
   const form = useForm({
     resolver: zodResolver(schema),
     defaultValues: {
-      ...Object.fromEntries(dimensions.map((dimension) => [dimension.id, ''])),
+      ...Object.fromEntries(options.map((option) => [option.id, ''])),
       externalSku: '',
     },
   });
@@ -42,9 +42,9 @@ export const AddVariantDialog: React.FC<AddVariantDialogProps> = ({
 
   // Mirrors what the server will derive, so the Code is visible before committing to it
   const codePreview = useMemo(() => {
-    const valueIds = dimensions.map((dimension) => (values as Record<string, string>)[dimension.id]);
-    return valueIds.every(Boolean) ? deriveCode(offering.code, dimensions, valueIds) : null;
-  }, [dimensions, values, offering.code]);
+    const valueIds = options.map((option) => (values as Record<string, string>)[option.id]).filter(Boolean);
+    return valueIds.length > 0 ? deriveCode(offering.code, options, valueIds) : null;
+  }, [options, values, offering.code]);
 
   return (
     <Form
@@ -55,18 +55,18 @@ export const AddVariantDialog: React.FC<AddVariantDialogProps> = ({
       transformSubmit={(data) => ({
         offeringId: offering.id,
         salesUomId: data.salesUomId,
-        valueIds: dimensions.map((dimension) => (data as Record<string, string>)[dimension.id]),
+        valueIds: options.map((option) => (data as Record<string, string>)[option.id]).filter(Boolean),
         externalSku: data.externalSku || null,
       })}
     >
       <div className="flex flex-col gap-4">
-        {dimensions.map((dimension) => (
+        {options.map((option) => (
           <Select
-            key={dimension.id}
-            name={dimension.id}
-            label={dimension.name}
-            placeholder={`Select ${dimension.name.toLowerCase()}`}
-            options={dimension.values.map((value) => ({ value: value.id, label: value.value }))}
+            key={option.id}
+            name={option.id}
+            label={option.name}
+            placeholder={`Select ${option.name.toLowerCase()}`}
+            options={option.values.map((value) => ({ value: value.id, label: value.value }))}
           />
         ))}
 

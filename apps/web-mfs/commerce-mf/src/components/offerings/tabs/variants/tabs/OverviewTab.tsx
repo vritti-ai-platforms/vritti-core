@@ -54,7 +54,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ offering, variant }) =
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {variant.values.map((value) => (
-            <DetailField key={value.dimensionId} label={value.dimensionName} type="string" value={value.value} />
+            <DetailField key={value.propertyId} label={value.propertyName} type="string" value={value.value} />
           ))}
         </CardContent>
       </Card>

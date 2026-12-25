@@ -1,9 +1,7 @@
-import { AttributeTemplatesDomainService } from '@domain/attribute-templates/services/attribute-templates.service';
 import { CategoriesSelectQueryDto } from '@domain/categories/dto/request/categories-select-query.dto';
 import { CategoriesDomainService } from '@domain/categories/services/categories.service';
 import { CostCategoriesDomainService } from '@domain/cost-categories/services/cost-categories.service';
 import { CustomersDomainService } from '@domain/customers/services/customers.service';
-import { DimensionTemplatesDomainService } from '@domain/dimension-templates/services/dimension-templates.service';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
@@ -30,6 +28,7 @@ import { PriceElementsDomainService } from '@domain/price-elements/services/pric
 import { PriceListsDomainService } from '@domain/price-lists/services/price-lists.service';
 import { PriceSearchSequencesDomainService } from '@domain/price-search-sequences/services/price-search-sequences.service';
 import { PricingSchemesDomainService } from '@domain/pricing-schemes/services/pricing-schemes.service';
+import { PropertiesDomainService } from '@domain/properties/services/properties.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
@@ -41,6 +40,7 @@ import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { TaxJurisdictionsDomainService } from '@domain/tax-jurisdictions/services/tax-jurisdictions.service';
 import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
+import { UOM_DIMENSION_SELECT_MODES } from '@domain/uom-dimensions/dto/request/uom-dimensions-select-query.dto';
 import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -59,6 +59,7 @@ import { OfferingVariantsSelectQueryDto } from './dto/request/offering-variants-
 import { OfferingsSelectQueryDto } from './dto/request/offerings-select-query.dto';
 import { PartySelectQueryDto } from './dto/request/party-select-query.dto';
 import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-query.dto';
+import { PropertyValuesSelectQueryDto } from './dto/request/property-values-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
 import { PurchaseTypesSelectQueryDto } from './dto/request/purchase-types-select-query.dto';
@@ -78,8 +79,6 @@ export class SelectController {
 
   constructor(
     private readonly categoriesService: CategoriesDomainService,
-    private readonly attributeTemplatesService: AttributeTemplatesDomainService,
-    private readonly dimensionTemplatesService: DimensionTemplatesDomainService,
     private readonly offeringsService: OfferingsDomainService,
     private readonly offeringVariantsService: OfferingVariantsDomainService,
     private readonly uomDimensionsService: UomDimensionsDomainService,
@@ -108,6 +107,7 @@ export class SelectController {
     private readonly taxClassesService: TaxClassesDomainService,
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly storageTypesService: StorageTypesDomainService,
+    private readonly propertiesService: PropertiesDomainService,
     private readonly packagingTypesService: PackagingTypesDomainService,
     private readonly taxComponentsService: TaxComponentsDomainService,
     private readonly taxGroupsService: TaxGroupsDomainService,
@@ -158,19 +158,6 @@ export class SelectController {
     return this.offeringVariantsService.findForSelect(data);
   }
 
-  // Returns paginated dimension template options for the select component
-  @MessagePattern({ cmd: 'select.dimensionTemplates' })
-  async dimensionTemplates(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.dimensionTemplates');
-    return this.dimensionTemplatesService.findForSelect(query);
-  }
-
-  @MessagePattern({ cmd: 'select.attributeTemplates' })
-  async attributeTemplates(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.attributeTemplates');
-    return this.attributeTemplatesService.findForSelect(query);
-  }
-
   // Returns paginated UOM options for the select component, or an item's units with their size against its primary unit
   @MessagePattern({ cmd: 'select.uom' })
   uom(
@@ -182,8 +169,10 @@ export class SelectController {
 
   // Returns paginated UOM dimension options for the select component
   @MessagePattern({ cmd: 'select.uomDimensions' })
-  async uomDimensions(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.uomDimensions');
+  uomDimensions(
+    @SelectModePayload(UOM_DIMENSION_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>,
+  ): Promise<SelectQueryResult> {
+    this.logger.log(`select.uomDimensions — ${query.mode}`);
     return this.uomDimensionsService.findForSelect(query);
   }
 
@@ -390,6 +379,21 @@ export class SelectController {
     const { internalSupplier, ...query } = data;
     this.logger.log(`select.purchaseTypes — internalSupplier: ${internalSupplier === true}`);
     return this.supplierTermsService.findPurchaseTypesForSelect(query, internalSupplier === true);
+  }
+
+  // Returns paginated active property options for the select component
+  @MessagePattern({ cmd: 'select.properties' })
+  async properties(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.properties');
+    return this.propertiesService.findForSelect(query);
+  }
+
+  // Returns the values of one property as options for the select component
+  @MessagePattern({ cmd: 'select.propertyValues' })
+  async propertyValues(@Payload() query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.propertyValues — propertyId: ${query.propertyId}`);
+    const { propertyId, ...page } = query;
+    return this.propertiesService.findValuesForSelect(propertyId, page);
   }
 
   // Returns paginated active storage type options for the select component

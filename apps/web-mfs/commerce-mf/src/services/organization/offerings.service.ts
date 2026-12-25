@@ -2,39 +2,33 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   AddBomLineData,
-  BulkSetVariantsAttributeData,
-  CreateAttributeData,
-  CreateAttributeFromTemplateData,
-  CreateDimensionData,
-  CreateDimensionFromTemplateData,
+  AddOfferingPropertyData,
+  BulkSetVariantsPropertyValuesData,
   CreatedVariantInventoryItem,
   CreateOfferingData,
   CreateVariantData,
   CreateVariantInventoryItemData,
   DeleteBomLineData,
   GenerateVariantsData,
-  OfferingAttributeData,
   OfferingCounts,
   OfferingData,
-  OfferingDimensionData,
+  OfferingPropertyData,
   OfferingsTableResponse,
   OfferingVariantCounts,
   OfferingVariantData,
   OfferingVariantsTableResponse,
   PreviewCombinationsData,
-  ReorderAttributesData,
-  ReorderDimensionsData,
+  RemoveOfferingPropertyData,
+  ReorderOfferingVariantOptionsData,
   SetOfferingFulfilmentData,
+  SetOfferingPropertyValuesData,
+  SetOfferingPropertyVariantData,
   SetOfferingTaxClassData,
-  SetVariantAttributesData,
   SetVariantFulfilmentData,
+  SetVariantPropertyValuesData,
   SetVariantTaxClassData,
-  UpdateAttributeData,
   UpdateBomLineData,
-  UpdateDimensionData,
   UpdateOfferingFormData,
-  UpsertAttributeValuesData,
-  UpsertDimensionValuesData,
   VariantBomData,
   VariantCombinationsData,
 } from '@/schemas/offerings';
@@ -50,7 +44,7 @@ export function getOffering(id: string): Promise<OfferingData> {
   return axios.get<OfferingData>(`${BASE}/${id}`).then((r) => r.data);
 }
 
-// Fetches how many dimensions, attributes and variants an offering has, one per tab
+// Fetches how many variant options and variants an offering has, one per tab
 export function getOfferingCounts(id: string): Promise<OfferingCounts> {
   return axios.get<OfferingCounts>(`${BASE}/${id}/counts`).then((r) => r.data);
 }
@@ -79,81 +73,6 @@ export function bulkSetOfferingsStatus({
 
 export function deleteOffering(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${id}`).then((r) => r.data);
-}
-
-// Dimensions, in the order their codes appear in a derived code
-export function getDimensions(offeringId: string): Promise<OfferingDimensionData[]> {
-  return axios.get<OfferingDimensionData[]>(`${BASE}/${offeringId}/dimensions`).then((r) => r.data);
-}
-
-// Attributes, in the order a storefront renders them
-export function getAttributes(offeringId: string): Promise<OfferingAttributeData[]> {
-  return axios.get<OfferingAttributeData[]>(`${BASE}/${offeringId}/attributes`).then((r) => r.data);
-}
-
-// Appends a dimension seeded from a template — the copy keeps no link back to the template
-export function createDimension({
-  offeringId,
-  ...data
-}: CreateDimensionData): Promise<CreateResponse<OfferingDimensionData>> {
-  return axios
-    .post<CreateResponse<OfferingDimensionData>>(`${BASE}/${offeringId}/dimensions`, data)
-    .then((r) => r.data);
-}
-
-// Appends an attribute defined inline; its values are set separately
-export function createAttribute({
-  offeringId,
-  ...data
-}: CreateAttributeData): Promise<CreateResponse<OfferingAttributeData>> {
-  return axios
-    .post<CreateResponse<OfferingAttributeData>>(`${BASE}/${offeringId}/attributes`, data)
-    .then((r) => r.data);
-}
-
-// The template supplies code, name and values — only the reference is sent
-export function createDimensionFromTemplate({
-  offeringId,
-  ...data
-}: CreateDimensionFromTemplateData): Promise<CreateResponse<OfferingDimensionData>> {
-  return axios
-    .post<CreateResponse<OfferingDimensionData>>(`${BASE}/${offeringId}/dimensions/with-values-and-template`, data)
-    .then((r) => r.data);
-}
-
-export function createAttributeFromTemplate({
-  offeringId,
-  ...data
-}: CreateAttributeFromTemplateData): Promise<CreateResponse<OfferingAttributeData>> {
-  return axios
-    .post<CreateResponse<OfferingAttributeData>>(`${BASE}/${offeringId}/attributes/with-values-and-template`, data)
-    .then((r) => r.data);
-}
-
-// Replaces a dimension's value set
-export function upsertDimensionValues({ dimensionId, ...data }: UpsertDimensionValuesData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/dimensions/${dimensionId}/values`, data).then((r) => r.data);
-}
-
-// Replaces an attribute's value set
-export function upsertAttributeValues({ attributeId, ...data }: UpsertAttributeValuesData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/attributes/${attributeId}/values`, data).then((r) => r.data);
-}
-// Position drives code segment order, so the whole ordered list travels together
-export function reorderDimensions({ offeringId, dimensionIds }: ReorderDimensionsData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/${offeringId}/dimensions/order`, { dimensionIds }).then((r) => r.data);
-}
-
-export function reorderAttributes({ offeringId, attributeIds }: ReorderAttributesData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/${offeringId}/attributes/order`, { attributeIds }).then((r) => r.data);
-}
-
-export function deleteDimension(id: string): Promise<SuccessResponse> {
-  return axios.delete<SuccessResponse>(`${BASE}/dimensions/${id}`).then((r) => r.data);
-}
-
-export function deleteAttribute(id: string): Promise<SuccessResponse> {
-  return axios.delete<SuccessResponse>(`${BASE}/attributes/${id}`).then((r) => r.data);
 }
 
 // Variants with their dimension values and bill of materials
@@ -319,20 +238,6 @@ export function setOfferingTaxClass({ id, taxClassId }: SetOfferingTaxClassData)
   return axios.patch<SuccessResponse>(`${BASE}/${id}/tax-class`, { taxClassId }).then((r) => r.data);
 }
 
-// Replaces only the named attribute's values on every selected variant, leaving the rest alone
-export function bulkSetVariantsAttribute({
-  offeringId,
-  ...data
-}: BulkSetVariantsAttributeData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/${offeringId}/variants/attributes`, data).then((r) => r.data);
-}
-
-// Replaces every attribute value this variant carries; the attribute each belongs to is derived server-side, and an
-// empty list clears them
-export function setVariantAttributes({ variantId, valueIds }: SetVariantAttributesData): Promise<SuccessResponse> {
-  return axios.put<SuccessResponse>(`${BASE}/variants/${variantId}/attributes`, { valueIds }).then((r) => r.data);
-}
-
 export function setVariantTaxClass({ variantId, taxClassId }: SetVariantTaxClassData): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/variants/${variantId}/tax-class`, { taxClassId }).then((r) => r.data);
 }
@@ -341,12 +246,79 @@ export function clearVariantTaxClass(variantId: string): Promise<SuccessResponse
   return axios.delete<SuccessResponse>(`${BASE}/variants/${variantId}/tax-class`).then((r) => r.data);
 }
 
-// Renames a dimension; its code is fixed because every derived code carries it
-export function updateDimension({ id, name }: UpdateDimensionData): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`${BASE}/dimensions/${id}`, { name }).then((r) => r.data);
+// Fetches every property an offering has, from its category or chosen on it, with the values it holds
+export function getOfferingProperties(offeringId: string): Promise<OfferingPropertyData[]> {
+  return axios.get<OfferingPropertyData[]>(`${BASE}/${offeringId}/properties`).then((r) => r.data);
 }
 
-// Renames an attribute; its code is fixed because a storefront filters on it
-export function updateAttribute({ id, name }: UpdateAttributeData): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`${BASE}/attributes/${id}`, { name }).then((r) => r.data);
+// Puts a property directly on one offering
+export function addOfferingProperty({
+  offeringId,
+  propertyId,
+}: AddOfferingPropertyData): Promise<CreateResponse<{ id: string }>> {
+  return axios
+    .post<CreateResponse<{ id: string }>>(`${BASE}/${offeringId}/properties`, { propertyId })
+    .then((r) => r.data);
+}
+
+// Replaces what an offering holds for one property
+export function setOfferingPropertyValues({
+  offeringId,
+  propertyId,
+  ...entries
+}: SetOfferingPropertyValuesData): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/${offeringId}/properties/${propertyId}/values`, entries)
+    .then((r) => r.data);
+}
+
+// Marks or unmarks a property as one the offering's variants are made from
+export function setOfferingPropertyVariant({
+  offeringId,
+  propertyId,
+  isVariant,
+}: SetOfferingPropertyVariantData): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${offeringId}/properties/${propertyId}/variant`, { isVariant })
+    .then((r) => r.data);
+}
+
+// Sets the order of an offering's variant options
+export function reorderOfferingVariantOptions({
+  offeringId,
+  propertyIds,
+}: ReorderOfferingVariantOptionsData): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/${offeringId}/properties/variant-options/order`, { propertyIds })
+    .then((r) => r.data);
+}
+
+// Takes a property chosen on an offering off it
+export function removeOfferingProperty({
+  offeringId,
+  propertyId,
+}: RemoveOfferingPropertyData): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${offeringId}/properties/${propertyId}`).then((r) => r.data);
+}
+
+// Replaces what one variant holds of its own for a property its offering has
+export function setVariantPropertyValues({
+  variantId,
+  propertyId,
+  ...entries
+}: SetVariantPropertyValuesData): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/variants/${variantId}/properties/${propertyId}/values`, entries)
+    .then((r) => r.data);
+}
+
+// Sets one property across many variants of one offering
+export function bulkSetVariantsPropertyValues({
+  offeringId,
+  propertyId,
+  ...data
+}: BulkSetVariantsPropertyValuesData): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/${offeringId}/variants/properties/${propertyId}/values`, data)
+    .then((r) => r.data);
 }

@@ -11,7 +11,7 @@ import { type BomLineData, FULFILMENT_TYPE_META, type OfferingVariantData } from
 import { CreateVariantInventoryItemDialog } from '../../../../inventory-items/forms/CreateVariantInventoryItemDialog';
 import type { UseCreateVariantInventoryItem } from '../../../../inventory-items/types';
 import { BomLineCard } from '../../../components/BomLineCard';
-import { DimensionsSkeleton } from '../../../components/DimensionsSkeleton';
+import { PropertiesSkeleton } from '../../../components/PropertiesSkeleton';
 import { AddBomLineDialog } from '../../../forms/BomLineDialog';
 import type {
   OfferingPermissions,
@@ -156,7 +156,7 @@ export const BomTab: React.FC<BomTabProps> = ({
   );
 
   if (isLoading) {
-    return <DimensionsSkeleton />;
+    return <PropertiesSkeleton />;
   }
 
   if (empty) {

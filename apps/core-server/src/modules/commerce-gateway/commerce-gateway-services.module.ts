@@ -14,9 +14,7 @@ import { CustomerBillingNamesService } from './domain/customer-billing/services/
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
-import { LeAttributeTemplatesGatewayService } from './le-api/attribute-templates/services/attribute-templates-gateway.service';
 import { LeCustomerBillingGatewayService } from './le-api/customer-billing/services/le-customer-billing-gateway.service';
-import { LeDimensionTemplatesGatewayService } from './le-api/dimension-templates/services/dimension-templates-gateway.service';
 import { LeEntityDetailsGatewayService } from './le-api/entity-details/services/entity-details-gateway.service';
 import { LeGoodsReceiptsGatewayService } from './le-api/goods-receipts/services/goods-receipts-gateway.service';
 import { LeInboundDeliveriesGatewayService } from './le-api/inbound-deliveries/services/inbound-deliveries-gateway.service';
@@ -25,13 +23,11 @@ import { LeInventoryItemsGatewayService } from './le-api/inventory-items/service
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
-import { OrgAttributeTemplatesGatewayService } from './org-api/attribute-templates/services/attribute-templates-gateway.service';
 import { CategoriesGatewayService } from './org-api/categories/services/categories-gateway.service';
 import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-gateway.service';
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
 import { OrgCustomerBillingGatewayService } from './org-api/customer-billing/services/org-customer-billing-gateway.service';
-import { OrgDimensionTemplatesGatewayService } from './org-api/dimension-templates/services/dimension-templates-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
@@ -39,6 +35,7 @@ import { PackagingTypesGatewayService } from './org-api/packaging-types/services
 import { PaymentTermsGatewayService } from './org-api/payment-terms/services/payment-terms-gateway.service';
 import { PeopleGatewayService } from './org-api/people/services/people-gateway.service';
 import { PricingGatewayService } from './org-api/pricing/services/pricing-gateway.service';
+import { PropertiesGatewayService } from './org-api/properties/services/properties-gateway.service';
 import { PurchasingGroupsGatewayService } from './org-api/purchasing-groups/services/purchasing-groups-gateway.service';
 import { StorageTypesGatewayService } from './org-api/storage-types/services/storage-types-gateway.service';
 import { StructureReferencesGatewayService } from './org-api/structure-references/services/structure-references-gateway.service';
@@ -60,10 +57,8 @@ import { PoSupplierQuotationsGatewayService } from './po-api/suppliers/quotation
 import { PoSuppliersGatewayService } from './po-api/suppliers/services/po-suppliers-gateway.service';
 import { PoSupplierSourcingRulesGatewayService } from './po-api/suppliers/sourcing-rules/services/po-supplier-sourcing-rules-gateway.service';
 import { SelectApiGatewayService } from './select-api/services/select-api-gateway.service';
-import { SiteAttributeTemplatesGatewayService } from './site-api/attribute-templates/services/attribute-templates-gateway.service';
 import { CustomerBillingGatewayService } from './site-api/customer-billing/services/customer-billing-gateway.service';
 import { CustomersGatewayService } from './site-api/customers/services/customers-gateway.service';
-import { SiteDimensionTemplatesGatewayService } from './site-api/dimension-templates/services/dimension-templates-gateway.service';
 import { GoodsReceiptsGatewayService } from './site-api/goods-receipts/services/goods-receipts-gateway.service';
 import { InboundDeliveriesGatewayService } from './site-api/inbound-deliveries/services/inbound-deliveries-gateway.service';
 import { InventoryItemQuantsGatewayService } from './site-api/inventory-item-quants/services/inventory-item-quants-gateway.service';
@@ -83,19 +78,18 @@ import { StorefrontGatewayService } from './so-api/storefront/services/storefron
 
 const services = [
   // Organization (org-api/)
-  OrgAttributeTemplatesGatewayService,
   CategoriesGatewayService,
   CheckoutsGatewayService,
   CompaniesGatewayService,
   CostCategoriesGatewayService,
   OrgCustomerBillingGatewayService,
-  OrgDimensionTemplatesGatewayService,
   OrgInventoryItemsGatewayService,
   LegalEntityPartiesGatewayService,
   OrgOfferingsGatewayService,
   PackagingTypesGatewayService,
   PaymentTermsGatewayService,
   PeopleGatewayService,
+  PropertiesGatewayService,
   PurchasingGroupsGatewayService,
   StorageTypesGatewayService,
   StructureReferencesGatewayService,
@@ -110,9 +104,7 @@ const services = [
   TransportDocumentRulesGatewayService,
   UomGatewayService,
   // Legal entity (le-api/)
-  LeAttributeTemplatesGatewayService,
   LeCustomerBillingGatewayService,
-  LeDimensionTemplatesGatewayService,
   LeEntityDetailsGatewayService,
   LeGoodsReceiptsGatewayService,
   LeInboundDeliveriesGatewayService,
@@ -135,10 +127,8 @@ const services = [
   PoSuppliersGatewayService,
   PoSupplierSourcingRulesGatewayService,
   // Site (site-api/)
-  SiteAttributeTemplatesGatewayService,
   CustomerBillingGatewayService,
   CustomersGatewayService,
-  SiteDimensionTemplatesGatewayService,
   GoodsReceiptsGatewayService,
   InboundDeliveriesGatewayService,
   InventoryItemQuantsGatewayService,
