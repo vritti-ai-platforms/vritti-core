@@ -16,23 +16,24 @@ export {
   createCartOperations,
 } from './domains/cart.js';
 export {
-  type CatalogChannelsOperations,
   type CatalogListing,
   type CatalogListingDetail,
   type CatalogListings,
-  createCatalogChannelsOperations,
+  type CatalogOperations,
+  createCatalogOperations,
   type FilterKind,
   type ListingFilter,
   type ListingFilterSelection,
   type ListingQuery,
   type ListingSort,
-} from './domains/catalog-channels.js';
+} from './domains/catalog.js';
 export {
   CHECKOUT_REFERENCE_TYPE,
   type Checkout,
   type CheckoutContactInput,
   type CheckoutCustomer,
   type CheckoutOperations,
+  type CheckoutPaymentInput,
   type CheckoutStartInput,
   type CheckoutStatus,
   type CheckoutStoreOrder,

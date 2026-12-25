@@ -71,7 +71,7 @@ async addLine(adjustmentId: string, data: AddLineData) {
 
 The dependency arrow points **one way**: API layer → domain. The domain layer must **never**
 import from an API layer (`modules/organization/`, `modules/site/`, `modules/le/`,
-`modules/site-group/`, `modules/*-api/`, gateway, etc.).
+`modules/*-api/`, gateway, etc.).
 
 A domain module **owns every type that crosses its own boundary** — both its **input**
 (request) DTOs and its **output** (entity) DTOs. They live inside the domain:

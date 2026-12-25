@@ -12,7 +12,6 @@ import type {
   UseCreateOffering,
   UseCreateOfferingAttribute,
   UseCreateOfferingAttributeFromTemplate,
-  UseCreateOfferingChannelPages,
   UseCreateOfferingDimension,
   UseCreateOfferingDimensionFromTemplate,
   UseCreateOfferingVariant,
@@ -27,8 +26,6 @@ import type {
   UseMarkOfferingVariantsActive,
   UseMarkOfferingVariantsInactive,
   UseOfferingAttributes,
-  UseOfferingChannels,
-  UseOfferingChannelVariantsTable,
   UseOfferingCounts,
   UseOfferingDimensions,
   UseOfferingsTable,
@@ -40,7 +37,6 @@ import type {
   UseReorderOfferingDimensions,
   UseSetOfferingFulfilment,
   UseSetOfferingStatus,
-  UseSetOfferingTargetAvailability,
   UseSetOfferingTaxClass,
   UseSetOfferingVariantAttributes,
   UseSetOfferingVariantFulfilment,
@@ -63,8 +59,6 @@ export interface OfferingsBinding {
   tableSlug: string;
   variantsTableKey: (offeringId: string) => readonly unknown[];
   variantsTableSlug: (offeringId: string) => string;
-  channelVariantsKey: (offeringId: string, targetId: string) => readonly unknown[];
-  channelVariantsSlug: (offeringId: string, targetId: string) => string;
   exportEndpoint: string;
   variantsExportEndpoint: (offeringId: string) => string;
 
@@ -122,9 +116,4 @@ export interface OfferingsBinding {
   useDeleteOfferingVariantBomLine: UseDeleteOfferingVariantBomLine;
   useAddOfferingVariantSuggestedComponent: UseAddOfferingVariantSuggestedComponent;
   useCreateOfferingVariantInventoryItem?: UseCreateVariantInventoryItem;
-
-  useOfferingChannels: UseOfferingChannels;
-  useOfferingChannelVariantsTable: UseOfferingChannelVariantsTable;
-  useCreateOfferingChannelPages: UseCreateOfferingChannelPages;
-  useSetOfferingTargetAvailability: UseSetOfferingTargetAvailability;
 }

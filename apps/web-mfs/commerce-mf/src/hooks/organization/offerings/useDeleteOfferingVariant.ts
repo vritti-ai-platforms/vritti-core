@@ -19,8 +19,6 @@ export function useDeleteOfferingVariant(
         Tables.offeringVariantAttributeValues,
         Tables.offeringBom,
         Tables.catalogListings,
-        Tables.catalogListingPrices,
-        Tables.catalogListingChannelExclusions,
       ]);
       options?.onSuccess?.(...args);
     },

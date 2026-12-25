@@ -51,7 +51,7 @@ const units = [
 ];
 
 // The service over stubs: the candidates found, which of the missing ones the purchase already holds, and the insert
-function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGroups?: Record<string, string> } = {}) {
+function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; purchasingGroups?: Record<string, string> } = {}) {
   const purchasesRepository = {
     findDetailOrThrow: jest.fn().mockResolvedValue(purchase),
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
@@ -81,7 +81,7 @@ function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; siteGro
     lockOnPurchase: jest.fn().mockResolvedValue(onPurchase),
     findOnPurchaseItemIds: jest.fn().mockResolvedValue(options.held ?? []),
     findSiteItemGroups: jest.fn().mockResolvedValue(
-      Object.entries(options.siteGroups ?? {}).map(([inventoryItemId, purchasingGroupId]) => ({
+      Object.entries(options.purchasingGroups ?? {}).map(([inventoryItemId, purchasingGroupId]) => ({
         inventoryItemId,
         purchasingGroupId,
       })),
@@ -223,7 +223,7 @@ describe('PurchasesItemsService.findCandidatesForTable', () => {
 
 describe('PurchasesItemsService.bulkCreate', () => {
   it('gives every item added the batch needed-by and order dates, refusing an order date after today', async () => {
-    const { service, itemsService } = setup([candidate()], { siteGroups: { 'item-1': 'pg-ph' } });
+    const { service, itemsService } = setup([candidate()], { purchasingGroups: { 'item-1': 'pg-ph' } });
     const dto = {
       id: 'pur-1',
       siteId: 'site-1',
@@ -243,7 +243,7 @@ describe('PurchasesItemsService.bulkCreate', () => {
 
   it("adds each item for the site with the quantity sent, in its site item's purchasing group", async () => {
     const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
-      siteGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
+      purchasingGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
     });
     await expect(
       service.bulkCreate(
@@ -294,7 +294,7 @@ describe('PurchasesItemsService.bulkCreate', () => {
 
   it('refuses an item another desk buys at the site when the caller is limited to their own', async () => {
     const { service, itemsService } = setup([candidate(), candidate({ id: 'item-2', name: 'Dettol' })], {
-      siteGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
+      purchasingGroups: { 'item-1': 'pg-ph', 'item-2': 'pg-fm' },
     });
     await expect(
       service.bulkCreate(

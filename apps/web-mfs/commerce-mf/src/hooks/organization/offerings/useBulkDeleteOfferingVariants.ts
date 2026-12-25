@@ -19,8 +19,6 @@ export function useBulkDeleteOfferingVariants(
         Tables.offeringVariantAttributeValues,
         Tables.offeringBom,
         Tables.catalogListings,
-        Tables.catalogListingPrices,
-        Tables.catalogListingChannelExclusions,
       ]);
       options?.onSuccess?.(...args);
     },

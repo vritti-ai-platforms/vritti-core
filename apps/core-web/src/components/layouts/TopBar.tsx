@@ -10,7 +10,7 @@ import {
   Home,
   Landmark,
   type LucideIcon,
-  Network,
+  ShoppingBag,
   ShoppingCart,
   Sparkles,
   Store,
@@ -40,7 +40,7 @@ import { UserMenu } from './UserMenu';
 
 // Each kind of workspace that isn't a site in its own colour, as cloud-web draws them; a site takes its type's
 const KIND_TILES: Record<Exclude<WorkspaceKind, 'site'>, string> = {
-  group: 'bg-primary/10 text-primary-ink',
+  salesOrg: 'bg-group-rose/10 text-group-rose',
   purchasingOrg: 'bg-group-cyan/10 text-group-cyan',
   le: 'bg-warning/10 text-warning-ink',
   org: 'bg-foreground/10 text-foreground',
@@ -48,7 +48,7 @@ const KIND_TILES: Record<Exclude<WorkspaceKind, 'site'>, string> = {
 
 const KIND_ICONS: Record<WorkspaceKind, LucideIcon> = {
   site: Store,
-  group: Network,
+  salesOrg: ShoppingBag,
   purchasingOrg: ShoppingCart,
   le: Landmark,
   org: Building2,
@@ -74,7 +74,7 @@ export const TopBar = () => {
   const logoImg = useLogo();
   const { org } = useAuth();
   const orgLogo = useOrgLogo();
-  const { workspace, sites, legalEntities, siteGroups, purchasingOrganizations } = usePermissionContext();
+  const { workspace, sites, legalEntities, purchasingOrganizations, salesOrganizations } = usePermissionContext();
 
   // Resolves the active workspace's display name, icon and tile colours from the assigned structure; a site takes its
   // type's
@@ -88,15 +88,15 @@ export const TopBar = () => {
         ? { name: site.name, icon: SITE_TYPE_ICONS[site.type], tile: SITE_TYPE_ACCENTS[site.type].tile }
         : null;
     }
-    if (workspace.kind === 'group') {
-      const group = siteGroups.find((g) => g.id === workspace.id);
-      return group ? { name: group.name, icon: KIND_ICONS.group, tile: KIND_TILES.group } : null;
-    }
     if (workspace.kind === 'purchasingOrg') {
       const purchasingOrg = purchasingOrganizations.find((po) => po.id === workspace.id);
       return purchasingOrg
         ? { name: purchasingOrg.name, icon: KIND_ICONS.purchasingOrg, tile: KIND_TILES.purchasingOrg }
         : null;
+    }
+    if (workspace.kind === 'salesOrg') {
+      const salesOrg = salesOrganizations.find((so) => so.id === workspace.id);
+      return salesOrg ? { name: salesOrg.name, icon: KIND_ICONS.salesOrg, tile: KIND_TILES.salesOrg } : null;
     }
     const entity = legalEntities.find((le) => le.id === workspace.id);
     return entity ? { name: entity.name, icon: KIND_ICONS.le, tile: KIND_TILES.le } : null;
@@ -111,8 +111,8 @@ export const TopBar = () => {
     const nameOf = (id: string): string | undefined =>
       (org?.id === id ? org.name : undefined) ??
       sites.find((s) => s.id === id)?.name ??
-      siteGroups.find((g) => g.id === id)?.name ??
       purchasingOrganizations.find((po) => po.id === id)?.name ??
+      salesOrganizations.find((so) => so.id === id)?.name ??
       legalEntities.find((le) => le.id === id)?.name;
     const segments = pathname.split('/').filter(Boolean);
     const labels: Record<string, string> = {};
@@ -122,7 +122,7 @@ export const TopBar = () => {
       if (name) labels[`/${segments.slice(0, index + 1).join('/')}`] = name;
     });
     return labels;
-  }, [pathname, sites, siteGroups, purchasingOrganizations, legalEntities, org]);
+  }, [pathname, sites, purchasingOrganizations, salesOrganizations, legalEntities, org]);
 
   const renderWorkspaceIdentity = () => {
     if (!workspace || !identity) return undefined;

@@ -1,13 +1,9 @@
-import type { CurrencyAmount } from '@vritti/quantum-ui/format';
-
+// A product a person saved in one storefront; each storefront prices from its own channel's catalog, so no price here
 export interface PersonWishlistRow {
   id: string;
   appId: string;
-  catalogListingId: string;
   offeringVariantId: string;
   name: string;
-  code: string | null;
-  price: CurrencyAmount | null;
-  isAvailable: boolean;
+  code: string;
   createdAt: string;
 }

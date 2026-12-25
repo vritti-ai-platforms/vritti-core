@@ -4,15 +4,19 @@ import type { CheckoutFieldsFragment } from '../gql/graphql.js';
 import {
   ACTIVE_CHECKOUT,
   CANCEL_CHECKOUT,
+  CANCEL_CHECKOUT_PAYMENT,
   CHANGE_CHECKOUT_ADDRESS,
   CHANGE_CHECKOUT_CONTACT,
+  CHECKOUT_PAYMENT_QUERY,
   CHECKOUT_QUERY,
+  CONFIRM_CHECKOUT_PAYMENT,
+  PAY_CHECKOUT,
   START_CHECKOUT,
 } from '../graphql/checkout.js';
 import { requireData, run } from '../transport/errors.js';
-import { contextForScope, type Money, type RequestContext } from '../types.js';
+import { contextForScope, type Money, type RequestContext, requireChannel } from '../types.js';
 import type { DeliveryStatus } from './delivery.js';
-import { type PaymentIntent, toPaymentIntent } from './payments.js';
+import { type GatewayResponse, type PaymentIntent, toPaymentIntent } from './payments.js';
 
 // The reference type core stamps on the payment intent of a checkout — an intent whose `reference.type` is this
 // names its checkout in `reference.id`, which is how a return page reached from the gateway finds the orders
@@ -39,8 +43,8 @@ export type CheckoutContactInput = {
   email?: string;
 };
 
-// The cart frozen at checkout — every store, or one — and what it has become. A payment intent is opened for it with
-// `payments.createPaymentIntent({ checkoutId, … })` when the shopper presses Pay; one of them pays it
+// The cart frozen at checkout — every store, or one — and what it has become. A payment is opened for it with
+// `checkout.pay({ checkoutId, … })` when the shopper presses Pay; one of them pays it
 export type Checkout = {
   id: string;
   status: CheckoutStatus;
@@ -64,8 +68,19 @@ export type CheckoutStartInput = {
   // One store to check out on its own, one of the cart's `sites[].siteId`. Left out, every store the cart holds lines at
   siteId?: string;
   addressId?: string;
-  // Ignored by core: the checkout is keyed by the cart itself, so the same cart reaches the same checkout
-  idempotencyKey?: string;
+};
+
+// A payment for a checkout: its amount, reference and stores come from the checkout. Paying again opens a new payment
+// and cancels the earlier one still waiting
+export type CheckoutPaymentInput = {
+  checkoutId: string;
+  // The gateway to charge through, by its code, e.g. "razorpay"; one of the cart's `checkout.gateways`
+  gatewayCode: string;
+  // The method the shopper chose, e.g. "upi"; the gateway's page opens on it
+  paymentMethod?: string;
+  idempotencyKey: string;
+  returnUrl?: string;
+  checkoutUrl?: string;
 };
 
 // Core's checkout, reshaped for callers.
@@ -98,11 +113,11 @@ export function toCheckout(raw: CheckoutFieldsFragment, coreOrigin?: string): Ch
   };
 }
 
-// Checking a cart out: the checkout here, its payments through `payments.createPaymentIntent`.
+// Checking a cart out with the sales organization the storefront sells for: the checkout, and the payments that pay it.
 export function createCheckoutOperations(
   client: ApolloClient,
   context: RequestContext = {},
-  currency?: string,
+  channel?: string | null,
   coreOrigin?: string,
 ) {
   const requireParty = (): void => {
@@ -110,40 +125,48 @@ export function createCheckoutOperations(
       throw new VapError('This needs a signed-in party — use sdk.forContext({ partyId }).', 'No Party', 401);
     }
   };
+  // Resolved per call: a storefront with no sales organization configured must still be able to use everything else
+  const requestContext = () => ({ requestContext: contextForScope(context, 'salesOrg') });
 
   return {
     // Freezes the cart — every store, or one — into a checkout. No payment is opened: the shopper picks the gateway and
-    // method, and Pay opens one with `payments.createPaymentIntent({ checkoutId })`. Each store's share is paid out to
-    // that store's own account; the orders, one per store, are made once a payment lands.
-    async start(input: CheckoutStartInput): Promise<Checkout> {
+    // method, and Pay opens one with `pay`. Each store's share is paid out to that store's own account; the orders, one
+    // per store, are made once a payment lands.
+    async start(input: CheckoutStartInput = {}): Promise<Checkout> {
       requireParty();
-      // Core prices every store's lines in one currency and takes the one payment in it
-      if (!currency) {
-        throw new VapError(
-          'VAP is not configured for checkout — pass `currency` (e.g. "INR") to createVapSdk.',
-          'Not Configured',
-          undefined,
-        );
-      }
-      // Asked for from the store the visitor is shopping at — the same header the cart is read under. Core reads the
-      // whole cart regardless; the header is what its permission check resolves `site.payments.create` against, since
-      // an organization-level request only ever carries `org.*` permissions
-      const requestContext = { requestContext: contextForScope(context, 'site') };
       return run(() =>
         client
           .mutate({
             mutation: START_CHECKOUT,
             variables: {
-              input: {
-                currencyCode: currency,
-                siteId: input.siteId,
-                addressId: input.addressId,
-                idempotencyKey: input.idempotencyKey,
-              },
+              input: { channelId: requireChannel(channel), siteId: input.siteId, addressId: input.addressId },
             },
-            context: requestContext,
+            context: requestContext(),
           })
           .then((r) => toCheckout(requireData(r.data).startCheckout, coreOrigin)),
+      );
+    },
+
+    // Opens a payment for one of the party's open checkouts through the gateway and method the shopper picked.
+    async pay(input: CheckoutPaymentInput): Promise<PaymentIntent> {
+      requireParty();
+      return run(() =>
+        client
+          .mutate({
+            mutation: PAY_CHECKOUT,
+            variables: {
+              input: {
+                checkoutId: input.checkoutId,
+                gatewayCode: input.gatewayCode,
+                paymentMethod: input.paymentMethod,
+                idempotencyKey: input.idempotencyKey,
+                returnUrl: input.returnUrl,
+                checkoutUrl: input.checkoutUrl,
+              },
+            },
+            context: requestContext(),
+          })
+          .then((r) => toPaymentIntent(requireData(r.data).payCheckout, coreOrigin)),
       );
     },
 
@@ -156,7 +179,7 @@ export function createCheckoutOperations(
           .mutate({
             mutation: CHANGE_CHECKOUT_ADDRESS,
             variables: { input: { checkoutId, addressId } },
-            context: { requestContext: contextForScope(context, 'site') },
+            context: requestContext(),
           })
           .then((r) => toCheckout(requireData(r.data).changeCheckoutAddress, coreOrigin)),
       );
@@ -171,9 +194,26 @@ export function createCheckoutOperations(
           .mutate({
             mutation: CHANGE_CHECKOUT_CONTACT,
             variables: { input: { checkoutId, name: input.name, phone: input.phone, email: input.email } },
-            context: { requestContext: contextForScope(context, 'site') },
+            context: requestContext(),
           })
           .then((r) => toCheckout(requireData(r.data).changeCheckoutContact, coreOrigin)),
+      );
+    },
+
+    // Hands core the gateway's response for a checkout's payment.
+    async confirmPayment(input: { paymentIntentId: string; gatewayResponse: GatewayResponse }): Promise<PaymentIntent> {
+      requireParty();
+      const { orderId, paymentId, signature } = input.gatewayResponse;
+      return run(() =>
+        client
+          .mutate({
+            mutation: CONFIRM_CHECKOUT_PAYMENT,
+            variables: {
+              input: { paymentIntentId: input.paymentIntentId, gatewayResponse: { orderId, paymentId, signature } },
+            },
+            context: requestContext(),
+          })
+          .then((r) => toPaymentIntent(requireData(r.data).confirmCheckoutPayment, coreOrigin)),
       );
     },
 
@@ -183,31 +223,22 @@ export function createCheckoutOperations(
       requireParty();
       return run(() =>
         client
-          .mutate({
-            mutation: CANCEL_CHECKOUT,
-            variables: { input: { checkoutId } },
-            // Under the visitor's store, like `start`, for the same permission check
-            context: { requestContext: contextForScope(context, 'site') },
-          })
+          .mutate({ mutation: CANCEL_CHECKOUT, variables: { input: { checkoutId } }, context: requestContext() })
           .then((r) => toCheckout(requireData(r.data).cancelCheckout, coreOrigin)),
       );
     },
 
-    // The party's open, live checkout, or null — what a storefront's "checkout in progress" card shows. A party has
-    // at most one
-    async active(): Promise<Checkout | null> {
+    // Gives up one of a checkout's payments that is still waiting on the shopper.
+    async cancelPayment(paymentIntentId: string): Promise<PaymentIntent> {
       requireParty();
       return run(() =>
         client
-          .query({
-            query: ACTIVE_CHECKOUT,
-            context: { requestContext: contextForScope(context, 'site') },
-            fetchPolicy: 'no-cache',
+          .mutate({
+            mutation: CANCEL_CHECKOUT_PAYMENT,
+            variables: { input: { paymentIntentId } },
+            context: requestContext(),
           })
-          .then((r) => {
-            const raw = requireData(r.data).activeCheckout;
-            return raw ? toCheckout(raw, coreOrigin) : null;
-          }),
+          .then((r) => toPaymentIntent(requireData(r.data).cancelCheckoutPayment, coreOrigin)),
       );
     },
 
@@ -220,11 +251,37 @@ export function createCheckoutOperations(
           .query({
             query: CHECKOUT_QUERY,
             variables: { input: { checkoutId } },
-            // Under the visitor's store, like `start`, for the same permission check
-            context: { requestContext: contextForScope(context, 'site') },
+            context: requestContext(),
             fetchPolicy: 'no-cache',
           })
           .then((r) => toCheckout(requireData(r.data).checkout, coreOrigin)),
+      );
+    },
+
+    // The party's open, live checkout, or null — what a storefront's "checkout in progress" card shows. A party has
+    // at most one
+    async active(): Promise<Checkout | null> {
+      requireParty();
+      return run(() =>
+        client.query({ query: ACTIVE_CHECKOUT, context: requestContext(), fetchPolicy: 'no-cache' }).then((r) => {
+          const raw = requireData(r.data).activeCheckout;
+          return raw ? toCheckout(raw, coreOrigin) : null;
+        }),
+      );
+    },
+
+    // One read of a checkout's payment, e.g. for a return page.
+    async payment(paymentIntentId: string): Promise<PaymentIntent> {
+      requireParty();
+      return run(() =>
+        client
+          .query({
+            query: CHECKOUT_PAYMENT_QUERY,
+            variables: { input: { paymentIntentId } },
+            context: requestContext(),
+            fetchPolicy: 'no-cache',
+          })
+          .then((r) => toPaymentIntent(requireData(r.data).checkoutPayment, coreOrigin)),
       );
     },
   };

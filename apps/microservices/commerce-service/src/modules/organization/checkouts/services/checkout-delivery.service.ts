@@ -1,4 +1,3 @@
-import { CartsDomainService } from '@domain/carts/services/carts.service';
 import type { CheckoutStatusDto } from '@domain/checkouts/dto/entity/checkout.dto';
 import type {
   CheckoutSiteDto,
@@ -15,6 +14,7 @@ import {
   type CheckoutDeliveryStatus,
   CheckoutDeliveryStatusValues,
 } from '../dto/entity/checkout-view.dto';
+import { CheckoutCartService } from './checkout-cart.service';
 
 interface CourierAccount {
   id: string;
@@ -38,7 +38,7 @@ export class CheckoutDeliveryService {
 
   constructor(
     private readonly logistics: LogisticsClientService,
-    private readonly cartsService: CartsDomainService,
+    private readonly checkoutCart: CheckoutCartService,
     private readonly addressesRepository: PartyAddressesDomainRepository,
   ) {}
 
@@ -70,16 +70,10 @@ export class CheckoutDeliveryService {
     if (!postalCode) return;
     const siteIds = dto.siteId
       ? dto.sites.filter((site) => site.siteId === dto.siteId).map((site) => site.siteId)
-      : await this.cartSiteIds(dto, headers);
+      : await this.checkoutCart.findSiteIds(dto);
     if (siteIds.length === 0) return;
     const statuses = await this.checkSites(siteIds, dto.sites, postalCode, headers);
     if (worstStatus(statuses) === CheckoutDeliveryStatusValues.NOT_DELIVERABLE) throw deliveryUnavailable(postalCode);
-  }
-
-  // Returns the stores the party's cart holds buyable lines at
-  private async cartSiteIds(dto: StartShopperCheckoutDto, headers: NatsHeaders): Promise<string[]> {
-    const carts = await this.cartsService.findAtSites(dto.partyId, dto.currencyCode, dto.appId, dto.sites, headers);
-    return carts.filter(({ cart }) => cart.itemCount > 0).map(({ siteId }) => siteId);
   }
 
   // Returns the postal code of one of the party's saved addresses, or null when it cannot be read

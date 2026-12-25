@@ -2,15 +2,15 @@ export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
-  ID: { input: string; output: string; }
-  String: { input: string; output: string; }
-  Boolean: { input: boolean; output: boolean; }
-  Int: { input: number; output: number; }
-  Float: { input: number; output: number; }
+  ID: { input: string; output: string };
+  String: { input: string; output: string };
+  Boolean: { input: boolean; output: boolean };
+  Int: { input: number; output: number };
+  Float: { input: number; output: number };
   /** A date-time string at UTC, such as 2019-12-03T09:54:33Z, compliant with the date-time format. */
-  DateTime: { input: string; output: string; }
+  DateTime: { input: string; output: string };
   /** Arbitrary JSON value (used for Select option `additionals`). */
-  JSON: { input: unknown; output: unknown; }
+  JSON: { input: unknown; output: unknown };
 };
 
 export type AppLegalEntity = {
@@ -44,7 +44,7 @@ export type AppSite = {
 export enum AppSiteType {
   Outlet = 'OUTLET',
   Production = 'PRODUCTION',
-  Warehouse = 'WAREHOUSE'
+  Warehouse = 'WAREHOUSE',
 }
 
 export type Cart = {
@@ -169,7 +169,7 @@ export enum CheckoutStatus {
   Converted = 'CONVERTED',
   Expired = 'EXPIRED',
   Open = 'OPEN',
-  Paid = 'PAID'
+  Paid = 'PAID',
 }
 
 export type CheckoutStoreOrder = {
@@ -257,7 +257,7 @@ export type DeliveryCheck = {
 export enum DeliveryStatus {
   Deliverable = 'DELIVERABLE',
   NotDeliverable = 'NOT_DELIVERABLE',
-  Unknown = 'UNKNOWN'
+  Unknown = 'UNKNOWN',
 }
 
 export type FeedFilterInput = {
@@ -278,7 +278,7 @@ export type FeedSortInput = {
 
 export enum FilterKind {
   Attribute = 'ATTRIBUTE',
-  Dimension = 'DIMENSION'
+  Dimension = 'DIMENSION',
 }
 
 export type GoodsReceipt = {
@@ -627,118 +627,96 @@ export type Mutation = {
   updateUomDimension: UomDimension;
 };
 
-
 export type MutationChangePasswordArgs = {
   input: ChangePasswordInput;
 };
-
 
 export type MutationCreateCostCategoryArgs = {
   input: CreateCostCategoryInput;
 };
 
-
 export type MutationCreateInventoryItemArgs = {
   input: CreateInventoryItemInput;
 };
-
 
 export type MutationCreateInventoryItemLocationArgs = {
   input: CreateInventoryItemLocationInput;
   inventoryItemId: Scalars['ID']['input'];
 };
 
-
 export type MutationCreateInventoryItemUomConversionArgs = {
   input: CreateInventoryItemUomConversionInput;
   inventoryItemId: Scalars['ID']['input'];
 };
 
-
 export type MutationCreateUomArgs = {
   input: CreateUomInput;
 };
-
 
 export type MutationCreateUomDimensionArgs = {
   input: CreateUomDimensionInput;
 };
 
-
 export type MutationDeleteCostCategoryArgs = {
   id: Scalars['ID']['input'];
 };
-
 
 export type MutationDeleteInventoryItemArgs = {
   id: Scalars['ID']['input'];
 };
 
-
 export type MutationDeleteInventoryItemLocationArgs = {
   id: Scalars['ID']['input'];
 };
-
 
 export type MutationDeleteInventoryItemUomConversionArgs = {
   id: Scalars['ID']['input'];
 };
 
-
 export type MutationDeleteUomArgs = {
   id: Scalars['ID']['input'];
 };
-
 
 export type MutationDeleteUomDimensionArgs = {
   id: Scalars['ID']['input'];
 };
 
-
 export type MutationMobileLoginArgs = {
   input: MobileLoginInput;
 };
-
 
 export type MutationMobileRefreshTokensArgs = {
   input: MobileRefreshInput;
 };
 
-
 export type MutationRevokeSessionArgs = {
   sessionId: Scalars['ID']['input'];
 };
-
 
 export type MutationUpdateCostCategoryArgs = {
   id: Scalars['ID']['input'];
   input: UpdateCostCategoryInput;
 };
 
-
 export type MutationUpdateInventoryItemArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemInput;
 };
-
 
 export type MutationUpdateInventoryItemLocationArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemLocationInput;
 };
 
-
 export type MutationUpdateInventoryItemUomConversionArgs = {
   id: Scalars['ID']['input'];
   input: UpdateInventoryItemUomConversionInput;
 };
 
-
 export type MutationUpdateUomArgs = {
   id: Scalars['ID']['input'];
   input: UpdateUomInput;
 };
-
 
 export type MutationUpdateUomDimensionArgs = {
   id: Scalars['ID']['input'];
@@ -822,7 +800,7 @@ export enum PaymentIntentStatus {
   RefundFailed = 'REFUND_FAILED',
   RefundPending = 'REFUND_PENDING',
   RequiresAction = 'REQUIRES_ACTION',
-  Succeeded = 'SUCCEEDED'
+  Succeeded = 'SUCCEEDED',
 }
 
 export type PaymentReference = {
@@ -905,31 +883,25 @@ export type Query = {
   usersOptions: SelectOptions;
 };
 
-
 export type QueryCategoriesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QueryCostCategoriesArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
 
-
 export type QueryCostCategoriesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QueryCustomersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
-
 export type QueryGoodsReceiptArgs = {
   id: Scalars['ID']['input'];
 };
-
 
 export type QueryGoodsReceiptsFeedArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -937,11 +909,9 @@ export type QueryGoodsReceiptsFeedArgs = {
   search?: InputMaybe<FeedSearchInput>;
 };
 
-
 export type QueryInventoryItemArgs = {
   id: Scalars['ID']['input'];
 };
-
 
 export type QueryInventoryItemLedgerArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -949,19 +919,16 @@ export type QueryInventoryItemLedgerArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
 
-
 export type QueryInventoryItemLocationsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   inventoryItemId: Scalars['ID']['input'];
 };
 
-
 export type QueryInventoryItemLotsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   inventoryItemId?: InputMaybe<Scalars['ID']['input']>;
 };
-
 
 export type QueryInventoryItemQuantsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -969,25 +936,21 @@ export type QueryInventoryItemQuantsArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
 
-
 export type QueryInventoryItemQuantsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   inventoryItemId?: InputMaybe<Scalars['ID']['input']>;
 };
-
 
 export type QueryInventoryItemSerialsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   quantId?: InputMaybe<Scalars['ID']['input']>;
 };
 
-
 export type QueryInventoryItemStockLevelsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
   inventoryItemId: Scalars['ID']['input'];
 };
-
 
 export type QueryInventoryItemSuppliersArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -996,11 +959,9 @@ export type QueryInventoryItemSuppliersArgs = {
   purchasingOrganizationId?: InputMaybe<Scalars['ID']['input']>;
 };
 
-
 export type QueryInventoryItemUomConversionsArgs = {
   inventoryItemId: Scalars['ID']['input'];
 };
-
 
 export type QueryInventoryItemsArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
@@ -1010,12 +971,10 @@ export type QueryInventoryItemsArgs = {
   sort?: InputMaybe<Array<FeedSortInput>>;
 };
 
-
 export type QueryInventoryItemsOptionsArgs = {
   excludeOnSupplierId?: InputMaybe<Scalars['ID']['input']>;
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QueryLocationsOptionsArgs = {
   excludeUsedOnGoodsReceiptItemId?: InputMaybe<Scalars['ID']['input']>;
@@ -1025,22 +984,18 @@ export type QueryLocationsOptionsArgs = {
   locationRoles?: InputMaybe<Scalars['String']['input']>;
 };
 
-
 export type QueryOrganizationsByEmailArgs = {
   email: Scalars['String']['input'];
 };
-
 
 export type QueryPaymentTermsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
-
 export type QueryPurchaseOrderItemsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
   purchaseOrderId: Scalars['String']['input'];
 };
-
 
 export type QueryPurchaseOrdersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
@@ -1048,11 +1003,9 @@ export type QueryPurchaseOrdersOptionsArgs = {
   supplierId?: InputMaybe<Scalars['ID']['input']>;
 };
 
-
 export type QueryPurchasesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QuerySupplierItemsOptionsArgs = {
   excludeOnGoodsReceiptId?: InputMaybe<Scalars['String']['input']>;
@@ -1061,36 +1014,29 @@ export type QuerySupplierItemsOptionsArgs = {
   supplierId?: InputMaybe<Scalars['String']['input']>;
 };
 
-
 export type QuerySuppliersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QueryTaxClassesOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
-
 export type QueryTaxGroupsOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
-
 
 export type QueryUomArgs = {
   id: Scalars['ID']['input'];
 };
 
-
 export type QueryUomDimensionArgs = {
   id: Scalars['ID']['input'];
 };
 
-
 export type QueryUomDimensionsArgs = {
   search?: InputMaybe<Scalars['String']['input']>;
 };
-
 
 export type QueryUomOptionsArgs = {
   baseOnly?: InputMaybe<Scalars['Boolean']['input']>;
@@ -1099,13 +1045,11 @@ export type QueryUomOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
-
 export type QueryUomsFeedArgs = {
   after?: InputMaybe<Scalars['String']['input']>;
   dimensionId: Scalars['ID']['input'];
   first?: InputMaybe<Scalars['Int']['input']>;
 };
-
 
 export type QueryUsersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;

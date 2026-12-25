@@ -37,7 +37,7 @@ const CASES = [
   {
     name: 'cart operations',
     code: `import { createCartOperations } from '@vritti/vap-sdk'; console.log(createCartOperations);`,
-    budget: 20_000,
+    budget: 26_000,
   },
   {
     name: 'razorpay plugin',

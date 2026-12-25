@@ -5,7 +5,7 @@ import { getActiveWorkspace, type WorkspaceKind } from './src/utils/workspace';
 
 const WORKSPACE_TRANSPORT: Record<WorkspaceKind, { header: string; param: string }> = {
   site: { header: 'x-site-id', param: 'siteId' },
-  group: { header: 'x-sg-id', param: 'sgId' },
+  salesOrg: { header: 'x-so-id', param: 'soId' },
   purchasingOrg: { header: 'x-po-id', param: 'poId' },
   le: { header: 'x-le-id', param: 'leId' },
   org: { header: 'x-org-id', param: 'orgId' },
@@ -41,7 +41,7 @@ export default defineConfig({
       Accept: 'application/json',
     },
     onRequest: (config) => {
-      // Exactly one context header per request, the active workspace kind's (x-site-id, x-sg-id, x-po-id, x-le-id,
+      // Exactly one context header per request, the active workspace kind's (x-site-id, x-so-id, x-po-id, x-le-id,
       // x-org-id)
       const workspace = getActiveWorkspace();
       if (workspace?.id) config.headers[WORKSPACE_TRANSPORT[workspace.kind].header] = workspace.id;

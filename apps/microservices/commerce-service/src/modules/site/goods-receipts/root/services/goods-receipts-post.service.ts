@@ -17,6 +17,7 @@ import { InventoryItemLotsDomainService } from '@domain/inventory-item-lots/serv
 import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
@@ -63,6 +64,7 @@ export class GoodsReceiptsPostService {
     private readonly inventoryLotsService: InventoryItemLotsDomainService,
     private readonly ledgerService: InventoryItemLedgerDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
+    private readonly itemValuationService: ItemValuationDomainService,
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
     private readonly inboundDeliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly quantsRepository: InventoryItemQuantsDomainRepository,
@@ -193,6 +195,13 @@ export class GoodsReceiptsPostService {
       return;
     }
 
+    await this.itemValuationService.applyReceipt(
+      this.valuationSource(receipt, cost),
+      Decimal.sum(0, ...lines.map((line) => line.primaryUomQty)),
+      cost.value,
+      { landed: false },
+    );
+
     const quantityByQuantId = new Map<string, Decimal>();
     for (const line of lines) {
       const quantId = await this.landLine(receipt, cost, line, lots, inventoryLotIdByReceiptLotId, leCurrencyCode);
@@ -222,6 +231,8 @@ export class GoodsReceiptsPostService {
       cost.item.inventoryItemTracking === InventoryTrackingValues.LOT
         ? InventoryTrackingValues.LOT
         : InventoryTrackingValues.QUANTITY;
+    let landedQuantity = new Decimal(0);
+    let landedValue = new Decimal(0);
     for (const line of lines) {
       const lotId =
         line.goodsReceiptLotId === null ? null : (inventoryLotIdByReceiptLotId.get(line.goodsReceiptLotId) ?? null);
@@ -246,6 +257,8 @@ export class GoodsReceiptsPostService {
           sourceId: receipt.id,
         });
         await this.linesService.linkQuant(line.id, quant.id);
+        landedQuantity = landedQuantity.plus(take);
+        landedValue = landedValue.plus(take.times(transit.unitCost.toString()));
         left = left.minus(take);
       }
       if (left.gt(0)) {
@@ -255,6 +268,12 @@ export class GoodsReceiptsPostService {
         });
       }
     }
+    await this.itemValuationService.applyReceipt(
+      this.valuationSource(receipt, cost),
+      landedQuantity,
+      BigInt(landedValue.toFixed(0, Decimal.ROUND_HALF_UP)),
+      { landed: true },
+    );
     await this.writeOffTransit(receipt, cost, transits, tracking);
   }
 
@@ -394,5 +413,15 @@ export class GoodsReceiptsPostService {
     for (const [index, [quantId]] of quantities.entries()) {
       await this.quantsService.addQuantCostValue(quantId, slices[index], slices[index]);
     }
+  }
+
+  // Names a receipt's item at its site as what changes the item's valuation price there
+  private valuationSource(receipt: GoodsReceiptRow, cost: GoodsReceiptItemCost) {
+    return {
+      inventoryItemId: cost.item.inventoryItemId,
+      siteId: receipt.siteId,
+      sourceType: CostSourceTypeValues.GOODS_RECEIPT,
+      sourceId: receipt.id,
+    };
   }
 }

@@ -1,13 +1,19 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class CreateCatalogDto {
+  @IsUUID('7')
+  distributionChannelId: string;
+
+  @Trim({ nullify: false })
   @IsString()
+  @IsNotEmpty()
   @MaxLength(255)
-  @Trim()
   name: string;
 
-  @IsOptional()
+  @IsUUID('7')
+  pricingSchemeId: string;
+
   @IsBoolean()
-  taxInclusive?: boolean;
+  taxInclusive: boolean;
 }

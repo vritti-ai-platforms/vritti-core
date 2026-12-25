@@ -1,12 +1,15 @@
-import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export interface CartData {
   id: string;
-  siteId: string | null;
+  salesOrganizationId: string;
+  distributionChannelId: string;
+  distributionChannelName: string;
   legalEntityId: string;
+  selectedSiteId: string | null;
+  selectedSiteName: string | null;
   partyId: string;
   partyName: string;
   checkoutStartedAt: string | null;
@@ -14,10 +17,12 @@ export interface CartData {
   createdAt: string;
   updatedAt: string;
 }
-
 export type CartsTableResponse = TableResponse<CartData>;
 
-// How many rows each tab of a basket's detail page lists
+export interface CartCreated {
+  id: string;
+}
+
 export interface CartCounts {
   itemCount: number;
 }
@@ -28,44 +33,49 @@ export interface CartLineData {
   offeringVariantId: string;
   quantity: number;
   name: string;
-  code: string | null;
+  code: string;
+  deliveringSiteId: string | null;
+  deliveringSiteName: string | null;
   unitPrice: CurrencyAmount | null;
   lineTotal: CurrencyAmount | null;
   isAvailable: boolean;
 }
-
-export type CartItemsTableResponse = TableResponse<CartLineData>;
+export type CartLinesTableResponse = TableResponse<CartLineData>;
 
 export interface CartLinesData {
-  currencyCode: CurrencyCode;
+  currencyCode: string;
+  selectedSiteId: string | null;
   items: CartLineData[];
   subtotal: CurrencyAmount;
   itemCount: number;
 }
 
-// Opening a basket. Every basket belongs to a shopper
 export const openCartSchema = z.object({
-  partyId: z.uuid('Choose a shopper'),
+  distributionChannelId: z.uuid('Channel is required'),
+  partyId: z.uuid('Customer is required'),
 });
+export type OpenCartFormData = z.infer<typeof openCartSchema>;
+
+const quantityField = zodNumericField({ min: 1, max: 99, integer: true });
 
 export const addCartLineSchema = z.object({
-  offeringVariantId: z.uuid('Choose a variant'),
-  quantity: zodNumericField({
-    required: 'How many?',
-    integer: true,
-    min: 1,
-    minMessage: 'At least one',
-    max: 99,
-    maxMessage: 'At most 99',
-  }),
+  offeringId: z.uuid('Product is required'),
+  offeringVariantId: z.uuid('Variant is required'),
+  quantity: quantityField,
 });
+export type AddCartLineFormInput = z.input<typeof addCartLineSchema>;
+export type AddCartLineFormData = z.output<typeof addCartLineSchema>;
 
-export type OpenCartFormData = z.infer<typeof openCartSchema>;
-export type AddCartLineFormData = z.infer<typeof addCartLineSchema>;
+export const cartLineQuantitySchema = z.object({ quantity: quantityField });
+export type CartLineQuantityFormInput = z.input<typeof cartLineQuantitySchema>;
+export type CartLineQuantityFormData = z.output<typeof cartLineQuantitySchema>;
 
-// The offering scopes the variant picker but is never submitted — a variant carries its own offering
-export const addCartLineFormSchema = addCartLineSchema.extend({
-  offeringId: z.uuid('Choose a product'),
-});
-
-export type AddCartLineFormShape = z.infer<typeof addCartLineFormSchema>;
+export interface AddCartLinePayload {
+  cartId: string;
+  offeringVariantId: string;
+  quantity: number;
+}
+export interface CartLineRef {
+  cartId: string;
+  offeringVariantId: string;
+}

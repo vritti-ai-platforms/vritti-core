@@ -514,6 +514,8 @@ export class OrdersDomainService {
         shipmentAddress: input.shipmentAddress,
         notes: input.notes,
         checkoutId: input.checkoutId,
+        salesOrganizationId: input.salesOrganizationId,
+        distributionChannelId: input.distributionChannelId,
         currencyCode: input.currencyCode,
         subtotal,
         taxAmount: 0n,

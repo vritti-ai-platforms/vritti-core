@@ -6,7 +6,6 @@ import { SetOfferingFulfilmentDto } from '@domain/offerings/dto/request/set-offe
 import { SetOfferingStatusDto } from '@domain/offerings/dto/request/set-offering-status.dto';
 import { SetOfferingTaxClassDto } from '@domain/offerings/dto/request/set-offering-tax-class.dto';
 import { UpdateOfferingDto } from '@domain/offerings/dto/request/update-offering.dto';
-import type { OfferingTargetRow } from '@domain/offerings/repositories/offerings.repository';
 import { OfferingsDomainService } from '@domain/offerings/services/offerings.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -81,13 +80,6 @@ export class OrgOfferingsController {
   exportRows(@Payload() data: { limit: number; offset: number }): Promise<Record<string, unknown>[]> {
     this.logger.log(`offerings.exportRows — limit: ${data.limit}, offset: ${data.offset}`);
     return this.service.findForExport(data);
-  }
-
-  // Where this offering sells: a row per app or till whose catalog carries it
-  @MessagePattern({ cmd: 'org.offerings.channels' })
-  channels(@Payload() data: { offeringId: string; appIds: string[] }): Promise<OfferingTargetRow[]> {
-    this.logger.log(`offerings.channels — offeringId: ${data.offeringId}, apps: ${data.appIds.length}`);
-    return this.service.findTargetsForOffering(data.offeringId, data.appIds);
   }
 
   // Counts an offering's dimensions, attributes and variants, one per tab of its detail page

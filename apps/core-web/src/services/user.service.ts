@@ -5,8 +5,8 @@ import type {
   AssignedLegalEntity,
   AssignedPurchasingOrg,
   AssignedRole,
+  AssignedSalesOrg,
   AssignedSite,
-  AssignedSiteGroup,
 } from './permissions.service';
 
 export interface User {
@@ -26,7 +26,7 @@ export interface AuthOrg {
   id: string;
   name: string;
   subdomain: string;
-  // ISO 4217 — the currency of the org and site-group workspaces
+  // ISO 4217 — the currency of the org workspace
   defaultCurrencyCode: string;
   // ISO 3166-1 alpha-2
   countryCode: string;
@@ -44,12 +44,12 @@ export interface AuthStatusResponse {
   org?: AuthOrg;
   sites?: AssignedSite[];
   legalEntities?: AssignedLegalEntity[];
-  siteGroups?: AssignedSiteGroup[];
   purchasingOrganizations?: AssignedPurchasingOrg[];
+  salesOrganizations?: AssignedSalesOrg[];
   assignments?: AssignedRole[];
   featuresBySiteId?: Record<string, PermissionFeature[]>;
-  featuresByGroupId?: Record<string, PermissionFeature[]>;
   featuresByPurchasingOrgId?: Record<string, PermissionFeature[]>;
+  featuresBySalesOrgId?: Record<string, PermissionFeature[]>;
   featuresByLeId?: Record<string, PermissionFeature[]>;
   orgFeatures?: PermissionFeature[];
 }

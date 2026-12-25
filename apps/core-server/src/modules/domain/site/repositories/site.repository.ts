@@ -2,23 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import {
-  type LegalEntity,
-  legalEntities,
-  type Site,
-  type SiteGroup,
-  type SiteType,
-  siteGroups,
-  sites,
-} from '@/db/schema';
+import { type LegalEntity, legalEntities, type Site, type SiteType, sites } from '@/db/schema';
 import type { AppSiteRow } from '../dto/entity/app-site.dto';
 import { SITE_TYPE_LABELS } from '../site-type-labels';
 
-export type SiteAccessKeys = Pick<Site, 'id' | 'type' | 'groupId' | 'legalEntityId'>;
+export type SiteAccessKeys = Pick<Site, 'id' | 'type' | 'legalEntityId'>;
 
 export type SiteWithLegalEntity = Site & { currencyCode: string; countryCode: string; fiscalYearStartMonth: number };
-
-export type SiteGroupParent = Pick<SiteGroup, 'id' | 'parentId'>;
 
 export interface SiteIdScope {
   siteIds?: string[];
@@ -153,7 +143,6 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
             value: legalEntities.name,
             join: { table: legalEntities, on: eq(legalEntities.id, sites.legalEntityId) },
           },
-          groupName: { value: siteGroups.name, join: { table: siteGroups, on: eq(siteGroups.id, sites.groupId) } },
         },
       },
       conditions: [
@@ -208,7 +197,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
   // The fields role access is resolved from, for each of an organization's sites
   async findAccessKeysByOrg(orgId: string): Promise<SiteAccessKeys[]> {
     return this.db
-      .select({ id: sites.id, type: sites.type, groupId: sites.groupId, legalEntityId: sites.legalEntityId })
+      .select({ id: sites.id, type: sites.type, legalEntityId: sites.legalEntityId })
       .from(sites)
       .where(eq(sites.organizationId, orgId));
   }
@@ -271,46 +260,9 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
     });
   }
 
-  // Finds a site group by ID for membership validation
-  async findSiteGroupById(id: string): Promise<SiteGroup | undefined> {
-    const rows = await this.db.select().from(siteGroups).where(eq(siteGroups.id, id)).limit(1);
-    return rows[0];
-  }
-
-  // Finds all site groups for an organization for session-structure resolution
-  async findGroupsByOrg(orgId: string): Promise<SiteGroup[]> {
-    return this.db.select().from(siteGroups).where(eq(siteGroups.organizationId, orgId));
-  }
-
-  // Each of an organization's site groups with its parent, for walking group chains
-  async findGroupParentsByOrg(orgId: string): Promise<SiteGroupParent[]> {
-    return this.db
-      .select({ id: siteGroups.id, parentId: siteGroups.parentId })
-      .from(siteGroups)
-      .where(eq(siteGroups.organizationId, orgId));
-  }
-
   // Finds all legal entities for an organization for session-structure resolution
   async findLegalEntitiesByOrg(orgId: string): Promise<LegalEntity[]> {
     return this.db.select().from(legalEntities).where(eq(legalEntities.organizationId, orgId));
-  }
-
-  // Resolves a site group's chain of ancestors
-  async findGroupChainIds(groupId: string): Promise<string[]> {
-    const chain: string[] = [];
-    let cursor: string | null = groupId;
-    let guard = 0;
-    while (cursor && guard < 100) {
-      chain.push(cursor);
-      const rows: { parentId: string | null }[] = await this.db
-        .select({ parentId: siteGroups.parentId })
-        .from(siteGroups)
-        .where(eq(siteGroups.id, cursor))
-        .limit(1);
-      cursor = rows[0]?.parentId ?? null;
-      guard += 1;
-    }
-    return chain;
   }
 
   // Finds a legal entity by ID for link validation

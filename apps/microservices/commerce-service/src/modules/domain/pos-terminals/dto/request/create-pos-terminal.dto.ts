@@ -17,10 +17,6 @@ export class CreatePosTerminalDto {
   @IsUUID('7')
   locationId: string;
 
-  @IsOptional()
-  @IsUUID('7')
-  catalogId?: string;
-
   @Trim()
   @IsOptional()
   @IsString()

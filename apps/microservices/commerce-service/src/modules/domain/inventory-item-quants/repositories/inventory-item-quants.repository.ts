@@ -14,6 +14,7 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
+import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   type DisplayUnitRatios,
@@ -110,6 +111,12 @@ export interface GrItemQuantCostRow {
   quantValue: bigint;
   costCurrency: string | null;
   displayUnitRatios: DisplayUnitRatios;
+}
+
+// The item and site of a quant a revaluation moved
+export interface RevaluedQuant {
+  inventoryItemId: string;
+  siteId: string;
 }
 
 @Injectable()
@@ -284,9 +291,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
 
   // Moves a quant's cost laid in by the full cost difference and its value by the on-hand share, then re-derives its
   // unit cost from the value per unit left so later outflows carry the revalued cost
-  async revalueQuant(quantId: string, costDelta: bigint, onHandDelta: bigint): Promise<void> {
+  async revalueQuant(quantId: string, costDelta: bigint, onHandDelta: bigint): Promise<RevaluedQuant> {
     const revaluedPerUnit = sql`round((${inventoryItemQuants.quantValue} + ${onHandDelta}) / ${inventoryItemQuants.quantity})`;
-    await this.db
+    const [quant] = await this.db
       .update(inventoryItemQuants)
       .set({
         quantCost: sql`${inventoryItemQuants.quantCost} + ${costDelta}`,
@@ -294,7 +301,10 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         unitCost: sql`case when ${inventoryItemQuants.quantity} > 0 and ${revaluedPerUnit} > 0
           then ${revaluedPerUnit}::bigint else ${inventoryItemQuants.unitCost} end`,
       })
-      .where(eq(inventoryItemQuants.id, quantId));
+      .where(eq(inventoryItemQuants.id, quantId))
+      .returning({ inventoryItemId: inventoryItemQuants.inventoryItemId, siteId: inventoryItemQuants.siteId });
+    if (!quant) throw new NotFoundException('Stock to revalue was not found.');
+    return quant;
   }
 
   async createQuant(data: typeof inventoryItemQuants.$inferInsert): Promise<InventoryItemQuant> {

@@ -165,6 +165,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `backend-dto.md` — DTO organization (request/response/entity)
 - `db-schema.md` — Drizzle schema + RLS policy conventions (the `@vritti/workspace-scope` lib in `libs/workspace-scope`, no hardcoded table/column names, migration rules)
 - `backend-module-structure.md` — module folder split + dependency direction (domain owns its boundary DTOs; API layer imports them downward; domain NEVER imports up from an API layer)
+- `gateway-conventions.md` — core-server commerce gateway: flat feature folders, NO per-feature modules (every controller in `CommerceGatewayModule`, every service in `CommerceGatewayServicesModule`), lists grouped by workspace scope (org → le → so → po → site → select → domain)
 - `frontend-conventions.md` — Frontend patterns and component usage
 - `frontend-hook.md` — TanStack Query hook conventions
 - `frontend-service.md` — Axios service conventions

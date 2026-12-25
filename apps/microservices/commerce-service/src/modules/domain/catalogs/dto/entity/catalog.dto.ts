@@ -1,39 +1,31 @@
 import type { Catalog } from '@/db/schema';
-import { type WorkspaceScope, workspaceScopeOf } from '@/db/schema';
 
 export class CatalogDto {
   id: string;
+  salesOrganizationId: string;
+  distributionChannelId: string;
   name: string;
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: WorkspaceScope;
+  currencyCode: string;
+  pricingSchemeId: string;
+  pricingSchemeName: string;
   taxInclusive: boolean;
   isActive: boolean;
   listingCount: number;
-  channelCount: number;
-  canEdit: boolean;
-  // The currencies this price list may be priced in, in the order they are offered
-  currencyCodes: string[];
   createdAt: string;
   updatedAt: string;
 
-  static from(
-    entity: Catalog,
-    counts?: { items?: number; channels?: number; isOwned?: boolean },
-    currencyCodes: string[] = [],
-  ): CatalogDto {
+  static from(entity: Catalog, options: { pricingSchemeName: string; listingCount: number }): CatalogDto {
     const dto = new CatalogDto();
     dto.id = entity.id;
+    dto.salesOrganizationId = entity.salesOrganizationId;
+    dto.distributionChannelId = entity.distributionChannelId;
     dto.name = entity.name;
-    dto.legalEntityId = entity.legalEntityId ?? null;
-    dto.siteId = entity.siteId ?? null;
-    dto.ownerScope = workspaceScopeOf(entity);
+    dto.currencyCode = entity.currencyCode;
+    dto.pricingSchemeId = entity.pricingSchemeId;
+    dto.pricingSchemeName = options.pricingSchemeName;
     dto.taxInclusive = entity.taxInclusive;
     dto.isActive = entity.isActive;
-    dto.listingCount = counts?.items ?? 0;
-    dto.channelCount = counts?.channels ?? 0;
-    dto.canEdit = counts?.isOwned ?? false;
-    dto.currencyCodes = currencyCodes;
+    dto.listingCount = options.listingCount;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

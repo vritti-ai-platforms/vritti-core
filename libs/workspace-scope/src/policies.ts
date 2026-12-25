@@ -18,7 +18,16 @@ import {
   treeReadCondition,
   upwardReadCondition,
 } from './read-conditions';
-import { combineConditions, type WorkspaceCondition, workspaceReadPolicies } from './workspace-condition';
+import { SALES_ORG_GUC, SERVING_SALES_ORG_IDS } from './settings';
+import {
+  byWorkspace,
+  combineConditions,
+  forOrg,
+  forSalesOrg,
+  forSite,
+  type WorkspaceCondition,
+  workspaceReadPolicies,
+} from './workspace-condition';
 import {
   legalEntityWriteSql,
   legalEntityWritesSitesSql,
@@ -140,6 +149,29 @@ export const purchasingOrgOwnedPolicies = (
     ...workspaceReadPolicies('reach_read', orFalse(read.sql), read),
     pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: insert }),
     pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: update, withCheck: update }),
+    pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
+  ];
+};
+
+// Guards a table a sales organization owns: the sales org reads and writes its own rows, the organization reads them
+// all. `servedReads` lets a site read the rows of the sales orgs it delivers for (their catalogs and prices), never
+// write them; `orgWrites` lets the organization write any of them (a checkout it converts takes lines out of a cart).
+// No other workspace sees them
+export const salesOrgOwnedPolicies = (options: { servedReads?: boolean; orgWrites?: boolean } = {}) => {
+  const own = `sales_organization_id = ${SALES_ORG_GUC}`;
+  const read = byWorkspace([
+    forSalesOrg(own),
+    ...(options.servedReads ? [forSite(`sales_organization_id = any(${SERVING_SALES_ORG_IDS})`)] : []),
+    forOrg('true'),
+  ]);
+  const write = sql.raw(
+    orFalse(byWorkspace([forSalesOrg(own), ...(options.orgWrites ? [forOrg('true')] : [])]).sql),
+  );
+  return [
+    orgIsolationPolicy(),
+    ...workspaceReadPolicies('reach_read', orFalse(read.sql), read),
+    pgPolicy('owner_insert', { as: 'restrictive', for: 'insert', withCheck: write }),
+    pgPolicy('owner_update', { as: 'restrictive', for: 'update', using: write, withCheck: write }),
     pgPolicy('owner_delete', { as: 'restrictive', for: 'delete', using: write }),
   ];
 };

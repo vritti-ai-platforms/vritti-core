@@ -1,4 +1,5 @@
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
+import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { PaymentTermRulesDomainModule } from '@domain/payment-term-rules/payment-term-rules.module';
 import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
@@ -36,6 +37,7 @@ import { SiteSupplierSelectController } from './select/site-supplier-select.cont
     PurchaseOrdersDomainModule,
     PurchaseOrderItemsDomainModule,
     InventoryItemQuantsDomainModule,
+    InventoryItemSitesDomainModule,
     PurchasesDomainModule,
     UomConversionsDomainModule,
     SitePurchasingRulesModule,

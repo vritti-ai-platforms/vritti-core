@@ -9,7 +9,6 @@ import type {
   AssignedPurchasingOrg,
   AssignedRole,
   AssignedSite,
-  AssignedSiteGroup,
   PermissionFeature,
   PermissionGateFn,
   PermissionGateResult,
@@ -22,7 +21,6 @@ interface PermissionContextValue {
   org: AuthStatusOrg | null;
   sites: AssignedSite[];
   legalEntities: AssignedLegalEntity[];
-  siteGroups: AssignedSiteGroup[];
   purchasingOrganizations: AssignedPurchasingOrg[];
   assignments: AssignedRole[];
   workspace: ActiveWorkspace | null;
@@ -57,7 +55,6 @@ const NO_WORKSPACE: WorkspaceIdentity = { label: null, scope: null };
 // Maps a role assignment's target scope to a workspace kind.
 const TARGET_KIND: Record<AssignedRole['targetType'], WorkspaceKind> = {
   SITE: 'site',
-  SITE_GROUP: 'group',
   PURCHASING_ORG: 'purchasingOrg',
   LE: 'le',
   ORG: 'org',
@@ -69,7 +66,6 @@ const TARGET_KIND: Record<AssignedRole['targetType'], WorkspaceKind> = {
 // scope prefix are treated as legacy/unscoped for the transition.
 const KIND_SCOPE_PREFIX: Record<WorkspaceKind, string> = {
   site: 'site.',
-  group: 'site-group.',
   purchasingOrg: 'purchasing-org.',
   le: 'le.',
   org: 'org.',
@@ -80,7 +76,6 @@ const SCOPE_PREFIXES = Object.values(KIND_SCOPE_PREFIX);
 // quantum-ui-native's WorkspaceScope has no PURCHASING_ORG yet; a purchasing-org lock names it by label
 const KIND_SCOPE: Record<WorkspaceKind, WorkspaceScope | null> = {
   site: 'SITE',
-  group: 'SITE_GROUP',
   purchasingOrg: null,
   le: 'LE',
   org: 'ORG',
@@ -168,11 +163,9 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
   const [org, setOrg] = useState<AuthStatusOrg | null>(null);
   const [sites, setSites] = useState<AssignedSite[]>([]);
   const [legalEntities, setLegalEntities] = useState<AssignedLegalEntity[]>([]);
-  const [siteGroups, setSiteGroups] = useState<AssignedSiteGroup[]>([]);
   const [purchasingOrganizations, setPurchasingOrganizations] = useState<AssignedPurchasingOrg[]>([]);
   const [assignments, setAssignments] = useState<AssignedRole[]>([]);
   const [featuresBySiteId, setFeaturesBySiteId] = useState<Record<string, PermissionFeature[]>>({});
-  const [featuresByGroupId, setFeaturesByGroupId] = useState<Record<string, PermissionFeature[]>>({});
   const [featuresByPurchasingOrgId, setFeaturesByPurchasingOrgId] = useState<Record<string, PermissionFeature[]>>({});
   const [featuresByLeId, setFeaturesByLeId] = useState<Record<string, PermissionFeature[]>>({});
   const [orgFeatures, setOrgFeatures] = useState<PermissionFeature[]>([]);
@@ -183,11 +176,9 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
       setOrg(null);
       setSites([]);
       setLegalEntities([]);
-      setSiteGroups([]);
       setPurchasingOrganizations([]);
       setAssignments([]);
       setFeaturesBySiteId({});
-      setFeaturesByGroupId({});
       setFeaturesByPurchasingOrgId({});
       setFeaturesByLeId({});
       setOrgFeatures([]);
@@ -198,11 +189,9 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
     setOrg(authState.org ?? null);
     setSites(authState.sites ?? []);
     setLegalEntities(authState.legalEntities ?? []);
-    setSiteGroups(authState.siteGroups ?? []);
     setPurchasingOrganizations(authState.purchasingOrganizations ?? []);
     setAssignments(authState.assignments ?? []);
     setFeaturesBySiteId(authState.featuresBySiteId ?? {});
-    setFeaturesByGroupId(authState.featuresByGroupId ?? {});
     setFeaturesByPurchasingOrgId(authState.featuresByPurchasingOrgId ?? {});
     setFeaturesByLeId(authState.featuresByLeId ?? {});
     setOrgFeatures(authState.orgFeatures ?? []);
@@ -250,10 +239,9 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
     if (workspace.kind === 'org') return orgFeatures;
     if (!workspace.id) return [];
     if (workspace.kind === 'site') return featuresBySiteId[workspace.id] ?? [];
-    if (workspace.kind === 'group') return featuresByGroupId[workspace.id] ?? [];
     if (workspace.kind === 'purchasingOrg') return featuresByPurchasingOrgId[workspace.id] ?? [];
     return featuresByLeId[workspace.id] ?? [];
-  }, [workspace, featuresBySiteId, featuresByGroupId, featuresByPurchasingOrgId, featuresByLeId, orgFeatures]);
+  }, [workspace, featuresBySiteId, featuresByPurchasingOrgId, featuresByLeId, orgFeatures]);
 
   const isLoadingSites = phase === 'bootstrapping' || phase === 'awaitingStatus';
   const isLoadingPermissions = isLoadingSites;
@@ -293,12 +281,10 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
     const scope = KIND_SCOPE[workspace.kind];
     if (workspace.kind === 'org') return { label: org?.name ?? null, scope };
     if (workspace.kind === 'site') return { label: sites.find((s) => s.id === workspace.id)?.name ?? null, scope };
-    if (workspace.kind === 'group')
-      return { label: siteGroups.find((g) => g.id === workspace.id)?.name ?? null, scope };
     if (workspace.kind === 'purchasingOrg')
       return { label: purchasingOrganizations.find((po) => po.id === workspace.id)?.name ?? null, scope };
     return { label: legalEntities.find((le) => le.id === workspace.id)?.name ?? null, scope };
-  }, [workspace, org, sites, siteGroups, purchasingOrganizations, legalEntities]);
+  }, [workspace, org, sites, purchasingOrganizations, legalEntities]);
 
   const checkPermission = useMemo(
     () => buildGate(features, workspace ? KIND_SCOPE_PREFIX[workspace.kind] : null, workspaceIdentity),
@@ -310,7 +296,6 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
       org,
       sites,
       legalEntities,
-      siteGroups,
       purchasingOrganizations,
       assignments,
       workspace,
@@ -326,7 +311,6 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
       org,
       sites,
       legalEntities,
-      siteGroups,
       purchasingOrganizations,
       assignments,
       workspace,

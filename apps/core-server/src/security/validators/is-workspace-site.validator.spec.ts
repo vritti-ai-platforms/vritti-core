@@ -3,8 +3,8 @@ import { Test } from '@nestjs/testing';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { plainToInstance } from 'class-transformer';
 import { IsUUID, useContainer, validate } from 'class-validator';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
-import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
+import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import { WorkspaceContextService } from '../services/workspace-context.service';
 import { IsWorkspaceSite, IsWorkspaceSiteConstraint } from './is-workspace-site.validator';
 

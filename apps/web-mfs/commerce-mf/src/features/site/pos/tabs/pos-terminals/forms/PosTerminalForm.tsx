@@ -9,7 +9,6 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useCreatePosTerminal, useUpdatePosTerminal } from '@/hooks/site/pos-terminals';
 import { type PosTerminalData, type PosTerminalFormData, posTerminalFormSchema } from '@/schemas/pos-terminals';
-import { CatalogSelector } from '@/selectors/catalog';
 import { PosTerminalLocationSelector } from '@/selectors/pos-terminal-location';
 
 interface PosTerminalFormProps {
@@ -28,7 +27,6 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
           name: terminal.name,
           code: terminal.code,
           locationId: terminal.locationId,
-          catalogId: terminal.catalogId ?? '',
           description: terminal.description ?? '',
           isActive: terminal.isActive,
         }
@@ -36,7 +34,6 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
           name: '',
           code: '',
           locationId: '',
-          catalogId: '',
           description: '',
           isActive: true,
         },
@@ -52,7 +49,6 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
         data: {
           name: data.name,
           locationId: data.locationId,
-          catalogId: data.catalogId,
           description: data.description,
           isActive: data.isActive,
         },
@@ -63,7 +59,6 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
       name: data.name,
       code: data.code,
       locationId: data.locationId,
-      catalogId: data.catalogId,
       description: data.description,
     });
   };
@@ -77,11 +72,6 @@ export const PosTerminalForm: React.FC<PosTerminalFormProps> = ({ terminal, onSu
         </div>
 
         <PosTerminalLocationSelector name="locationId" description="Only storage locations with role POS are listed." />
-
-        <CatalogSelector
-          name="catalogId"
-          description="The catalog this terminal quotes from — drives the offerings and pricing shown at the register."
-        />
 
         <TextArea name="description" label="Description" placeholder="Notes about this terminal" rows={3} />
         {isEdit && <Switch name="isActive" label="Active" description="Inactive terminals can't take orders" />}

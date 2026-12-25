@@ -1,61 +1,29 @@
 import { IsCode } from '@vritti/api-sdk/decorators';
-import { Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsBoolean,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Max,
-  Min,
-  ValidateNested,
-} from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class CartScopeDto {
   @IsUUID('7')
   partyId: string;
 
-  // ISO 4217. Fixes which of a listing's prices the cart is read at
-  @IsString()
-  @Length(3, 3)
-  currencyCode: string;
+  // The channel the shopper buys through; with the request's sales organization it names the cart and its catalog
+  @IsUUID('7')
+  distributionChannelId: string;
+}
 
-  // The catalogue the reader reads prices from, when they have one
+export class GetCartDto extends CartScopeDto {
+  // Asks for the gateways each delivering site of the cart takes payment through
+  @IsOptional()
+  @IsBoolean()
+  withGateways?: boolean;
+
+  // The storefront asking, when one is; narrows the gateways to those it may use
   @IsOptional()
   @IsUUID('7')
   appId?: string;
 }
 
-export class CartSiteScopeDto {
-  @IsUUID('7')
-  siteId: string;
-
-  @IsUUID('7')
-  legalEntityId: string;
-
-  @IsString()
-  timezone: string;
-}
-
-export class CartSitesScopeDto extends CartScopeDto {
-  // The sites the storefront sells from; each cart is read under its own site's reach
-  @IsArray()
-  @ArrayMaxSize(200)
-  @ValidateNested({ each: true })
-  @Type(() => CartSiteScopeDto)
-  sites: CartSiteScopeDto[];
-
-  // Asks for the gateways each cart's store takes payment through
-  @IsOptional()
-  @IsBoolean()
-  withGateways?: boolean;
-}
-
 export class AddCartItemDto extends CartScopeDto {
-  // The product, by its code. Which catalogue offers it is resolved per read, never stored
+  // The product, by its code. Which listing offers it is resolved per read, never stored
   @IsCode()
   code: string;
 
@@ -82,7 +50,24 @@ export class RemoveCartItemDto extends CartScopeDto {
   code: string;
 }
 
-export class ClearCartDto {
+export class SelectCartSiteDto extends CartScopeDto {
+  // The store the shopper buys from; left out to let each line ship from its own delivering site
+  @IsOptional()
   @IsUUID('7')
-  partyId: string;
+  siteId?: string;
+}
+
+export class StaffCartItemDto {
+  @IsUUID('7')
+  cartId: string;
+
+  @IsUUID('7')
+  offeringVariantId: string;
+}
+
+export class StaffCartItemQuantityDto extends StaffCartItemDto {
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  quantity: number;
 }

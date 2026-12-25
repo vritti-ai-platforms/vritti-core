@@ -3,22 +3,17 @@
 export type { PartyActionState } from './state.js';
 export { VISITOR_COOKIE, VISITOR_TTL_SECONDS } from './visitor-pointer.js';
 export {
-  defaultCurrency,
   linkVisitorSession,
   resolveWorkspace,
-  scopeOf,
   seededWorkspace,
   unlinkVisitorSession,
   type VisitorSessionRow,
   vapSdk,
   type Workspace,
-  workspaceCurrencies,
 } from './visitor-session.js';
 export {
-  setCurrencyAction,
-  setLegalEntityWorkspaceAction,
-  setWorkspaceAction,
-  switchCurrencyAction,
-  switchLegalEntityAction,
+  setSalesChannelAction,
+  setStoreAction,
+  switchSalesChannelAction,
   switchStoreAction,
 } from './workspace-actions.js';

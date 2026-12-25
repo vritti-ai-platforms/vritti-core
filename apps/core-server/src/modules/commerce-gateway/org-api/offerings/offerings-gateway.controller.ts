@@ -7,10 +7,8 @@ import {
   ApiBulkSetVariantsAttribute,
   ApiBulkSetVariantsStatus,
   ApiBulkSetVariantsTaxClass,
-  ApiChannelVariants,
   ApiClearVariantFulfilment,
   ApiClearVariantTaxClass,
-  ApiCreateChannelPages,
   ApiCreateOffering,
   ApiCreateOfferingAttribute,
   ApiCreateOfferingAttributeWithValuesAndTemplate,
@@ -32,7 +30,6 @@ import {
   ApiGetOfferingVariant,
   ApiListOfferingAttributes,
   ApiListOfferingDimensions,
-  ApiOfferingChannels,
   ApiOfferingsTable,
   ApiOfferingVariantsTable,
   ApiPreviewOfferingVariantCombinations,
@@ -41,7 +38,6 @@ import {
   ApiSetOfferingFulfilment,
   ApiSetOfferingStatus,
   ApiSetOfferingTaxClass,
-  ApiSetTargetAvailability,
   ApiSetVariantAttributes,
   ApiSetVariantFulfilment,
   ApiSetVariantTaxClass,
@@ -66,7 +62,6 @@ import { CreateOfferingAttributeDto } from '@commerce/offerings/dto/request/crea
 import { CreateOfferingAttributeWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-attribute-with-values-and-template.dto';
 import { CreateOfferingDimensionDto } from '@commerce/offerings/dto/request/create-offering-dimension.dto';
 import { CreateOfferingDimensionWithValuesAndTemplateDto } from '@commerce/offerings/dto/request/create-offering-dimension-with-values-and-template.dto';
-import { CreateStorefrontPagesDto } from '@commerce/offerings/dto/request/create-storefront-pages.dto';
 import { CreateVariantDto } from '@commerce/offerings/dto/request/create-variant.dto';
 import { CreateVariantInventoryItemDto } from '@commerce/offerings/dto/request/create-variant-inventory-item.dto';
 import { GenerateVariantsDto } from '@commerce/offerings/dto/request/generate-variants.dto';
@@ -74,7 +69,6 @@ import { ReorderOfferingAttributesDto } from '@commerce/offerings/dto/request/re
 import { ReorderOfferingDimensionsDto } from '@commerce/offerings/dto/request/reorder-offering-dimensions.dto';
 import { SetFulfilmentDto } from '@commerce/offerings/dto/request/set-fulfilment.dto';
 import { SetOfferingStatusDto } from '@commerce/offerings/dto/request/set-offering-status.dto';
-import { SetTargetAvailabilityDto } from '@commerce/offerings/dto/request/set-target-availability.dto';
 import { SetTaxClassDto } from '@commerce/offerings/dto/request/set-tax-class.dto';
 import { SetVariantAttributesDto } from '@commerce/offerings/dto/request/set-variant-attributes.dto';
 import { UpdateOfferingDto } from '@commerce/offerings/dto/request/update-offering.dto';
@@ -85,10 +79,6 @@ import { UpsertOfferingAttributeValuesDto } from '@commerce/offerings/dto/reques
 import { UpsertOfferingDimensionValuesDto } from '@commerce/offerings/dto/request/upsert-offering-dimension-values.dto';
 import type { CreatedVariantInventoryItemResponseDto } from '@commerce/offerings/dto/response/created-variant-inventory-item-response.dto';
 import type { OfferingAttributeResponseDto } from '@commerce/offerings/dto/response/offering-attribute-response.dto';
-import type {
-  ChannelVariantPagesTableResponseDto,
-  OfferingChannelTypeResponseDto,
-} from '@commerce/offerings/dto/response/offering-channel-response.dto';
 import type { OfferingCountsResponseDto } from '@commerce/offerings/dto/response/offering-counts-response.dto';
 import type { OfferingDimensionResponseDto } from '@commerce/offerings/dto/response/offering-dimension-response.dto';
 import type { OfferingResponseDto } from '@commerce/offerings/dto/response/offering-response.dto';
@@ -119,7 +109,6 @@ import { ORG_OFFERINGS } from '@vritti/commerce-permissions/offerings';
 import type { FastifyReply } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
-import { OrgId } from '@/security/decorators';
 import { PreviewCombinationsDto } from '../../domain/offerings/dto/request/preview-combinations.dto';
 import { VariantCombinationsResponseDto } from '../../domain/offerings/dto/response/variant-combinations-response.dto';
 import { OrgOfferingsGatewayService } from './services/offerings-gateway.service';
@@ -248,22 +237,6 @@ export class OrgOfferingsGatewayController {
   addSuggestedComponent(@Param('variantId') variantId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/org/offerings/variants/${variantId}/bom/suggested`);
     return this.service.addSuggestedComponent(variantId);
-  }
-
-  // Creates the missing pages on the storefront behind one target
-  @Post(':id/channels/:channelType/targets/:targetId/pages')
-  @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_OFFERINGS.channels.createPage)
-  @ApiCreateChannelPages()
-  createChannelPages(
-    @OrgId() orgId: string,
-    @Param('id') id: string,
-    @Param('channelType') channelType: string,
-    @Param('targetId') targetId: string,
-    @Body() dto: CreateStorefrontPagesDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`POST /commerce-api/org/offerings/${id}/channels/${channelType}/targets/${targetId}/pages`);
-    return this.service.createChannelPages(orgId, id, channelType, targetId, dto.variantCodes);
   }
 
   // Updates an offering this workspace owns
@@ -485,38 +458,22 @@ export class OrgOfferingsGatewayController {
     return this.service.setStatus(id, dto.isActive);
   }
 
-  // Sets whether one variant is available on one app or till
-  @Patch(':id/channels/:channelType/targets/:targetId/variants/:variantId/availability')
-  @RequirePermission(ORG_OFFERINGS.channels.setAvailability)
-  @ApiSetTargetAvailability()
-  setTargetAvailability(
-    @OrgId() orgId: string,
-    @Param('id') id: string,
-    @Param('channelType') channelType: string,
-    @Param('targetId') targetId: string,
-    @Param('variantId') variantId: string,
-    @Body() dto: SetTargetAvailabilityDto,
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/org/offerings/${id}/channels/${channelType}/targets/${targetId}`);
-    return this.service.setTargetAvailability(orgId, channelType, targetId, variantId, dto.availableHere);
-  }
-
   // Returns one offering with its dimension and variant counts
   @Get(':id')
   @RequirePermission(ORG_OFFERINGS.view)
   @ApiGetOffering()
-  findById(@OrgId() orgId: string, @Param('id') id: string): Promise<OfferingResponseDto> {
+  findById(@Param('id') id: string): Promise<OfferingResponseDto> {
     this.logger.log(`GET /commerce-api/org/offerings/${id}`);
-    return this.service.findById(orgId, id);
+    return this.service.findById(id);
   }
 
   // Returns paginated offerings for the data table
   @Get('table')
   @RequirePermission(ORG_OFFERINGS.view)
   @ApiOfferingsTable()
-  getTable(@OrgId() orgId: string, @UserId() userId: string): Promise<OfferingTableResponseDto> {
+  getTable(@UserId() userId: string): Promise<OfferingTableResponseDto> {
     this.logger.log('GET /commerce-api/org/offerings/table');
-    return this.service.findForTable(orgId, userId);
+    return this.service.findForTable(userId);
   }
 
   // Returns paginated variants of one offering for the data table
@@ -598,30 +555,6 @@ export class OrgOfferingsGatewayController {
     this.logger.log(`GET /commerce-api/org/offerings/${id}/variants/export/${format}`);
     const rows = await this.service.exportVariantRows(id);
     this.sendExport(reply, rows, format, 'offering-variants');
-  }
-
-  // Where this offering sells, a row per app or till
-  @Get(':id/channels')
-  @RequirePermission(ORG_OFFERINGS.channels.view)
-  @ApiOfferingChannels()
-  getChannels(@OrgId() orgId: string, @Param('id') id: string): Promise<OfferingChannelTypeResponseDto[]> {
-    this.logger.log(`GET /commerce-api/org/offerings/${id}/channels`);
-    return this.service.offeringChannels(orgId, id);
-  }
-
-  // This offering's variants as one app or till sees them
-  @Get(':id/channels/:channelType/targets/:targetId/variants/table')
-  @RequirePermission(ORG_OFFERINGS.channels.view)
-  @ApiChannelVariants()
-  getChannelVariants(
-    @OrgId() orgId: string,
-    @UserId() userId: string,
-    @Param('id') id: string,
-    @Param('channelType') channelType: string,
-    @Param('targetId') targetId: string,
-  ): Promise<ChannelVariantPagesTableResponseDto> {
-    this.logger.log(`GET /commerce-api/org/offerings/${id}/channels/${channelType}/targets/${targetId}`);
-    return this.service.channelVariantPages(orgId, userId, id, channelType, targetId);
   }
 
   // Counts an offering's dimensions, attributes and variants, one per tab of its detail page

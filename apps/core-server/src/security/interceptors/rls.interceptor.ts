@@ -2,7 +2,7 @@ import { type CallHandler, type ExecutionContext, Injectable, type NestIntercept
 import { getRequestFromContext } from '@vritti/api-sdk/context';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { from, type Observable } from 'rxjs';
-import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
+import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import { WorkspaceContextService } from '../services/workspace-context.service';
 
 @Injectable()
@@ -28,9 +28,7 @@ export class RlsInterceptor implements NestInterceptor {
   // Builds the workspace RLS context — a site workspace derives its legal entity so LE policies apply there too
   private async executeWithRls(
     orgId: string,
-    auth:
-      | { siteId?: string; purchasingOrganizationId?: string; siteGroupId?: string; legalEntityId?: string }
-      | undefined,
+    auth: { siteId?: string; purchasingOrganizationId?: string; legalEntityId?: string } | undefined,
     next: CallHandler,
   ): Promise<unknown> {
     const siteId = auth?.siteId;
@@ -46,7 +44,6 @@ export class RlsInterceptor implements NestInterceptor {
       orgId,
       siteId,
       purchasingOrganizationId: auth?.purchasingOrganizationId,
-      siteGroupId: auth?.siteGroupId,
       legalEntityId,
     };
 

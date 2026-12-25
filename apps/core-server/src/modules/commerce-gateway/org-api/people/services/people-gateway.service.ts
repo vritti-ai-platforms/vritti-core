@@ -41,26 +41,14 @@ import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 
-export interface StaffShopperRow {
+// A saved product as staff see it on a person's record: what was saved and in which storefront. It carries no price —
+// each storefront prices from its own channel's catalog
+export interface StaffWishlistItemRow {
   id: string;
   appId: string;
-  catalogListingId: string | null;
+  offeringVariantId: string;
   name: string;
   code: string;
-  isAvailable: boolean;
-}
-
-export interface StaffCartRow extends StaffShopperRow {
-  cartId: string;
-  siteId: string | null;
-  legalEntityId: string | null;
-  quantity: number;
-  unitPrice: { currency: string; value: string } | null;
-  lineTotal: { currency: string; value: string } | null;
-}
-
-export interface StaffWishlistItemRow extends StaffShopperRow {
-  price: { currency: string; value: string } | null;
   createdAt: string;
 }
 
@@ -173,13 +161,13 @@ export class PeopleGatewayService {
     appId: string;
     partyId: string;
     code: string;
-    currencyCode: string;
+    distributionChannelId: string;
   }): Promise<WishlistAddPayload> {
-    this.logger.log(`org.wishlist.add — party: ${input.partyId}, code: ${input.code}`);
+    this.logger.log(`so.wishlist.add — party: ${input.partyId}, code: ${input.code}`);
 
     const result = await this.nats.send<{ alreadyExists: boolean; wishlistItems: WishlistItemPayload[] }>(
       'commerce',
-      'org.wishlist.add',
+      'so.wishlist.add',
       input,
     );
     return { alreadyExists: result.alreadyExists, wishlist: result.wishlistItems };
@@ -302,9 +290,9 @@ export class PeopleGatewayService {
   }
 
   // A person's saved items. Read only — see the microservice controller for why
-  listWishlist(partyId: string, currencyCode: string): Promise<StaffWishlistItemRow[]> {
+  listWishlist(partyId: string): Promise<StaffWishlistItemRow[]> {
     this.logger.log(`org.people.wishlist.list — partyId: ${partyId}`);
-    return this.nats.send('commerce', 'org.people.wishlist.list', { partyId, currencyCode });
+    return this.nats.send('commerce', 'org.people.wishlist.list', { partyId });
   }
 
   // Returns the identifiers of a person for the data table
@@ -445,14 +433,14 @@ export class PeopleGatewayService {
 
   // Which products the party has saved — codes only, with no catalogue to resolve
   listShopperWishlistCodes(appId: string, partyId: string): Promise<string[]> {
-    this.logger.log(`org.wishlist.codes — party: ${partyId}`);
-    return this.nats.send('commerce', 'org.wishlist.codes', { appId, partyId });
+    this.logger.log(`so.wishlist.codes — party: ${partyId}`);
+    return this.nats.send('commerce', 'so.wishlist.codes', { appId, partyId });
   }
 
-  async listShopperWishlist(appId: string, partyId: string, currencyCode: string): Promise<WishlistItemPayload[]> {
-    this.logger.log(`org.wishlist.list — party: ${partyId}`);
-    // No catalogue resolved here — commerce prices a saved row inside the query that reads it
-    return this.nats.send('commerce', 'org.wishlist.list', { appId, partyId, currencyCode });
+  // The party's saved products, priced from the catalog of the channel the storefront sells through
+  listShopperWishlist(appId: string, partyId: string, distributionChannelId: string): Promise<WishlistItemPayload[]> {
+    this.logger.log(`so.wishlist.list — party: ${partyId}`);
+    return this.nats.send('commerce', 'so.wishlist.list', { appId, partyId, distributionChannelId });
   }
 
   // Deletes a person by ID
@@ -514,10 +502,10 @@ export class PeopleGatewayService {
     appId: string;
     partyId: string;
     code: string;
-    currencyCode: string;
+    distributionChannelId: string;
   }): Promise<WishlistItemPayload[]> {
-    this.logger.log(`org.wishlist.remove — party: ${input.partyId}, code: ${input.code}`);
-    return this.nats.send('commerce', 'org.wishlist.remove', input);
+    this.logger.log(`so.wishlist.remove — party: ${input.partyId}, code: ${input.code}`);
+    return this.nats.send('commerce', 'so.wishlist.remove', input);
   }
 
   // Refuses an address that is not this party's

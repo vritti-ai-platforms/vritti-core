@@ -7,16 +7,17 @@ import {
   CART_QUERY,
   CLEAR_CART,
   REMOVE_FROM_CART,
+  SELECT_CART_STORE,
   UPDATE_CART_ITEM,
 } from '../graphql/cart.js';
 import { requireData, run } from '../transport/errors.js';
-import type { Money, RequestContext } from '../types.js';
+import { contextForScope, type Money, type RequestContext, requireChannel } from '../types.js';
 
 export type CartItem = {
   id: string;
-  // The store the line was added at — where an edit to it has to be made
-  siteId: string;
-  // The priced row the line points at, or null once the store's catalogue stops carrying it
+  // The site the line ships from; null while no site can supply it
+  siteId: string | null;
+  // The catalog row the line is priced from, or null once the catalog stops listing it
   catalogListingId: string | null;
   quantity: number;
   name: string;
@@ -26,7 +27,7 @@ export type CartItem = {
   isAvailable: boolean;
 };
 
-// The party's cart at one store, with the gateways that store takes payments through
+// The cart's lines that ship from one site, with the gateways that site takes payments through
 export type CartSite = {
   siteId: string;
   siteName: string;
@@ -40,9 +41,13 @@ export type CartSite = {
 
 export type Cart = {
   currencyCode: string;
-  // One entry per store the party holds lines at; a store with no lines is left out
+  // The store the shopper chose to buy from; null when each line ships from its own site
+  selectedSiteId: string | null;
+  // One entry per site the cart's lines ship from; a site with no lines is left out
   sites: CartSite[];
-  // Every store's lines in one list, for a page that does not group them by store
+  // The lines no site can supply yet; they cannot be bought
+  unassignedItems: CartItem[];
+  // Every line in one list, for a page that does not group them by site
   items: CartItem[];
   // Totals only the lines that can be bought, across every store
   subtotal: Money;
@@ -56,7 +61,7 @@ export type Cart = {
   gatewayLogos: { gatewayCode: string; logoUrl: string | null }[];
 };
 
-// Core's cart, with the stores' lines also flattened into one list
+// Core's cart, with every line also flattened into one list
 export function toCart(raw: CartFieldsFragment): Cart {
   const sites: CartSite[] = raw.sites.map((site) => ({
     siteId: site.siteId,
@@ -66,10 +71,13 @@ export function toCart(raw: CartFieldsFragment): Cart {
     itemCount: site.itemCount,
     gateways: [...site.gateways],
   }));
+  const unassignedItems = raw.unassignedItems.map((item) => toCartItem(item, null));
   return {
     currencyCode: raw.currencyCode,
+    selectedSiteId: raw.selectedSiteId ?? null,
     sites,
-    items: sites.flatMap((site) => site.items),
+    unassignedItems,
+    items: [...sites.flatMap((site) => site.items), ...unassignedItems],
     subtotal: { currency: raw.subtotal.currency, value: raw.subtotal.value },
     itemCount: raw.itemCount,
     checkout: { gateways: [...raw.checkout.gateways] },
@@ -77,7 +85,7 @@ export function toCart(raw: CartFieldsFragment): Cart {
   };
 }
 
-function toCartItem(raw: CartFieldsFragment['sites'][number]['items'][number], siteId: string): CartItem {
+function toCartItem(raw: CartFieldsFragment['sites'][number]['items'][number], siteId: string | null): CartItem {
   return {
     id: raw.id,
     siteId,
@@ -96,21 +104,11 @@ export type CartQuantity = {
   quantity: number;
 };
 
-// One party's cart across the stores the storefront sells from. Each edit is made at the visitor's store.
-export function createCartOperations(client: ApolloClient, context: RequestContext = {}, currency?: string) {
-  const requestContext = { requestContext: context };
-
-  // The currency the storefront sells in.
-  const currencyCode = (): string => {
-    if (!currency) {
-      throw new VapError(
-        'VAP is not configured for carts — pass `currency` (e.g. "INR") to createVapSdk.',
-        'Not Configured',
-        undefined,
-      );
-    }
-    return currency;
-  };
+// One party's cart with a sales organization in one of its channels. Each line ships from its own site.
+export function createCartOperations(client: ApolloClient, context: RequestContext = {}, channel?: string | null) {
+  // Resolved per call: a storefront with no sales organization configured must still be able to use everything else
+  const requestContext = () => ({ requestContext: contextForScope(context, 'salesOrg') });
+  const channelId = () => requireChannel(channel);
 
   // Refused here rather than at core, so a caller that forgot `forContext` gets a message naming the mistake instead of
   // a uniform "sign in" from the far end of a signed request.
@@ -126,11 +124,7 @@ export function createCartOperations(client: ApolloClient, context: RequestConte
       requireParty();
       return run(() =>
         client
-          .query({
-            query: CART_QUERY,
-            variables: { input: { currencyCode: currencyCode() } },
-            context: requestContext,
-          })
+          .query({ query: CART_QUERY, variables: { input: { channelId: channelId() } }, context: requestContext() })
           .then((r) => toCart(requireData(r.data).cart)),
       );
     },
@@ -141,8 +135,8 @@ export function createCartOperations(client: ApolloClient, context: RequestConte
         client
           .mutate({
             mutation: ADD_TO_CART,
-            variables: { input: { code, quantity, currencyCode: currencyCode() } },
-            context: requestContext,
+            variables: { input: { code, quantity, channelId: channelId() } },
+            context: requestContext(),
           })
           .then((r) => toCart(requireData(r.data).addToCart)),
       );
@@ -154,10 +148,23 @@ export function createCartOperations(client: ApolloClient, context: RequestConte
         client
           .mutate({
             mutation: UPDATE_CART_ITEM,
-            variables: { input: { code, quantity, currencyCode: currencyCode() } },
-            context: requestContext,
+            variables: { input: { code, quantity, channelId: channelId() } },
+            context: requestContext(),
           })
           .then((r) => toCart(requireData(r.data).updateCartItem)),
+      );
+    },
+    // Sets the store the shopper buys from, so every line ships from it; null lets each line ship from its own site.
+    async selectStore(siteId: string | null): Promise<Cart> {
+      requireParty();
+      return run(() =>
+        client
+          .mutate({
+            mutation: SELECT_CART_STORE,
+            variables: { input: { channelId: channelId(), siteId } },
+            context: requestContext(),
+          })
+          .then((r) => toCart(requireData(r.data).selectCartStore)),
       );
     },
     async remove(code: string): Promise<Cart> {
@@ -166,8 +173,8 @@ export function createCartOperations(client: ApolloClient, context: RequestConte
         client
           .mutate({
             mutation: REMOVE_FROM_CART,
-            variables: { input: { code, currencyCode: currencyCode() } },
-            context: requestContext,
+            variables: { input: { code, channelId: channelId() } },
+            context: requestContext(),
           })
           .then((r) => toCart(requireData(r.data).removeFromCart)),
       );
@@ -176,20 +183,20 @@ export function createCartOperations(client: ApolloClient, context: RequestConte
       requireParty();
       return run(() =>
         client
-          .mutate({
-            mutation: CLEAR_CART,
-            variables: { input: { currencyCode: currencyCode() } },
-            context: requestContext,
-          })
+          .mutate({ mutation: CLEAR_CART, variables: { input: { channelId: channelId() } }, context: requestContext() })
           .then((r) => toCart(requireData(r.data).clearCart)),
       );
     },
-    // How many of each product is in the cart at the visitor's store — for a product page's stepper.
+    // How many of each product is in the cart — for a product page's stepper.
     async quantities(): Promise<CartQuantity[]> {
       requireParty();
       return run(() =>
         client
-          .query({ query: CART_QUANTITIES_QUERY, context: requestContext })
+          .query({
+            query: CART_QUANTITIES_QUERY,
+            variables: { input: { channelId: channelId() } },
+            context: requestContext(),
+          })
           .then((r) => requireData(r.data).cartQuantities as CartQuantity[]),
       );
     },

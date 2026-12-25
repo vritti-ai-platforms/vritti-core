@@ -38,7 +38,7 @@ export class PermissionInterceptor implements NestInterceptor {
 
     const auth = request.auth;
     this.logger.debug(
-      `  auth: kind=${auth?.kind} siteId=${auth?.siteId} siteGroupId=${auth?.siteGroupId} purchasingOrganizationId=${auth?.purchasingOrganizationId} legalEntityId=${auth?.legalEntityId} orgId=${auth?.organizationId}`,
+      `  auth: kind=${auth?.kind} siteId=${auth?.siteId} purchasingOrganizationId=${auth?.purchasingOrganizationId} salesOrganizationId=${auth?.salesOrganizationId} legalEntityId=${auth?.legalEntityId} orgId=${auth?.organizationId}`,
     );
 
     const caller = resolvePermissionCaller(auth);

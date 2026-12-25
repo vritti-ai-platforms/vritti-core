@@ -44,14 +44,17 @@ export class AuthService {
   ): Promise<{
     sites: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['sites'];
     legalEntities: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['legalEntities'];
-    siteGroups: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['siteGroups'];
     purchasingOrganizations: Awaited<
       ReturnType<UserPermissionsDomainService['getAssignedStructure']>
     >['purchasingOrganizations'];
+    salesOrganizations: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['salesOrganizations'];
     assignments: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['assignments'];
     featuresBySiteId: Record<string, Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']>;
-    featuresByGroupId: Record<string, Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']>;
     featuresByPurchasingOrgId: Record<
+      string,
+      Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']
+    >;
+    featuresBySalesOrgId: Record<
       string,
       Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']
     >;
@@ -59,14 +62,14 @@ export class AuthService {
     orgFeatures: Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features'];
   }> {
     return this.primaryDb.runWithRlsContext({ orgId }, async () => {
-      const { sites, legalEntities, siteGroups, purchasingOrganizations, assignments } =
+      const { sites, legalEntities, purchasingOrganizations, salesOrganizations, assignments } =
         await this.userPermissionsService.getAssignedStructure(userId, orgId);
       const availableServices = await this.userPermissionsService.getAvailableServices(orgId);
-      const [featuresBySiteId, featuresByGroupId, featuresByPurchasingOrgId, featuresByLeId, orgFeatures] =
+      const [featuresBySiteId, featuresByPurchasingOrgId, featuresBySalesOrgId, featuresByLeId, orgFeatures] =
         await Promise.all([
           this.resolveFeaturesByNode(userId, sites, 'SITE', platform, availableServices),
-          this.resolveFeaturesByNode(userId, siteGroups, 'SITE_GROUP', platform, availableServices),
           this.resolveFeaturesByNode(userId, purchasingOrganizations, 'PURCHASING_ORG', platform, availableServices),
+          this.resolveFeaturesByNode(userId, salesOrganizations, 'SALES_ORG', platform, availableServices),
           this.resolveFeaturesByNode(userId, legalEntities, 'LE', platform, availableServices),
           this.userPermissionsService
             .getPermissionsForContext(userId, { scope: 'ORG', id: orgId }, platform, availableServices)
@@ -75,12 +78,12 @@ export class AuthService {
       return {
         sites,
         legalEntities,
-        siteGroups,
         purchasingOrganizations,
+        salesOrganizations,
         assignments,
         featuresBySiteId,
-        featuresByGroupId,
         featuresByPurchasingOrgId,
+        featuresBySalesOrgId,
         featuresByLeId,
         orgFeatures,
       };
@@ -91,7 +94,7 @@ export class AuthService {
   private async resolveFeaturesByNode(
     userId: string,
     nodes: { id: string }[],
-    scope: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE',
+    scope: 'SITE' | 'SALES_ORG' | 'PURCHASING_ORG' | 'LE',
     platform: 'web' | 'ios' | 'android',
     availableServices: ServiceCode[],
   ): Promise<Record<string, Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']>> {
@@ -331,17 +334,19 @@ export class AuthService {
         let sites: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['sites'] = [];
         let legalEntities: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['legalEntities'] =
           [];
-        let siteGroups: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['siteGroups'] = [];
         let purchasingOrganizations: Awaited<
           ReturnType<UserPermissionsDomainService['getAssignedStructure']>
         >['purchasingOrganizations'] = [];
+        let salesOrganizations: Awaited<
+          ReturnType<UserPermissionsDomainService['getAssignedStructure']>
+        >['salesOrganizations'] = [];
         let assignments: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['assignments'] = [];
         let featuresBySiteId: Record<
           string,
           Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']
         > = {};
-        let featuresByGroupId: typeof featuresBySiteId = {};
         let featuresByPurchasingOrgId: typeof featuresBySiteId = {};
+        let featuresBySalesOrgId: typeof featuresBySiteId = {};
         let featuresByLeId: typeof featuresBySiteId = {};
         let orgFeatures: Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features'] = [];
 
@@ -350,12 +355,12 @@ export class AuthService {
             ({
               sites,
               legalEntities,
-              siteGroups,
               purchasingOrganizations,
+              salesOrganizations,
               assignments,
               featuresBySiteId,
-              featuresByGroupId,
               featuresByPurchasingOrgId,
+              featuresBySalesOrgId,
               featuresByLeId,
               orgFeatures,
             } = await this.resolvePermissionContext(decoded.userId, resolvedOrg.id, platform));
@@ -386,12 +391,12 @@ export class AuthService {
           org: resolvedOrgData,
           sites,
           legalEntities,
-          siteGroups,
           purchasingOrganizations,
+          salesOrganizations,
           assignments,
           featuresBySiteId,
-          featuresByGroupId,
           featuresByPurchasingOrgId,
+          featuresBySalesOrgId,
           featuresByLeId,
           orgFeatures,
         });
@@ -404,17 +409,19 @@ export class AuthService {
       let sites: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['sites'] = [];
       let legalEntities: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['legalEntities'] =
         [];
-      let siteGroups: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['siteGroups'] = [];
       let purchasingOrganizations: Awaited<
         ReturnType<UserPermissionsDomainService['getAssignedStructure']>
       >['purchasingOrganizations'] = [];
+      let salesOrganizations: Awaited<
+        ReturnType<UserPermissionsDomainService['getAssignedStructure']>
+      >['salesOrganizations'] = [];
       let assignments: Awaited<ReturnType<UserPermissionsDomainService['getAssignedStructure']>>['assignments'] = [];
       let featuresBySiteId: Record<
         string,
         Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features']
       > = {};
-      let featuresByGroupId: typeof featuresBySiteId = {};
       let featuresByPurchasingOrgId: typeof featuresBySiteId = {};
+      let featuresBySalesOrgId: typeof featuresBySiteId = {};
       let featuresByLeId: typeof featuresBySiteId = {};
       let orgFeatures: Awaited<ReturnType<UserPermissionsDomainService['getPermissions']>>['features'] = [];
       if (org) {
@@ -422,12 +429,12 @@ export class AuthService {
           ({
             sites,
             legalEntities,
-            siteGroups,
             purchasingOrganizations,
+            salesOrganizations,
             assignments,
             featuresBySiteId,
-            featuresByGroupId,
             featuresByPurchasingOrgId,
+            featuresBySalesOrgId,
             featuresByLeId,
             orgFeatures,
           } = await this.resolvePermissionContext(userId, org.id, platform));
@@ -458,12 +465,12 @@ export class AuthService {
         org: orgData,
         sites,
         legalEntities,
-        siteGroups,
         purchasingOrganizations,
+        salesOrganizations,
         assignments,
         featuresBySiteId,
-        featuresByGroupId,
         featuresByPurchasingOrgId,
+        featuresBySalesOrgId,
         featuresByLeId,
         orgFeatures,
       });
@@ -519,12 +526,12 @@ export class AuthService {
     const {
       sites,
       legalEntities,
-      siteGroups,
       purchasingOrganizations,
+      salesOrganizations,
       assignments,
       featuresBySiteId,
-      featuresByGroupId,
       featuresByPurchasingOrgId,
+      featuresBySalesOrgId,
       featuresByLeId,
       orgFeatures,
     } = await this.resolvePermissionContext(userId, orgId, platform);
@@ -548,12 +555,12 @@ export class AuthService {
       org: orgData,
       sites,
       legalEntities,
-      siteGroups,
       purchasingOrganizations,
+      salesOrganizations,
       assignments,
       featuresBySiteId,
-      featuresByGroupId,
       featuresByPurchasingOrgId,
+      featuresBySalesOrgId,
       featuresByLeId,
       orgFeatures,
     });

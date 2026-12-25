@@ -8,12 +8,6 @@ export const ORG_OFFERINGS = {
   setFulfilment: 'org.offerings.set-fulfilment',
   toggle: 'org.offerings.toggle',
   export: 'org.offerings.export',
-  // Where this offering sells: its channels, what each carries, and the storefront pages behind them
-  channels: {
-    view: 'org.offerings.channels.view',
-    createPage: 'org.offerings.channels.create-page',
-    setAvailability: 'org.offerings.channels.set-availability',
-  },
   dimensions: {
     view: 'org.offerings.dimensions.view',
     add: 'org.offerings.dimensions.add',
@@ -46,105 +40,6 @@ export const ORG_OFFERINGS = {
       // Linking the item that already carries the variant's SKU, without naming it
       addFromSuggestion: 'org.offerings.variants.bom.add-from-suggestion',
       createInventoryItem: 'org.offerings.variants.bom.create-inventory-item',
-    },
-  },
-} as const;
-
-export const LE_OFFERINGS = {
-  featureCode: 'offerings',
-  view: 'le.offerings.view',
-  add: 'le.offerings.add',
-  edit: 'le.offerings.edit',
-  delete: 'le.offerings.delete',
-  setTaxClass: 'le.offerings.set-tax-class',
-  setFulfilment: 'le.offerings.set-fulfilment',
-  toggle: 'le.offerings.toggle',
-  export: 'le.offerings.export',
-  // Where this offering sells: its channels, what each carries, and the storefront pages behind them
-  channels: {
-    view: 'le.offerings.channels.view',
-    createPage: 'le.offerings.channels.create-page',
-    setAvailability: 'le.offerings.channels.set-availability',
-  },
-  dimensions: {
-    view: 'le.offerings.dimensions.view',
-    add: 'le.offerings.dimensions.add',
-    addFromTemplate: 'le.offerings.dimensions.add-from-template',
-    edit: 'le.offerings.dimensions.edit',
-    delete: 'le.offerings.dimensions.delete',
-  },
-  attributes: {
-    view: 'le.offerings.attributes.view',
-    add: 'le.offerings.attributes.add',
-    addFromTemplate: 'le.offerings.attributes.add-from-template',
-    edit: 'le.offerings.attributes.edit',
-    delete: 'le.offerings.attributes.delete',
-  },
-  variants: {
-    view: 'le.offerings.variants.view',
-    add: 'le.offerings.variants.add',
-    generate: 'le.offerings.variants.generate',
-    edit: 'le.offerings.variants.edit',
-    delete: 'le.offerings.variants.delete',
-    setTaxClass: 'le.offerings.variants.set-tax-class',
-    setAttributes: 'le.offerings.variants.set-attributes',
-    export: 'le.offerings.variants.export',
-    bom: {
-      view: 'le.offerings.variants.bom.view',
-      add: 'le.offerings.variants.bom.add',
-      edit: 'le.offerings.variants.bom.edit',
-      delete: 'le.offerings.variants.bom.delete',
-      addFromSuggestion: 'le.offerings.variants.bom.add-from-suggestion',
-    },
-  },
-} as const;
-
-export const SITE_OFFERINGS = {
-  featureCode: 'offerings',
-  view: 'site.offerings.view',
-  add: 'site.offerings.add',
-  edit: 'site.offerings.edit',
-  delete: 'site.offerings.delete',
-  setTaxClass: 'site.offerings.set-tax-class',
-  setFulfilment: 'site.offerings.set-fulfilment',
-  toggle: 'site.offerings.toggle',
-  export: 'site.offerings.export',
-  // Where this offering sells: its channels, what each carries, and the storefront pages behind them
-  channels: {
-    view: 'site.offerings.channels.view',
-    createPage: 'site.offerings.channels.create-page',
-    setAvailability: 'site.offerings.channels.set-availability',
-  },
-  dimensions: {
-    view: 'site.offerings.dimensions.view',
-    add: 'site.offerings.dimensions.add',
-    addFromTemplate: 'site.offerings.dimensions.add-from-template',
-    edit: 'site.offerings.dimensions.edit',
-    delete: 'site.offerings.dimensions.delete',
-  },
-  attributes: {
-    view: 'site.offerings.attributes.view',
-    add: 'site.offerings.attributes.add',
-    addFromTemplate: 'site.offerings.attributes.add-from-template',
-    edit: 'site.offerings.attributes.edit',
-    delete: 'site.offerings.attributes.delete',
-  },
-  variants: {
-    view: 'site.offerings.variants.view',
-    add: 'site.offerings.variants.add',
-    generate: 'site.offerings.variants.generate',
-    edit: 'site.offerings.variants.edit',
-    delete: 'site.offerings.variants.delete',
-    setTaxClass: 'site.offerings.variants.set-tax-class',
-    setAttributes: 'site.offerings.variants.set-attributes',
-    export: 'site.offerings.variants.export',
-    bom: {
-      view: 'site.offerings.variants.bom.view',
-      add: 'site.offerings.variants.bom.add',
-      edit: 'site.offerings.variants.bom.edit',
-      delete: 'site.offerings.variants.bom.delete',
-      // Linking the item that already carries the variant's SKU, without naming it
-      addFromSuggestion: 'site.offerings.variants.bom.add-from-suggestion',
     },
   },
 } as const;

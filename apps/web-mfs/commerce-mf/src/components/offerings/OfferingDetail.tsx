@@ -13,7 +13,6 @@ import type { OfferingsBinding } from './bindings';
 import { EditOfferingDialog } from './forms/EditOfferingDialog';
 import { SetTaxClassDialog } from './forms/SetTaxClassDialog';
 import { AttributesTab } from './tabs/attributes/AttributesTab';
-import { ChannelsTab } from './tabs/channels/ChannelsTab';
 import { DimensionsTab } from './tabs/dimensions/DimensionsTab';
 import { OverviewTab } from './tabs/OverviewTab';
 import { VariantsTab } from './tabs/variants/VariantsTab';
@@ -45,7 +44,7 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
             permission={PERMISSIONS.toggle}
             disabled={!offering.canMarkActive}
             isLoading={setStatusMutation.isPending}
-            disabledTip={offering.canEdit ? 'Generate a variant first' : 'This offering belongs to a wider scope.'}
+            disabledTip="Generate a variant first"
             onCheckedChange={(isActive) => setStatusMutation.mutate({ id: offering.id, isActive })}
             ariaLabel={`Mark ${offering.name} active`}
           />
@@ -57,8 +56,6 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
               size="sm"
               startAdornment={<Receipt className="size-4" />}
               onClick={taxClassDialog.open}
-              disabled={!offering.canEdit}
-              disabledTip="This offering belongs to a wider scope."
               permission={PERMISSIONS.setTaxClass}
             >
               Change Tax Class
@@ -68,8 +65,6 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
               size="sm"
               startAdornment={<Pencil className="size-4" />}
               onClick={editDialog.open}
-              disabled={!offering.canEdit}
-              disabledTip="This offering belongs to a wider scope."
               permission={PERMISSIONS.edit}
             >
               Edit
@@ -153,12 +148,6 @@ export const OfferingDetail: React.FC<OfferingDetailProps> = ({ binding }) => {
                 exportEndpoint={binding.variantsExportEndpoint(offering.id)}
               />
             ),
-          },
-          {
-            value: 'channels',
-            label: 'Channels',
-            permission: PERMISSIONS.channels.view,
-            content: <ChannelsTab offeringId={offering.id} useOfferingChannels={binding.useOfferingChannels} />,
           },
         ]}
       />

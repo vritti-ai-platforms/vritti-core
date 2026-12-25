@@ -7,6 +7,8 @@ export const INVENTORY_ITEM_COUNTS_KEY = (inventoryItemId: string) =>
   [...INVENTORY_ITEM_KEY(inventoryItemId), 'counts'] as const;
 export const INVENTORY_ITEM_SETUP_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'setup'] as const;
+export const INVENTORY_ITEM_VALUATION_KEY = (inventoryItemId: string) =>
+  [...INVENTORY_ITEM_SETUP_KEY(inventoryItemId), 'valuation'] as const;
 export const INVENTORY_ITEM_QUANTS_KEY = (inventoryItemId: string) =>
   ['commerce', 'inventory-items', inventoryItemId, 'quants'] as const;
 export const INVENTORY_ITEM_LOTS_KEY = (inventoryItemId: string) =>

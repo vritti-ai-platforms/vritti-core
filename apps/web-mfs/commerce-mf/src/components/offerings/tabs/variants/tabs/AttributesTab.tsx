@@ -57,8 +57,7 @@ export const AttributesTab: React.FC<AttributesTabProps> = ({
         </Button>
         <Button
           onClick={() => setMutation.mutate({ variantId: variant.id, valueIds: [...selected] })}
-          disabled={!isDirty || !offering.canEdit}
-          disabledTip={offering.canEdit ? undefined : 'This offering belongs to a wider scope.'}
+          disabled={!isDirty}
           isLoading={setMutation.isPending}
           loadingText="Saving..."
           permission={permissions.variants.setAttributes}
@@ -114,7 +113,6 @@ export const AttributesTab: React.FC<AttributesTabProps> = ({
               ) : (
                 <CheckboxGroup
                   columns={2}
-                  disabled={!offering.canEdit}
                   options={attribute.values.map((value) => ({
                     value: value.id,
                     label: value.value,

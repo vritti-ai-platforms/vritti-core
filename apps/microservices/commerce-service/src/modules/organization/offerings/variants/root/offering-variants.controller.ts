@@ -23,7 +23,6 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { CatalogChannelType } from '@/db/schema';
 
 @Controller()
 export class OrgOfferingVariantsController {
@@ -54,28 +53,6 @@ export class OrgOfferingVariantsController {
     const { id, ...data } = dto;
     this.logger.log(`offerings.variants.update — id: ${id}`);
     return this.service.update(id, data);
-  }
-
-  // Sets whether one variant is available on one target of one channel
-  @MessagePattern({ cmd: 'org.offerings.variants.setTargetAvailability' })
-  setTargetAvailability(
-    @Payload()
-    data: {
-      channelType: CatalogChannelType;
-      targetId: string;
-      targetName: string;
-      variantId: string;
-      availableHere: boolean;
-    },
-  ): Promise<SuccessResponseDto> {
-    this.logger.log(`offerings.variants.setTargetAvailability — target: ${data.targetId}, variant: ${data.variantId}`);
-    return this.service.setTargetAvailability(
-      data.channelType,
-      data.targetId,
-      data.targetName,
-      data.variantId,
-      data.availableHere,
-    );
   }
 
   // Pins one tax class across many variants at once, each marked as overridden from here on
@@ -159,17 +136,6 @@ export class OrgOfferingVariantsController {
     const { offeringId, ...state } = data;
     this.logger.log(`offerings.variants.table — offeringId: ${offeringId}`);
     return this.service.findForTable(offeringId, state as TableState);
-  }
-
-  // The same page of variants as the table above, plus how one channel sees each row
-  @MessagePattern({ cmd: 'org.offerings.variants.channelTable' })
-  findForChannelTable(
-    @Payload()
-    data: { offeringId: string; channelType: CatalogChannelType; targetId: string } & TableState,
-  ): Promise<{ result: OfferingVariantTableRowDto[]; count: number }> {
-    const { offeringId, channelType, targetId, ...state } = data;
-    this.logger.log(`offerings.variants.channelTable — offeringId: ${offeringId}, ${channelType} target: ${targetId}`);
-    return this.service.findForTable(offeringId, state as TableState, channelType, targetId);
   }
 
   // The subset of these codes that name a variant of this offering

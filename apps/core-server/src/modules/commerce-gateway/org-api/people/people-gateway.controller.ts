@@ -45,7 +45,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -54,10 +53,7 @@ import { ORG_PEOPLE } from '@vritti/commerce-permissions/people';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { ApiFindPersonCounts } from './docs/people-gateway.docs';
-import { PeopleShopperQueryDto } from './dto/request/people-party.dto';
 import { PeopleGatewayService, type StaffWishlistItemRow } from './services/people-gateway.service';
-
-const DEFAULT_CURRENCY = 'INR';
 
 @ApiTags('Commerce - People')
 @ApiBearerAuth()
@@ -373,12 +369,9 @@ export class PeopleGatewayController {
   // What this person saved for later
   @Get(':id/wishlist')
   @RequirePermission(ORG_PEOPLE.wishlist.view)
-  listWishlist(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Query() query: PeopleShopperQueryDto,
-  ): Promise<StaffWishlistItemRow[]> {
+  listWishlist(@Param('id', new ParseUUIDPipe()) id: string): Promise<StaffWishlistItemRow[]> {
     this.logger.log(`GET /commerce-api/org/people/${id}/wishlist`);
-    return this.service.listWishlist(id, query.currencyCode ?? DEFAULT_CURRENCY);
+    return this.service.listWishlist(id);
   }
 
   // Counts the rows each tab of a person's detail page lists

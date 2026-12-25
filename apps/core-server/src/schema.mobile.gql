@@ -29,6 +29,49 @@ type UserSession {
   isCurrent: Boolean!
 }
 
+type OfferingVariantOption {
+  id: ID!
+  code: String!
+}
+
+type OfferingVariantOptions {
+  items: [OfferingVariantOption!]!
+
+  """Matching variants across every page, after excludeIds"""
+  total: Int!
+}
+
+type PartyAddress {
+  id: ID!
+  countryCode: String!
+  line1: String!
+  line2: String
+  dependentLocality: String
+  city: String
+
+  """The region as the country's list stores it"""
+  region: String
+  postalCode: String
+  isDefault: Boolean!
+}
+
+type Person {
+  id: ID!
+  displayName: String!
+  firstName: String
+  lastName: String
+  email: String
+  phone: String
+}
+
+type PersonCommunication {
+  id: ID!
+  channel: String!
+  value: String!
+  isPrimary: Boolean!
+  isActive: Boolean!
+}
+
 type Money {
   currency: String!
   value: String!
@@ -52,6 +95,61 @@ type CatalogListing {
   dimensions: [VariantFacet!]!
   attributes: [VariantFacet!]!
   price: Money!
+}
+
+type CartItem {
+  id: ID!
+  catalogListingId: ID
+  quantity: Int!
+  name: String!
+  code: String!
+  unitPrice: Money
+  lineTotal: Money
+  isAvailable: Boolean!
+}
+
+type CartSite {
+  siteId: ID!
+  siteName: String!
+  items: [CartItem!]!
+  subtotal: Money!
+  itemCount: Int!
+
+  """Gateway codes this store accepts, e.g. razorpay."""
+  gateways: [String!]!
+}
+
+type CartCheckout {
+  """
+  Gateway codes that pay for every store in one payment. Empty when the stores share none.
+  """
+  gateways: [String!]!
+}
+
+type CartGatewayLogo {
+  """The gateway code, e.g. razorpay."""
+  gatewayCode: String!
+
+  """Its logo for light backgrounds; null when none is uploaded."""
+  logoUrl: String
+}
+
+type Cart {
+  currencyCode: String!
+  selectedSiteId: ID
+  sites: [CartSite!]!
+  unassignedItems: [CartItem!]!
+  subtotal: Money!
+  itemCount: Int!
+  checkout: CartCheckout!
+
+  """Each gateway the cart can be paid through, with its logo."""
+  gatewayLogos: [CartGatewayLogo!]!
+}
+
+type CartQuantity {
+  code: String!
+  quantity: Int!
 }
 
 type ListingFilterValue {
@@ -116,49 +214,6 @@ type CatalogListingDetail {
   axes: [VariantAxis!]!
 }
 
-type OfferingVariantOption {
-  id: ID!
-  code: String!
-}
-
-type OfferingVariantOptions {
-  items: [OfferingVariantOption!]!
-
-  """Matching variants across every page, after excludeIds"""
-  total: Int!
-}
-
-type PartyAddress {
-  id: ID!
-  countryCode: String!
-  line1: String!
-  line2: String
-  dependentLocality: String
-  city: String
-
-  """The region as the country's list stores it"""
-  region: String
-  postalCode: String
-  isDefault: Boolean!
-}
-
-type Person {
-  id: ID!
-  displayName: String!
-  firstName: String
-  lastName: String
-  email: String
-  phone: String
-}
-
-type PersonCommunication {
-  id: ID!
-  channel: String!
-  value: String!
-  isPrimary: Boolean!
-  isActive: Boolean!
-}
-
 type WishlistItem {
   id: ID!
   catalogListingId: ID
@@ -172,59 +227,6 @@ type WishlistItem {
 type WishlistAddResult {
   alreadyExists: Boolean!
   wishlist: [WishlistItem!]!
-}
-
-type CartItem {
-  id: ID!
-  catalogListingId: ID
-  quantity: Int!
-  name: String!
-  code: String!
-  unitPrice: Money
-  lineTotal: Money
-  isAvailable: Boolean!
-}
-
-type CartSite {
-  siteId: ID!
-  siteName: String!
-  items: [CartItem!]!
-  subtotal: Money!
-  itemCount: Int!
-
-  """Gateway codes this store accepts, e.g. razorpay."""
-  gateways: [String!]!
-}
-
-type CartCheckout {
-  """
-  Gateway codes that pay for every store in one payment. Empty when the stores share none.
-  """
-  gateways: [String!]!
-}
-
-type CartGatewayLogo {
-  """The gateway code, e.g. razorpay."""
-  gatewayCode: String!
-
-  """Its logo for light backgrounds; null when none is uploaded."""
-  logoUrl: String
-}
-
-type Cart {
-  currencyCode: String!
-  sites: [CartSite!]!
-  subtotal: Money!
-  itemCount: Int!
-  checkout: CartCheckout!
-
-  """Each gateway the cart can be paid through, with its logo."""
-  gatewayLogos: [CartGatewayLogo!]!
-}
-
-type CartQuantity {
-  code: String!
-  quantity: Int!
 }
 
 type MutationResult {
@@ -599,6 +601,26 @@ type AppLegalEntity {
   sortOrder: Int!
 }
 
+type AppSalesChannel {
+  id: String!
+  code: String!
+  name: String!
+
+  """The sites that deliver what this channel sells"""
+  deliveringSiteIds: [String!]!
+}
+
+type AppSalesOrganization {
+  id: String!
+  code: String!
+  name: String!
+
+  """The legal entity that sells through it"""
+  legalEntityId: String!
+  sortOrder: Int!
+  channels: [AppSalesChannel!]!
+}
+
 type AppSite {
   id: String!
   code: String!
@@ -773,8 +795,11 @@ enum CheckoutStatus {
 }
 
 type Query {
-  inventoryItems(first: Int, after: String, filters: [FeedFilterInput!], search: FeedSearchInput, sort: [FeedSortInput!]): InventoryItemConnection!
-  inventoryItem(id: ID!): InventoryItem!
+  costCategories(search: String): [CostCategory!]!
+  uomsFeed(dimensionId: ID!, first: Int, after: String): UomConnection!
+  uom(id: ID!): Uom!
+  uomDimensions(search: String): [UomDimension!]!
+  uomDimension(id: ID!): UomDimension!
   goodsReceiptsFeed(first: Int, after: String, search: FeedSearchInput): GoodsReceiptConnection!
   goodsReceipt(id: ID!): GoodsReceipt!
   inventoryItemLedger(inventoryItemId: ID!, first: Int, after: String): InventoryItemLedgerConnection!
@@ -792,11 +817,8 @@ type Query {
     purchasingOrganizationId: ID
   ): InventoryItemSupplierConnection!
   inventoryItemUomConversions(inventoryItemId: ID!): [InventoryItemUomConversion!]!
-  uomsFeed(dimensionId: ID!, first: Int, after: String): UomConnection!
-  uom(id: ID!): Uom!
-  uomDimensions(search: String): [UomDimension!]!
-  uomDimension(id: ID!): UomDimension!
-  costCategories(search: String): [CostCategory!]!
+  inventoryItems(first: Int, after: String, filters: [FeedFilterInput!], search: FeedSearchInput, sort: [FeedSortInput!]): InventoryItemConnection!
+  inventoryItem(id: ID!): InventoryItem!
   categoriesOptions(input: SelectOptionsInput): SelectOptions!
   customersOptions(input: SelectOptionsInput): SelectOptions!
   costCategoriesOptions(input: SelectOptionsInput): SelectOptions!
@@ -820,15 +842,15 @@ type Query {
   usersOptions(input: SelectOptionsInput): SelectOptions!
 }
 
+input FeedSearchInput {
+  columnId: String!
+  value: String!
+}
+
 input FeedFilterInput {
   field: String!
   operator: String!
   value: [String!]!
-}
-
-input FeedSearchInput {
-  columnId: String!
-  value: String!
 }
 
 input FeedSortInput {
@@ -853,24 +875,24 @@ input SelectOptionsInput {
 }
 
 type Mutation {
-  createInventoryItem(input: CreateInventoryItemInput!): InventoryItem!
-  updateInventoryItem(id: ID!, input: UpdateInventoryItemInput!): InventoryItem!
-  deleteInventoryItem(id: ID!): MutationResult!
-  createInventoryItemLocation(inventoryItemId: ID!, input: CreateInventoryItemLocationInput!): InventoryItemLocation!
-  updateInventoryItemLocation(id: ID!, input: UpdateInventoryItemLocationInput!): MutationResult!
-  deleteInventoryItemLocation(id: ID!): MutationResult!
-  createInventoryItemUomConversion(inventoryItemId: ID!, input: CreateInventoryItemUomConversionInput!): InventoryItemUomConversion!
-  updateInventoryItemUomConversion(id: ID!, input: UpdateInventoryItemUomConversionInput!): MutationResult!
-  deleteInventoryItemUomConversion(id: ID!): MutationResult!
+  createCostCategory(input: CreateCostCategoryInput!): CostCategory!
+  updateCostCategory(id: ID!, input: UpdateCostCategoryInput!): CostCategory!
+  deleteCostCategory(id: ID!): MutationResult!
   createUom(input: CreateUomInput!): Uom!
   updateUom(id: ID!, input: UpdateUomInput!): Uom!
   deleteUom(id: ID!): MutationResult!
   createUomDimension(input: CreateUomDimensionInput!): UomDimension!
   updateUomDimension(id: ID!, input: UpdateUomDimensionInput!): UomDimension!
   deleteUomDimension(id: ID!): MutationResult!
-  createCostCategory(input: CreateCostCategoryInput!): CostCategory!
-  updateCostCategory(id: ID!, input: UpdateCostCategoryInput!): CostCategory!
-  deleteCostCategory(id: ID!): MutationResult!
+  createInventoryItemLocation(inventoryItemId: ID!, input: CreateInventoryItemLocationInput!): InventoryItemLocation!
+  updateInventoryItemLocation(id: ID!, input: UpdateInventoryItemLocationInput!): MutationResult!
+  deleteInventoryItemLocation(id: ID!): MutationResult!
+  createInventoryItemUomConversion(inventoryItemId: ID!, input: CreateInventoryItemUomConversionInput!): InventoryItemUomConversion!
+  updateInventoryItemUomConversion(id: ID!, input: UpdateInventoryItemUomConversionInput!): MutationResult!
+  deleteInventoryItemUomConversion(id: ID!): MutationResult!
+  createInventoryItem(input: CreateInventoryItemInput!): InventoryItem!
+  updateInventoryItem(id: ID!, input: UpdateInventoryItemInput!): InventoryItem!
+  deleteInventoryItem(id: ID!): MutationResult!
   changePassword(input: ChangePasswordInput!): MessageResponse!
   revokeSession(sessionId: ID!): MessageResponse!
   revokeAllSessions: MessageResponse!
@@ -879,49 +901,15 @@ type Mutation {
   mobileLogout: MessageResponse!
 }
 
-input CreateInventoryItemInput {
+input CreateCostCategoryInput {
+  code: String!
   name: String!
-  sku: String!
-  type: String!
-  tracking: String!
-  pickStrategy: String
-  categoryId: String!
-  description: String
-  uomId: String!
-  taxClassId: String!
-  commodityCode: String
+  kind: String!
 }
 
-input UpdateInventoryItemInput {
+input UpdateCostCategoryInput {
   name: String
-  sku: String
-  type: String
-  categoryId: String
-  description: String
-  uomId: String
-  pickStrategy: String
-  taxClassId: String
-  commodityCode: String
-}
-
-input CreateInventoryItemLocationInput {
-  locationId: ID!
-  isBlocked: Boolean
-}
-
-input UpdateInventoryItemLocationInput {
-  isBlocked: Boolean!
-}
-
-input CreateInventoryItemUomConversionInput {
-  uomId: String!
-  primaryUomQty: Int!
-  uomQty: Int!
-}
-
-input UpdateInventoryItemUomConversionInput {
-  primaryUomQty: Int!
-  uomQty: Int!
+  isActive: Boolean
 }
 
 input CreateUomInput {
@@ -956,15 +944,49 @@ input UpdateUomDimensionInput {
   isPhysical: Boolean
 }
 
-input CreateCostCategoryInput {
-  code: String!
-  name: String!
-  kind: String!
+input CreateInventoryItemLocationInput {
+  locationId: ID!
+  isBlocked: Boolean
 }
 
-input UpdateCostCategoryInput {
+input UpdateInventoryItemLocationInput {
+  isBlocked: Boolean!
+}
+
+input CreateInventoryItemUomConversionInput {
+  uomId: String!
+  primaryUomQty: Int!
+  uomQty: Int!
+}
+
+input UpdateInventoryItemUomConversionInput {
+  primaryUomQty: Int!
+  uomQty: Int!
+}
+
+input CreateInventoryItemInput {
+  name: String!
+  sku: String!
+  type: String!
+  tracking: String!
+  pickStrategy: String
+  categoryId: String!
+  description: String
+  uomId: String!
+  taxClassId: String!
+  commodityCode: String
+}
+
+input UpdateInventoryItemInput {
   name: String
-  isActive: Boolean
+  sku: String
+  type: String
+  categoryId: String
+  description: String
+  uomId: String
+  pickStrategy: String
+  taxClassId: String
+  commodityCode: String
 }
 
 input ChangePasswordInput {

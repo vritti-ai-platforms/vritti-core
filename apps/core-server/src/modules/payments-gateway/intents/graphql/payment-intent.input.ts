@@ -12,7 +12,6 @@ import {
   IsUUID,
   Matches,
   MaxLength,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 
@@ -95,30 +94,18 @@ export class KeyValueInput {
   value: string;
 }
 
-// A payment for anything the app sells (amount + reference), or for a checkout (checkoutId: the amount, reference and
-// stores come from the checkout)
+// A payment for anything the app sells
 @InputType()
 export class CreatePaymentIntentInput {
-  @Field(() => ID, {
-    nullable: true,
-    description:
-      'Pays this checkout (from startCheckout): amount and reference are taken from it and must be left out. Pressing Pay again opens a new payment and cancels the previous one still waiting.',
-  })
-  @IsOptional()
-  @IsUUID()
-  checkoutId?: string;
-
-  @Field(() => MoneyInput, { nullable: true, description: 'Required unless checkoutId is given.' })
-  @ValidateIf((input: CreatePaymentIntentInput) => !input.checkoutId)
+  @Field(() => MoneyInput)
   @ValidateNested()
   @Type(() => MoneyInput)
-  amount?: MoneyInput;
+  amount: MoneyInput;
 
-  @Field(() => PaymentReferenceInput, { nullable: true, description: 'Required unless checkoutId is given.' })
-  @ValidateIf((input: CreatePaymentIntentInput) => !input.checkoutId)
+  @Field(() => PaymentReferenceInput)
   @ValidateNested()
   @Type(() => PaymentReferenceInput)
-  reference?: PaymentReferenceInput;
+  reference: PaymentReferenceInput;
 
   @Field(() => String, {
     nullable: true,
@@ -178,6 +165,48 @@ export class CreatePaymentIntentInput {
   checkoutUrl?: string;
 }
 
+// A payment for a checkout: the amount, the reference and the stores come from the checkout
+@InputType()
+export class CheckoutPaymentInput {
+  @Field(() => ID, {
+    description:
+      'The checkout to pay (from startCheckout). Pressing Pay again opens a new payment and cancels the previous one still waiting.',
+  })
+  @IsUUID()
+  checkoutId: string;
+
+  @Field(() => String, { description: GATEWAY_CODE_DESCRIPTION })
+  @IsCode()
+  gatewayCode: string;
+
+  @Field(() => String, {
+    nullable: true,
+    description: "The method the shopper chose, e.g. upi, card, netbanking, wallet; the gateway's page opens on it.",
+  })
+  @IsOptional()
+  @Matches(/^[a-z_]{2,30}$/, { message: 'paymentMethod must be a method code such as upi or card' })
+  paymentMethod?: string;
+
+  // The caller's key for this payment; repeating it returns the same intent instead of charging twice
+  @Field(() => String)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  idempotencyKey: string;
+
+  @Field(() => String, { nullable: true, description: RETURN_URL_DESCRIPTION })
+  @IsOptional()
+  @IsUrl(STOREFRONT_URL, { message: 'returnUrl must be an http(s) URL' })
+  @MaxLength(2048)
+  returnUrl?: string;
+
+  @Field(() => String, { nullable: true, description: CHECKOUT_URL_DESCRIPTION })
+  @IsOptional()
+  @IsUrl(STOREFRONT_URL, { message: 'checkoutUrl must be an http(s) URL' })
+  @MaxLength(2048)
+  checkoutUrl?: string;
+}
+
 @InputType()
 export class GatewayResponseInput {
   @Field(() => String)
@@ -222,11 +251,12 @@ export class PaymentIntentRefInput {
 // with the checkout's id, when the shopper presses Pay
 @InputType()
 export class CheckoutStartInput {
-  @Field(() => String, {
-    description: 'ISO 4217. The currency every store’s lines are priced and the one payment is taken in.',
+  @Field(() => ID, {
+    description:
+      'The channel the storefront sells through; with the sales organization it names the cart being paid for.',
   })
-  @Matches(/^[A-Z]{3}$/, { message: 'currencyCode must be an ISO 4217 code' })
-  currencyCode: string;
+  @IsUUID('7')
+  channelId: string;
 
   @Field(() => ID, {
     nullable: true,

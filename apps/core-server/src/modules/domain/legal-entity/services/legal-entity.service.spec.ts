@@ -2,9 +2,9 @@ import 'reflect-metadata';
 import { CatalogDomainService } from '@domain/catalog/services/catalog.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
-import { LegalEntityContextCacheService } from '@/legal-entity-context/legal-entity-context-cache.service';
+import { LegalEntityContextCacheService } from '@/context/legal-entity-context/legal-entity-context-cache.service';
+import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
-import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { LegalEntityDomainRepository } from '../repositories/legal-entity.repository';
 import { LegalEntityDomainService } from './legal-entity.service';
 

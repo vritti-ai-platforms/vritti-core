@@ -6,6 +6,7 @@ import { RouterModule } from '@nestjs/core';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { GraphQLModule } from '@nestjs/graphql';
 import { AuthConfigModule, type TokenExpiryString } from '@vritti/api-sdk/auth';
+import { CacheModule } from '@vritti/api-sdk/cache';
 import { ContextStateModule } from '@vritti/api-sdk/context-state';
 import { DataTableModule } from '@vritti/api-sdk/data-table';
 import { DatabaseModule, type DatabaseModuleOptions, PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -18,31 +19,26 @@ import { NatsClientModule } from '@vritti/api-sdk/nats';
 import { RootModule } from '@vritti/api-sdk/root';
 import { encodeSiteContexts, type NatsHeaders, workspaceNatsCodec } from '@vritti/platform/tenancy';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { LegalEntityContextModule } from '@/context/legal-entity-context/legal-entity-context.module';
+import { LegalEntityContextResolverService } from '@/context/legal-entity-context/legal-entity-context-resolver.service';
+import { PurchasingOrgContextModule } from '@/context/purchasing-org-context/purchasing-org-context.module';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
+import { SalesOrgContextModule } from '@/context/sales-org-context/sales-org-context.module';
+import { SalesOrgContextResolverService } from '@/context/sales-org-context/sales-org-context-resolver.service';
+import { SiteContextModule } from '@/context/site-context/site-context.module';
+import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import * as schema from '@/db/schema';
 import { relations } from '@/db/schema';
 import { DB_SCHEMA } from '@/db/schema/core-schema';
-import { LegalEntityContextModule } from '@/legal-entity-context/legal-entity-context.module';
-import { LegalEntityContextResolverService } from '@/legal-entity-context/legal-entity-context-resolver.service';
 import { MediaApiModule } from '@/modules/core-api/media/media-api.module';
 import { OwnerNamesModule } from '@/owner-names/owner-names.module';
-import { PurchasingOrgContextModule } from '@/purchasing-org-context/purchasing-org-context.module';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import { requestCaller } from '@/rbac/permission-caller';
 import { RbacModule } from '@/rbac/rbac.module';
 import { SecurityModule } from '@/security/security.module';
-import { SiteContextModule } from '@/site-context/site-context.module';
-import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
-import { SiteGroupContextModule } from '@/site-group-context/site-group-context.module';
-import { SiteGroupContextResolverService } from '@/site-group-context/site-group-context-resolver.service';
 import { validate } from './config/env.validation';
 import { AccountModule } from './modules/account/account.module';
 import { CommerceAppGatewayModule } from './modules/commerce-gateway/commerce-app-gateway.module';
 import { CommerceGatewayModule } from './modules/commerce-gateway/commerce-gateway.module';
-import { PoPurchaseOrdersGatewayModule } from './modules/commerce-gateway/po-api/purchase-orders/po-purchase-orders-gateway.module';
-import { PoPurchasesGatewayModule } from './modules/commerce-gateway/po-api/purchases/po-purchases-gateway.module';
-import { PoQuotationsGatewayModule } from './modules/commerce-gateway/po-api/quotations/po-quotations-gateway.module';
-import { PoSupplierPricingGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-supplier-pricing-gateway.module';
-import { PoSuppliersGatewayModule } from './modules/commerce-gateway/po-api/suppliers/po-suppliers-gateway.module';
 import { CommunicationsAppGatewayModule } from './modules/communications-gateway/communications-app-gateway.module';
 import { CommunicationsGatewayModule } from './modules/communications-gateway/communications-gateway.module';
 import { WhatsappEmbeddedSignupBrokerModule } from './modules/communications-gateway/embedded-signup/whatsapp-embedded-signup-broker.module';
@@ -65,7 +61,6 @@ import { OrganizationDomainModule } from './modules/domain/organization/organiza
 import { PurchasingOrganizationDomainModule } from './modules/domain/purchasing-organization/purchasing-organization.module';
 import { SessionDomainModule } from './modules/domain/session/session.module';
 import { SiteDomainModule } from './modules/domain/site/site.module';
-import { SiteGroupDomainModule } from './modules/domain/site-group/site-group.module';
 import { UserDomainModule } from './modules/domain/user/user.module';
 import { UserPermissionsDomainModule } from './modules/domain/user-permissions/user-permissions.module';
 import { UserRoleDomainModule } from './modules/domain/user-role/user-role.module';
@@ -176,18 +171,11 @@ const graphqlBaseOptions = {
               orgId?: string;
               siteId?: string;
               purchasingOrganizationId?: string;
-              siteGroupId?: string;
               legalEntityId?: string;
             };
             await client.query(
-              "SELECT set_config('app.org_id', $1, true), set_config('app.site_id', $2, true), set_config('app.purchasing_org_id', $3, true), set_config('app.site_group_id', $4, true), set_config('app.le_id', $5, true)",
-              [
-                r.orgId ?? '',
-                r.siteId ?? '',
-                r.purchasingOrganizationId ?? '',
-                r.siteGroupId ?? '',
-                r.legalEntityId ?? '',
-              ],
+              "SELECT set_config('app.org_id', $1, true), set_config('app.site_id', $2, true), set_config('app.purchasing_org_id', $3, true), set_config('app.le_id', $4, true)",
+              [r.orgId ?? '', r.siteId ?? '', r.purchasingOrganizationId ?? '', r.legalEntityId ?? ''],
             );
           },
         };
@@ -225,14 +213,14 @@ const graphqlBaseOptions = {
               return (Array.isArray(value) ? value[0] : value) || requestService.getQueryParam(param);
             };
 
-            // Workspace context: SITE > PURCHASING_ORG > SITE_GROUP > LE; none = ORG workspace
+            // Workspace context: SITE > SALES_ORG > PURCHASING_ORG > LE; none = ORG workspace
             const applyContextHeaders = () => {
               const siteId = readContext('x-site-id', 'siteId');
               if (siteId) auth.siteId = siteId;
+              const salesOrganizationId = readContext('x-so-id', 'soId');
+              if (salesOrganizationId) auth.salesOrganizationId = salesOrganizationId;
               const purchasingOrganizationId = readContext('x-po-id', 'poId');
               if (purchasingOrganizationId) auth.purchasingOrganizationId = purchasingOrganizationId;
-              const siteGroupId = readContext('x-sg-id', 'sgId');
-              if (siteGroupId) auth.siteGroupId = siteGroupId;
               const legalEntityId = readContext('x-le-id', 'leId');
               if (legalEntityId) auth.legalEntityId = legalEntityId;
             };
@@ -289,10 +277,21 @@ const graphqlBaseOptions = {
     RbacModule,
     // Cloud-signature guard + org-scope/RLS interceptors (global)
     SecurityModule,
+    // One CacheService for every module; each cache keys under its own prefix (site:context, poctx, owner:name, …).
+    // Driver from validated config: lru = in-memory per-instance (default); redis = shared across instances
+    CacheModule.forRootAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        driver: config.get<'lru' | 'redis'>('CACHE_DRIVER') ?? 'lru',
+        lru: { max: 40000 },
+      }),
+    }),
     // Per-site context cache (timezone, currency, group chain)
     SiteContextModule,
     LegalEntityContextModule,
     PurchasingOrgContextModule,
+    SalesOrgContextModule,
     OwnerNamesModule,
 
     // --- Domain modules (services + repositories only) ---
@@ -301,7 +300,6 @@ const graphqlBaseOptions = {
     VerificationDomainModule,
     LegalEntityDomainModule,
     SiteDomainModule,
-    SiteGroupDomainModule,
     PurchasingOrganizationDomainModule,
     CatalogDomainModule,
     OrganizationDomainModule,
@@ -320,22 +318,23 @@ const graphqlBaseOptions = {
       }),
     }),
     // NATS client (gateway mode) — resolves the workspace context from request.auth (site context derives its LE, an
-    // LE context its currency, a purchasing org its sites and the caller's purchasing groups)
+    // LE context its currency, a purchasing org its sites and the caller's purchasing groups, a sales org its LE and
+    // its areas' sites)
     NatsClientModule.forRoot({
-      imports: [SiteContextModule, SiteGroupContextModule, LegalEntityContextModule, PurchasingOrgContextModule],
+      imports: [SiteContextModule, LegalEntityContextModule, PurchasingOrgContextModule, SalesOrgContextModule],
       inject: [
         ConfigService,
         SiteContextResolverService,
-        SiteGroupContextResolverService,
         LegalEntityContextResolverService,
         PurchasingOrgContextResolverService,
+        SalesOrgContextResolverService,
       ],
       useFactory: (
         config: ConfigService,
         siteContextResolver: SiteContextResolverService,
-        siteGroupContextResolver: SiteGroupContextResolverService,
         legalEntityContextResolver: LegalEntityContextResolverService,
         purchasingOrgContextResolver: PurchasingOrgContextResolverService,
+        salesOrgContextResolver: SalesOrgContextResolverService,
       ) => ({
         natsUrl: config.get<string>('NATS_URL'),
         services: [{ name: 'commerce' }, { name: 'communications' }, { name: 'payments' }, { name: 'logistics' }],
@@ -352,9 +351,10 @@ const graphqlBaseOptions = {
               appId: '',
               siteId: '',
               legalEntityId: '',
-              siteGroupId: '',
+              salesOrgId: '',
               purchasingOrgId: '',
               purchasingOrgIds: '',
+              salesOrgIds: '',
               purchasingGroupIds: '',
               siteIds: '',
               siteContexts: '',
@@ -376,15 +376,17 @@ const graphqlBaseOptions = {
           if (auth.siteId) {
             const siteContext = await siteContextResolver.resolve(auth.siteId);
             const purchasingOrgIds = await purchasingOrgContextResolver.resolveSitePurchasingOrgIds(auth.siteId);
+            const salesOrgIds = await salesOrgContextResolver.resolveSiteSalesOrgIds(auth.siteId);
             return {
               orgId,
               userId,
               appId,
               siteId: auth.siteId,
               legalEntityId: siteContext.legalEntityId,
-              siteGroupId: '',
+              salesOrgId: '',
               purchasingOrgId: '',
               purchasingOrgIds: purchasingOrgIds.join(','),
+              salesOrgIds: salesOrgIds.join(','),
               purchasingGroupIds: '',
               siteIds: '',
               siteContexts: encodeSiteContexts([
@@ -401,7 +403,30 @@ const graphqlBaseOptions = {
             };
           }
 
-          // A purchasing-org workspace carries its sites (as a site group does) with each site's context, and the
+          // A sales-org workspace carries its legal entity with that entity's currency, and the sites delivering for its
+          // areas
+          if (auth.salesOrganizationId) {
+            const salesOrgContext = await salesOrgContextResolver.resolve(auth.salesOrganizationId);
+            return {
+              orgId,
+              userId,
+              appId,
+              siteId: '',
+              legalEntityId: salesOrgContext.legalEntityId,
+              salesOrgId: auth.salesOrganizationId,
+              purchasingOrgId: '',
+              purchasingOrgIds: '',
+              salesOrgIds: '',
+              purchasingGroupIds: '',
+              siteIds: salesOrgContext.siteContexts.map((site) => site.siteId).join(','),
+              siteContexts: encodeSiteContexts(salesOrgContext.siteContexts),
+              siteTimezone: '',
+              leCurrencyCode: salesOrgContext.leCurrencyCode,
+              platform,
+            };
+          }
+
+          // A purchasing-org workspace carries its sites with each site's context, and the
           // purchasing groups the caller is limited to (empty = every group)
           if (auth.purchasingOrganizationId) {
             const siteContexts = await purchasingOrgContextResolver.resolveSiteContexts(auth.purchasingOrganizationId);
@@ -415,9 +440,10 @@ const graphqlBaseOptions = {
               appId,
               siteId: '',
               legalEntityId: '',
-              siteGroupId: '',
+              salesOrgId: '',
               purchasingOrgId: auth.purchasingOrganizationId,
               purchasingOrgIds: '',
+              salesOrgIds: '',
               purchasingGroupIds: purchasingGroupIds.join(','),
               siteIds: siteContexts.map((site) => site.siteId).join(','),
               siteContexts: encodeSiteContexts(siteContexts),
@@ -427,7 +453,6 @@ const graphqlBaseOptions = {
             };
           }
 
-          const siteIds = auth.siteGroupId ? await siteGroupContextResolver.resolveSiteIds(auth.siteGroupId) : [];
           const legalEntityContext = auth.legalEntityId
             ? await legalEntityContextResolver.resolve(auth.legalEntityId)
             : undefined;
@@ -435,7 +460,7 @@ const graphqlBaseOptions = {
             ? await purchasingOrgContextResolver.resolveLegalEntity(auth.legalEntityId)
             : undefined;
 
-          // Group / LE / org workspaces pass their own context through, an LE its currency, its sites' contexts and the
+          // LE / org workspaces pass their own context through, an LE its currency, its sites' contexts and the
           // purchasing orgs serving them too; empty values are omitted from the headers
           return {
             orgId,
@@ -443,11 +468,12 @@ const graphqlBaseOptions = {
             appId,
             siteId: '',
             legalEntityId: auth.legalEntityId ?? '',
-            siteGroupId: auth.siteGroupId ?? '',
+            salesOrgId: '',
             purchasingOrgId: '',
             purchasingOrgIds: legalEntityPurchasing?.purchasingOrgIds.join(',') ?? '',
+            salesOrgIds: '',
             purchasingGroupIds: '',
-            siteIds: siteIds.join(','),
+            siteIds: '',
             siteContexts: legalEntityPurchasing ? encodeSiteContexts(legalEntityPurchasing.siteContexts) : '',
             siteTimezone: '',
             leCurrencyCode: legalEntityContext?.leCurrencyCode ?? '',
@@ -508,19 +534,7 @@ const graphqlBaseOptions = {
     // Signed internal storage endpoint (org-storage) — deliberately unprefixed so its path matches the Ed25519-signed
     // request path, same as GiteaInternalModule
     StorageInternalModule,
-    RouterModule.register([
-      {
-        path: 'commerce-api',
-        module: CommerceGatewayModule,
-        children: [
-          PoSuppliersGatewayModule,
-          PoSupplierPricingGatewayModule,
-          PoPurchasesGatewayModule,
-          PoPurchaseOrdersGatewayModule,
-          PoQuotationsGatewayModule,
-        ],
-      },
-    ]),
+    RouterModule.register([{ path: 'commerce-api', module: CommerceGatewayModule }]),
     RouterModule.register([{ path: 'communications-api', module: CommunicationsGatewayModule }]),
     RouterModule.register([{ path: 'gitea-api', module: GiteaGatewayModule }]),
     RouterModule.register([{ path: 'account', module: AccountModule }]),

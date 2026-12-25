@@ -1,38 +1,21 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
-import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
-import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { NatsHeaders } from '@vritti/platform/tenancy';
-import { cartItems, carts, offerings, offeringVariants, parties } from '@/db/schema';
-import { CartDetailDto, CartDto, CartItemDto, type CartItemRow, StaffCartItemDto } from '../dto/entity/cart.dto';
+import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { type Cart, cartItems, carts, offerings, offeringVariants, parties } from '@/db/schema';
+import { CartDetailDto, type CartLineRow } from '../dto/entity/cart.dto';
 import { CartCountsDto } from '../dto/entity/cart-counts.dto';
-import type { CartSiteScopeDto } from '../dto/request/cart-request.dto';
 import { CartItemsDomainRepository } from '../repositories/cart-items.repository';
-import { CartsDomainRepository } from '../repositories/carts.repository';
+import { type CartKey, type CartScope, CartsDomainRepository } from '../repositories/carts.repository';
 
 // The bound the `ck_cart_items_quantity` CHECK enforces. Kept in step with it by hand
 const MAX_QUANTITY = 99;
 
-// The request's context moved to one site: its own legal entity and timezone, no group — the reach a cart is read under
-function siteScope(headers: NatsHeaders, site: CartSiteScopeDto): NatsHeaders {
-  return {
-    ...headers,
-    siteId: site.siteId,
-    legalEntityId: site.legalEntityId,
-    siteTimezone: site.timezone,
-    siteGroupId: '',
-    purchasingOrgId: '',
-    purchasingOrgIds: '',
-    purchasingGroupIds: '',
-    siteIds: '',
-    siteContexts: '',
-  };
-}
-
+// A cart holds what a customer means to buy from one sales organization through one channel. It knows its lines and
+// the site each ships from; what a line costs is the catalog's to say, so reads here are unpriced
 @Injectable()
 export class CartsDomainService {
   private readonly logger = new Logger(CartsDomainService.name);
@@ -40,6 +23,7 @@ export class CartsDomainService {
   // What the table may filter, search and sort on
   private static readonly FIELD_MAP: FieldMap = {
     partyName: { column: parties.displayName, type: 'string' },
+    distributionChannelId: { column: carts.distributionChannelId, type: 'string' },
     createdAt: { column: carts.createdAt, type: 'string' },
     updatedAt: { column: carts.updatedAt, type: 'string' },
   };
@@ -66,114 +50,105 @@ export class CartsDomainService {
   constructor(
     private readonly repository: CartsDomainRepository,
     private readonly itemsRepository: CartItemsDomainRepository,
-    private readonly db: PrimaryDatabaseService,
   ) {}
 
-  // Opens a cart for a shopper
-  async create(input: { partyId: string }): Promise<CreateResponseDto<CartDetailDto>> {
-    const { cart, opened } = await this.repository.findOrCreateForParty(input.partyId);
-    if (opened) this.logger.log(`cart ${cart.id} opened for party ${input.partyId}`);
-
-    // The one read that earns its keep: the shopper's name lives on `parties`, and the caller wants to show whose
-    // cart this is.
-    return {
-      success: true,
-      message: opened ? 'Cart opened.' : 'They already have a cart here.',
-      data: await this.findById(cart.id),
-    };
+  // Opens a cart for a shopper, or returns the one they already hold
+  async open(scope: CartScope, partyId: string): Promise<{ cart: Cart; opened: boolean }> {
+    const result = await this.repository.findOrCreateForParty(scope, partyId);
+    if (result.opened) this.logger.log(`cart ${result.cart.id} opened for party ${partyId}`);
+    return result;
   }
 
-  // Adds a product to the cart, opening one if this is the shopper's first line here
-  async addItem(input: {
-    partyId: string;
-    code: string;
-    quantity: number;
-    currencyCode: string;
-    appId?: string | null;
-  }): Promise<CartDto> {
-    const quantity = this.requireQuantity(input.quantity);
-
-    const { cart } = await this.repository.findOrCreateForParty(input.partyId);
-    await this.repository.upsertItem(cart.id, input.code, quantity);
-    this.logger.log(`cart ${cart.id} — party ${input.partyId} added ${input.code} x${quantity}`);
-
-    return this.find(input.partyId, input.currencyCode, input.appId);
+  // Adds a product to the shopper's cart, opening one if this is their first line; the line ships from the given site
+  async addItem(
+    scope: CartScope,
+    partyId: string,
+    line: { code: string; quantity: number; deliveringSiteId: string | null },
+  ): Promise<Cart> {
+    const quantity = CartsDomainService.requireQuantity(line.quantity);
+    const { cart } = await this.open(scope, partyId);
+    await this.repository.upsertItem(cart, line.code, quantity, line.deliveringSiteId);
+    this.logger.log(`cart ${cart.id} — party ${partyId} added ${line.code} x${quantity}`);
+    return cart;
   }
 
-  // Adds a line to one of the person's carts, on their behalf
-  async addItemForCart(input: {
-    cartId: string;
-    partyId: string;
-    offeringVariantId: string;
-    quantity: number;
-    currencyCode: string;
-    appId?: string | null;
-  }): Promise<StaffCartItemDto[]> {
-    const quantity = this.requireQuantity(input.quantity);
-
-    await this.repository.upsertItem(input.cartId, await this.requireCode(input.offeringVariantId), quantity);
-    this.logger.log(`cart ${input.cartId} — staff added ${input.offeringVariantId} x${quantity}`);
-    return this.findAllForParty(input.partyId, input.currencyCode, input.appId);
+  // Adds a line to a cart on a shopper's behalf, naming the product by its variant
+  async addItemToCart(
+    cartId: string,
+    line: { offeringVariantId: string; quantity: number; deliveringSiteId: string | null },
+  ): Promise<Cart> {
+    const quantity = CartsDomainService.requireQuantity(line.quantity);
+    const cart = await this.requireCartById(cartId);
+    await this.repository.upsertItem(
+      cart,
+      await this.requireCode(line.offeringVariantId),
+      quantity,
+      line.deliveringSiteId,
+    );
+    this.logger.log(`cart ${cartId} — staff added ${line.offeringVariantId} x${quantity}`);
+    return cart;
   }
 
   // Sets a line to an exact quantity. Zero is not accepted — removing is its own operation
-  async updateItem(input: {
-    partyId: string;
-    code: string;
-    quantity: number;
-    currencyCode: string;
-    appId?: string | null;
-  }): Promise<CartDto> {
-    const quantity = this.requireQuantity(input.quantity);
-    const cart = await this.requireCart(input.partyId);
-
-    const updated = await this.repository.setItemQuantity(cart.id, input.code, quantity);
+  async updateItem(scope: CartKey, partyId: string, code: string, quantity: number): Promise<Cart> {
+    const cart = await this.requireCart(scope, partyId);
+    const updated = await this.repository.setItemQuantity(cart.id, code, CartsDomainService.requireQuantity(quantity));
     if (!updated) throw new NotFoundException('That item is not in your cart.');
-
-    return this.find(input.partyId, input.currencyCode, input.appId);
+    return cart;
   }
 
   // Sets a line to an exact quantity on a shopper's behalf
-  async updateItemForCart(input: {
-    cartId: string;
-    partyId: string;
-    offeringVariantId: string;
-    quantity: number;
-    currencyCode: string;
-    appId?: string | null;
-  }): Promise<StaffCartItemDto[]> {
-    const quantity = this.requireQuantity(input.quantity);
-    const code = await this.requireCode(input.offeringVariantId);
-    const updated = await this.repository.setItemQuantity(input.cartId, code, quantity);
+  async updateItemInCart(cartId: string, offeringVariantId: string, quantity: number): Promise<Cart> {
+    const cart = await this.requireCartById(cartId);
+    const code = await this.requireCode(offeringVariantId);
+    const updated = await this.repository.setItemQuantity(cartId, code, CartsDomainService.requireQuantity(quantity));
     if (!updated) throw new NotFoundException('That item is not in their cart.');
-    return this.findAllForParty(input.partyId, input.currencyCode, input.appId);
+    return cart;
   }
 
-  // Takes paid-for quantities out of the shopper's cart, leaving anything added since checkout
-  async consumeOrderedLines(partyId: string, lines: { code: string; quantity: number }[]): Promise<void> {
-    const cart = await this.repository.findByParty(partyId);
-    if (!cart) return;
-    for (const line of lines) {
-      await this.repository.consumeItem(cart.id, line.code, line.quantity);
+  // Sets the store a shopper buys from, or clears it; every line then ships from the sites given for it
+  async setSelectedSite(
+    cart: Cart,
+    selectedSiteId: string | null,
+    lineSites: { code: string; deliveringSiteId: string | null }[],
+  ): Promise<void> {
+    await this.repository.update(cart.id, { selectedSiteId });
+    await this.setDeliveringSites(cart.id, lineSites);
+  }
+
+  // Records the site each given line ships from
+  async setDeliveringSites(
+    cartId: string,
+    lineSites: { code: string; deliveringSiteId: string | null }[],
+  ): Promise<void> {
+    for (const line of lineSites) {
+      await this.repository.setItemDeliveringSite(cartId, line.code, line.deliveringSiteId);
     }
-    this.logger.log(`cart ${cart.id} — consumed ${pluralize('paid line', lines.length, true)} for party ${partyId}`);
   }
 
-  // Empties the cart, keeping it open
-  async clear(partyId: string): Promise<SuccessResponseDto> {
-    const cart = await this.repository.findByParty(partyId);
+  // Takes paid-for quantities out of a cart, leaving anything added since checkout
+  async consumeOrderedLines(cartId: string, lines: { code: string; quantity: number }[]): Promise<void> {
+    for (const line of lines) {
+      await this.repository.consumeItem(cartId, line.code, line.quantity);
+    }
+    this.logger.log(`cart ${cartId} — consumed ${pluralize('paid line', lines.length, true)}`);
+  }
+
+  // Empties the shopper's cart, keeping it open
+  async clear(scope: CartKey, partyId: string): Promise<SuccessResponseDto> {
+    const cart = await this.repository.findByParty(scope, partyId);
     if (cart) await this.repository.deleteAllItems(cart.id);
     return { success: true, message: 'Cart emptied.' };
   }
 
-  // One cart
+  // One cart with the shopper it belongs to
   async findById(id: string): Promise<CartDetailDto> {
     const cart = await this.repository.findByIdWithParty(id);
     if (!cart) throw new NotFoundException('Cart not found.');
     return CartDetailDto.from(cart);
   }
 
-  // The carts open at this workspace
+  // The carts open in this workspace
   async findForTable(state: TableState): Promise<{ result: CartDetailDto[]; count: number }> {
     const where =
       and(
@@ -189,31 +164,23 @@ export class CartsDomainService {
       limit,
       offset,
     });
-
     return { result: result.map((row) => CartDetailDto.from(row)), count };
   }
 
-  // One cart's items for the data table, priced by the reader's catalogue when they have one
-  async findItemsForTable(
-    cartId: string,
-    state: TableState,
-    currencyCode: string,
-    appId?: string | null,
-  ): Promise<{ result: CartItemDto[]; count: number }> {
+  // One page of a cart's lines for the data table
+  async findLinesForTable(cartId: string, state: TableState): Promise<{ result: CartLineRow[]; count: number }> {
     const where = and(
       FilterProcessor.buildWhere(state.filters, CartsDomainService.ITEM_FIELD_MAP),
       FilterProcessor.buildSearch(state.search, CartsDomainService.ITEM_SEARCH_FIELD_MAP),
     );
     const orderBy = FilterProcessor.buildOrderBy(state.sort, CartsDomainService.ITEM_FIELD_MAP);
     const { limit = 20, offset = 0 } = state.pagination;
-
-    const { result, count } = await this.itemsRepository.findForTable(
-      cartId,
-      { where, orderBy: orderBy.length > 0 ? orderBy : [asc(cartItems.createdAt)], limit, offset },
-      currencyCode,
-      appId,
-    );
-    return { result: result.map((row) => CartItemDto.from(row)), count };
+    return this.itemsRepository.findForTable(cartId, {
+      where,
+      orderBy: orderBy.length > 0 ? orderBy : [asc(cartItems.createdAt)],
+      limit,
+      offset,
+    });
   }
 
   // Counts a cart's lines, for its Items tab
@@ -221,128 +188,76 @@ export class CartsDomainService {
     return CartCountsDto.from(await this.repository.findCountsOrThrow(id));
   }
 
-  // How many of each product the party holds in their cart at this workspace
-  findQuantities(partyId: string): Promise<{ code: string; quantity: number }[]> {
-    return this.repository.findQuantitiesForParty(partyId);
+  // The shopper's cart with a sales organization through one channel, when they hold one
+  findCart(scope: CartKey, partyId: string): Promise<Cart | undefined> {
+    return this.repository.findByParty(scope, partyId);
   }
 
-  // Its lines, priced by the catalogue the caller reads from
-  async findItemsById(id: string, currencyCode: string, appId?: string | null): Promise<CartDto> {
-    const items = await this.itemsRepository.findByCart(id, currencyCode, appId);
-    return CartDto.from(currencyCode, items);
+  // A cart by its id, throwing when this workspace cannot reach it
+  async requireCartById(id: string): Promise<Cart> {
+    const cart = await this.repository.findById(id);
+    if (!cart) throw new NotFoundException('Cart not found.');
+    return cart;
   }
 
-  // The cart, or an empty one. Never opens a cart
-  async find(partyId: string, currencyCode: string, appId?: string | null): Promise<CartDto> {
-    const cart = await this.repository.findByParty(partyId);
-    if (!cart) return CartDto.from(currencyCode, []);
-
-    const items = await this.itemsRepository.findByCart(cart.id, currencyCode, appId);
-    return CartDto.from(currencyCode, items);
+  // Every cart a person holds that this workspace can reach
+  findCartsOfParty(partyId: string): Promise<Cart[]> {
+    return this.repository.findAllByParty(partyId);
   }
 
-  // Reads the party's cart at each site under that site's own reach, since a cart is site-owned and its prices
-  // only resolve from the site's catalogue; sites with an empty cart are left out
-  async findAtSites(
-    partyId: string,
-    currencyCode: string,
-    appId: string | null | undefined,
-    sites: CartSiteScopeDto[],
-    headers: NatsHeaders,
-  ): Promise<{ siteId: string; cart: CartDto }[]> {
-    const carts: { siteId: string; cart: CartDto }[] = [];
-    for (const site of sites) {
-      const cart = await this.db.runWithRlsContext(siteScope(headers, site), () =>
-        this.find(partyId, currencyCode, appId),
-      );
-      if (cart.items.length > 0) carts.push({ siteId: site.siteId, cart });
-    }
-    return carts;
+  // The lines of one cart, oldest first
+  findLines(cartId: string): Promise<CartLineRow[]> {
+    return this.itemsRepository.findByCart(cartId);
   }
 
-  // The lines of the party's cart at each site, priced as `find` prices them and read under that site's own reach —
-  // what a checkout across stores freezes; sites with no lines are left out
-  async findForCheckoutAtSites(
-    partyId: string,
-    currencyCode: string,
-    appId: string | null | undefined,
-    sites: CartSiteScopeDto[],
-    headers: NatsHeaders,
-  ): Promise<{ siteId: string; legalEntityId: string; cartId: string; lines: CartItemRow[] }[]> {
-    const carts: { siteId: string; legalEntityId: string; cartId: string; lines: CartItemRow[] }[] = [];
-    for (const site of sites) {
-      const checkout = await this.db.runWithRlsContext(siteScope(headers, site), () =>
-        this.findForCheckout(partyId, currencyCode, appId),
-      );
-      if (checkout && checkout.lines.length > 0) {
-        carts.push({ siteId: site.siteId, legalEntityId: site.legalEntityId, ...checkout });
-      }
-    }
-    return carts;
+  // The lines of several carts, oldest first
+  findLinesOfCarts(cartIds: string[]): Promise<CartLineRow[]> {
+    return this.itemsRepository.findByCarts(cartIds);
   }
 
-  // The cart's lines priced exactly as `find` prices them, with the cart they sit in — what checkout snapshots
-  async findForCheckout(
-    partyId: string,
-    currencyCode: string,
-    appId?: string | null,
-  ): Promise<{ cartId: string; lines: CartItemRow[] } | null> {
-    const cart = await this.repository.findByParty(partyId);
-    if (!cart) return null;
-    return { cartId: cart.id, lines: await this.itemsRepository.findByCart(cart.id, currencyCode, appId) };
-  }
-
-  // Every cart line a person holds, across every outlet
-  async findAllForParty(partyId: string, currencyCode: string, appId?: string | null): Promise<StaffCartItemDto[]> {
-    const rows = await this.itemsRepository.findAllForParty(partyId, currencyCode, appId);
-    return rows.map((row) => StaffCartItemDto.fromStaffRow(row));
+  // How many of each product the party holds in their cart
+  findQuantities(scope: CartKey, partyId: string): Promise<{ code: string; quantity: number }[]> {
+    return this.repository.findQuantitiesForParty(scope, partyId);
   }
 
   // Closes a cart outright — the lines go with it
   async delete(id: string): Promise<SuccessResponseDto> {
-    await this.findById(id);
+    await this.requireCartById(id);
     await this.repository.delete(id);
     return { success: true, message: 'Cart closed.' };
   }
 
-  async removeItem(partyId: string, code: string, currencyCode: string, appId?: string | null): Promise<CartDto> {
-    const cart = await this.requireCart(partyId);
-
+  // Removes a line from the shopper's cart
+  async removeItem(scope: CartKey, partyId: string, code: string): Promise<Cart> {
+    const cart = await this.requireCart(scope, partyId);
     const removed = await this.repository.deleteItem(cart.id, code);
     if (removed === 0) throw new NotFoundException('That item is not in your cart.');
-
-    return this.find(partyId, currencyCode, appId);
+    return cart;
   }
 
   // Removes a line on a shopper's behalf
-  async removeItemForCart(input: {
-    cartId: string;
-    partyId: string;
-    offeringVariantId: string;
-    currencyCode: string;
-    appId?: string | null;
-  }): Promise<StaffCartItemDto[]> {
-    const removed = await this.repository.deleteItem(input.cartId, await this.requireCode(input.offeringVariantId));
+  async removeItemFromCart(cartId: string, offeringVariantId: string): Promise<Cart> {
+    const cart = await this.requireCartById(cartId);
+    const removed = await this.repository.deleteItem(cartId, await this.requireCode(offeringVariantId));
     if (removed === 0) throw new NotFoundException('That item is not in their cart.');
-    return this.findAllForParty(input.partyId, input.currencyCode, input.appId);
+    return cart;
   }
 
   // The shopper's cart here, or a refusal — for the operations that edit an existing line
-  private async requireCart(partyId: string) {
-    const cart = await this.repository.findByParty(partyId);
+  private async requireCart(scope: CartKey, partyId: string): Promise<Cart> {
+    const cart = await this.repository.findByParty(scope, partyId);
     if (!cart) throw new NotFoundException('That item is not in your cart.');
     return cart;
   }
 
-  // Rejected here rather than left to the CHECK constraint Staff screens address a product by id; a line is keyed by
-  // code, so the id is translated once at the edge.
+  // Staff screens address a product by id; a line is keyed by code, so the id is translated once at the edge
   private async requireCode(offeringVariantId: string): Promise<string> {
     const code = await this.repository.findCodeByVariantId(offeringVariantId);
     if (!code) throw new NotFoundException('That product no longer exists.');
     return code;
   }
 
-  private requireQuantity(quantity: number): number {
+  private static requireQuantity(quantity: number): number {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       throw new ConflictException({
         label: 'Invalid Quantity',

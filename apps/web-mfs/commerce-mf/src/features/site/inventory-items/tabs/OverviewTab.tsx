@@ -1,13 +1,20 @@
+import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
+import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { useDialog } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { useInventoryItemStocks, useSiteItem } from '@/hooks/site/inventory-items';
+import { Pencil } from 'lucide-react';
+import { useInventoryItemStocks, useItemValuation, useSiteItem } from '@/hooks/site/inventory-items';
 import {
   type InventoryItemData,
   inventoryItemTypeConfig,
   inventoryPickStrategyConfig,
   inventoryTrackingConfig,
 } from '@/schemas/inventory-items';
+import { PRICE_CONTROL_LABEL } from '@/schemas/item-valuation';
+import { ItemValuationDialog } from '../forms/ItemValuationDialog';
 
 interface OverviewTabProps {
   item: InventoryItemData;
@@ -16,6 +23,8 @@ interface OverviewTabProps {
 export const OverviewTab = ({ item }: OverviewTabProps) => {
   const { data: stocks = [] } = useInventoryItemStocks(item.id);
   const { data: siteItem } = useSiteItem(item.id);
+  const { data: valuation } = useItemValuation(item.id, !!siteItem);
+  const valuationDialog = useDialog();
 
   const totalStocked = stocks.reduce((sum, row) => sum + row.stockedQuantity, 0);
   const totalReserved = stocks.reduce((sum, row) => sum + row.reservedQuantity, 0);
@@ -51,6 +60,41 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
             <DetailField label="Group Code" type="string" value={siteItem?.purchasingGroupCode} mono />
           </div>
         </div>
+
+        {valuation && (
+          <div className="border-t pt-6">
+            <div className="mb-4 flex items-center justify-between gap-4">
+              <Typography variant="subtitle2">Valuation at This Site</Typography>
+              <Button
+                size="sm"
+                variant="outline"
+                permission={SITE_INVENTORY_ITEMS.setup.edit}
+                startAdornment={<Pencil className="size-4" />}
+                onClick={valuationDialog.open}
+              >
+                Change Valuation
+              </Button>
+            </div>
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+              <DetailField label="Price Control" type="string" value={PRICE_CONTROL_LABEL[valuation.priceControl]} />
+              <DetailField label={`Price Per ${item.uomSymbol}`} type="currency" value={valuation.valuationPrice} />
+            </div>
+            <Dialog
+              handle={valuationDialog}
+              icon={Pencil}
+              title="Change Valuation"
+              description={item.name}
+              content={(close) => (
+                <ItemValuationDialog
+                  valuation={valuation}
+                  uomSymbol={item.uomSymbol}
+                  onSuccess={close}
+                  onCancel={close}
+                />
+              )}
+            />
+          </div>
+        )}
 
         <div className="border-t pt-6">
           <h3 className="mb-4 text-sm font-semibold">Stock Summary</h3>

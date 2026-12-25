@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import { ConflictException, ForbiddenException } from '@vritti/api-sdk/exceptions';
+import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { OfferingVariantsDomainRepository } from '../repositories/offering-variants.repository';
 import { OfferingVariantsDomainService } from './offering-variants.service';
 
@@ -9,7 +9,7 @@ function setup(openCheckouts: number) {
   const deleteVariantValues = jest.fn();
   const repository = {
     findById: jest.fn().mockResolvedValue({ id: 'variant-1', offeringId: 'offering-1', code: 'tea-500g' }),
-    findOffering: jest.fn().mockResolvedValue({ id: 'offering-1', name: 'Tea', isOwned: true }),
+    findOffering: jest.fn().mockResolvedValue({ id: 'offering-1', name: 'Tea' }),
     countOpenCheckouts: jest.fn().mockResolvedValue(openCheckouts),
     transaction: jest.fn((fn: () => Promise<void>) => fn()),
     deleteVariantValues,
@@ -35,11 +35,11 @@ describe('OfferingVariantsDomainService delete', () => {
   });
 });
 
-function setupBulk(rows: { id: string; code: string; openCheckouts: number }[], isOwned = true) {
+function setupBulk(rows: { id: string; code: string; openCheckouts: number }[]) {
   const bulkDelete = jest.fn();
   const deleteVariantValues = jest.fn();
   const repository = {
-    findOffering: jest.fn().mockResolvedValue({ id: 'offering-1', code: 'tea', name: 'Tea', isOwned }),
+    findOffering: jest.fn().mockResolvedValue({ id: 'offering-1', code: 'tea', name: 'Tea' }),
     findManyForDelete: jest.fn().mockResolvedValue(rows),
     transaction: jest.fn((fn: () => Promise<void>) => fn()),
     deleteVariantValues,
@@ -77,14 +77,6 @@ describe('OfferingVariantsDomainService bulkDelete', () => {
         { field: 'ids.variant-2', message: '"tea-500g" is in 2 checkouts still waiting to become an order.' },
       ],
     });
-    expect(bulkDelete).not.toHaveBeenCalled();
-  });
-
-  it('deletes none when the offering belongs to a wider scope', async () => {
-    const { service, bulkDelete } = setupBulk([{ id: 'variant-1', code: 'tea-250g', openCheckouts: 0 }], false);
-    await expect(service.bulkDelete({ offeringId: 'offering-1', ids: ['variant-1'] })).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
     expect(bulkDelete).not.toHaveBeenCalled();
   });
 });

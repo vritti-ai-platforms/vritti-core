@@ -3,7 +3,7 @@ import { type ServiceType, ServiceTypeValues } from '@/db/schema';
 import { AssignedLegalEntityResponseDto } from '../../../../user-permissions/dto/response/assigned-legal-entity-response.dto';
 import { AssignedPurchasingOrgResponseDto } from '../../../../user-permissions/dto/response/assigned-purchasing-org-response.dto';
 import { AssignedRoleResponseDto } from '../../../../user-permissions/dto/response/assigned-role-response.dto';
-import { AssignedSiteGroupResponseDto } from '../../../../user-permissions/dto/response/assigned-site-group-response.dto';
+import { AssignedSalesOrgResponseDto } from '../../../../user-permissions/dto/response/assigned-sales-org-response.dto';
 import { AssignedSiteResponseDto } from '../../../../user-permissions/dto/response/assigned-site-response.dto';
 import { PermissionFeatureDto } from '../../../../user-permissions/dto/response/permissions-response.dto';
 
@@ -30,7 +30,7 @@ export class AuthOrgDto {
   @ApiProperty() id: string;
   @ApiProperty() name: string;
   @ApiProperty() subdomain: string;
-  @ApiProperty({ description: 'ISO 4217 currency of org and site-group workspaces', example: 'INR' })
+  @ApiProperty({ description: 'ISO 4217 currency of the org workspace', example: 'INR' })
   defaultCurrencyCode: string;
   @ApiProperty({ description: 'ISO 3166-1 alpha-2 country of the organization', example: 'IN' })
   countryCode: string;
@@ -51,10 +51,10 @@ export class AuthResponseDto {
   @ApiPropertyOptional({ type: [AssignedSiteResponseDto] }) sites?: AssignedSiteResponseDto[];
   @ApiPropertyOptional({ type: [AssignedLegalEntityResponseDto] })
   legalEntities?: AssignedLegalEntityResponseDto[];
-  @ApiPropertyOptional({ type: [AssignedSiteGroupResponseDto] })
-  siteGroups?: AssignedSiteGroupResponseDto[];
   @ApiPropertyOptional({ type: [AssignedPurchasingOrgResponseDto] })
   purchasingOrganizations?: AssignedPurchasingOrgResponseDto[];
+  @ApiPropertyOptional({ type: [AssignedSalesOrgResponseDto] })
+  salesOrganizations?: AssignedSalesOrgResponseDto[];
   @ApiPropertyOptional({ type: [AssignedRoleResponseDto] })
   assignments?: AssignedRoleResponseDto[];
   @ApiPropertyOptional({
@@ -72,7 +72,7 @@ export class AuthResponseDto {
       items: { $ref: '#/components/schemas/PermissionFeatureDto' },
     },
   })
-  featuresByGroupId?: Record<string, PermissionFeatureDto[]>;
+  featuresByPurchasingOrgId?: Record<string, PermissionFeatureDto[]>;
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: {
@@ -80,7 +80,7 @@ export class AuthResponseDto {
       items: { $ref: '#/components/schemas/PermissionFeatureDto' },
     },
   })
-  featuresByPurchasingOrgId?: Record<string, PermissionFeatureDto[]>;
+  featuresBySalesOrgId?: Record<string, PermissionFeatureDto[]>;
   @ApiPropertyOptional({
     type: 'object',
     additionalProperties: {

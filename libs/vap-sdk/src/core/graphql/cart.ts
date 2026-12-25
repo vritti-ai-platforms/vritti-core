@@ -9,5 +9,6 @@ export {
   ClearCartDocument as CLEAR_CART,
   MoneyFieldsFragmentDoc as MoneyFieldsFragment,
   RemoveFromCartDocument as REMOVE_FROM_CART,
+  SelectCartStoreDocument as SELECT_CART_STORE,
   UpdateCartItemDocument as UPDATE_CART_ITEM,
 } from '../gql/graphql.js';

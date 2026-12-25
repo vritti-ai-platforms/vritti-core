@@ -1,4 +1,5 @@
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import {
   type CostedInvoice,
   type CostingDirection,
@@ -13,13 +14,14 @@ export class SupplierBillingRecostingService {
   constructor(
     private readonly costingService: SupplierBillingCostingDomainService,
     private readonly quantsService: InventoryItemQuantsDomainService,
+    private readonly itemValuationService: ItemValuationDomainService,
   ) {}
 
   // Applies or reverses an invoice's final costing and then its landed charges, in the caller's transaction
   async revalue(invoice: CostedInvoice, leCurrencyCode: string, direction: CostingDirection): Promise<void> {
     if (direction === 'reverse') await this.costingService.clearVariances(invoice.id);
-    await this.apply(await this.costingService.planItemCosting(invoice, leCurrencyCode, direction));
-    await this.apply(await this.costingService.planChargeCosting(invoice, leCurrencyCode, direction));
+    await this.apply(invoice, await this.costingService.planItemCosting(invoice, leCurrencyCode, direction));
+    await this.apply(invoice, await this.costingService.planChargeCosting(invoice, leCurrencyCode, direction));
   }
 
   // Runs a change to an invoice inside the caller's transaction; a posted invoice's costing is reversed before the change
@@ -32,12 +34,21 @@ export class SupplierBillingRecostingService {
     return result;
   }
 
-  // Writes a costing plan: the inventory domain removes and books the costs and revalues the quants, the invoice records
-  // its lines' variances
-  private async apply(plan: CostingPlan): Promise<void> {
+  // Writes a costing plan: the inventory domain removes and books the costs and revalues the quants, each item's
+  // valuation price at its site takes the difference in, and the invoice records its lines' variances
+  private async apply(invoice: CostedInvoice, plan: CostingPlan): Promise<void> {
     await this.quantsService.removeCostsBySources(CostSourceTypeValues.SUPPLIER_BILLING, plan.removedCostSourceIds);
     for (const revaluation of plan.revaluations) {
-      await this.quantsService.revalueQuant(revaluation.quantId, revaluation.costDelta, revaluation.onHandDelta);
+      const quant = await this.quantsService.revalueQuant(
+        revaluation.quantId,
+        revaluation.costDelta,
+        revaluation.onHandDelta,
+      );
+      await this.itemValuationService.applyInvoiceDifference(
+        { ...quant, sourceType: CostSourceTypeValues.SUPPLIER_BILLING, sourceId: invoice.id },
+        revaluation.costDelta,
+        revaluation.onHandDelta,
+      );
     }
     for (const booking of plan.bookings) {
       await this.quantsService.bookCost(booking.cost, booking.allocations);

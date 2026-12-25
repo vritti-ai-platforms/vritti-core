@@ -2,21 +2,18 @@ import { Injectable, Logger } from '@nestjs/common';
 import { compareCount, type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, asc, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { ConflictException, ForbiddenException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   BOM_RULES,
-  type CatalogChannelType,
-  CatalogChannelTypeValues,
   catalogListings,
   type FulfilmentType,
   FulfilmentTypeValues,
   offeringDimensions,
   offerings,
   offeringVariants,
-  workspaceScopeOf,
 } from '@/db/schema';
 import { OfferingDto, type OfferingTableRowDto } from '../dto/entity/offering.dto';
 import { OfferingCountsDto } from '../dto/entity/offering-counts.dto';
@@ -27,13 +24,9 @@ import type { SetOfferingStatusDto } from '../dto/request/set-offering-status.dt
 import type { SetOfferingTaxClassDto } from '../dto/request/set-offering-tax-class.dto';
 import type { UpdateOfferingDto } from '../dto/request/update-offering.dto';
 import {
-  type ChannelSlotRow,
-  type ChannelTarget,
-  type OfferingExclusionRow,
+  type OfferingDetailRow,
   OfferingsDomainRepository,
   type OfferingTableRow,
-  type OfferingTargetRow,
-  type OfferingWithOwnership,
 } from '../repositories/offerings.repository';
 
 @Injectable()
@@ -95,14 +88,13 @@ export class OfferingsDomainService {
         variantCount: 0,
         variantsFollowingTaxClassCount: 0,
         variantsMissingBomCount: 0,
-        isOwned: true,
         canDelete: true,
       }),
     };
   }
 
   async update(id: string, data: Omit<UpdateOfferingDto, 'id'>): Promise<SuccessResponseDto> {
-    const existing = await this.requireOwned(id);
+    const existing = await this.requireOffering(id);
 
     if (data.name && data.name.toLowerCase() !== existing.name.toLowerCase()) {
       const duplicate = await this.repository.findByName(data.name);
@@ -122,7 +114,7 @@ export class OfferingsDomainService {
 
   // Sets the offering's tax class and cascades it to every variant that has not been overridden
   async setTaxClass(id: string, data: SetOfferingTaxClassDto): Promise<SuccessResponseDto> {
-    const existing = await this.requireOwned(id);
+    const existing = await this.requireOffering(id);
     if (existing.taxClassId === data.taxClassId) {
       return { success: true, message: `"${existing.name}" already uses that tax class.` };
     }
@@ -145,7 +137,7 @@ export class OfferingsDomainService {
 
   // Changes what the offering is, and cascades to every variant that has not pinned its own.
   async setFulfilment(id: string, data: Omit<SetOfferingFulfilmentDto, 'id'>): Promise<SuccessResponseDto> {
-    const existing = await this.requireOwned(id);
+    const existing = await this.requireOffering(id);
     const next = data.fulfilmentType as FulfilmentType;
     if (existing.fulfilmentType === next) {
       return { success: true, message: `"${existing.name}" is already ${next.toLowerCase()}.` };
@@ -177,7 +169,7 @@ export class OfferingsDomainService {
 
   // An offering with no variants would be available with nothing behind it, so activation is gated on one
   async setStatus(id: string, data: SetOfferingStatusDto): Promise<SuccessResponseDto> {
-    const existing = await this.requireOwned(id);
+    const existing = await this.requireOffering(id);
     if (data.isActive) {
       if (existing.variantCount === 0) {
         throw new ConflictException({
@@ -197,14 +189,6 @@ export class OfferingsDomainService {
       throw new NotFoundException({
         label: 'Offerings Not Found',
         detail: 'Some of the selected offerings no longer exist. Refresh and try again.',
-      });
-    }
-
-    const foreign = rows.filter((row) => !row.isOwned);
-    if (foreign.length > 0) {
-      throw new ForbiddenException({
-        label: 'Not Your Offerings',
-        detail: `${pluralize('offering', foreign.length, true)} in this selection belong to a wider scope. Switch to the workspace that owns them.`,
       });
     }
 
@@ -273,59 +257,10 @@ export class OfferingsDomainService {
       Name: row.name,
       Description: row.description ?? '',
       Fulfilment: row.fulfilmentType,
-      Owner: workspaceScopeOf(row),
       Dimensions: row.dimensionCount,
       Variants: row.variantCount,
       Status: row.isActive ? 'Active' : 'Inactive',
     }));
-  }
-
-  // Where this offering sells, a row per target rather than per channel.
-  //
-  // A channel naming no target is the default every target of its kind inherits, so the row an operator acts
-  // on is the target: one app, one till. Each target's channel is the most specific one that covers it, ranked
-  // the way channelSpecificity ranks them — its own override first, then the narrowest default in reach.
-  // Targets whose catalog carries nothing of this offering are left out; there is nothing to say about them.
-  async findTargetsForOffering(offeringId: string, appIds: string[]): Promise<OfferingTargetRow[]> {
-    await this.findById(offeringId);
-
-    const [slots, listedCounts, exclusions, variants, terminals] = await Promise.all([
-      this.repository.findChannelSlots(),
-      this.repository.findListedCountsByChannel(offeringId),
-      this.repository.findOfferingExclusions(offeringId),
-      this.repository.countVariants(offeringId),
-      this.repository.findPosTerminals(),
-    ]);
-
-    const listedBy = new Map(listedCounts.map((row) => [row.channelId, row.listed]));
-    const rows: OfferingTargetRow[] = [];
-
-    for (const [type, targets] of OfferingsDomainService.targetsByType(appIds, terminals)) {
-      for (const target of targets) {
-        const channel = OfferingsDomainService.channelFor(slots, type, target);
-        if (!channel) continue;
-
-        const listed = listedBy.get(channel.channelId) ?? 0;
-        if (listed === 0) continue;
-
-        rows.push({
-          type,
-          targetId: target.id,
-          targetName: target.name,
-          targetKind: target.kind,
-          catalogId: channel.catalogId,
-          catalogName: channel.catalogName,
-          // An override is this target's own channel; anything else is the default it inherits
-          isAssigned: channel.appId === target.id || channel.terminalId === target.id,
-          isOwn: channel.isOwn,
-          variants,
-          listed,
-          available: listed - OfferingsDomainService.excludedCount(exclusions, channel.channelId, target),
-        });
-      }
-    }
-
-    return rows;
   }
 
   // Counts an offering's dimensions, attributes and variants, one per tab of its detail page
@@ -336,7 +271,7 @@ export class OfferingsDomainService {
   // Deleting cascades into dimensions and variants, so it is blocked while any variant exists — each variant goes
   // through its own delete rules first. Order and checkout lines keep their own copy and lose only the link
   async delete(id: string): Promise<SuccessResponseDto> {
-    const existing = await this.requireOwned(id);
+    const existing = await this.requireOffering(id);
     if (existing.variantCount > 0) {
       throw new ConflictException({
         label: 'Offering In Use',
@@ -368,50 +303,8 @@ export class OfferingsDomainService {
     ];
   }
 
-  // An app is a target of both storefront types; a till is a target of POS alone
-  private static targetsByType(
-    appIds: string[],
-    terminals: { id: string; name: string }[],
-  ): [CatalogChannelType, ChannelTarget[]][] {
-    const apps = appIds.map((id) => ({ id, name: '', kind: 'APP' as const }));
-    const tills = terminals.map((terminal) => ({ ...terminal, kind: 'TERMINAL' as const }));
-    return [
-      [CatalogChannelTypeValues.APP, apps],
-      [CatalogChannelTypeValues.B2B, apps],
-      [CatalogChannelTypeValues.POS, tills],
-    ];
-  }
-
-  // The channel serving one target: its own override if it has one, else the narrowest default in reach.
-  // The slots arrive ranked by specificity, so the first match is the winner.
-  private static channelFor(
-    slots: ChannelSlotRow[],
-    type: CatalogChannelType,
-    target: ChannelTarget,
-  ): ChannelSlotRow | undefined {
-    return slots.find((slot) => {
-      if (slot.type !== type) return false;
-      const named = target.kind === 'APP' ? slot.appId : slot.terminalId;
-      const other = target.kind === 'APP' ? slot.terminalId : slot.appId;
-      return other === null && (named === null || named === target.id);
-    });
-  }
-
-  // Variants this target cannot be offered: the channel's own exclusions plus the ones naming this target
-  private static excludedCount(exclusions: OfferingExclusionRow[], channelId: string, target: ChannelTarget): number {
-    const hit = new Set<string>();
-    for (const exclusion of exclusions) {
-      if (exclusion.channelId !== channelId) continue;
-
-      const forChannel = exclusion.appId === null && exclusion.terminalId === null;
-      const forTarget = target.kind === 'APP' ? exclusion.appId === target.id : exclusion.terminalId === target.id;
-      if (forChannel || forTarget) hit.add(exclusion.variantId);
-    }
-    return hit.size;
-  }
-
   // The code is the first segment of every Code derived from it.
-  private assertCodeChangeable(existing: OfferingWithOwnership): void {
+  private assertCodeChangeable(existing: OfferingDetailRow): void {
     if (existing.variantCount > 0) {
       throw new ConflictException({
         label: 'Code Locked',
@@ -421,16 +314,10 @@ export class OfferingsDomainService {
     }
   }
 
-  // Loads an offering by ID, throwing if not found or owned by a wider scope
-  private async requireOwned(id: string): Promise<OfferingWithOwnership> {
+  // Loads an offering by ID, throwing if not found
+  private async requireOffering(id: string): Promise<OfferingDetailRow> {
     const existing = await this.repository.findDetailById(id);
     if (!existing) throw new NotFoundException('Offering not found.');
-    if (!existing.isOwned) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail: `"${existing.name}" belongs to a wider scope. Switch to the workspace that owns it, or create your own.`,
-      });
-    }
     return existing;
   }
 
@@ -439,20 +326,18 @@ export class OfferingsDomainService {
     return OfferingDto.fromTableRow(row, {
       dimensionCount: row.dimensionCount,
       variantCount: row.variantCount,
-      isOwned: row.isOwned,
-      canDelete: row.isOwned && row.variantCount === 0,
+      canDelete: row.variantCount === 0,
     });
   }
 
   // A SERVICE offering needs no BOM line, so nothing is ever "missing" for one
-  private toDto(row: OfferingWithOwnership): OfferingDto {
+  private toDto(row: OfferingDetailRow): OfferingDto {
     return OfferingDto.from(row, {
       dimensionCount: row.dimensionCount,
       variantCount: row.variantCount,
       variantsFollowingTaxClassCount: row.variantsFollowingTaxClass,
       variantsMissingBomCount: row.fulfilmentType === FulfilmentTypeValues.SERVICE ? 0 : row.variantsWithoutBom,
-      isOwned: row.isOwned,
-      canDelete: row.isOwned && row.variantCount === 0,
+      canDelete: row.variantCount === 0,
     });
   }
 }

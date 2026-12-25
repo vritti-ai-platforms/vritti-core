@@ -1,5 +1,5 @@
 import type { ApolloClient } from '@apollo/client';
-import { APP_LEGAL_ENTITIES_QUERY, APP_SITES_QUERY } from '../graphql/structure.js';
+import { APP_LEGAL_ENTITIES_QUERY, APP_SALES_ORGANIZATIONS_QUERY, APP_SITES_QUERY } from '../graphql/structure.js';
 import { requireData, run } from '../transport/errors.js';
 import { cacheFor } from '../transport/response-cache-store.js';
 import { type RequestContext, withoutWorkspace } from '../types.js';
@@ -26,11 +26,28 @@ export type StructureSite = {
   sortOrder: number;
 };
 
-// Where this storefront may sell from.
+// A channel a sales organization sells through, with the sites that deliver what it sells
+export type StructureSalesChannel = {
+  id: string;
+  code: string;
+  name: string;
+  deliveringSiteIds: string[];
+};
+
+export type StructureSalesOrganization = {
+  id: string;
+  code: string;
+  name: string;
+  legalEntityId: string;
+  sortOrder: number;
+  channels: StructureSalesChannel[];
+};
+
+// Who this storefront may sell for, and where from.
 export function createStructureOperations(client: ApolloClient, context: RequestContext = {}, allowedTypes?: string[]) {
-  // Org scope for both: no workspace header. Asking where one may sell is not asking from inside one.
+  // Org scope for all: no workspace header. Asking where one may sell is not asking from inside one.
   const read = <T>(
-    query: typeof APP_SITES_QUERY | typeof APP_LEGAL_ENTITIES_QUERY,
+    query: typeof APP_SITES_QUERY | typeof APP_LEGAL_ENTITIES_QUERY | typeof APP_SALES_ORGANIZATIONS_QUERY,
     pick: (data: unknown) => T | null | undefined,
     options: { cacheSeconds?: number; variables?: Record<string, unknown> } = {},
   ): Promise<T> => {
@@ -66,6 +83,15 @@ export function createStructureOperations(client: ApolloClient, context: Request
       );
     },
 
+    // The sales organizations this storefront may sell for, each with the channels it sells through.
+    salesOrganizations(options: { cacheSeconds?: number } = {}): Promise<StructureSalesOrganization[]> {
+      return read(
+        APP_SALES_ORGANIZATIONS_QUERY,
+        (data) => (data as { appSalesOrganizations?: StructureSalesOrganization[] } | undefined)?.appSalesOrganizations,
+        { cacheSeconds: options.cacheSeconds },
+      );
+    },
+
     // One store by id, or null — the check a switch runs before writing a session.
     async findSite(
       siteId: string,
@@ -73,6 +99,15 @@ export function createStructureOperations(client: ApolloClient, context: Request
     ): Promise<StructureSite | null> {
       const sites = await this.sites(options);
       return sites.find((site) => site.id === siteId) ?? null;
+    },
+
+    // One sales organization by id, or null.
+    async findSalesOrganization(
+      salesOrganizationId: string,
+      options: { cacheSeconds?: number } = {},
+    ): Promise<StructureSalesOrganization | null> {
+      const organizations = await this.salesOrganizations(options);
+      return organizations.find((organization) => organization.id === salesOrganizationId) ?? null;
     },
 
     // One legal entity by id, or null.

@@ -1,9 +1,12 @@
 import 'reflect-metadata';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
+import { DistributionChannelDomainService } from '@domain/organization/services/distribution-channel.service';
+import { DivisionDomainService } from '@domain/organization/services/division.service';
 import { OrganizationDomainService } from '@domain/organization/services/organization.service';
 import { PurchasingOrganizationDomainService } from '@domain/purchasing-organization/services/purchasing-organization.service';
+import { SalesAreaDomainService } from '@domain/sales-organization/services/sales-area.service';
+import { SalesOrganizationDomainService } from '@domain/sales-organization/services/sales-organization.service';
 import { SiteDomainService } from '@domain/site/services/site.service';
-import { SiteGroupDomainService } from '@domain/site-group/services/site-group.service';
 import { Test } from '@nestjs/testing';
 import { InternalServerErrorException } from '@vritti/api-sdk/exceptions';
 import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -34,7 +37,6 @@ describe('StructureService (legal entity trade names)', () => {
         },
         { provide: LegalEntityDomainService, useValue: legalEntities },
         { provide: SiteDomainService, useValue: { findByOrg: jest.fn().mockResolvedValue([]) } },
-        { provide: SiteGroupDomainService, useValue: { findByOrg: jest.fn().mockResolvedValue([]) } },
         {
           provide: PurchasingOrganizationDomainService,
           useValue: {
@@ -42,6 +44,23 @@ describe('StructureService (legal entity trade names)', () => {
             findMembershipsByOrg: jest.fn().mockResolvedValue([]),
           },
         },
+        {
+          provide: SalesOrganizationDomainService,
+          useValue: {
+            findByOrg: jest.fn().mockResolvedValue([]),
+            findDivisionAssignmentsByOrg: jest.fn().mockResolvedValue([]),
+            findChannelAssignmentsByOrg: jest.fn().mockResolvedValue([]),
+            findDeliveringSitesByOrg: jest.fn().mockResolvedValue([]),
+          },
+        },
+        {
+          provide: SalesAreaDomainService,
+          useValue: {
+            findByOrg: jest.fn().mockResolvedValue([]),
+          },
+        },
+        { provide: DivisionDomainService, useValue: { findByOrg: jest.fn().mockResolvedValue([]) } },
+        { provide: DistributionChannelDomainService, useValue: { findByOrg: jest.fn().mockResolvedValue([]) } },
         { provide: LegalEntityPartiesGatewayService, useValue: parties },
       ],
     }).compile();

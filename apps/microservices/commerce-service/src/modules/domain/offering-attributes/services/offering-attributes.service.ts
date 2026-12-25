@@ -1,10 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OfferingAttributeDto } from '../dto/entity/offering-attribute.dto';
@@ -22,7 +17,7 @@ export class OfferingAttributesDomainService {
 
   // Adds an empty axis to an offering.
   async create(data: CreateOfferingAttributeDto): Promise<CreateResponseDto<OfferingAttributeDto>> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireOffering(data.offeringId);
 
     const sortOrder = await this.repository.nextSortOrder(data.offeringId);
     const attribute = await this.repository.create({
@@ -45,7 +40,7 @@ export class OfferingAttributesDomainService {
   async createWithValuesAndTemplate(
     data: CreateOfferingAttributeWithValuesAndTemplateDto,
   ): Promise<CreateResponseDto<OfferingAttributeDto>> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireOffering(data.offeringId);
     this.assertDistinctValueCodes(data.values);
     await this.assertValuesFromTemplate(data.templateId, data.values);
 
@@ -84,7 +79,7 @@ export class OfferingAttributesDomainService {
 
   // Renames the attribute.
   async update(id: string, data: Omit<UpdateOfferingAttributeDto, 'id'>): Promise<SuccessResponseDto> {
-    const attribute = await this.requireOwnedAttribute(id);
+    const attribute = await this.requireAttribute(id);
     await this.repository.update(id, { name: data.name, description: data.description });
     await this.repository.refreshVariantAttributes(attribute.offeringId);
     return { success: true, message: `"${data.name}" updated.` };
@@ -92,7 +87,7 @@ export class OfferingAttributesDomainService {
 
   // Replaces the attribute's value set.
   async upsertValues(data: UpsertOfferingAttributeValuesDto): Promise<SuccessResponseDto> {
-    const attribute = await this.requireOwnedAttribute(data.attributeId);
+    const attribute = await this.requireAttribute(data.attributeId);
     this.assertDistinctValueCodes(data.values);
 
     const existing = await this.repository.findValuesByAttribute(data.attributeId);
@@ -147,7 +142,7 @@ export class OfferingAttributesDomainService {
 
   // Position drives the order filter groups appear in on a storefront.
   async reorder(offeringId: string, attributeIds: string[]): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(offeringId);
+    const offering = await this.requireOffering(offeringId);
 
     const current = await this.repository.findByOffering(offeringId);
     const currentIds = new Set(current.map((attribute) => attribute.id));
@@ -187,7 +182,7 @@ export class OfferingAttributesDomainService {
   // Blocked while any variant carries a value on this axis — removing it would leave those variants with variants
   // carrying values of an attribute that no longer exists.
   async delete(id: string): Promise<SuccessResponseDto> {
-    const attribute = await this.requireOwnedAttribute(id);
+    const attribute = await this.requireAttribute(id);
     const inUse = await this.repository.countVariantsUsingAttribute(id);
     if (inUse > 0) {
       throw new ConflictException({
@@ -236,23 +231,16 @@ export class OfferingAttributesDomainService {
     }
   }
 
-  private async requireOwnedAttribute(id: string) {
+  private async requireAttribute(id: string) {
     const attribute = await this.repository.findById(id);
     if (!attribute) throw new NotFoundException('Attribute not found.');
-    await this.requireOwnedOffering(attribute.offeringId);
+    await this.requireOffering(attribute.offeringId);
     return attribute;
   }
 
-  // RLS already rejects a write to someone else's offering; this fails earlier with a clearer message
-  private async requireOwnedOffering(offeringId: string) {
-    const offering = await this.repository.findOffering(offeringId, { requireOwned: true });
-    if (!offering) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail:
-          'This offering belongs to a wider scope. Switch to the workspace that owns it to change its attributes.',
-      });
-    }
+  private async requireOffering(offeringId: string) {
+    const offering = await this.repository.findOffering(offeringId);
+    if (!offering) throw new NotFoundException('Offering not found.');
     return offering;
   }
 }

@@ -163,7 +163,6 @@ export const AttributesTab: React.FC<AttributesTabProps> = ({
           <SortableItem key={attribute.id} id={attribute.id}>
             <AttributeCard
               attribute={attribute}
-              canEdit={offering.canEdit}
               permissions={permissions}
               useUpsertValues={useUpsertValues}
               useUpdate={useUpdate}

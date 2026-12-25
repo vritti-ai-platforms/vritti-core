@@ -2,19 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { compareCount, type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, asc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   BOM_RULES,
-  type CatalogChannelType,
-  CatalogChannelTypeValues,
   type FulfilmentType,
   FulfilmentTypeValues,
   type OfferingVariant,
@@ -40,7 +33,6 @@ import type { SetVariantFulfilmentDto } from '../dto/request/set-variant-fulfilm
 import type { SetVariantTaxClassDto } from '../dto/request/set-variant-tax-class.dto';
 import type { UpdateVariantDto } from '../dto/request/update-variant.dto';
 import {
-  type ChannelExclusionTarget,
   type DimensionValueRow,
   type OfferingRef,
   OfferingVariantsDomainRepository,
@@ -150,64 +142,16 @@ export class OfferingVariantsDomainService {
   }
 
   async update(id: string, data: Omit<UpdateVariantDto, 'id'>): Promise<SuccessResponseDto> {
-    const { variant } = await this.requireOwnedVariant(id);
+    const { variant } = await this.requireVariant(id);
     if (data.isActive) await this.assertBomSatisfied(variant);
     await this.repository.update(id, data);
     return { success: true, message: `"${variant.code}" updated.` };
-  }
-
-  // Sets whether one variant is available on one target — one app, one till. The exclusion names that target,
-  // so a sibling inheriting the same channel is untouched. A channel this workspace does not own is refused:
-  // its exclusions belong to the workspace that set it, which is what the row's own policies enforce too.
-  async setTargetAvailability(
-    channelType: CatalogChannelType,
-    targetId: string,
-    targetName: string,
-    variantId: string,
-    availableHere: boolean,
-  ): Promise<SuccessResponseDto> {
-    const channel = await this.repository.findChannelForTarget(channelType, targetId);
-    if (!channel) throw new NotFoundException('This target resolves to no channel.');
-
-    if (!channel.isOwn) {
-      throw new ConflictException({
-        label: 'Inherited Channel',
-        detail: 'This channel is set by a wider scope. Change what it carries where it was set.',
-      });
-    }
-
-    const listings = await this.repository.findListingsForVariant(channel.catalogId, variantId);
-    if (listings.length === 0) {
-      throw new NotFoundException('That variant is not listed in this channel’s catalog.');
-    }
-
-    const kind = OfferingVariantsDomainService.targetKindOf(channel.type);
-    await this.repository.setTargetAvailability(
-      channel.id,
-      { id: targetId, kind },
-      listings.map((listing) => listing.id),
-      availableHere,
-    );
-
-    // Core names an app; a till is commerce's, so it is named here
-    const name = kind === 'TERMINAL' ? ((await this.repository.findTerminalName(targetId)) ?? targetName) : targetName;
-    const code = listings[0].code;
-    return {
-      success: true,
-      message: availableHere ? `"${code}" is now available on "${name}".` : `"${code}" is now excluded from "${name}".`,
-    };
   }
 
   // The batch form of the isActive flip.
   async bulkSetStatus(data: BulkSetVariantsStatusDto): Promise<SuccessResponseDto> {
     const offering = await this.repository.findOffering(data.offeringId);
     if (!offering) throw new NotFoundException('Offering not found.');
-    if (!offering.isOwned) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail: `"${offering.name}" belongs to a wider scope. Switch to the workspace that owns it.`,
-      });
-    }
 
     const variants = await this.repository.findManyInOffering(data.offeringId, data.ids);
     if (variants.length !== data.ids.length) {
@@ -237,7 +181,7 @@ export class OfferingVariantsDomainService {
 
   // The batch form of setTaxClass.
   async bulkSetTaxClass(data: BulkSetVariantsTaxClassDto): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireReachableOffering(data.offeringId);
 
     const variants = await this.requireVariantsInOffering(offering, data.ids);
 
@@ -251,7 +195,7 @@ export class OfferingVariantsDomainService {
 
   // The batch form of clearTaxClassOverride — each selected variant resynchronises with the offering
   async bulkClearTaxClass(data: BulkClearVariantsTaxClassDto): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireReachableOffering(data.offeringId);
     const variants = await this.requireVariantsInOffering(offering, data.ids);
 
     await this.repository.bulkSetTaxClass(data.ids, offering.taxClassId, false);
@@ -264,7 +208,7 @@ export class OfferingVariantsDomainService {
 
   // Replaces every attribute value this variant carries.
   async setAttributes(id: string, valueIds: string[]): Promise<SuccessResponseDto> {
-    const { variant, offering } = await this.requireOwnedVariant(id);
+    const { variant, offering } = await this.requireVariant(id);
 
     const available = await this.repository.findAttributeValues(offering.id);
     const byValueId = new Map(available.map((row) => [row.valueId, row.attributeId]));
@@ -297,7 +241,7 @@ export class OfferingVariantsDomainService {
 
   // The batch form of setAttributes, narrowed to ONE attribute.
   async bulkSetAttribute(data: BulkSetVariantsAttributeDto): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireReachableOffering(data.offeringId);
     const variants = await this.requireVariantsInOffering(offering, data.ids);
 
     const attribute = await this.repository.findAttributeInOffering(data.attributeId, offering.id);
@@ -343,7 +287,7 @@ export class OfferingVariantsDomainService {
 
   // Pins this variant's own tax class, exempting it from the offering's cascade from here on
   async setTaxClass(id: string, data: SetVariantTaxClassDto): Promise<SuccessResponseDto> {
-    const { variant } = await this.requireOwnedVariant(id);
+    const { variant } = await this.requireVariant(id);
     await this.repository.update(id, { taxClassId: data.taxClassId, isTaxClassOverridden: true });
     this.logger.log(`Overrode tax class on variant ${variant.code} (${id})`);
     return { success: true, message: `Tax class overridden on "${variant.code}".` };
@@ -351,7 +295,7 @@ export class OfferingVariantsDomainService {
 
   // Drops the override and resynchronises with the parent offering
   async clearTaxClassOverride(id: string): Promise<SuccessResponseDto> {
-    const { variant, offering } = await this.requireOwnedVariant(id);
+    const { variant, offering } = await this.requireVariant(id);
     if (!variant.isTaxClassOverridden) {
       return { success: true, message: `"${variant.code}" already follows its offering.` };
     }
@@ -362,7 +306,7 @@ export class OfferingVariantsDomainService {
 
   // Pins this variant's own fulfilment type, exempting it from the offering's cascade from here on.
   async setFulfilment(id: string, data: Omit<SetVariantFulfilmentDto, 'id'>): Promise<SuccessResponseDto> {
-    const { variant } = await this.requireOwnedVariant(id);
+    const { variant } = await this.requireVariant(id);
     const next = data.fulfilmentType as FulfilmentType;
     if (variant.fulfilmentType === next && variant.isFulfilmentOverridden) {
       return { success: true, message: `"${variant.code}" already uses that fulfilment type.` };
@@ -376,7 +320,7 @@ export class OfferingVariantsDomainService {
 
   // Drops the override and resynchronises with the parent offering
   async clearFulfilmentOverride(id: string): Promise<SuccessResponseDto> {
-    const { variant, offering } = await this.requireOwnedVariant(id);
+    const { variant, offering } = await this.requireVariant(id);
     if (!variant.isFulfilmentOverridden) {
       return { success: true, message: `"${variant.code}" already follows its offering.` };
     }
@@ -394,16 +338,11 @@ export class OfferingVariantsDomainService {
     return this.toDto(variant);
   }
 
-  // Returns paginated, filtered, sorted variants of one offering for the data table.
-  // `channelId` with its `target` asks for each row's state on that target as part of the same page read, and
-  // answers with the channel facts a caller would otherwise have to resolve again: the catalog these rows are
-  // listed in, and whether the calling workspace set the channel and so may change what it offers.
+  // Returns paginated, filtered, sorted variants of one offering for the data table
   async findForTable(
     offeringId: string,
     state: TableState,
-    channelType?: CatalogChannelType,
-    targetId?: string,
-  ): Promise<{ result: OfferingVariantTableRowDto[]; count: number; catalogName: string; isOwn: boolean }> {
+  ): Promise<{ result: OfferingVariantTableRowDto[]; count: number }> {
     await this.requireReachableOffering(offeringId);
 
     const filterWhere = FilterProcessor.buildWhere(state.filters, OfferingVariantsDomainService.FILTER_FIELD_MAP);
@@ -415,28 +354,14 @@ export class OfferingVariantsDomainService {
     });
     const { limit = 20, offset = 0 } = state.pagination;
 
-    const channel =
-      channelType && targetId ? await this.repository.findChannelForTarget(channelType, targetId) : undefined;
-    const target =
-      channel && targetId
-        ? { id: targetId, kind: OfferingVariantsDomainService.targetKindOf(channel.type) }
-        : undefined;
-
     const { result: rows, count } = await this.repository.findForTable({
       where,
       orderBy: orderBy.length > 0 ? orderBy : [asc(offeringVariants.code)],
       limit,
       offset,
-      channelId: channel?.id,
-      target,
     });
 
-    return {
-      result: rows.map((row) => this.toTableRow(row)),
-      count,
-      catalogName: channel?.catalogName ?? '',
-      isOwn: channel?.isOwn ?? false,
-    };
+    return { result: rows.map((row) => this.toTableRow(row)), count };
   }
 
   // The subset of these codes that name a variant of this offering
@@ -531,7 +456,7 @@ export class OfferingVariantsDomainService {
   }
 
   async delete(id: string): Promise<SuccessResponseDto> {
-    const { variant } = await this.requireOwnedVariant(id);
+    const { variant } = await this.requireVariant(id);
 
     // Order lines keep their own copy of the variant and its bill of materials, so only a checkout still to become
     // orders holds a delete back
@@ -555,7 +480,7 @@ export class OfferingVariantsDomainService {
   // The batch form of delete — refused whole, naming each variant and why, while any selected one is no longer in the
   // offering or a checkout still to become an order holds it
   async bulkDelete(data: BulkDeleteVariantsDto): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireReachableOffering(data.offeringId);
     const requested = [...new Set(data.ids)];
     const variants = await this.repository.findManyForDelete(offering.id, requested);
     const found = new Set(variants.map((variant) => variant.id));
@@ -586,19 +511,13 @@ export class OfferingVariantsDomainService {
     return { success: true, message: `${pluralize('variant', requested.length, true)} removed.` };
   }
 
-  // A POS channel's targets are tills; every other type's are apps. So the kind never has to be sent — the
-  // channel already says it, and a caller cannot get it wrong.
-  private static targetKindOf(type: CatalogChannelType): ChannelExclusionTarget['kind'] {
-    return type === CatalogChannelTypeValues.POS ? 'TERMINAL' : 'APP';
-  }
-
   // Shared by generate(), create() and createStandalone(): returns the rows it inserted, so a single-variant create can
   // report the variant it actually made rather than guessing at the end of a sorted list.
   private async runGenerate(
     data: GenerateVariantsDto,
     options: { standalone?: boolean } = {},
   ): Promise<{ created: OfferingVariant[]; message: string }> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireReachableOffering(data.offeringId);
     const dimensionCount = await this.repository.countDimensions(data.offeringId);
     if (dimensionCount === 0 && !options.standalone) {
       throw new ConflictException({
@@ -782,8 +701,6 @@ export class OfferingVariantsDomainService {
   // detail view
   private toTableRow(variant: OfferingVariantTableRow): OfferingVariantTableRowDto {
     return OfferingVariantDto.fromTableRow(variant, {
-      listed: variant.listed,
-      availableHere: variant.availableHere,
       values: variant.values,
       attributeValues: variant.attributeValues,
       bomLineCount: variant.bomLineCount,
@@ -826,23 +743,11 @@ export class OfferingVariantsDomainService {
     return variants;
   }
 
-  private async requireOwnedOffering(offeringId: string): Promise<OfferingRef> {
-    const offering = await this.requireReachableOffering(offeringId);
-    if (!offering.isOwned) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail: `"${offering.name}" belongs to a wider scope. Switch to the workspace that owns it to change its variants.`,
-      });
-    }
-    return offering;
-  }
-
-  // Returns the parent alongside the variant: resolving it is how ownership is checked, so a caller that needs the
-  // offering has it already rather than fetching the same row again.
-  private async requireOwnedVariant(id: string): Promise<{ variant: OfferingVariant; offering: OfferingRef }> {
+  // Returns the parent alongside the variant, so a caller that needs the offering does not fetch the same row again
+  private async requireVariant(id: string): Promise<{ variant: OfferingVariant; offering: OfferingRef }> {
     const variant = await this.repository.findById(id);
     if (!variant) throw new NotFoundException('Variant not found.');
-    const offering = await this.requireOwnedOffering(variant.offeringId);
+    const offering = await this.requireReachableOffering(variant.offeringId);
     return { variant, offering };
   }
 }

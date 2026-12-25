@@ -7,8 +7,8 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { AUTH_STATUS_EVENTS, UserUpdatedEvent } from '@/common/events/auth-status.events';
+import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
 import type { AssignmentType, Role, Site } from '@/db/schema';
-import { PurchasingOrgContextCacheService } from '@/purchasing-org-context/purchasing-org-context-cache.service';
 import { templateAssignableAtSite } from '@/rbac/permission-dependencies';
 import { PermissionSetCacheService } from '@/rbac/services/permission-set-cache.service';
 import type { AssignRoleInternalDto } from '../dto/request/assign-role-internal.dto';
@@ -39,17 +39,17 @@ export class UserRoleDomainService {
     this.eventEmitter.emit(AUTH_STATUS_EVENTS.USER_UPDATED, new UserUpdatedEvent(userId));
   }
 
-  // Assigns (or replaces) a user's single role at a target: site, site group, legal entity, purchasing organization, or
+  // Assigns (or replaces) a user's single role at a target: site, legal entity, purchasing or sales organization, or
   // org-wide; a purchasing-organization assignment may be limited to purchasing groups
   async assignRole(userId: string, dto: AssignRoleInternalDto): Promise<SuccessResponseDto> {
-    const targetCount = [dto.siteId, dto.siteGroupId, dto.legalEntityId, dto.purchasingOrganizationId].filter(
+    const targetCount = [dto.siteId, dto.legalEntityId, dto.purchasingOrganizationId, dto.salesOrganizationId].filter(
       Boolean,
     ).length;
     if (targetCount > 1) {
       throw new BadRequestException({
         label: 'Invalid Target',
         detail:
-          'Provide at most one of siteId, siteGroupId, legalEntityId, or purchasingOrganizationId (none = org-wide).',
+          'Provide at most one of siteId, legalEntityId, purchasingOrganizationId or salesOrganizationId (none = org-wide).',
       });
     }
 
@@ -66,9 +66,9 @@ export class UserRoleDomainService {
 
     const target: AssignmentTarget = {
       siteId: dto.siteId ?? null,
-      siteGroupId: dto.siteGroupId ?? null,
       legalEntityId: dto.legalEntityId ?? null,
       purchasingOrganizationId: dto.purchasingOrganizationId ?? null,
+      salesOrganizationId: dto.salesOrganizationId ?? null,
     };
     const targetLabel = await this.resolveTargetLabel(target, role.organizationId);
     const purchasingGroupIds = dto.purchasingGroupIds ?? [];
@@ -147,14 +147,14 @@ export class UserRoleDomainService {
     return this.userRoleAssignmentRepository.findBySite(siteId);
   }
 
-  // Lists all role assignments directly targeting a site group with user and role names
-  async findBySiteGroup(siteGroupId: string): Promise<AssignmentWithNames[]> {
-    return this.userRoleAssignmentRepository.findBySiteGroup(siteGroupId);
-  }
-
   // Lists all role assignments directly targeting a purchasing organization with user and role names
   async findByPurchasingOrg(purchasingOrganizationId: string): Promise<AssignmentWithNames[]> {
     return this.userRoleAssignmentRepository.findByPurchasingOrg(purchasingOrganizationId);
+  }
+
+  // Lists all role assignments directly targeting a sales organization with user and role names
+  async findBySalesOrg(salesOrganizationId: string): Promise<AssignmentWithNames[]> {
+    return this.userRoleAssignmentRepository.findBySalesOrg(salesOrganizationId);
   }
 
   // Lists all role assignments directly targeting a legal entity with user and role names
@@ -167,7 +167,7 @@ export class UserRoleDomainService {
     return this.userRoleAssignmentRepository.findOrgWide(orgId);
   }
 
-  // Returns user ids to re-push when an org-scoped entity (org, legal entity, or site group) changes
+  // Returns user ids to re-push when an org-scoped entity (org or legal entity) changes
   async findUserIdsForOrg(orgId: string): Promise<string[]> {
     return this.userRoleAssignmentRepository.findUserIdsByOrg(orgId);
   }
@@ -191,11 +191,6 @@ export class UserRoleDomainService {
       if (!site) throw new NotFoundException('Site not found.');
       return `site "${site.name}"`;
     }
-    if (target.siteGroupId) {
-      const group = await this.userRoleAssignmentRepository.findSiteGroupById(target.siteGroupId);
-      if (!group) throw new NotFoundException('Site group not found.');
-      return `site group "${group.name}"`;
-    }
     if (target.legalEntityId) {
       const legalEntity = await this.userRoleAssignmentRepository.findLegalEntityById(target.legalEntityId);
       if (!legalEntity) throw new NotFoundException('Legal entity not found.');
@@ -209,6 +204,15 @@ export class UserRoleDomainService {
         throw new NotFoundException('Purchasing organization not found.');
       }
       return `purchasing organization "${purchasingOrganization.name}"`;
+    }
+    if (target.salesOrganizationId) {
+      const salesOrganization = await this.userRoleAssignmentRepository.findSalesOrganizationById(
+        target.salesOrganizationId,
+      );
+      if (!salesOrganization || salesOrganization.organizationId !== orgId) {
+        throw new NotFoundException('Sales organization not found.');
+      }
+      return `sales organization "${salesOrganization.name}"`;
     }
     return 'the organization';
   }

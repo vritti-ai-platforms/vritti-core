@@ -14,7 +14,6 @@ export interface AssignedSite {
   timezone: string;
   currencyCode: string;
   legalEntityId: string | null;
-  groupId: string | null;
 }
 
 export interface AssignedLegalEntity {
@@ -27,22 +26,22 @@ export interface AssignedLegalEntity {
   parentId: string | null;
 }
 
-export interface AssignedSiteGroup {
-  id: string;
-  name: string;
-  code: string;
-  parentId: string | null;
-}
-
 export interface AssignedPurchasingOrg {
   id: string;
   name: string;
   code: string;
 }
 
+export interface AssignedSalesOrg {
+  id: string;
+  name: string;
+  code: string;
+  legalEntityId: string;
+}
+
 export interface AssignedRole {
   roleCode: string;
   roleName: string;
-  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
+  targetType: 'SITE' | 'SALES_ORG' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   targetId: string | null;
 }

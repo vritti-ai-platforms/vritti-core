@@ -1,10 +1,17 @@
 import { FilterOperators } from '@vritti/api-sdk/conditions';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
 import { and, eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { bigint, boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { ReplenishmentMethodValues, replenishmentMethodEnum, SiteItemStatusValues, siteItemStatusEnum } from './enums';
+import {
+  PriceControlValues,
+  priceControlEnum,
+  ReplenishmentMethodValues,
+  replenishmentMethodEnum,
+  SiteItemStatusValues,
+  siteItemStatusEnum,
+} from './enums';
 import { siteStockOnHand } from './inventory-item-quants';
 import { inventoryItems } from './inventory-items';
 import { purchasingGroups } from './purchasing-groups';
@@ -30,6 +37,8 @@ export const inventoryItemSites = commerceSchema.table(
     purchasingGroupId: uuid('purchasing_group_id')
       .notNull()
       .references(() => purchasingGroups.id, { onDelete: 'restrict' }),
+    priceControl: priceControlEnum('price_control').notNull().default(PriceControlValues.MOVING_AVERAGE),
+    valuationPrice: bigint('valuation_price', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -51,6 +60,10 @@ export const inventoryItemSites = commerceSchema.table(
     check(
       'inventory_item_sites_blocked_chk',
       sql`${table.status} <> ${SiteItemStatusValues.BLOCKED} or ${table.blockedReason} is not null`,
+    ),
+    check(
+      'inventory_item_sites_valuation_price_chk',
+      sql`${table.valuationPrice} is null or ${table.valuationPrice} > 0`,
     ),
     ...siteDocumentPolicies({ purchasingOrgUpdates: true }),
   ],

@@ -1,10 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  NotFoundException,
-} from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OfferingDimensionDto } from '../dto/entity/offering-dimension.dto';
@@ -22,7 +17,7 @@ export class OfferingDimensionsDomainService {
 
   // Adds an empty axis to an offering.
   async create(data: CreateOfferingDimensionDto): Promise<CreateResponseDto<OfferingDimensionDto>> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireOffering(data.offeringId);
 
     const sortOrder = await this.repository.nextSortOrder(data.offeringId);
     const dimension = await this.repository.create({
@@ -45,7 +40,7 @@ export class OfferingDimensionsDomainService {
   async createWithValuesAndTemplate(
     data: CreateOfferingDimensionWithValuesAndTemplateDto,
   ): Promise<CreateResponseDto<OfferingDimensionDto>> {
-    const offering = await this.requireOwnedOffering(data.offeringId);
+    const offering = await this.requireOffering(data.offeringId);
     this.assertDistinctValueCodes(data.values);
     await this.assertValuesFromTemplate(data.templateId, data.values);
 
@@ -84,7 +79,7 @@ export class OfferingDimensionsDomainService {
 
   // Renames the axis.
   async update(id: string, data: Omit<UpdateOfferingDimensionDto, 'id'>): Promise<SuccessResponseDto> {
-    const dimension = await this.requireOwnedDimension(id);
+    const dimension = await this.requireDimension(id);
     await this.repository.update(id, { name: data.name, description: data.description });
     await this.repository.refreshVariantDimensions(dimension.offeringId);
     return { success: true, message: `"${data.name}" updated.` };
@@ -92,7 +87,7 @@ export class OfferingDimensionsDomainService {
 
   // Replaces the dimension's value set.
   async upsertValues(data: UpsertOfferingDimensionValuesDto): Promise<SuccessResponseDto> {
-    const dimension = await this.requireOwnedDimension(data.dimensionId);
+    const dimension = await this.requireDimension(data.dimensionId);
     this.assertDistinctValueCodes(data.values);
 
     const existing = await this.repository.findValuesByDimension(data.dimensionId);
@@ -157,7 +152,7 @@ export class OfferingDimensionsDomainService {
 
   // Position drives the segment order of SKUs derived from here on.
   async reorder(offeringId: string, dimensionIds: string[]): Promise<SuccessResponseDto> {
-    const offering = await this.requireOwnedOffering(offeringId);
+    const offering = await this.requireOffering(offeringId);
 
     const current = await this.repository.findByOffering(offeringId);
     const currentIds = new Set(current.map((dimension) => dimension.id));
@@ -197,7 +192,7 @@ export class OfferingDimensionsDomainService {
   // Blocked while any variant carries a value on this axis — removing it would leave those variants with SKUs
   // containing a segment for a dimension that no longer exists.
   async delete(id: string): Promise<SuccessResponseDto> {
-    const dimension = await this.requireOwnedDimension(id);
+    const dimension = await this.requireDimension(id);
     const inUse = await this.repository.countVariantsUsingDimension(id);
     if (inUse > 0) {
       throw new ConflictException({
@@ -246,23 +241,16 @@ export class OfferingDimensionsDomainService {
     }
   }
 
-  private async requireOwnedDimension(id: string) {
+  private async requireDimension(id: string) {
     const dimension = await this.repository.findById(id);
     if (!dimension) throw new NotFoundException('Dimension not found.');
-    await this.requireOwnedOffering(dimension.offeringId);
+    await this.requireOffering(dimension.offeringId);
     return dimension;
   }
 
-  // RLS already rejects a write to someone else's offering; this fails earlier with a clearer message
-  private async requireOwnedOffering(offeringId: string) {
-    const offering = await this.repository.findOffering(offeringId, { requireOwned: true });
-    if (!offering) {
-      throw new ForbiddenException({
-        label: 'Not Your Offering',
-        detail:
-          'This offering belongs to a wider scope. Switch to the workspace that owns it to change its dimensions.',
-      });
-    }
+  private async requireOffering(offeringId: string) {
+    const offering = await this.repository.findOffering(offeringId);
+    if (!offering) throw new NotFoundException('Offering not found.');
     return offering;
   }
 }

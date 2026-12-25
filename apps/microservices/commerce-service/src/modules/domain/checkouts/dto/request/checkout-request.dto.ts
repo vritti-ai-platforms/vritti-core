@@ -1,4 +1,3 @@
-import { CartSiteScopeDto } from '@domain/carts/dto/request/cart-request.dto';
 import { IsCode } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
@@ -16,6 +15,18 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+// A site that delivers for the sales organization, with its legal entity and timezone
+export class CheckoutSiteScopeDto {
+  @IsUUID('7')
+  siteId: string;
+
+  @IsUUID('7')
+  legalEntityId: string;
+
+  @IsString()
+  timezone: string;
+}
+
 export class StartCheckoutDto {
   // The catalogue the shopper buys from — fixes which listings and prices each store's cart reads
   @IsUUID()
@@ -24,7 +35,14 @@ export class StartCheckoutDto {
   @IsUUID()
   partyId: string;
 
-  // ISO 4217. The currency every store's lines are priced and the one payment is taken in
+  // The sales organization and channel the shopper buys through; they name the cart and its catalog
+  @IsUUID('7')
+  salesOrganizationId: string;
+
+  @IsUUID('7')
+  distributionChannelId: string;
+
+  // ISO 4217. The catalog's currency, which every line is priced and the one payment is taken in
   @IsString()
   @Length(3, 3)
   currencyCode: string;
@@ -59,12 +77,12 @@ export class StartCheckoutDto {
   @IsUUID()
   addressId?: string;
 
-  // The stores the storefront sells from; each cart is read under its own store's reach
+  // The sites that deliver for the sales organization
   @IsArray()
   @ArrayMaxSize(200)
   @ValidateNested({ each: true })
-  @Type(() => CartSiteScopeDto)
-  sites: CartSiteScopeDto[];
+  @Type(() => CheckoutSiteScopeDto)
+  sites: CheckoutSiteScopeDto[];
 }
 
 export class CompleteCheckoutDto {

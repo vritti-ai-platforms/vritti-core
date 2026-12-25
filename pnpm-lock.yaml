@@ -463,8 +463,8 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(cc038c0033fe23ca66f020f501e07d8b)
+        specifier: 0.7.8
+        version: 0.7.8(cc038c0033fe23ca66f020f501e07d8b)
       '@vritti/commerce-activities':
         specifier: workspace:*
         version: link:../../libs/commerce-activities
@@ -478,8 +478,8 @@ importers:
         specifier: workspace:*
         version: link:../../libs/gitea-permissions
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(cc038c0033fe23ca66f020f501e07d8b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(cc038c0033fe23ca66f020f501e07d8b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       argon2:
         specifier: ^0.41.1
         version: 0.41.1
@@ -608,11 +608,11 @@ importers:
         specifier: 5.104.0
         version: 5.104.0(react@19.2.3)
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/platform-ui':
-        specifier: 0.1.3
-        version: 0.1.3(f642f18983f1f600064c28a4f83fb57e)
+        specifier: 0.1.4
+        version: 0.1.4(c551fb5bff98bdb8010c90c485ef323b)
       '@vritti/quantum-ui':
         specifier: 0.8.9
         version: 0.8.9(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(debug@4.4.3(supports-color@7.2.0))(immer@11.2.15)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(supports-color@7.2.0)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.4.4(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
@@ -826,14 +826,14 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(279ed4d739188ddc921190e36dfb295b)
+        specifier: 0.7.8
+        version: 0.7.8(279ed4d739188ddc921190e36dfb295b)
       '@vritti/commerce-activities':
         specifier: workspace:*
         version: link:../../../libs/commerce-activities
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -938,11 +938,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(279ed4d739188ddc921190e36dfb295b)
+        specifier: 0.7.8
+        version: 0.7.8(279ed4d739188ddc921190e36dfb295b)
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       axios:
         specifier: ^1.21.0
         version: 1.21.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -1032,11 +1032,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(279ed4d739188ddc921190e36dfb295b)
+        specifier: 0.7.8
+        version: 0.7.8(279ed4d739188ddc921190e36dfb295b)
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -1138,11 +1138,11 @@ importers:
         specifier: ^12.1.1
         version: 12.1.1(@fastify/static@10.1.10)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(typescript@6.0.3)
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(279ed4d739188ddc921190e36dfb295b)
+        specifier: 0.7.8
+        version: 0.7.8(279ed4d739188ddc921190e36dfb295b)
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/workspace-scope':
         specifier: workspace:*
         version: link:../../../libs/workspace-scope
@@ -1244,11 +1244,11 @@ importers:
         specifier: workspace:*
         version: link:../../../libs/commerce-permissions
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/platform-ui':
-        specifier: 0.1.3
-        version: 0.1.3(f642f18983f1f600064c28a4f83fb57e)
+        specifier: 0.1.4
+        version: 0.1.4(c551fb5bff98bdb8010c90c485ef323b)
       '@vritti/quantum-ui':
         specifier: 0.8.9
         version: 0.8.9(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(debug@4.4.3(supports-color@7.2.0))(immer@11.2.15)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(supports-color@7.2.0)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.4.4(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
@@ -1493,8 +1493,8 @@ importers:
   libs/commerce-activities:
     devDependencies:
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(4e899a9495947f85a7bc8b93f877fd8e))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(4e899a9495947f85a7bc8b93f877fd8e))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(rxjs@7.8.2)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1617,11 +1617,11 @@ importers:
   libs/workspace-scope:
     devDependencies:
       '@vritti/api-sdk':
-        specifier: 0.7.7
-        version: 0.7.7(279ed4d739188ddc921190e36dfb295b)
+        specifier: 0.7.8
+        version: 0.7.8(4e899a9495947f85a7bc8b93f877fd8e)
       '@vritti/platform':
-        specifier: 0.1.3
-        version: 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+        specifier: 0.1.4
+        version: 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(4e899a9495947f85a7bc8b93f877fd8e))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(rxjs@7.8.2)
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -7493,8 +7493,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@vritti/api-sdk@0.7.7':
-    resolution: {integrity: sha512-uIlLyimjlY3qKEIYkdwaoSJYuZBiWkiVaFdeQBbqXAdVT21k8YjyeH2NO4pf7nMqggTiXmuhltNqcUOJcrrdrA==}
+  '@vritti/api-sdk@0.7.8':
+    resolution: {integrity: sha512-a+VjgNZ82MmgV3DGP/KdaMlJ+b15bUc2O/RGREbn5XqcHwZnWHo1wpp1Q/plwMJfDZabrnUkJEw/8UqTvcWzqA==}
     peerDependencies:
       '@aws-sdk/client-s3': ^3.997.0
       '@aws-sdk/s3-request-presigner': ^3.997.0
@@ -7538,18 +7538,18 @@ packages:
   '@vritti/country-rules@0.1.1':
     resolution: {integrity: sha512-PUc2cjgAOcTOXXxafBEWpFFaJ2YeGi7ufLbqEsDX3oTd26HrtYTcdHNZWaj2lWqa9Z8PkyOOXGUOybIQ0s+lDg==}
 
-  '@vritti/platform-ui@0.1.3':
-    resolution: {integrity: sha512-h8ky/mIF1e2QXMw0Ztsc06WyBj3CowdUY8rJrRBvT+JtunlxdmFYanxwBiAXvHCDUzi0hMYQjdBfW2UYbwya1w==}
+  '@vritti/platform-ui@0.1.4':
+    resolution: {integrity: sha512-DixniQmPlPIvvKkjJ7UgPNbRHuzCsGy+LHTPo2ZF8JrATiVCrdpe/+GlQOQrNSbttxTqLs/nEpswVUdWrEaw0w==}
     peerDependencies:
       '@tanstack/react-query': ^5.0.0
-      '@vritti/platform': ^0.1.3
+      '@vritti/platform': ^0.1.4
       '@vritti/quantum-ui': ^0.8.9
       axios: ^1.0.0
       lucide-react: '>=0.562.0'
       react: ^18.0.0 || ^19.0.0
 
-  '@vritti/platform@0.1.3':
-    resolution: {integrity: sha512-Z2y+oTJXWcOiBCO/BotYYK7Rwz06Bnk4eomSaiWPL5Y2oy9OyM+3U/Bw4d6wQcKEXmzXpcNjTDb2ZrlSbvUXJA==}
+  '@vritti/platform@0.1.4':
+    resolution: {integrity: sha512-7rFL3NxSXsZVHxcgE0T/cuUPeBLun+iu0wXhzUv82IUyBz6HEnlmzAfddrIJn/q1N1qSChHssSJic0sbKtGGIw==}
     peerDependencies:
       '@nestjs/common': ^12.0.0
       '@nestjs/microservices': ^12.0.0
@@ -18187,7 +18187,6 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@4.5.4)
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   '@module-federation/bridge-react-webpack-plugin@0.22.1':
     dependencies:
@@ -18848,7 +18847,6 @@ snapshots:
       dotenv-expand: 13.0.0
       es-toolkit: 1.53.1
       rxjs: 7.8.2
-    optional: true
 
   '@nestjs/core@12.4.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/microservices@12.4.0)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)':
     dependencies:
@@ -18992,7 +18990,6 @@ snapshots:
       '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
       '@types/jsonwebtoken': 9.0.10
       jsonwebtoken: 9.0.3
-    optional: true
 
   '@nestjs/mapped-types@12.0.0(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)':
     dependencies:
@@ -22806,7 +22803,7 @@ snapshots:
   '@unrs/resolver-binding-win32-x64-msvc@1.13.0':
     optional: true
 
-  '@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b)':
+  '@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b)':
     dependencies:
       '@getbrevo/brevo': 4.0.1
       '@jitl/quickjs-singlefile-cjs-release-sync': 0.32.0
@@ -22885,7 +22882,7 @@ snapshots:
       - typebox
       - valibot
 
-  '@vritti/api-sdk@0.7.7(4e899a9495947f85a7bc8b93f877fd8e)':
+  '@vritti/api-sdk@0.7.8(4e899a9495947f85a7bc8b93f877fd8e)':
     dependencies:
       '@getbrevo/brevo': 4.0.1
       '@jitl/quickjs-singlefile-cjs-release-sync': 0.32.0
@@ -22963,9 +22960,8 @@ snapshots:
       - supports-color
       - typebox
       - valibot
-    optional: true
 
-  '@vritti/api-sdk@0.7.7(cc038c0033fe23ca66f020f501e07d8b)':
+  '@vritti/api-sdk@0.7.8(cc038c0033fe23ca66f020f501e07d8b)':
     dependencies:
       '@getbrevo/brevo': 4.0.1
       '@jitl/quickjs-singlefile-cjs-release-sync': 0.32.0
@@ -23046,20 +23042,20 @@ snapshots:
 
   '@vritti/country-rules@0.1.1': {}
 
-  '@vritti/platform-ui@0.1.3(f642f18983f1f600064c28a4f83fb57e)':
+  '@vritti/platform-ui@0.1.4(c551fb5bff98bdb8010c90c485ef323b)':
     dependencies:
       '@tanstack/react-query': 5.104.0(react@19.2.3)
-      '@vritti/platform': 0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
+      '@vritti/platform': 0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)
       '@vritti/quantum-ui': 0.8.9(@tanstack/react-query@5.104.0(react@19.2.3))(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(debug@4.4.3(supports-color@7.2.0))(immer@11.2.15)(react-dom@19.2.3(react@19.2.3))(react-hook-form@7.87.0(react@19.2.3))(react-is@19.3.1)(react-router-dom@7.18.5(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react@19.2.3)(redux@5.0.1)(supports-color@7.2.0)(use-sync-external-store@1.7.0(react@19.2.3))(vite@8.4.4(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))(yjs@13.6.33)
       axios: 1.21.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       lucide-react: 0.562.0(react@19.2.3)
       react: 19.2.3
 
-  '@vritti/platform@0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)':
+  '@vritti/platform@0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(279ed4d739188ddc921190e36dfb295b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)':
     optionalDependencies:
       '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/microservices': 12.4.0(@nats-io/transport-node@3.4.0)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@vritti/api-sdk': 0.7.7(279ed4d739188ddc921190e36dfb295b)
+      '@vritti/api-sdk': 0.7.8(279ed4d739188ddc921190e36dfb295b)
       class-transformer: 0.5.1
       class-validator: 0.14.4
       pg: 8.23.1
@@ -23068,11 +23064,11 @@ snapshots:
       - '@nestjs/core'
       - ioredis
 
-  '@vritti/platform@0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(cc038c0033fe23ca66f020f501e07d8b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)':
+  '@vritti/platform@0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(cc038c0033fe23ca66f020f501e07d8b))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@7.2.0))(pg@8.23.1)(rxjs@7.8.2)':
     optionalDependencies:
       '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0)
       '@nestjs/microservices': 12.4.0(@nats-io/transport-node@3.4.0)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.4.0)(ioredis@5.11.1(supports-color@7.2.0))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@vritti/api-sdk': 0.7.7(cc038c0033fe23ca66f020f501e07d8b)
+      '@vritti/api-sdk': 0.7.8(cc038c0033fe23ca66f020f501e07d8b)
       class-transformer: 0.5.1
       class-validator: 0.14.4
       pg: 8.23.1
@@ -23081,11 +23077,11 @@ snapshots:
       - '@nestjs/core'
       - ioredis
 
-  '@vritti/platform@0.1.3(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.7(4e899a9495947f85a7bc8b93f877fd8e))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(rxjs@7.8.2)':
+  '@vritti/platform@0.1.4(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(@nestjs/microservices@12.4.0)(@vritti/api-sdk@0.7.8(4e899a9495947f85a7bc8b93f877fd8e))(class-transformer@0.5.1)(class-validator@0.14.4)(ioredis@5.11.1(supports-color@8.1.1))(pg@8.23.1)(rxjs@7.8.2)':
     optionalDependencies:
       '@nestjs/common': 12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
       '@nestjs/microservices': 12.4.0(@nats-io/transport-node@3.4.0)(@nestjs/common@12.4.0(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.4.0)(ioredis@5.11.1(supports-color@8.1.1))(reflect-metadata@0.2.2)(rxjs@7.8.2)
-      '@vritti/api-sdk': 0.7.7(4e899a9495947f85a7bc8b93f877fd8e)
+      '@vritti/api-sdk': 0.7.8(4e899a9495947f85a7bc8b93f877fd8e)
       class-transformer: 0.5.1
       class-validator: 0.14.4
       pg: 8.23.1
@@ -25457,7 +25453,6 @@ snapshots:
       ip-address: 10.7.6
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   express@5.3.0(supports-color@7.2.0):
     dependencies:
@@ -25524,7 +25519,6 @@ snapshots:
       vary: 1.1.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   ext-list@2.2.2:
     dependencies:
@@ -25742,7 +25736,6 @@ snapshots:
       statuses: 2.0.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   find-cache-dir@4.0.0:
     dependencies:
@@ -26382,7 +26375,6 @@ snapshots:
       standard-as-callback: 2.1.0
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   ip-address@10.7.6: {}
 
@@ -29681,7 +29673,6 @@ snapshots:
       path-to-regexp: 8.4.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   run-applescript@7.1.0: {}
 
@@ -29817,7 +29808,6 @@ snapshots:
       statuses: 2.0.2
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   sentence-case@3.0.4:
     dependencies:
@@ -29853,7 +29843,6 @@ snapshots:
       send: 1.2.1(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
-    optional: true
 
   set-blocking@2.0.0: {}
 

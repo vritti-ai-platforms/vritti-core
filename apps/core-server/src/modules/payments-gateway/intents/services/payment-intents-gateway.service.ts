@@ -4,7 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
-import { SiteContextResolverService } from '@/site-context/site-context-resolver.service';
+import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import type { PaymentChannelType } from '../../payment-enums';
 import { notifyUrlBaseFor } from '../../webhooks/payment-webhook-url';
 import type { PaymentEventResponseDto } from '../dto/response/payment-event-response.dto';
@@ -68,16 +68,6 @@ export class PaymentIntentsGatewayService {
   // Opens an intent for anything the app sells, scoped to the caller's legal entity, site, app and channel
   async create(caller: PaymentCallerContext, input: CreatePaymentIntentInput): Promise<PaymentIntent> {
     const { amount, reference } = input;
-    if (!amount || !reference) {
-      throw new BadRequestException({
-        label: 'Amount Required',
-        detail: 'A payment needs an amount and a reference, or the checkout it pays.',
-        errors: [
-          ...(amount ? [] : [{ field: 'amount', message: 'Required without checkoutId' }]),
-          ...(reference ? [] : [{ field: 'reference', message: 'Required without checkoutId' }]),
-        ],
-      });
-    }
     // Reference types under commerce. are settled by commerce itself, so an app may not open one directly
     if (reference.type.startsWith(RESERVED_REFERENCE_PREFIX)) {
       throw new BadRequestException({

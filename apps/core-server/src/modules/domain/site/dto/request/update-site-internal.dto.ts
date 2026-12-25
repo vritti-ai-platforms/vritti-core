@@ -35,16 +35,6 @@ export class UpdateSiteInternalDto {
   @IsEnum(SiteTypeValues)
   type?: string;
 
-  @ApiPropertyOptional({
-    description: 'Site group ID; null detaches the site from its group',
-    example: 'uuid-here',
-    nullable: true,
-  })
-  @IsOptional()
-  @ValidateIf((o) => o.groupId !== null)
-  @IsUUID('7')
-  groupId?: string | null;
-
   @ApiPropertyOptional({ description: 'Site description' })
   @IsOptional()
   @IsString()
@@ -63,6 +53,17 @@ export class UpdateSiteInternalDto {
   @IsOptional()
   @IsUUID('7')
   registrationId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "The sales area (sales organization, channel, division) of the site's own legal entity that bills what it ships to another company; null clears it",
+    example: 'uuid-here',
+    nullable: true,
+  })
+  @IsOptional()
+  @ValidateIf((o) => o.billingSalesAreaId !== null)
+  @IsUUID('7')
+  billingSalesAreaId?: string | null;
 
   @ApiPropertyOptional({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
   @IsOptional()

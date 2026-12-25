@@ -33,27 +33,6 @@ function fakeClient(data: Record<string, unknown>) {
 }
 
 describe('payments', () => {
-  it('pays a checkout by its id, with the chosen method and no amount or reference', async () => {
-    const { client, mutate } = fakeClient({
-      createPaymentIntent: { ...rawIntent(), checkoutId: 'chk_1', method: 'upi' },
-    });
-    const payments = createPaymentsOperations(client, { siteId: 'site_1', partyId: 'p_1' });
-
-    const intent = await payments.createPaymentIntent({
-      checkoutId: 'chk_1',
-      gatewayCode: 'razorpay',
-      paymentMethod: 'upi',
-      idempotencyKey: 'pay-1',
-    });
-
-    const input = (mutate.mock.calls[0]?.[0].variables as { input: Record<string, unknown> }).input;
-    expect(input).toMatchObject({ checkoutId: 'chk_1', gatewayCode: 'razorpay', paymentMethod: 'upi' });
-    expect(input).not.toHaveProperty('amount');
-    expect(input).not.toHaveProperty('reference');
-    expect(intent.checkoutId).toBe('chk_1');
-    expect(intent.method).toBe('upi');
-  });
-
   it('maps money and metadata into core’s input shape, at the site', async () => {
     const { client, mutate } = fakeClient({ createPaymentIntent: rawIntent() });
     const payments = createPaymentsOperations(client, { siteId: 'site_1', legalEntityId: 'le_1', partyId: 'p_1' });
@@ -188,29 +167,18 @@ describe('checkout.start', () => {
     paymentIntent: null,
   };
   const started = { startCheckout: rawCheckout };
-  const context = { siteId: 'site_1', legalEntityId: 'le_1', partyId: 'p_1' };
+  const context = { salesOrganizationId: 'so_1', partyId: 'p_1' };
 
-  it('checks every store out in the configured currency, with no gateway, and parses the checkout', async () => {
+  it('checks every store out through the channel, with no gateway, and parses the checkout', async () => {
     const { client, mutate, query } = fakeClient(started);
-    const result = await createCheckoutOperations(client, context, 'INR').start({
-      idempotencyKey: 'k',
-      addressId: 'addr_1',
-    });
+    const result = await createCheckoutOperations(client, context, 'channel_1').start({ addressId: 'addr_1' });
 
     const call = mutate.mock.calls[0]?.[0];
-    expect(call?.variables).toEqual({
-      input: {
-        currencyCode: 'INR',
-        siteId: undefined,
-        addressId: 'addr_1',
-        notes: undefined,
-        idempotencyKey: 'k',
-      },
-    });
+    expect(call?.variables).toEqual({ input: { channelId: 'channel_1', siteId: undefined, addressId: 'addr_1' } });
     // Nothing is read first: the gateway is picked later, per payment
     expect(query).not.toHaveBeenCalled();
-    // Under the visitor's store, where the permission check resolves — core reads every store's cart regardless
-    expect(call?.context?.requestContext).toEqual({ partyId: 'p_1', siteId: 'site_1' });
+    // In the sales organization the storefront sells for, where the permission check resolves
+    expect(call?.context?.requestContext).toEqual({ partyId: 'p_1', salesOrganizationId: 'so_1' });
 
     expect(result.id).toBe('chk_1');
     expect(result.status).toBe('OPEN');
@@ -220,18 +188,31 @@ describe('checkout.start', () => {
     expect(result.paymentIntent).toBeNull();
   });
 
-  it('refuses without a configured currency, without a party, and without a store to ask from', async () => {
+  it('refuses without a channel, without a party, and without a sales organization', async () => {
     const { client, mutate } = fakeClient(started);
-    await expect(createCheckoutOperations(client, context).start({ idempotencyKey: 'k' })).rejects.toMatchObject({
+    await expect(createCheckoutOperations(client, context).start()).rejects.toMatchObject({ code: 'Not Configured' });
+    await expect(
+      createCheckoutOperations(client, { salesOrganizationId: 'so_1' }, 'channel_1').start(),
+    ).rejects.toMatchObject({ code: 'No Party' });
+    await expect(createCheckoutOperations(client, { partyId: 'p_1' }, 'channel_1').start()).rejects.toMatchObject({
       code: 'Not Configured',
     });
-    await expect(
-      createCheckoutOperations(client, { siteId: 'site_1' }, 'INR').start({ idempotencyKey: 'k' }),
-    ).rejects.toMatchObject({ code: 'No Party' });
-    await expect(
-      createCheckoutOperations(client, { partyId: 'p_1' }, 'INR').start({ idempotencyKey: 'k' }),
-    ).rejects.toMatchObject({ code: 'Not Configured' });
     expect(mutate).not.toHaveBeenCalled();
+  });
+
+  it('pays a checkout by its id, with the chosen method', async () => {
+    const { client, mutate } = fakeClient({ payCheckout: { ...rawIntent(), checkoutId: 'chk_1', method: 'upi' } });
+    const intent = await createCheckoutOperations(client, context, 'channel_1').pay({
+      checkoutId: 'chk_1',
+      gatewayCode: 'razorpay',
+      paymentMethod: 'upi',
+      idempotencyKey: 'pay-1',
+    });
+
+    const input = (mutate.mock.calls[0]?.[0].variables as { input: Record<string, unknown> }).input;
+    expect(input).toMatchObject({ checkoutId: 'chk_1', gatewayCode: 'razorpay', paymentMethod: 'upi' });
+    expect(intent.checkoutId).toBe('chk_1');
+    expect(intent.method).toBe('upi');
   });
 
   it('reads a checkout fresh, at the organization, with the orders it became', async () => {
@@ -249,7 +230,7 @@ describe('checkout.start', () => {
 
     const call = query.mock.calls[0]?.[0] as Call & { fetchPolicy?: string };
     expect(call.variables).toEqual({ input: { checkoutId: 'chk_1' } });
-    expect(call.context?.requestContext).toEqual({ partyId: 'p_1', siteId: 'site_1' });
+    expect(call.context?.requestContext).toEqual({ partyId: 'p_1', salesOrganizationId: 'so_1' });
     expect(call.fetchPolicy).toBe('no-cache');
     expect(result.status).toBe('CONVERTED');
     expect(result.orders.map((order) => order.orderNumber)).toEqual(['SO-1', 'SO-2']);

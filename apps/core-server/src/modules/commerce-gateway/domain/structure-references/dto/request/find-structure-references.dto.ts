@@ -3,6 +3,7 @@ export const StructureOwnerValues = {
   SITE: 'SITE',
   LEGAL_ENTITY: 'LEGAL_ENTITY',
   PURCHASING_ORG: 'PURCHASING_ORG',
+  SALES_ORG: 'SALES_ORG',
 } as const;
 export type StructureOwner = (typeof StructureOwnerValues)[keyof typeof StructureOwnerValues];
 

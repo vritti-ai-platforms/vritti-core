@@ -33,11 +33,6 @@ export class CreateSiteInternalDto {
   @IsEnum(SiteTypeValues)
   type: string;
 
-  @ApiPropertyOptional({ description: 'Site group ID', example: 'uuid-here' })
-  @IsOptional()
-  @IsUUID('7')
-  groupId?: string;
-
   @ApiPropertyOptional({ description: 'Site description' })
   @IsOptional()
   @IsString()

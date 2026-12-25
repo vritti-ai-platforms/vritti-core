@@ -36,8 +36,8 @@ import {
   type SelectOptionsQueryDto,
   type SelectQueryResult,
 } from '@vritti/api-sdk/select';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
 import type { INVENTORY_ITEM_MRP_SELECT_MODES } from '../dto/inventory-item-mrps-select-query.dto';
 import type { OfferingVariantsSelectQueryDto } from '../dto/offering-variants-select-query.dto';
 import type { OfferingsSelectQueryDto } from '../dto/offerings-select-query.dto';
@@ -247,6 +247,30 @@ export class SelectApiGatewayService {
   selectPackagingTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.packagingTypes');
     return this.nats.send<SelectQueryResult>('commerce', 'select.packagingTypes', query);
+  }
+
+  // Returns price list options for select dropdowns
+  selectPriceLists(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceLists');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.priceLists', query);
+  }
+
+  // Returns price search sequence options for select dropdowns
+  selectPriceSearchSequences(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceSearchSequences');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.priceSearchSequences', query);
+  }
+
+  // Returns price element options for select dropdowns
+  selectPriceElements(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceElements');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.priceElements', query);
+  }
+
+  // Returns pricing scheme options for select dropdowns
+  selectPricingSchemes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.pricingSchemes');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.pricingSchemes', query);
   }
 
   // Returns tax class options for select dropdowns

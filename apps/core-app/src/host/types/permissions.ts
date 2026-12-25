@@ -1,4 +1,4 @@
-export type WorkspaceKind = 'site' | 'group' | 'purchasingOrg' | 'le' | 'org';
+export type WorkspaceKind = 'site' | 'purchasingOrg' | 'le' | 'org';
 
 export interface ActiveWorkspace {
   kind: WorkspaceKind;
@@ -15,7 +15,6 @@ export interface AssignedSite {
   timezone: string;
   currencyCode: string;
   legalEntityId: string | null;
-  groupId: string | null;
 }
 
 export interface AssignedLegalEntity {
@@ -28,13 +27,6 @@ export interface AssignedLegalEntity {
   parentId: string | null;
 }
 
-export interface AssignedSiteGroup {
-  id: string;
-  name: string;
-  code: string;
-  parentId: string | null;
-}
-
 export interface AssignedPurchasingOrg {
   id: string;
   name: string;
@@ -44,15 +36,15 @@ export interface AssignedPurchasingOrg {
 export interface AssignedRole {
   roleCode: string;
   roleName: string;
-  targetType: 'SITE' | 'SITE_GROUP' | 'PURCHASING_ORG' | 'LE' | 'ORG';
+  targetType: 'SITE' | 'PURCHASING_ORG' | 'LE' | 'ORG';
   targetId: string | null;
 }
 
 // Mirrors @vritti/api-sdk/catalog-resolver — SERVICE means the org has not provisioned a required
-// service; WORKSPACE means the node the user is in (org, LE, purchasing org, group or site) has it switched off
+// service; WORKSPACE means the node the user is in (org, LE, purchasing org or site) has it switched off
 export type LockReason = 'PLAN' | 'WORKSPACE' | 'SERVICE';
 
-export type WorkspaceScope = 'ORG' | 'LE' | 'SITE_GROUP' | 'SITE';
+export type WorkspaceScope = 'ORG' | 'LE' | 'SITE';
 
 export interface LockedPermission {
   code: string;

@@ -1,15 +1,19 @@
-export const SITE_CARTS = {
+// Carts permission codes — MUST match the cloud catalog's authored codes exactly.
+export const SO_CARTS = {
   featureCode: 'carts',
-  view: 'site.carts.view',
-  add: 'site.carts.add',
-  edit: 'site.carts.edit',
-  delete: 'site.carts.delete',
-} as const;
-
-export const LE_CARTS = {
-  featureCode: 'carts',
-  view: 'le.carts.view',
-  add: 'le.carts.add',
-  edit: 'le.carts.edit',
-  delete: 'le.carts.delete',
+  view: 'so.carts.view',
+  add: 'so.carts.add',
+  edit: 'so.carts.edit',
+  delete: 'so.carts.delete',
+  wishlist: {
+    view: 'so.carts.wishlist.view',
+    add: 'so.carts.wishlist.add',
+    delete: 'so.carts.wishlist.delete',
+  },
+  checkout: {
+    view: 'so.carts.checkout.view',
+    add: 'so.carts.checkout.add',
+    edit: 'so.carts.checkout.edit',
+    delete: 'so.carts.checkout.delete',
+  },
 } as const;

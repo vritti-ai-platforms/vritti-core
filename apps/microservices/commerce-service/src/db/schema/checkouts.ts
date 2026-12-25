@@ -24,8 +24,10 @@ export const checkouts = commerceSchema.table(
   {
     id: uuid('id').primaryKey().default(sql`uuidv7()`),
     organizationId: organizationIdColumn(),
-    // No foreign key — the row lives in core's `apps`, as with `carts.app_id`
+    // No foreign keys — the app, the sales organization and its channel live in core
     appId: uuid('app_id').notNull(),
+    salesOrganizationId: uuid('sales_organization_id'),
+    distributionChannelId: uuid('distribution_channel_id'),
     partyId: uuid('party_id')
       .notNull()
       .references(() => parties.id, { onDelete: 'cascade' }),

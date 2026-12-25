@@ -5,6 +5,7 @@ import {
   InventoryItemQuantsDomainService,
 } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { StockAdjustmentLineItemsDomainRepository } from '@domain/stock-adjustment-line-items/repositories/stock-adjustment-line-items.repository';
 import type { StockAdjustmentLineWithRefs } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
 import { StockAdjustmentLinesDomainRepository } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
@@ -56,6 +57,7 @@ export class StockAdjustmentsService {
     private readonly ledgerService: InventoryItemLedgerDomainService,
     private readonly adjustmentsService: StockAdjustmentsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
+    private readonly itemValuationService: ItemValuationDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
@@ -298,6 +300,17 @@ export class StockAdjustmentsService {
       }
     }
 
+    await this.itemValuationService.applyReceipt(
+      {
+        inventoryItemId: adjustment.inventoryItemId,
+        siteId: adjustment.siteId,
+        sourceType: CostSourceTypeValues.STOCK_ADJUSTMENT,
+        sourceId: adjustmentId,
+      },
+      primaryUomQty,
+      BigInt(new Decimal(primaryUomQty).times(unitCost.toString()).toFixed(0, Decimal.ROUND_HALF_UP)),
+      { landed: false },
+    );
     const { quant } = await this.batchesService.createQuantScoped(createParams);
 
     await this.ledgerService.createEntry({

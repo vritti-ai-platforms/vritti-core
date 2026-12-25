@@ -12,7 +12,6 @@ const SELECTED_WORKSPACE_KEY = 'selectedWorkspace';
 // Exactly one context header goes out per request, chosen by the active workspace kind.
 const WORKSPACE_HEADER_BY_KIND: Record<WorkspaceKind, string> = {
   site: 'x-site-id',
-  group: 'x-sg-id',
   purchasingOrg: 'x-po-id',
   le: 'x-le-id',
   org: 'x-org-id',

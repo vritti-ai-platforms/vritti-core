@@ -2,7 +2,7 @@ import { PurchasingOrganizationDomainService } from '@domain/purchasing-organiza
 import { Injectable } from '@nestjs/common';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type SelectModeQueryOf, type SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
-import { PurchasingOrgContextResolverService } from '@/purchasing-org-context/purchasing-org-context-resolver.service';
+import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
 import {
   PURCHASING_ORGANIZATION_SELECT_MODES,
   PurchasingOrganizationSelectModeValues,

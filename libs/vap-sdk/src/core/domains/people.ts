@@ -16,7 +16,7 @@ import {
   WISHLIST_QUERY,
 } from '../graphql/people.js';
 import { requireData, run } from '../transport/errors.js';
-import { type Money, type RequestContext, withoutWorkspace } from '../types.js';
+import { contextForScope, type Money, type RequestContext, requireChannel, withoutWorkspace } from '../types.js';
 
 export const CHANNELS = {
   EMAIL: 'EMAIL',
@@ -103,23 +103,10 @@ export type WishlistItem = {
   createdAt: string;
 };
 
-export function createPeopleOperations(client: ApolloClient, context: RequestContext = {}, currency?: string) {
-  const requestContext = { requestContext: context };
-  // A wishlist is the person's across the whole organization, so its calls carry no workspace.
-  const wishlistContext = { requestContext: withoutWorkspace(context) };
-
-  // Refused here rather than at core, so a caller that forgot `forContext` gets a message naming the mistake instead of
-  // a uniform "sign in" from the far end of a signed request.
-  const currencyCode = (): string => {
-    if (!currency) {
-      throw new VapError(
-        'VAP is not configured for prices — pass `currency` (e.g. "INR") to createVapSdk.',
-        'Not Configured',
-        undefined,
-      );
-    }
-    return currency;
-  };
+export function createPeopleOperations(client: ApolloClient, context: RequestContext = {}, channel?: string | null) {
+  const requestContext = { requestContext: withoutWorkspace(context) };
+  // Saved products are priced from the catalog of the sales organization's channel
+  const savedContext = () => ({ requestContext: contextForScope(context, 'salesOrg') });
 
   const requireParty = (): void => {
     if (!context.partyId) {
@@ -167,7 +154,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .query({ query: PARTY_PROFILE_QUERY, context: wishlistContext })
+          .query({ query: PARTY_PROFILE_QUERY, context: requestContext })
           .then((r) => requireData(r.data).partyProfile as PartyProfile),
       );
     },
@@ -176,7 +163,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .mutate({ mutation: UPDATE_PARTY_PROFILE, variables: { input }, context: wishlistContext })
+          .mutate({ mutation: UPDATE_PARTY_PROFILE, variables: { input }, context: requestContext })
           .then((r) => requireData(r.data).updatePartyProfile as PartyProfile),
       );
     },
@@ -185,7 +172,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .query({ query: PARTY_ADDRESSES_QUERY, context: wishlistContext })
+          .query({ query: PARTY_ADDRESSES_QUERY, context: requestContext })
           .then((r) => requireData(r.data).partyAddresses as PartyAddress[]),
       );
     },
@@ -193,7 +180,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .mutate({ mutation: ADD_PARTY_ADDRESS, variables: { input }, context: wishlistContext })
+          .mutate({ mutation: ADD_PARTY_ADDRESS, variables: { input }, context: requestContext })
           .then((r) => requireData(r.data).addPartyAddress as PartyAddress[]),
       );
     },
@@ -204,7 +191,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
           .mutate({
             mutation: UPDATE_PARTY_ADDRESS,
             variables: { input: { id, ...input } },
-            context: wishlistContext,
+            context: requestContext,
           })
           .then((r) => requireData(r.data).updatePartyAddress as PartyAddress[]),
       );
@@ -231,7 +218,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .mutate({ mutation: REMOVE_PARTY_ADDRESS, variables: { input: { id } }, context: wishlistContext })
+          .mutate({ mutation: REMOVE_PARTY_ADDRESS, variables: { input: { id } }, context: requestContext })
           .then((r) => requireData(r.data).removePartyAddress as PartyAddress[]),
       );
     },
@@ -241,8 +228,8 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
         client
           .query({
             query: WISHLIST_QUERY,
-            variables: { input: { currencyCode: currencyCode() } },
-            context: wishlistContext,
+            variables: { input: { channelId: requireChannel(channel) } },
+            context: savedContext(),
           })
           .then((r) => requireData(r.data).wishlist as WishlistItem[]),
       );
@@ -252,7 +239,7 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
       requireParty();
       return run(() =>
         client
-          .query({ query: WISHLIST_CODES_QUERY, context: wishlistContext })
+          .query({ query: WISHLIST_CODES_QUERY, context: savedContext() })
           .then((r) => requireData(r.data).wishlistCodes as string[]),
       );
     },
@@ -263,8 +250,8 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
         client
           .mutate({
             mutation: ADD_TO_WISHLIST,
-            variables: { input: { code, currencyCode: currencyCode() } },
-            context: wishlistContext,
+            variables: { input: { code, channelId: requireChannel(channel) } },
+            context: savedContext(),
           })
           .then((r) => requireData(r.data).addToWishlist as WishlistAddResult),
       );
@@ -275,8 +262,8 @@ export function createPeopleOperations(client: ApolloClient, context: RequestCon
         client
           .mutate({
             mutation: REMOVE_FROM_WISHLIST,
-            variables: { input: { code, currencyCode: currencyCode() } },
-            context: wishlistContext,
+            variables: { input: { code, channelId: requireChannel(channel) } },
+            context: savedContext(),
           })
           .then((r) => requireData(r.data).removeFromWishlist as WishlistItem[]),
       );

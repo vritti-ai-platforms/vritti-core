@@ -15,7 +15,6 @@ import { sha256 } from '@vritti/api-sdk/crypto';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { WorkspaceRoleValues } from '@vritti/platform/tenancy';
 import {
   type Checkout,
@@ -70,7 +69,7 @@ export class CheckoutsDomainService {
   // Freezes the shopper's carts at the chosen stores into one checkout. No payment is opened here: a payment intent is
   // created for the checkout when the shopper presses Pay, and a checkout may have several (a retry, another gateway)
   // until one of them pays it
-  async start(dto: StartCheckoutDto, headers: NatsHeaders): Promise<CheckoutStartedDto> {
+  async start(dto: StartCheckoutDto, cartLines: CheckoutCartLine[]): Promise<CheckoutStartedDto> {
     const party = await this.partiesRepository.findById(dto.partyId);
     if (!party) throw new NotFoundException('Customer not found.');
 
@@ -85,18 +84,15 @@ export class CheckoutsDomainService {
       email: email?.value ?? null,
     };
 
-    const sites = dto.siteIds?.length ? dto.sites.filter((site) => dto.siteIds?.includes(site.siteId)) : dto.sites;
-    const carts = await this.cartsService.findForCheckoutAtSites(
-      dto.partyId,
-      dto.currencyCode,
-      dto.appId,
-      sites,
-      headers,
-    );
-    const priced = carts.flatMap((cart) =>
-      cart.lines.map((row) => ({ store: cart, row, view: CartItemDto.from(row) })),
-    );
-    const available = priced.filter((line) => line.view.isAvailable);
+    const priced = cartLines.map((line) => ({
+      store: line,
+      row: line.row,
+      view: CartItemDto.from(line.row, dto.currencyCode),
+    }));
+    const available = priced.flatMap((line) => {
+      const unitPrice = line.row.price.listed ? line.row.price.unitPrice : null;
+      return line.view.isAvailable && unitPrice !== null ? [{ ...line, unitPrice }] : [];
+    });
     if (available.length === 0) {
       throw new BadRequestException({
         label: 'Cart Empty',
@@ -114,13 +110,13 @@ export class CheckoutsDomainService {
     }
 
     if (dto.addressId) await this.assertAddress(dto.partyId, dto.addressId);
-    const lines = available.map(({ store, row }) => toFrozenLine(store, row));
+    const lines = available.map(({ store, row, unitPrice }) => toFrozenLine(store, row, unitPrice));
     const totalAmount = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
 
     // The cart's fingerprint: the same cart reaches the same open checkout, any edit makes a new one
     const checkoutKey = cartFingerprint(dto.currencyCode, lines);
 
-    this.logger.log(`checkouts.start — party: ${dto.partyId}, stores: ${carts.length}, lines: ${lines.length}`);
+    this.logger.log(`checkouts.start — party: ${dto.partyId}, lines: ${lines.length}`);
     return this.database.runInTransaction(async () => {
       // One start per party at a time, so two presses cannot both find no open checkout
       await this.repository.lockParty(dto.partyId);
@@ -152,6 +148,8 @@ export class CheckoutsDomainService {
 
       const checkout = await this.repository.create({
         appId: dto.appId,
+        salesOrganizationId: dto.salesOrganizationId,
+        distributionChannelId: dto.distributionChannelId,
         partyId: dto.partyId,
         currencyCode: dto.currencyCode,
         totalAmount,
@@ -325,6 +323,16 @@ export class CheckoutsDomainService {
     // The address as it stands now, read once for every store's order
     const shipmentAddress = await this.shipmentAddressOf(checkout);
     const orders: CheckoutOrderRefDto[] = [];
+    const cart =
+      checkout.salesOrganizationId && checkout.distributionChannelId
+        ? await this.cartsService.findCart(
+            {
+              salesOrganizationId: checkout.salesOrganizationId,
+              distributionChannelId: checkout.distributionChannelId,
+            },
+            checkout.partyId,
+          )
+        : undefined;
     for (const share of groupByStore(lines)) {
       await this.enterStore(share.siteId, share.legalEntityId);
       const order = await createOrder({
@@ -344,12 +352,16 @@ export class CheckoutsDomainService {
           unitPrice: line.unitPrice,
         })),
         checkoutId: checkout.id,
+        salesOrganizationId: checkout.salesOrganizationId,
+        distributionChannelId: checkout.distributionChannelId,
       });
-      // The ordered quantities leave the store's cart; anything added since stays
-      await this.cartsService.consumeOrderedLines(
-        checkout.partyId,
-        share.lines.map((line) => ({ code: line.code, quantity: line.quantity })),
-      );
+      // The ordered quantities leave the shopper's cart; anything added since stays
+      if (cart) {
+        await this.cartsService.consumeOrderedLines(
+          cart.id,
+          share.lines.map((line) => ({ code: line.code, quantity: line.quantity })),
+        );
+      }
       orders.push({ siteId: share.siteId, orderId: order.id, orderNumber: order.orderNumber, paymentIntentId });
     }
     return orders;
@@ -499,15 +511,21 @@ export class CheckoutsDomainService {
   }
 }
 
-// A cart line frozen for the checkout, with the store it was added at
-function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: CartItemRow) {
-  const unitPrice = row.amount as bigint;
+// A priced cart line with the site it ships from and that site's legal entity
+export interface CheckoutCartLine {
+  siteId: string;
+  legalEntityId: string;
+  row: CartItemRow;
+}
+
+// A cart line frozen for the checkout, with the site it ships from
+function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: CartItemRow, unitPrice: bigint) {
   return {
     siteId: store.siteId,
     legalEntityId: store.legalEntityId,
     offeringId: row.offeringId,
     offeringVariantId: row.offeringVariantId,
-    name: variantLabel(row.offeringName ?? row.code, row.dimensions),
+    name: variantLabel(row.offeringName, row.dimensions),
     code: row.code,
     quantity: row.quantity,
     unitPrice,

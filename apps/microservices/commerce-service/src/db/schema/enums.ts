@@ -2,19 +2,10 @@ import { COMMERCE_ACTIVITY_SUBJECT_TYPES } from '@vritti/commerce-activities';
 import { ACTIVITY_ACTOR_TYPES, ACTIVITY_PLATFORMS } from '@vritti/platform/activity';
 import { commerceSchema } from './commerce-schema';
 
-export const catalogChannelTypeEnum = commerceSchema.enum('catalog_channel_type', ['APP', 'POS', 'B2B']);
 export const fulfilmentTypeEnum = commerceSchema.enum('fulfilment_type', ['STOCK', 'ASSEMBLY', 'COMPOSITE', 'SERVICE']);
-export const catalogFilterModeEnum = commerceSchema.enum('catalog_filter_mode', ['STATIC', 'NARROWING']);
 
-export type CatalogChannelType = (typeof catalogChannelTypeEnum.enumValues)[number];
 export type FulfilmentType = (typeof fulfilmentTypeEnum.enumValues)[number];
-export type CatalogFilterMode = (typeof catalogFilterModeEnum.enumValues)[number];
 
-export const CatalogChannelTypeValues = {
-  APP: 'APP' as const,
-  POS: 'POS' as const,
-  B2B: 'B2B' as const,
-};
 export const FulfilmentTypeValues = {
   STOCK: 'STOCK' as const,
   ASSEMBLY: 'ASSEMBLY' as const,
@@ -896,11 +887,6 @@ export const SocialPlatformValues = {
 };
 export type SocialPlatform = (typeof socialPlatformEnum.enumValues)[number];
 
-export const CatalogFilterModeValues = {
-  STATIC: 'STATIC' as const,
-  NARROWING: 'NARROWING' as const,
-};
-
 export const paymentTermBaselineEnum = commerceSchema.enum('payment_term_baseline', [
   'INVOICE_DATE',
   'GOODS_RECEIPT_DATE',
@@ -947,3 +933,76 @@ export const SourcingRuleValues = {
   ALLOWED: 'ALLOWED',
   BLOCKED: 'BLOCKED',
 } as const satisfies Record<SourcingRule, SourcingRule>;
+
+export const priceElementKindEnum = commerceSchema.enum('price_element_kind', ['PRICE', 'DISCOUNT', 'SURCHARGE']);
+export type PriceElementKind = (typeof priceElementKindEnum.enumValues)[number];
+export const PriceElementKindValues = {
+  PRICE: 'PRICE',
+  DISCOUNT: 'DISCOUNT',
+  SURCHARGE: 'SURCHARGE',
+} as const satisfies Record<PriceElementKind, PriceElementKind>;
+
+export const priceElementSourceEnum = commerceSchema.enum('price_element_source', ['RECORD', 'MRP', 'COST']);
+export type PriceElementSource = (typeof priceElementSourceEnum.enumValues)[number];
+export const PriceElementSourceValues = {
+  RECORD: 'RECORD',
+  MRP: 'MRP',
+  COST: 'COST',
+} as const satisfies Record<PriceElementSource, PriceElementSource>;
+
+export const priceCalculationEnum = commerceSchema.enum('price_calculation', ['PERCENT', 'AMOUNT_PER_UNIT']);
+export type PriceCalculation = (typeof priceCalculationEnum.enumValues)[number];
+export const PriceCalculationValues = {
+  PERCENT: 'PERCENT',
+  AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
+} as const satisfies Record<PriceCalculation, PriceCalculation>;
+
+export const priceSearchWhoEnum = commerceSchema.enum('price_search_who', [
+  'CUSTOMER',
+  'SITE',
+  'PRICE_LIST',
+  'EVERYONE',
+]);
+export type PriceSearchWho = (typeof priceSearchWhoEnum.enumValues)[number];
+export const PriceSearchWhoValues = {
+  CUSTOMER: 'CUSTOMER',
+  SITE: 'SITE',
+  PRICE_LIST: 'PRICE_LIST',
+  EVERYONE: 'EVERYONE',
+} as const satisfies Record<PriceSearchWho, PriceSearchWho>;
+
+export const priceSearchWhatEnum = commerceSchema.enum('price_search_what', ['ITEM', 'CATEGORY', 'EVERYTHING']);
+export type PriceSearchWhat = (typeof priceSearchWhatEnum.enumValues)[number];
+export const PriceSearchWhatValues = {
+  ITEM: 'ITEM',
+  CATEGORY: 'CATEGORY',
+  EVERYTHING: 'EVERYTHING',
+} as const satisfies Record<PriceSearchWhat, PriceSearchWhat>;
+
+export const pricingSchemeStepKindEnum = commerceSchema.enum('pricing_scheme_step_kind', ['ELEMENT', 'SUBTOTAL']);
+export type PricingSchemeStepKind = (typeof pricingSchemeStepKindEnum.enumValues)[number];
+export const PricingSchemeStepKindValues = {
+  ELEMENT: 'ELEMENT',
+  SUBTOTAL: 'SUBTOTAL',
+} as const satisfies Record<PricingSchemeStepKind, PricingSchemeStepKind>;
+
+export const priceControlEnum = commerceSchema.enum('price_control', ['STANDARD', 'MOVING_AVERAGE']);
+export type PriceControl = (typeof priceControlEnum.enumValues)[number];
+export const PriceControlValues = {
+  STANDARD: 'STANDARD',
+  MOVING_AVERAGE: 'MOVING_AVERAGE',
+} as const satisfies Record<PriceControl, PriceControl>;
+
+export const valuationChangeKindEnum = commerceSchema.enum('valuation_change_kind', [
+  'RECEIPT',
+  'INVOICE_DIFFERENCE',
+  'MANUAL',
+  'MIGRATION',
+]);
+export type ValuationChangeKind = (typeof valuationChangeKindEnum.enumValues)[number];
+export const ValuationChangeKindValues = {
+  RECEIPT: 'RECEIPT',
+  INVOICE_DIFFERENCE: 'INVOICE_DIFFERENCE',
+  MANUAL: 'MANUAL',
+  MIGRATION: 'MIGRATION',
+} as const satisfies Record<ValuationChangeKind, ValuationChangeKind>;

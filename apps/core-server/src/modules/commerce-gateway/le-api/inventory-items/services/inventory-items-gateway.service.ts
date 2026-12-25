@@ -25,7 +25,7 @@ import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { LegalEntityContextResolverService } from '@/legal-entity-context/legal-entity-context-resolver.service';
+import { LegalEntityContextResolverService } from '@/context/legal-entity-context/legal-entity-context-resolver.service';
 
 @Injectable()
 export class LeInventoryItemsGatewayService {

@@ -2,20 +2,23 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, gt, lte, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
-import {
-  type Cart,
-  type CartItem,
-  cartItems,
-  carts,
-  offeringVariants,
-  ownedByWorkspaceExpression,
-  parties,
-} from '@/db/schema';
+import { type Cart, type CartItem, cartItems, carts, offeringVariants, parties } from '@/db/schema';
 import type { CartTableRow } from '../dto/entity/cart.dto';
 
 export type CartCounts = {
   itemCount: number;
 };
+
+// The sales organization and channel that name a cart
+export interface CartKey {
+  salesOrganizationId: string;
+  distributionChannelId: string;
+}
+
+// A cart's key with the legal entity that sells, which opening one needs
+export interface CartScope extends CartKey {
+  legalEntityId: string;
+}
 
 @Injectable()
 export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
@@ -23,46 +26,56 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
     super(database, carts);
   }
 
-  // The party's open cart in this workspace, if they have one
-  findByParty(partyId: string): Promise<Cart | undefined> {
-    return this.findOne({ partyId });
+  // The party's cart with a sales organization through one channel, if they have one
+  findByParty(scope: CartKey, partyId: string): Promise<Cart | undefined> {
+    return this.findOne({
+      salesOrganizationId: scope.salesOrganizationId,
+      distributionChannelId: scope.distributionChannelId,
+      partyId,
+    });
   }
 
   // The party's cart, opening one if this is their first line here, and whether it opened one
-  async findOrCreateForParty(partyId: string): Promise<{ cart: Cart; opened: boolean }> {
+  async findOrCreateForParty(scope: CartScope, partyId: string): Promise<{ cart: Cart; opened: boolean }> {
     const inserted = (await this.db
       .insert(carts)
-      .values({ partyId })
+      .values({ ...scope, partyId })
       .onConflictDoNothing({
-        target: [carts.organizationId, carts.legalEntityId, carts.siteId, carts.partyId],
+        target: [carts.salesOrganizationId, carts.distributionChannelId, carts.partyId],
       })
       .returning()) as Cart[];
 
     // A returned row means this statement is what created it.
     if (inserted[0]) return { cart: inserted[0], opened: true };
 
-    const existing = await this.findByParty(partyId);
+    const existing = await this.findByParty(scope, partyId);
     if (existing) return { cart: existing, opened: false };
     throw new Error(`Could not open a cart for party ${partyId}`);
   }
 
-  // How many of each product a party holds in their cart here — what a product page draws its quantity stepper from
-  async findQuantitiesForParty(partyId: string): Promise<{ code: string; quantity: number }[]> {
+  // How many of each product a party holds in their cart — what a product page draws its quantity stepper from
+  async findQuantitiesForParty(scope: CartKey, partyId: string): Promise<{ code: string; quantity: number }[]> {
     return this.db
       .select({ code: cartItems.code, quantity: cartItems.quantity })
       .from(cartItems)
       .innerJoin(carts, eq(carts.id, cartItems.cartId))
-      .where(and(eq(carts.partyId, partyId), ownedByWorkspaceExpression(carts)));
+      .where(
+        and(
+          eq(carts.partyId, partyId),
+          eq(carts.salesOrganizationId, scope.salesOrganizationId),
+          eq(carts.distributionChannelId, scope.distributionChannelId),
+        ),
+      );
   }
 
   // Adds a line, or raises the quantity of the one already there
-  async upsertItem(cartId: string, code: string, quantity: number): Promise<CartItem> {
+  async upsertItem(cart: Cart, code: string, quantity: number, deliveringSiteId: string | null): Promise<CartItem> {
     const rows = (await this.db
       .insert(cartItems)
-      .values({ cartId, code, quantity })
+      .values({ salesOrganizationId: cart.salesOrganizationId, cartId: cart.id, code, quantity, deliveringSiteId })
       .onConflictDoUpdate({
         target: [cartItems.cartId, cartItems.code],
-        set: { quantity: sql`least(${cartItems.quantity} + ${quantity}, 99)`, updatedAt: new Date() },
+        set: { quantity: sql`least(${cartItems.quantity} + ${quantity}, 99)`, deliveringSiteId, updatedAt: new Date() },
       })
       .returning()) as CartItem[];
     return rows[0];
@@ -75,6 +88,14 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
       .where(and(eq(cartItems.cartId, cartId), eq(cartItems.code, code)))
       .returning()) as CartItem[];
     return rows[0];
+  }
+
+  // Sets the site one line ships from
+  async setItemDeliveringSite(cartId: string, code: string, deliveringSiteId: string | null): Promise<void> {
+    await this.db
+      .update(cartItems)
+      .set({ deliveringSiteId, updatedAt: new Date() })
+      .where(and(eq(cartItems.cartId, cartId), eq(cartItems.code, code)));
   }
 
   async deleteItem(cartId: string, code: string): Promise<number> {
@@ -117,24 +138,13 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
     return counts;
   }
 
-  // The carts open at this workspace, for the staff table
+  // The carts open in this workspace, for the staff table
   async findForTable(options: { where?: SQL; orderBy?: SQL[]; limit: number; offset: number }): Promise<{
     result: CartTableRow[];
     count: number;
   }> {
     return this.findAllAndCount<CartTableRow>({
-      select: {
-        id: carts.id,
-        organizationId: carts.organizationId,
-        legalEntityId: carts.legalEntityId,
-        siteId: carts.siteId,
-        partyId: carts.partyId,
-        partyName: parties.displayName,
-        checkoutStartedAt: carts.checkoutStartedAt,
-        itemCount: sql<number>`(select count(*) from ${cartItems} where ${cartItems.cartId} = ${carts}.id)`,
-        createdAt: carts.createdAt,
-        updatedAt: carts.updatedAt,
-      },
+      select: this.detailSelection(),
       joins: [{ table: parties, on: eq(parties.id, carts.partyId), type: 'inner' }],
       where: options.where,
       orderBy: options.orderBy,
@@ -145,24 +155,32 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
 
   // One cart with the shopper it belongs to, or nothing when this workspace cannot reach it
   async findByIdWithParty(id: string): Promise<CartTableRow | undefined> {
-    const rows = (await this.db
-      .select({
-        id: carts.id,
-        organizationId: carts.organizationId,
-        legalEntityId: carts.legalEntityId,
-        siteId: carts.siteId,
-        partyId: carts.partyId,
-        partyName: parties.displayName,
-        checkoutStartedAt: carts.checkoutStartedAt,
-        itemCount: sql<number>`(select count(*) from ${cartItems} where ${cartItems.cartId} = ${carts}.id)`,
-        createdAt: carts.createdAt,
-        updatedAt: carts.updatedAt,
-      })
-      .from(carts)
-      .innerJoin(parties, eq(parties.id, carts.partyId))
-      .where(eq(carts.id, id))
-      .limit(1)) as CartTableRow[];
-    return rows[0];
+    return this.findById<CartTableRow>(id, {
+      select: this.detailSelection(),
+      joins: [{ table: parties, on: eq(parties.id, carts.partyId), type: 'inner' }],
+    });
+  }
+
+  // Every cart a person holds that this workspace can reach
+  findAllByParty(partyId: string): Promise<Cart[]> {
+    return this.model.findMany({ where: { partyId } });
+  }
+
+  private detailSelection() {
+    return {
+      id: carts.id,
+      organizationId: carts.organizationId,
+      salesOrganizationId: carts.salesOrganizationId,
+      distributionChannelId: carts.distributionChannelId,
+      legalEntityId: carts.legalEntityId,
+      selectedSiteId: carts.selectedSiteId,
+      partyId: carts.partyId,
+      partyName: parties.displayName,
+      checkoutStartedAt: carts.checkoutStartedAt,
+      itemCount: this.db.$count(cartItems, eq(cartItems.cartId, carts.id)),
+      createdAt: carts.createdAt,
+      updatedAt: carts.updatedAt,
+    };
   }
 
   // Counts the rows each of a cart's tabs lists: its lines

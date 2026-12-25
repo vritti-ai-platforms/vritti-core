@@ -42,8 +42,10 @@ export const relations = defineRelations(schema, (r) => ({
     users: r.many.users(),
     apps: r.many.apps(),
     sites: r.many.sites(),
-    siteGroups: r.many.siteGroups(),
     purchasingOrganizations: r.many.purchasingOrganizations(),
+    salesOrganizations: r.many.salesOrganizations(),
+    divisions: r.many.divisions(),
+    distributionChannels: r.many.distributionChannels(),
     roles: r.many.roles(),
     legalEntities: r.many.legalEntities(),
     orgServices: r.many.orgServices(),
@@ -97,23 +99,6 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
 
-  // Site group relations
-  siteGroups: {
-    organization: r.one.organizations({
-      from: r.siteGroups.organizationId,
-      to: r.organizations.id,
-    }),
-    parent: r.one.siteGroups({
-      from: r.siteGroups.parentId,
-      to: r.siteGroups.id,
-      alias: 'groupParent',
-    }),
-    children: r.many.siteGroups({
-      alias: 'groupParent',
-    }),
-    sites: r.many.sites(),
-  },
-
   // Purchasing organization relations
   purchasingOrganizations: {
     organization: r.one.organizations({
@@ -134,15 +119,92 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
 
+  // Sales organization relations
+  salesOrganizations: {
+    organization: r.one.organizations({
+      from: r.salesOrganizations.organizationId,
+      to: r.organizations.id,
+    }),
+    legalEntity: r.one.legalEntities({
+      from: r.salesOrganizations.legalEntityId,
+      to: r.legalEntities.id,
+    }),
+    salesAreas: r.many.salesAreas(),
+    divisions: r.many.salesOrganizationDivisions(),
+    channels: r.many.salesOrganizationChannels(),
+  },
+
+  divisions: {
+    organization: r.one.organizations({
+      from: r.divisions.organizationId,
+      to: r.organizations.id,
+    }),
+  },
+
+  salesOrganizationDivisions: {
+    salesOrganization: r.one.salesOrganizations({
+      from: r.salesOrganizationDivisions.salesOrganizationId,
+      to: r.salesOrganizations.id,
+    }),
+    division: r.one.divisions({
+      from: r.salesOrganizationDivisions.divisionId,
+      to: r.divisions.id,
+    }),
+  },
+
+  distributionChannels: {
+    organization: r.one.organizations({
+      from: r.distributionChannels.organizationId,
+      to: r.organizations.id,
+    }),
+  },
+
+  salesOrganizationChannels: {
+    salesOrganization: r.one.salesOrganizations({
+      from: r.salesOrganizationChannels.salesOrganizationId,
+      to: r.salesOrganizations.id,
+    }),
+    channel: r.one.distributionChannels({
+      from: r.salesOrganizationChannels.distributionChannelId,
+      to: r.distributionChannels.id,
+    }),
+  },
+
+  salesAreas: {
+    salesOrganization: r.one.salesOrganizations({
+      from: r.salesAreas.salesOrganizationId,
+      to: r.salesOrganizations.id,
+    }),
+    channel: r.one.distributionChannels({
+      from: r.salesAreas.distributionChannelId,
+      to: r.distributionChannels.id,
+    }),
+    division: r.one.divisions({
+      from: r.salesAreas.divisionId,
+      to: r.divisions.id,
+    }),
+  },
+
+  salesOrganizationChannelSites: {
+    salesOrganization: r.one.salesOrganizations({
+      from: r.salesOrganizationChannelSites.salesOrganizationId,
+      to: r.salesOrganizations.id,
+    }),
+    channel: r.one.distributionChannels({
+      from: r.salesOrganizationChannelSites.distributionChannelId,
+      to: r.distributionChannels.id,
+    }),
+    site: r.one.sites({
+      from: r.salesOrganizationChannelSites.siteId,
+      to: r.sites.id,
+    }),
+  },
+
   // Site relations
   sites: {
     organization: r.one.organizations({
       from: r.sites.organizationId,
       to: r.organizations.id,
-    }),
-    group: r.one.siteGroups({
-      from: r.sites.groupId,
-      to: r.siteGroups.id,
     }),
     legalEntity: r.one.legalEntities({
       from: r.sites.legalEntityId,
@@ -173,10 +235,6 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.userRoleAssignments.siteId,
       to: r.sites.id,
     }),
-    siteGroup: r.one.siteGroups({
-      from: r.userRoleAssignments.siteGroupId,
-      to: r.siteGroups.id,
-    }),
     legalEntity: r.one.legalEntities({
       from: r.userRoleAssignments.legalEntityId,
       to: r.legalEntities.id,
@@ -184,6 +242,10 @@ export const relations = defineRelations(schema, (r) => ({
     purchasingOrganization: r.one.purchasingOrganizations({
       from: r.userRoleAssignments.purchasingOrganizationId,
       to: r.purchasingOrganizations.id,
+    }),
+    salesOrganization: r.one.salesOrganizations({
+      from: r.userRoleAssignments.salesOrganizationId,
+      to: r.salesOrganizations.id,
     }),
     purchasingGroups: r.many.userRoleAssignmentPurchasingGroups(),
   },

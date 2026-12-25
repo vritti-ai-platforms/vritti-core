@@ -15,14 +15,6 @@ export class AssignRoleInternalDto {
   @IsUUID('7')
   siteId?: string;
 
-  @ApiPropertyOptional({
-    description: 'Target site group ID (covers member sites incl. future ones)',
-    example: 'uuid-here',
-  })
-  @IsOptional()
-  @IsUUID('7')
-  siteGroupId?: string;
-
   @ApiPropertyOptional({ description: "Target legal entity ID (covers all the entity's sites)", example: 'uuid-here' })
   @IsOptional()
   @IsUUID('7')
@@ -35,6 +27,14 @@ export class AssignRoleInternalDto {
   @IsOptional()
   @IsUUID('7')
   purchasingOrganizationId?: string;
+
+  @ApiPropertyOptional({
+    description: "Target sales organization ID (the sales organization's own workspace)",
+    example: 'uuid-here',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  salesOrganizationId?: string;
 
   @ApiPropertyOptional({
     description:

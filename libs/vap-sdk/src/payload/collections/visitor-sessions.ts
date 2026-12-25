@@ -5,14 +5,14 @@ import type { CollectionLike } from '../runtime.js';
 
 export const VISITOR_SESSIONS_SLUG = 'visitor-sessions';
 
-// Where a visitor is shopping: the site, the legal entity and the currency their prices come from.
+// Where a visitor is shopping: the sales organization and channel their prices come from, and the store they chose.
 export function visitorSessionCollection(extraFields: Field[] = []): CollectionLike {
   const collection: CollectionConfig = {
     slug: VISITOR_SESSIONS_SLUG,
     labels: { singular: 'Visitor Session', plural: 'Visitor Sessions' },
     admin: {
       useAsTitle: 'sid',
-      defaultColumns: ['sid', 'siteId', 'partyId', 'expiresAt'],
+      defaultColumns: ['sid', 'salesOrganizationId', 'siteId', 'partyId', 'expiresAt'],
       group: 'Store',
       description: 'Where each visitor is shopping. Delete a row to put that visitor back on the default.',
       hidden: ({ user }) => user?.collection !== 'users',
@@ -37,12 +37,22 @@ export function visitorSessionCollection(extraFields: Field[] = []): CollectionL
         },
       },
       {
-        name: 'legalEntityId',
+        name: 'salesOrganizationId',
+        type: 'text',
+        required: true,
+        index: true,
+        admin: {
+          readOnly: true,
+          description: 'The sales organization the visitor buys from.',
+        },
+      },
+      {
+        name: 'channelId',
         type: 'text',
         required: true,
         admin: {
           readOnly: true,
-          description: 'Required: a session that names no legal entity has no currency, so it can price nothing.',
+          description: 'The channel the visitor buys through; with the sales organization it names the catalog.',
         },
       },
       {
@@ -51,18 +61,7 @@ export function visitorSessionCollection(extraFields: Field[] = []): CollectionL
         index: true,
         admin: {
           readOnly: true,
-          description: "The store whose prices and stock answer. Null means the session acts at its entity's level.",
-        },
-      },
-      {
-        name: 'currencyCode',
-        type: 'text',
-        required: true,
-        admin: {
-          readOnly: true,
-          description:
-            'Resolved from the legal entity when the session was seeded or switched, never configured. Stored so it ' +
-            'costs no round trip per request and a switch pins the currency it validated.',
+          description: 'The store the visitor chose to buy from. Empty when each cart line ships from its own site.',
         },
       },
       {

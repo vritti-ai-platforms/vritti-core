@@ -1,6 +1,6 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { codeCheck, index, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
-import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
+import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { offerings } from './offerings';
 
@@ -27,7 +27,7 @@ export const offeringAttributes = commerceSchema.table(
     unique('uq_offering_attributes_offering_name').on(table.offeringId, table.name),
     codeCheck('offering_attributes_code_chk', table.code),
     index('idx_offering_attributes_offering').on(table.offeringId, table.sortOrder),
-    ...scopeFromOwnerPolicies({ owner: offerings, fk: table.offeringId }),
+    orgIsolationPolicy(),
   ],
 );
 
@@ -52,11 +52,7 @@ export const offeringAttributeValues = commerceSchema.table(
     unique('uq_offering_attribute_values_attribute_value').on(table.attributeId, table.value),
     codeCheck('offering_attribute_values_code_chk', table.code),
     index('idx_offering_attribute_values_attribute').on(table.attributeId, table.sortOrder),
-    ...scopeFromOwnerPolicies({
-      owner: offerings,
-      fk: table.attributeId,
-      through: [{ table: offeringAttributes, fk: (parent) => parent.offeringId }],
-    }),
+    orgIsolationPolicy(),
   ],
 );
 

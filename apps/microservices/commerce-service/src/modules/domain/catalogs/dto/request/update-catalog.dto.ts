@@ -1,27 +1,19 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
-import { type CatalogFilterMode, catalogFilterModeEnum } from '@/db/schema';
+import { IsBoolean, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 
 export class UpdateCatalogDto {
   @IsUUID('7')
   id: string;
 
-  @IsOptional()
+  @Trim({ nullify: false })
   @IsString()
+  @MinLength(1)
   @MaxLength(255)
-  @Trim()
-  name?: string;
+  name: string;
 
-  @IsOptional()
+  @IsUUID('7')
+  pricingSchemeId: string;
+
   @IsBoolean()
-  taxInclusive?: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  isActive?: boolean;
-
-  // STATIC counts each filter value across the whole catalog; NARROWING applies the other selected groups
-  @IsOptional()
-  @IsIn(catalogFilterModeEnum.enumValues)
-  filterMode?: CatalogFilterMode;
+  taxInclusive: boolean;
 }

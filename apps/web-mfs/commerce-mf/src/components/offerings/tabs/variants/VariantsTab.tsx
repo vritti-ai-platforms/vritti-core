@@ -223,7 +223,6 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 icon: Trash2,
                 label: 'Delete',
                 variant: 'destructive',
-                hidden: !offering.canEdit,
                 disabled: !row.original.canDelete,
                 permission: permissions.variants.delete,
                 confirm: {
@@ -244,7 +243,6 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
     [
       goToVariant,
       meta,
-      offering,
       permissions.variants.delete,
       permissions.variants.edit,
       setStatusMutation,
@@ -257,7 +255,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
     query: offeringVariantsTableQuery,
     slug: tableSlug,
     label: 'variant',
-    enableRowSelection: offering.canEdit,
+    enableRowSelection: true,
     enableSorting: true,
     enableMultiSort: false,
     onStatePush: () => queryClient.invalidateQueries({ queryKey: tableKey }),
@@ -320,8 +318,6 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 variant="outline"
                 permission={permissions.variants.setTaxClass}
                 startAdornment={<Receipt className="size-4" />}
-                disabled={!offering.canEdit}
-                disabledTip="This offering belongs to a wider scope."
                 onClick={() => taxClassDialog.open(rows.map((row) => row.original.id))}
               >
                 Override Tax Class
@@ -331,12 +327,8 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 variant="outline"
                 permission={permissions.variants.setAttributes}
                 startAdornment={<Tags className="size-4" />}
-                disabled={!offering.canEdit || attributes.length === 0}
-                disabledTip={
-                  offering.canEdit
-                    ? 'This product has no attributes yet. Add one on the Attributes tab.'
-                    : 'This offering belongs to a wider scope.'
-                }
+                disabled={attributes.length === 0}
+                disabledTip="This product has no attributes yet. Add one on the Attributes tab."
                 onClick={() => attributeDialog.open(rows.map((row) => row.original))}
               >
                 Set Attribute
@@ -347,12 +339,8 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 permission={permissions.variants.setTaxClass}
                 startAdornment={<Undo2 className="size-4" />}
                 isLoading={clearTaxClassMutation.isPending}
-                disabled={!offering.canEdit || !rows.some((row) => row.original.isTaxClassOverridden)}
-                disabledTip={
-                  offering.canEdit
-                    ? 'None of the selected variants override the tax class.'
-                    : 'This offering belongs to a wider scope.'
-                }
+                disabled={!rows.some((row) => row.original.isTaxClassOverridden)}
+                disabledTip="None of the selected variants override the tax class."
                 onClick={() =>
                   clearTaxClassMutation.mutate(
                     { offeringId: offering.id, ids: rows.map((row) => row.original.id) },

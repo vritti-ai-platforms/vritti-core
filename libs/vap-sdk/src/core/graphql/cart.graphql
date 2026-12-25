@@ -20,6 +20,7 @@ fragment CartItemFields on CartItem {
 
 fragment CartFields on Cart {
   currencyCode
+  selectedSiteId
   itemCount
   subtotal {
     ...MoneyFields
@@ -35,6 +36,9 @@ fragment CartFields on Cart {
     items {
       ...CartItemFields
     }
+  }
+  unassignedItems {
+    ...CartItemFields
   }
   checkout {
     gateways
@@ -69,14 +73,20 @@ mutation RemoveFromCart($input: CartItemRefInput!) {
   }
 }
 
+mutation SelectCartStore($input: SelectCartStoreInput!) {
+  selectCartStore(input: $input) {
+    ...CartFields
+  }
+}
+
 mutation ClearCart($input: CartScopeInput!) {
   clearCart(input: $input) {
     ...CartFields
   }
 }
 
-query CartQuantities {
-  cartQuantities {
+query CartQuantities($input: CartScopeInput!) {
+  cartQuantities(input: $input) {
     code
     quantity
   }

@@ -1,5 +1,6 @@
--- The tables holding rows that belong to one of the organization's sites, legal entities or purchasing organizations —
--- workspaces core-server owns, named here by a column (`site_id`, `legal_entity_id`, `purchasing_organization_id`, or
+-- The tables holding rows that belong to one of the organization's sites, legal entities, purchasing or sales
+-- organizations — workspaces core-server owns, named here by a column (`site_id`, `legal_entity_id`,
+-- `purchasing_organization_id`, `sales_organization_id`, or
 -- one ending in `_site_id` and so on, such as a transfer's `from_site_id`). Core asks before deleting one and refuses
 -- while any table still holds it, so no commerce row is left pointing at a workspace that no longer exists.
 --
@@ -29,7 +30,7 @@ DECLARE
   found boolean;
   tables text[] := '{}';
 BEGIN
-  IF owner_column NOT IN ('site_id', 'legal_entity_id', 'purchasing_organization_id') THEN
+  IF owner_column NOT IN ('site_id', 'legal_entity_id', 'purchasing_organization_id', 'sales_organization_id') THEN
     RAISE EXCEPTION 'structure_references: unknown owner column %', owner_column;
   END IF;
   IF within_column IS NOT NULL AND (within_column NOT IN ('legal_entity_id', 'purchasing_organization_id') OR within_id IS NULL) THEN

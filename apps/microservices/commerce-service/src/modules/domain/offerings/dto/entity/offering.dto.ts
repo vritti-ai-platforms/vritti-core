@@ -1,5 +1,4 @@
 import type { FulfilmentType, Offering } from '@/db/schema';
-import { type WorkspaceScope, workspaceScopeOf } from '@/db/schema';
 
 export class OfferingDto {
   id: string;
@@ -10,15 +9,11 @@ export class OfferingDto {
   fulfilmentType: FulfilmentType;
   taxClassId: string;
   isActive: boolean;
-  legalEntityId: string | null;
-  siteId: string | null;
-  ownerScope: WorkspaceScope;
   dimensionCount: number;
   variantCount: number;
   variantsFollowingTaxClassCount: number;
   // Variants with no bill of materials — they cannot be activated until one is added
   variantsMissingBomCount: number;
-  canEdit: boolean;
   canMarkActive: boolean;
   canDelete: boolean;
   createdAt: string;
@@ -28,9 +23,9 @@ export class OfferingDto {
   // run, so the row does not claim a number it never measured
   static fromTableRow(
     entity: Offering,
-    options: { dimensionCount: number; variantCount: number; isOwned: boolean; canDelete: boolean },
+    options: { dimensionCount: number; variantCount: number; canDelete: boolean },
   ): OfferingTableRowDto {
-    const { dimensionCount, variantCount, isOwned, canDelete } = options;
+    const { dimensionCount, variantCount, canDelete } = options;
     return {
       id: entity.id,
       code: entity.code,
@@ -40,14 +35,10 @@ export class OfferingDto {
       fulfilmentType: entity.fulfilmentType,
       taxClassId: entity.taxClassId,
       isActive: entity.isActive,
-      legalEntityId: entity.legalEntityId ?? null,
-      siteId: entity.siteId ?? null,
-      ownerScope: workspaceScopeOf(entity),
       dimensionCount,
       variantCount,
-      canEdit: isOwned,
-      canMarkActive: isOwned && (entity.isActive || variantCount > 0),
-      canDelete: isOwned && canDelete,
+      canMarkActive: entity.isActive || variantCount > 0,
+      canDelete,
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
     };
@@ -61,7 +52,6 @@ export class OfferingDto {
       variantCount: number;
       variantsFollowingTaxClassCount: number;
       variantsMissingBomCount: number;
-      isOwned: boolean;
       canDelete: boolean;
     },
   ): OfferingDto {
