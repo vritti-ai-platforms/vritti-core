@@ -15,6 +15,7 @@ import { LegalEntityPartiesGatewayService } from '@/modules/commerce-gateway/org
 import { StructureReferencesGatewayService } from '@/modules/commerce-gateway/org-api/structure-references/services/structure-references-gateway.service';
 import { InternalSupplierCodesGatewayService } from '@/modules/commerce-gateway/org-api/suppliers/services/internal-supplier-codes-gateway.service';
 import type { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
+import type { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
 import type { SiteSelectQueryDto } from '../dto/request/site-select-query.dto';
 
 @Injectable()
@@ -79,6 +80,11 @@ export class SiteService {
     siteId: string,
   ): Promise<(UserRoleAssignment & { userName: string; userEmail: string; roleName: string })[]> {
     return this.userRoleService.findBySite(siteId);
+  }
+
+  // Returns the site's stored feature lock deny-list
+  async getFeatureLocks(id: string): Promise<FeatureLocksResponseDto> {
+    return { featureLocks: await this.siteService.getFeatureLocks(id) };
   }
 
   // Replaces the site's feature lock deny-list
