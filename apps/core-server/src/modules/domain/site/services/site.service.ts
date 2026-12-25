@@ -194,8 +194,8 @@ export class SiteDomainService {
       ...(dto.type && { type: dto.type as SiteType }),
       ...(dto.timezone !== undefined && { timezone: dto.timezone }),
       ...(dto.registrationId !== undefined && { registrationId: dto.registrationId }),
-      ...(dto.billingSalesAreaId !== undefined && {
-        billingSalesAreaId: dto.billingSalesAreaId,
+      ...(dto.internalSupplySalesAreaId !== undefined && {
+        internalSupplySalesAreaId: dto.internalSupplySalesAreaId,
       }),
       ...(checkedAddress && { address: checkedAddress }),
       ...(dto.metadata !== undefined && { metadata: dto.metadata as SiteMetadata }),

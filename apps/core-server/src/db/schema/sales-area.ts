@@ -21,7 +21,7 @@ const orgIsolation = () =>
   });
 
 // A sales org selling through one of its channels one of its divisions (SAP's sales area); prices, customer terms and the
-// billing of a site's transfers belong to one
+// internal supply of a site belong to one
 export const salesAreas = coreSchema.table(
   'sales_areas',
   {
@@ -31,7 +31,7 @@ export const salesAreas = coreSchema.table(
       .default(sql.raw("cast(current_setting('app.org_id') as uuid)"))
       .references(() => organizations.id, { onDelete: 'cascade' }),
     salesOrganizationId: uuid('sales_organization_id').notNull(),
-    // The sales org's legal entity, so a site's billing sales area can be held to the site's own legal entity
+    // The sales org's legal entity, so a site's internal supply sales area can be held to the site's own legal entity
     legalEntityId: uuid('legal_entity_id').notNull(),
     distributionChannelId: uuid('distribution_channel_id').notNull(),
     divisionId: uuid('division_id').notNull(),

@@ -37,9 +37,9 @@ export class SiteDto {
     example: 'uuid-here',
     nullable: true,
     description:
-      'The sales area (sales organization, channel, division) that bills what the site ships to another company',
+      'The sales area (sales organization, channel, division) the site supplies other sites of the organization under',
   })
-  billingSalesAreaId: string | null;
+  internalSupplySalesAreaId: string | null;
 
   @ApiProperty({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
   address: AddressDto;
@@ -66,7 +66,7 @@ export class SiteDto {
     dto.timezone = site.timezone;
     dto.legalEntityId = site.legalEntityId;
     dto.registrationId = site.registrationId;
-    dto.billingSalesAreaId = site.billingSalesAreaId;
+    dto.internalSupplySalesAreaId = site.internalSupplySalesAreaId;
     dto.address = site.address;
     dto.metadata = site.metadata ?? null;
     dto.createdAt = site.createdAt.toISOString();

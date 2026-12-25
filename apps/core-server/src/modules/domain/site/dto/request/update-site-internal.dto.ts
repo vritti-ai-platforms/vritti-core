@@ -56,14 +56,14 @@ export class UpdateSiteInternalDto {
 
   @ApiPropertyOptional({
     description:
-      "The sales area (sales organization, channel, division) of the site's own legal entity that bills what it ships to another company; null clears it",
+      "The sales area (sales organization, channel, division) of the site's own legal entity it supplies other sites of the organization under; null clears it",
     example: 'uuid-here',
     nullable: true,
   })
   @IsOptional()
-  @ValidateIf((o) => o.billingSalesAreaId !== null)
+  @ValidateIf((o) => o.internalSupplySalesAreaId !== null)
   @IsUUID('7')
-  billingSalesAreaId?: string | null;
+  internalSupplySalesAreaId?: string | null;
 
   @ApiPropertyOptional({ type: AddressDto, description: "Where the site is, in its legal entity's country" })
   @IsOptional()

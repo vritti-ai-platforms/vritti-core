@@ -6873,7 +6873,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes a sales organization no role assignment targets, no site bills through and commerce holds nothing of; its sales areas, channels and delivering sites go with it.",
+        "description": "Deletes a sales organization no role assignment targets, no site supplies other sites through and commerce holds nothing of; its sales areas, channels and delivering sites go with it.",
         "operationId": "SalesOrganizationController_remove",
         "parameters": [
           {
@@ -6922,7 +6922,7 @@
             "description": "Sales organization not found."
           },
           "409": {
-            "description": "Role assignments, billing sites or commerce records still hold it."
+            "description": "Role assignments, sites supplying through it or commerce records still hold it."
           }
         },
         "summary": "Delete sales organization",
@@ -7588,7 +7588,7 @@
         ]
       },
       "delete": {
-        "description": "Deletes a sales area no site bills through.",
+        "description": "Deletes a sales area no site supplies other sites through.",
         "operationId": "SalesOrganizationController_removeSalesArea",
         "parameters": [
           {
@@ -7646,7 +7646,7 @@
             "description": "Sales organization or sales area not found."
           },
           "409": {
-            "description": "Sites still bill through the sales area."
+            "description": "Sites still supply other sites through the sales area."
           }
         },
         "summary": "Delete sales area",
@@ -66590,10 +66590,10 @@
             "example": 4,
             "description": "Sites allowed to ship for any of its channels"
           },
-          "billingSiteCount": {
+          "internalSupplySiteCount": {
             "type": "number",
             "example": 3,
-            "description": "Sites whose shipments to other companies one of its sales areas bills"
+            "description": "Sites that supply other sites through one of its sales areas"
           },
           "createdAt": {
             "type": "string",
@@ -66615,7 +66615,7 @@
           "sortOrder",
           "salesAreaCount",
           "deliveringSiteCount",
-          "billingSiteCount",
+          "internalSupplySiteCount",
           "createdAt",
           "updatedAt"
         ]
@@ -66664,10 +66664,10 @@
             "type": "boolean",
             "example": true
           },
-          "billingSiteCount": {
+          "internalSupplySiteCount": {
             "type": "number",
             "example": 4,
-            "description": "Sites whose shipments to other companies it bills"
+            "description": "Sites that supply other sites through it"
           },
           "createdAt": {
             "type": "string",
@@ -66689,7 +66689,7 @@
           "divisionId",
           "divisionName",
           "isActive",
-          "billingSiteCount",
+          "internalSupplySiteCount",
           "createdAt",
           "updatedAt"
         ]
@@ -66944,11 +66944,11 @@
             "example": "uuid-here",
             "nullable": true
           },
-          "billingSalesAreaId": {
+          "internalSupplySalesAreaId": {
             "type": "object",
             "example": "uuid-here",
             "nullable": true,
-            "description": "The sales area (sales organization, channel, division) that bills what the site ships to another company"
+            "description": "The sales area (sales organization, channel, division) the site supplies other sites of the organization under"
           },
           "address": {
             "description": "Where the site is, in its legal entity's country",
@@ -67483,9 +67483,9 @@
             "description": "One of the legal entity's active tax registrations; a site's legal entity is fixed once created",
             "example": "uuid-here"
           },
-          "billingSalesAreaId": {
+          "internalSupplySalesAreaId": {
             "type": "object",
-            "description": "The sales area (sales organization, channel, division) of the site's own legal entity that bills what it ships to another company; null clears it",
+            "description": "The sales area (sales organization, channel, division) of the site's own legal entity it supplies other sites of the organization under; null clears it",
             "example": "uuid-here",
             "nullable": true
           },

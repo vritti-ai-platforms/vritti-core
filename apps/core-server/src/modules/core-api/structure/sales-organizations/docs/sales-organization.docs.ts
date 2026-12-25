@@ -192,13 +192,16 @@ export function ApiDeleteSalesOrganization() {
     ApiOperation({
       summary: 'Delete sales organization',
       description:
-        'Deletes a sales organization no role assignment targets, no site bills through and commerce holds nothing of; its sales areas, channels and delivering sites go with it.',
+        'Deletes a sales organization no role assignment targets, no site supplies other sites through and commerce holds nothing of; its sales areas, channels and delivering sites go with it.',
     }),
     ApiSignedRequest(),
     ApiParam({ name: 'id', description: 'Sales organization ID' }),
     ApiResponse({ status: 200, description: 'Sales organization deleted successfully.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Sales organization not found.' }),
-    ApiResponse({ status: 409, description: 'Role assignments, billing sites or commerce records still hold it.' }),
+    ApiResponse({
+      status: 409,
+      description: 'Role assignments, sites supplying through it or commerce records still hold it.',
+    }),
   );
 }
 
@@ -343,13 +346,16 @@ export function ApiListDeliveringSites() {
 
 export function ApiDeleteSalesArea() {
   return applyDecorators(
-    ApiOperation({ summary: 'Delete sales area', description: 'Deletes a sales area no site bills through.' }),
+    ApiOperation({
+      summary: 'Delete sales area',
+      description: 'Deletes a sales area no site supplies other sites through.',
+    }),
     ApiSignedRequest(),
     ApiParam({ name: 'id', description: 'Sales organization ID' }),
     ApiParam({ name: 'areaId', description: 'Sales area ID' }),
     ApiResponse({ status: 200, description: 'Sales area deleted successfully.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Sales organization or sales area not found.' }),
-    ApiResponse({ status: 409, description: 'Sites still bill through the sales area.' }),
+    ApiResponse({ status: 409, description: 'Sites still supply other sites through the sales area.' }),
   );
 }
 

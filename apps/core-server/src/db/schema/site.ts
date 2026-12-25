@@ -50,9 +50,10 @@ export const sites = coreSchema.table(
       .references(() => legalEntities.id, { onDelete: 'restrict' }),
     // One of its legal entity's tax registrations (commerce); required while the legal entity holds any
     registrationId: uuid('registration_id'),
-    // The sales area of the site's own legal entity that bills for what the site ships to another company — sales org,
-    // channel and division (SAP's shipping data for plants); needed before the site supplies another legal entity
-    billingSalesAreaId: uuid('billing_sales_area_id'),
+    // The sales area of the site's own legal entity the site supplies the organization's other sites under —
+    // sales org, channel and division (SAP's shipping data for plants); needed before the site supplies another
+    // legal entity
+    internalSupplySalesAreaId: uuid('internal_supply_sales_area_id'),
     pickStrategy: pickStrategyEnum('pick_strategy').notNull().default('FEFO'),
     // Where the site is, in its legal entity's country; a courier collects from it and documents print it
     address: jsonb('address').$type<Address>().notNull(),
@@ -65,11 +66,11 @@ export const sites = coreSchema.table(
     codeCheck('sites_code_chk', table.code),
     check('sites_address_chk', sql`${table.address} ?& array['countryCode','line1']`),
     index('sites_organization_id_idx').on(table.organizationId),
-    index('sites_billing_sales_area_id_idx').on(table.billingSalesAreaId),
-    // The billing sales area belongs to the site's own legal entity
+    index('sites_internal_supply_sales_area_id_idx').on(table.internalSupplySalesAreaId),
+    // The internal supply sales area belongs to the site's own legal entity
     foreignKey({
-      name: 'sites_billing_sales_area_fk',
-      columns: [table.billingSalesAreaId, table.legalEntityId],
+      name: 'sites_internal_supply_sales_area_fk',
+      columns: [table.internalSupplySalesAreaId, table.legalEntityId],
       foreignColumns: [salesAreas.id, salesAreas.legalEntityId],
     }).onDelete('restrict'),
     pgPolicy('org_isolation', {
