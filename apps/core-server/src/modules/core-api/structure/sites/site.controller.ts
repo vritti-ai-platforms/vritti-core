@@ -23,10 +23,12 @@ import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import { OrgId } from '@/security/decorators/org-id.decorator';
 import { SetFeatureLocksInternalDto } from '../dto/request/set-feature-locks-internal.dto';
+import type { FeatureLocksResponseDto } from '../dto/response/feature-locks-response.dto';
 import {
   ApiCreateSite,
   ApiDeleteSite,
   ApiGetSite,
+  ApiGetSiteLocks,
   ApiListSites,
   ApiReorderSites,
   ApiSelectSites,
@@ -91,6 +93,14 @@ export class SiteController {
   async listRoleAssignments(@Param('id') id: string) {
     this.logger.log(`GET /sites/internal/${id}/role-assignments`);
     return this.siteApiService.findRoleAssignments(id);
+  }
+
+  // Returns the site's feature lock deny-list
+  @Get(':id/locks')
+  @ApiGetSiteLocks()
+  async getLocks(@Param('id') id: string): Promise<FeatureLocksResponseDto> {
+    this.logger.log(`GET /sites/internal/${id}/locks`);
+    return this.siteApiService.getFeatureLocks(id);
   }
 
   // Replaces the site's feature lock deny-list

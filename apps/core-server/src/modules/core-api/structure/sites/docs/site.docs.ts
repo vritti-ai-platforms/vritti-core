@@ -6,6 +6,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiHeader, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SetFeatureLocksInternalDto } from '../../dto/request/set-feature-locks-internal.dto';
+import { FeatureLocksResponseDto } from '../../dto/response/feature-locks-response.dto';
 
 export function ApiCreateSite() {
   return applyDecorators(
@@ -141,6 +142,26 @@ export function ApiReorderSites() {
     ApiBody({ type: ReorderSitesInternalDto }),
     ApiResponse({ status: 200, description: 'Sites reordered successfully.', type: SuccessResponseDto }),
     ApiResponse({ status: 400, description: 'One or more sites do not exist or belong to another organization.' }),
+    ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
+  );
+}
+
+export function ApiGetSiteLocks() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get site feature locks',
+      description:
+        'Returns the stored site feature lock deny-list (null = inherit the full plan). Requires Ed25519 signature headers (x-timestamp, x-signature).',
+    }),
+    ApiHeader({ name: 'x-timestamp', description: 'Unix seconds when the request was signed', required: true }),
+    ApiHeader({
+      name: 'x-signature',
+      description: 'Ed25519 signature of the canonical request (base64)',
+      required: true,
+    }),
+    ApiParam({ name: 'id', description: 'Site ID' }),
+    ApiResponse({ status: 200, description: 'Feature locks returned successfully.', type: FeatureLocksResponseDto }),
+    ApiResponse({ status: 404, description: 'Site not found.' }),
     ApiResponse({ status: 401, description: 'Invalid or missing request signature.' }),
   );
 }

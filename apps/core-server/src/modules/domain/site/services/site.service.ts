@@ -235,6 +235,13 @@ export class SiteDomainService {
     return { success: true, message: 'Sites reordered successfully.' };
   }
 
+  // Returns the site's feature lock deny-list
+  async getFeatureLocks(id: string): Promise<WorkspaceFeatureLocks | null> {
+    const site = await this.siteRepository.findById(id);
+    if (!site) throw new NotFoundException('Site not found.');
+    return site.featureLocks ?? null;
+  }
+
   // Replaces the site's feature lock deny-list
   async setFeatureLocks(id: string, featureLocks: WorkspaceFeatureLocks | null): Promise<SuccessResponseDto> {
     const site = await this.siteRepository.findById(id);
