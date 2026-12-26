@@ -7,6 +7,10 @@ import {
   PriceElementKindValues,
   type PriceElementSource,
   PriceElementSourceValues,
+  type PriceScaleBasis,
+  PriceScaleBasisValues,
+  type PriceScaleType,
+  PriceScaleTypeValues,
 } from '@/db/schema';
 
 export class CreatePriceElementDto {
@@ -31,6 +35,13 @@ export class CreatePriceElementDto {
 
   @IsIn(Object.values(PriceCalculationValues))
   calculation: PriceCalculation;
+
+  @IsIn(Object.values(PriceScaleBasisValues))
+  scaleBasis: PriceScaleBasis;
+
+  @IsOptional()
+  @IsIn(Object.values(PriceScaleTypeValues))
+  scaleType?: PriceScaleType;
 
   @IsOptional()
   @IsUUID('7')

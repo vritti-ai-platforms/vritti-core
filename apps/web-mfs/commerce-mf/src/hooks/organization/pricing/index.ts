@@ -5,7 +5,6 @@ export {
   PRICING_KEY,
   PRICING_SCHEMES_TABLE_KEY,
 } from './keys';
-export { useAddPricingStarterSetup } from './useAddPricingStarterSetup';
 export { useCreatePriceElement } from './useCreatePriceElement';
 export { useCreatePriceList } from './useCreatePriceList';
 export { useCreatePriceSearchSequence } from './useCreatePriceSearchSequence';

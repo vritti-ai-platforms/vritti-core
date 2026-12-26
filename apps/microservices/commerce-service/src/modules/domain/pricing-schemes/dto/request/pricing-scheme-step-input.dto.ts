@@ -26,4 +26,9 @@ export class PricingSchemeStepInputDto {
   @IsInt()
   @Min(1)
   fromStepNumber?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  toStepNumber?: number;
 }

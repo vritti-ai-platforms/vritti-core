@@ -7,8 +7,6 @@ import { PriceElementsController } from './price-elements/price-elements.control
 import { PriceListsController } from './price-lists/price-lists.controller';
 import { PriceSearchSequencesController } from './price-search-sequences/price-search-sequences.controller';
 import { PricingSchemesController } from './pricing-schemes/pricing-schemes.controller';
-import { PricingStarterController } from './starter/pricing-starter.controller';
-import { PricingStarterService } from './starter/pricing-starter.service';
 
 @Module({
   imports: [
@@ -22,8 +20,6 @@ import { PricingStarterService } from './starter/pricing-starter.service';
     PriceListsController,
     PriceSearchSequencesController,
     PricingSchemesController,
-    PricingStarterController,
   ],
-  providers: [PricingStarterService],
 })
 export class OrgPricingModule {}

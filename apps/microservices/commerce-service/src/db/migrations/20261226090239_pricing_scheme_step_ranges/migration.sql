@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."pricing_scheme_steps" ADD COLUMN "to_step_number" integer;--> statement-breakpoint
+ALTER TABLE "commerce"."pricing_scheme_steps" ADD CONSTRAINT "pricing_scheme_steps_to_step_chk" CHECK ("to_step_number" is null or ("from_step_number" is not null and "to_step_number" >= "from_step_number" and "to_step_number" < "step_number"));

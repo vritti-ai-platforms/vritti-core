@@ -31,20 +31,27 @@ export interface CartLineRow {
 }
 
 // What the catalog says about a line: where it is listed, whether it may sell, and its price when it has one
+// A priced line's figures in minor units: the value of its whole quantity, which is what is charged, and the price per
+// sales unit that value comes to
+export interface CartLineAmounts {
+  unitPrice: bigint;
+  lineValue: bigint;
+}
+
 export type CartLinePrice =
   | { listed: false }
-  | { listed: true; catalogListingId: string; isSellable: boolean; unitPrice: bigint | null };
+  | { listed: true; catalogListingId: string; isSellable: boolean; amounts: CartLineAmounts | null };
 
 export type CartItemRow = CartLineRow & { price: CartLinePrice };
 
 // Whether a line can be bought: listed, switched on, priced and with a site to ship from
 function isAvailable(row: CartItemRow): boolean {
-  return row.price.listed && row.price.isSellable && row.price.unitPrice !== null && row.deliveringSiteId !== null;
+  return row.price.listed && row.price.isSellable && row.price.amounts !== null && row.deliveringSiteId !== null;
 }
 
-// A line's unit price in minor units, when the catalog prices it
-function unitMinor(row: CartItemRow): bigint | null {
-  return row.price.listed ? row.price.unitPrice : null;
+// A line's figures, when the catalog prices it
+function amountsOf(row: CartItemRow): CartLineAmounts | null {
+  return row.price.listed ? row.price.amounts : null;
 }
 
 export class CartItemDto {
@@ -76,9 +83,9 @@ export class CartItemDto {
     dto.properties = row.properties;
     dto.deliveringSiteId = row.deliveringSiteId;
 
-    const unit = unitMinor(row);
-    dto.unitPrice = unit === null ? null : CurrencyAmountDto.from(unit, currencyCode);
-    dto.lineTotal = unit === null ? null : CurrencyAmountDto.from(unit * BigInt(row.quantity), currencyCode);
+    const amounts = amountsOf(row);
+    dto.unitPrice = amounts === null ? null : CurrencyAmountDto.from(amounts.unitPrice, currencyCode);
+    dto.lineTotal = amounts === null ? null : CurrencyAmountDto.from(amounts.lineValue, currencyCode);
     dto.isAvailable = isAvailable(row);
     return dto;
   }
@@ -103,7 +110,10 @@ export class CartDto {
 
     // Summed from the rows rather than from the DTOs, in minor units
     const available = items.filter((item) => isAvailable(item));
-    const total = available.reduce((sum, item) => sum + (unitMinor(item) as bigint) * BigInt(item.quantity), 0n);
+    const total = available.reduce((sum, item) => {
+      const amounts = amountsOf(item);
+      return amounts === null ? sum : sum + amounts.lineValue;
+    }, 0n);
     dto.subtotal = CurrencyAmountDto.from(total, currencyCode);
     dto.itemCount = available.reduce((sum, item) => sum + item.quantity, 0);
     return dto;

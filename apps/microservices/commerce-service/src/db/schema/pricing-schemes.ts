@@ -53,6 +53,7 @@ export const pricingSchemeSteps = commerceSchema.table(
     priceElementId: uuid('price_element_id').references(() => priceElements.id, { onDelete: 'restrict' }),
     label: varchar('label', { length: 100 }),
     fromStepNumber: integer('from_step_number'),
+    toStepNumber: integer('to_step_number'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -72,6 +73,10 @@ export const pricingSchemeSteps = commerceSchema.table(
     check(
       'pricing_scheme_steps_from_step_chk',
       sql`${table.fromStepNumber} is null or (${table.fromStepNumber} > 0 and ${table.fromStepNumber} < ${table.stepNumber})`,
+    ),
+    check(
+      'pricing_scheme_steps_to_step_chk',
+      sql`${table.toStepNumber} is null or (${table.fromStepNumber} is not null and ${table.toStepNumber} >= ${table.fromStepNumber} and ${table.toStepNumber} < ${table.stepNumber})`,
     ),
     index('idx_pricing_scheme_steps_element').on(table.priceElementId),
     orgIsolationPolicy(),

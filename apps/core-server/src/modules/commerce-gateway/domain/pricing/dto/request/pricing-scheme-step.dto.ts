@@ -28,9 +28,23 @@ export class PricingSchemeStepDto {
   @MaxLength(100)
   label?: string;
 
-  @ApiPropertyOptional({ description: 'The earlier step a percent is taken from', example: 10 })
+  @ApiPropertyOptional({
+    description:
+      'The earlier step a percent is taken of, or a subtotal starts adding from; a subtotal with none adds everything above it',
+    example: 10,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
   fromStepNumber?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'With fromStepNumber, the last step of the range: the price elements on those steps are added together',
+    example: 30,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  toStepNumber?: number;
 }

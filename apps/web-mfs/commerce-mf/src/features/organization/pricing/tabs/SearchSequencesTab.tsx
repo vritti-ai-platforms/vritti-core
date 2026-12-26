@@ -114,6 +114,7 @@ export const SearchSequencesTab = () => {
     <>
       <DataTable
         table={table}
+        mode="tab"
         permission={ORG_PRICING.searchSequences.view}
         searchConfig={{
           columns: [

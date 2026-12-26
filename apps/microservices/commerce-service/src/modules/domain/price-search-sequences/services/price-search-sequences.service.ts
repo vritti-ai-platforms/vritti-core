@@ -65,11 +65,6 @@ export class PriceSearchSequencesDomainService {
     return PriceSearchSequencesDomainService.toDto(await this.requireSequence(id));
   }
 
-  // The id of the search sequence holding a code, when one does
-  findIdByCode(code: string): Promise<string | undefined> {
-    return this.repository.findIdByCode(code);
-  }
-
   // Returns paginated search sequences for the data table
   async findForTable(state: TableState): Promise<{ result: PriceSearchSequenceDto[]; count: number }> {
     const filterWhere = FilterProcessor.buildWhere(state.filters, PriceSearchSequencesDomainService.FIELD_MAP);

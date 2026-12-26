@@ -57,12 +57,24 @@ export const PriceRecordsTab: React.FC<{ catalog: CatalogData }> = ({ catalog })
         header: 'Value',
         cell: ({ row }) =>
           row.original.percent === null ? (
-            <CurrencyCell value={row.original.amount} />
+            <span className="inline-flex items-center gap-1">
+              <CurrencyCell value={row.original.amount} />
+              <span className="text-xs text-muted-foreground">
+                per {row.original.perQuantity === 1 ? '' : <NumberCell value={row.original.perQuantity} />}{' '}
+                {row.original.uomSymbol}
+              </span>
+            </span>
           ) : (
             <span className="inline-flex items-center gap-0.5">
               <NumberCell value={row.original.percent} />%
             </span>
           ),
+        enableSorting: false,
+      },
+      {
+        id: 'scales',
+        header: 'Scales',
+        cell: ({ row }) => <NumberCell value={row.original.scales.length} />,
         enableSorting: false,
       },
       {
@@ -91,6 +103,7 @@ export const PriceRecordsTab: React.FC<{ catalog: CatalogData }> = ({ catalog })
               dialog: {
                 title: 'Edit Price Record',
                 description: `${r.priceElementName} for ${buyerOf(r)}, on ${itemOf(r)}.`,
+                className: 'max-w-2xl',
                 content: (close) => (
                   <EditPriceRecordDialog catalog={catalog} record={r} onSuccess={close} onCancel={close} />
                 ),
@@ -169,6 +182,7 @@ export const PriceRecordsTab: React.FC<{ catalog: CatalogData }> = ({ catalog })
         icon={Tag}
         title="Add Price Record"
         description={`A value ${catalog.pricingSchemeName} reads when it prices an item.`}
+        className="max-w-2xl"
         content={(close) => <AddPriceRecordDialog catalog={catalog} onSuccess={close} onCancel={close} />}
       />
     </>

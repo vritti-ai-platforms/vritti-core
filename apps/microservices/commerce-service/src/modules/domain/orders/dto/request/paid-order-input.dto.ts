@@ -1,7 +1,8 @@
 import type { Address } from '@vritti/api-sdk/address';
 import type { OrderType } from '@/db/schema';
 
-// One line of a paid order, priced as the checkout froze it
+// One line of a paid order, priced as the checkout froze it: the value of its whole quantity, and the price per unit
+// that value came to
 export interface PaidOrderLine {
   offeringId: string | null;
   offeringVariantId: string | null;
@@ -9,6 +10,7 @@ export interface PaidOrderLine {
   code: string | null;
   quantity: number;
   unitPrice: bigint;
+  lineTotal: bigint;
 }
 
 export interface CheckoutOrderInput {

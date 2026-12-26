@@ -966,11 +966,16 @@ export const PriceElementSourceValues = {
   COST: 'COST',
 } as const satisfies Record<PriceElementSource, PriceElementSource>;
 
-export const priceCalculationEnum = commerceSchema.enum('price_calculation', ['PERCENT', 'AMOUNT_PER_UNIT']);
+export const priceCalculationEnum = commerceSchema.enum('price_calculation', [
+  'PERCENT',
+  'AMOUNT_PER_UNIT',
+  'FIXED_AMOUNT',
+]);
 export type PriceCalculation = (typeof priceCalculationEnum.enumValues)[number];
 export const PriceCalculationValues = {
   PERCENT: 'PERCENT',
   AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
+  FIXED_AMOUNT: 'FIXED_AMOUNT',
 } as const satisfies Record<PriceCalculation, PriceCalculation>;
 
 export const priceSearchWhoEnum = commerceSchema.enum('price_search_who', [
@@ -1001,6 +1006,22 @@ export const PricingSchemeStepKindValues = {
   ELEMENT: 'ELEMENT',
   SUBTOTAL: 'SUBTOTAL',
 } as const satisfies Record<PricingSchemeStepKind, PricingSchemeStepKind>;
+
+export const priceScaleBasisEnum = commerceSchema.enum('price_scale_basis', ['NONE', 'QUANTITY', 'VALUE']);
+export type PriceScaleBasis = (typeof priceScaleBasisEnum.enumValues)[number];
+export const PriceScaleBasisValues = {
+  NONE: 'NONE',
+  QUANTITY: 'QUANTITY',
+  VALUE: 'VALUE',
+} as const satisfies Record<PriceScaleBasis, PriceScaleBasis>;
+
+export const priceScaleTypeEnum = commerceSchema.enum('price_scale_type', ['FROM', 'TO', 'GRADUATED']);
+export type PriceScaleType = (typeof priceScaleTypeEnum.enumValues)[number];
+export const PriceScaleTypeValues = {
+  FROM: 'FROM',
+  TO: 'TO',
+  GRADUATED: 'GRADUATED',
+} as const satisfies Record<PriceScaleType, PriceScaleType>;
 
 export const priceControlEnum = commerceSchema.enum('price_control', ['STANDARD', 'MOVING_AVERAGE']);
 export type PriceControl = (typeof priceControlEnum.enumValues)[number];

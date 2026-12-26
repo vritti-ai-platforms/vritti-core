@@ -25,6 +25,7 @@ import {
   PRICE_CALCULATION_LABEL,
   PRICE_ELEMENT_KIND_LABEL,
   PRICE_ELEMENT_SOURCE_LABEL,
+  PRICE_SCALE_BASIS_LABEL,
   type PriceElementData,
 } from '@/schemas/pricing';
 import { AddPriceElementDialog, EditPriceElementDialog } from '../forms/PriceElementDialog';
@@ -65,6 +66,12 @@ export const PriceElementsTab = () => {
         accessorKey: 'calculation',
         header: 'Calculated As',
         cell: ({ row }) => PRICE_CALCULATION_LABEL[row.original.calculation],
+        enableSorting: false,
+      },
+      {
+        accessorKey: 'scaleBasis',
+        header: 'Scales',
+        cell: ({ row }) => PRICE_SCALE_BASIS_LABEL[row.original.scaleBasis],
         enableSorting: false,
       },
       {
@@ -145,6 +152,7 @@ export const PriceElementsTab = () => {
     <>
       <DataTable
         table={table}
+        mode="tab"
         permission={ORG_PRICING.elements.view}
         searchConfig={{
           columns: [

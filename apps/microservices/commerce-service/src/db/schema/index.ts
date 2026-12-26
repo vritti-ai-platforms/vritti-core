@@ -4,6 +4,7 @@ export * from './b2b-order-terms';
 export * from './cart-items';
 export * from './carts';
 export * from './catalog-listings';
+export * from './catalog-price-record-scales';
 export * from './catalog-price-records';
 export * from './catalogs';
 export * from './categories';

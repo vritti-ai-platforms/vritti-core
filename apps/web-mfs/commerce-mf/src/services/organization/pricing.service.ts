@@ -4,7 +4,7 @@ import type {
   CreatePriceElementFormData,
   CreatePriceListFormData,
   CreatePriceSearchSequenceFormData,
-  CreatePricingSchemeFormData,
+  CreatePricingSchemePayload,
   PriceElementsTableResponse,
   PriceListsTableResponse,
   PriceSearchSequencesTableResponse,
@@ -13,15 +13,10 @@ import type {
   UpdatePriceElementFormData,
   UpdatePriceListFormData,
   UpdatePriceSearchSequenceFormData,
-  UpdatePricingSchemeFormData,
+  UpdatePricingSchemePayload,
 } from '@/schemas/pricing';
 
 const BASE = 'commerce-api/org/pricing';
-
-// Adds the ready-made search sequence, price elements and pricing schemes that are not there yet
-export function addPricingStarterSetup(): Promise<SuccessResponse> {
-  return axios.post<SuccessResponse>(`${BASE}/starter-setup`).then((r) => r.data);
-}
 
 // Fetches the current page of price lists from the saved table state
 export function getPriceListsTable(): Promise<PriceListsTableResponse> {
@@ -109,7 +104,7 @@ export function getPricingSchemesTable(): Promise<PricingSchemesTableResponse> {
     .then((r) => r.data);
 }
 
-export function createPricingScheme(data: CreatePricingSchemeFormData): Promise<PricingCreated> {
+export function createPricingScheme(data: CreatePricingSchemePayload): Promise<PricingCreated> {
   return axios.post<CreateResponse<PricingCreated>>(`${BASE}/schemes`, data).then((r) => r.data.data);
 }
 
@@ -118,7 +113,7 @@ export function updatePricingScheme({
   data,
 }: {
   id: string;
-  data: UpdatePricingSchemeFormData;
+  data: UpdatePricingSchemePayload;
 }): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/schemes/${id}`, data).then((r) => r.data);
 }

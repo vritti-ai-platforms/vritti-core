@@ -2,6 +2,7 @@ import type {
   PriceCalculation,
   PriceElementKind,
   PriceElementSource,
+  PriceScaleBasis,
   PricingScheme,
   PricingSchemeStepKind,
 } from '@/db/schema';
@@ -14,8 +15,10 @@ export class PricingSchemeStepDto {
   priceElementKind: PriceElementKind | null;
   priceElementSource: PriceElementSource | null;
   priceElementCalculation: PriceCalculation | null;
+  priceElementScaleBasis: PriceScaleBasis | null;
   label: string | null;
   fromStepNumber: number | null;
+  toStepNumber: number | null;
 }
 
 export class PricingSchemeDto {

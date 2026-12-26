@@ -1,6 +1,18 @@
-import { PRICE_CALCULATIONS, PRICE_ELEMENT_KINDS } from '@commerce/pricing/dto/request/create-price-element.dto';
+import {
+  PRICE_CALCULATIONS,
+  PRICE_ELEMENT_KINDS,
+  PRICE_SCALE_BASES,
+  PRICE_SCALE_TYPES,
+} from '@commerce/pricing/dto/request/create-price-element.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+
+export class CatalogPriceRecordScaleResponseDto {
+  @ApiPropertyOptional({ nullable: true, example: 10 }) scaleQuantity: number | null;
+  @ApiPropertyOptional({ nullable: true, type: CurrencyAmountDto }) scaleValue: CurrencyAmountDto | null;
+  @ApiPropertyOptional({ nullable: true, type: CurrencyAmountDto }) amount: CurrencyAmountDto | null;
+  @ApiPropertyOptional({ nullable: true }) percent: number | null;
+}
 
 export class CatalogPriceRecordResponseDto {
   @ApiProperty() id: string;
@@ -9,6 +21,9 @@ export class CatalogPriceRecordResponseDto {
   @ApiProperty() priceElementName: string;
   @ApiProperty({ enum: PRICE_ELEMENT_KINDS }) priceElementKind: (typeof PRICE_ELEMENT_KINDS)[number];
   @ApiProperty({ enum: PRICE_CALCULATIONS }) priceElementCalculation: (typeof PRICE_CALCULATIONS)[number];
+  @ApiProperty({ enum: PRICE_SCALE_BASES }) priceElementScaleBasis: (typeof PRICE_SCALE_BASES)[number];
+  @ApiPropertyOptional({ nullable: true, enum: PRICE_SCALE_TYPES })
+  priceElementScaleType: (typeof PRICE_SCALE_TYPES)[number] | null;
   @ApiPropertyOptional({ nullable: true }) partyId: string | null;
   @ApiPropertyOptional({ nullable: true }) partyName: string | null;
   @ApiPropertyOptional({ nullable: true }) siteId: string | null;
@@ -22,6 +37,20 @@ export class CatalogPriceRecordResponseDto {
   @ApiPropertyOptional({ nullable: true }) categoryName: string | null;
   @ApiPropertyOptional({ nullable: true, type: CurrencyAmountDto }) amount: CurrencyAmountDto | null;
   @ApiPropertyOptional({ nullable: true }) percent: number | null;
+  @ApiProperty({ description: 'How many of the unit an amount is for', example: 1 }) perQuantity: number;
+  @ApiPropertyOptional({ nullable: true, description: 'The unit an amount is for; null for a percent' })
+  uomId: string | null;
+  @ApiPropertyOptional({ nullable: true }) uomSymbol: string | null;
+  @ApiPropertyOptional({ nullable: true, description: 'The unit the scale quantities are in' })
+  scaleUomId: string | null;
+  @ApiPropertyOptional({ nullable: true }) scaleUomSymbol: string | null;
+  @ApiPropertyOptional({ nullable: true, enum: PRICE_SCALE_TYPES })
+  scaleType: (typeof PRICE_SCALE_TYPES)[number] | null;
+  @ApiProperty({
+    type: [CatalogPriceRecordScaleResponseDto],
+    description: "From the smallest quantity up; below the first, the record's own value applies",
+  })
+  scales: CatalogPriceRecordScaleResponseDto[];
   @ApiProperty({ example: '2027-01-01' }) validFrom: string;
   @ApiPropertyOptional({ nullable: true }) validTo: string | null;
 }

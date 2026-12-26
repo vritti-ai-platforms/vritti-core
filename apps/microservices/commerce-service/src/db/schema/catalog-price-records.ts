@@ -4,10 +4,12 @@ import { organizationIdColumn, salesOrganizationIdColumn, salesOrgOwnedPolicies 
 import { catalogs } from './catalogs';
 import { categories } from './categories';
 import { commerceSchema } from './commerce-schema';
+import { priceScaleTypeEnum } from './enums';
 import { offeringVariants } from './offering-variants';
 import { parties } from './parties';
 import { priceElements } from './price-elements';
 import { priceLists } from './price-lists';
+import { uom } from './uom';
 
 export const catalogPriceRecords = commerceSchema.table(
   'catalog_price_records',
@@ -29,6 +31,10 @@ export const catalogPriceRecords = commerceSchema.table(
     amount: bigint('amount', { mode: 'bigint' }),
     currencyCode: varchar('currency_code', { length: 3 }),
     percent: decimal('percent', { precision: 7, scale: 4, mode: 'number' }),
+    perQuantity: decimal('per_quantity', { precision: 12, scale: 3 }).notNull().default('1'),
+    uomId: uuid('uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    scaleUomId: uuid('scale_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    scaleType: priceScaleTypeEnum('scale_type'),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -51,6 +57,8 @@ export const catalogPriceRecords = commerceSchema.table(
       'catalog_price_records_percent_chk',
       sql`${table.percent} is null or (${table.percent} > 0 and ${table.percent} <= 1000)`,
     ),
+    check('catalog_price_records_unit_chk', sql`${table.amount} is not null or ${table.uomId} is null`),
+    check('catalog_price_records_per_quantity_chk', sql`${table.perQuantity} > 0`),
     check('catalog_price_records_amount_chk', sql`${table.amount} is null or ${table.amount} >= 0`),
     check(
       'catalog_price_records_validity_chk',
@@ -67,6 +75,8 @@ export const catalogPriceRecords = commerceSchema.table(
     index('idx_catalog_price_records_element').on(table.priceElementId),
     index('idx_catalog_price_records_variant').on(table.offeringVariantId),
     index('idx_catalog_price_records_category').on(table.categoryId),
+    index('idx_catalog_price_records_uom').on(table.uomId),
+    index('idx_catalog_price_records_scale_uom').on(table.scaleUomId),
     ...salesOrgOwnedPolicies({ servedReads: true }),
   ],
 );

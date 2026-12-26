@@ -63,16 +63,6 @@ export class PriceSearchSequencesDomainRepository extends PrimaryBaseRepository<
     });
   }
 
-  // The id of the search sequence holding a code, when one does
-  async findIdByCode(code: string): Promise<string | undefined> {
-    const [row] = await this.db
-      .select({ id: priceSearchSequences.id })
-      .from(priceSearchSequences)
-      .where(eq(priceSearchSequences.code, code))
-      .limit(1);
-    return row?.id;
-  }
-
   // Reports which of the two unique keys another sequence already holds, in one pass
   async findConflicts(
     name: string,

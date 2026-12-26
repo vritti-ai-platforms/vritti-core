@@ -14,9 +14,12 @@ import {
   type PriceElementData,
   PriceElementKindValues,
   PriceElementSourceValues,
+  PriceScaleBasisValues,
   priceCalculationOptions,
   priceElementKindOptions,
   priceElementSourceOptions,
+  priceScaleBasisOptions,
+  priceScaleTypeOptions,
   type UpdatePriceElementFormData,
   updatePriceElementSchema,
 } from '@/schemas/pricing';
@@ -27,7 +30,8 @@ interface DialogProps {
   onCancel: () => void;
 }
 
-// Kind, source and calculation are fixed once the element exists, so they are only on the add form
+// Kind, source and calculation are fixed once the element exists, so they are only on the add form; the scale basis
+// and the search sequence can change later
 export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCancel }) => {
   const form = useForm<CreatePriceElementFormData>({
     resolver: zodResolver(createPriceElementSchema),
@@ -37,21 +41,19 @@ export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCanc
       kind: PriceElementKindValues.PRICE,
       source: PriceElementSourceValues.RECORD,
       calculation: PriceCalculationValues.AMOUNT_PER_UNIT,
+      scaleBasis: PriceScaleBasisValues.NONE,
     },
   });
   const createMutation = useCreatePriceElement({ onSuccess });
   const kind = useWatch({ control: form.control, name: 'kind' });
   const source = useWatch({ control: form.control, name: 'source' });
+  const scaleBasis = useWatch({ control: form.control, name: 'scaleBasis' });
   const isPrice = kind === PriceElementKindValues.PRICE;
   const fromRecords = source === PriceElementSourceValues.RECORD;
 
-  // A price is an amount per unit, and only a price can come from the MRP or the cost
+  // Only a price can come from the MRP or the cost
   const handleKindChange = (next: SelectValue) => {
-    if (next === PriceElementKindValues.PRICE) {
-      form.setValue('calculation', PriceCalculationValues.AMOUNT_PER_UNIT);
-      return;
-    }
-    form.setValue('source', PriceElementSourceValues.RECORD);
+    if (next !== PriceElementKindValues.PRICE) form.setValue('source', PriceElementSourceValues.RECORD);
   };
 
   return (
@@ -74,7 +76,11 @@ export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCanc
           disabled={!isPrice}
           disabledTip="A discount or surcharge always comes from its price records"
           onChange={(next: SelectValue) => {
-            if (next !== PriceElementSourceValues.RECORD) form.resetField('priceSearchSequenceId');
+            if (next === PriceElementSourceValues.RECORD) return;
+            form.setValue('calculation', PriceCalculationValues.AMOUNT_PER_UNIT);
+            form.resetField('priceSearchSequenceId');
+            form.setValue('scaleBasis', PriceScaleBasisValues.NONE);
+            form.setValue('scaleType', undefined);
           }}
         />
         <Select
@@ -82,8 +88,28 @@ export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCanc
           label="Calculated As"
           options={priceCalculationOptions}
           clearable={false}
-          disabled={isPrice}
-          disabledTip="A price is always an amount per unit"
+          disabled={!fromRecords}
+          disabledTip="A price taken from the MRP or the cost is an amount per unit"
+        />
+        <Select
+          name="scaleBasis"
+          label="Scales"
+          options={priceScaleBasisOptions}
+          clearable={false}
+          disabled={!fromRecords}
+          disabledTip="A price taken from the MRP or the cost has no records to hold scales"
+          onChange={(next: SelectValue) => {
+            if (next === PriceScaleBasisValues.NONE) form.setValue('scaleType', undefined);
+          }}
+        />
+        <Select
+          name="scaleType"
+          label="Scale Type"
+          placeholder="Chosen on each price record"
+          options={priceScaleTypeOptions}
+          clearable
+          disabled={scaleBasis === PriceScaleBasisValues.NONE}
+          disabledTip="Only for an element whose records hold scales"
         />
         <PriceSearchSequenceSelector
           name="priceSearchSequenceId"
@@ -113,10 +139,13 @@ export const EditPriceElementDialog: React.FC<DialogProps & { element: PriceElem
     resolver: zodResolver(updatePriceElementSchema),
     defaultValues: {
       name: element.name,
+      scaleBasis: element.scaleBasis,
+      ...(element.scaleType ? { scaleType: element.scaleType } : {}),
       ...(element.priceSearchSequenceId ? { priceSearchSequenceId: element.priceSearchSequenceId } : {}),
     },
   });
   const updateMutation = useUpdatePriceElement({ onSuccess });
+  const scaleBasis = useWatch({ control: form.control, name: 'scaleBasis' });
 
   return (
     <Form
@@ -127,6 +156,26 @@ export const EditPriceElementDialog: React.FC<DialogProps & { element: PriceElem
     >
       <div className="space-y-4">
         <TextField name="name" label="Name" placeholder="e.g. Trade discount" />
+        <Select
+          name="scaleBasis"
+          label="Scales"
+          options={priceScaleBasisOptions}
+          clearable={false}
+          disabled={!fromRecords}
+          disabledTip="A price taken from the MRP or the cost has no records to hold scales"
+          onChange={(next: SelectValue) => {
+            if (next === PriceScaleBasisValues.NONE) form.setValue('scaleType', undefined);
+          }}
+        />
+        <Select
+          name="scaleType"
+          label="Scale Type"
+          placeholder="Chosen on each price record"
+          options={priceScaleTypeOptions}
+          clearable
+          disabled={scaleBasis === PriceScaleBasisValues.NONE}
+          disabledTip="Only for an element whose records hold scales"
+        />
         <PriceSearchSequenceSelector
           name="priceSearchSequenceId"
           disabled={!fromRecords}

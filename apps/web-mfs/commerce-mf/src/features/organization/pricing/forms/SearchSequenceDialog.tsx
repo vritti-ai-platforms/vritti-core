@@ -59,6 +59,12 @@ export const AddSearchSequenceDialog: React.FC<DialogProps> = ({ onSuccess, onCa
               Add Step
             </Button>
           </div>
+          <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
+            <div className="w-4" />
+            <div className="flex-1">For</div>
+            <div className="flex-1">Applies To</div>
+            <div className="w-8" />
+          </div>
           <SortableList items={steps.fields} onReorder={handleReorder} className="space-y-2">
             {steps.fields.map((field, index) => (
               <SortableItem key={field.id} id={field.id} className="rounded-lg border p-2">
@@ -66,10 +72,10 @@ export const AddSearchSequenceDialog: React.FC<DialogProps> = ({ onSuccess, onCa
                   <div className="flex h-9 w-4 items-center justify-center">
                     <SortableDragHandle />
                   </div>
-                  <div className="min-h-14 flex-1">
+                  <div className="flex-1">
                     <Select name={`steps.${index}.who`} placeholder="Whose records" options={priceSearchWhoOptions} />
                   </div>
-                  <div className="min-h-14 flex-1">
+                  <div className="flex-1">
                     <Select name={`steps.${index}.what`} placeholder="For what" options={priceSearchWhatOptions} />
                   </div>
                   <div className="flex h-9 items-center">
@@ -141,6 +147,12 @@ export const EditSearchSequenceDialog: React.FC<DialogProps & { sequence: PriceS
               Add Step
             </Button>
           </div>
+          <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
+            <div className="w-4" />
+            <div className="flex-1">For</div>
+            <div className="flex-1">Applies To</div>
+            <div className="w-8" />
+          </div>
           <SortableList items={steps.fields} onReorder={handleReorder} className="space-y-2">
             {steps.fields.map((field, index) => (
               <SortableItem key={field.id} id={field.id} className="rounded-lg border p-2">
@@ -148,10 +160,10 @@ export const EditSearchSequenceDialog: React.FC<DialogProps & { sequence: PriceS
                   <div className="flex h-9 w-4 items-center justify-center">
                     <SortableDragHandle />
                   </div>
-                  <div className="min-h-14 flex-1">
+                  <div className="flex-1">
                     <Select name={`steps.${index}.who`} placeholder="Whose records" options={priceSearchWhoOptions} />
                   </div>
-                  <div className="min-h-14 flex-1">
+                  <div className="flex-1">
                     <Select name={`steps.${index}.what`} placeholder="For what" options={priceSearchWhatOptions} />
                   </div>
                   <div className="flex h-9 items-center">

@@ -204,6 +204,7 @@ describe('OrdersDomainService create', () => {
           code: 'tea-500g',
           quantity: 1,
           unitPrice: 25000n,
+          lineTotal: 25000n,
         },
       ],
     } satisfies PaidOrderInput);

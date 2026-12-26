@@ -8,6 +8,7 @@ import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions }
 import {
   PriceCalculationValues,
   PriceElementKindValues,
+  PriceScaleBasisValues,
   type PricingScheme,
   PricingSchemeStepKindValues,
   pricingSchemes,
@@ -81,11 +82,6 @@ export class PricingSchemesDomainService {
     return PricingSchemeDto.from(existing, await this.repository.findSteps([id]));
   }
 
-  // The id of the pricing scheme holding a code, when one does
-  findIdByCode(code: string): Promise<string | undefined> {
-    return this.repository.findIdByCode(code);
-  }
-
   // Returns paginated pricing schemes with their steps for the data table
   async findForTable(state: TableState): Promise<{ result: PricingSchemeDto[]; count: number }> {
     const filterWhere = FilterProcessor.buildWhere(state.filters, PricingSchemesDomainService.FIELD_MAP);
@@ -138,7 +134,9 @@ export class PricingSchemesDomainService {
     return existing;
   }
 
-  // Checks a scheme's steps against each other and their price elements, returning them as rows to store
+  // Checks a scheme's steps against each other and their price elements, returning them as rows to store: a price
+  // element is on one step only; a percent names the earlier step, or the range of earlier steps, it is taken of; a
+  // subtotal adds up the range it names, or everything above it when it names none
   private async checkedSteps(steps: PricingSchemeStepInputDto[]): Promise<SchemeStepInput[]> {
     const numbers = new Set<number>();
     for (const step of steps) {
@@ -151,27 +149,34 @@ export class PricingSchemesDomainService {
     const elementIds = [...new Set(steps.flatMap((step) => (step.priceElementId ? [step.priceElementId] : [])))];
     const elements = new Map((await this.repository.findElements(elementIds)).map((element) => [element.id, element]));
     let hasPrice = false;
+    const usedElementIds = new Set<string>();
 
     const rows = steps.map((step): SchemeStepInput => {
-      if (step.fromStepNumber !== undefined) {
-        if (!numbers.has(step.fromStepNumber) || step.fromStepNumber >= step.stepNumber) {
-          throw PricingSchemesDomainService.stepError(
-            `Step ${step.stepNumber} takes its percent from step ${step.fromStepNumber}, which is not an earlier step.`,
-          );
-        }
-      }
+      PricingSchemesDomainService.assertRange(step, numbers);
 
       if (step.kind === PricingSchemeStepKindValues.SUBTOTAL) {
-        if (!step.label || step.priceElementId || step.fromStepNumber !== undefined) {
+        if (!step.label || step.priceElementId) {
           throw PricingSchemesDomainService.stepError(`Step ${step.stepNumber} is a subtotal: it has a label only.`);
         }
-        return { stepNumber: step.stepNumber, kind: step.kind, label: step.label };
+        return {
+          stepNumber: step.stepNumber,
+          kind: step.kind,
+          label: step.label,
+          fromStepNumber: step.fromStepNumber,
+          toStepNumber: step.toStepNumber,
+        };
       }
 
       const element = step.priceElementId ? elements.get(step.priceElementId) : undefined;
       if (!element || step.label) {
         throw PricingSchemesDomainService.stepError(`Step ${step.stepNumber} needs a price element.`);
       }
+      if (usedElementIds.has(element.id)) {
+        throw PricingSchemesDomainService.stepError(
+          `"${element.name}" is on more than one step. A price element is used once in a pricing scheme.`,
+        );
+      }
+      usedElementIds.add(element.id);
       if (!element.isActive) {
         throw PricingSchemesDomainService.stepError(`"${element.name}" on step ${step.stepNumber} is inactive.`);
       }
@@ -181,9 +186,10 @@ export class PricingSchemesDomainService {
           `"${element.name}" on step ${step.stepNumber} is a percent: name the step it is a percent of.`,
         );
       }
-      if (!isPercent && step.fromStepNumber !== undefined) {
+      // An amount names other steps only as what its value scale is measured against
+      if (!isPercent && step.fromStepNumber !== undefined && element.scaleBasis !== PriceScaleBasisValues.VALUE) {
         throw PricingSchemesDomainService.stepError(
-          `"${element.name}" on step ${step.stepNumber} is an amount, so it is not taken from another step.`,
+          `"${element.name}" on step ${step.stepNumber} is an amount not scaled by value, so it is not taken from another step.`,
         );
       }
       if (element.kind === PriceElementKindValues.PRICE) hasPrice = true;
@@ -192,6 +198,7 @@ export class PricingSchemesDomainService {
         kind: step.kind,
         priceElementId: element.id,
         fromStepNumber: step.fromStepNumber,
+        toStepNumber: step.toStepNumber,
       };
     });
 
@@ -214,6 +221,28 @@ export class PricingSchemesDomainService {
         detail: `A pricing scheme named "${name}" already exists.`,
         errors: [{ field: 'name', message: 'Already in use' }],
       });
+    }
+  }
+
+  // A step's from and to name earlier steps of the scheme, from not after to; a to never stands without a from
+  private static assertRange(step: PricingSchemeStepInputDto, numbers: Set<number>): void {
+    const { stepNumber, fromStepNumber, toStepNumber } = step;
+    if (fromStepNumber === undefined) {
+      if (toStepNumber !== undefined) {
+        throw PricingSchemesDomainService.stepError(`Step ${stepNumber} names a last step without a first one.`);
+      }
+      return;
+    }
+    if (!numbers.has(fromStepNumber) || fromStepNumber >= stepNumber) {
+      throw PricingSchemesDomainService.stepError(
+        `Step ${stepNumber} is taken from step ${fromStepNumber}, which is not an earlier step.`,
+      );
+    }
+    if (toStepNumber === undefined) return;
+    if (!numbers.has(toStepNumber) || toStepNumber >= stepNumber || toStepNumber < fromStepNumber) {
+      throw PricingSchemesDomainService.stepError(
+        `Step ${stepNumber} is taken from steps ${fromStepNumber} to ${toStepNumber}, which is not a range of earlier steps.`,
+      );
     }
   }
 

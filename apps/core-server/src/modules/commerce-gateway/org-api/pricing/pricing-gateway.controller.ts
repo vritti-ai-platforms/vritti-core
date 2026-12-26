@@ -36,7 +36,6 @@ import { ORG_PRICING } from '@vritti/commerce-permissions/pricing';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import {
-  ApiAddPricingStarterSetup,
   ApiCreatePriceElement,
   ApiCreatePriceList,
   ApiCreatePriceSearchSequence,
@@ -72,16 +71,6 @@ export class PricingGatewayController {
   private readonly logger = new Logger(PricingGatewayController.name);
 
   constructor(private readonly service: PricingGatewayService) {}
-
-  // Adds the ready-made search sequence, price elements and pricing schemes that are not there yet
-  @Post('starter-setup')
-  @HttpCode(HttpStatus.OK)
-  @RequirePermission(ORG_PRICING.schemes.add)
-  @ApiAddPricingStarterSetup()
-  addStarterSetup(): Promise<SuccessResponseDto> {
-    this.logger.log('POST /commerce-api/org/pricing/starter-setup');
-    return this.service.addStarterSetup();
-  }
 
   // Creates a price list
   @Post('price-lists')
