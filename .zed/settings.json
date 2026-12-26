@@ -1,4 +1,35 @@
 {
+  // Build output, caches and native build folders Zed should not scan or watch (this replaces Zed's default list,
+  // so its entries come first)
+  "file_scan_exclusions": [
+    "**/.git",
+    "**/.svn",
+    "**/.hg",
+    "**/.jj",
+    "**/CVS",
+    "**/.DS_Store",
+    "**/Thumbs.db",
+    "**/.classpath",
+    "**/.settings",
+    "**/dist",
+    "**/build",
+    "**/coverage",
+    "**/.nx",
+    "**/.pnpm-store",
+    "**/.swc",
+    "**/.rsbuild",
+    "**/.playwright-mcp",
+    "**/playwright-report",
+    "**/test-results",
+    "**/logs",
+    "**/*.log",
+    "**/*.tsbuildinfo",
+    "**/*.tgz",
+    "**/android/.gradle",
+    "**/android/app/.cxx",
+    "**/ios/Pods",
+    "**/.expo"
+  ],
   "lsp": {
     "vtsls": {
       "settings": {
