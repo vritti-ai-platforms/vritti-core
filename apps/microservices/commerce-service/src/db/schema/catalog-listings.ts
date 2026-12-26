@@ -3,7 +3,6 @@ import { boolean, index, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle
 import { organizationIdColumn, salesOrganizationIdColumn, salesOrgOwnedPolicies } from '@vritti/workspace-scope';
 import { catalogs } from './catalogs';
 import { commerceSchema } from './commerce-schema';
-import { inventoryItemMrps } from './inventory-item-mrps';
 import { offeringVariants } from './offering-variants';
 
 export const catalogListings = commerceSchema.table(
@@ -18,7 +17,6 @@ export const catalogListings = commerceSchema.table(
     offeringVariantId: uuid('offering_variant_id')
       .notNull()
       .references(() => offeringVariants.id, { onDelete: 'cascade' }),
-    inventoryItemMrpId: uuid('inventory_item_mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     deliveringSiteId: uuid('delivering_site_id'),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -28,11 +26,8 @@ export const catalogListings = commerceSchema.table(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    unique('uq_catalog_listings')
-      .on(table.catalogId, table.offeringVariantId, table.inventoryItemMrpId)
-      .nullsNotDistinct(),
+    unique('uq_catalog_listings').on(table.catalogId, table.offeringVariantId),
     index('idx_catalog_listings_variant').on(table.offeringVariantId),
-    index('idx_catalog_listings_mrp').on(table.inventoryItemMrpId),
     ...salesOrgOwnedPolicies({ servedReads: true }),
   ],
 );

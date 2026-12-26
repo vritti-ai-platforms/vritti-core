@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { compareCount, type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -15,6 +17,7 @@ import {
   heldValueKey,
   heldValueOf,
   heldValueRow,
+  type NewOfferingVariant,
   type OfferingVariant,
   offeringBom,
   offeringPropertyValues,
@@ -130,7 +133,8 @@ export class OfferingVariantsDomainService {
   async update(id: string, data: Omit<UpdateVariantDto, 'id'>): Promise<SuccessResponseDto> {
     const { variant } = await this.requireVariant(id);
     if (data.isActive) await this.assertBomSatisfied(variant);
-    await this.repository.update(id, data);
+    const { inventoryItemMrpId, mrp, ...fields } = data;
+    await this.repository.update(id, { ...fields, ...(await this.mrpOf(variant, inventoryItemMrpId, mrp)) });
     return { success: true, message: `"${variant.code}" updated.` };
   }
 
@@ -728,6 +732,71 @@ export class OfferingVariantsDomainService {
   }
 
   // Returns the parent alongside the variant, so a caller that needs the offering does not fetch the same row again
+  // The MRP a variant is to hold. A variant made of one item takes one of that item's MRPs, and its amount is the
+  // MRP's for as much of the MRP's unit as one sales unit holds, to a minor unit. A variant made of several items has
+  // its amount entered by hand. Null for either clears it; neither sent leaves it as it is
+  private async mrpOf(
+    variant: OfferingVariant,
+    inventoryItemMrpId: string | null | undefined,
+    entered: CurrencyAmountDto | null | undefined,
+  ): Promise<Pick<NewOfferingVariant, 'inventoryItemMrpId' | 'mrpAmount' | 'mrpCurrencyCode'> | undefined> {
+    if (inventoryItemMrpId === undefined && entered === undefined) return undefined;
+    if (!inventoryItemMrpId && !entered) return { inventoryItemMrpId: null, mrpAmount: null, mrpCurrencyCode: null };
+
+    const bomLineCount = await this.repository.countBomLines(variant.id);
+    if (inventoryItemMrpId) {
+      const itemMrp = await this.repository.findItemMrp(variant.id, inventoryItemMrpId);
+      if (!itemMrp || bomLineCount !== 1) {
+        throw new BadRequestException({
+          label: itemMrp ? 'Made Of Several Items' : 'Not An MRP Of This Variant',
+          detail: itemMrp
+            ? `"${variant.code}" is made of several items, so it has no single item's MRP. Enter its MRP instead.`
+            : `Pick one of the MRPs of the item "${variant.code}" is made of.`,
+          errors: [
+            { field: 'inventoryItemMrpId', message: itemMrp ? 'Enter the MRP instead' : 'Not an MRP of its item' },
+          ],
+        });
+      }
+      if (itemMrp.stockUnitsPerBomUnit === null || itemMrp.stockUnitsPerMrpUnit === null) {
+        throw new BadRequestException({
+          label: 'Unit Not Convertible',
+          detail: `The item of "${variant.code}" cannot be counted in the unit this MRP is for. Pick an MRP in a unit of the item.`,
+          errors: [{ field: 'inventoryItemMrpId', message: 'In a unit the item cannot be counted in' }],
+        });
+      }
+      const mrpUnits = new Decimal(itemMrp.quantity)
+        .times(itemMrp.stockUnitsPerBomUnit)
+        .div(itemMrp.stockUnitsPerMrpUnit);
+      const amount = new Decimal(itemMrp.amount.toString()).times(mrpUnits).toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+      if (amount.lte(0)) {
+        throw new BadRequestException({
+          label: 'MRP Too Small',
+          detail: `One sales unit of "${variant.code}" holds too little of the item for this MRP to come to a minor unit.`,
+          errors: [{ field: 'inventoryItemMrpId', message: 'Comes to nothing for one sales unit' }],
+        });
+      }
+      return { inventoryItemMrpId, mrpAmount: BigInt(amount.toFixed(0)), mrpCurrencyCode: itemMrp.currencyCode };
+    }
+
+    if (!entered) return undefined;
+    if (bomLineCount === 1) {
+      throw new BadRequestException({
+        label: "Pick The Item's MRP",
+        detail: `"${variant.code}" is made of one item, so its MRP is one of that item's MRPs. Pick it instead of entering an amount.`,
+        errors: [{ field: 'mrp', message: "Pick one of the item's MRPs" }],
+      });
+    }
+    const mrpAmount = majorToMinor(entered.value, entered.currency, 'mrp');
+    if (mrpAmount <= 0n) {
+      throw new BadRequestException({
+        label: 'Invalid MRP',
+        detail: 'The MRP must be above zero.',
+        errors: [{ field: 'mrp', message: 'Must be above zero' }],
+      });
+    }
+    return { inventoryItemMrpId: null, mrpAmount, mrpCurrencyCode: entered.currency };
+  }
+
   private async requireVariant(id: string): Promise<{ variant: OfferingVariant; offering: OfferingRef }> {
     const variant = await this.repository.findById(id);
     if (!variant) throw new NotFoundException('Variant not found.');

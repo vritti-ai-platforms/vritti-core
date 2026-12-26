@@ -50,6 +50,7 @@ export const VariantDetail: React.FC<VariantDetailProps> = ({ binding }) => {
             variant={variant}
             useSetTaxClass={binding.useSetOfferingVariantTaxClass}
             useClearTaxClass={binding.useClearOfferingVariantTaxClass}
+            useUpdate={binding.useUpdateOfferingVariant}
           />
         }
       />

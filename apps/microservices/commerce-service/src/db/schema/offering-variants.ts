@@ -1,6 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  bigint,
   boolean,
+  check,
   codeCheck,
   decimal,
   index,
@@ -15,6 +17,7 @@ import {
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { fulfilmentTypeEnum, type PropertyType } from './enums';
+import { inventoryItemMrps } from './inventory-item-mrps';
 import { inventoryItems } from './inventory-items';
 import { offerings } from './offerings';
 import { taxClasses } from './tax-classes';
@@ -61,6 +64,11 @@ export const offeringVariants = commerceSchema.table(
       .notNull()
       .references(() => taxClasses.id),
     isTaxClassOverridden: boolean('is_tax_class_overridden').notNull().default(false),
+    // The MRP of one sales unit, and the MRP of the item it was worked out from. A variant made of several items has
+    // its amount entered by hand and names no item MRP
+    inventoryItemMrpId: uuid('inventory_item_mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'set null' }),
+    mrpAmount: bigint('mrp_amount', { mode: 'bigint' }),
+    mrpCurrencyCode: varchar('mrp_currency_code', { length: 3 }),
     fulfilmentType: fulfilmentTypeEnum('fulfilment_type').notNull(),
     isFulfilmentOverridden: boolean('is_fulfilment_overridden').notNull().default(false),
     isActive: boolean('is_active').notNull().default(false),
@@ -78,6 +86,13 @@ export const offeringVariants = commerceSchema.table(
     unique('uq_offering_variants_offering_combination').on(table.offeringId, table.combinationKey),
     unique('uq_offering_variants_org_external_sku').on(table.organizationId, table.externalSku),
     index('idx_offering_variants_offering').on(table.offeringId, table.code),
+    index('idx_offering_variants_mrp').on(table.inventoryItemMrpId),
+    check(
+      'offering_variants_mrp_chk',
+      sql`(${table.mrpAmount} is null) = (${table.mrpCurrencyCode} is null)
+        and (${table.inventoryItemMrpId} is null or ${table.mrpAmount} is not null)
+        and (${table.mrpAmount} is null or ${table.mrpAmount} > 0)`,
+    ),
     index('idx_offering_variants_properties').using('gin', table.properties.op('jsonb_path_ops')),
     orgIsolationPolicy(),
   ],

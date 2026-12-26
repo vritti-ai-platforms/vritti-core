@@ -4,7 +4,6 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
-  CurrencyCell,
   DataTable,
   getSelectionColumn,
   type RowAction,
@@ -54,12 +53,6 @@ export const ListingsTab: React.FC<{ catalog: CatalogData }> = ({ catalog }) => 
         header: 'Code',
         cell: ({ row }) => <StringCell value={row.original.code} mono />,
         enableSorting: true,
-      },
-      {
-        id: 'mrp',
-        header: 'MRP',
-        cell: ({ row }) => <CurrencyCell value={row.original.mrp} />,
-        enableSorting: false,
       },
       {
         accessorKey: 'deliveringSiteName',

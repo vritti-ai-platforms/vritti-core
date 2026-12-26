@@ -529,7 +529,7 @@ describe('OrdersDomainService B2B orders', () => {
     partyId: 'party-le-b',
   });
 
-  it('places the order for a PO with a line per PO line made of its item, before tax and with no payment status', async () => {
+  it('places the order for a PO under its sales area, a line per PO line for the product sold, with its pricing steps', async () => {
     const { service, repository } = setup(b2bOrder);
     repository.createItems = jest.fn((rows: { code: string; purchaseOrderItemId?: string }[]) =>
       Promise.resolve(rows.map((row, index) => ({ id: `line-${index + 1}`, ...row }))),
@@ -542,7 +542,38 @@ describe('OrdersDomainService B2B orders', () => {
         receivingSiteName: 'Benz Circle',
         receivingAddress: { countryCode: 'IN', line1: 'MG Road' },
         currencyCode: 'INR',
-        lines: [{ purchaseOrderItemId: 'po-line-1', inventoryItemId: 'item-1', quantity: 2.5, unitPrice: 1000n }],
+        salesOrganizationId: 'sales-org-1',
+        distributionChannelId: 'channel-intercompany',
+        lines: [
+          {
+            purchaseOrderItemId: 'po-line-1',
+            inventoryItemId: 'item-1',
+            quantity: 2.5,
+            unitPrice: 1000n,
+            offeringId: 'offering-tea',
+            offeringVariantId: 'variant-tea-500',
+            name: 'Tea',
+            code: 'tea-500g',
+            priceSteps: [
+              {
+                stepNumber: 10,
+                kind: PricingSchemeStepKindValues.ELEMENT,
+                priceElementId: 'element-cost',
+                name: 'Cost',
+                basis: null,
+                percent: null,
+                rate: '1000',
+                value: '2500',
+                recordId: null,
+                taxComponentId: null,
+                isReplaced: false,
+                isStatistical: false,
+                isExcluded: false,
+                isTax: false,
+              },
+            ],
+          },
+        ],
       },
       'site-wh',
     );
@@ -552,11 +583,26 @@ describe('OrdersDomainService B2B orders', () => {
         channel: OrderSourceValues.PURCHASE_ORDER,
         paymentStatus: null,
         purchaseOrderId: 'po-1',
+        salesOrganizationId: 'sales-org-1',
+        distributionChannelId: 'channel-intercompany',
         customerName: 'Benz Circle',
         subtotal: 2500n,
         taxAmount: 0n,
       }),
     );
+    expect(repository.createItems).toHaveBeenCalledWith([
+      expect.objectContaining({
+        offeringVariantId: 'variant-tea-500',
+        offeringId: 'offering-tea',
+        name: 'Tea',
+        code: 'tea-500g',
+        quantity: 2.5,
+        unitPrice: 1000n,
+      }),
+    ]);
+    expect(repository.createItemPrices).toHaveBeenCalledWith([
+      expect.objectContaining({ orderItemId: 'line-1', position: 0, name: 'Cost', rate: 1000n, value: 2500n }),
+    ]);
     expect(repository.createComponents).toHaveBeenCalledWith([
       expect.objectContaining({ orderItemId: 'line-1', inventoryItemId: 'item-1', quantity: 1 }),
     ]);
@@ -574,7 +620,21 @@ describe('OrdersDomainService B2B orders', () => {
           receivingSiteName: 'Benz Circle',
           receivingAddress: { countryCode: 'IN', line1: 'MG Road' },
           currencyCode: 'INR',
-          lines: [{ purchaseOrderItemId: 'po-line-1', inventoryItemId: 'item-1', quantity: 1, unitPrice: 0n }],
+          salesOrganizationId: 'sales-org-1',
+          distributionChannelId: 'channel-intercompany',
+          lines: [
+            {
+              purchaseOrderItemId: 'po-line-1',
+              inventoryItemId: 'item-1',
+              quantity: 1,
+              unitPrice: 0n,
+              offeringId: 'offering-tea',
+              offeringVariantId: 'variant-tea-500',
+              name: 'Tea',
+              code: 'tea-500g',
+              priceSteps: [],
+            },
+          ],
         },
         'site-wh',
       ),

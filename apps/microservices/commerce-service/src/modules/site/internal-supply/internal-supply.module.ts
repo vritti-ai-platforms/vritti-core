@@ -1,8 +1,10 @@
+import { CatalogsDomainModule } from '@domain/catalogs/catalogs.module';
 import { CustomerBillingDomainModule } from '@domain/customer-billing/customer-billing.module';
 import { DeliveryAllocationsDomainModule } from '@domain/delivery-allocations/delivery-allocations.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemLedgerDomainModule } from '@domain/inventory-item-ledger/inventory-item-ledger.module';
 import { InventoryItemQuantsDomainModule } from '@domain/inventory-item-quants/inventory-item-quants.module';
+import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { LocationsDomainModule } from '@domain/locations/locations.module';
 import { OrdersDomainModule } from '@domain/orders/orders.module';
 import { OutboundDeliveriesDomainModule } from '@domain/outbound-deliveries/outbound-deliveries.module';
@@ -43,6 +45,8 @@ import { TransportDocumentsService } from './services/transport-documents.servic
     PaymentTermRulesDomainModule,
     TransportDocumentRulesDomainModule,
     TaxGroupsDomainModule,
+    CatalogsDomainModule,
+    InventoryItemSitesDomainModule,
   ],
   providers: [
     InternalSupplyService,

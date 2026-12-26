@@ -52,6 +52,21 @@ export class SiteWorkspacesDomainRepository {
     });
   }
 
+  // Runs the rest of the transaction as the given sales organization's workspace: the sales organization, its legal
+  // entity and the sales organization role, with the site and purchasing org settings of the request cleared
+  async enterSalesOrganization(salesOrganizationId: string, legalEntityId: string): Promise<void> {
+    await this.apply({
+      role: WorkspaceRoleValues.SALES_ORG,
+      siteId: '',
+      legalEntityId,
+      salesOrgId: salesOrganizationId,
+      purchasingOrgId: '',
+      siteIds: '',
+      purchasingOrgIds: '',
+      purchasingGroupIds: '',
+    });
+  }
+
   // Puts the transaction back under the settings read before
   async restore(settings: WorkspaceSettings): Promise<void> {
     await this.apply(settings);

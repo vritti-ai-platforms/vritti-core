@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type InventoryItemSite,
   inventoryItemQuants,
@@ -15,6 +15,28 @@ import {
 export class ItemValuationDomainRepository extends PrimaryBaseRepository<typeof inventoryItemSiteValuationChanges> {
   constructor(database: PrimaryDatabaseService) {
     super(database, inventoryItemSiteValuationChanges);
+  }
+
+  // What a site values a stock unit of each given item at; an item the site does not carry or has never valued is
+  // left out
+  findValuationPrices(
+    siteId: string,
+    inventoryItemIds: string[],
+  ): Promise<{ inventoryItemId: string; price: bigint | null }[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({
+        inventoryItemId: inventoryItemSites.inventoryItemId,
+        price: inventoryItemSites.valuationPrice,
+      })
+      .from(inventoryItemSites)
+      .where(
+        and(
+          eq(inventoryItemSites.siteId, siteId),
+          inArray(inventoryItemSites.inventoryItemId, inventoryItemIds),
+          isNotNull(inventoryItemSites.valuationPrice),
+        ),
+      );
   }
 
   // Loads how a site carries an item and holds the row until the transaction ends, so two movements of the item value

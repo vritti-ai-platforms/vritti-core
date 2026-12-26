@@ -28,6 +28,7 @@ import type {
   SetVariantTaxClassData,
   UpdateBomLineData,
   UpdateOfferingFormData,
+  UpdateVariantData,
   VariantBomData,
   VariantCombinationsData,
 } from '@/schemas/offerings';
@@ -89,10 +90,7 @@ export type UseUpdateOffering = MutationHook<SuccessResponse, { id: string; data
 export type UseCreateOfferingVariant = MutationHook<CreateResponse<OfferingVariantData>, CreateVariantData>;
 export type UsePreviewOfferingVariantCombinations = MutationHook<VariantCombinationsData, PreviewCombinationsData>;
 export type UseGenerateOfferingVariants = MutationHook<SuccessResponse, GenerateVariantsData>;
-export type UseUpdateOfferingVariant = MutationHook<
-  SuccessResponse,
-  { id: string; data: { name?: string; externalSku?: string | null; isActive?: boolean } }
->;
+export type UseUpdateOfferingVariant = MutationHook<SuccessResponse, { id: string; data: UpdateVariantData }>;
 export type UseSetOfferingTaxClass = MutationHook<SuccessResponse, SetOfferingTaxClassData>;
 export type UseSetOfferingStatus = MutationHook<SuccessResponse, { id: string; isActive: boolean }>;
 export type UseMarkOfferingsActive = MutationHook<SuccessResponse, { ids: string[] }>;

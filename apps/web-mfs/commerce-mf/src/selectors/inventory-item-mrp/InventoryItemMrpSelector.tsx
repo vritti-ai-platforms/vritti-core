@@ -50,7 +50,6 @@ export type InventoryItemMrpSelectorProps<TKeys extends string = never, TClearab
       mode: typeof InventoryItemMrpPickerModeValues.VARIANT;
       variantId: string;
       currencyCode?: CurrencyCode;
-      catalogId?: string;
     });
 
 // Reads an MRP as the server words it: its amount in its currency per its pack unit
@@ -75,7 +74,7 @@ export function InventoryItemMrpSelector<TKeys extends string = never, TClearabl
   props: InventoryItemMrpSelectorProps<TKeys, TClearable>,
 ) {
   if (props.mode === InventoryItemMrpPickerModeValues.VARIANT) {
-    const { mode, variantId, currencyCode, catalogId, fieldKeys, ...rest } = props;
+    const { mode, variantId, currencyCode, fieldKeys, ...rest } = props;
     return (
       <Select<
         InventoryItemMrpSelectFields,
@@ -93,7 +92,6 @@ export function InventoryItemMrpSelector<TKeys extends string = never, TClearabl
           mode,
           variantId,
           ...(currencyCode ? { currencyCode } : {}),
-          ...(catalogId ? { catalogId } : {}),
         }}
       />
     );

@@ -6,6 +6,11 @@ export interface WorkspaceSite {
   legalEntityId: string;
 }
 
+export interface WorkspaceSalesOrganization {
+  salesOrganizationId: string;
+  legalEntityId: string;
+}
+
 @Injectable()
 export class SiteWorkspacesDomainService {
   constructor(private readonly repository: SiteWorkspacesDomainRepository) {}
@@ -15,6 +20,19 @@ export class SiteWorkspacesDomainService {
   async runAtSite<T>(site: WorkspaceSite, work: () => Promise<T>): Promise<T> {
     const previous = await this.repository.current();
     await this.repository.enterSite(site.siteId, site.legalEntityId);
+    const result = await work();
+    await this.repository.restore(previous);
+    return result;
+  }
+
+  // Runs work as a sales organization's workspace inside the caller's transaction — what a request of that sales
+  // organization could read and write — then returns to the caller's workspace
+  async runAtSalesOrganization<T>(salesOrganization: WorkspaceSalesOrganization, work: () => Promise<T>): Promise<T> {
+    const previous = await this.repository.current();
+    await this.repository.enterSalesOrganization(
+      salesOrganization.salesOrganizationId,
+      salesOrganization.legalEntityId,
+    );
     const result = await work();
     await this.repository.restore(previous);
     return result;

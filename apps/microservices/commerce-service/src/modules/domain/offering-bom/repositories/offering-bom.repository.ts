@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import {
   type FulfilmentType,
@@ -49,6 +49,16 @@ export class OfferingBomDomainRepository extends PrimaryBaseRepository<typeof of
   }
 
   // A variant that no longer satisfies its fulfilment type cannot stay available
+  // Clears the MRP a variant holds, which was for what it was made of until now; says whether it held one
+  async clearVariantMrp(variantId: string): Promise<boolean> {
+    const cleared = await this.db
+      .update(offeringVariants)
+      .set({ inventoryItemMrpId: null, mrpAmount: null, mrpCurrencyCode: null })
+      .where(and(eq(offeringVariants.id, variantId), isNotNull(offeringVariants.mrpAmount)))
+      .returning({ id: offeringVariants.id });
+    return cleared.length > 0;
+  }
+
   async setVariantInactive(variantId: string): Promise<void> {
     await this.db.update(offeringVariants).set({ isActive: false }).where(eq(offeringVariants.id, variantId));
   }

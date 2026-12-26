@@ -71255,6 +71255,21 @@
             "type": "boolean",
             "description": "Pinned to this variant, so an offering-level change no longer cascades to it"
           },
+          "inventoryItemMrpId": {
+            "type": "string",
+            "description": "The item MRP the variant’s MRP was worked out from; null for an amount entered by hand or no MRP",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "The MRP of one sales unit; null when none is set",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string"
           },
@@ -71281,6 +71296,8 @@
           "taxClassId",
           "taxClassName",
           "isTaxClassOverridden",
+          "inventoryItemMrpId",
+          "mrp",
           "createdAt",
           "updatedAt"
         ]
@@ -71427,6 +71444,22 @@
           "isActive": {
             "type": "boolean",
             "description": "Refused until the bill of materials satisfies the fulfilment type"
+          },
+          "inventoryItemMrpId": {
+            "type": "object",
+            "description": "For a variant made of one item: the MRP of that item it is sold under. Its amount for one sales unit is worked out from it and kept on the variant. Null clears the variant’s MRP",
+            "format": "uuid",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "For a variant made of several items: the MRP of one sales unit, entered by hand. Null clears the variant’s MRP",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         }
       },
@@ -71948,6 +71981,21 @@
             "type": "boolean",
             "description": "Pinned to this variant, so an offering-level change no longer cascades to it"
           },
+          "inventoryItemMrpId": {
+            "type": "string",
+            "description": "The item MRP the variant’s MRP was worked out from; null for an amount entered by hand or no MRP",
+            "nullable": true
+          },
+          "mrp": {
+            "description": "The MRP of one sales unit; null when none is set",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "createdAt": {
             "type": "string"
           },
@@ -71974,6 +72022,8 @@
           "taxClassId",
           "taxClassName",
           "isTaxClassOverridden",
+          "inventoryItemMrpId",
+          "mrp",
           "createdAt",
           "updatedAt"
         ]
@@ -87130,10 +87180,6 @@
             "items": {
               "type": "string"
             }
-          },
-          "inventoryItemMrpId": {
-            "type": "string",
-            "description": "List them at this MRP; left out, each listing covers any MRP"
           }
         },
         "required": [
@@ -87738,19 +87784,6 @@
             "items": {
               "$ref": "#/components/schemas/VariantPropertyResponseDto"
             }
-          },
-          "inventoryItemMrpId": {
-            "type": "object",
-            "nullable": true
-          },
-          "mrp": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/CurrencyAmountDto"
-              }
-            ]
           },
           "deliveringSiteId": {
             "type": "object",
@@ -100918,10 +100951,6 @@
           "variantId": {
             "type": "string",
             "description": "Variant whose bill of materials decides which printed MRPs are offered"
-          },
-          "catalogId": {
-            "type": "string",
-            "description": "Hide the MRPs this catalog already lists this variant at"
           }
         },
         "required": [

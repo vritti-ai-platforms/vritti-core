@@ -17,7 +17,7 @@ import {
   CatalogStorefrontDomainRepository,
   type StorefrontListingLine,
 } from '../repositories/catalog-storefront.repository';
-import { CatalogPricingDomainService, type PricingTaxSource } from './catalog-pricing.service';
+import { CatalogPricingDomainService, type PricingCostSource, type PricingTaxSource } from './catalog-pricing.service';
 
 // Who a storefront read is priced for, on which day
 export interface StorefrontBuyer {
@@ -26,6 +26,8 @@ export interface StorefrontBuyer {
   onDate: string;
   // The organization's tax rules, read only when the catalog's pricing scheme works a tax out from them
   taxes: PricingTaxSource;
+  // What each delivering site values its stock at, read only when the scheme has a step taken from the cost
+  costs: PricingCostSource;
 }
 
 // What a catalog shows a storefront: its listings that are on sale and that its pricing scheme gives a price
@@ -111,6 +113,7 @@ export class CatalogStorefrontDomainService {
       onDate: buyer.onDate,
       lines: lines.map((line) => ({ code: line.code, quantity: 1 })),
       taxes: buyer.taxes,
+      costs: buyer.costs,
     });
     return lines.flatMap((line) => {
       const listing = prices.listings.get(line.code);

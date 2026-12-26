@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
 export class OfferingVariantValueRefResponseDto {
   @ApiProperty() propertyId: string;
@@ -64,6 +65,18 @@ export class OfferingVariantResponseDto {
   @ApiProperty() taxClassName: string;
   @ApiProperty({ description: 'Pinned to this variant, so an offering-level change no longer cascades to it' })
   isTaxClassOverridden: boolean;
+  @ApiProperty({
+    description: 'The item MRP the variant’s MRP was worked out from; null for an amount entered by hand or no MRP',
+    type: String,
+    nullable: true,
+  })
+  inventoryItemMrpId: string | null;
+  @ApiProperty({
+    description: 'The MRP of one sales unit; null when none is set',
+    type: CurrencyAmountDto,
+    nullable: true,
+  })
+  mrp: CurrencyAmountDto | null;
   @ApiProperty() createdAt: string;
   @ApiProperty() updatedAt: string;
 }

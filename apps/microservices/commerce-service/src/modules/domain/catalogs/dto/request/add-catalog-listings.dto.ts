@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsUUID } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsUUID } from 'class-validator';
 
 export class AddCatalogListingsDto {
   @IsUUID('7')
@@ -9,10 +9,6 @@ export class AddCatalogListingsDto {
   @ArrayMaxSize(500)
   @IsUUID('7', { each: true })
   offeringVariantIds: string[];
-
-  @IsOptional()
-  @IsUUID('7')
-  inventoryItemMrpId?: string;
 }
 
 export class AddCatalogCategoryListingsDto {

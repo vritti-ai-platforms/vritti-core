@@ -27,6 +27,7 @@ import {
   type HeldValueRow,
   heldValueLabelSql,
   heldValueSelection,
+  inventoryItemMrps,
   inventoryItems,
   type NewOfferingVariant,
   type NewOfferingVariantPropertyValue,
@@ -39,6 +40,7 @@ import {
   offeringVariants,
   properties,
   propertyValues,
+  stockUnitsPerUnit,
   taxClasses,
   uom,
   variantPropertiesSql,
@@ -67,6 +69,14 @@ export interface VariantOptionRow {
 }
 
 export type VariantWithBomCount = OfferingVariant & { bomLineCount: number };
+
+export interface VariantItemMrpRow {
+  amount: bigint;
+  currencyCode: string;
+  quantity: string;
+  stockUnitsPerBomUnit: string | null;
+  stockUnitsPerMrpUnit: string | null;
+}
 
 export interface VariantDeleteCheck {
   id: string;
@@ -123,6 +133,30 @@ export interface VariantProperty {
 export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<typeof offeringVariants> {
   constructor(database: PrimaryDatabaseService) {
     super(database, offeringVariants);
+  }
+
+  // An MRP of the item a variant is made of, with what turns it into the MRP of one sales unit: how much of the item
+  // the variant holds and the stock units its unit and the MRP's unit come to. None when the MRP is of another item
+  async findItemMrp(variantId: string, inventoryItemMrpId: string): Promise<VariantItemMrpRow | undefined> {
+    const bomUnit = alias(uom, 'bom_unit');
+    const mrpUnit = alias(uom, 'mrp_unit');
+    const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
+    const [row] = await this.db
+      .select({
+        amount: inventoryItemMrps.amount,
+        currencyCode: inventoryItemMrps.currencyCode,
+        quantity: sql<string>`${offeringBom.quantity}::text`,
+        stockUnitsPerBomUnit: stockUnitsPerUnit(item, bomUnit),
+        stockUnitsPerMrpUnit: stockUnitsPerUnit(item, mrpUnit),
+      })
+      .from(inventoryItemMrps)
+      .innerJoin(offeringBom, eq(offeringBom.inventoryItemId, inventoryItemMrps.inventoryItemId))
+      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemMrps.inventoryItemId))
+      .innerJoin(bomUnit, eq(bomUnit.id, offeringBom.uomId))
+      .innerJoin(mrpUnit, eq(mrpUnit.id, inventoryItemMrps.uomId))
+      .where(and(eq(inventoryItemMrps.id, inventoryItemMrpId), eq(offeringBom.variantId, variantId)))
+      .limit(1);
+    return row;
   }
 
   // The parent offering, read here rather than through the offerings module
@@ -357,14 +391,13 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
     const { offeringId, catalogId } = filters;
     const conditions: SQL[] = [eq(offeringVariants.isActive, true), eq(offeringVariants.isOfferingActive, true)];
     if (offeringId) conditions.push(eq(offeringVariants.offeringId, offeringId));
-    // Listed for any batch it can take nothing further here; listed at an MRP it can still take another
+    // A variant is listed once in a catalog
     if (catalogId) {
       conditions.push(
         sql`not exists (
         select 1 from ${catalogListings}
         where ${catalogListings.offeringVariantId} = ${offeringVariants.id}
           and ${catalogListings.catalogId} = ${catalogId}
-          and ${catalogListings.inventoryItemMrpId} is null
       )` as SQL,
       );
     }

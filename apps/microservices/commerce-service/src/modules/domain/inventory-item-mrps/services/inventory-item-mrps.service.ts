@@ -115,7 +115,6 @@ export class InventoryItemMrpsDomainService {
           await this.repository.findForVariantSelectOptions(selectPageOptions(query), {
             variantId: query.variantId,
             currencyCode: query.currencyCode,
-            catalogId: query.catalogId,
           }),
         );
       case InventoryItemMrpSelectModeValues.QUOTATION:

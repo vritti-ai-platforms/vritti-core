@@ -2,13 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, notInArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { type LegalEntity, legalEntities, type Site, type SiteType, sites } from '@/db/schema';
+import { type LegalEntity, legalEntities, type Site, type SiteType, salesAreas, sites } from '@/db/schema';
 import type { AppSiteRow } from '../dto/entity/app-site.dto';
 import { SITE_TYPE_LABELS } from '../site-type-labels';
 
 export type SiteAccessKeys = Pick<Site, 'id' | 'type' | 'legalEntityId'>;
 
-export type SiteWithLegalEntity = Site & { currencyCode: string; countryCode: string; fiscalYearStartMonth: number };
+export type SiteWithLegalEntity = Site & {
+  currencyCode: string;
+  countryCode: string;
+  fiscalYearStartMonth: number;
+  // The sales organization and channel of the site's internal supply sales area; null while it has none
+  internalSupplySalesOrganizationId: string | null;
+  internalSupplyDistributionChannelId: string | null;
+};
 
 export interface SiteIdScope {
   siteIds?: string[];
@@ -221,9 +228,12 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
         currencyCode: legalEntities.currencyCode,
         countryCode: legalEntities.country,
         fiscalYearStartMonth: legalEntities.fiscalYearStart,
+        internalSupplySalesOrganizationId: salesAreas.salesOrganizationId,
+        internalSupplyDistributionChannelId: salesAreas.distributionChannelId,
       })
       .from(sites)
       .innerJoin(legalEntities, eq(legalEntities.id, sites.legalEntityId))
+      .leftJoin(salesAreas, eq(salesAreas.id, sites.internalSupplySalesAreaId))
       .where(and(eq(sites.organizationId, orgId), inArray(sites.id, ids)));
   }
 

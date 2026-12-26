@@ -106,6 +106,13 @@ export class ItemValuationDomainService {
     return ItemValuationDto.from(siteItem, leCurrencyCode);
   }
 
+  // What a site values a stock unit of each given item at, in its legal entity's currency, by item; an item the site
+  // has never valued is absent
+  async findPrices(siteId: string, inventoryItemIds: string[]): Promise<Map<string, bigint>> {
+    const rows = await this.repository.findValuationPrices(siteId, [...new Set(inventoryItemIds)]);
+    return new Map(rows.flatMap((row) => (row.price === null ? [] : [[row.inventoryItemId, row.price] as const])));
+  }
+
   // Writes a movement's outcome: the new price on the site's item, and the numbers behind it
   private async keep(
     siteItem: InventoryItemSite,

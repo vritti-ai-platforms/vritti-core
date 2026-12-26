@@ -1,6 +1,8 @@
 import 'reflect-metadata';
+import type { CatalogPricingDomainService } from '@domain/catalogs/services/catalog-pricing.service';
+import type { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import type { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
-import type { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
+import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { OrdersDomainService } from '@domain/orders/services/orders.service';
 import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
@@ -25,11 +27,20 @@ const site = (overrides: Partial<SiteTaxContextDto> = {}): SiteTaxContextDto => 
   fiscalYearStartMonth: 4,
   registrationId: 'reg-ap',
   address: { countryCode: 'IN', line1: 'MG Road' },
+  internalSupply: null,
   ...overrides,
 });
 
+const AREA = { salesOrganizationId: 'sanjeevani-sales', distributionChannelId: 'channel-intercompany' };
+
 const warehouse = (overrides: Partial<SiteTaxContextDto> = {}) =>
-  site({ siteId: 'site-medchal', name: 'Medchal Warehouse', registrationId: 'reg-ts', ...overrides });
+  site({
+    siteId: 'site-medchal',
+    name: 'Medchal Warehouse',
+    registrationId: 'reg-ts',
+    internalSupply: AREA,
+    ...overrides,
+  });
 
 const po = {
   id: 'po-1',
@@ -38,6 +49,7 @@ const po = {
   supplyingSiteId: 'site-medchal',
   supplierId: 'sup-wh',
   currencyCode: 'INR',
+  orderDate: '2026-12-26',
 } as PurchaseOrderRow;
 
 const lines = [
@@ -52,7 +64,16 @@ const lines = [
   },
 ] as PurchaseOrderItemRow[];
 
-function setup(quants: { inventoryItemId: string; quantity: number; unitCost: bigint }[]) {
+// The Intercompany catalog sells Dolo 650 as a strip of 10 tablets; the scheme prices a strip at 12.10
+const STRIP = {
+  offeringVariantId: 'variant-dolo-strip',
+  offeringId: 'offering-dolo',
+  code: 'dolo-650-strip',
+  offeringName: 'Dolo 650',
+  stockUnitsPerSalesUnit: '10',
+};
+
+function setup(options: { listed?: boolean; priced?: boolean } = {}) {
   const deliveriesService = {
     assertTransferable: jest.fn().mockResolvedValue(new Map([['item-1', { name: 'Dolo 650', sku: 'dolo-650' }]])),
     create: jest.fn().mockResolvedValue({ id: 'delivery-1', deliveryNumber: 'DLV-00001' }),
@@ -61,15 +82,54 @@ function setup(quants: { inventoryItemId: string; quantity: number; unitCost: bi
   const allocationsService = { allocate: jest.fn() };
   const partiesService = { requireLegalEntityPartyId: jest.fn().mockResolvedValue('party-le-a') };
   const itemsService = {
-    setEstimatedPrices: jest.fn(),
+    setCatalogPrices: jest.fn(),
     findRowsByPurchaseOrderIds: jest.fn().mockResolvedValue(lines),
   };
   const purchaseOrdersService = { syncTotalAmount: jest.fn(), findDetailOrThrow: jest.fn().mockResolvedValue(po) };
   const enrollments = {
     requireIntercompanyTerms: jest.fn().mockResolvedValue({ transferMarkupPercent: '10.00', paymentTermId: 'term-30' }),
   };
-  const quantsRepository = { findPickQuants: jest.fn().mockResolvedValue(quants) };
-  const workspaces = { runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()) };
+  const workspaces = {
+    runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
+    runAtSalesOrganization: jest.fn((_salesOrganization: unknown, work: () => Promise<unknown>) => work()),
+  };
+  const catalogs = { requireForChannel: jest.fn().mockResolvedValue({ id: 'catalog-ic', name: 'Intercompany' }) };
+  const step = {
+    stepNumber: 10,
+    kind: 'ELEMENT',
+    priceElementId: 'element-cost',
+    name: 'Cost',
+    basis: null,
+    percent: null,
+    rate: 1210n,
+    value: 2420n,
+    recordId: null,
+    taxComponentId: null,
+    appliedScaleLevel: null,
+    isReplaced: false,
+    isStatistical: false,
+    isExcluded: false,
+    isTax: false,
+  };
+  const pricing = {
+    findListedForItems: jest
+      .fn()
+      .mockResolvedValue(options.listed === false ? new Map() : new Map([['item-1', STRIP]])),
+    priceVariants: jest.fn().mockResolvedValue({
+      listings: new Map([
+        [
+          'dolo-650-strip',
+          {
+            price:
+              options.priced === false
+                ? { priced: false, reason: 'No Cost found for this item.', steps: [] }
+                : { priced: true, netValue: 2420n, taxValue: 0n, grossValue: 2420n, unitPrice: 1210n, steps: [step] },
+          },
+        ],
+      ]),
+    }),
+  };
+  const valuation = { findPrices: jest.fn().mockResolvedValue(new Map([['item-1', 110n]])) };
   const service = new InternalSupplyService(
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
     itemsService as unknown as PurchaseOrderItemsDomainService,
@@ -78,47 +138,79 @@ function setup(quants: { inventoryItemId: string; quantity: number; unitCost: bi
     ordersService as unknown as OrdersDomainService,
     allocationsService as unknown as DeliveryAllocationsDomainService,
     deliveriesService as unknown as OutboundDeliveriesDomainService,
-    quantsRepository as unknown as InventoryItemQuantsDomainRepository,
     workspaces as unknown as SiteWorkspacesDomainService,
+    catalogs as unknown as CatalogsDomainService,
+    pricing as unknown as CatalogPricingDomainService,
+    valuation as unknown as ItemValuationDomainService,
   );
-  return { service, itemsService, enrollments, workspaces, deliveriesService, ordersService, allocationsService };
+  return {
+    service,
+    itemsService,
+    enrollments,
+    workspaces,
+    deliveriesService,
+    ordersService,
+    allocationsService,
+    catalogs,
+    pricing,
+    valuation,
+  };
 }
 
 describe('InternalSupplyService.prepare', () => {
   it('expects no invoice and leaves the lines unpriced within one company and registration', async () => {
-    const { service, itemsService } = setup([]);
+    const { service, itemsService, pricing } = setup();
     const readied = await service.prepare(po, lines, {
       receivingSite: site({ registrationId: 'reg-ts' }),
       supplyingSite: warehouse(),
     });
     expect(readied).toEqual({ invoiceExpected: false });
-    expect(itemsService.setEstimatedPrices).not.toHaveBeenCalled();
+    expect(itemsService.setCatalogPrices).not.toHaveBeenCalled();
+    expect(pricing.priceVariants).not.toHaveBeenCalled();
   });
 
-  it('prices the lines at the average stock cost across registrations of one company', async () => {
-    const { service, itemsService, enrollments } = setup([
-      { inventoryItemId: 'item-1', quantity: 10, unitCost: 100n },
-      { inventoryItemId: 'item-1', quantity: 30, unitCost: 200n },
-    ]);
-    const readied = await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() });
-    expect(readied).toEqual({ invoiceExpected: true });
-    expect(enrollments.requireIntercompanyTerms).not.toHaveBeenCalled();
-    // (10 × 100 + 30 × 200) / 40 = 175 a tablet
-    expect(itemsService.setEstimatedPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 175n]]));
-  });
-
-  it('marks the average cost up to another company', async () => {
-    const { service, itemsService } = setup([{ inventoryItemId: 'item-1', quantity: 10, unitCost: 175n }]);
-    await service.prepare(po, lines, {
+  it("prices each line as the product the supplying site's sales area sells the item as", async () => {
+    const { service, itemsService, enrollments, workspaces, catalogs, pricing, valuation } = setup();
+    const readied = await service.prepare(po, lines, {
       receivingSite: site({ legalEntityId: 'le-b' }),
       supplyingSite: warehouse(),
     });
-    // 175 × 1.10 = 192.5 → 193, rounded half up
-    expect(itemsService.setEstimatedPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 193n]]));
+    expect(readied).toEqual({ invoiceExpected: true });
+    expect(enrollments.requireIntercompanyTerms).toHaveBeenCalledWith('sup-wh', 'le-b');
+    expect(workspaces.runAtSalesOrganization).toHaveBeenCalledWith(
+      { salesOrganizationId: 'sanjeevani-sales', legalEntityId: 'le-a' },
+      expect.any(Function),
+    );
+    expect(catalogs.requireForChannel).toHaveBeenCalledWith('sanjeevani-sales', 'channel-intercompany');
+    // 20 tablets are 2 strips of 10, priced for the buying company on the PO's order date, before tax
+    expect(pricing.priceVariants).toHaveBeenCalledWith(
+      expect.objectContaining({
+        catalogId: 'catalog-ic',
+        partyId: 'party-le-a',
+        siteId: 'site-medchal',
+        onDate: '2026-12-26',
+        lines: [{ code: 'dolo-650-strip', quantity: 2 }],
+      }),
+    );
+    // 24.20 for 20 tablets is 1.21 a tablet
+    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 121n]]));
+    // The cost the scheme reads is what the supplying site values the item at, and only there
+    const { costs } = pricing.priceVariants.mock.calls[0][0];
+    const costOf = await costs([{ inventoryItemId: 'item-1', siteId: 'site-medchal' }]);
+    expect(valuation.findPrices).toHaveBeenCalledWith('site-medchal', ['item-1']);
+    expect(costOf({ inventoryItemId: 'item-1', siteId: 'site-medchal' })).toBe(110n);
+    expect(costOf({ inventoryItemId: 'item-1', siteId: 'site-benz' })).toBeUndefined();
+  });
+
+  it('prices across registrations of one company the same way, without asking for an enrollment', async () => {
+    const { service, itemsService, enrollments } = setup();
+    await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() });
+    expect(enrollments.requireIntercompanyTerms).not.toHaveBeenCalled();
+    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 121n]]));
   });
 
   it('refuses another company in another country, or a site without a registration', async () => {
-    const { service } = setup([]);
+    const { service } = setup();
     await expect(
       service.prepare(po, lines, {
         receivingSite: site({ legalEntityId: 'le-b', countryCode: 'OM' }),
@@ -133,20 +225,31 @@ describe('InternalSupplyService.prepare', () => {
     ).rejects.toMatchObject({ response: { label: 'Tax Registration Needed' } });
   });
 
-  it('refuses pricing an item the supplying site holds none of, and sites that are not the PO’s', async () => {
-    const { service } = setup([]);
+  it('refuses a supplying site with no internal supply sales area, and sites that are not the PO’s', async () => {
+    const { service } = setup();
     await expect(
-      service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }),
-    ).rejects.toMatchObject({ response: { label: 'No Stock to Price' } });
+      service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse({ internalSupply: null }) }),
+    ).rejects.toMatchObject({ response: { label: 'Internal Supply Sales Area Needed' } });
     await expect(
       service.prepare(po, lines, { receivingSite: site({ siteId: 'site-other' }), supplyingSite: warehouse() }),
     ).rejects.toMatchObject({ response: { label: 'Wrong Sites' } });
+  });
+
+  it('refuses an item the catalog has no product on sale for, and a line the pricing scheme gives no price', async () => {
+    await expect(
+      setup({ listed: false }).service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }),
+    ).rejects.toMatchObject({ response: { label: 'Not On Sale' } });
+    await expect(
+      setup({ priced: false }).service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }),
+    ).rejects.toMatchObject({
+      response: { label: 'No Price', detail: expect.stringContaining('Dolo 650 (No Cost found for this item.)') },
+    });
   });
 });
 
 describe('InternalSupplyService.placeDelivery', () => {
   it('opens a transfer delivery from the PO lines at the supplying site with no order within one company', async () => {
-    const { service, deliveriesService, ordersService, allocationsService } = setup([]);
+    const { service, deliveriesService, ordersService, allocationsService } = setup();
     await service.placeDelivery(po, { receivingSite: site(), supplyingSite: warehouse() });
     expect(ordersService.createForPurchaseOrder).not.toHaveBeenCalled();
     expect(deliveriesService.create).toHaveBeenCalledWith(
@@ -172,10 +275,26 @@ describe('InternalSupplyService.placeDelivery', () => {
   });
 
   it('also places the order holding what is sold when the PO comes from another company', async () => {
-    const { service, deliveriesService, ordersService } = setup([]);
+    const { service, deliveriesService, ordersService } = setup();
     ordersService.createForPurchaseOrder.mockResolvedValue({ id: 'order-1' });
     await service.placeDelivery(po, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() });
-    expect(ordersService.createForPurchaseOrder).toHaveBeenCalled();
+    expect(ordersService.createForPurchaseOrder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        salesOrganizationId: 'sanjeevani-sales',
+        distributionChannelId: 'channel-intercompany',
+        lines: [
+          expect.objectContaining({
+            purchaseOrderItemId: 'po-line-1',
+            quantity: 20,
+            offeringVariantId: 'variant-dolo-strip',
+            name: 'Dolo 650',
+            code: 'dolo-650-strip',
+            priceSteps: [expect.objectContaining({ stepNumber: 10, name: 'Cost', value: '2420' })],
+          }),
+        ],
+      }),
+      'site-medchal',
+    );
     expect(deliveriesService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'INTERCOMPANY',

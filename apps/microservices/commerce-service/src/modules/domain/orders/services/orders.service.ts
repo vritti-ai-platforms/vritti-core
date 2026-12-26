@@ -116,9 +116,10 @@ export class OrdersDomainService {
     return entity;
   }
 
-  // Places the order a site of ours keeps for a PO another of our companies sent it, at the site the transaction is in:
-  // the buying legal entity's party, one line per PO line in the item's stock unit made of the item itself, at the
-  // transfer price before tax — tax comes on its billing. It holds what is sold and billed; the goods move on deliveries
+  // Places the order a site of ours keeps for a PO another of our companies sent it, at the site the transaction is in,
+  // under the sales organization and channel it supplies our other sites through: the buying legal entity's party, one
+  // line per PO line for the product the catalog sells the item as, counted in the item's stock unit and made of the
+  // item itself, at the catalog's price before tax with the pricing steps behind it — tax comes on its billing. It holds what is sold and billed; the goods move on deliveries
   // made from the PO. Refused when the site does not carry an item
   async createForPurchaseOrder(input: PurchaseOrderOrderInput, siteId: string): Promise<Order> {
     const carried = await this.repository.findSiteInventoryItems(
@@ -163,6 +164,8 @@ export class OrdersDomainService {
       customerPhone: null,
       shipmentAddress: input.receivingAddress,
       purchaseOrderId: input.purchaseOrderId,
+      salesOrganizationId: input.salesOrganizationId,
+      distributionChannelId: input.distributionChannelId,
       notes: null,
       currencyCode: input.currencyCode,
       ...totals,
@@ -171,11 +174,13 @@ export class OrdersDomainService {
       discountAmount: 0n,
     });
     const created = await this.repository.createItems(
-      lines.map(({ line, item, amounts }) => ({
+      lines.map(({ line, amounts }) => ({
         orderId: order.id,
         purchaseOrderItemId: line.purchaseOrderItemId,
-        name: item.name,
-        code: item.sku,
+        offeringId: line.offeringId,
+        offeringVariantId: line.offeringVariantId,
+        name: line.name,
+        code: line.code,
         quantity: line.quantity,
         unitPrice: line.unitPrice,
         taxRate: 0,
@@ -198,6 +203,13 @@ export class OrdersDomainService {
               },
             ]
           : [];
+      }),
+    );
+    const stepsOf = new Map(input.lines.map((line) => [line.purchaseOrderItemId, line.priceSteps]));
+    await this.repository.createItemPrices(
+      created.flatMap((row) => {
+        const steps = row.purchaseOrderItemId ? stepsOf.get(row.purchaseOrderItemId) : undefined;
+        return steps ? steps.map((step, position) => toItemPrice(row.id, step, position)) : [];
       }),
     );
     this.logger.log(`Placed intercompany order ${order.orderNumber} for ${input.poNumber}`);

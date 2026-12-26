@@ -13,6 +13,14 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+export class InternalSupplySalesAreaDto {
+  @IsUUID('7')
+  salesOrganizationId: string;
+
+  @IsUUID('7')
+  distributionChannelId: string;
+}
+
 // One site as the gateway reads it from the platform: its name, its legal entity with that entity's country, currency
 // and fiscal year, the site's tax registration and its address
 export class SiteTaxContextDto {
@@ -49,4 +57,11 @@ export class SiteTaxContextDto {
   @ValidateNested()
   @Type(() => AddressDto)
   address: AddressDto;
+
+  // The sales organization and channel the site supplies the organization's other sites under, or null until its
+  // internal supply sales area is set
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => InternalSupplySalesAreaDto)
+  internalSupply: InternalSupplySalesAreaDto | null;
 }

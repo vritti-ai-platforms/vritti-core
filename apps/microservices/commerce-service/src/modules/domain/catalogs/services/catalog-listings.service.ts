@@ -28,11 +28,8 @@ export class CatalogListingsDomainService {
     private readonly catalogs: CatalogsDomainService,
   ) {}
 
-  // Lists the given variants in a catalog, optionally each at one MRP
+  // Lists the given variants in a catalog
   async addVariants(data: AddCatalogListingsDto): Promise<SuccessResponseDto> {
-    if (data.inventoryItemMrpId && !(await this.repository.mrpExists(data.inventoryItemMrpId))) {
-      throw new NotFoundException('MRP not found.');
-    }
     const variantIds = await this.repository.findListableVariantIds({ variantIds: data.offeringVariantIds });
     if (variantIds.length !== new Set(data.offeringVariantIds).size) {
       throw new BadRequestException({
@@ -41,7 +38,7 @@ export class CatalogListingsDomainService {
         errors: [{ field: 'offeringVariantIds', message: 'Only active variants can be listed' }],
       });
     }
-    return this.list(data.catalogId, variantIds, data.inventoryItemMrpId);
+    return this.list(data.catalogId, variantIds);
   }
 
   // Lists every sellable variant of a category in a catalog
@@ -108,18 +105,13 @@ export class CatalogListingsDomainService {
     return { success: true, message: `${pluralize('listing', removed, true)} removed from the catalog.` };
   }
 
-  private async list(
-    catalogId: string,
-    variantIds: string[],
-    inventoryItemMrpId?: string,
-  ): Promise<SuccessResponseDto> {
+  private async list(catalogId: string, variantIds: string[]): Promise<SuccessResponseDto> {
     const catalog = await this.catalogs.requireCatalog(catalogId);
     const added = await this.repository.addMany(
       variantIds.map((offeringVariantId) => ({
         salesOrganizationId: catalog.salesOrganizationId,
         catalogId,
         offeringVariantId,
-        inventoryItemMrpId,
       })),
     );
     const skipped = variantIds.length - added;
