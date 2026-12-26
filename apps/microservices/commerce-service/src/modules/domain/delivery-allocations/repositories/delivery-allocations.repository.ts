@@ -295,10 +295,14 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
       .for('update');
   }
 
-  // What the delivery carries, quant by quant, with each quant's cost
-  findStockValue(deliveryId: string): Promise<{ quantity: number; unitCost: bigint }[]> {
+  // What the delivery carries, quant by quant, with the line it is for and each quant's cost
+  findStockValue(deliveryId: string): Promise<{ deliveryItemId: string; quantity: number; unitCost: bigint }[]> {
     return this.db
-      .select({ quantity: deliveryAllocations.quantity, unitCost: inventoryItemQuants.unitCost })
+      .select({
+        deliveryItemId: sql<string>`${deliveryAllocations.outboundDeliveryItemId}`,
+        quantity: deliveryAllocations.quantity,
+        unitCost: inventoryItemQuants.unitCost,
+      })
       .from(deliveryAllocations)
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, deliveryAllocations.quantId))
       .where(

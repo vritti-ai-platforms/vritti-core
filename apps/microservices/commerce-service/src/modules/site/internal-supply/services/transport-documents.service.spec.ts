@@ -1,6 +1,8 @@
 import type { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
 import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
+import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
+import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import type { TransportDocumentRulesDomainService } from '@domain/transport-document-rules/services/transport-document-rules.service';
 import type { OutboundDelivery } from '@/db/schema';
 import { TransportDocumentsService } from './transport-documents.service';
@@ -10,6 +12,7 @@ const delivery = (overrides: Partial<OutboundDelivery> = {}) =>
     id: 'delivery-1',
     deliveryNumber: 'DLV-00001',
     kind: 'TRANSFER',
+    receivingSiteId: 'site-b',
     transportDocumentNumber: null,
     transportDocumentDate: null,
     ...overrides,
@@ -18,7 +21,7 @@ const delivery = (overrides: Partial<OutboundDelivery> = {}) =>
 function setup(
   current: OutboundDelivery,
   stock: { quantity: number; unitCost: bigint }[],
-  markup: string | null = null,
+  invoicedStockUnitPrice: bigint | null = null,
   rule: { documentName: string; threshold: bigint; currencyCode: string } | null = {
     documentName: 'E-way bill',
     threshold: 5_000_000n,
@@ -26,30 +29,51 @@ function setup(
   },
 ) {
   const resolve = jest.fn().mockResolvedValue(rule);
+  const runAtSite = jest.fn((_site: unknown, work: () => Promise<unknown>) => work());
   const service = new TransportDocumentsService(
     {
       findRowOrThrow: jest.fn().mockResolvedValue(current),
       findTransferTermsOrThrow: jest.fn().mockResolvedValue({
         sellerRegistrationId: 'reg-ts',
         sellerAddress: { countryCode: 'IN', line1: 'Medchal' },
-        transferMarkupPercent: markup,
+        buyerLegalEntityId: 'le-b',
+        invoiceExpected: invoicedStockUnitPrice !== null,
         currencyCode: 'INR',
       }),
+      findItemRows: jest
+        .fn()
+        .mockResolvedValue([{ id: 'item-1', purchaseOrderItemId: 'po-line-1', purchaseOrderId: 'po-1' }]),
       setTransportDocument: jest.fn().mockResolvedValue({ success: true }),
     } as unknown as OutboundDeliveriesDomainService,
-    { findStockValue: jest.fn().mockResolvedValue(stock) } as unknown as DeliveryAllocationsDomainRepository,
+    {
+      findStockValue: jest.fn().mockResolvedValue(stock.map((row) => ({ ...row, deliveryItemId: 'item-1' }))),
+    } as unknown as DeliveryAllocationsDomainRepository,
     { findRegistrationJurisdictionId: jest.fn().mockResolvedValue('jur-ts') } as unknown as PartiesDomainService,
     { resolve } as unknown as TransportDocumentRulesDomainService,
+    {
+      findRowsByPurchaseOrderIds: jest
+        .fn()
+        .mockResolvedValue([{ id: 'po-line-1', primaryUomUnitPrice: invoicedStockUnitPrice }]),
+    } as unknown as PurchaseOrderItemsDomainService,
+    { runAtSite } as unknown as SiteWorkspacesDomainService,
   );
-  return { service, resolve };
+  return { service, resolve, runAtSite };
 }
 
 describe('TransportDocumentsService', () => {
-  it("asks for the supplying site's region rule and values the delivery at its transfer price", async () => {
-    const { service, resolve } = setup(delivery(), [{ quantity: 100, unitCost: 50_000n }], '10.00');
+  it("asks for the supplying site's region rule and values an invoiced delivery at its PO line's price", async () => {
+    const { service, resolve, runAtSite } = setup(delivery(), [{ quantity: 100, unitCost: 50_000n }], 55_000n);
     const document = await service.findForDelivery('delivery-1');
     expect(resolve).toHaveBeenCalledWith('IN', 'jur-ts');
+    expect(runAtSite).toHaveBeenCalledWith({ siteId: 'site-b', legalEntityId: 'le-b' }, expect.any(Function));
     expect(document).toMatchObject({ documentName: 'E-way bill', required: true, value: { value: '55000.00' } });
+  });
+
+  it("values a delivery no invoice follows at the stock's own cost", async () => {
+    const { service, runAtSite } = setup(delivery(), [{ quantity: 100, unitCost: 50_000n }]);
+    const document = await service.findForDelivery('delivery-1');
+    expect(runAtSite).not.toHaveBeenCalled();
+    expect(document).toMatchObject({ value: { value: '50000.00' } });
   });
 
   it('needs no document below the threshold', async () => {

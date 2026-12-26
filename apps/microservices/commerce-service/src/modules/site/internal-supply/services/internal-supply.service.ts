@@ -212,8 +212,8 @@ export class InternalSupplyService {
 
   // Opens the delivery the supplying site sends a confirmed PO to it on, and sets its stock aside, in the caller's
   // transaction: one line per PO line in the item's stock unit, to the receiving site, with what it moves and bills by —
-  // both sites' registrations, the supplying site's address and fiscal year, and to another company the markup and
-  // payment term. Another company's PO also gets the order that holds what is sold, at the PO line's price per stock unit
+  // both sites' registrations, the supplying site's address and fiscal year, and to another company the payment
+  // term. Another company's PO also gets the order that holds what is sold, at the PO line's price per stock unit
   async placeDelivery(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<OutboundDelivery> {
     const { receivingSite, supplyingSite } = sites;
     const partyId = await this.partiesService.requireLegalEntityPartyId(receivingSite.legalEntityId);
@@ -275,7 +275,6 @@ export class InternalSupplyService {
           sellerAddress: supplyingSite.address,
           fiscalYearStartMonth: supplyingSite.fiscalYearStartMonth,
           invoiceExpected: confirmed.invoiceExpected,
-          transferMarkupPercent: intercompany.transferMarkupPercent,
           paymentTermId: intercompany.paymentTermId,
         });
       }
@@ -311,7 +310,6 @@ export class InternalSupplyService {
           fiscalYearStartMonth: supplyingSite.fiscalYearStartMonth,
           invoiceExpected: confirmed.invoiceExpected,
           currencyCode: po.currencyCode,
-          transferMarkupPercent: intercompany ? intercompany.transferMarkupPercent : null,
           paymentTermId: intercompany ? intercompany.paymentTermId : null,
         },
       });

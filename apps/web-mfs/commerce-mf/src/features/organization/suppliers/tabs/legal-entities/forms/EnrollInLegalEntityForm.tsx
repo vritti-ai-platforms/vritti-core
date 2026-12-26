@@ -16,8 +16,6 @@ import { LegalEntitySelector } from '@/selectors/legal-entity';
 interface EnrollInLegalEntityFormProps {
   supplierId: string;
   partyId: string;
-  // Whether the supplier is one of our sites, which sells at a transfer markup
-  internal: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -26,20 +24,15 @@ interface EnrollInLegalEntityFormProps {
 export const EnrollInLegalEntityForm: React.FC<EnrollInLegalEntityFormProps> = ({
   supplierId,
   partyId,
-  internal,
   onSuccess,
   onCancel,
 }) => {
   const form = useForm<CreateOrgSupplierLeEnrollmentFormData>({
     resolver: zodResolver(createOrgSupplierLeEnrollmentSchema),
-    defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true, transferMarkupPercent: 0 },
+    defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true },
   });
   const createMutation = useCreateSupplierLeEnrollment({ onSuccess });
-  const legalEntityFields = useSupplierLeEnrollmentFields(
-    partyId,
-    () => form.resetField('preferredPaymentMethod'),
-    internal,
-  );
+  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, () => form.resetField('preferredPaymentMethod'));
 
   return (
     <Form
@@ -57,7 +50,6 @@ export const EnrollInLegalEntityForm: React.FC<EnrollInLegalEntityFormProps> = (
           paymentBlocked: data.paymentBlocked,
           postingBlocked: data.postingBlocked,
           isActive: data.isActive,
-          ...(internal ? { transferMarkupPercent: data.transferMarkupPercent } : {}),
         },
       })}
     >

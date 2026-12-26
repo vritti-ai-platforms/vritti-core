@@ -145,13 +145,7 @@ export const SupplierDetailPage = () => {
             count: counts?.legalEntityCount,
             countLoading: countsLoading,
             permission: ORG_SUPPLIERS.view,
-            content: (
-              <LegalEntitiesTab
-                supplierId={supplier.id}
-                partyId={supplier.partyId}
-                internal={supplier.supplyingSite !== null}
-              />
-            ),
+            content: <LegalEntitiesTab supplierId={supplier.id} partyId={supplier.partyId} />,
           },
         ]}
       />

@@ -19,7 +19,6 @@ export class SupplierLeEnrollmentDto {
   paymentBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
-  transferMarkupPercent: number;
   supplierIsActive: boolean;
   supplierPurchasingBlocked: boolean;
   supplierPostingBlocked: boolean;
@@ -47,7 +46,6 @@ export class SupplierLeEnrollmentDto {
     dto.paymentBlocked = row.paymentBlocked;
     dto.postingBlocked = row.postingBlocked;
     dto.isActive = row.isActive;
-    dto.transferMarkupPercent = Number(row.transferMarkupPercent);
     dto.supplierIsActive = row.supplierIsActive;
     dto.supplierPurchasingBlocked = row.supplierPurchasingBlocked;
     dto.supplierPostingBlocked = row.supplierPostingBlocked;

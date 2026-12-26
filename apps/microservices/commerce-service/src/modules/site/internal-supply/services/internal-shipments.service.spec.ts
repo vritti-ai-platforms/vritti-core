@@ -42,7 +42,6 @@ const terms = (overrides: Partial<OutboundDeliveryTransferTerms> = {}): Outbound
   sellerAddress: { countryCode: 'IN', line1: 'Medchal' },
   fiscalYearStartMonth: 4,
   invoiceExpected: false,
-  transferMarkupPercent: null,
   paymentTermId: null,
   ...overrides,
 });
@@ -180,7 +179,6 @@ describe('InternalShipmentsService.ship', () => {
         buyerLegalEntityId: 'le-b',
         buyerRegistrationId: 'reg-ap',
         invoiceExpected: true,
-        transferMarkupPercent: '10.00',
         paymentTermId: 'term-30',
       }),
     );

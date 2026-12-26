@@ -74789,13 +74789,6 @@
             "description": "Whether the supplier is active in this legal entity",
             "example": true
           },
-          "transferMarkupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
-            "example": 5,
-            "minimum": 0,
-            "maximum": 999.99
-          },
           "legalEntityId": {
             "type": "string",
             "description": "The legal entity of the org to enroll the supplier in"
@@ -75068,13 +75061,6 @@
             "type": "object",
             "description": "The supplier's bank account the legal entity pays into unless a site names another",
             "nullable": true
-          },
-          "transferMarkupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
-            "example": 5,
-            "minimum": 0,
-            "maximum": 999.99
           }
         }
       },
@@ -75910,11 +75896,6 @@
             "type": "boolean",
             "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
-          "transferMarkupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, the supplier sells at when it is one of our sites of another legal entity",
-            "example": 5
-          },
           "supplierIsActive": {
             "type": "boolean",
             "description": "Whether the supplier is active in the organization"
@@ -75955,7 +75936,6 @@
           "paymentBlocked",
           "postingBlocked",
           "isActive",
-          "transferMarkupPercent",
           "supplierIsActive",
           "supplierPurchasingBlocked",
           "supplierPostingBlocked",
@@ -86513,13 +86493,6 @@
             "type": "boolean",
             "description": "Whether the supplier is active in this legal entity",
             "example": true
-          },
-          "transferMarkupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, that one of our sites supplying this legal entity from another sells its stock at; 0 for any other supplier",
-            "example": 5,
-            "minimum": 0,
-            "maximum": 999.99
           }
         },
         "required": [
@@ -86671,11 +86644,6 @@
             "type": "boolean",
             "description": "Whether the supplier is active here: active organization-wide and in the legal entity"
           },
-          "transferMarkupPercent": {
-            "type": "number",
-            "description": "Markup on cost, in percent, the supplier sells at when it is one of our sites of another legal entity",
-            "example": 5
-          },
           "supplierIsActive": {
             "type": "boolean",
             "description": "Whether the supplier is active in the organization"
@@ -86719,7 +86687,6 @@
           "paymentBlocked",
           "postingBlocked",
           "isActive",
-          "transferMarkupPercent",
           "supplierIsActive",
           "supplierPurchasingBlocked",
           "supplierPostingBlocked",

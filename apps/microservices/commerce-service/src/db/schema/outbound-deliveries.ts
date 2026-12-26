@@ -164,15 +164,10 @@ export const outboundDeliveryTransferTerms = commerceSchema.table(
     fiscalYearStartMonth: integer('fiscal_year_start_month').notNull(),
     invoiceExpected: boolean('invoice_expected').notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-    transferMarkupPercent: decimal('transfer_markup_percent', { precision: 5, scale: 2, mode: 'string' }),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
   },
   (table) => [
     check('outbound_delivery_transfer_terms_fiscal_year_chk', sql`${table.fiscalYearStartMonth} between 1 and 12`),
-    check(
-      'outbound_delivery_transfer_terms_intercompany_chk',
-      sql`(${table.transferMarkupPercent} is null) = (${table.paymentTermId} is null)`,
-    ),
     check(
       'outbound_delivery_transfer_terms_invoice_chk',
       sql`not ${table.invoiceExpected} or (${table.sellerRegistrationId} is not null and ${table.buyerRegistrationId} is not null)`,

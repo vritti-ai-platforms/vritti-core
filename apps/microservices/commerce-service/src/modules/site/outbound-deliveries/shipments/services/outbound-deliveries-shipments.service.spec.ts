@@ -29,7 +29,6 @@ function build(shipmentsByDelivery: Record<string, { id: string; status: string 
     deliveries as never,
     {} as never,
     {} as never,
-    {} as never,
     shipping as unknown as OutboundDeliveriesShippingService,
     {} as never,
     {} as never,
