@@ -12,14 +12,18 @@ import {
   type PricingScheme,
   PricingSchemeStepKindValues,
   pricingSchemes,
+  TWO_GROUP_EXCLUSION_PROCEDURES,
 } from '@/db/schema';
-import { PricingSchemeDto } from '../dto/entity/pricing-scheme.dto';
+import { PricingSchemeDto, type PricingSchemeExclusionDto } from '../dto/entity/pricing-scheme.dto';
 import { CreatePricingSchemeDto } from '../dto/request/create-pricing-scheme.dto';
+import type { PricingSchemeExclusionInputDto } from '../dto/request/pricing-scheme-exclusion-input.dto';
 import type { PricingSchemeStepInputDto } from '../dto/request/pricing-scheme-step-input.dto';
 import { UpdatePricingSchemeDto } from '../dto/request/update-pricing-scheme.dto';
 import {
+  type PricingSchemeExclusionRow,
   type PricingSchemeStepRow,
   PricingSchemesDomainRepository,
+  type SchemeExclusionInput,
   type SchemeStepInput,
 } from '../repositories/pricing-schemes.repository';
 
@@ -35,14 +39,16 @@ export class PricingSchemesDomainService {
 
   constructor(private readonly repository: PricingSchemesDomainRepository) {}
 
-  // Creates a pricing scheme with its steps
+  // Creates a pricing scheme with its steps and its exclusion rules
   async create(data: CreatePricingSchemeDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
     const steps = await this.checkedSteps(data.steps);
+    const exclusions = await this.checkedExclusions(data.exclusions);
     await this.assertUnique(data.name, data.code);
 
     const entity = await this.repository.transaction(async () => {
       const created = await this.repository.create({ code: data.code, name: data.name });
       await this.repository.replaceSteps(created.id, steps);
+      await this.repository.replaceExclusions(created.id, exclusions);
       return created;
     });
 
@@ -54,15 +60,17 @@ export class PricingSchemesDomainService {
     };
   }
 
-  // Renames a pricing scheme and replaces its steps
+  // Renames a pricing scheme and replaces its steps and its exclusion rules
   async update(id: string, data: Omit<UpdatePricingSchemeDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.requireScheme(id);
     const steps = await this.checkedSteps(data.steps);
+    const exclusions = await this.checkedExclusions(data.exclusions);
     await this.assertUnique(data.name, undefined, id);
 
     await this.repository.transaction(async () => {
       await this.repository.update(id, { name: data.name });
       await this.repository.replaceSteps(id, steps);
+      await this.repository.replaceExclusions(id, exclusions);
     });
 
     this.logger.log(`Updated pricing scheme ${existing.code} (${id})`);
@@ -79,7 +87,11 @@ export class PricingSchemesDomainService {
 
   async findById(id: string): Promise<PricingSchemeDto> {
     const existing = await this.requireScheme(id);
-    return PricingSchemeDto.from(existing, await this.repository.findSteps([id]));
+    const [steps, exclusions] = await Promise.all([
+      this.repository.findSteps([id]),
+      this.repository.findExclusions([id]),
+    ]);
+    return PricingSchemeDto.from(existing, steps, PricingSchemesDomainService.exclusionsOf(id, exclusions));
   }
 
   // Returns paginated pricing schemes with their steps for the data table
@@ -96,7 +108,11 @@ export class PricingSchemesDomainService {
       offset,
     });
 
-    const steps = await this.repository.findSteps(result.map((row) => row.id));
+    const schemeIds = result.map((row) => row.id);
+    const [steps, exclusions] = await Promise.all([
+      this.repository.findSteps(schemeIds),
+      this.repository.findExclusions(schemeIds),
+    ]);
     const stepsByScheme = new Map<string, PricingSchemeStepRow[]>();
     for (const step of steps) {
       const list = stepsByScheme.get(step.pricingSchemeId);
@@ -104,7 +120,13 @@ export class PricingSchemesDomainService {
       else stepsByScheme.set(step.pricingSchemeId, [step]);
     }
     return {
-      result: result.map((row) => PricingSchemeDto.from(row, stepsByScheme.get(row.id) ?? [])),
+      result: result.map((row) =>
+        PricingSchemeDto.from(
+          row,
+          stepsByScheme.get(row.id) ?? [],
+          PricingSchemesDomainService.exclusionsOf(row.id, exclusions),
+        ),
+      ),
       count,
     };
   }
@@ -155,7 +177,7 @@ export class PricingSchemesDomainService {
       PricingSchemesDomainService.assertRange(step, numbers);
 
       if (step.kind === PricingSchemeStepKindValues.SUBTOTAL) {
-        if (!step.label || step.priceElementId) {
+        if (!step.label || step.priceElementId || step.isManual || step.isRequired || step.isStatistical) {
           throw PricingSchemesDomainService.stepError(`Step ${step.stepNumber} is a subtotal: it has a label only.`);
         }
         return {
@@ -164,6 +186,9 @@ export class PricingSchemesDomainService {
           label: step.label,
           fromStepNumber: step.fromStepNumber,
           toStepNumber: step.toStepNumber,
+          isManual: false,
+          isRequired: false,
+          isStatistical: false,
         };
       }
 
@@ -180,7 +205,9 @@ export class PricingSchemesDomainService {
       if (!element.isActive) {
         throw PricingSchemesDomainService.stepError(`"${element.name}" on step ${step.stepNumber} is inactive.`);
       }
-      const isPercent = element.calculation === PriceCalculationValues.PERCENT;
+      const isPercent =
+        element.calculation === PriceCalculationValues.PERCENT ||
+        element.calculation === PriceCalculationValues.PERCENT_INCLUDED;
       if (isPercent && step.fromStepNumber === undefined) {
         throw PricingSchemesDomainService.stepError(
           `"${element.name}" on step ${step.stepNumber} is a percent: name the step it is a percent of.`,
@@ -192,13 +219,17 @@ export class PricingSchemesDomainService {
           `"${element.name}" on step ${step.stepNumber} is an amount not scaled by value, so it is not taken from another step.`,
         );
       }
-      if (element.kind === PriceElementKindValues.PRICE) hasPrice = true;
+      // A price shown for information only, or one that waits to be typed in, cannot be the price a line stands on
+      if (element.kind === PriceElementKindValues.PRICE && !step.isStatistical && !step.isManual) hasPrice = true;
       return {
         stepNumber: step.stepNumber,
         kind: step.kind,
         priceElementId: element.id,
         fromStepNumber: step.fromStepNumber,
         toStepNumber: step.toStepNumber,
+        isManual: step.isManual,
+        isRequired: step.isRequired,
+        isStatistical: step.isStatistical,
       };
     });
 
@@ -244,6 +275,42 @@ export class PricingSchemesDomainService {
         `Step ${stepNumber} is taken from steps ${fromStepNumber} to ${toStepNumber}, which is not a range of earlier steps.`,
       );
     }
+  }
+
+  // Checks a scheme's exclusion rules: each names existing groups, and a second group exactly when its procedure sets
+  // two groups against each other
+  private async checkedExclusions(exclusions: PricingSchemeExclusionInputDto[]): Promise<SchemeExclusionInput[]> {
+    const rows = exclusions.map((exclusion, index): SchemeExclusionInput => {
+      const needsSecond = TWO_GROUP_EXCLUSION_PROCEDURES.includes(exclusion.procedure);
+      const second = exclusion.secondPriceExclusionGroupId;
+      if (needsSecond !== (second !== undefined) || second === exclusion.priceExclusionGroupId) {
+        throw new BadRequestException({
+          label: 'Invalid Exclusion Rule',
+          detail: needsSecond
+            ? 'This rule sets two different exclusion groups against each other. Pick the second group.'
+            : 'This rule weighs the price elements of one exclusion group. Leave the second group empty.',
+          errors: [{ field: `exclusions.${index}.secondPriceExclusionGroupId`, message: 'Check the second group' }],
+        });
+      }
+      return {
+        procedure: exclusion.procedure,
+        priceExclusionGroupId: exclusion.priceExclusionGroupId,
+        secondPriceExclusionGroupId: second === undefined ? null : second,
+      };
+    });
+    const groupIds = [
+      ...new Set(rows.flatMap((row) => [row.priceExclusionGroupId, row.secondPriceExclusionGroupId])),
+    ].flatMap((id) => (id ? [id] : []));
+    if ((await this.repository.countExclusionGroups(groupIds)) !== groupIds.length) {
+      throw new NotFoundException('One of the exclusion groups no longer exists.');
+    }
+    return rows;
+  }
+
+  private static exclusionsOf(schemeId: string, rows: PricingSchemeExclusionRow[]): PricingSchemeExclusionDto[] {
+    return rows
+      .filter((row) => row.pricingSchemeId === schemeId)
+      .map(({ pricingSchemeId: _scheme, ...exclusion }) => exclusion);
   }
 
   private static stepError(detail: string): BadRequestException {

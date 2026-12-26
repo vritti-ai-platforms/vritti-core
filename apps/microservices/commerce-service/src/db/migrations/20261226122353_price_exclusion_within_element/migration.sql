@@ -1,0 +1,2 @@
+ALTER TYPE "commerce"."price_exclusion_procedure" ADD VALUE 'BEST_WITHIN_ELEMENT' BEFORE 'BEST_BETWEEN_ELEMENTS';--> statement-breakpoint
+ALTER TYPE "commerce"."price_exclusion_procedure" ADD VALUE 'LEAST_WITHIN_ELEMENT' BEFORE 'BEST_BETWEEN_ELEMENTS';

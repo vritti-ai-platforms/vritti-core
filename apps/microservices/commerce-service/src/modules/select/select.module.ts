@@ -19,6 +19,7 @@ import { PartyRelationshipsDomainModule } from '@domain/party-relationships/part
 import { PaymentTermsDomainModule } from '@domain/payment-terms/payment-terms.module';
 import { PosTerminalsDomainModule } from '@domain/pos-terminals/pos-terminals.module';
 import { PriceElementsDomainModule } from '@domain/price-elements/price-elements.module';
+import { PriceExclusionGroupsDomainModule } from '@domain/price-exclusion-groups/price-exclusion-groups.module';
 import { PriceListsDomainModule } from '@domain/price-lists/price-lists.module';
 import { PriceSearchSequencesDomainModule } from '@domain/price-search-sequences/price-search-sequences.module';
 import { PricingSchemesDomainModule } from '@domain/pricing-schemes/pricing-schemes.module';
@@ -82,6 +83,7 @@ import { UnitPickersService } from './services/unit-pickers.service';
     PropertiesDomainModule,
     StorageTypesDomainModule,
     PackagingTypesDomainModule,
+    PriceExclusionGroupsDomainModule,
     PriceListsDomainModule,
     PriceSearchSequencesDomainModule,
     PriceElementsDomainModule,

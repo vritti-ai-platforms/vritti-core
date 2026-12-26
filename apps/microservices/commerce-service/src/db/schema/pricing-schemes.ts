@@ -54,6 +54,9 @@ export const pricingSchemeSteps = commerceSchema.table(
     label: varchar('label', { length: 100 }),
     fromStepNumber: integer('from_step_number'),
     toStepNumber: integer('to_step_number'),
+    isManual: boolean('is_manual').notNull().default(false),
+    isRequired: boolean('is_required').notNull().default(false),
+    isStatistical: boolean('is_statistical').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -77,6 +80,10 @@ export const pricingSchemeSteps = commerceSchema.table(
     check(
       'pricing_scheme_steps_to_step_chk',
       sql`${table.toStepNumber} is null or (${table.fromStepNumber} is not null and ${table.toStepNumber} >= ${table.fromStepNumber} and ${table.toStepNumber} < ${table.stepNumber})`,
+    ),
+    check(
+      'pricing_scheme_steps_flags_chk',
+      sql`${table.kind} = 'ELEMENT' or not (${table.isManual} or ${table.isRequired} or ${table.isStatistical})`,
     ),
     index('idx_pricing_scheme_steps_element').on(table.priceElementId),
     orgIsolationPolicy(),

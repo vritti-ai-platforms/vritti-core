@@ -53,6 +53,7 @@ export * from './parties';
 export * from './payment-terms';
 export * from './pos-terminals';
 export * from './price-elements';
+export * from './price-exclusion-groups';
 export * from './price-list-members';
 export * from './price-lists';
 export * from './price-search-sequences';

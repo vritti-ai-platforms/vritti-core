@@ -1,10 +1,12 @@
-import { IsIn } from 'class-validator';
-import { type PriceSearchWhat, PriceSearchWhatValues, type PriceSearchWho, PriceSearchWhoValues } from '@/db/schema';
+import { ArrayUnique, IsArray, IsBoolean, IsIn } from 'class-validator';
+import { type PriceKeyField, PriceKeyFieldValues } from '@/db/schema';
 
 export class PriceSearchStepInputDto {
-  @IsIn(Object.values(PriceSearchWhoValues))
-  who: PriceSearchWho;
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(Object.values(PriceKeyFieldValues), { each: true })
+  keyFields: PriceKeyField[];
 
-  @IsIn(Object.values(PriceSearchWhatValues))
-  what: PriceSearchWhat;
+  @IsBoolean()
+  isExclusive: boolean;
 }

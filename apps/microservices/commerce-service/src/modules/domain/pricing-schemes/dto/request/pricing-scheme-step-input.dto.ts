@@ -1,5 +1,5 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { type PricingSchemeStepKind, PricingSchemeStepKindValues } from '@/db/schema';
 
 export class PricingSchemeStepInputDto {
@@ -31,4 +31,13 @@ export class PricingSchemeStepInputDto {
   @IsInt()
   @Min(1)
   toStepNumber?: number;
+
+  @IsBoolean()
+  isManual: boolean;
+
+  @IsBoolean()
+  isRequired: boolean;
+
+  @IsBoolean()
+  isStatistical: boolean;
 }

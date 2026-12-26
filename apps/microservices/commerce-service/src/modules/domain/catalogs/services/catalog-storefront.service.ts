@@ -17,13 +17,15 @@ import {
   CatalogStorefrontDomainRepository,
   type StorefrontListingLine,
 } from '../repositories/catalog-storefront.repository';
-import { CatalogPricingDomainService } from './catalog-pricing.service';
+import { CatalogPricingDomainService, type PricingSiteLocation } from './catalog-pricing.service';
 
 // Who a storefront read is priced for, on which day
 export interface StorefrontBuyer {
   partyId: string | null;
   siteId: string | null;
   onDate: string;
+  // Where the delivering sites are, for the taxes that depend on it
+  siteLocations: PricingSiteLocation[];
 }
 
 // What a catalog shows a storefront: its listings that are on sale and that its pricing scheme gives a price
@@ -108,6 +110,7 @@ export class CatalogStorefrontDomainService {
       siteId: buyer.siteId,
       onDate: buyer.onDate,
       lines: lines.map((line) => ({ code: line.code, quantity: 1 })),
+      siteLocations: buyer.siteLocations,
     });
     return lines.flatMap((line) => {
       const listing = prices.listings.get(line.code);

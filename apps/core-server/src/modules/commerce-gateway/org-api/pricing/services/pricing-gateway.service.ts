@@ -1,13 +1,17 @@
 import type { CreatePriceElementDto } from '@commerce/pricing/dto/request/create-price-element.dto';
+import type { CreatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/create-price-exclusion-group.dto';
 import type { CreatePriceListDto } from '@commerce/pricing/dto/request/create-price-list.dto';
 import type { CreatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/create-price-search-sequence.dto';
 import type { CreatePricingSchemeDto } from '@commerce/pricing/dto/request/create-pricing-scheme.dto';
 import type { UpdatePriceElementDto } from '@commerce/pricing/dto/request/update-price-element.dto';
+import type { UpdatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/update-price-exclusion-group.dto';
 import type { UpdatePriceListDto } from '@commerce/pricing/dto/request/update-price-list.dto';
 import type { UpdatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/update-price-search-sequence.dto';
 import type { UpdatePricingSchemeDto } from '@commerce/pricing/dto/request/update-pricing-scheme.dto';
 import type { PriceElementResponseDto } from '@commerce/pricing/dto/response/price-element-response.dto';
 import type { PriceElementTableResponseDto } from '@commerce/pricing/dto/response/price-element-table-response.dto';
+import type { PriceExclusionGroupResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-response.dto';
+import type { PriceExclusionGroupTableResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-table-response.dto';
 import type { PriceListResponseDto } from '@commerce/pricing/dto/response/price-list-response.dto';
 import type { PriceListTableResponseDto } from '@commerce/pricing/dto/response/price-list-table-response.dto';
 import type { PriceSearchSequenceResponseDto } from '@commerce/pricing/dto/response/price-search-sequence-response.dto';
@@ -28,6 +32,12 @@ export class PricingGatewayService {
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
   ) {}
+
+  // Creates an exclusion group
+  createPriceExclusionGroup(dto: CreatePriceExclusionGroupDto): Promise<CreateResponseDto<PricingCreateResponseDto>> {
+    this.logger.log(`org.pricing.exclusionGroups.create — code: ${dto.code}`);
+    return this.nats.send('commerce', 'org.pricing.exclusionGroups.create', dto);
+  }
 
   // Creates a price list
   createPriceList(dto: CreatePriceListDto): Promise<CreateResponseDto<PricingCreateResponseDto>> {
@@ -51,6 +61,12 @@ export class PricingGatewayService {
   createPricingScheme(dto: CreatePricingSchemeDto): Promise<CreateResponseDto<PricingCreateResponseDto>> {
     this.logger.log(`org.pricing.schemes.create — code: ${dto.code}`);
     return this.nats.send('commerce', 'org.pricing.schemes.create', dto);
+  }
+
+  // Updates an exclusion group
+  updatePriceExclusionGroup(id: string, dto: UpdatePriceExclusionGroupDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.pricing.exclusionGroups.update — id: ${id}`);
+    return this.nats.send('commerce', 'org.pricing.exclusionGroups.update', { id, ...dto });
   }
 
   // Updates a price list
@@ -95,6 +111,12 @@ export class PricingGatewayService {
     return this.nats.send('commerce', 'org.pricing.schemes.setActive', { id, isActive });
   }
 
+  // Returns an exclusion group by ID
+  findPriceExclusionGroupById(id: string): Promise<PriceExclusionGroupResponseDto> {
+    this.logger.log(`org.pricing.exclusionGroups.findById — id: ${id}`);
+    return this.nats.send('commerce', 'org.pricing.exclusionGroups.findById', { id });
+  }
+
   // Returns a price list by ID
   findPriceListById(id: string): Promise<PriceListResponseDto> {
     this.logger.log(`org.pricing.priceLists.findById — id: ${id}`);
@@ -117,6 +139,21 @@ export class PricingGatewayService {
   findPricingSchemeById(id: string): Promise<PricingSchemeResponseDto> {
     this.logger.log(`org.pricing.schemes.findById — id: ${id}`);
     return this.nats.send('commerce', 'org.pricing.schemes.findById', { id });
+  }
+
+  // Returns paginated exclusion groups, merged with the caller's saved view state
+  async findPriceExclusionGroupsForTable(userId: string): Promise<PriceExclusionGroupTableResponseDto> {
+    this.logger.log('org.pricing.exclusionGroups.table');
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-org-price-exclusion-groups',
+    );
+    const { result, count } = await this.nats.send<{ result: PriceExclusionGroupResponseDto[]; count: number }>(
+      'commerce',
+      'org.pricing.exclusionGroups.table',
+      state,
+    );
+    return { result, count, state, activeViewId };
   }
 
   // Returns paginated price lists, merged with the caller's saved view state
@@ -168,6 +205,12 @@ export class PricingGatewayService {
       state,
     );
     return { result, count, state, activeViewId };
+  }
+
+  // Deletes an exclusion group
+  deletePriceExclusionGroup(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`org.pricing.exclusionGroups.delete — id: ${id}`);
+    return this.nats.send('commerce', 'org.pricing.exclusionGroups.delete', { id });
   }
 
   // Deletes a price list

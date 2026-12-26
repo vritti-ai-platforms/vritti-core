@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export const PRICING_SCHEME_STEP_KINDS = ['ELEMENT', 'SUBTOTAL'] as const;
 
@@ -47,4 +47,16 @@ export class PricingSchemeStepDto {
   @IsInt()
   @Min(1)
   toStepNumber?: number;
+
+  @ApiProperty({ description: 'Applied only when entered by hand on a document, never worked out' })
+  @IsBoolean()
+  isManual: boolean;
+
+  @ApiProperty({ description: 'The line cannot be priced while this step has no value' })
+  @IsBoolean()
+  isRequired: boolean;
+
+  @ApiProperty({ description: 'Worked out and shown, but not part of the price' })
+  @IsBoolean()
+  isStatistical: boolean;
 }

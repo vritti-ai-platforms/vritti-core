@@ -5,6 +5,7 @@ import {
   PRICE_ELEMENT_SOURCES,
   PRICE_SCALE_BASES,
 } from '../request/create-price-element.dto';
+import { PRICE_EXCLUSION_PROCEDURES } from '../request/pricing-scheme-exclusion.dto';
 import { PRICING_SCHEME_STEP_KINDS } from '../request/pricing-scheme-step.dto';
 
 export class PricingSchemeStepResponseDto {
@@ -23,6 +24,17 @@ export class PricingSchemeStepResponseDto {
   @ApiPropertyOptional({ nullable: true }) label: string | null;
   @ApiPropertyOptional({ nullable: true }) fromStepNumber: number | null;
   @ApiPropertyOptional({ nullable: true }) toStepNumber: number | null;
+  @ApiProperty() isManual: boolean;
+  @ApiProperty() isRequired: boolean;
+  @ApiProperty() isStatistical: boolean;
+}
+
+export class PricingSchemeExclusionResponseDto {
+  @ApiProperty({ enum: PRICE_EXCLUSION_PROCEDURES }) procedure: (typeof PRICE_EXCLUSION_PROCEDURES)[number];
+  @ApiProperty() priceExclusionGroupId: string;
+  @ApiProperty() priceExclusionGroupName: string;
+  @ApiPropertyOptional({ nullable: true }) secondPriceExclusionGroupId: string | null;
+  @ApiPropertyOptional({ nullable: true }) secondPriceExclusionGroupName: string | null;
 }
 
 export class PricingSchemeResponseDto {
@@ -32,6 +44,11 @@ export class PricingSchemeResponseDto {
   @ApiProperty() isActive: boolean;
   @ApiProperty({ type: [PricingSchemeStepResponseDto], description: 'The steps in the order they run' })
   steps: PricingSchemeStepResponseDto[];
+  @ApiProperty({
+    type: [PricingSchemeExclusionResponseDto],
+    description: 'The exclusion rules in the order they are applied',
+  })
+  exclusions: PricingSchemeExclusionResponseDto[];
   @ApiProperty() createdAt: string;
   @ApiProperty() updatedAt: string;
 }

@@ -540,6 +540,18 @@ export function ApiPackagingTypesSelect() {
   );
 }
 
+export function ApiPriceExclusionGroupsSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get exclusion group select options',
+      description: 'Returns paginated exclusion group options for the select component.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiResponse({ status: 200, description: 'Exclusion group select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
 export function ApiPriceListsSelect() {
   return applyDecorators(
     ApiOperation({

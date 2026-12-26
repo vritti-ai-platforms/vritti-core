@@ -47,10 +47,17 @@ export class PriceElementsDomainService {
         errors: [{ field: 'calculation', message: 'The MRP and the cost are amounts per unit' }],
       });
     }
+    if (data.calculation === PriceCalculationValues.PERCENT_INCLUDED && data.kind !== PriceElementKindValues.TAX) {
+      throw new BadRequestException({
+        label: 'Invalid Calculation',
+        detail: 'Only a tax can be a percent already included in the price.',
+        errors: [{ field: 'calculation', message: 'Only for a tax' }],
+      });
+    }
     if (data.kind !== PriceElementKindValues.PRICE && data.source !== PriceElementSourceValues.RECORD) {
       throw new BadRequestException({
         label: 'Invalid Source',
-        detail: 'Only a price can come from the MRP or the cost. A discount or surcharge comes from its records.',
+        detail: 'Only a price can come from the MRP or the cost. A discount, surcharge or tax comes from its records.',
         errors: [{ field: 'source', message: 'Comes from records' }],
       });
     }

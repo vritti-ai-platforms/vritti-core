@@ -1,15 +1,35 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsIn } from 'class-validator';
 
-export const PRICE_SEARCH_WHO = ['CUSTOMER', 'SITE', 'PRICE_LIST', 'EVERYONE'] as const;
-export const PRICE_SEARCH_WHAT = ['ITEM', 'CATEGORY', 'EVERYTHING'] as const;
+export const PRICE_KEY_FIELDS = [
+  'CUSTOMER',
+  'SITE',
+  'PRICE_LIST',
+  'ITEM',
+  'CATEGORY',
+  'ITEM_TAX_CLASS',
+  'DEPARTURE_COUNTRY',
+  'DEPARTURE_REGION',
+  'DESTINATION_COUNTRY',
+  'DESTINATION_REGION',
+] as const;
 
 export class PriceSearchStepDto {
-  @ApiProperty({ enum: PRICE_SEARCH_WHO, description: 'Whose records this step looks at' })
-  @IsIn(PRICE_SEARCH_WHO)
-  who: (typeof PRICE_SEARCH_WHO)[number];
+  @ApiProperty({
+    enum: PRICE_KEY_FIELDS,
+    isArray: true,
+    description:
+      'The fields a price record must be keyed by to be found at this step, all of them matching the buyer and the line; none looks for a record that is for everyone and everything',
+  })
+  @IsArray()
+  @ArrayUnique()
+  @IsIn(PRICE_KEY_FIELDS, { each: true })
+  keyFields: (typeof PRICE_KEY_FIELDS)[number][];
 
-  @ApiProperty({ enum: PRICE_SEARCH_WHAT, description: 'What the records are for' })
-  @IsIn(PRICE_SEARCH_WHAT)
-  what: (typeof PRICE_SEARCH_WHAT)[number];
+  @ApiProperty({
+    description:
+      'True ends the search when this step finds a record; false also searches the later steps, and every record found applies',
+  })
+  @IsBoolean()
+  isExclusive: boolean;
 }

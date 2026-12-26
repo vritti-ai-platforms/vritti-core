@@ -41,6 +41,10 @@ export const priceElements = commerceSchema.table(
       'price_elements_source_calculation_chk',
       sql`${table.source} = 'RECORD' or ${table.calculation} = 'AMOUNT_PER_UNIT'`,
     ),
+    check(
+      'price_elements_included_tax_chk',
+      sql`${table.calculation}::text <> 'PERCENT_INCLUDED' or ${table.kind}::text = 'TAX'`,
+    ),
     check('price_elements_source_kind_chk', sql`${table.kind} = 'PRICE' or ${table.source} = 'RECORD'`),
     check(
       'price_elements_sequence_chk',

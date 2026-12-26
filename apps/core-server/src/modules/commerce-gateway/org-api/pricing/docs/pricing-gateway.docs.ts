@@ -1,14 +1,18 @@
 import { CreatePriceElementDto } from '@commerce/pricing/dto/request/create-price-element.dto';
+import { CreatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/create-price-exclusion-group.dto';
 import { CreatePriceListDto } from '@commerce/pricing/dto/request/create-price-list.dto';
 import { CreatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/create-price-search-sequence.dto';
 import { CreatePricingSchemeDto } from '@commerce/pricing/dto/request/create-pricing-scheme.dto';
 import { SetPricingActiveDto } from '@commerce/pricing/dto/request/set-pricing-active.dto';
 import { UpdatePriceElementDto } from '@commerce/pricing/dto/request/update-price-element.dto';
+import { UpdatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/update-price-exclusion-group.dto';
 import { UpdatePriceListDto } from '@commerce/pricing/dto/request/update-price-list.dto';
 import { UpdatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/update-price-search-sequence.dto';
 import { UpdatePricingSchemeDto } from '@commerce/pricing/dto/request/update-pricing-scheme.dto';
 import { PriceElementResponseDto } from '@commerce/pricing/dto/response/price-element-response.dto';
 import { PriceElementTableResponseDto } from '@commerce/pricing/dto/response/price-element-table-response.dto';
+import { PriceExclusionGroupResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-response.dto';
+import { PriceExclusionGroupTableResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-table-response.dto';
 import { PriceListResponseDto } from '@commerce/pricing/dto/response/price-list-response.dto';
 import { PriceListTableResponseDto } from '@commerce/pricing/dto/response/price-list-table-response.dto';
 import { PriceSearchSequenceResponseDto } from '@commerce/pricing/dto/response/price-search-sequence-response.dto';
@@ -19,6 +23,62 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 
 const ID = { name: 'id', description: 'Record ID' };
+
+export function ApiCreatePriceExclusionGroup() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Create an exclusion group',
+      description: "A named set of price elements that a pricing scheme's exclusion rule weighs against each other.",
+    }),
+    ApiBody({ type: CreatePriceExclusionGroupDto }),
+    ApiResponse({ status: 201, description: 'Exclusion group created.' }),
+    ApiResponse({ status: 400, description: 'Invalid input.' }),
+    ApiResponse({ status: 404, description: 'A price element no longer exists.' }),
+    ApiResponse({ status: 409, description: 'Its code or name is already in use.' }),
+  );
+}
+
+export function ApiUpdatePriceExclusionGroup() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Update an exclusion group', description: 'Renames it and replaces its price elements.' }),
+    ApiParam(ID),
+    ApiBody({ type: UpdatePriceExclusionGroupDto }),
+    ApiResponse({ status: 200, description: 'Exclusion group updated.' }),
+    ApiResponse({ status: 400, description: 'Invalid input.' }),
+    ApiResponse({ status: 404, description: 'Exclusion group or a price element not found.' }),
+    ApiResponse({ status: 409, description: 'Its name is already in use.' }),
+  );
+}
+
+export function ApiFindPriceExclusionGroupById() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Get an exclusion group' }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, type: PriceExclusionGroupResponseDto }),
+    ApiResponse({ status: 404, description: 'Exclusion group not found.' }),
+  );
+}
+
+export function ApiFindPriceExclusionGroupsForTable() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Exclusion groups table',
+      description:
+        'Every exclusion group of the organization with its price elements, filtered and sorted by the saved table state `commerce-org-price-exclusion-groups`.',
+    }),
+    ApiResponse({ status: 200, type: PriceExclusionGroupTableResponseDto }),
+  );
+}
+
+export function ApiDeletePriceExclusionGroup() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Delete an exclusion group' }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, description: 'Exclusion group deleted.' }),
+    ApiResponse({ status: 404, description: 'Exclusion group not found.' }),
+    ApiResponse({ status: 409, description: 'A pricing scheme still uses it.' }),
+  );
+}
 
 export function ApiCreatePriceList() {
   return applyDecorators(

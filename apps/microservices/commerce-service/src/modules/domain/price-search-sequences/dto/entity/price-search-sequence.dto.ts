@@ -1,8 +1,10 @@
-import type { PriceSearchSequence, PriceSearchWhat, PriceSearchWho } from '@/db/schema';
+import type { PriceKeyField, PriceSearchSequence } from '@/db/schema';
 
 export class PriceSearchStepDto {
-  who: PriceSearchWho;
-  what: PriceSearchWhat;
+  // The fields a record must be keyed by to be found here; none means a record for everyone and everything
+  keyFields: PriceKeyField[];
+  // Whether finding a record here ends the search
+  isExclusive: boolean;
 }
 
 export class PriceSearchSequenceDto {

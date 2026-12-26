@@ -2,6 +2,7 @@ import { ORG_PRICING } from '@vritti/commerce-permissions/pricing';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { PriceElementsTab } from './tabs/PriceElementsTab';
+import { PriceExclusionGroupsTab } from './tabs/PriceExclusionGroupsTab';
 import { PriceListsTab } from './tabs/PriceListsTab';
 import { PricingSchemesTab } from './tabs/PricingSchemesTab';
 import { SearchSequencesTab } from './tabs/SearchSequencesTab';
@@ -30,6 +31,12 @@ export const PricingPage = () => {
             label: 'Search Sequences',
             permission: ORG_PRICING.searchSequences.view,
             content: <SearchSequencesTab />,
+          },
+          {
+            value: 'exclusion-groups',
+            label: 'Exclusion Groups',
+            permission: ORG_PRICING.exclusionGroups.view,
+            content: <PriceExclusionGroupsTab />,
           },
           {
             value: 'price-lists',

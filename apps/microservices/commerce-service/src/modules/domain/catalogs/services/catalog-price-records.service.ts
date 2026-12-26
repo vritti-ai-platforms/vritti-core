@@ -11,12 +11,10 @@ import {
   offeringVariants,
   PriceCalculationValues,
   PriceElementSourceValues,
+  type PriceKeyField,
+  PriceKeyFieldValues,
   PriceScaleBasisValues,
   type PriceScaleType,
-  type PriceSearchWhat,
-  PriceSearchWhatValues,
-  type PriceSearchWho,
-  PriceSearchWhoValues,
   priceElements,
 } from '@/db/schema';
 import { CatalogPriceRecordDto, type CatalogPriceRecordRow } from '../dto/entity/catalog-price-record.dto';
@@ -68,15 +66,14 @@ export class CatalogPriceRecordsDomainService {
     const catalog = await this.catalogs.requireCatalog(data.catalogId);
     const element = await this.requireRecordElement(data.priceElementId, catalog.pricingSchemeId);
 
-    const who = CatalogPriceRecordsDomainService.whoOf(data);
-    const what = CatalogPriceRecordsDomainService.whatOf(data);
-    if (
-      !element.priceSearchSequenceId ||
-      !(await this.repository.sequenceSearches(element.priceSearchSequenceId, who, what))
-    ) {
+    const keyFields = CatalogPriceRecordsDomainService.keyFieldsOf(data);
+    const searched = element.priceSearchSequenceId
+      ? await this.repository.findSequenceKeys(element.priceSearchSequenceId)
+      : [];
+    if (!searched.some((fields) => fields.join('+') === keyFields.join('+'))) {
       throw new BadRequestException({
         label: 'Never Looked Up',
-        detail: `"${element.name}" does not look for records of this kind. Change its search sequence, or enter the record for a combination it searches.`,
+        detail: `"${element.name}" does not look for records keyed this way. Change its search sequence, or enter the record for a combination it searches.`,
       });
     }
     if (data.siteId && !deliveringSiteIds.includes(data.siteId)) {
@@ -95,9 +92,16 @@ export class CatalogPriceRecordsDomainService {
       priceListId: data.priceListId ?? null,
       offeringVariantId: data.offeringVariantId ?? null,
       categoryId: data.categoryId ?? null,
+      taxClassId: data.taxClassId ?? null,
+      departureCountryCode: data.departureCountryCode ?? null,
+      departureRegion: data.departureRegion ?? null,
+      destinationCountryCode: data.destinationCountryCode ?? null,
+      destinationRegion: data.destinationRegion ?? null,
     };
     if (!(await this.repository.keyRefsExist(key))) {
-      throw new NotFoundException('The customer, price list, item or category of this record no longer exists.');
+      throw new NotFoundException(
+        'The customer, price list, item, category or tax class of this record no longer exists.',
+      );
     }
 
     const value = CatalogPriceRecordsDomainService.valueOf(element, catalog.currencyCode, data.amount, data.percent);
@@ -111,6 +115,7 @@ export class CatalogPriceRecordsDomainService {
       const created = await this.repository.create({
         salesOrganizationId: catalog.salesOrganizationId,
         ...key,
+        keyFields,
         ...value,
         ...units,
         validFrom: data.validFrom,
@@ -319,7 +324,7 @@ export class CatalogPriceRecordsDomainService {
     percent: number | undefined,
     fieldPrefix = '',
   ): RecordValue {
-    if (element.calculation === PriceCalculationValues.PERCENT) {
+    if (CatalogPriceRecordsDomainService.isPercent(element)) {
       if (percent === undefined || amount) {
         throw new BadRequestException({
           label: 'Percent Required',
@@ -424,29 +429,38 @@ export class CatalogPriceRecordsDomainService {
     return { scaleQuantity: new Decimal(scale.scaleQuantity).toFixed(3), scaleValue: null };
   }
 
-  private static whoOf(data: { partyId?: string; siteId?: string; priceListId?: string }): PriceSearchWho {
-    const named = [data.partyId, data.siteId, data.priceListId].filter(Boolean).length;
-    if (named > 1) {
-      throw new BadRequestException({
-        label: 'One Buyer Level',
-        detail: 'A record is for one customer, one site, one price list, or everyone.',
-      });
-    }
-    if (data.partyId) return PriceSearchWhoValues.CUSTOMER;
-    if (data.siteId) return PriceSearchWhoValues.SITE;
-    if (data.priceListId) return PriceSearchWhoValues.PRICE_LIST;
-    return PriceSearchWhoValues.EVERYONE;
+  // Whether an element's records hold a percent: one taken of other steps, or one already inside them
+  private static isPercent(element: RecordElementRef): boolean {
+    return (
+      element.calculation === PriceCalculationValues.PERCENT ||
+      element.calculation === PriceCalculationValues.PERCENT_INCLUDED
+    );
   }
 
-  private static whatOf(data: { offeringVariantId?: string; categoryId?: string }): PriceSearchWhat {
-    if (data.offeringVariantId && data.categoryId) {
-      throw new BadRequestException({
-        label: 'One Item Level',
-        detail: 'A record is for one item, one category, or everything.',
-      });
-    }
-    if (data.offeringVariantId) return PriceSearchWhatValues.ITEM;
-    if (data.categoryId) return PriceSearchWhatValues.CATEGORY;
-    return PriceSearchWhatValues.EVERYTHING;
+  // The fields a record is keyed by: the key columns it fills, in the fields' own order
+  private static keyFieldsOf(data: {
+    partyId?: string;
+    siteId?: string;
+    priceListId?: string;
+    offeringVariantId?: string;
+    categoryId?: string;
+    taxClassId?: string;
+    departureCountryCode?: string;
+    departureRegion?: string;
+    destinationCountryCode?: string;
+    destinationRegion?: string;
+  }): PriceKeyField[] {
+    return [
+      ...(data.partyId ? [PriceKeyFieldValues.CUSTOMER] : []),
+      ...(data.siteId ? [PriceKeyFieldValues.SITE] : []),
+      ...(data.priceListId ? [PriceKeyFieldValues.PRICE_LIST] : []),
+      ...(data.offeringVariantId ? [PriceKeyFieldValues.ITEM] : []),
+      ...(data.categoryId ? [PriceKeyFieldValues.CATEGORY] : []),
+      ...(data.taxClassId ? [PriceKeyFieldValues.ITEM_TAX_CLASS] : []),
+      ...(data.departureCountryCode ? [PriceKeyFieldValues.DEPARTURE_COUNTRY] : []),
+      ...(data.departureRegion ? [PriceKeyFieldValues.DEPARTURE_REGION] : []),
+      ...(data.destinationCountryCode ? [PriceKeyFieldValues.DESTINATION_COUNTRY] : []),
+      ...(data.destinationRegion ? [PriceKeyFieldValues.DESTINATION_REGION] : []),
+    ];
   }
 }

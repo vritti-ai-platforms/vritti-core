@@ -26,6 +26,7 @@ function buyerOf(scope: StorefrontScopeDto, sites: NatsSiteContext[]): Storefron
     partyId: scope.partyId ?? null,
     siteId: scope.siteId ?? null,
     onDate: StorefrontPricingService.todayAt(sites),
+    siteLocations: StorefrontPricingService.locationsOf(sites),
   };
 }
 

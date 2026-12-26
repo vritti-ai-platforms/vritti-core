@@ -6,6 +6,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -21,22 +22,23 @@ import {
   type CreateCatalogPriceRecordFormInput,
   createCatalogPriceRecordSchema,
   MAX_PRICE_RECORD_SCALES,
-  PriceRecordWhatValues,
-  PriceRecordWhoValues,
-  priceRecordWhatOptions,
-  priceRecordWhoOptions,
   type UpdateCatalogPriceRecordFormData,
   type UpdateCatalogPriceRecordFormInput,
   updateCatalogPriceRecordSchema,
 } from '@/schemas/catalogs';
 import {
+  isPercentCalculation,
+  NO_KEY_FIELDS_LABEL,
   PRICE_SCALE_TYPE_LABEL,
   type PriceCalculation,
   PriceCalculationValues,
+  type PriceKeyField,
+  PriceKeyFieldValues,
   type PriceScaleBasis,
   PriceScaleBasisValues,
   type PriceScaleType,
   PriceScaleTypeValues,
+  priceKeyFieldOptions,
   priceScaleTypeOptions,
 } from '@/schemas/pricing';
 import { CategorySelector } from '@/selectors/category';
@@ -45,6 +47,7 @@ import { OfferingVariantSelector } from '@/selectors/offering-variant';
 import { type PriceElementOption, PriceElementSelector } from '@/selectors/price-element';
 import { PriceListSelector } from '@/selectors/price-list';
 import { SiteSelector } from '@/selectors/site';
+import { TaxClassSelector } from '@/selectors/tax-class';
 import { UomSelector } from '@/selectors/uom';
 
 type RecordValueForm = Pick<
@@ -61,7 +64,7 @@ function valuePayload(
   scaleBasis: PriceScaleBasis | undefined,
   elementScaleType: PriceScaleType | null,
 ) {
-  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const isPercent = isPercentCalculation(calculation);
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
   const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
   const scales = isScaled ? scalePayload(data.scales, isPercent, byValue) : [];
@@ -78,6 +81,31 @@ function valuePayload(
     ...(scales.length > 0 && !byValue && data.scaleUomId ? { scaleUomId: data.scaleUomId } : {}),
     ...(scales.length > 0 && elementScaleType === null && data.scaleType ? { scaleType: data.scaleType } : {}),
     scales,
+  };
+}
+
+// The key a record form sends: the value of each field the record is keyed by, and nothing for the others
+function keyPayload(data: CreateCatalogPriceRecordFormData) {
+  const keyed = (field: PriceKeyField) => data.keyFields.includes(field);
+  return {
+    ...(keyed(PriceKeyFieldValues.CUSTOMER) && data.partyId ? { partyId: data.partyId } : {}),
+    ...(keyed(PriceKeyFieldValues.SITE) && data.siteId ? { siteId: data.siteId } : {}),
+    ...(keyed(PriceKeyFieldValues.PRICE_LIST) && data.priceListId ? { priceListId: data.priceListId } : {}),
+    ...(keyed(PriceKeyFieldValues.ITEM) && data.offeringVariantId ? { offeringVariantId: data.offeringVariantId } : {}),
+    ...(keyed(PriceKeyFieldValues.CATEGORY) && data.categoryId ? { categoryId: data.categoryId } : {}),
+    ...(keyed(PriceKeyFieldValues.ITEM_TAX_CLASS) && data.taxClassId ? { taxClassId: data.taxClassId } : {}),
+    ...(keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY) && data.departureCountryCode
+      ? { departureCountryCode: data.departureCountryCode }
+      : {}),
+    ...(keyed(PriceKeyFieldValues.DEPARTURE_REGION) && data.departureRegion
+      ? { departureRegion: data.departureRegion }
+      : {}),
+    ...(keyed(PriceKeyFieldValues.DESTINATION_COUNTRY) && data.destinationCountryCode
+      ? { destinationCountryCode: data.destinationCountryCode }
+      : {}),
+    ...(keyed(PriceKeyFieldValues.DESTINATION_REGION) && data.destinationRegion
+      ? { destinationRegion: data.destinationRegion }
+      : {}),
   };
 }
 
@@ -118,8 +146,9 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
   const form = useForm<CreateCatalogPriceRecordFormInput, unknown, CreateCatalogPriceRecordFormData>({
     resolver: zodResolver(createCatalogPriceRecordSchema),
     defaultValues: {
-      who: PriceRecordWhoValues.EVERYONE,
-      what: PriceRecordWhatValues.EVERYTHING,
+      keyFields: [],
+      departureRegion: '',
+      destinationRegion: '',
       percent: null,
       perQuantity: 1,
       scales: [],
@@ -128,13 +157,13 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
   });
   const createMutation = useCreateCatalogPriceRecord({ onSuccess });
   const elementPicker = useContextState<PriceElementOption>({});
-  const who = useWatch({ control: form.control, name: 'who' });
-  const what = useWatch({ control: form.control, name: 'what' });
+  const keyFields = useWatch({ control: form.control, name: 'keyFields' });
+  const keyed = (field: PriceKeyField) => keyFields.includes(field);
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
   const scales = useFieldArray({ control: form.control, name: 'scales' });
   const calculation = elementPicker.selectedOption?.additionals.calculation;
   const scaleBasis = elementPicker.selectedOption?.additionals.scaleBasis;
-  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const isPercent = isPercentCalculation(calculation);
   const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
   const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
@@ -153,15 +182,7 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
         catalogId: catalog.id,
         data: {
           priceElementId: data.priceElementId,
-          ...(data.who === PriceRecordWhoValues.CUSTOMER && data.partyId ? { partyId: data.partyId } : {}),
-          ...(data.who === PriceRecordWhoValues.SITE && data.siteId ? { siteId: data.siteId } : {}),
-          ...(data.who === PriceRecordWhoValues.PRICE_LIST && data.priceListId
-            ? { priceListId: data.priceListId }
-            : {}),
-          ...(data.what === PriceRecordWhatValues.ITEM && data.offeringVariantId
-            ? { offeringVariantId: data.offeringVariantId }
-            : {}),
-          ...(data.what === PriceRecordWhatValues.CATEGORY && data.categoryId ? { categoryId: data.categoryId } : {}),
+          ...keyPayload(data),
           ...valuePayload(data, calculation, scaleBasis, elementScaleType),
           validFrom: data.validFrom,
           ...(data.validTo ? { validTo: data.validTo } : {}),
@@ -170,15 +191,31 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
     >
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
         <PriceElementSelector name="priceElementId" context={elementPicker} />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Select name="who" label="For" options={priceRecordWhoOptions} clearable={false} />
-          <Select name="what" label="Applies To" options={priceRecordWhatOptions} clearable={false} />
-        </div>
-        {who === PriceRecordWhoValues.CUSTOMER && <CompanySelector name="partyId" label="Customer" />}
-        {who === PriceRecordWhoValues.SITE && <SiteSelector name="siteId" />}
-        {who === PriceRecordWhoValues.PRICE_LIST && <PriceListSelector name="priceListId" />}
-        {what === PriceRecordWhatValues.ITEM && <OfferingVariantSelector name="offeringVariantId" label="Item" />}
-        {what === PriceRecordWhatValues.CATEGORY && <CategorySelector name="categoryId" />}
+        <Select
+          name="keyFields"
+          label="Keyed By"
+          placeholder={NO_KEY_FIELDS_LABEL}
+          options={priceKeyFieldOptions}
+          multiple
+        />
+        {keyed(PriceKeyFieldValues.CUSTOMER) && <CompanySelector name="partyId" label="Customer" />}
+        {keyed(PriceKeyFieldValues.SITE) && <SiteSelector name="siteId" />}
+        {keyed(PriceKeyFieldValues.PRICE_LIST) && <PriceListSelector name="priceListId" />}
+        {keyed(PriceKeyFieldValues.ITEM) && <OfferingVariantSelector name="offeringVariantId" label="Item" />}
+        {keyed(PriceKeyFieldValues.CATEGORY) && <CategorySelector name="categoryId" />}
+        {keyed(PriceKeyFieldValues.ITEM_TAX_CLASS) && <TaxClassSelector name="taxClassId" label="Item Tax Class" />}
+        {keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY) && (
+          <ISOCountrySelector name="departureCountryCode" label="Departure Country" />
+        )}
+        {keyed(PriceKeyFieldValues.DEPARTURE_REGION) && (
+          <TextField name="departureRegion" label="Departure Region" placeholder="e.g. Telangana" />
+        )}
+        {keyed(PriceKeyFieldValues.DESTINATION_COUNTRY) && (
+          <ISOCountrySelector name="destinationCountryCode" label="Destination Country" />
+        )}
+        {keyed(PriceKeyFieldValues.DESTINATION_REGION) && (
+          <TextField name="destinationRegion" label="Destination Region" placeholder="e.g. Karnataka" />
+        )}
         {isPercent ? (
           <TextField name="percent" label="Percent" placeholder="e.g. 18" type="number" positive />
         ) : isFixed ? (
@@ -285,7 +322,7 @@ export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPric
 }) => {
   const calculation = record.priceElementCalculation;
   const scaleBasis = record.priceElementScaleBasis;
-  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const isPercent = isPercentCalculation(calculation);
   const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
   const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;

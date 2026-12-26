@@ -51,9 +51,15 @@ export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCanc
   const isPrice = kind === PriceElementKindValues.PRICE;
   const fromRecords = source === PriceElementSourceValues.RECORD;
 
-  // Only a price can come from the MRP or the cost
+  // Only a price can come from the MRP or the cost, and only a tax can be a percent already inside the price
   const handleKindChange = (next: SelectValue) => {
     if (next !== PriceElementKindValues.PRICE) form.setValue('source', PriceElementSourceValues.RECORD);
+    if (
+      next !== PriceElementKindValues.TAX &&
+      form.getValues('calculation') === PriceCalculationValues.PERCENT_INCLUDED
+    ) {
+      form.setValue('calculation', PriceCalculationValues.PERCENT);
+    }
   };
 
   return (
@@ -74,7 +80,7 @@ export const AddPriceElementDialog: React.FC<DialogProps> = ({ onSuccess, onCanc
           options={priceElementSourceOptions}
           clearable={false}
           disabled={!isPrice}
-          disabledTip="A discount or surcharge always comes from its price records"
+          disabledTip="A discount, surcharge or tax always comes from its price records"
           onChange={(next: SelectValue) => {
             if (next === PriceElementSourceValues.RECORD) return;
             form.setValue('calculation', PriceCalculationValues.AMOUNT_PER_UNIT);

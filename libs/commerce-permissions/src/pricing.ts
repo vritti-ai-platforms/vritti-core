@@ -22,6 +22,12 @@ export const ORG_PRICING = {
     edit: 'org.pricing.search-sequences.edit',
     delete: 'org.pricing.search-sequences.delete',
   },
+  exclusionGroups: {
+    view: 'org.pricing.exclusion-groups.view',
+    add: 'org.pricing.exclusion-groups.add',
+    edit: 'org.pricing.exclusion-groups.edit',
+    delete: 'org.pricing.exclusion-groups.delete',
+  },
   priceLists: {
     view: 'org.pricing.price-lists.view',
     add: 'org.pricing.price-lists.add',

@@ -10,6 +10,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { PricingSchemeExclusionInputDto } from './pricing-scheme-exclusion-input.dto';
 import { PricingSchemeStepInputDto } from './pricing-scheme-step-input.dto';
 
 export class UpdatePricingSchemeDto {
@@ -28,4 +29,10 @@ export class UpdatePricingSchemeDto {
   @ValidateNested({ each: true })
   @Type(() => PricingSchemeStepInputDto)
   steps: PricingSchemeStepInputDto[];
+
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PricingSchemeExclusionInputDto)
+  exclusions: PricingSchemeExclusionInputDto[];
 }

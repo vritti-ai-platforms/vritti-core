@@ -1,14 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { asc, eq, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
+import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type NewPricingSchemeStep,
   type PriceCalculation,
   type PriceElementKind,
   type PriceElementSource,
+  type PriceExclusionProcedure,
   type PriceScaleBasis,
   type PricingSchemeStepKind,
   priceElements,
+  priceExclusionGroups,
+  pricingSchemeExclusions,
   pricingSchemeSteps,
   pricingSchemes,
 } from '@/db/schema';
@@ -26,6 +30,24 @@ export interface PricingSchemeStepRow {
   label: string | null;
   fromStepNumber: number | null;
   toStepNumber: number | null;
+  isManual: boolean;
+  isRequired: boolean;
+  isStatistical: boolean;
+}
+
+export interface PricingSchemeExclusionRow {
+  pricingSchemeId: string;
+  procedure: PriceExclusionProcedure;
+  priceExclusionGroupId: string;
+  priceExclusionGroupName: string;
+  secondPriceExclusionGroupId: string | null;
+  secondPriceExclusionGroupName: string | null;
+}
+
+export interface SchemeExclusionInput {
+  procedure: PriceExclusionProcedure;
+  priceExclusionGroupId: string;
+  secondPriceExclusionGroupId: string | null;
 }
 
 export interface SchemeElementRef {
@@ -39,7 +61,15 @@ export interface SchemeElementRef {
 
 export type SchemeStepInput = Pick<
   NewPricingSchemeStep,
-  'stepNumber' | 'kind' | 'priceElementId' | 'label' | 'fromStepNumber' | 'toStepNumber'
+  | 'stepNumber'
+  | 'kind'
+  | 'priceElementId'
+  | 'label'
+  | 'fromStepNumber'
+  | 'toStepNumber'
+  | 'isManual'
+  | 'isRequired'
+  | 'isStatistical'
 >;
 
 @Injectable()
@@ -52,6 +82,41 @@ export class PricingSchemesDomainRepository extends PrimaryBaseRepository<typeof
   async replaceSteps(schemeId: string, steps: SchemeStepInput[]): Promise<void> {
     await this.db.delete(pricingSchemeSteps).where(eq(pricingSchemeSteps.pricingSchemeId, schemeId));
     await this.db.insert(pricingSchemeSteps).values(steps.map((step) => ({ ...step, pricingSchemeId: schemeId })));
+  }
+
+  // Replaces a scheme's exclusion rules with the given ones, in the given order
+  async replaceExclusions(schemeId: string, exclusions: SchemeExclusionInput[]): Promise<void> {
+    await this.db.delete(pricingSchemeExclusions).where(eq(pricingSchemeExclusions.pricingSchemeId, schemeId));
+    if (exclusions.length === 0) return;
+    await this.db
+      .insert(pricingSchemeExclusions)
+      .values(exclusions.map((exclusion, index) => ({ ...exclusion, pricingSchemeId: schemeId, sortOrder: index })));
+  }
+
+  // The exclusion rules of the given schemes in the order they apply, with their groups' names
+  async findExclusions(schemeIds: string[]): Promise<PricingSchemeExclusionRow[]> {
+    if (schemeIds.length === 0) return [];
+    const secondGroup = alias(priceExclusionGroups, 'second_group');
+    return this.db
+      .select({
+        pricingSchemeId: pricingSchemeExclusions.pricingSchemeId,
+        procedure: pricingSchemeExclusions.procedure,
+        priceExclusionGroupId: pricingSchemeExclusions.priceExclusionGroupId,
+        priceExclusionGroupName: priceExclusionGroups.name,
+        secondPriceExclusionGroupId: pricingSchemeExclusions.secondPriceExclusionGroupId,
+        secondPriceExclusionGroupName: secondGroup.name,
+      })
+      .from(pricingSchemeExclusions)
+      .innerJoin(priceExclusionGroups, eq(priceExclusionGroups.id, pricingSchemeExclusions.priceExclusionGroupId))
+      .leftJoin(secondGroup, eq(secondGroup.id, pricingSchemeExclusions.secondPriceExclusionGroupId))
+      .where(inArray(pricingSchemeExclusions.pricingSchemeId, schemeIds))
+      .orderBy(asc(pricingSchemeExclusions.pricingSchemeId), asc(pricingSchemeExclusions.sortOrder));
+  }
+
+  // How many of the given exclusion groups exist, read here rather than through their own module
+  async countExclusionGroups(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    return this.db.$count(priceExclusionGroups, inArray(priceExclusionGroups.id, ids));
   }
 
   // The steps of the given schemes in step order, each with the price element it applies
@@ -71,6 +136,9 @@ export class PricingSchemesDomainRepository extends PrimaryBaseRepository<typeof
         label: pricingSchemeSteps.label,
         fromStepNumber: pricingSchemeSteps.fromStepNumber,
         toStepNumber: pricingSchemeSteps.toStepNumber,
+        isManual: pricingSchemeSteps.isManual,
+        isRequired: pricingSchemeSteps.isRequired,
+        isStatistical: pricingSchemeSteps.isStatistical,
       })
       .from(pricingSchemeSteps)
       .leftJoin(priceElements, eq(priceElements.id, pricingSchemeSteps.priceElementId))

@@ -1,8 +1,8 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { codeCheck, index, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { boolean, codeCheck, index, integer, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { priceSearchWhatEnum, priceSearchWhoEnum } from './enums';
+import { priceKeyFieldEnum } from './enums';
 
 export const priceSearchSequences = commerceSchema.table(
   'price_search_sequences',
@@ -37,12 +37,12 @@ export const priceSearchSequenceSteps = commerceSchema.table(
       .notNull()
       .references(() => priceSearchSequences.id, { onDelete: 'cascade' }),
     sortOrder: integer('sort_order').notNull(),
-    who: priceSearchWhoEnum('who').notNull(),
-    what: priceSearchWhatEnum('what').notNull(),
+    keyFields: priceKeyFieldEnum('key_fields').array().notNull(),
+    isExclusive: boolean('is_exclusive').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    unique('uq_price_search_sequence_steps_sequence_key').on(table.priceSearchSequenceId, table.who, table.what),
+    unique('uq_price_search_sequence_steps_sequence_fields').on(table.priceSearchSequenceId, table.keyFields),
     index('idx_price_search_sequence_steps_sequence').on(table.priceSearchSequenceId, table.sortOrder),
     orgIsolationPolicy(),
   ],
