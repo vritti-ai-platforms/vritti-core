@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } from '@vritti/api-sdk/database';
 import { and, eq, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import { catalogListings, inventoryItemMrps, type NewCatalogListing, offerings, offeringVariants } from '@/db/schema';
+import { catalogListings, type NewCatalogListing, offerings, offeringVariants } from '@/db/schema';
 import type { CatalogListingRow } from '../dto/entity/catalog-listing.dto';
 
 const INSERT_CHUNK = 1000;
@@ -57,15 +57,6 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
   }
 
   // Whether an MRP exists in this organization, read here rather than through its own module
-  async mrpExists(id: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: inventoryItemMrps.id })
-      .from(inventoryItemMrps)
-      .where(eq(inventoryItemMrps.id, id))
-      .limit(1);
-    return row !== undefined;
-  }
-
   async removeMany(catalogId: string, ids: string[]): Promise<number> {
     if (ids.length === 0) return 0;
     const removed = await this.db
@@ -83,9 +74,6 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
       code: offeringVariants.code,
       offeringName: offerings.name,
       properties: offeringVariants.properties,
-      inventoryItemMrpId: catalogListings.inventoryItemMrpId,
-      mrpAmount: inventoryItemMrps.amount,
-      mrpCurrencyCode: inventoryItemMrps.currencyCode,
       deliveringSiteId: catalogListings.deliveringSiteId,
       isActive: catalogListings.isActive,
       isVariantActive: offeringVariants.isActive,
@@ -93,12 +81,11 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
     };
   }
 
-  // Both variant keys are NOT NULL, so inner-joining makes the code and offering name non-null; an MRP is optional
+  // Both variant keys are NOT NULL, so inner-joining makes the code and offering name non-null
   private joins(): RepositoryJoin[] {
     return [
       { table: offeringVariants, on: eq(offeringVariants.id, catalogListings.offeringVariantId), type: 'inner' },
       { table: offerings, on: eq(offerings.id, offeringVariants.offeringId), type: 'inner' },
-      { table: inventoryItemMrps, on: eq(inventoryItemMrps.id, catalogListings.inventoryItemMrpId) },
     ];
   }
 }

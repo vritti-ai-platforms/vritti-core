@@ -1,5 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import {
+  type FrozenPriceStep,
   type PriceCalculation,
   PriceCalculationValues,
   type PriceElementKind,
@@ -754,4 +755,24 @@ function portionsOf(element: EngineElement, record: EngineRecord, line: EngineLi
   }
   if (covered.lessThan(held)) portions.push({ rate: record, scale: null, share: held.minus(covered).div(held) });
   return portions;
+}
+
+// A pricing step as a checkout and an order keep it, its amounts written as text
+export function freezeStep(step: PricedStep): FrozenPriceStep {
+  return {
+    stepNumber: step.stepNumber,
+    kind: step.kind,
+    priceElementId: step.priceElementId,
+    name: step.name,
+    basis: step.basis === null ? null : step.basis.toString(),
+    percent: step.percent,
+    rate: step.rate === null ? null : step.rate.toString(),
+    value: step.value.toString(),
+    recordId: step.recordId,
+    taxComponentId: step.taxComponentId,
+    isReplaced: step.isReplaced,
+    isStatistical: step.isStatistical,
+    isExcluded: step.isExcluded,
+    isTax: step.isTax,
+  };
 }

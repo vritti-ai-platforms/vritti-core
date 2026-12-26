@@ -1,3 +1,4 @@
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { FulfilmentType, OfferingVariant } from '@/db/schema';
 
 export class OfferingVariantValueRefDto {
@@ -18,6 +19,9 @@ export class OfferingVariantDto {
   taxClassId: string;
   taxClassName: string;
   isTaxClassOverridden: boolean;
+  // The MRP of one sales unit, and the item MRP it was worked out from; that is null for an amount entered by hand
+  inventoryItemMrpId: string | null;
+  mrp: CurrencyAmountDto | null;
   fulfilmentType: FulfilmentType;
   isFulfilmentOverridden: boolean;
   isActive: boolean;
@@ -63,6 +67,11 @@ export class OfferingVariantDto {
       taxClassId: entity.taxClassId,
       taxClassName,
       isTaxClassOverridden: entity.isTaxClassOverridden,
+      inventoryItemMrpId: entity.inventoryItemMrpId,
+      mrp:
+        entity.mrpAmount === null || entity.mrpCurrencyCode === null
+          ? null
+          : CurrencyAmountDto.from(entity.mrpAmount, entity.mrpCurrencyCode),
       fulfilmentType: entity.fulfilmentType,
       isFulfilmentOverridden: entity.isFulfilmentOverridden,
       isActive: entity.isActive && entity.isOfferingActive,

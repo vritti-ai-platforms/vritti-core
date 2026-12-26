@@ -360,6 +360,15 @@ export class PurchaseOrderItemsDomainService {
     return this.setStockUnitPrices(lines, stockUnitPrices, true);
   }
 
+  // Prices a PO's lines to one of our sites at what the supplying company's catalog charges per stock unit, which is
+  // what its billing will charge, in the caller's transaction
+  setCatalogPrices(
+    lines: Pick<PurchaseOrderItem, 'id' | 'uomQty' | 'primaryUomQty'>[],
+    stockUnitPrices: Map<string, bigint>,
+  ): Promise<void> {
+    return this.setStockUnitPrices(lines, stockUnitPrices, false);
+  }
+
   // Prices a PO's lines to one of our sites at what their latest billing charged per stock unit, no longer an estimate,
   // in the caller's transaction
   setBilledPrices(

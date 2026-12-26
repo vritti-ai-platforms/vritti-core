@@ -66,8 +66,6 @@ export interface CatalogListingData {
   code: string;
   offeringName: string;
   properties: CatalogListingProperty[];
-  inventoryItemMrpId: string | null;
-  mrp: CurrencyAmount | null;
   deliveringSiteId: string | null;
   deliveringSiteName: string | null;
   isActive: boolean;

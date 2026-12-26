@@ -7,7 +7,6 @@ import {
   catalogPriceRecordScales,
   catalogPriceRecords,
   categories,
-  inventoryItemMrps,
   inventoryItems,
   inventoryItemUomConversions,
   offeringBom,
@@ -37,6 +36,7 @@ export interface PricingListingRow {
   categoryId: string | null;
   isSellable: boolean;
   deliveringSiteId: string | null;
+  // The MRP of one sales unit, as the variant holds it
   mrpAmount: bigint | null;
   mrpCurrencyCode: string | null;
 }
@@ -69,11 +69,12 @@ export interface MeasureUnitRow {
   uomQty: number;
 }
 
-// One item a variant is made of, with what tells its weight and volume: how much of it in the line's unit, that unit's
-// size in stock units, the item's figures per stock unit and the figures of the line's unit where it is a pack with
-// its own. Weights are in grams and volumes in millilitres
+// One item a variant is made of, with what tells how much stock one sales unit holds and its weight and volume: how
+// much of the item in the line's unit, that unit's size in stock units, the item's figures per stock unit and the
+// figures of the line's unit where it is a pack with its own. Weights are in grams and volumes in millilitres
 export interface VariantContentRow {
   offeringVariantId: string;
+  inventoryItemId: string;
   quantity: string;
   stockUnitsPerItemUnit: string | null;
   itemWeight: number | null;
@@ -81,6 +82,18 @@ export interface VariantContentRow {
   itemVolume: number | null;
   packWeight: number | null;
   packVolume: number | null;
+}
+
+// A variant a catalog lists for sale that is made of one stock item and nothing else, with how much of the item one
+// sales unit holds
+export interface ListedItemVariantRow {
+  inventoryItemId: string;
+  offeringVariantId: string;
+  offeringId: string;
+  code: string;
+  offeringName: string;
+  quantity: string;
+  stockUnitsPerItemUnit: string | null;
 }
 
 // The buyer and line values a record's key columns can hold to be of use to a pricing run
@@ -226,19 +239,13 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         categoryId: offerings.categoryId,
         isSellable: sql<boolean>`${catalogListings.isActive} and ${offeringVariants.isActive} and ${offeringVariants.isOfferingActive}`,
         deliveringSiteId: catalogListings.deliveringSiteId,
-        mrpAmount: inventoryItemMrps.amount,
-        mrpCurrencyCode: inventoryItemMrps.currencyCode,
+        mrpAmount: offeringVariants.mrpAmount,
+        mrpCurrencyCode: offeringVariants.mrpCurrencyCode,
       })
       .from(catalogListings)
       .innerJoin(offeringVariants, eq(offeringVariants.id, catalogListings.offeringVariantId))
       .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
-      .leftJoin(inventoryItemMrps, eq(inventoryItemMrps.id, catalogListings.inventoryItemMrpId))
-      .where(and(eq(catalogListings.catalogId, catalogId), inArray(offeringVariants.code, variantCodes)))
-      .orderBy(
-        asc(offeringVariants.code),
-        sql`${inventoryItemMrps.isCurrent} desc nulls last`,
-        asc(catalogListings.id),
-      );
+      .where(and(eq(catalogListings.catalogId, catalogId), inArray(offeringVariants.code, variantCodes)));
   }
 
   // Each given category with its ancestors, nearest first
@@ -315,8 +322,42 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
     );
   }
 
-  // The items each given variant is made of, with what tells the weight and volume of one sales unit; the arithmetic
-  // is the service's
+  // The variants a catalog has on sale that are made of one of the given items and nothing else
+  findListedVariantsOfItems(catalogId: string, inventoryItemIds: string[]): Promise<ListedItemVariantRow[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    const itemUnit = alias(uom, 'item_unit');
+    const otherLines = alias(offeringBom, 'other_lines');
+    const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
+    return this.db
+      .selectDistinct({
+        inventoryItemId: offeringBom.inventoryItemId,
+        offeringVariantId: offeringVariants.id,
+        offeringId: offerings.id,
+        code: offeringVariants.code,
+        offeringName: offerings.name,
+        quantity: sql<string>`${offeringBom.quantity}::text`,
+        stockUnitsPerItemUnit: stockUnitsPerUnit(item, itemUnit),
+      })
+      .from(catalogListings)
+      .innerJoin(offeringVariants, eq(offeringVariants.id, catalogListings.offeringVariantId))
+      .innerJoin(offerings, eq(offerings.id, offeringVariants.offeringId))
+      .innerJoin(offeringBom, eq(offeringBom.variantId, offeringVariants.id))
+      .innerJoin(inventoryItems, eq(inventoryItems.id, offeringBom.inventoryItemId))
+      .innerJoin(itemUnit, eq(itemUnit.id, offeringBom.uomId))
+      .where(
+        and(
+          eq(catalogListings.catalogId, catalogId),
+          eq(catalogListings.isActive, true),
+          eq(offeringVariants.isActive, true),
+          eq(offeringVariants.isOfferingActive, true),
+          inArray(offeringBom.inventoryItemId, inventoryItemIds),
+          eq(this.db.$count(otherLines, eq(otherLines.variantId, offeringVariants.id)), 1),
+        ),
+      );
+  }
+
+  // The items each given variant is made of, with what tells the stock, weight and volume of one sales unit; the
+  // arithmetic is the service's
   findVariantContents(offeringVariantIds: string[]): Promise<VariantContentRow[]> {
     if (offeringVariantIds.length === 0) return Promise.resolve([]);
     const itemUnit = alias(uom, 'item_unit');
@@ -325,6 +366,7 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
     return this.db
       .select({
         offeringVariantId: offeringBom.variantId,
+        inventoryItemId: offeringBom.inventoryItemId,
         quantity: sql<string>`${offeringBom.quantity}::text`,
         stockUnitsPerItemUnit: stockUnitsPerUnit(item, itemUnit),
         itemWeight: inventoryItems.weight,

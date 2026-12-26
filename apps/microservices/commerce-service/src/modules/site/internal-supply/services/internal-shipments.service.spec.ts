@@ -88,7 +88,9 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
     syncProgress: jest.fn(),
   };
   const poItems = {
-    findRowsByPurchaseOrderIds: jest.fn().mockResolvedValue([{ id: 'po-line-1', uomQty: 3, primaryUomQty: 30 }]),
+    findRowsByPurchaseOrderIds: jest
+      .fn()
+      .mockResolvedValue([{ id: 'po-line-1', uomQty: 3, primaryUomQty: 30, primaryUomUnitPrice: 121n }]),
     applyInvoicing: jest.fn(),
     setBilledPrices: jest.fn(),
   };
@@ -172,7 +174,7 @@ describe('InternalShipmentsService.ship', () => {
     expect(customerBilling.createForB2bDelivery).not.toHaveBeenCalled();
   });
 
-  it('marks each quant up to another company and bills both sides under the term', async () => {
+  it("moves what is invoiced at the PO line's price and bills both sides under the term", async () => {
     const { service, quantsService, customerBilling, supplierBilling } = setup(
       terms({
         buyerLegalEntityId: 'le-b',
@@ -184,9 +186,9 @@ describe('InternalShipmentsService.ship', () => {
     );
     await service.ship(delivery);
     expect(quantsService.createQuantScoped).toHaveBeenCalledWith(
-      expect.objectContaining({ quantity: 10, unitCost: 143n }),
+      expect.objectContaining({ quantity: 10, unitCost: 121n }),
     );
-    // 20 × 110 + 10 × 143 = 3630
+    // 30 tablets at the 1.21 the PO agreed, whatever each batch cost = 3630
     expect(customerBilling.createForB2bDelivery).toHaveBeenCalledWith(
       expect.objectContaining({
         outboundDeliveryId: 'delivery-1',

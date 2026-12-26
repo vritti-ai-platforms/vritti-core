@@ -46,10 +46,6 @@ export class VariantInventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSel
 
   @IsUUID('7')
   variantId: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  catalogId?: string;
 }
 
 export const INVENTORY_ITEM_MRP_SELECT_MODES = {

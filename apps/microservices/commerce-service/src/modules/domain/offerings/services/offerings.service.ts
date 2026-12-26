@@ -297,7 +297,6 @@ export class OfferingsDomainService {
             select 1 from ${catalogListings} cl
             where cl.offering_variant_id = v.id
               and cl.catalog_id = ${catalogId}
-              and cl.inventory_item_mrp_id is null
           )
       )` as SQL,
     ];

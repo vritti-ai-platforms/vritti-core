@@ -1,5 +1,8 @@
+import { freezeStep, type PricedStep } from '@domain/catalogs/pricing/price-engine';
+import { CatalogPricingDomainService, type ListedItemVariant } from '@domain/catalogs/services/catalog-pricing.service';
+import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
-import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
 import {
@@ -18,7 +21,6 @@ import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   type OutboundDelivery,
   type OutboundDeliveryItem,
@@ -29,6 +31,14 @@ import {
 // What a PO line still orders, in its item's stock unit
 function openQuantityOf(line: PurchaseOrderItemRow): number {
   return new Decimal(line.primaryUomQty).minus(line.cancelledPrimaryQty).toNumber();
+}
+
+// A stock item of a PO as the supplying company sells it: the product its catalog has on sale for it, the steps of the
+// pricing scheme that priced it, and the price a stock unit comes to before tax
+interface InternalSale {
+  variant: ListedItemVariant;
+  steps: PricedStep[];
+  stockUnitPrice: bigint;
 }
 
 // The two sites of a PO to one of our own sites
@@ -49,15 +59,17 @@ export class InternalSupplyService {
     private readonly ordersService: OrdersDomainService,
     private readonly allocationsService: DeliveryAllocationsDomainService,
     private readonly deliveriesService: OutboundDeliveriesDomainService,
-    private readonly quantsRepository: InventoryItemQuantsDomainRepository,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
+    private readonly catalogsService: CatalogsDomainService,
+    private readonly pricingService: CatalogPricingDomainService,
+    private readonly valuationService: ItemValuationDomainService,
   ) {}
 
   // Readies a PO to one of our sites for confirming, in the caller's transaction: the sites given are the PO's, a sale to
   // another of our companies needs the supplier enrolled in the buying legal entity, one country and both sites
   // registered, and whenever an invoice follows — another company, or another tax registration of the same one — each
-  // line is priced at what its item's stock costs at the supplying site, marked up to another company, as an estimate
-  // its billing replaces. Returns whether an invoice follows
+  // line is priced by the catalog of the sales area the supplying site supplies our other sites under. Returns whether
+  // an invoice follows
   async prepare(
     po: PurchaseOrderRow,
     lines: PurchaseOrderItemRow[],
@@ -74,7 +86,7 @@ export class InternalSupplyService {
       throw new BadRequestException({ label: 'Nothing Ordered', detail: `Add items to "${po.poNumber}" first.` });
     }
     const otherCompany = receivingSite.legalEntityId !== supplyingSite.legalEntityId;
-    const markupPercent = otherCompany ? await this.intercompanyMarkupOf(po, sites) : '0';
+    if (otherCompany) await this.assertIntercompany(po, sites);
     const invoiceExpected = otherCompany || receivingSite.registrationId !== supplyingSite.registrationId;
     if (!invoiceExpected) return { invoiceExpected };
 
@@ -84,28 +96,118 @@ export class InternalSupplyService {
         detail: `"${po.poNumber}" is in ${po.currencyCode}; the supplying site keeps its stock in ${supplyingSite.currencyCode}.`,
       });
     }
-    const costs = await this.siteWorkspacesService.runAtSite(supplyingSite, () =>
-      this.stockUnitCostsAtSite(_.uniq(lines.map((line) => line.inventoryItemId))),
+    const sold = await this.sellFromCatalog(po, lines, sites);
+    await this.purchaseOrderItemsService.setCatalogPrices(
+      lines,
+      new Map(
+        lines.flatMap((line) => {
+          const item = sold.get(line.inventoryItemId);
+          return item ? [[line.id, item.stockUnitPrice] as const] : [];
+        }),
+      ),
     );
-    const unpriced = lines.filter((line) => !costs.has(line.inventoryItemId));
-    if (unpriced.length > 0) {
-      throw new BadRequestException({
-        label: 'No Stock to Price',
-        detail: `${supplyingSite.name} holds none of ${pluralize('item', unpriced.length, true)} on "${po.poNumber}" (${unpriced.map((line) => line.inventoryItemName).join(', ')}), so ${unpriced.length === 1 ? 'it' : 'they'} can't be priced.`,
-      });
-    }
-    const factor = new Decimal(markupPercent).dividedBy(100).plus(1);
-    const prices = new Map(
-      lines.flatMap((line) => {
-        const cost = costs.get(line.inventoryItemId);
-        if (cost === undefined) return [];
-        const price = new Decimal(cost).times(factor).toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
-        return [[line.id, BigInt(price.toFixed(0))] as const];
-      }),
-    );
-    await this.purchaseOrderItemsService.setEstimatedPrices(lines, prices);
     await this.purchaseOrdersService.syncTotalAmount(po.id);
     return { invoiceExpected };
+  }
+
+  // Prices what a PO orders from the supplying site as that site's company sells it to our other sites: each stock
+  // item as the product its sales area's catalog has on sale that is made of that item alone, for the stock the PO
+  // still orders of it, by the catalog's pricing scheme with the buying company as the customer and the supplying
+  // site's valuation as the cost. Tax is not part of the price; it comes on the invoice. Refuses a supplying site
+  // with no internal supply sales area, an item the catalog has no such product on sale for, and a line the scheme
+  // gives no price
+  private async sellFromCatalog(
+    po: PurchaseOrderRow,
+    lines: PurchaseOrderItemRow[],
+    sites: InternalSupplySites,
+  ): Promise<Map<string, InternalSale>> {
+    const { receivingSite, supplyingSite } = sites;
+    const area = supplyingSite.internalSupply;
+    if (!area) {
+      throw new BadRequestException({
+        label: 'Internal Supply Sales Area Needed',
+        detail: `${supplyingSite.name} sells to our other sites through a sales area; set its internal supply sales area first.`,
+      });
+    }
+    const partyId = await this.partiesService.requireLegalEntityPartyId(receivingSite.legalEntityId);
+    const stockOf = new Map<string, Decimal>();
+    for (const line of lines) {
+      const ordered = stockOf.get(line.inventoryItemId);
+      stockOf.set(line.inventoryItemId, new Decimal(openQuantityOf(line)).plus(ordered ? ordered : 0));
+    }
+    const nameOf = new Map(lines.map((line) => [line.inventoryItemId, line.inventoryItemName]));
+
+    return this.siteWorkspacesService.runAtSalesOrganization(
+      { salesOrganizationId: area.salesOrganizationId, legalEntityId: supplyingSite.legalEntityId },
+      async () => {
+        const catalog = await this.catalogsService.requireForChannel(
+          area.salesOrganizationId,
+          area.distributionChannelId,
+        );
+        const listed = await this.pricingService.findListedForItems(catalog.id, [...stockOf.keys()]);
+        const unlisted = [...stockOf.keys()].filter((inventoryItemId) => !listed.has(inventoryItemId));
+        if (unlisted.length > 0) {
+          throw new BadRequestException({
+            label: 'Not On Sale',
+            detail: `"${catalog.name}" has no product on sale made of ${unlisted.map((id) => nameOf.get(id)).join(', ')} alone, so "${po.poNumber}" can't be priced. List one in the catalog first.`,
+          });
+        }
+        const prices = await this.pricingService.priceVariants({
+          catalogId: catalog.id,
+          partyId,
+          siteId: supplyingSite.siteId,
+          onDate: po.orderDate,
+          lines: [...listed].flatMap(([inventoryItemId, variant]) => {
+            const stock = stockOf.get(inventoryItemId);
+            return stock
+              ? [{ code: variant.code, quantity: stock.dividedBy(variant.stockUnitsPerSalesUnit).toNumber() }]
+              : [];
+          }),
+          taxes: () => Promise.resolve(() => []),
+          costs: async (stock) => {
+            const values = await this.siteWorkspacesService.runAtSite(supplyingSite, () =>
+              this.valuationService.findPrices(
+                supplyingSite.siteId,
+                stock.map((held) => held.inventoryItemId),
+              ),
+            );
+            return ({ inventoryItemId, siteId }) =>
+              siteId === supplyingSite.siteId ? values.get(inventoryItemId) : undefined;
+          },
+        });
+
+        const sold = new Map<string, InternalSale>();
+        const unpriced: string[] = [];
+        for (const [inventoryItemId, variant] of listed) {
+          const stock = stockOf.get(inventoryItemId);
+          const listing = prices.listings.get(variant.code);
+          if (!stock || stock.lte(0)) continue;
+          if (!listing || !listing.price.priced) {
+            unpriced.push(
+              `${nameOf.get(inventoryItemId)} (${listing && !listing.price.priced ? listing.price.reason : 'not listed'})`,
+            );
+            continue;
+          }
+          sold.set(inventoryItemId, {
+            variant,
+            steps: listing.price.steps,
+            stockUnitPrice: BigInt(
+              new Decimal(listing.price.netValue.toString())
+                .dividedBy(stock)
+                .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+                .toFixed(0),
+            ),
+          });
+        }
+        if (unpriced.length > 0) {
+          throw new BadRequestException({
+            label: 'No Price',
+            detail: `"${catalog.name}" gives no price for ${unpriced.join(', ')}, so "${po.poNumber}" can't be priced.`,
+          });
+        }
+        return sold;
+      },
+    );
   }
 
   // Opens the delivery the supplying site sends a confirmed PO to it on, and sets its stock aside, in the caller's
@@ -121,13 +223,16 @@ export class InternalSupplyService {
       receivingSite.legalEntityId === supplyingSite.legalEntityId
         ? null
         : await this.supplierLeEnrollmentsService.requireIntercompanyTerms(po.supplierId, receivingSite.legalEntityId);
+    // The order of a sale to another company names what the catalog sells each item as, priced as it was readied
+    const sold = intercompany ? await this.sellFromCatalog(po, lines, sites) : null;
     const delivery = await this.siteWorkspacesService.runAtSite(supplyingSite, async () => {
       const carried = await this.deliveriesService.assertTransferable(
         _.uniq(lines.map((line) => line.inventoryItemId)),
         supplyingSite.siteId,
         po.poNumber,
       );
-      if (intercompany) {
+      if (intercompany && sold && supplyingSite.internalSupply) {
+        const linesOfItem = _.countBy(lines, 'inventoryItemId');
         const order = await this.ordersService.createForPurchaseOrder(
           {
             purchaseOrderId: po.id,
@@ -136,12 +241,27 @@ export class InternalSupplyService {
             receivingSiteName: receivingSite.name,
             receivingAddress: receivingSite.address,
             currencyCode: po.currencyCode,
-            lines: lines.map((line) => ({
-              purchaseOrderItemId: line.id,
-              inventoryItemId: line.inventoryItemId,
-              quantity: openQuantityOf(line),
-              unitPrice: line.primaryUomUnitPrice,
-            })),
+            salesOrganizationId: supplyingSite.internalSupply.salesOrganizationId,
+            distributionChannelId: supplyingSite.internalSupply.distributionChannelId,
+            lines: lines.flatMap((line) => {
+              const sale = sold.get(line.inventoryItemId);
+              return sale
+                ? [
+                    {
+                      purchaseOrderItemId: line.id,
+                      inventoryItemId: line.inventoryItemId,
+                      quantity: openQuantityOf(line),
+                      unitPrice: line.primaryUomUnitPrice,
+                      offeringId: sale.variant.offeringId,
+                      offeringVariantId: sale.variant.offeringVariantId,
+                      name: sale.variant.offeringName,
+                      code: sale.variant.code,
+                      // The steps are for all the PO orders of the item, so they are the line's only when it is alone
+                      priceSteps: linesOfItem[line.inventoryItemId] === 1 ? sale.steps.map(freezeStep) : [],
+                    },
+                  ]
+                : [];
+            }),
           },
           supplyingSite.siteId,
         );
@@ -294,14 +414,11 @@ export class InternalSupplyService {
     this.logger.log(`Delivery ${delivery.deliveryNumber} taken back; ${next.deliveryNumber} carries it again`);
   }
 
-  // The markup the supplier sells to the buying company at, refusing a sale across countries or between sites without a
-  // tax registration, which its invoice has to name
-  private async intercompanyMarkupOf(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<string> {
+  // Refuses a sale to another of our companies the supplier is not enrolled in the buying legal entity for, across
+  // countries, or between sites without a tax registration, which its invoice has to name
+  private async assertIntercompany(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<void> {
     const { receivingSite, supplyingSite } = sites;
-    const terms = await this.supplierLeEnrollmentsService.requireIntercompanyTerms(
-      po.supplierId,
-      receivingSite.legalEntityId,
-    );
+    await this.supplierLeEnrollmentsService.requireIntercompanyTerms(po.supplierId, receivingSite.legalEntityId);
     if (receivingSite.countryCode !== supplyingSite.countryCode) {
       throw new BadRequestException({
         label: 'Another Country',
@@ -314,7 +431,6 @@ export class InternalSupplyService {
         detail: `A sale to another of our companies travels on a tax invoice naming both sites' registrations; register ${receivingSite.registrationId ? supplyingSite.name : receivingSite.name} first.`,
       });
     }
-    return terms.transferMarkupPercent;
   }
 
   // Opens a delivery to the same site on the same terms for the PO lines given, and sets its stock aside
@@ -353,22 +469,5 @@ export class InternalSupplyService {
     });
     await this.allocationsService.allocate(next.id);
     return next;
-  }
-
-  // What each item's stock at the site the transaction is in costs per stock unit, weighed by quantity across its quants
-  // free to pick; an item with none is left out
-  private async stockUnitCostsAtSite(inventoryItemIds: string[]): Promise<Map<string, string>> {
-    const quants = await this.quantsRepository.findPickQuants(inventoryItemIds);
-    const costs = new Map<string, string>();
-    for (const [inventoryItemId, ofItem] of Object.entries(_.groupBy(quants, 'inventoryItemId'))) {
-      const quantity = ofItem.reduce((sum, quant) => sum.plus(quant.quantity), new Decimal(0));
-      if (quantity.lte(0)) continue;
-      const value = ofItem.reduce(
-        (sum, quant) => sum.plus(new Decimal(quant.quantity).times(quant.unitCost.toString())),
-        new Decimal(0),
-      );
-      costs.set(inventoryItemId, value.dividedBy(quantity).toString());
-    }
-    return costs;
   }
 }

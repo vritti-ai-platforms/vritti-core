@@ -41,11 +41,6 @@ export class VariantInventoryItemMrpsSelectQueryDto extends InventoryItemMrpsSel
   @ApiProperty({ description: 'Variant whose bill of materials decides which printed MRPs are offered' })
   @IsUUID('7')
   variantId: string;
-
-  @ApiPropertyOptional({ description: 'Hide the MRPs this catalog already lists this variant at' })
-  @IsOptional()
-  @IsUUID('7')
-  catalogId?: string;
 }
 
 export class QuotationInventoryItemMrpsSelectQueryDto extends SelectOptionsQueryDto {

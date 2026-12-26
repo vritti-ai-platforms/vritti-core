@@ -29,6 +29,7 @@ import type {
   SetVariantTaxClassData,
   UpdateBomLineData,
   UpdateOfferingFormData,
+  UpdateVariantData,
   VariantBomData,
   VariantCombinationsData,
 } from '@/schemas/offerings';
@@ -117,13 +118,7 @@ export function generateVariants({ offeringId, ...data }: GenerateVariantsData):
   return axios.post<SuccessResponse>(`${BASE}/${offeringId}/variants/generate`, data).then((r) => r.data);
 }
 
-export function updateVariant({
-  id,
-  data,
-}: {
-  id: string;
-  data: { name?: string; externalSku?: string | null; isActive?: boolean };
-}): Promise<SuccessResponse> {
+export function updateVariant({ id, data }: { id: string; data: UpdateVariantData }): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/variants/${id}`, data).then((r) => r.data);
 }
 

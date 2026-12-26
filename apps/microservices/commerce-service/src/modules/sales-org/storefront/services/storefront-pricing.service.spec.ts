@@ -2,7 +2,9 @@ import 'reflect-metadata';
 import type { CatalogPricingDomainService } from '@domain/catalogs/services/catalog-pricing.service';
 import type { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import type { CustomersDomainService } from '@domain/customers/services/customers.service';
+import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
+import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import type { TaxClassMappingRow, TaxRateRow } from '@domain/tax-groups/repositories/tax-resolution.repository';
 import { TaxRuleBook } from '@domain/tax-groups/resolution/tax-rule-book';
 import type { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
@@ -81,14 +83,23 @@ function setup(
     ),
   };
   const customers = { findForChannel: jest.fn().mockResolvedValue(options.customer) };
+  const valuation = {
+    findPrices: jest.fn((siteId: string) =>
+      Promise.resolve(siteId === 'site-medchal' ? new Map([['paracetamol-tablet', 2000n]]) : new Map()),
+    ),
+  };
   const service = new StorefrontPricingService(
     {} as CatalogsDomainService,
     {} as CatalogPricingDomainService,
     parties as unknown as PartiesDomainService,
     taxResolution as unknown as TaxResolutionDomainService,
     customers as unknown as CustomersDomainService,
+    valuation as unknown as ItemValuationDomainService,
+    {
+      runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
+    } as unknown as SiteWorkspacesDomainService,
   );
-  return { service, parties, taxResolution, customers };
+  return { service, parties, taxResolution, customers, valuation };
 }
 
 describe('StorefrontPricingService.taxesFor', () => {
@@ -178,5 +189,24 @@ describe('StorefrontPricingService.taxesFor', () => {
       response: expect.objectContaining({ label: 'Customer Blocked' }),
     });
     await expect(setup().service.assertSoldTo(CATALOG, 'party-shopper')).resolves.toBeUndefined();
+  });
+});
+
+describe('StorefrontPricingService.costsFor', () => {
+  const sites = [site('site-medchal', 'reg-ts'), { ...site('site-muscat', null), currencyCode: 'OMR' }];
+
+  it('reads what each site values its own stock at, and nothing from a site in another currency', async () => {
+    const { service, valuation } = setup();
+    const costOf = await service.costsFor(
+      CATALOG,
+      sites,
+    )([
+      { inventoryItemId: 'paracetamol-tablet', siteId: 'site-medchal' },
+      { inventoryItemId: 'paracetamol-tablet', siteId: 'site-muscat' },
+    ]);
+    expect(costOf({ inventoryItemId: 'paracetamol-tablet', siteId: 'site-medchal' })).toBe(2000n);
+    expect(costOf({ inventoryItemId: 'paracetamol-tablet', siteId: 'site-muscat' })).toBeUndefined();
+    expect(valuation.findPrices).toHaveBeenCalledTimes(1);
+    expect(valuation.findPrices).toHaveBeenCalledWith('site-medchal', ['paracetamol-tablet']);
   });
 });

@@ -5,7 +5,7 @@ import { CacheService } from '@vritti/api-sdk/cache';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 
 const TTL_SECONDS = 5 * 60;
-const PREFIX = 'owner:taxContext:v6';
+const PREFIX = 'owner:taxContext:v7';
 
 export interface SiteTaxContext {
   siteId: string;
@@ -17,6 +17,9 @@ export interface SiteTaxContext {
   fiscalYearStartMonth: number;
   registrationId: string | null;
   address: Address;
+  // The sales organization and channel the site supplies the organization's other sites under; null until the site's
+  // internal supply sales area is set
+  internalSupply: { salesOrganizationId: string; distributionChannelId: string } | null;
 }
 
 @Injectable()
@@ -74,5 +77,12 @@ function contextOf(site: SiteWithLegalEntity): SiteTaxContext {
     fiscalYearStartMonth: site.fiscalYearStartMonth,
     registrationId: site.registrationId,
     address: site.address,
+    internalSupply:
+      site.internalSupplySalesOrganizationId !== null && site.internalSupplyDistributionChannelId !== null
+        ? {
+            salesOrganizationId: site.internalSupplySalesOrganizationId,
+            distributionChannelId: site.internalSupplyDistributionChannelId,
+          }
+        : null,
   };
 }

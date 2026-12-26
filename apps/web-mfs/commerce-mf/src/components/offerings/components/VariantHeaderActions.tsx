@@ -1,18 +1,25 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import type { MenuItem } from '@vritti/quantum-ui/DropdownMenu';
 import { DropdownMenu } from '@vritti/quantum-ui/DropdownMenu';
-import { MoreVertical, Receipt, RotateCcw } from 'lucide-react';
+import { MoreVertical, Receipt, RotateCcw, Tag } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import type { OfferingVariantData } from '@/schemas/offerings';
 import { SetVariantTaxClassDialog } from '../forms/SetTaxClassDialog';
-import type { OfferingPermissions, UseClearOfferingVariantTaxClass, UseSetOfferingVariantTaxClass } from '../types';
+import { VariantMrpDialog } from '../forms/VariantMrpDialog';
+import type {
+  OfferingPermissions,
+  UseClearOfferingVariantTaxClass,
+  UseSetOfferingVariantTaxClass,
+  UseUpdateOfferingVariant,
+} from '../types';
 
 interface VariantHeaderActionsProps {
   permissions: OfferingPermissions;
   variant: OfferingVariantData;
   useSetTaxClass: UseSetOfferingVariantTaxClass;
   useClearTaxClass: UseClearOfferingVariantTaxClass;
+  useUpdate: UseUpdateOfferingVariant;
 }
 
 export const VariantHeaderActions: React.FC<VariantHeaderActionsProps> = ({
@@ -20,6 +27,7 @@ export const VariantHeaderActions: React.FC<VariantHeaderActionsProps> = ({
   variant,
   useSetTaxClass,
   useClearTaxClass,
+  useUpdate,
 }) => {
   const clearMutation = useClearTaxClass();
 
@@ -40,6 +48,23 @@ export const VariantHeaderActions: React.FC<VariantHeaderActionsProps> = ({
         },
       },
     ];
+    entries.push({
+      type: 'dialog',
+      id: 'mrp',
+      label: 'Set MRP',
+      icon: Tag,
+      permission: permissions.variants.edit,
+      dialog: {
+        title: 'Set MRP',
+        description:
+          variant.bomLineCount === 1
+            ? `The MRP of one ${variant.salesUomName} of ${variant.code} is worked out from the MRP of its item.`
+            : `${variant.code} is made of several items, so its MRP is entered here.`,
+        content: (close) => (
+          <VariantMrpDialog useUpdate={useUpdate} variant={variant} onSuccess={close} onCancel={close} />
+        ),
+      },
+    });
     // Only offered once pinned — rejoining a cascade it never left is meaningless
     if (variant.isTaxClassOverridden) {
       entries.push({
@@ -52,7 +77,7 @@ export const VariantHeaderActions: React.FC<VariantHeaderActionsProps> = ({
       });
     }
     return entries;
-  }, [variant, useSetTaxClass, clearMutation, permissions.variants.setTaxClass]);
+  }, [variant, useSetTaxClass, useUpdate, clearMutation, permissions.variants.setTaxClass, permissions.variants.edit]);
 
   return (
     <DropdownMenu

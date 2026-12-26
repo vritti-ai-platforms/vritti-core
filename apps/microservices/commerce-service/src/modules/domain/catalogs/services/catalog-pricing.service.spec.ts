@@ -27,6 +27,7 @@ const LITRE: MeasureUnitRow = {
 
 const content = (overrides: Partial<VariantContentRow> = {}): VariantContentRow => ({
   offeringVariantId: 'strip-of-10',
+  inventoryItemId: 'paracetamol-tablet',
   quantity: '1.000',
   stockUnitsPerItemUnit: '10',
   itemWeight: 1.2,
@@ -92,5 +93,115 @@ describe('CatalogPricingDomainService.measuresPerSalesUnit', () => {
     const { service, repository } = setup([], []);
     await service.measuresPerSalesUnit(['strip-of-10'], ['strip']);
     expect(repository.findVariantContents).not.toHaveBeenCalled();
+  });
+});
+
+describe('CatalogPricingDomainService.priceVariants', () => {
+  const element = (id: string, source: 'MRP' | 'COST') => ({
+    id,
+    name: id,
+    kind: 'PRICE' as const,
+    source,
+    calculation: 'AMOUNT_PER_UNIT' as const,
+    scaleBasis: 'NONE' as const,
+    scaleType: null,
+    search: [],
+  });
+  const stepOf = (stepNumber: number, of: ReturnType<typeof element>) => ({
+    stepNumber,
+    kind: 'ELEMENT' as const,
+    element: of,
+    label: null,
+    fromStepNumber: null,
+    toStepNumber: null,
+    isManual: false,
+    isRequired: false,
+    isStatistical: false,
+  });
+  // A strip of 10 tablets
+  const listing = {
+    listingId: 'listing-1',
+    offeringVariantId: 'strip-of-10',
+    offeringId: 'paracetamol',
+    code: 'para-650-strip',
+    offeringName: 'Paracetamol 650 mg',
+    salesUomId: 'strip',
+    taxClassId: 'class-medicines',
+    categoryId: null,
+    isSellable: true,
+    deliveringSiteId: 'site-medchal',
+  };
+
+  function pricing(
+    source: 'MRP' | 'COST',
+    contents: VariantContentRow[],
+    mrp: { amount: bigint; currency: string } | null = { amount: 2450n, currency: 'INR' },
+  ) {
+    const repository = {
+      findListings: jest
+        .fn()
+        .mockResolvedValue([
+          { ...listing, mrpAmount: mrp ? mrp.amount : null, mrpCurrencyCode: mrp ? mrp.currency : null },
+        ]),
+      findSchemeSteps: jest.fn().mockResolvedValue([stepOf(10, element(source === 'MRP' ? 'MRP' : 'Cost', source))]),
+      findExclusions: jest.fn().mockResolvedValue([]),
+      findPriceListIds: jest.fn().mockResolvedValue([]),
+      findCategoryChains: jest.fn().mockResolvedValue(new Map()),
+      findRecords: jest.fn().mockResolvedValue([]),
+      findUnitSizes: jest.fn().mockResolvedValue([]),
+      findMeasureUnits: jest.fn().mockResolvedValue([]),
+      findVariantContents: jest.fn().mockResolvedValue(contents),
+    };
+    const catalogs = { requireCatalog: jest.fn().mockResolvedValue({ id: 'catalog-1', currencyCode: 'INR' }) };
+    const service = new CatalogPricingDomainService(
+      repository as unknown as CatalogPricingDomainRepository,
+      catalogs as unknown as CatalogsDomainService,
+    );
+    const costs = jest.fn(() =>
+      Promise.resolve(({ inventoryItemId, siteId }: { inventoryItemId: string; siteId: string }) =>
+        inventoryItemId === 'paracetamol-tablet' && siteId === 'site-medchal' ? 200n : undefined,
+      ),
+    );
+    const run = (quantity: number) =>
+      service.priceVariants({
+        catalogId: 'catalog-1',
+        partyId: null,
+        siteId: null,
+        onDate: '2026-12-26',
+        lines: [{ code: 'para-650-strip', quantity }],
+        taxes: () => Promise.resolve(() => []),
+        costs,
+      });
+    return { run, costs, repository };
+  }
+
+  it('prices from the MRP of one sales unit the variant holds, without reading what it is made of', async () => {
+    const { run, costs, repository } = pricing('MRP', [content()]);
+    const price = (await run(2)).listings.get('para-650-strip')?.price;
+    // 24.50 a strip; two strips are 49.00
+    expect(price).toMatchObject({ priced: true, unitPrice: 2450n, netValue: 4900n });
+    expect(repository.findVariantContents).not.toHaveBeenCalled();
+    expect(costs).not.toHaveBeenCalled();
+  });
+
+  it('has no MRP for a variant that holds none, or one in another currency than the catalog', async () => {
+    expect((await pricing('MRP', [content()], null).run(1)).listings.get('para-650-strip')?.price).toMatchObject({
+      priced: false,
+    });
+    const omr = pricing('MRP', [content()], { amount: 100n, currency: 'OMR' });
+    expect((await omr.run(1)).listings.get('para-650-strip')?.price).toMatchObject({ priced: false });
+  });
+
+  it('costs one sales unit at what the shipping site values the stock it holds', async () => {
+    const { run, costs } = pricing('COST', [content()]);
+    const price = (await run(3)).listings.get('para-650-strip')?.price;
+    // 10 tablets valued at 2.00 each is 20.00 a strip
+    expect(price).toMatchObject({ priced: true, unitPrice: 2000n, netValue: 6000n });
+    expect(costs).toHaveBeenCalledWith([{ inventoryItemId: 'paracetamol-tablet', siteId: 'site-medchal' }]);
+  });
+
+  it('has no cost when the site has never valued one of the items', async () => {
+    const { run } = pricing('COST', [content(), content({ inventoryItemId: 'measuring-cup' })]);
+    expect((await run(1)).listings.get('para-650-strip')?.price).toMatchObject({ priced: false });
   });
 });

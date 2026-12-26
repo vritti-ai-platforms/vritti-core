@@ -1,4 +1,3 @@
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { VariantProperty } from '@/db/schema';
 
 export interface CatalogListingRow {
@@ -8,9 +7,6 @@ export interface CatalogListingRow {
   code: string;
   offeringName: string;
   properties: VariantProperty[];
-  inventoryItemMrpId: string | null;
-  mrpAmount: bigint | null;
-  mrpCurrencyCode: string | null;
   deliveringSiteId: string | null;
   isActive: boolean;
   isVariantActive: boolean;
@@ -24,8 +20,6 @@ export class CatalogListingDto {
   code: string;
   offeringName: string;
   properties: VariantProperty[];
-  inventoryItemMrpId: string | null;
-  mrp: CurrencyAmountDto | null;
   deliveringSiteId: string | null;
   isActive: boolean;
   // False when the variant or its offering is switched off, so the listing cannot sell whatever its own switch says
@@ -39,8 +33,6 @@ export class CatalogListingDto {
     dto.code = row.code;
     dto.offeringName = row.offeringName;
     dto.properties = row.properties;
-    dto.inventoryItemMrpId = row.inventoryItemMrpId;
-    dto.mrp = row.mrpCurrencyCode === null ? null : CurrencyAmountDto.from(row.mrpAmount, row.mrpCurrencyCode);
     dto.deliveringSiteId = row.deliveringSiteId;
     dto.isActive = row.isActive;
     dto.isSellable = row.isActive && row.isVariantActive && row.isOfferingActive;

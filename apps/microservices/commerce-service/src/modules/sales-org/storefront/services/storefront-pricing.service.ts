@@ -1,15 +1,18 @@
 import type { CartItemRow, CartLinePrice, CartLineRow } from '@domain/carts/dto/entity/cart.dto';
-import type { EngineTaxRate, PricedStep } from '@domain/catalogs/pricing/price-engine';
+import { type EngineTaxRate, freezeStep } from '@domain/catalogs/pricing/price-engine';
 import {
   CatalogPricingDomainService,
   type PricedListing,
+  type PricingCostSource,
   type PricingLine,
   type PricingTaxSource,
 } from '@domain/catalogs/services/catalog-pricing.service';
 import type { StorefrontBuyer } from '@domain/catalogs/services/catalog-storefront.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import { CustomersDomainService } from '@domain/customers/services/customers.service';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
+import { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import type { TaxRateOption } from '@domain/tax-groups/resolution/tax-rule-book';
 import { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
 import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/entity/wishlist.dto';
@@ -20,7 +23,6 @@ import {
   type Cart,
   type Catalog,
   CustomerTaxLiabilityValues,
-  type FrozenPriceStep,
   TaxBaseValues,
   TaxCalculationValues,
   TaxTreatmentValues,
@@ -36,6 +38,8 @@ export class StorefrontPricingService {
     private readonly parties: PartiesDomainService,
     private readonly taxResolution: TaxResolutionDomainService,
     private readonly customers: CustomersDomainService,
+    private readonly valuation: ItemValuationDomainService,
+    private readonly siteWorkspaces: SiteWorkspacesDomainService,
   ) {}
 
   // The catalog a sales organization sells from through one channel
@@ -52,6 +56,7 @@ export class StorefrontPricingService {
       siteId: scope.siteId ?? null,
       onDate,
       taxes: this.taxesFor(catalog, sites, onDate, scope.partyId ?? null),
+      costs: this.costsFor(catalog, sites),
     };
   }
 
@@ -85,6 +90,7 @@ export class StorefrontPricingService {
       onDate,
       lines,
       taxes: this.taxesFor(catalog, sites, onDate, buyer.partyId),
+      costs: this.costsFor(catalog, sites),
     });
     return prices.listings;
   }
@@ -157,29 +163,9 @@ export class StorefrontPricingService {
             unitPrice: listing.price.unitPrice,
             lineValue: listing.price.grossValue,
             taxValue: listing.price.taxValue,
-            steps: listing.price.steps.map(StorefrontPricingService.frozenStep),
+            steps: listing.price.steps.map(freezeStep),
           }
         : null,
-    };
-  }
-
-  // A pricing step as a checkout and an order keep it, its amounts written as text
-  private static frozenStep(step: PricedStep): FrozenPriceStep {
-    return {
-      stepNumber: step.stepNumber,
-      kind: step.kind,
-      priceElementId: step.priceElementId,
-      name: step.name,
-      basis: step.basis === null ? null : step.basis.toString(),
-      percent: step.percent,
-      rate: step.rate === null ? null : step.rate.toString(),
-      value: step.value.toString(),
-      recordId: step.recordId,
-      taxComponentId: step.taxComponentId,
-      isReplaced: step.isReplaced,
-      isStatistical: step.isStatistical,
-      isExcluded: step.isExcluded,
-      isTax: step.isTax,
     };
   }
 
@@ -222,6 +208,24 @@ export class StorefrontPricingService {
           }),
         );
       };
+    };
+  }
+
+  // What each delivering site values its stock at, read at each site in turn. A site that keeps its books in another
+  // currency than the catalog's gives no cost, since the two cannot be compared
+  costsFor(catalog: Catalog, sites: NatsSiteContext[]): PricingCostSource {
+    return async (stock) => {
+      const values = new Map<string, bigint>();
+      for (const site of sites) {
+        if (site.currencyCode !== catalog.currencyCode) continue;
+        const inventoryItemIds = stock.flatMap((held) => (held.siteId === site.siteId ? [held.inventoryItemId] : []));
+        if (inventoryItemIds.length === 0) continue;
+        const prices = await this.siteWorkspaces.runAtSite(site, () =>
+          this.valuation.findPrices(site.siteId, inventoryItemIds),
+        );
+        for (const [inventoryItemId, price] of prices) values.set(`${site.siteId}:${inventoryItemId}`, price);
+      }
+      return ({ inventoryItemId, siteId }) => values.get(`${siteId}:${inventoryItemId}`);
     };
   }
 

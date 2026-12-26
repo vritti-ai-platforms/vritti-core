@@ -36,7 +36,8 @@ import {
   type OutboundDeliveryTransferTerms,
 } from '@/db/schema';
 
-// What one delivery line took: its PO line, the stock it took and that stock's value at the transfer price
+// What one delivery line took: its PO line, the stock it took and that stock's value at what it moves at. A line that
+// is invoiced moves at its PO line's price per stock unit; one that is not moves each quant at its own cost
 interface ShippedLine {
   deliveryItemId: string;
   purchaseOrderItemId: string;
@@ -44,6 +45,7 @@ interface ShippedLine {
   uomId: string;
   stockQty: Decimal;
   value: bigint;
+  invoicedStockUnitPrice: bigint | null;
   rows: ShippedStockRow[];
 }
 
@@ -73,8 +75,8 @@ export class InternalShipmentsService {
   ) {}
 
   // Moves what a delivery took to the other site, in the caller's transaction at the supplying site: each quant arrives
-  // in that site's transit location keeping its lot and supplier, at its cost — marked up to another company — on an
-  // inbound delivery of its POs numbered as this delivery; when an invoice follows, the supplying site raises its
+  // in that site's transit location keeping its lot and supplier — at its PO line's price when an invoice follows, at
+  // its own cost otherwise — on an inbound delivery of its POs numbered as this delivery; when an invoice follows, the supplying site raises its
   // customer invoice and the receiving legal entity books it as its supplier invoice, its PO lines priced as billed
   async ship(delivery: OutboundDelivery): Promise<void> {
     const { receivingSiteId, goodsIssuedAt } = delivery;
@@ -86,11 +88,17 @@ export class InternalShipmentsService {
     const terms = await this.deliveriesService.findTransferTermsOrThrow(delivery.id);
     const items = await this.deliveriesService.findItemRows(delivery.id);
     const stock = await this.allocationsRepository.findShippedStock(delivery.id);
-    const lines = this.shippedLinesOf(items, stock, terms);
-    if (lines.length === 0) return;
     const purchaseOrderIds = _.uniq(items.flatMap((item) => (item.purchaseOrderId ? [item.purchaseOrderId] : [])));
     const today = formatISO(goodsIssuedAt, { representation: 'date' });
     const buyer = { siteId: receivingSiteId, legalEntityId: terms.buyerLegalEntityId };
+    // What is invoiced moves at what the buying site's PO agreed, read at that site before anything moves
+    const agreed = terms.invoiceExpected
+      ? await this.siteWorkspacesService.runAtSite(buyer, () =>
+          this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(purchaseOrderIds),
+        )
+      : [];
+    const lines = this.shippedLinesOf(items, stock, terms, agreed);
+    if (lines.length === 0) return;
 
     const { pos, poLines } = await this.siteWorkspacesService.runAtSite(buyer, () =>
       this.receiveInTransit(delivery, purchaseOrderIds, lines, terms, today),
@@ -123,7 +131,7 @@ export class InternalShipmentsService {
           locationId: transitLocationId,
           tracking: movedTracking(row.tracking),
           quantity: row.quantity,
-          unitCost: transferPriceOf(row, terms),
+          unitCost: line.invoicedStockUnitPrice === null ? row.unitCost : line.invoicedStockUnitPrice,
           lotId: row.lotId,
           supplierId: row.supplierId,
           costCurrency: terms.currencyCode,
@@ -285,14 +293,23 @@ export class InternalShipmentsService {
   private shippedLinesOf(
     items: OutboundDeliveryItemRow[],
     stock: ShippedStockRow[],
-    terms: OutboundDeliveryTransferTerms,
+    terms: Pick<OutboundDeliveryTransferTerms, 'invoiceExpected'>,
+    agreed: PurchaseOrderItemRow[],
   ): ShippedLine[] {
     return Object.entries(_.groupBy(stock, 'deliveryItemId')).flatMap(([deliveryItemId, rows]) => {
       const purchaseOrderItemId = items.find((item) => item.id === deliveryItemId)?.purchaseOrderItemId;
       if (!purchaseOrderItemId) return [];
       const [first] = rows;
+      const invoicedStockUnitPrice = terms.invoiceExpected
+        ? this.poLineOf(agreed, purchaseOrderItemId).primaryUomUnitPrice
+        : null;
       const value = rows.reduce(
-        (sum, row) => sum.plus(new Decimal(row.quantity).times(transferPriceOf(row, terms).toString())),
+        (sum, row) =>
+          sum.plus(
+            new Decimal(row.quantity).times(
+              (invoicedStockUnitPrice === null ? row.unitCost : invoicedStockUnitPrice).toString(),
+            ),
+          ),
         new Decimal(0),
       );
       return [
@@ -303,6 +320,7 @@ export class InternalShipmentsService {
           uomId: first.uomId,
           stockQty: rows.reduce((sum, row) => sum.plus(row.quantity), new Decimal(0)),
           value: BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
+          invoicedStockUnitPrice,
           rows,
         },
       ];
@@ -330,20 +348,6 @@ export class InternalShipmentsService {
     const term = await this.paymentTermsService.findByIdOrThrow(paymentTermId);
     return { paymentTermId: term.id, dueDate: await this.paymentTermRulesService.findFinalDueDate(term, invoiceDate) };
   }
-}
-
-// What a quant is worth at the other site per stock unit: its cost, marked up to another company, to a minor unit
-function transferPriceOf(
-  row: Pick<ShippedStockRow, 'unitCost'>,
-  terms: Pick<OutboundDeliveryTransferTerms, 'transferMarkupPercent'>,
-): bigint {
-  if (terms.transferMarkupPercent === null) return row.unitCost;
-  return BigInt(
-    new Decimal(row.unitCost.toString())
-      .times(new Decimal(terms.transferMarkupPercent).dividedBy(100).plus(1))
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-      .toFixed(0),
-  );
 }
 
 // The tracking stock moves to another site by: lot by lot, or by quantity — transfers take no serial-tracked items

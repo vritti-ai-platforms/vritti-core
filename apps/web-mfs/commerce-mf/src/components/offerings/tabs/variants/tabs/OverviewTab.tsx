@@ -33,6 +33,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ offering, variant }) =
           <DetailField label="Code" type="string" value={variant.code} mono />
           <DetailField label="External Code" type="string" value={variant.externalSku} mono />
           <DetailField label="Offering" type="string" value={offering.name} />
+          <DetailField label="MRP" type="currency" value={variant.mrp} />
           <DetailField label="Fulfilment" type="string" value={<Badge variant="outline">{meta.label}</Badge>} />
           <DetailField
             label="Fulfilment source"

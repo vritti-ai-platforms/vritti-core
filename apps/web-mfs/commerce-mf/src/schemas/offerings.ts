@@ -1,5 +1,6 @@
+import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCodeField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { InventoryItemType, InventoryPickStrategy, InventoryTracking } from '@/schemas/inventory-items';
 import { type PropertyType, PropertyTypeValues } from './properties';
 
@@ -177,6 +178,9 @@ export interface OfferingVariantData {
   taxClassId: string;
   taxClassName: string;
   isTaxClassOverridden: boolean;
+  // The MRP of one sales unit, and the item MRP it was worked out from; that is null for an amount entered by hand
+  inventoryItemMrpId: string | null;
+  mrp: CurrencyAmount | null;
   fulfilmentType: FulfilmentType;
   isFulfilmentOverridden: boolean;
 
@@ -216,6 +220,22 @@ export interface VariantCombinationsData {
   total: number;
   existingCount: number;
 }
+
+export interface UpdateVariantData {
+  name?: string;
+  externalSku?: string | null;
+  isActive?: boolean;
+  // For a variant made of one item: one of that item's MRPs. Null clears the variant's MRP
+  inventoryItemMrpId?: string | null;
+  // For a variant made of several items: the MRP of one sales unit, entered by hand. Null clears the variant's MRP
+  mrp?: CurrencyAmount | null;
+}
+
+export const variantMrpSchema = z.object({
+  inventoryItemMrpId: z.uuid().optional(),
+  mrp: zodCurrencyField({ optional: true }),
+});
+export type VariantMrpFormData = z.infer<typeof variantMrpSchema>;
 
 export interface CreateVariantData {
   offeringId: string;

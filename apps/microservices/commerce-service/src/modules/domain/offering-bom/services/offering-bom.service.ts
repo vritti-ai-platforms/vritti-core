@@ -33,7 +33,8 @@ export class OfferingBomDomainService {
       uomId: data.uomId,
       sortOrder: await this.repository.nextSortOrder(data.variantId),
     });
-    return { success: true, message: `Component added to "${variant.code}".` };
+    const mrpCleared = await this.repository.clearVariantMrp(data.variantId);
+    return { success: true, message: `Component added to "${variant.code}".${mrpNote(mrpCleared)}` };
   }
 
   // Links the inventory item already carrying this variant's code, at quantity 1 in that item's own stocking unit.
@@ -73,7 +74,8 @@ export class OfferingBomDomainService {
   async updateLine(data: UpdateBomLineDto): Promise<SuccessResponseDto> {
     const { line, variant } = await this.requireLine(data.id);
     await this.repository.updateLine(line.id, { quantity: data.quantity, uomId: data.uomId });
-    return { success: true, message: `Component updated on "${variant.code}".` };
+    const mrpCleared = await this.repository.clearVariantMrp(variant.id);
+    return { success: true, message: `Component updated on "${variant.code}".${mrpNote(mrpCleared)}` };
   }
 
   // Replaces a variant's bill of materials, then reconciles whether it can still be sold
@@ -92,7 +94,7 @@ export class OfferingBomDomainService {
     const wasActive = await this.repository.isVariantActive(data.variantId);
     const deactivated = wasActive && deduped.size < rule.min;
 
-    await this.repository.transaction(async () => {
+    const mrpCleared = await this.repository.transaction(async () => {
       await this.repository.replaceLines(
         data.variantId,
         [...deduped.values()].map((line, index) => ({
@@ -105,11 +107,12 @@ export class OfferingBomDomainService {
       );
       // A variant that no longer meets its type's rule cannot stay available
       if (deactivated) await this.repository.setVariantInactive(data.variantId);
+      return this.repository.clearVariantMrp(data.variantId);
     });
 
     return {
       success: true,
-      message: `"${variant.code}" now has ${pluralize('component', deduped.size, true)}.${deactivated ? ' It was deactivated because it no longer has enough behind it.' : ''}`,
+      message: `"${variant.code}" now has ${pluralize('component', deduped.size, true)}.${deactivated ? ' It was deactivated because it no longer has enough behind it.' : ''}${mrpNote(mrpCleared)}`,
     };
   }
 
@@ -137,14 +140,15 @@ export class OfferingBomDomainService {
     const deactivate = await this.repository.isVariantActive(variant.id);
     const willDeactivate = deactivate && remaining < rule.min;
 
-    await this.repository.transaction(async () => {
+    const mrpCleared = await this.repository.transaction(async () => {
       await this.repository.deleteLine(line.id);
       if (willDeactivate) await this.repository.setVariantInactive(variant.id);
+      return this.repository.clearVariantMrp(variant.id);
     });
 
     return {
       success: true,
-      message: `Component removed from "${variant.code}".${willDeactivate ? ' It was deactivated because it no longer has enough behind it.' : ''}`,
+      message: `Component removed from "${variant.code}".${willDeactivate ? ' It was deactivated because it no longer has enough behind it.' : ''}${mrpNote(mrpCleared)}`,
     };
   }
 
@@ -161,4 +165,9 @@ export class OfferingBomDomainService {
     if (!variant) throw new NotFoundException('Variant not found.');
     return variant;
   }
+}
+
+// What a write that changed what a variant is made of adds when the variant held an MRP for what it was made of before
+function mrpNote(cleared: boolean): string {
+  return cleared ? ' Its MRP was cleared; set it again.' : '';
 }

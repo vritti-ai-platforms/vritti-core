@@ -1,4 +1,5 @@
 import type { Address } from '@vritti/api-sdk/address';
+import type { FrozenPriceStep } from '@/db/schema';
 
 export interface PurchaseOrderOrderLineInput {
   purchaseOrderItemId: string;
@@ -7,6 +8,14 @@ export interface PurchaseOrderOrderLineInput {
   quantity: number;
   // Per stock unit, in minor units of the order's currency; 0 between sites of one legal entity
   unitPrice: bigint;
+  // The product the supplying company's catalog sells the item as, which the line is of and named for
+  offeringId: string;
+  offeringVariantId: string;
+  name: string;
+  code: string;
+  // The steps of the pricing scheme that priced the line; none when the item is spread over several PO lines priced
+  // together
+  priceSteps: FrozenPriceStep[];
 }
 
 // The order a site of ours places for another site's PO it supplies: the PO, the buying legal entity's party, the
@@ -18,5 +27,8 @@ export interface PurchaseOrderOrderInput {
   receivingSiteName: string;
   receivingAddress: Address;
   currencyCode: string;
+  // The sales organization and channel the supplying site supplies our other sites under
+  salesOrganizationId: string;
+  distributionChannelId: string;
   lines: PurchaseOrderOrderLineInput[];
 }

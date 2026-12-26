@@ -5,7 +5,6 @@ import type { PgTable } from '@vritti/api-sdk/drizzle-pg-core';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
-  catalogListings,
   type InventoryItemMrp,
   inventoryItemMrps,
   inventoryItems,
@@ -54,13 +53,9 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
     });
   }
 
-  // The MRPs a variant could be listed at: the recorded prices of whatever its bill of materials draws on,
-  // narrowed to one currency when the caller is pricing in one — a listing keyed to an MRP must be priced
-  // in that MRP's currency, so offering the others only leads to a refusal
-  findForVariantSelectOptions(
-    page: SelectPageOptions,
-    filters: { variantId: string; currencyCode?: string; catalogId?: string },
-  ) {
+  // The MRPs a variant could be sold under: the recorded prices of whatever its bill of materials draws on, narrowed
+  // to one currency when the caller is pricing in one
+  findForVariantSelectOptions(page: SelectPageOptions, filters: { variantId: string; currencyCode?: string }) {
     const conditions: SQL[] = [
       // EXISTS rather than a join to offering_bom: a variant may draw on one item several times, and a
       // join would then offer the same printed price once per BOM line
@@ -71,17 +66,6 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
       )`,
     ];
     if (filters.currencyCode) conditions.push(eq(inventoryItemMrps.currencyCode, filters.currencyCode));
-    // The same variant may be listed once per MRP but never twice at one, so a taken MRP is not offered
-    if (filters.catalogId) {
-      conditions.push(
-        sql`not exists (
-        select 1 from ${catalogListings}
-        where ${catalogListings.inventoryItemMrpId} = ${inventoryItemMrps.id}
-          and ${catalogListings.offeringVariantId} = ${filters.variantId}
-          and ${catalogListings.catalogId} = ${filters.catalogId}
-      )`,
-      );
-    }
     return this.findForSelect({ ...this.mrpSelect(page), conditions });
   }
 

@@ -8,11 +8,6 @@ export class AddCatalogListingsDto {
   @ArrayMaxSize(500)
   @IsUUID('7', { each: true })
   offeringVariantIds: string[];
-
-  @ApiPropertyOptional({ description: 'List them at this MRP; left out, each listing covers any MRP' })
-  @IsOptional()
-  @IsUUID('7')
-  inventoryItemMrpId?: string;
 }
 
 export class AddCatalogCategoryListingsDto {
