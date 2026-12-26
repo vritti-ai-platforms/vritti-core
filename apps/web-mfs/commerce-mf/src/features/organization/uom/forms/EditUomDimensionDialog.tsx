@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -12,8 +13,11 @@ import { useUpdateUomDimension } from '@/hooks/organization/uom-dimensions';
 import { UomKindValues } from '@/schemas/uom';
 import {
   buildUpdateUomDimensionSchema,
+  measurePayload,
+  UOM_MEASURE_BASE_LABEL,
   type UomDimensionDetailData,
   type UpdateUomDimensionFormData,
+  uomMeasureOptions,
 } from '@/schemas/uom-dimensions';
 import { UomSelector } from '@/selectors/uom';
 
@@ -40,9 +44,14 @@ export const EditUomDimensionDialog: React.FC<EditUomDimensionDialogProps> = ({ 
       name: dimension.name,
       description: dimension.description ?? '',
       isPhysical: dimension.isPhysical,
+      ...(dimension.measure ? { measure: dimension.measure } : {}),
+      measureBaseSize: dimension.measureBaseSize,
     },
   });
-  const [isPhysical, baseUnitId] = useWatch({ control: form.control, name: ['isPhysical', 'baseUnitId'] });
+  const [isPhysical, baseUnitId, measure] = useWatch({
+    control: form.control,
+    name: ['isPhysical', 'baseUnitId', 'measure'],
+  });
 
   const updateMutation = useUpdateUomDimension({ onSuccess });
 
@@ -64,6 +73,7 @@ export const EditUomDimensionDialog: React.FC<EditUomDimensionDialogProps> = ({ 
           name: data.name,
           description: data.description,
           isPhysical: data.isPhysical,
+          ...measurePayload(data),
           ...(joinsBaseUnits
             ? {
                 baseUnitId: data.baseUnitId,
@@ -87,6 +97,24 @@ export const EditUomDimensionDialog: React.FC<EditUomDimensionDialogProps> = ({ 
         disabled={dimension.isPhysical}
         disabledTip="A physical measure stays physical"
       />
+      <Select
+        name="measure"
+        label="Measures"
+        placeholder="Neither weight nor volume"
+        options={uomMeasureOptions}
+        clearable
+        disabled={!isPhysical}
+        disabledTip="Only a physical measure can hold the weights or the volumes"
+      />
+      {isPhysical && measure ? (
+        <TextField
+          name="measureBaseSize"
+          label={`${UOM_MEASURE_BASE_LABEL[measure]} in One Base Unit`}
+          type="number"
+          placeholder="e.g. 1000"
+          positive
+        />
+      ) : null}
 
       {joinsBaseUnits ? (
         <>

@@ -14,6 +14,7 @@ import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/servic
 import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import type { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import type { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
+import type { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
 import { Logger } from '@nestjs/common';
 import type { OutboundDelivery, OutboundDeliveryTransferTerms } from '@/db/schema';
 import { InternalShipmentsService } from './internal-shipments.service';
@@ -134,6 +135,7 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
     {
       runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
     } as unknown as SiteWorkspacesDomainService,
+    { resolve: jest.fn() } as unknown as TaxResolutionDomainService,
   );
   return { service, quantsService, inbound, inboundLines, customerBilling, supplierBilling };
 }
@@ -194,6 +196,7 @@ describe('InternalShipmentsService.ship', () => {
           expect.objectContaining({ outboundDeliveryItemId: 'delivery-line-1', stockQty: '30', taxableValue: 3630n }),
         ],
       }),
+      expect.any(Function),
     );
     expect(supplierBilling.createIntercompany).toHaveBeenCalledWith(
       expect.objectContaining({

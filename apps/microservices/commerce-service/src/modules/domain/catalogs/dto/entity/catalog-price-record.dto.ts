@@ -78,10 +78,6 @@ export class CatalogPriceRecordDto {
   categoryName: string | null;
   taxClassId: string | null;
   taxClassName: string | null;
-  departureCountryCode: string | null;
-  departureRegion: string | null;
-  destinationCountryCode: string | null;
-  destinationRegion: string | null;
   amount: CurrencyAmountDto | null;
   percent: number | null;
   // An amount is for `perQuantity` of the unit; a percent names no unit
@@ -130,10 +126,6 @@ export class CatalogPriceRecordDto {
     dto.categoryName = row.categoryName;
     dto.taxClassId = row.taxClassId;
     dto.taxClassName = row.taxClassName;
-    dto.departureCountryCode = row.departureCountryCode;
-    dto.departureRegion = row.departureRegion;
-    dto.destinationCountryCode = row.destinationCountryCode;
-    dto.destinationRegion = row.destinationRegion;
     dto.amount = row.currencyCode === null ? null : CurrencyAmountDto.from(row.amount, row.currencyCode);
     dto.percent = row.percent;
     dto.perQuantity = Number(row.perQuantity);

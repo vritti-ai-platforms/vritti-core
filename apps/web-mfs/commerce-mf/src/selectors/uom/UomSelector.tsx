@@ -9,6 +9,7 @@ import {
   type UomSelectSort,
   type UomSelectSource,
 } from '@/schemas/uom';
+import type { UomMeasure } from '@/schemas/uom-dimensions';
 
 const ADDITIONAL_KEYS = 'symbol,allowDecimal' as const;
 
@@ -34,6 +35,8 @@ export type UomSelectorProps<TKeys extends string = never, TClearable extends bo
       mode?: typeof UomPickerModeValues.UNITS;
       dimensionId?: string;
       kind?: UomKind;
+      // Only the units of the organization's weights, or of its volumes
+      measure?: UomMeasure;
       excludeId?: string;
     })
   | (SelectorProps<
@@ -144,7 +147,7 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       />
     );
   }
-  const { mode, dimensionId, kind, excludeId, fieldKeys, ...rest } = props;
+  const { mode, dimensionId, kind, measure, excludeId, fieldKeys, ...rest } = props;
   return (
     <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
       label="Unit of Measure"
@@ -157,6 +160,7 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
         mode: UomPickerModeValues.UNITS,
         ...(dimensionId ? { dimensionId } : {}),
         ...(kind ? { kind } : {}),
+        ...(measure ? { measure } : {}),
         ...(excludeId ? { excludeIds: excludeId } : {}),
       }}
     />

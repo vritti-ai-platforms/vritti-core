@@ -1,15 +1,21 @@
 import type { CartItemRow, CartLinePrice, CartLineRow } from '@domain/carts/dto/entity/cart.dto';
+import type { EngineTaxRate } from '@domain/catalogs/pricing/price-engine';
 import {
   CatalogPricingDomainService,
   type PricedListing,
   type PricingLine,
-  type PricingSiteLocation,
+  type PricingTaxSource,
 } from '@domain/catalogs/services/catalog-pricing.service';
+import type { StorefrontBuyer } from '@domain/catalogs/services/catalog-storefront.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
+import { PartiesDomainService } from '@domain/parties/services/parties.service';
+import type { TaxRateOption } from '@domain/tax-groups/resolution/tax-rule-book';
+import { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
 import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/entity/wishlist.dto';
 import { Injectable } from '@nestjs/common';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import type { Cart, Catalog } from '@/db/schema';
+import { type Cart, type Catalog, TaxBaseValues, TaxCalculationValues, TaxTreatmentValues } from '@/db/schema';
+import type { StorefrontScopeDto } from '../dto/storefront-request.dto';
 
 // Prices what a shopper holds from the catalog their sales organization sells from through a channel
 @Injectable()
@@ -17,11 +23,25 @@ export class StorefrontPricingService {
   constructor(
     private readonly catalogs: CatalogsDomainService,
     private readonly pricing: CatalogPricingDomainService,
+    private readonly parties: PartiesDomainService,
+    private readonly taxResolution: TaxResolutionDomainService,
   ) {}
 
   // The catalog a sales organization sells from through one channel
   catalogFor(salesOrganizationId: string, distributionChannelId: string): Promise<Catalog> {
     return this.catalogs.requireForChannel(salesOrganizationId, distributionChannelId);
+  }
+
+  // Who a storefront read is priced for: the shopper and the store they chose when known, on today's date at the
+  // delivering sites
+  buyerFor(catalog: Catalog, scope: StorefrontScopeDto, sites: NatsSiteContext[]): StorefrontBuyer {
+    const onDate = StorefrontPricingService.todayAt(sites);
+    return {
+      partyId: scope.partyId ?? null,
+      siteId: scope.siteId ?? null,
+      onDate,
+      taxes: this.taxesFor(catalog, sites, onDate),
+    };
   }
 
   // What a catalog says today about the given variants for one buyer, each priced for the quantity held
@@ -31,13 +51,14 @@ export class StorefrontPricingService {
     lines: PricingLine[],
     sites: NatsSiteContext[],
   ): Promise<Map<string, PricedListing>> {
+    const onDate = StorefrontPricingService.todayAt(sites);
     const prices = await this.pricing.priceVariants({
       catalogId: catalog.id,
       partyId: buyer.partyId,
       siteId: buyer.siteId,
-      onDate: StorefrontPricingService.todayAt(sites),
+      onDate,
       lines,
-      siteLocations: StorefrontPricingService.locationsOf(sites),
+      taxes: this.taxesFor(catalog, sites, onDate),
     });
     return prices.listings;
   }
@@ -111,10 +132,62 @@ export class StorefrontPricingService {
     };
   }
 
-  // Where each delivering site is, for the taxes that depend on it. The site context carries no country or region yet,
-  // so no site is located and a tax record keyed by where a line ships from or to finds nothing
-  static locationsOf(_sites: NatsSiteContext[]): PricingSiteLocation[] {
-    return [];
+  // The organization's tax rules for a pricing run: each delivering site is placed by its tax registration, the rules
+  // of the countries they are in are read once, and every line is then taxed from them. A line is supplied where it
+  // ships from, as a sale over the counter is
+  taxesFor(catalog: Catalog, sites: NatsSiteContext[], onDate: string): PricingTaxSource {
+    return async () => {
+      const registrationIds = StorefrontPricingService.registrationIdsOf(sites);
+      const places = await this.parties.findRegistrationPlaces([...new Set(registrationIds.values())]);
+      const countryCodes = [...new Set(places.map((place) => place.countryCode))];
+      const rules = new Map(
+        await Promise.all(
+          countryCodes.map(
+            async (countryCode) =>
+              [countryCode, await this.taxResolution.loadRules({ countryCode, taxDate: onDate })] as const,
+          ),
+        ),
+      );
+      const onlySiteId = sites.length === 1 ? sites[0].siteId : null;
+
+      return ({ taxClassId, shipsFromSiteId }) => {
+        const siteId = shipsFromSiteId === null ? onlySiteId : shipsFromSiteId;
+        const registrationId = siteId === null ? undefined : registrationIds.get(siteId);
+        const place = places.find((candidate) => candidate.id === registrationId);
+        const countryRules = place ? rules.get(place.countryCode) : undefined;
+        if (!place || !countryRules) return [];
+        return StorefrontPricingService.engineRates(
+          countryRules.optionsFor({
+            taxClassId,
+            currencyCode: catalog.currencyCode,
+            originJurisdictionId: place.jurisdictionId,
+            placeOfSupplyJurisdictionId: place.jurisdictionId,
+          }),
+        );
+      };
+    };
+  }
+
+  // The tax registration each delivering site sells under, by site; a site without one is left out
+  private static registrationIdsOf(sites: NatsSiteContext[]): Map<string, string> {
+    return new Map(sites.flatMap((site) => (site.registrationId ? [[site.siteId, site.registrationId] as const] : [])));
+  }
+
+  // The tax groups a line can fall under as the price engine reads them. A line is left untaxed, so a required tax
+  // stops it, when any of them is taxable without a rate in force or holds a rate that is not a percent of the price
+  private static engineRates(options: TaxRateOption[]): EngineTaxRate[] {
+    const rates: EngineTaxRate[] = [];
+    for (const option of options) {
+      if (option.rates.length === 0 && option.treatment === TaxTreatmentValues.TAXABLE) return [];
+      const components: EngineTaxRate['components'] = [];
+      for (const row of option.rates) {
+        if (row.calculation !== TaxCalculationValues.PERCENT || row.base !== TaxBaseValues.PRICE) return [];
+        if (row.rate === null) return [];
+        components.push({ taxComponentId: row.taxComponentId, name: row.componentName, percent: row.rate });
+      }
+      rates.push({ maxUnitPrice: option.maxUnitPrice, components });
+    }
+    return rates;
   }
 
   // Today's date where the sales organization's first delivering site is, which is the day its prices are valid for

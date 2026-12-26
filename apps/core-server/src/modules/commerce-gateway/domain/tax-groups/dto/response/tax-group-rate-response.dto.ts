@@ -33,6 +33,20 @@ export class TaxGroupRateResponseDto {
   jurisdictionName: string | null;
 
   @ApiProperty({
+    description: 'Jurisdiction the goods ship from for the rate to apply; null for anywhere',
+    type: String,
+    nullable: true,
+  })
+  originJurisdictionId: string | null;
+
+  @ApiProperty({
+    description: 'Name of the jurisdiction the goods ship from; null for anywhere',
+    type: String,
+    nullable: true,
+  })
+  originJurisdictionName: string | null;
+
+  @ApiProperty({
     description:
       'Same: the supplier and the place of supply are in the same jurisdiction (state); Different: they are not; null: the rate applies either way',
     enum: TAX_JURISDICTION_CHECKS,

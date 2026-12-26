@@ -23,6 +23,7 @@ export class InventoryItemDto {
   taxClassId: string;
   taxClassName: string;
   weight: number | null;
+  netWeight: number | null;
   volume: number | null;
   length: number | null;
   width: number | null;
@@ -52,6 +53,7 @@ export class InventoryItemDto {
     dto.taxClassId = row.taxClassId;
     dto.taxClassName = row.taxClassName;
     dto.weight = row.weight ?? null;
+    dto.netWeight = row.netWeight;
     dto.volume = row.volume ?? null;
     dto.length = row.length ?? null;
     dto.width = row.width ?? null;

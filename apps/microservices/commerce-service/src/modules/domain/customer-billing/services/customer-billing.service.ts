@@ -28,6 +28,7 @@ import type {
   CreateShopBillingInput,
   ShopBillingLineInput,
 } from '../dto/request/create-delivery-billing.dto';
+import type { ResolveTaxes } from '../dto/request/resolve-taxes.dto';
 import type { SetCustomerBillingEInvoiceDto } from '../dto/request/set-customer-billing-e-invoice.dto';
 import {
   CustomerBillingDomainRepository,
@@ -38,7 +39,6 @@ import {
 import { CustomerBillingLinesDomainRepository } from '../repositories/customer-billing-lines.repository';
 import { CustomerBillingPaymentsDomainService } from './customer-billing-payments.service';
 import { InvoiceNumbersDomainService } from './invoice-numbers.service';
-import { TaxResolutionDomainService } from './tax-resolution.service';
 
 interface InvoiceParties {
   seller: InvoiceRegistration & { partyLegalName: string };
@@ -68,7 +68,6 @@ export class CustomerBillingDomainService {
   constructor(
     private readonly repository: CustomerBillingDomainRepository,
     private readonly linesRepository: CustomerBillingLinesDomainRepository,
-    private readonly taxResolution: TaxResolutionDomainService,
     private readonly invoiceNumbers: InvoiceNumbersDomainService,
     private readonly paymentsService: CustomerBillingPaymentsDomainService,
   ) {}
@@ -76,7 +75,7 @@ export class CustomerBillingDomainService {
   // Raises the supplying site's tax invoice for what a B2B delivery took to another of our sites under another tax
   // registration: taxes each line, numbers it in the seller registration's series and writes it in the caller's
   // transaction; to another legal entity it is a sale, owed by its due date
-  async createForB2bDelivery(input: CreateB2bBillingInput): Promise<CreatedBilling> {
+  async createForB2bDelivery(input: CreateB2bBillingInput, resolveTaxes: ResolveTaxes): Promise<CreatedBilling> {
     this.assertLines(input.lines);
     const { seller, buyer } = await this.requireParties(input);
     const [items, units] = await Promise.all([
@@ -88,12 +87,12 @@ export class CustomerBillingDomainService {
       const unit = units.get(line.uomId);
       return item && unit ? [{ line, item, unit, unitPrice: this.unitPrice(line.taxableValue, line.unitQty) }] : [];
     });
-    const resolved = await this.taxResolution.resolve({
+    const resolved = await resolveTaxes({
       countryCode: seller.countryCode,
       taxDate: input.invoiceDate,
       currencyCode: input.currencyCode,
+      originJurisdictionId: seller.jurisdictionId,
       placeOfSupplyJurisdictionId: buyer.jurisdictionId,
-      sameJurisdiction: seller.jurisdictionId === buyer.jurisdictionId,
       lines: priced.map(({ line, item, unitPrice }) => ({
         inventoryItemId: item.id,
         itemName: item.name,

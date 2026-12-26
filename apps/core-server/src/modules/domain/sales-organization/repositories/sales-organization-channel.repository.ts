@@ -205,6 +205,7 @@ export class SalesOrganizationChannelDomainRepository extends PrimaryBaseReposit
         legalEntityId: sites.legalEntityId,
         currencyCode: legalEntities.currencyCode,
         timezone: sites.timezone,
+        registrationId: sites.registrationId,
       })
       .from(salesOrganizationChannelSites)
       .innerJoin(sites, eq(sites.id, salesOrganizationChannelSites.siteId))

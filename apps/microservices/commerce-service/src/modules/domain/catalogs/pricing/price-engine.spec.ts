@@ -96,10 +96,6 @@ const keyOf = (keys: Partial<EngineRecord>): PriceKeyField[] => [
   ...(keys.offeringVariantId ? [ITEM] : []),
   ...(keys.categoryId ? [CATEGORY] : []),
   ...(keys.taxClassId ? [PriceKeyFieldValues.ITEM_TAX_CLASS] : []),
-  ...(keys.departureCountryCode ? [PriceKeyFieldValues.DEPARTURE_COUNTRY] : []),
-  ...(keys.departureRegion ? [PriceKeyFieldValues.DEPARTURE_REGION] : []),
-  ...(keys.destinationCountryCode ? [PriceKeyFieldValues.DESTINATION_COUNTRY] : []),
-  ...(keys.destinationRegion ? [PriceKeyFieldValues.DESTINATION_REGION] : []),
 ];
 
 const record = (id: string, of: EngineElement, overrides: Partial<EngineRecord>): EngineRecord => ({
@@ -112,10 +108,6 @@ const record = (id: string, of: EngineElement, overrides: Partial<EngineRecord>)
   offeringVariantId: null,
   categoryId: null,
   taxClassId: null,
-  departureCountryCode: null,
-  departureRegion: null,
-  destinationCountryCode: null,
-  destinationRegion: null,
   amount: null,
   percent: null,
   perQuantity: '1',
@@ -130,14 +122,25 @@ const BUYER: EngineBuyer = { partyId: 'sheshu', siteId: 'suchitra', priceListIds
 const LINE: EngineLine = {
   offeringVariantId: 'paracetamol',
   taxClassId: 'medicines-class',
-  departure: { countryCode: 'IN', region: 'Telangana' },
-  destination: { countryCode: 'IN', region: 'Telangana' },
+  taxRates: [],
   quantity: '1',
   // Sold by the strip; a box holds 10 strips
   unitsPerSalesUnit: new Map([
     ['strip', '1'],
     ['box', '0.1'],
   ]),
+  // A strip weighs 12 g with its foil and holds 10 g of tablets; it fills 30 ml
+  measuresPerSalesUnit: {
+    GROSS_WEIGHT: new Map([
+      ['g', '12'],
+      ['kg', '0.012'],
+    ]),
+    NET_WEIGHT: new Map([
+      ['g', '10'],
+      ['kg', '0.01'],
+    ]),
+    VOLUME: new Map([['ml', '30']]),
+  },
   categoryIds: ['tablets', 'medicines'],
   mrp: 3000n,
   cost: 2000n,
@@ -306,6 +309,96 @@ describe('priceLine', () => {
       );
       expect(result).toMatchObject({ priced: true, unitPrice: 2000n });
       expect(result.steps[0].recordId).toBe('r2');
+    });
+  });
+
+  describe('weight and volume', () => {
+    const FREIGHT = element('Freight', {
+      kind: PriceElementKindValues.SURCHARGE,
+      calculation: PriceCalculationValues.AMOUNT_PER_GROSS_WEIGHT,
+    });
+    const price = record('p', PRICE, { amount: 10000n });
+
+    it('charges an amount per gross weight for what the line weighs with its packaging', () => {
+      // 50.00 per kg; 100 strips weigh 1.2 kg
+      const freight = record('f', FREIGHT, { amount: 5000n, uomId: 'kg' });
+      const result = priceLine([step(10, PRICE), step(20, FREIGHT)], [price, freight], BUYER, {
+        ...LINE,
+        quantity: '100',
+      });
+      expect(result).toMatchObject({ priced: true, netValue: 1006000n });
+      expect(result.steps[1]).toMatchObject({ name: 'Freight', value: 6000n, rate: 5000n });
+    });
+
+    it("charges an amount per net weight and per volume in the record's own unit and quantity", () => {
+      const perNet = element('Duty', {
+        kind: PriceElementKindValues.SURCHARGE,
+        calculation: PriceCalculationValues.AMOUNT_PER_NET_WEIGHT,
+      });
+      const perVolume = element('Handling', {
+        kind: PriceElementKindValues.SURCHARGE,
+        calculation: PriceCalculationValues.AMOUNT_PER_VOLUME,
+      });
+      // 2.00 per 100 g of contents: 100 strips hold 1,000 g. 1.00 per 250 ml: they fill 3,000 ml
+      const result = priceLine(
+        [step(10, PRICE), step(20, perNet), step(30, perVolume)],
+        [
+          price,
+          record('d', perNet, { amount: 200n, uomId: 'g', perQuantity: '100' }),
+          record('h', perVolume, { amount: 100n, uomId: 'ml', perQuantity: '250' }),
+        ],
+        BUYER,
+        { ...LINE, quantity: '100' },
+      );
+      expect(result.steps.map((entry) => entry.value)).toEqual([1000000n, 2000n, 1200n]);
+    });
+
+    it('passes over a record by weight when the weight of the line is not known', () => {
+      const freight = record('f', FREIGHT, { amount: 5000n, uomId: 'kg' });
+      const result = priceLine([step(10, PRICE), step(20, FREIGHT)], [price, freight], BUYER, {
+        ...LINE,
+        measuresPerSalesUnit: { GROSS_WEIGHT: new Map(), NET_WEIGHT: new Map(), VOLUME: new Map() },
+      });
+      expect(result.steps).toHaveLength(1);
+      expect(result).toMatchObject({ priced: true, netValue: 10000n });
+    });
+
+    it("picks the scale by what the line weighs, in the scale's own unit", () => {
+      const scaled = element('Freight by weight', {
+        kind: PriceElementKindValues.SURCHARGE,
+        calculation: PriceCalculationValues.AMOUNT_PER_GROSS_WEIGHT,
+        scaleBasis: PriceScaleBasisValues.GROSS_WEIGHT,
+      });
+      // 50.00 per kg, 40.00 per kg from 1 kg
+      const freight = record('f', scaled, {
+        amount: 5000n,
+        uomId: 'kg',
+        scaleUomId: 'g',
+        scales: [{ level: '1000.000', amount: 4000n, percent: null }],
+      });
+      const at = (quantity: string) =>
+        priceLine([step(10, PRICE), step(20, scaled)], [price, freight], BUYER, { ...LINE, quantity }).steps[1];
+      // 50 strips weigh 0.6 kg; 100 strips weigh 1.2 kg
+      expect(at('50')).toMatchObject({ value: 3000n, appliedScaleLevel: null });
+      expect(at('100')).toMatchObject({ value: 4800n, appliedScaleLevel: '1000.000' });
+    });
+
+    it('scales a percent by the volume of the line', () => {
+      const bulky = element('Bulk discount', {
+        kind: PriceElementKindValues.DISCOUNT,
+        calculation: PriceCalculationValues.PERCENT,
+        scaleBasis: PriceScaleBasisValues.VOLUME,
+      });
+      const discount = record('b', bulky, {
+        percent: 2,
+        scaleUomId: 'ml',
+        scales: [{ level: '3000.000', amount: null, percent: 5 }],
+      });
+      const result = priceLine([step(10, PRICE), step(20, bulky, 10)], [price, discount], BUYER, {
+        ...LINE,
+        quantity: '100',
+      });
+      expect(result).toMatchObject({ netValue: 950000n });
     });
   });
 
@@ -752,71 +845,132 @@ describe('priceLine', () => {
   });
 
   describe('tax', () => {
-    const { ITEM_TAX_CLASS, DEPARTURE_REGION, DESTINATION_REGION, DEPARTURE_COUNTRY, DESTINATION_COUNTRY } =
-      PriceKeyFieldValues;
-    const tax = (id: string, search: ReturnType<typeof exclusive>[], included = false) =>
-      element(id, {
+    const { ITEM_TAX_CLASS } = PriceKeyFieldValues;
+    const rules = (included = false) =>
+      element(included ? 'GST included' : 'GST', {
         kind: PriceElementKindValues.TAX,
+        source: PriceElementSourceValues.TAX_RULES,
         calculation: included ? PriceCalculationValues.PERCENT_INCLUDED : PriceCalculationValues.PERCENT,
-        search,
+        search: [],
       });
-    const sameState = [exclusive(ITEM_TAX_CLASS, DEPARTURE_REGION, DESTINATION_REGION)];
-    const CGST = tax('CGST', sameState);
-    const SGST = tax('SGST', sameState);
-    const IGST = tax('IGST', [exclusive(ITEM_TAX_CLASS, DEPARTURE_COUNTRY, DESTINATION_COUNTRY)]);
-    const inTelangana = { taxClassId: 'medicines-class', departureRegion: 'Telangana', destinationRegion: 'Telangana' };
-    const records = [
-      record('cgst', CGST, { ...inTelangana, percent: 6 }),
-      record('sgst', SGST, { ...inTelangana, percent: 6 }),
-      record('igst', IGST, {
-        taxClassId: 'medicines-class',
-        departureCountryCode: 'IN',
-        destinationCountryCode: 'IN',
-        percent: 12,
-      }),
-    ];
+    const GST = rules();
+    const GST_INCLUDED = rules(true);
+    const component = (name: string, percent: number) => ({ taxComponentId: name.toLowerCase(), name, percent });
+    const sameState = { maxUnitPrice: null, components: [component('CGST', 6), component('SGST', 6)] };
+    const otherState = { maxUnitPrice: null, components: [component('IGST', 12)] };
     const net = [step(10, PRICE), subtotal(20)];
     const price = record('p', PRICE, { amount: 10000n });
 
-    it('adds tax on top of the net value, found by tax class and the states the line ships between', () => {
-      const result = priceLine(
-        [...net, step(30, CGST, 20), step(40, SGST, 20), subtotal(50)],
-        [price, ...records],
-        BUYER,
-        LINE,
-      );
+    it('adds every tax the tax rules charge on top of the net value, each as its own entry', () => {
+      const result = priceLine([...net, step(30, GST, 20), subtotal(40)], [price], BUYER, {
+        ...LINE,
+        taxRates: [sameState],
+      });
       expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 1200n, grossValue: 11200n });
-      expect(result.steps.map((entry) => [entry.name, entry.value, entry.isTax])).toEqual([
-        ['Price', 10000n, false],
-        ['Net price', 10000n, false],
-        ['CGST', 600n, true],
-        ['SGST', 600n, true],
-        ['Net price', 11200n, false],
+      expect(result.steps.map((entry) => [entry.name, entry.value, entry.isTax, entry.taxComponentId])).toEqual([
+        ['Price', 10000n, false, null],
+        ['Net price', 10000n, false, null],
+        ['CGST', 600n, true, 'cgst'],
+        ['SGST', 600n, true, 'sgst'],
+        ['Net price', 11200n, false, null],
       ]);
     });
 
-    it('finds no same-state tax for a line shipped to another state', () => {
-      const result = priceLine([...net, step(30, CGST, 20), step(40, SGST, 20)], [price, ...records], BUYER, {
-        ...LINE,
-        destination: { countryCode: 'IN', region: 'Karnataka' },
-      });
-      expect(result).toMatchObject({ netValue: 10000n, taxValue: 0n, grossValue: 10000n });
+    it('charges what the rules give for where the line ships between', () => {
+      const result = priceLine([...net, step(30, GST, 20)], [price], BUYER, { ...LINE, taxRates: [otherState] });
+      expect(result.steps.filter((entry) => entry.isTax).map((entry) => [entry.name, entry.value])).toEqual([
+        ['IGST', 1200n],
+      ]);
     });
 
-    it('works tax back out of a price that already includes it', () => {
-      const included = tax('GST included', [exclusive(ITEM_TAX_CLASS)], true);
-      // 112.00 including 12% holds 12.00 of tax
+    it('rounds each tax half up on its own', () => {
+      const result = priceLine([...net, step(30, GST, 20)], [record('p', PRICE, { amount: 1030n })], BUYER, {
+        ...LINE,
+        taxRates: [{ maxUnitPrice: null, components: [component('CGST', 2.5), component('SGST', 2.5)] }],
+      });
+      // 2.5 % of 10.30 = 0.2575 → 0.26, twice
+      expect(result).toMatchObject({ netValue: 1030n, taxValue: 52n, grossValue: 1082n });
+    });
+
+    it('works every tax back out of a price that already includes them', () => {
+      // 112.00 including 6 % and 6 % holds 6.00 of each
       const result = priceLine(
-        [step(10, PRICE), step(20, included, 10)],
-        [record('p', PRICE, { amount: 11200n }), record('t', included, { taxClassId: 'medicines-class', percent: 12 })],
+        [step(10, PRICE), step(20, GST_INCLUDED, 10)],
+        [record('p', PRICE, { amount: 11200n })],
+        BUYER,
+        { ...LINE, taxRates: [sameState] },
+      );
+      expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 1200n, grossValue: 11200n });
+      expect(result.steps.filter((entry) => entry.isTax).map((entry) => entry.value)).toEqual([600n, 600n]);
+    });
+
+    it('takes the tax group whose price limit the price per unit before tax is within', () => {
+      const taxRates = [
+        { maxUnitPrice: 100000n, components: [component('IGST', 5)] },
+        { maxUnitPrice: null, components: [component('IGST', 12)] },
+      ];
+      const steps = [...net, step(30, GST, 20)];
+      const cheap = priceLine(steps, [record('p', PRICE, { amount: 100000n })], BUYER, {
+        ...LINE,
+        quantity: '3',
+        taxRates,
+      });
+      expect(cheap).toMatchObject({ netValue: 300000n, taxValue: 15000n });
+      const dear = priceLine(steps, [record('p', PRICE, { amount: 100100n })], BUYER, { ...LINE, taxRates });
+      expect(dear).toMatchObject({ netValue: 100100n, taxValue: 12012n });
+    });
+
+    it('measures a price limit against the price before tax when the price includes it', () => {
+      const taxRates = [
+        { maxUnitPrice: 100000n, components: [component('IGST', 5)] },
+        { maxUnitPrice: null, components: [component('IGST', 12)] },
+      ];
+      // 1,050.00 including 5 % is 1,000.00 before tax, within the limit
+      const result = priceLine(
+        [step(10, PRICE), step(20, GST_INCLUDED, 10)],
+        [record('p', PRICE, { amount: 105000n })],
+        BUYER,
+        { ...LINE, taxRates },
+      );
+      expect(result).toMatchObject({ netValue: 100000n, taxValue: 5000n, grossValue: 105000n });
+    });
+
+    it('leaves a line unpriced when a required tax finds no tax group', () => {
+      const required = { ...step(30, GST, 20), isRequired: true };
+      const result = priceLine([...net, required], [price], BUYER, LINE);
+      expect(result).toMatchObject({ priced: false, reason: 'GST must have a value for this item.' });
+    });
+
+    it('prices a line whose tax group charges nothing, with a required tax', () => {
+      const required = { ...step(30, GST, 20), isRequired: true };
+      const result = priceLine([...net, required], [price], BUYER, {
+        ...LINE,
+        taxRates: [{ maxUnitPrice: null, components: [] }],
+      });
+      expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 0n, grossValue: 10000n });
+    });
+
+    it('still reads a tax kept in price records, found by tax class', () => {
+      const kept = element('Cess', {
+        kind: PriceElementKindValues.TAX,
+        calculation: PriceCalculationValues.PERCENT,
+        search: [exclusive(ITEM_TAX_CLASS)],
+      });
+      const result = priceLine(
+        [...net, step(30, kept, 20)],
+        [price, record('c', kept, { taxClassId: 'medicines-class', percent: 1 })],
         BUYER,
         LINE,
       );
-      expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 1200n, grossValue: 11200n });
+      expect(result).toMatchObject({ netValue: 10000n, taxValue: 100n, grossValue: 10100n });
     });
 
     it('gives the net price per unit, not the price with tax', () => {
-      const result = priceLine([...net, step(30, IGST, 20)], [price, ...records], BUYER, { ...LINE, quantity: '4' });
+      const result = priceLine([...net, step(30, GST, 20)], [price], BUYER, {
+        ...LINE,
+        quantity: '4',
+        taxRates: [otherState],
+      });
       expect(result).toMatchObject({ netValue: 40000n, taxValue: 4800n, grossValue: 44800n, unitPrice: 10000n });
     });
   });

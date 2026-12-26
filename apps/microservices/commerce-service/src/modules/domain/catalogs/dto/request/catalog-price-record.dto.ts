@@ -1,4 +1,3 @@
-import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
@@ -6,16 +5,12 @@ import {
   IsArray,
   IsDateString,
   IsIn,
-  IsISO31661Alpha2,
   IsNumber,
   IsOptional,
   IsPositive,
-  IsString,
   IsUUID,
   Max,
-  MaxLength,
   Min,
-  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -75,28 +70,6 @@ export class CreateCatalogPriceRecordDto {
   @IsOptional()
   @IsUUID('7')
   taxClassId?: string;
-
-  @IsOptional()
-  @IsISO31661Alpha2()
-  departureCountryCode?: string;
-
-  @IsOptional()
-  @Trim({ nullify: false })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  departureRegion?: string;
-
-  @IsOptional()
-  @IsISO31661Alpha2()
-  destinationCountryCode?: string;
-
-  @IsOptional()
-  @Trim({ nullify: false })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  destinationRegion?: string;
 
   @IsOptional()
   @IsCurrency()

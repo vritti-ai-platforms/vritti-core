@@ -13,8 +13,8 @@ beforeAll(() => Logger.overrideLogger(false));
 const purchase = { id: 'pur-1', purchaseNumber: 'PUR-2026-0142', status: 'OPEN', approvalStatus: 'APPROVED' };
 
 const sites = [
-  { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
-  { siteId: 'site-2', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat' },
+  { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata', registrationId: null },
+  { siteId: 'site-2', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat', registrationId: null },
 ];
 
 const headers = { orgId: 'org-1', userId: 'user-1' } as never;
@@ -51,7 +51,10 @@ const units = [
 ];
 
 // The service over stubs: the candidates found, which of the missing ones the purchase already holds, and the insert
-function setup(rows: PurchaseCandidateRow[], options: { held?: string[]; purchasingGroups?: Record<string, string> } = {}) {
+function setup(
+  rows: PurchaseCandidateRow[],
+  options: { held?: string[]; purchasingGroups?: Record<string, string> } = {},
+) {
   const purchasesRepository = {
     findDetailOrThrow: jest.fn().mockResolvedValue(purchase),
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,

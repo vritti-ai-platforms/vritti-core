@@ -30,6 +30,7 @@ export interface TaxRateRow {
   componentCode: string;
   componentName: string;
   jurisdictionId: string | null;
+  originJurisdictionId: string | null;
   jurisdictionCheck: TaxJurisdictionCheck | null;
   calculation: TaxCalculation;
   base: TaxBase;
@@ -47,9 +48,14 @@ export class TaxResolutionDomainRepository extends PrimaryBaseRepository<typeof 
     super(database, taxGroupRates);
   }
 
-  // Returns the mappings of the given classes to active tax groups in a country that are in force on a date
-  findClassMappings(countryCode: string, taxClassIds: string[], taxDate: string): Promise<TaxClassMappingRow[]> {
-    if (taxClassIds.length === 0) return Promise.resolve([]);
+  // Returns the mappings of classes to active tax groups in a country that are in force on a date: of the given
+  // classes, or of every class when none are named
+  findClassMappings(
+    countryCode: string,
+    taxClassIds: string[] | undefined,
+    taxDate: string,
+  ): Promise<TaxClassMappingRow[]> {
+    if (taxClassIds && taxClassIds.length === 0) return Promise.resolve([]);
     return this.db
       .select({
         taxClassId: taxClassGroups.taxClassId,
@@ -66,7 +72,7 @@ export class TaxResolutionDomainRepository extends PrimaryBaseRepository<typeof 
       .where(
         and(
           eq(taxClassGroups.countryCode, countryCode),
-          inArray(taxClassGroups.taxClassId, taxClassIds),
+          taxClassIds ? inArray(taxClassGroups.taxClassId, taxClassIds) : undefined,
           eq(taxGroups.isActive, true),
           lte(taxClassGroups.validFrom, taxDate),
           or(isNull(taxClassGroups.validTo), gte(taxClassGroups.validTo, taxDate)),
@@ -84,6 +90,7 @@ export class TaxResolutionDomainRepository extends PrimaryBaseRepository<typeof 
         componentCode: taxComponents.code,
         componentName: taxComponents.name,
         jurisdictionId: taxGroupRates.jurisdictionId,
+        originJurisdictionId: taxGroupRates.originJurisdictionId,
         jurisdictionCheck: taxGroupRates.jurisdictionCheck,
         calculation: taxGroupRates.calculation,
         base: taxGroupRates.base,
@@ -101,7 +108,7 @@ export class TaxResolutionDomainRepository extends PrimaryBaseRepository<typeof 
       .orderBy(taxGroupRates.sequence, taxComponents.code);
   }
 
-  // Returns every jurisdiction of a country with its parent, so a place of supply can be walked up to the top
+  // Returns every jurisdiction of a country with its parent, so a place can be walked up to the top
   findJurisdictionLinks(countryCode: string): Promise<TaxJurisdictionLink[]> {
     return this.db
       .select({ id: taxJurisdictions.id, parentId: taxJurisdictions.parentId })

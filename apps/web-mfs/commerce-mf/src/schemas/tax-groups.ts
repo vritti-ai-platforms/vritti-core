@@ -158,6 +158,7 @@ export const taxGroupRateSchema = z
   .object({
     taxComponentId: z.uuid('Component is required'),
     jurisdictionId: z.uuid().nullish(),
+    originJurisdictionId: z.uuid().nullish(),
     jurisdictionCheck: z.enum(TAX_JURISDICTION_CHECKS).nullish(),
     calculation: z.enum(TAX_CALCULATIONS, { error: 'Calculation is required' }),
     rate: zodNumericField({ nullable: true, min: 0, max: 999.9999 }).optional(),
@@ -191,6 +192,8 @@ export interface TaxGroupRateData {
   taxComponentName: string;
   jurisdictionId: string | null;
   jurisdictionName: string | null;
+  originJurisdictionId: string | null;
+  originJurisdictionName: string | null;
   jurisdictionCheck: TaxJurisdictionCheck | null;
   calculation: TaxCalculation;
   rate: number | null;
@@ -214,6 +217,7 @@ export interface TaxGroupRatesContext {
 export interface TaxGroupRatePayload {
   taxComponentId: string;
   jurisdictionId: string | null;
+  originJurisdictionId: string | null;
   jurisdictionCheck: TaxJurisdictionCheck | null;
   calculation: TaxCalculation;
   rate: number | null;

@@ -9,9 +9,9 @@ import { useUpdateInventoryItem } from '@/hooks/organization/inventory-items';
 import type { InventoryItemData } from '@/schemas/inventory-items';
 import {
   BASE_MEASURE_SYMBOLS,
-  type MeasureFiguresFormData,
+  type ItemFiguresFormData,
+  itemFiguresSchema,
   MeasureValues,
-  measureFiguresSchema,
   pickMeasureFigures,
 } from '@/schemas/measures';
 
@@ -22,19 +22,27 @@ interface EditStorageFiguresFormProps {
 }
 
 export const EditStorageFiguresForm: React.FC<EditStorageFiguresFormProps> = ({ item, onSuccess, onCancel }) => {
-  const form = useForm<MeasureFiguresFormData>({
-    resolver: zodResolver(measureFiguresSchema),
-    defaultValues: pickMeasureFigures(item),
+  const form = useForm<ItemFiguresFormData>({
+    resolver: zodResolver(itemFiguresSchema),
+    defaultValues: { ...pickMeasureFigures(item), netWeight: item.netWeight },
   });
 
   const updateMutation = useUpdateInventoryItem({ onSuccess });
 
   return (
     <Form form={form} mutation={updateMutation} onCancel={onCancel} transformSubmit={(data) => ({ id: item.id, data })}>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-3 gap-3">
         <TextField
           name="weight"
           label={`Weight per ${item.uomSymbol}`}
+          type="number"
+          positive
+          placeholder="Not set"
+          endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.WEIGHT]}
+        />
+        <TextField
+          name="netWeight"
+          label="Net Weight"
           type="number"
           positive
           placeholder="Not set"

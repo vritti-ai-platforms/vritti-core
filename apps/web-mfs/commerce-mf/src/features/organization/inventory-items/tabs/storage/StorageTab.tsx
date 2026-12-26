@@ -33,7 +33,8 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
           <div className="flex flex-col gap-1.5">
             <CardTitle>Per {unit}</CardTitle>
             <CardDescription>
-              Weight, volume and size of one {unit}. Packs without their own figures are worked out from these.
+              Weight, net weight, volume and size of one {unit}. Packs without their own figures are worked out from
+              these.
             </CardDescription>
           </div>
           <Button
@@ -47,11 +48,16 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
           </Button>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
             <DetailField
               label="Weight"
               type="string"
               value={<MeasureText value={item.weight} measure={MeasureValues.WEIGHT} inBaseUnits />}
+            />
+            <DetailField
+              label="Net Weight"
+              type="string"
+              value={<MeasureText value={item.netWeight} measure={MeasureValues.WEIGHT} inBaseUnits />}
             />
             <DetailField
               label="Volume"
@@ -73,7 +79,7 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
         handle={editFiguresDialog}
         icon={Ruler}
         title={`Edit Figures per ${unit}`}
-        description="Weight in g, volume in ml and dimensions in mm. Leave a figure blank when it isn't known."
+        description="Weight with packaging and net weight without it in g, volume in ml and dimensions in mm. Leave a figure blank when it isn't known."
         content={(close) => <EditStorageFiguresForm item={item} onSuccess={close} onCancel={close} />}
       />
     </div>

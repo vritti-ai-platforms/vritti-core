@@ -30,16 +30,20 @@ import {
   taxJurisdictions,
 } from '@/db/schema';
 
+const originJurisdictions = alias(taxJurisdictions, 'origin_jurisdictions');
+
 export type TaxGroupRateDetail = TaxGroupRate & {
   taxComponentCode: string;
   taxComponentName: string;
   jurisdictionName: string | null;
+  originJurisdictionName: string | null;
 };
 
 export interface TaxGroupRateSlot {
   taxGroupId: string;
   taxComponentId: string;
   jurisdictionId: string | null;
+  originJurisdictionId: string | null;
   jurisdictionCheck: TaxJurisdictionCheck | null;
   validFrom: string;
   validTo: string | null;
@@ -125,7 +129,11 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // A rate without a jurisdiction applies to the whole country; a named one must lie in the group's country
-  async findJurisdictionOrThrow(jurisdictionId: string | null, countryCode: string): Promise<TaxJurisdiction | null> {
+  async findJurisdictionOrThrow(
+    jurisdictionId: string | null,
+    countryCode: string,
+    field: 'jurisdictionId' | 'originJurisdictionId' = 'jurisdictionId',
+  ): Promise<TaxJurisdiction | null> {
     if (!jurisdictionId) return null;
     const [jurisdiction] = await this.db
       .select()
@@ -136,14 +144,14 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
       throw new BadRequestException({
         label: 'Jurisdiction Not Found',
         detail: 'The selected jurisdiction no longer exists. Pick another one.',
-        errors: [{ field: 'jurisdictionId', message: 'Jurisdiction not found' }],
+        errors: [{ field, message: 'Jurisdiction not found' }],
       });
     }
     if (jurisdiction.countryCode !== countryCode) {
       throw new BadRequestException({
         label: 'Jurisdiction In Another Country',
         detail: `${jurisdiction.name} is in ${jurisdiction.countryCode}, and this group taxes ${countryCode}. Pick a jurisdiction in ${countryCode}.`,
-        errors: [{ field: 'jurisdictionId', message: `Not in ${countryCode}` }],
+        errors: [{ field, message: `Not in ${countryCode}` }],
       });
     }
     return jurisdiction;
@@ -211,7 +219,7 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
     if (!clash) return;
     throw new ConflictException({
       label: 'Overlapping Rate',
-      detail: `This component already has a rate for the same place and jurisdiction check valid from ${clash.validFrom} ${clash.validTo ? `to ${clash.validTo}` : 'with no end date'}. End that rate first, or choose dates outside it.`,
+      detail: `This component already has a rate for the same place, origin and jurisdiction check valid from ${clash.validFrom} ${clash.validTo ? `to ${clash.validTo}` : 'with no end date'}. End that rate first, or choose dates outside it.`,
       errors: [{ field: 'validFrom', message: 'Overlaps another rate' }],
     });
   }
@@ -258,7 +266,8 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
     );
   }
 
-  // Matches rates of the same group, component, place and jurisdiction check — none counts as one value of each
+  // Matches rates of the same group, component, place, origin and jurisdiction check — none counts as one value of
+  // each
   private sameSlot(slot: TaxGroupRateSlot): SQL | undefined {
     return and(
       eq(taxGroupRates.taxGroupId, slot.taxGroupId),
@@ -266,19 +275,24 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
       slot.jurisdictionId
         ? eq(taxGroupRates.jurisdictionId, slot.jurisdictionId)
         : isNull(taxGroupRates.jurisdictionId),
+      slot.originJurisdictionId
+        ? eq(taxGroupRates.originJurisdictionId, slot.originJurisdictionId)
+        : isNull(taxGroupRates.originJurisdictionId),
       slot.jurisdictionCheck
         ? eq(taxGroupRates.jurisdictionCheck, slot.jurisdictionCheck)
         : isNull(taxGroupRates.jurisdictionCheck),
     );
   }
 
-  // Selects a rate with its component's code and name and its jurisdiction's name — null for a whole-country rate
+  // Selects a rate with its component's code and name and the names of the jurisdictions it is for — null where it
+  // names none
   private selection() {
     return {
       ...getColumns(taxGroupRates),
       taxComponentCode: taxComponents.code,
       taxComponentName: taxComponents.name,
       jurisdictionName: taxJurisdictions.name,
+      originJurisdictionName: originJurisdictions.name,
     };
   }
 
@@ -287,8 +301,11 @@ export class TaxGroupRatesDomainRepository extends PrimaryBaseRepository<typeof 
     return [{ table: taxComponents, on: eq(taxComponents.id, taxGroupRates.taxComponentId), type: 'inner' }];
   }
 
-  // Joins the jurisdiction, which a whole-country rate does not name
+  // Joins the jurisdictions a rate is supplied in and shipped from, which a whole-country rate does not name
   private leftJoins() {
-    return [{ table: taxJurisdictions, on: eq(taxJurisdictions.id, taxGroupRates.jurisdictionId) }];
+    return [
+      { table: taxJurisdictions, on: eq(taxJurisdictions.id, taxGroupRates.jurisdictionId) },
+      { table: originJurisdictions, on: eq(originJurisdictions.id, taxGroupRates.originJurisdictionId) },
+    ];
   }
 }

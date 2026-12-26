@@ -16,6 +16,7 @@ import {
   PriceScaleBasisValues,
   type PriceScaleType,
   priceElements,
+  UomMeasureValues,
 } from '@/db/schema';
 import { CatalogPriceRecordDto, type CatalogPriceRecordRow } from '../dto/entity/catalog-price-record.dto';
 import type {
@@ -23,6 +24,7 @@ import type {
   PriceRecordScaleDto,
   UpdateCatalogPriceRecordDto,
 } from '../dto/request/catalog-price-record.dto';
+import { LineMeasureValues, measureOfCalculation, measureOfScaleBasis } from '../pricing/price-engine';
 import {
   CatalogPriceRecordsDomainRepository,
   type RecordElementRef,
@@ -93,10 +95,6 @@ export class CatalogPriceRecordsDomainService {
       offeringVariantId: data.offeringVariantId ?? null,
       categoryId: data.categoryId ?? null,
       taxClassId: data.taxClassId ?? null,
-      departureCountryCode: data.departureCountryCode ?? null,
-      departureRegion: data.departureRegion ?? null,
-      destinationCountryCode: data.destinationCountryCode ?? null,
-      destinationRegion: data.destinationRegion ?? null,
     };
     if (!(await this.repository.keyRefsExist(key))) {
       throw new NotFoundException(
@@ -203,15 +201,16 @@ export class CatalogPriceRecordsDomainService {
     if (!element.isActive || element.source !== PriceElementSourceValues.RECORD) {
       throw new BadRequestException({
         label: 'No Records For This Element',
-        detail: `"${element.name}" is inactive or takes its value from the MRP or the cost, so it has no records.`,
+        detail: `"${element.name}" is inactive or does not take its value from price records, so it has no records.`,
         errors: [{ field: 'priceElementId', message: 'This element has no records' }],
       });
     }
     return element;
   }
 
-  // The units a record is entered in: an amount per unit is for a quantity of a unit, a percent and a fixed amount
-  // name none; scales by quantity are counted in their own unit. A record for one item is refused in a unit that item cannot be counted in
+  // The units a record is entered in: an amount per unit, weight or volume is for a quantity of a unit of that kind, a
+  // percent and a fixed amount name none; scales by quantity, weight or volume are counted in their own unit. A record
+  // for one item is refused in a unit of quantity that item cannot be counted in
   private async unitsOf(
     element: RecordElementRef,
     data: { uomId?: string; perQuantity?: number; scaleUomId?: string; scaleType?: PriceScaleType },
@@ -223,7 +222,9 @@ export class CatalogPriceRecordsDomainService {
     scaleUomId: string | null;
     scaleType: PriceScaleType | null;
   }> {
-    const perUnit = element.calculation === PriceCalculationValues.AMOUNT_PER_UNIT;
+    const amountPer = measureOfCalculation(element.calculation);
+    const scaledBy = measureOfScaleBasis(element.scaleBasis);
+    const perUnit = amountPer !== undefined;
     if (!perUnit && (data.uomId || data.perQuantity !== undefined)) {
       throw new BadRequestException({
         label: 'No Unit Here',
@@ -234,7 +235,7 @@ export class CatalogPriceRecordsDomainService {
     if (perUnit && !data.uomId) {
       throw new BadRequestException({
         label: 'Unit Required',
-        detail: `"${element.name}" is an amount per unit. Pick the unit the amount is for.`,
+        detail: `"${element.name}" is an amount per a unit. Pick the unit the amount is for.`,
         errors: [{ field: 'uomId', message: 'Unit is required' }],
       });
     }
@@ -245,13 +246,13 @@ export class CatalogPriceRecordsDomainService {
         errors: [{ field: 'perQuantity', message: 'Quantity is required' }],
       });
     }
-    const needsScaleUnit = hasScales && element.scaleBasis === PriceScaleBasisValues.QUANTITY;
+    const needsScaleUnit = hasScales && scaledBy !== undefined;
     if (needsScaleUnit !== Boolean(data.scaleUomId)) {
       throw new BadRequestException({
         label: needsScaleUnit ? 'Scale Unit Required' : 'No Scale Unit Here',
         detail: needsScaleUnit
-          ? 'Pick the unit the scale quantities are in.'
-          : 'A scale unit is only for a record with scales by quantity.',
+          ? 'Pick the unit the scales are counted in.'
+          : 'A scale unit is only for a record with scales by quantity, weight or volume.',
         errors: [{ field: 'scaleUomId', message: needsScaleUnit ? 'Scale unit is required' : 'Leave empty' }],
       });
     }
@@ -271,18 +272,41 @@ export class CatalogPriceRecordsDomainService {
     }
 
     const named = [data.uomId, data.scaleUomId].flatMap((id) => (id ? [id] : []));
-    const unitNames = await this.repository.findUnits(named);
-    if (named.some((id) => !unitNames.has(id))) throw new NotFoundException('Unit not found.');
+    const units = await this.repository.findUnits(named);
+    const counted: string[] = [];
+    const entered = [
+      { field: 'uomId' as const, id: data.uomId, measure: amountPer },
+      { field: 'scaleUomId' as const, id: data.scaleUomId, measure: scaledBy },
+    ];
+    for (const { field, id, measure } of entered) {
+      if (!id || !measure) continue;
+      const unit = units.get(id);
+      if (!unit) throw new NotFoundException('Unit not found.');
+      if (measure === LineMeasureValues.QUANTITY) {
+        counted.push(id);
+        continue;
+      }
+      // A weight or a volume is entered in a unit of the organization's weights or volumes
+      const needed = measure === LineMeasureValues.VOLUME ? UomMeasureValues.VOLUME : UomMeasureValues.WEIGHT;
+      if (unit.measure !== needed) {
+        const kind = needed === UomMeasureValues.VOLUME ? 'volume' : 'weight';
+        throw new BadRequestException({
+          label: `Not A Unit Of ${needed === UomMeasureValues.VOLUME ? 'Volume' : 'Weight'}`,
+          detail: `"${element.name}" is counted by ${kind}, and ${unit.name} is not a unit of ${kind}. Pick a unit of the dimension that holds the organization's ${kind}s.`,
+          errors: [{ field, message: `Not a unit of ${kind}` }],
+        });
+      }
+    }
 
-    if (offeringVariantId && named.length > 0) {
+    if (offeringVariantId && counted.length > 0) {
       const variant = await this.repository.findVariantUnit(offeringVariantId);
       if (!variant) throw new NotFoundException('The item of this record no longer exists.');
-      const factors = (await this.pricing.unitsPerSalesUnit([variant], named)).get(variant.offeringVariantId);
-      const unusable = named.find((id) => !factors?.has(id));
+      const factors = (await this.pricing.unitsPerSalesUnit([variant], counted)).get(variant.offeringVariantId);
+      const unusable = counted.find((id) => !factors?.has(id));
       if (unusable) {
         throw new BadRequestException({
           label: 'Unit Not Convertible',
-          detail: `"${variant.code}" cannot be counted in ${unitNames.get(unusable)}. Pick its sales unit, a unit of the same group, or a unit its item has a conversion for.`,
+          detail: `"${variant.code}" cannot be counted in ${units.get(unusable)?.name}. Pick its sales unit, a unit of the same group, or a unit its item has a conversion for.`,
           errors: [{ field: unusable === data.uomId ? 'uomId' : 'scaleUomId', message: 'Not a unit of this item' }],
         });
       }
@@ -337,7 +361,7 @@ export class CatalogPriceRecordsDomainService {
     if (!amount || percent !== undefined) {
       throw new BadRequestException({
         label: 'Amount Required',
-        detail: `"${element.name}" is an amount per unit.`,
+        detail: `"${element.name}" is an amount.`,
         errors: [{ field: `${fieldPrefix}amount`, message: 'Amount is required' }],
       });
     }
@@ -445,10 +469,6 @@ export class CatalogPriceRecordsDomainService {
     offeringVariantId?: string;
     categoryId?: string;
     taxClassId?: string;
-    departureCountryCode?: string;
-    departureRegion?: string;
-    destinationCountryCode?: string;
-    destinationRegion?: string;
   }): PriceKeyField[] {
     return [
       ...(data.partyId ? [PriceKeyFieldValues.CUSTOMER] : []),
@@ -457,10 +477,6 @@ export class CatalogPriceRecordsDomainService {
       ...(data.offeringVariantId ? [PriceKeyFieldValues.ITEM] : []),
       ...(data.categoryId ? [PriceKeyFieldValues.CATEGORY] : []),
       ...(data.taxClassId ? [PriceKeyFieldValues.ITEM_TAX_CLASS] : []),
-      ...(data.departureCountryCode ? [PriceKeyFieldValues.DEPARTURE_COUNTRY] : []),
-      ...(data.departureRegion ? [PriceKeyFieldValues.DEPARTURE_REGION] : []),
-      ...(data.destinationCountryCode ? [PriceKeyFieldValues.DESTINATION_COUNTRY] : []),
-      ...(data.destinationRegion ? [PriceKeyFieldValues.DESTINATION_REGION] : []),
     ];
   }
 }

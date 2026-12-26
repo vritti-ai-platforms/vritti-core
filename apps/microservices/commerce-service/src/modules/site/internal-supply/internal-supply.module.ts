@@ -14,6 +14,7 @@ import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-ord
 import { SiteWorkspacesDomainModule } from '@domain/site-workspaces/site-workspaces.module';
 import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-billing.module';
 import { SupplierLeEnrollmentsDomainModule } from '@domain/supplier-le-enrollments/supplier-le-enrollments.module';
+import { TaxGroupsDomainModule } from '@domain/tax-groups/tax-groups.module';
 import { TransportDocumentRulesDomainModule } from '@domain/transport-document-rules/transport-document-rules.module';
 import { Module } from '@nestjs/common';
 import { InternalShipmentsService } from './services/internal-shipments.service';
@@ -41,6 +42,7 @@ import { TransportDocumentsService } from './services/transport-documents.servic
     PaymentTermsDomainModule,
     PaymentTermRulesDomainModule,
     TransportDocumentRulesDomainModule,
+    TaxGroupsDomainModule,
   ],
   providers: [
     InternalSupplyService,

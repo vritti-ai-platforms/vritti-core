@@ -320,6 +320,8 @@ type UomDimension {
   name: String!
   description: String
   isPhysical: Boolean!
+  measure: String
+  measureBaseSize: Float
   canEdit: Boolean
   canDelete: Boolean
   createdAt: String!
@@ -991,6 +993,8 @@ input CreateUomDimensionInput {
   name: String!
   description: String
   isPhysical: Boolean
+  measure: String
+  measureBaseSize: Float
 }
 
 input UpdateUomDimensionInput {
@@ -998,6 +1002,8 @@ input UpdateUomDimensionInput {
   name: String
   description: String
   isPhysical: Boolean
+  measure: String
+  measureBaseSize: Float
 }
 
 input CreateInventoryItemLocationInput {

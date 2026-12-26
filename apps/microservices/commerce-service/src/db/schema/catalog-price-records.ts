@@ -30,10 +30,6 @@ export const catalogPriceRecords = commerceSchema.table(
     offeringVariantId: uuid('offering_variant_id').references(() => offeringVariants.id, { onDelete: 'cascade' }),
     categoryId: uuid('category_id').references(() => categories.id, { onDelete: 'cascade' }),
     taxClassId: uuid('tax_class_id').references(() => taxClasses.id, { onDelete: 'restrict' }),
-    departureCountryCode: varchar('departure_country_code', { length: 2 }),
-    departureRegion: varchar('departure_region', { length: 100 }),
-    destinationCountryCode: varchar('destination_country_code', { length: 2 }),
-    destinationRegion: varchar('destination_region', { length: 100 }),
     keyFields: priceKeyFieldEnum('key_fields').array().notNull(),
     amount: bigint('amount', { mode: 'bigint' }),
     currencyCode: varchar('currency_code', { length: 3 }),
@@ -53,16 +49,12 @@ export const catalogPriceRecords = commerceSchema.table(
   (table) => [
     check(
       'catalog_price_records_key_fields_chk',
-      sql`(${table.partyId} is not null) = ('CUSTOMER' = any(${table.keyFields}))
-        and (${table.siteId} is not null) = ('SITE' = any(${table.keyFields}))
-        and (${table.priceListId} is not null) = ('PRICE_LIST' = any(${table.keyFields}))
-        and (${table.offeringVariantId} is not null) = ('ITEM' = any(${table.keyFields}))
-        and (${table.categoryId} is not null) = ('CATEGORY' = any(${table.keyFields}))
-        and (${table.taxClassId} is not null) = ('ITEM_TAX_CLASS' = any(${table.keyFields}::text[]))
-        and (${table.departureCountryCode} is not null) = ('DEPARTURE_COUNTRY' = any(${table.keyFields}::text[]))
-        and (${table.departureRegion} is not null) = ('DEPARTURE_REGION' = any(${table.keyFields}::text[]))
-        and (${table.destinationCountryCode} is not null) = ('DESTINATION_COUNTRY' = any(${table.keyFields}::text[]))
-        and (${table.destinationRegion} is not null) = ('DESTINATION_REGION' = any(${table.keyFields}::text[]))`,
+      sql`(${table.partyId} is not null) = ('CUSTOMER' = any(${table.keyFields}::text[]))
+        and (${table.siteId} is not null) = ('SITE' = any(${table.keyFields}::text[]))
+        and (${table.priceListId} is not null) = ('PRICE_LIST' = any(${table.keyFields}::text[]))
+        and (${table.offeringVariantId} is not null) = ('ITEM' = any(${table.keyFields}::text[]))
+        and (${table.categoryId} is not null) = ('CATEGORY' = any(${table.keyFields}::text[]))
+        and (${table.taxClassId} is not null) = ('ITEM_TAX_CLASS' = any(${table.keyFields}::text[]))`,
     ),
     check(
       'catalog_price_records_value_chk',

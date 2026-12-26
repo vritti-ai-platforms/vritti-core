@@ -38,7 +38,8 @@ export const updateOrgInventoryItemSchema = z.object({
 
 export type CreateOrgInventoryItemFormData = z.infer<typeof createOrgInventoryItemSchema>;
 export type UpdateOrgInventoryItemFormData = z.infer<typeof updateOrgInventoryItemSchema>;
-export type UpdateOrgInventoryItemPayload = UpdateOrgInventoryItemFormData & Partial<MeasureFigures>;
+export type UpdateOrgInventoryItemPayload = UpdateOrgInventoryItemFormData &
+  Partial<MeasureFigures> & { netWeight?: number | null };
 export type SiteStockTableResponse = TableResponse<SiteStockTableItemData>;
 export type InventoryItemTableResponse = TableResponse<InventoryItemData>;
 
@@ -131,6 +132,8 @@ export interface CreatedInventoryItem {
 }
 
 export interface InventoryItemData extends MeasureFigures {
+  // The weight of the contents of one primary unit without its packaging, in grams
+  netWeight: number | null;
   id: string;
   name: string;
   sku: string;

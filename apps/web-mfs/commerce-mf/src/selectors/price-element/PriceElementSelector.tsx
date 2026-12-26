@@ -12,6 +12,7 @@ import {
   PRICE_CALCULATION_LABEL,
   PRICE_ELEMENT_KIND_LABEL,
   PRICE_ELEMENT_SOURCE_LABEL,
+  PRICE_SCALE_BASIS_NOUN,
   type PriceElementSelectFields,
   type PriceElementSelectSort,
   type PriceElementSelectSource,
@@ -36,10 +37,10 @@ export type PriceElementSelectorProps<TKeys extends string = never, TClearable e
 function describeElement(option: PriceElementOption): string {
   const { source, calculation, scaleBasis } = option.additionals;
   return [
-    source === PriceElementSourceValues.RECORD
-      ? `${PRICE_CALCULATION_LABEL[calculation]} from price records`
+    source === PriceElementSourceValues.RECORD || source === PriceElementSourceValues.TAX_RULES
+      ? `${PRICE_CALCULATION_LABEL[calculation]} from ${source === PriceElementSourceValues.RECORD ? 'price records' : 'the tax rules'}`
       : `From the ${PRICE_ELEMENT_SOURCE_LABEL[source]}`,
-    scaleBasis === PriceScaleBasisValues.QUANTITY ? 'Quantity scales' : undefined,
+    scaleBasis === PriceScaleBasisValues.NONE ? undefined : `${PRICE_SCALE_BASIS_NOUN[scaleBasis]} scales`,
   ]
     .filter(Boolean)
     .join(' · ');

@@ -29,6 +29,7 @@ const rate = (overrides: Partial<TaxRateRow> = {}): TaxRateRow => ({
   componentCode: 'igst',
   componentName: 'IGST',
   jurisdictionId: null,
+  originJurisdictionId: null,
   jurisdictionCheck: 'DIFFERENT',
   calculation: 'PERCENT',
   base: 'PRICE',
@@ -67,8 +68,8 @@ const input = (overrides: Partial<ResolveTaxesInput> = {}): ResolveTaxesInput =>
   countryCode: 'IN',
   taxDate: '2026-12-15',
   currencyCode: 'INR',
+  originJurisdictionId: TELANGANA,
   placeOfSupplyJurisdictionId: KARNATAKA,
-  sameJurisdiction: false,
   lines: [line()],
   ...overrides,
 });
@@ -110,7 +111,7 @@ describe('TaxResolutionDomainService', () => {
 
   it('charges the components for the same jurisdiction when both are in one', async () => {
     const { service } = setup({});
-    const [resolved] = await service.resolve(input({ placeOfSupplyJurisdictionId: TELANGANA, sameJurisdiction: true }));
+    const [resolved] = await service.resolve(input({ placeOfSupplyJurisdictionId: TELANGANA }));
     expect(resolved.taxes.map((tax) => [tax.componentName, tax.rate, tax.taxAmount])).toEqual([
       ['CGST', '2.5000', 2500n],
       ['SGST/UTGST', '2.5000', 2500n],
@@ -122,7 +123,6 @@ describe('TaxResolutionDomainService', () => {
     const { service } = setup({});
     const [first, second] = await service.resolve(
       input({
-        sameJurisdiction: true,
         placeOfSupplyJurisdictionId: TELANGANA,
         lines: [line({ taxableValue: 1010n }), line({ inventoryItemId: 'item-2', taxableValue: 1030n })],
       }),
@@ -204,5 +204,37 @@ describe('TaxResolutionDomainService', () => {
     const [dear] = await service.resolve(input({ lines: [line({ unitPrice: 300000n })] }));
     expect(dear.taxGroupId).toBe('group-gst-18');
     expect(repository.findClassMappings).toHaveBeenCalledWith('IN', ['class-medicines'], '2026-12-15');
+  });
+
+  it('prefers a rate for where the line ships from over one for anywhere', async () => {
+    const { service } = setup({
+      rates: [rate({ rate: 5 }), rate({ originJurisdictionId: TELANGANA, rate: 3 })],
+    });
+    const [fromTelangana] = await service.resolve(input());
+    expect(fromTelangana.taxes.map((tax) => tax.rate)).toEqual(['3.0000']);
+  });
+
+  it('leaves out a rate for another place the line could ship from', async () => {
+    const { service } = setup({
+      rates: [rate({ rate: 5 }), rate({ originJurisdictionId: KARNATAKA, rate: 3 })],
+    });
+    const [fromTelangana] = await service.resolve(input());
+    expect(fromTelangana.taxes.map((tax) => tax.rate)).toEqual(['5.0000']);
+  });
+
+  it('reads the rules of every class once and taxes any number of lines from them', async () => {
+    const { service, repository } = setup({});
+    const rules = await service.loadRules({ countryCode: 'IN', taxDate: '2026-12-15' });
+    const query = {
+      taxClassId: 'class-medicines',
+      currencyCode: 'INR',
+      originJurisdictionId: TELANGANA,
+      placeOfSupplyJurisdictionId: TELANGANA,
+    };
+    expect(rules.optionsFor(query)[0].rates.map((row) => row.componentName)).toEqual(['CGST', 'SGST/UTGST']);
+    expect(rules.optionsFor({ ...query, placeOfSupplyJurisdictionId: KARNATAKA })[0].rates).toHaveLength(1);
+    expect(repository.findClassMappings).toHaveBeenCalledTimes(1);
+    expect(repository.findClassMappings).toHaveBeenCalledWith('IN', undefined, '2026-12-15');
+    expect(repository.findRates).toHaveBeenCalledTimes(1);
   });
 });

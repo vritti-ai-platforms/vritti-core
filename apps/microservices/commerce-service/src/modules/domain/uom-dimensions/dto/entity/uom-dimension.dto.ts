@@ -1,4 +1,4 @@
-import type { UomDimension } from '@/db/schema';
+import type { UomDimension, UomMeasure } from '@/db/schema';
 import type { DimensionBaseUnitRow } from '../../repositories/uom-dimensions.repository';
 
 export class UomDimensionDto {
@@ -7,6 +7,8 @@ export class UomDimensionDto {
   name: string;
   description: string | null;
   isPhysical: boolean;
+  measure: UomMeasure | null;
+  measureBaseSize: number | null;
   canEdit: boolean;
   canDelete?: boolean;
   baseUnits?: DimensionBaseUnitRow[];
@@ -20,6 +22,8 @@ export class UomDimensionDto {
     dto.name = row.name;
     dto.description = row.description;
     dto.isPhysical = row.isPhysical;
+    dto.measure = row.measure;
+    dto.measureBaseSize = row.measureBaseSize === null ? null : Number(row.measureBaseSize);
     dto.canEdit = true;
     if (hasNoRefs !== undefined) dto.canDelete = hasNoRefs;
     if (baseUnits) dto.baseUnits = baseUnits;

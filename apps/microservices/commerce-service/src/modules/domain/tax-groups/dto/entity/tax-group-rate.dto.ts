@@ -10,6 +10,8 @@ export class TaxGroupRateDto {
   taxComponentName: string;
   jurisdictionId: string | null;
   jurisdictionName: string | null;
+  originJurisdictionId: string | null;
+  originJurisdictionName: string | null;
   jurisdictionCheck: TaxJurisdictionCheck | null;
   calculation: TaxCalculation;
   rate: number | null;
@@ -23,7 +25,12 @@ export class TaxGroupRateDto {
 
   // Maps a rate with its component and jurisdiction names; the amount exists only on an amount-per-measure rate
   static from(
-    entity: TaxGroupRate & { taxComponentCode: string; taxComponentName: string; jurisdictionName: string | null },
+    entity: TaxGroupRate & {
+      taxComponentCode: string;
+      taxComponentName: string;
+      jurisdictionName: string | null;
+      originJurisdictionName: string | null;
+    },
   ): TaxGroupRateDto {
     const today = startOfToday();
     const dto = new TaxGroupRateDto();
@@ -34,6 +41,8 @@ export class TaxGroupRateDto {
     dto.taxComponentName = entity.taxComponentName;
     dto.jurisdictionId = entity.jurisdictionId ?? null;
     dto.jurisdictionName = entity.jurisdictionName ?? null;
+    dto.originJurisdictionId = entity.originJurisdictionId;
+    dto.originJurisdictionName = entity.originJurisdictionName;
     dto.jurisdictionCheck = entity.jurisdictionCheck;
     dto.calculation = entity.calculation;
     dto.rate = entity.rate ?? null;

@@ -20,7 +20,9 @@ import {
   priceSearchSequenceSteps,
   pricingSchemeSteps,
   taxClasses,
+  type UomMeasure,
   uom,
+  uomDimensions,
 } from '@/db/schema';
 import type { CatalogPriceRecordRow, CatalogPriceRecordScaleRow } from '../dto/entity/catalog-price-record.dto';
 
@@ -46,10 +48,6 @@ export interface RecordKey {
   offeringVariantId: string | null;
   categoryId: string | null;
   taxClassId: string | null;
-  departureCountryCode: string | null;
-  departureRegion: string | null;
-  destinationCountryCode: string | null;
-  destinationRegion: string | null;
 }
 
 const recordUnit = alias(uom, 'record_unit');
@@ -154,10 +152,6 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
           sameOrNull(catalogPriceRecords.offeringVariantId, key.offeringVariantId),
           sameOrNull(catalogPriceRecords.categoryId, key.categoryId),
           sameOrNull(catalogPriceRecords.taxClassId, key.taxClassId),
-          sameOrNull(catalogPriceRecords.departureCountryCode, key.departureCountryCode),
-          sameOrNull(catalogPriceRecords.departureRegion, key.departureRegion),
-          sameOrNull(catalogPriceRecords.destinationCountryCode, key.destinationCountryCode),
-          sameOrNull(catalogPriceRecords.destinationRegion, key.destinationRegion),
           validTo === null ? undefined : lte(catalogPriceRecords.validFrom, validTo),
           or(isNull(catalogPriceRecords.validTo), gte(catalogPriceRecords.validTo, validFrom)),
           excludeId ? ne(catalogPriceRecords.id, excludeId) : undefined,
@@ -167,11 +161,16 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
     return row !== undefined;
   }
 
-  // The units among the given ones that exist, by id with their names
-  async findUnits(ids: string[]): Promise<Map<string, string>> {
+  // The units among the given ones that exist, by id, each with its name and, for a unit of the organization's
+  // weights or volumes, which of the two it measures
+  async findUnits(ids: string[]): Promise<Map<string, { name: string; measure: UomMeasure | null }>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.db.select({ id: uom.id, name: uom.name }).from(uom).where(inArray(uom.id, ids));
-    return new Map(rows.map((row) => [row.id, row.name]));
+    const rows = await this.db
+      .select({ id: uom.id, name: uom.name, measure: uomDimensions.measure })
+      .from(uom)
+      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .where(inArray(uom.id, ids));
+    return new Map(rows.map((row) => [row.id, { name: row.name, measure: row.measure }]));
   }
 
   // A variant's sales unit and names, for saying what it can and cannot be counted in

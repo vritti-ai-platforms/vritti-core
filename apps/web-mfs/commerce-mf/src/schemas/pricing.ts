@@ -1,5 +1,6 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
+import { type UomMeasure, UomMeasureValues } from './uom-dimensions';
 
 export const PriceElementKindValues = {
   PRICE: 'PRICE',
@@ -9,7 +10,12 @@ export const PriceElementKindValues = {
 } as const;
 export type PriceElementKind = (typeof PriceElementKindValues)[keyof typeof PriceElementKindValues];
 
-export const PriceElementSourceValues = { RECORD: 'RECORD', MRP: 'MRP', COST: 'COST' } as const;
+export const PriceElementSourceValues = {
+  RECORD: 'RECORD',
+  MRP: 'MRP',
+  COST: 'COST',
+  TAX_RULES: 'TAX_RULES',
+} as const;
 export type PriceElementSource = (typeof PriceElementSourceValues)[keyof typeof PriceElementSourceValues];
 
 export const PriceCalculationValues = {
@@ -17,6 +23,9 @@ export const PriceCalculationValues = {
   AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
   FIXED_AMOUNT: 'FIXED_AMOUNT',
   PERCENT_INCLUDED: 'PERCENT_INCLUDED',
+  AMOUNT_PER_GROSS_WEIGHT: 'AMOUNT_PER_GROSS_WEIGHT',
+  AMOUNT_PER_NET_WEIGHT: 'AMOUNT_PER_NET_WEIGHT',
+  AMOUNT_PER_VOLUME: 'AMOUNT_PER_VOLUME',
 } as const;
 export type PriceCalculation = (typeof PriceCalculationValues)[keyof typeof PriceCalculationValues];
 
@@ -25,8 +34,46 @@ export function isPercentCalculation(calculation: PriceCalculation | undefined):
   return calculation === PriceCalculationValues.PERCENT || calculation === PriceCalculationValues.PERCENT_INCLUDED;
 }
 
-export const PriceScaleBasisValues = { NONE: 'NONE', QUANTITY: 'QUANTITY', VALUE: 'VALUE' } as const;
+export const PriceScaleBasisValues = {
+  NONE: 'NONE',
+  QUANTITY: 'QUANTITY',
+  VALUE: 'VALUE',
+  GROSS_WEIGHT: 'GROSS_WEIGHT',
+  NET_WEIGHT: 'NET_WEIGHT',
+  VOLUME: 'VOLUME',
+} as const;
 export type PriceScaleBasis = (typeof PriceScaleBasisValues)[keyof typeof PriceScaleBasisValues];
+
+// The kind of unit an amount of a calculation is per: any unit for an amount per unit, a unit of the organization's
+// weights or volumes for an amount per weight or volume; none for a percent or a fixed amount
+export function unitOfCalculation(calculation: PriceCalculation | undefined): 'ANY' | UomMeasure | undefined {
+  switch (calculation) {
+    case PriceCalculationValues.AMOUNT_PER_UNIT:
+      return 'ANY';
+    case PriceCalculationValues.AMOUNT_PER_GROSS_WEIGHT:
+    case PriceCalculationValues.AMOUNT_PER_NET_WEIGHT:
+      return UomMeasureValues.WEIGHT;
+    case PriceCalculationValues.AMOUNT_PER_VOLUME:
+      return UomMeasureValues.VOLUME;
+    default:
+      return undefined;
+  }
+}
+
+// The kind of unit the scales of a scale basis are counted in; none without scales and for scales by value
+export function unitOfScaleBasis(scaleBasis: PriceScaleBasis | undefined): 'ANY' | UomMeasure | undefined {
+  switch (scaleBasis) {
+    case PriceScaleBasisValues.QUANTITY:
+      return 'ANY';
+    case PriceScaleBasisValues.GROSS_WEIGHT:
+    case PriceScaleBasisValues.NET_WEIGHT:
+      return UomMeasureValues.WEIGHT;
+    case PriceScaleBasisValues.VOLUME:
+      return UomMeasureValues.VOLUME;
+    default:
+      return undefined;
+  }
+}
 
 export const PriceScaleTypeValues = { FROM: 'FROM', TO: 'TO', GRADUATED: 'GRADUATED' } as const;
 export type PriceScaleType = (typeof PriceScaleTypeValues)[keyof typeof PriceScaleTypeValues];
@@ -39,10 +86,6 @@ export const PriceKeyFieldValues = {
   ITEM: 'ITEM',
   CATEGORY: 'CATEGORY',
   ITEM_TAX_CLASS: 'ITEM_TAX_CLASS',
-  DEPARTURE_COUNTRY: 'DEPARTURE_COUNTRY',
-  DEPARTURE_REGION: 'DEPARTURE_REGION',
-  DESTINATION_COUNTRY: 'DESTINATION_COUNTRY',
-  DESTINATION_REGION: 'DESTINATION_REGION',
 } as const;
 export type PriceKeyField = (typeof PriceKeyFieldValues)[keyof typeof PriceKeyFieldValues];
 
@@ -59,21 +102,36 @@ export const PRICE_ELEMENT_SOURCE_LABEL: Record<PriceElementSource, string> = {
   RECORD: 'Price records',
   MRP: 'MRP',
   COST: 'Cost',
+  TAX_RULES: 'Tax rules',
 };
 export const PRICE_CALCULATION_LABEL: Record<PriceCalculation, string> = {
   PERCENT: 'Percent',
   AMOUNT_PER_UNIT: 'Amount per unit',
   FIXED_AMOUNT: 'Fixed amount',
   PERCENT_INCLUDED: 'Percent included in the price',
+  AMOUNT_PER_GROSS_WEIGHT: 'Amount per gross weight',
+  AMOUNT_PER_NET_WEIGHT: 'Amount per net weight',
+  AMOUNT_PER_VOLUME: 'Amount per volume',
 };
 export const PRICE_SCALE_BASIS_LABEL: Record<PriceScaleBasis, string> = {
   NONE: 'No scales',
   QUANTITY: 'By quantity',
   VALUE: 'By value',
+  GROSS_WEIGHT: 'By gross weight',
+  NET_WEIGHT: 'By net weight',
+  VOLUME: 'By volume',
+};
+// What the scales of a scale basis are counted by, as a heading names it
+export const PRICE_SCALE_BASIS_NOUN: Record<Exclude<PriceScaleBasis, 'NONE'>, string> = {
+  QUANTITY: 'Quantity',
+  VALUE: 'Value',
+  GROSS_WEIGHT: 'Gross Weight',
+  NET_WEIGHT: 'Net Weight',
+  VOLUME: 'Volume',
 };
 export const PRICE_SCALE_TYPE_LABEL: Record<PriceScaleType, string> = {
-  FROM: 'From a quantity',
-  TO: 'Up to a quantity',
+  FROM: 'From',
+  TO: 'Up to',
   GRADUATED: 'Graduated',
 };
 export const PRICE_KEY_FIELD_LABEL: Record<PriceKeyField, string> = {
@@ -83,10 +141,6 @@ export const PRICE_KEY_FIELD_LABEL: Record<PriceKeyField, string> = {
   ITEM: 'Item',
   CATEGORY: 'Category',
   ITEM_TAX_CLASS: 'Item tax class',
-  DEPARTURE_COUNTRY: 'Departure country',
-  DEPARTURE_REGION: 'Departure region',
-  DESTINATION_COUNTRY: 'Destination country',
-  DESTINATION_REGION: 'Destination region',
 };
 // What a key with no fields means: a record that is for everyone and everything
 export const NO_KEY_FIELDS_LABEL = 'Everyone, everything';

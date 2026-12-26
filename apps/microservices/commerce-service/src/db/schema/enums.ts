@@ -964,12 +964,18 @@ export const PriceElementKindValues = {
   TAX: 'TAX',
 } as const satisfies Record<PriceElementKind, PriceElementKind>;
 
-export const priceElementSourceEnum = commerceSchema.enum('price_element_source', ['RECORD', 'MRP', 'COST']);
+export const priceElementSourceEnum = commerceSchema.enum('price_element_source', [
+  'RECORD',
+  'MRP',
+  'COST',
+  'TAX_RULES',
+]);
 export type PriceElementSource = (typeof priceElementSourceEnum.enumValues)[number];
 export const PriceElementSourceValues = {
   RECORD: 'RECORD',
   MRP: 'MRP',
   COST: 'COST',
+  TAX_RULES: 'TAX_RULES',
 } as const satisfies Record<PriceElementSource, PriceElementSource>;
 
 export const priceCalculationEnum = commerceSchema.enum('price_calculation', [
@@ -977,6 +983,9 @@ export const priceCalculationEnum = commerceSchema.enum('price_calculation', [
   'AMOUNT_PER_UNIT',
   'FIXED_AMOUNT',
   'PERCENT_INCLUDED',
+  'AMOUNT_PER_GROSS_WEIGHT',
+  'AMOUNT_PER_NET_WEIGHT',
+  'AMOUNT_PER_VOLUME',
 ]);
 export type PriceCalculation = (typeof priceCalculationEnum.enumValues)[number];
 export const PriceCalculationValues = {
@@ -984,6 +993,9 @@ export const PriceCalculationValues = {
   AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
   FIXED_AMOUNT: 'FIXED_AMOUNT',
   PERCENT_INCLUDED: 'PERCENT_INCLUDED',
+  AMOUNT_PER_GROSS_WEIGHT: 'AMOUNT_PER_GROSS_WEIGHT',
+  AMOUNT_PER_NET_WEIGHT: 'AMOUNT_PER_NET_WEIGHT',
+  AMOUNT_PER_VOLUME: 'AMOUNT_PER_VOLUME',
 } as const satisfies Record<PriceCalculation, PriceCalculation>;
 
 // What a price record can be keyed by. A search step and a record each name a set of these, kept in this order
@@ -994,10 +1006,6 @@ export const priceKeyFieldEnum = commerceSchema.enum('price_key_field', [
   'ITEM',
   'CATEGORY',
   'ITEM_TAX_CLASS',
-  'DEPARTURE_COUNTRY',
-  'DEPARTURE_REGION',
-  'DESTINATION_COUNTRY',
-  'DESTINATION_REGION',
 ]);
 export type PriceKeyField = (typeof priceKeyFieldEnum.enumValues)[number];
 export const PriceKeyFieldValues = {
@@ -1007,10 +1015,6 @@ export const PriceKeyFieldValues = {
   ITEM: 'ITEM',
   CATEGORY: 'CATEGORY',
   ITEM_TAX_CLASS: 'ITEM_TAX_CLASS',
-  DEPARTURE_COUNTRY: 'DEPARTURE_COUNTRY',
-  DEPARTURE_REGION: 'DEPARTURE_REGION',
-  DESTINATION_COUNTRY: 'DESTINATION_COUNTRY',
-  DESTINATION_REGION: 'DESTINATION_REGION',
 } as const satisfies Record<PriceKeyField, PriceKeyField>;
 export const PRICE_KEY_FIELD_ORDER: readonly PriceKeyField[] = priceKeyFieldEnum.enumValues;
 
@@ -1021,13 +1025,32 @@ export const PricingSchemeStepKindValues = {
   SUBTOTAL: 'SUBTOTAL',
 } as const satisfies Record<PricingSchemeStepKind, PricingSchemeStepKind>;
 
-export const priceScaleBasisEnum = commerceSchema.enum('price_scale_basis', ['NONE', 'QUANTITY', 'VALUE']);
+export const priceScaleBasisEnum = commerceSchema.enum('price_scale_basis', [
+  'NONE',
+  'QUANTITY',
+  'VALUE',
+  'GROSS_WEIGHT',
+  'NET_WEIGHT',
+  'VOLUME',
+]);
 export type PriceScaleBasis = (typeof priceScaleBasisEnum.enumValues)[number];
 export const PriceScaleBasisValues = {
   NONE: 'NONE',
   QUANTITY: 'QUANTITY',
   VALUE: 'VALUE',
+  GROSS_WEIGHT: 'GROSS_WEIGHT',
+  NET_WEIGHT: 'NET_WEIGHT',
+  VOLUME: 'VOLUME',
 } as const satisfies Record<PriceScaleBasis, PriceScaleBasis>;
+
+// What a unit dimension measures, for the dimensions whose units weigh or fill something. Weights are kept in grams
+// and volumes in millilitres, so a dimension of either says how many of those its base unit comes to
+export const uomMeasureEnum = commerceSchema.enum('uom_measure', ['WEIGHT', 'VOLUME']);
+export type UomMeasure = (typeof uomMeasureEnum.enumValues)[number];
+export const UomMeasureValues = {
+  WEIGHT: 'WEIGHT',
+  VOLUME: 'VOLUME',
+} as const satisfies Record<UomMeasure, UomMeasure>;
 
 export const priceScaleTypeEnum = commerceSchema.enum('price_scale_type', ['FROM', 'TO', 'GRADUATED']);
 export type PriceScaleType = (typeof priceScaleTypeEnum.enumValues)[number];

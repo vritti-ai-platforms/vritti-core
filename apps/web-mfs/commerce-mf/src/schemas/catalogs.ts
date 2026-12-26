@@ -117,10 +117,6 @@ export interface CatalogPriceRecordData {
   categoryName: string | null;
   taxClassId: string | null;
   taxClassName: string | null;
-  departureCountryCode: string | null;
-  departureRegion: string | null;
-  destinationCountryCode: string | null;
-  destinationRegion: string | null;
   amount: CurrencyAmount | null;
   percent: number | null;
   // An amount is for `perQuantity` of the unit; a percent names no unit
@@ -208,25 +204,11 @@ export const createCatalogPriceRecordSchema = z
     offeringVariantId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
     taxClassId: z.uuid().optional(),
-    departureCountryCode: z.string().optional(),
-    departureRegion: z.string().max(100).optional(),
-    destinationCountryCode: z.string().optional(),
-    destinationRegion: z.string().max(100).optional(),
     ...recordValueFields,
   })
   .superRefine((data, context) => {
     const need = (
-      field:
-        | 'partyId'
-        | 'siteId'
-        | 'priceListId'
-        | 'offeringVariantId'
-        | 'categoryId'
-        | 'taxClassId'
-        | 'departureCountryCode'
-        | 'departureRegion'
-        | 'destinationCountryCode'
-        | 'destinationRegion',
+      field: 'partyId' | 'siteId' | 'priceListId' | 'offeringVariantId' | 'categoryId' | 'taxClassId',
       message: string,
     ) => {
       if (!data[field]) context.addIssue({ code: 'custom', path: [field], message });
@@ -238,10 +220,6 @@ export const createCatalogPriceRecordSchema = z
     if (keyed(PriceKeyFieldValues.ITEM)) need('offeringVariantId', 'Item is required');
     if (keyed(PriceKeyFieldValues.CATEGORY)) need('categoryId', 'Category is required');
     if (keyed(PriceKeyFieldValues.ITEM_TAX_CLASS)) need('taxClassId', 'Tax class is required');
-    if (keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY)) need('departureCountryCode', 'Country is required');
-    if (keyed(PriceKeyFieldValues.DEPARTURE_REGION)) need('departureRegion', 'Region is required');
-    if (keyed(PriceKeyFieldValues.DESTINATION_COUNTRY)) need('destinationCountryCode', 'Country is required');
-    if (keyed(PriceKeyFieldValues.DESTINATION_REGION)) need('destinationRegion', 'Region is required');
     refineRecordValue(data, context);
   });
 export const updateCatalogPriceRecordSchema = z.object(recordValueFields).superRefine(refineRecordValue);
@@ -265,10 +243,6 @@ export interface CatalogPriceRecordPayload {
   offeringVariantId?: string;
   categoryId?: string;
   taxClassId?: string;
-  departureCountryCode?: string;
-  departureRegion?: string;
-  destinationCountryCode?: string;
-  destinationRegion?: string;
   amount?: CurrencyAmount;
   percent?: number;
   uomId?: string;

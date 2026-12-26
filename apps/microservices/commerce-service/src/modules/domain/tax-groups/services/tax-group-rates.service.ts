@@ -48,7 +48,9 @@ export class TaxGroupRatesDomainService {
     const group = await this.groupsRepository.findByIdOrThrow(data.taxGroupId);
     const component = await this.repository.findComponentOrThrow(data.taxComponentId, group.countryCode);
     const jurisdictionId = data.jurisdictionId ?? null;
+    const originJurisdictionId = data.originJurisdictionId ?? null;
     await this.repository.findJurisdictionOrThrow(jurisdictionId, group.countryCode);
+    await this.repository.findJurisdictionOrThrow(originJurisdictionId, group.countryCode, 'originJurisdictionId');
 
     const values = {
       calculation: data.calculation,
@@ -63,6 +65,7 @@ export class TaxGroupRatesDomainService {
       taxGroupId: group.id,
       taxComponentId: component.id,
       jurisdictionId,
+      originJurisdictionId,
       jurisdictionCheck: data.jurisdictionCheck ?? null,
       validFrom: values.validFrom,
       validTo: values.validTo,
@@ -101,7 +104,10 @@ export class TaxGroupRatesDomainService {
       group.countryCode,
     );
     const jurisdictionId = data.jurisdictionId === undefined ? existing.jurisdictionId : data.jurisdictionId;
+    const originJurisdictionId =
+      data.originJurisdictionId === undefined ? existing.originJurisdictionId : data.originJurisdictionId;
     await this.repository.findJurisdictionOrThrow(jurisdictionId, group.countryCode);
+    await this.repository.findJurisdictionOrThrow(originJurisdictionId, group.countryCode, 'originJurisdictionId');
 
     const calculation = data.calculation ?? existing.calculation;
     const kept = calculation === existing.calculation ? existing : null;
@@ -121,6 +127,7 @@ export class TaxGroupRatesDomainService {
       taxGroupId: group.id,
       taxComponentId: component.id,
       jurisdictionId,
+      originJurisdictionId,
       jurisdictionCheck: data.jurisdictionCheck === undefined ? existing.jurisdictionCheck : data.jurisdictionCheck,
       validFrom: values.validFrom,
       validTo: values.validTo,

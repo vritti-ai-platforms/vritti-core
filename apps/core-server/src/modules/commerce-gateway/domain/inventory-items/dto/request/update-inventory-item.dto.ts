@@ -92,6 +92,17 @@ export class UpdateInventoryItemDto {
 
   @ApiPropertyOptional({
     description:
+      'Weight of the contents of one primary unit without its packaging, in grams (g), greater than 0 with up to 3 decimals and not above the weight; null clears it',
+    type: Number,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  netWeight?: number | null;
+
+  @ApiPropertyOptional({
+    description:
       'Volume of one primary unit, in millilitres (ml), greater than 0 with up to 3 decimals; null clears it',
     type: Number,
     nullable: true,

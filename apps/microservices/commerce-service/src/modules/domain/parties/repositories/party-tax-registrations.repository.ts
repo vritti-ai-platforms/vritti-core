@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, isNotNull, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, getColumns, inArray, isNotNull, isNull, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -21,6 +21,13 @@ export type LegalEntityTaxRegistrationRow = PartyTaxRegistration & {
   jurisdictionName: string | null;
   jurisdictionCode: string | null;
 };
+
+// Where a tax registration is placed: its country and, where it has one, its jurisdiction
+export interface TaxRegistrationPlace {
+  id: string;
+  countryCode: string;
+  jurisdictionId: string | null;
+}
 
 export interface PartyRegistrationPlacement {
   partyId: string;
@@ -73,6 +80,19 @@ export class PartyTaxRegistrationsDomainRepository extends PrimaryBaseRepository
   }
 
   // Clears the primary flag on a party's other registrations, so at most one stays primary
+  // Where each of the given active registrations is placed
+  findPlaces(ids: string[]): Promise<TaxRegistrationPlace[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.db
+      .select({
+        id: partyTaxRegistrations.id,
+        countryCode: partyTaxRegistrations.countryCode,
+        jurisdictionId: partyTaxRegistrations.jurisdictionId,
+      })
+      .from(partyTaxRegistrations)
+      .where(and(inArray(partyTaxRegistrations.id, ids), eq(partyTaxRegistrations.isActive, true)));
+  }
+
   async clearPrimary(partyId: string, exceptId: string): Promise<void> {
     await this.db
       .update(partyTaxRegistrations)

@@ -201,6 +201,16 @@ export class InventoryItemsDomainService {
       }
     }
 
+    const weight = data.weight === undefined ? existing.weight : data.weight;
+    const netWeight = data.netWeight === undefined ? existing.netWeight : data.netWeight;
+    if (weight !== null && netWeight !== null && netWeight > weight) {
+      throw new BadRequestException({
+        label: 'Net Weight Above Gross',
+        detail: `"${existing.name}" weighs ${weight} g with its packaging, so its contents cannot weigh ${netWeight} g.`,
+        errors: [{ field: 'netWeight', message: 'Must not be above the weight' }],
+      });
+    }
+
     const updated = await this.repository.update(id, { ...data, displayUomId });
     this.logger.log(`Updated inventory item: ${updated.name} (${updated.sku})`);
     return {

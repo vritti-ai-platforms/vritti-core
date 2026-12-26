@@ -1,4 +1,4 @@
-import { Field, ID, ObjectType } from '@nestjs/graphql';
+import { Field, Float, ID, ObjectType } from '@nestjs/graphql';
 
 // Mirrors UomDimensionResponseDto — the UOM Dimension cards the mobile UOM screen lists.
 @ObjectType()
@@ -17,6 +17,12 @@ export class UomDimension {
 
   @Field(() => Boolean)
   isPhysical: boolean;
+
+  @Field(() => String, { nullable: true })
+  measure: string | null;
+
+  @Field(() => Float, { nullable: true })
+  measureBaseSize: number | null;
 
   @Field(() => Boolean, { nullable: true })
   canEdit?: boolean;

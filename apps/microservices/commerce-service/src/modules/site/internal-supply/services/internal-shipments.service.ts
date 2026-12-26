@@ -19,6 +19,7 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
+import { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { InternalServerErrorException } from '@vritti/api-sdk/exceptions';
@@ -68,6 +69,7 @@ export class InternalShipmentsService {
     private readonly paymentTermsService: PaymentTermsDomainService,
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
+    private readonly taxResolutionService: TaxResolutionDomainService,
   ) {}
 
   // Moves what a delivery took to the other site, in the caller's transaction at the supplying site: each quant arrives
@@ -197,31 +199,34 @@ export class InternalShipmentsService {
     if (!po) throw new InternalServerErrorException(`${delivery.deliveryNumber} carries no PO line.`);
     const payment = terms.paymentTermId === null ? null : await this.paymentOf(terms.paymentTermId, today);
     const currencyCode = terms.currencyCode as CurrencyCode;
-    const invoice = await this.customerBillingService.createForB2bDelivery({
-      siteId: delivery.siteId,
-      legalEntityId: delivery.legalEntityId,
-      partyId: this.partyOf(delivery),
-      outboundDeliveryId: delivery.id,
-      buyerSiteId: receivingSiteId,
-      buyerLegalEntityId: terms.buyerLegalEntityId,
-      sellerRegistrationId,
-      buyerRegistrationId,
-      invoiceDate: today,
-      fiscalYearStartMonth: terms.fiscalYearStartMonth,
-      currencyCode,
-      sellerAddress: terms.sellerAddress,
-      buyerAddress: delivery.shipToAddress,
-      createdBy: null,
-      payment,
-      lines: lines.map((line) => ({
-        outboundDeliveryItemId: line.deliveryItemId,
-        inventoryItemId: line.inventoryItemId,
-        uomId: line.uomId,
-        unitQty: line.stockQty.toString(),
-        stockQty: line.stockQty.toString(),
-        taxableValue: line.value,
-      })),
-    });
+    const invoice = await this.customerBillingService.createForB2bDelivery(
+      {
+        siteId: delivery.siteId,
+        legalEntityId: delivery.legalEntityId,
+        partyId: this.partyOf(delivery),
+        outboundDeliveryId: delivery.id,
+        buyerSiteId: receivingSiteId,
+        buyerLegalEntityId: terms.buyerLegalEntityId,
+        sellerRegistrationId,
+        buyerRegistrationId,
+        invoiceDate: today,
+        fiscalYearStartMonth: terms.fiscalYearStartMonth,
+        currencyCode,
+        sellerAddress: terms.sellerAddress,
+        buyerAddress: delivery.shipToAddress,
+        createdBy: null,
+        payment,
+        lines: lines.map((line) => ({
+          outboundDeliveryItemId: line.deliveryItemId,
+          inventoryItemId: line.inventoryItemId,
+          uomId: line.uomId,
+          unitQty: line.stockQty.toString(),
+          stockQty: line.stockQty.toString(),
+          taxableValue: line.value,
+        })),
+      },
+      (taxes) => this.taxResolutionService.resolve(taxes),
+    );
     const billedByItem = new Map(invoice.lines.map((billed) => [billed.outboundDeliveryItemId, billed]));
 
     await this.siteWorkspacesService.runAtSite(

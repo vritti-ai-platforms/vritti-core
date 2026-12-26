@@ -243,7 +243,11 @@ export class UomDomainService {
       case UomSelectModeValues.QUOTATION:
         return this.uomRepository.findForQuotationUnitSelectOptions(page, query.quotationId, query.inventoryItemId);
       default:
-        return this.uomRepository.findForUnitSelectOptions(page, { dimensionId: query.dimensionId, kind: query.kind });
+        return this.uomRepository.findForUnitSelectOptions(page, {
+          dimensionId: query.dimensionId,
+          kind: query.kind,
+          measure: query.measure,
+        });
     }
   }
 

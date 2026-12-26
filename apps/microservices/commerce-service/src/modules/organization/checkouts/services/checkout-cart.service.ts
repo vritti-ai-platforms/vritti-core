@@ -32,6 +32,7 @@ export class CheckoutCartService {
       legalEntityId: site.legalEntityId,
       currencyCode: catalog.currencyCode,
       timezone: site.timezone,
+      registrationId: site.registrationId,
     }));
     const priced = await this.pricing.priceCartLines(catalog, cart, await this.carts.findLines(cart.id), sites);
     const lines = priced

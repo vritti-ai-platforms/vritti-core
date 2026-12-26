@@ -92,6 +92,7 @@ export class PurchasingOrganizationSiteDomainRepository extends PrimaryBaseRepos
         legalEntityId: sites.legalEntityId,
         currencyCode: legalEntities.currencyCode,
         timezone: sites.timezone,
+        registrationId: sites.registrationId,
       })
       .from(purchasingOrganizationSites)
       .innerJoin(sites, eq(sites.id, purchasingOrganizationSites.siteId))
@@ -108,6 +109,7 @@ export class PurchasingOrganizationSiteDomainRepository extends PrimaryBaseRepos
         legalEntityId: sites.legalEntityId,
         currencyCode: legalEntities.currencyCode,
         timezone: sites.timezone,
+        registrationId: sites.registrationId,
       })
       .from(sites)
       .innerJoin(legalEntities, eq(legalEntities.id, sites.legalEntityId))

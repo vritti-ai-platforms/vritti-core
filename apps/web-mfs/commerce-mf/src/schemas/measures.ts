@@ -52,6 +52,17 @@ export const measureFiguresSchema = z.object({
 
 export type MeasureFiguresFormData = z.infer<typeof measureFiguresSchema>;
 
+// An item's own figures: those of any unit, and the weight of its contents without the packaging
+export const itemFiguresSchema = measureFiguresSchema
+  .extend({ netWeight: optionalMeasure })
+  .superRefine((data, context) => {
+    if (data.weight !== null && data.netWeight !== null && data.netWeight > data.weight) {
+      context.addIssue({ code: 'custom', path: ['netWeight'], message: 'Must not be above the weight' });
+    }
+  });
+
+export type ItemFiguresFormData = z.infer<typeof itemFiguresSchema>;
+
 export const EMPTY_MEASURE_FIGURES: MeasureFigures = {
   weight: null,
   volume: null,

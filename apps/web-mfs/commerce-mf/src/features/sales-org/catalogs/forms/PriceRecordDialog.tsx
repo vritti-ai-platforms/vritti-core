@@ -6,7 +6,6 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
-import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -29,6 +28,7 @@ import {
 import {
   isPercentCalculation,
   NO_KEY_FIELDS_LABEL,
+  PRICE_SCALE_BASIS_NOUN,
   PRICE_SCALE_TYPE_LABEL,
   type PriceCalculation,
   PriceCalculationValues,
@@ -40,6 +40,8 @@ import {
   PriceScaleTypeValues,
   priceKeyFieldOptions,
   priceScaleTypeOptions,
+  unitOfCalculation,
+  unitOfScaleBasis,
 } from '@/schemas/pricing';
 import { CategorySelector } from '@/selectors/category';
 import { CompanySelector } from '@/selectors/company';
@@ -66,12 +68,12 @@ function valuePayload(
 ) {
   const isPercent = isPercentCalculation(calculation);
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
-  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const isScaled = scaleBasis !== undefined && scaleBasis !== PriceScaleBasisValues.NONE;
   const scales = isScaled ? scalePayload(data.scales, isPercent, byValue) : [];
   const ownValue = () => {
     if (isPercent) return data.percent === null ? {} : { percent: data.percent };
     if (!data.amount) return {};
-    if (calculation === PriceCalculationValues.FIXED_AMOUNT) return { amount: data.amount };
+    if (unitOfCalculation(calculation) === undefined) return { amount: data.amount };
     return data.uomId && data.perQuantity !== null
       ? { amount: data.amount, uomId: data.uomId, perQuantity: data.perQuantity }
       : { amount: data.amount };
@@ -94,24 +96,11 @@ function keyPayload(data: CreateCatalogPriceRecordFormData) {
     ...(keyed(PriceKeyFieldValues.ITEM) && data.offeringVariantId ? { offeringVariantId: data.offeringVariantId } : {}),
     ...(keyed(PriceKeyFieldValues.CATEGORY) && data.categoryId ? { categoryId: data.categoryId } : {}),
     ...(keyed(PriceKeyFieldValues.ITEM_TAX_CLASS) && data.taxClassId ? { taxClassId: data.taxClassId } : {}),
-    ...(keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY) && data.departureCountryCode
-      ? { departureCountryCode: data.departureCountryCode }
-      : {}),
-    ...(keyed(PriceKeyFieldValues.DEPARTURE_REGION) && data.departureRegion
-      ? { departureRegion: data.departureRegion }
-      : {}),
-    ...(keyed(PriceKeyFieldValues.DESTINATION_COUNTRY) && data.destinationCountryCode
-      ? { destinationCountryCode: data.destinationCountryCode }
-      : {}),
-    ...(keyed(PriceKeyFieldValues.DESTINATION_REGION) && data.destinationRegion
-      ? { destinationRegion: data.destinationRegion }
-      : {}),
   };
 }
 
 // The heading over the level boxes of the scale rows, by how the scales are read
-function scaleLevelHint(scaleType: PriceScaleType | undefined, byValue: boolean) {
-  const what = byValue ? 'Value' : 'Quantity';
+function scaleLevelHint(scaleType: PriceScaleType | undefined, what: string) {
   return scaleType === undefined || scaleType === PriceScaleTypeValues.FROM ? `From ${what}` : `Up To ${what}`;
 }
 
@@ -147,8 +136,6 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
     resolver: zodResolver(createCatalogPriceRecordSchema),
     defaultValues: {
       keyFields: [],
-      departureRegion: '',
-      destinationRegion: '',
       percent: null,
       perQuantity: 1,
       scales: [],
@@ -165,8 +152,11 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
   const scaleBasis = elementPicker.selectedOption?.additionals.scaleBasis;
   const isPercent = isPercentCalculation(calculation);
   const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
+  const amountUnit = unitOfCalculation(calculation);
+  const scaleUnit = unitOfScaleBasis(scaleBasis);
+  const scaleNoun = scaleBasis && scaleBasis !== PriceScaleBasisValues.NONE ? PRICE_SCALE_BASIS_NOUN[scaleBasis] : '';
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
-  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const isScaled = scaleBasis !== undefined && scaleBasis !== PriceScaleBasisValues.NONE;
   const pickedScaleType = elementPicker.selectedOption?.additionals.scaleType;
   const elementScaleType = pickedScaleType === undefined ? null : pickedScaleType;
   const ownScaleType = useWatch({ control: form.control, name: 'scaleType' });
@@ -204,18 +194,6 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
         {keyed(PriceKeyFieldValues.ITEM) && <OfferingVariantSelector name="offeringVariantId" label="Item" />}
         {keyed(PriceKeyFieldValues.CATEGORY) && <CategorySelector name="categoryId" />}
         {keyed(PriceKeyFieldValues.ITEM_TAX_CLASS) && <TaxClassSelector name="taxClassId" label="Item Tax Class" />}
-        {keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY) && (
-          <ISOCountrySelector name="departureCountryCode" label="Departure Country" />
-        )}
-        {keyed(PriceKeyFieldValues.DEPARTURE_REGION) && (
-          <TextField name="departureRegion" label="Departure Region" placeholder="e.g. Telangana" />
-        )}
-        {keyed(PriceKeyFieldValues.DESTINATION_COUNTRY) && (
-          <ISOCountrySelector name="destinationCountryCode" label="Destination Country" />
-        )}
-        {keyed(PriceKeyFieldValues.DESTINATION_REGION) && (
-          <TextField name="destinationRegion" label="Destination Region" placeholder="e.g. Karnataka" />
-        )}
         {isPercent ? (
           <TextField name="percent" label="Percent" placeholder="e.g. 18" type="number" positive />
         ) : isFixed ? (
@@ -224,14 +202,18 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CurrencyField name="amount" label="Amount" currencyCode={catalog.currencyCode} />
             <TextField name="perQuantity" label="Per" placeholder="e.g. 1" type="number" positive />
-            <UomSelector name="uomId" label="Unit" />
+            <UomSelector
+              name="uomId"
+              label="Unit"
+              {...(amountUnit && amountUnit !== 'ANY' ? { measure: amountUnit } : {})}
+            />
           </div>
         )}
         {isScaled && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Typography variant="body2" className="font-medium">
-                {byValue ? 'Value Scales' : 'Quantity Scales'}
+                {scaleNoun} Scales
               </Typography>
               <Button
                 type="button"
@@ -256,11 +238,17 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
                 disabled={elementScaleType !== null}
                 disabledTip="The price element already says how its scales are read"
               />
-              {!byValue && <UomSelector name="scaleUomId" label="Scale Unit" />}
+              {scaleUnit && (
+                <UomSelector
+                  name="scaleUomId"
+                  label="Scale Unit"
+                  {...(scaleUnit !== 'ANY' ? { measure: scaleUnit } : {})}
+                />
+              )}
             </div>
             {scales.fields.length > 0 && (
               <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
-                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, byValue)}</div>
+                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, scaleNoun)}</div>
                 <div className="min-w-0 flex-1">{isPercent ? 'Percent' : 'Amount'}</div>
                 <div className="w-8" />
               </div>
@@ -324,8 +312,11 @@ export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPric
   const scaleBasis = record.priceElementScaleBasis;
   const isPercent = isPercentCalculation(calculation);
   const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
+  const amountUnit = unitOfCalculation(calculation);
+  const scaleUnit = unitOfScaleBasis(scaleBasis);
+  const scaleNoun = scaleBasis && scaleBasis !== PriceScaleBasisValues.NONE ? PRICE_SCALE_BASIS_NOUN[scaleBasis] : '';
   const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
-  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const isScaled = scaleBasis !== undefined && scaleBasis !== PriceScaleBasisValues.NONE;
   const elementScaleType = record.priceElementScaleType;
   const form = useForm<UpdateCatalogPriceRecordFormInput, unknown, UpdateCatalogPriceRecordFormData>({
     resolver: zodResolver(updateCatalogPriceRecordSchema),
@@ -375,14 +366,18 @@ export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPric
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <CurrencyField name="amount" label="Amount" currencyCode={catalog.currencyCode} />
             <TextField name="perQuantity" label="Per" placeholder="e.g. 1" type="number" positive />
-            <UomSelector name="uomId" label="Unit" />
+            <UomSelector
+              name="uomId"
+              label="Unit"
+              {...(amountUnit && amountUnit !== 'ANY' ? { measure: amountUnit } : {})}
+            />
           </div>
         )}
         {isScaled && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Typography variant="body2" className="font-medium">
-                {byValue ? 'Value Scales' : 'Quantity Scales'}
+                {scaleNoun} Scales
               </Typography>
               <Button
                 type="button"
@@ -407,11 +402,17 @@ export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPric
                 disabled={elementScaleType !== null}
                 disabledTip="The price element already says how its scales are read"
               />
-              {!byValue && <UomSelector name="scaleUomId" label="Scale Unit" />}
+              {scaleUnit && (
+                <UomSelector
+                  name="scaleUomId"
+                  label="Scale Unit"
+                  {...(scaleUnit !== 'ANY' ? { measure: scaleUnit } : {})}
+                />
+              )}
             </div>
             {scales.fields.length > 0 && (
               <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
-                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, byValue)}</div>
+                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, scaleNoun)}</div>
                 <div className="min-w-0 flex-1">{isPercent ? 'Percent' : 'Amount'}</div>
                 <div className="w-8" />
               </div>

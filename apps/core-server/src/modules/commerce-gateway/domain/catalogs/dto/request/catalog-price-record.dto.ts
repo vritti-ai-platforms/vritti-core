@@ -1,6 +1,5 @@
 import { PRICE_SCALE_TYPES } from '@commerce/pricing/dto/request/create-price-element.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
@@ -8,16 +7,12 @@ import {
   IsArray,
   IsDateString,
   IsIn,
-  IsISO31661Alpha2,
   IsNumber,
   IsOptional,
   IsPositive,
-  IsString,
   IsUUID,
   Max,
-  MaxLength,
   Min,
-  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -92,38 +87,6 @@ export class CreateCatalogPriceRecordDto {
   @IsUUID('7')
   taxClassId?: string;
 
-  @ApiPropertyOptional({ description: 'For lines shipped from this country', example: 'IN' })
-  @IsOptional()
-  @IsISO31661Alpha2()
-  departureCountryCode?: string;
-
-  @ApiPropertyOptional({
-    description: "For lines shipped from this region, as the country's region list names it",
-    example: 'Telangana',
-  })
-  @IsOptional()
-  @Trim({ nullify: false })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  departureRegion?: string;
-
-  @ApiPropertyOptional({ description: 'For lines shipped to this country', example: 'IN' })
-  @IsOptional()
-  @IsISO31661Alpha2()
-  destinationCountryCode?: string;
-
-  @ApiPropertyOptional({
-    description: "For lines shipped to this region, as the country's region list names it",
-    example: 'Karnataka',
-  })
-  @IsOptional()
-  @Trim({ nullify: false })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(100)
-  destinationRegion?: string;
-
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
     description: "For an element that is an amount per unit, in the catalog's currency",
@@ -139,7 +102,10 @@ export class CreateCatalogPriceRecordDto {
   @Max(1000)
   percent?: number;
 
-  @ApiPropertyOptional({ description: 'The unit an amount is for; required with amount, left out with percent' })
+  @ApiPropertyOptional({
+    description:
+      'The unit an amount is for: a unit of quantity, or of the organization’s weights or volumes where the element is an amount per weight or volume; left out with a percent or a fixed amount',
+  })
   @IsOptional()
   @IsUUID('7')
   uomId?: string;
@@ -151,7 +117,10 @@ export class CreateCatalogPriceRecordDto {
   @Max(999999999.999)
   perQuantity?: number;
 
-  @ApiPropertyOptional({ description: 'The unit the scale quantities are in; required when the record has scales' })
+  @ApiPropertyOptional({
+    description:
+      'The unit the scales are counted in: of quantity, weight or volume as the element is scaled; required when the record has scales that are not by value',
+  })
   @IsOptional()
   @IsUUID('7')
   scaleUomId?: string;
@@ -198,7 +167,10 @@ export class UpdateCatalogPriceRecordDto {
   @Max(1000)
   percent?: number;
 
-  @ApiPropertyOptional({ description: 'The unit an amount is for; required with amount, left out with percent' })
+  @ApiPropertyOptional({
+    description:
+      'The unit an amount is for: a unit of quantity, or of the organization’s weights or volumes where the element is an amount per weight or volume; left out with a percent or a fixed amount',
+  })
   @IsOptional()
   @IsUUID('7')
   uomId?: string;
@@ -210,7 +182,10 @@ export class UpdateCatalogPriceRecordDto {
   @Max(999999999.999)
   perQuantity?: number;
 
-  @ApiPropertyOptional({ description: 'The unit the scale quantities are in; required when the record has scales' })
+  @ApiPropertyOptional({
+    description:
+      'The unit the scales are counted in: of quantity, weight or volume as the element is scaled; required when the record has scales that are not by value',
+  })
   @IsOptional()
   @IsUUID('7')
   scaleUomId?: string;

@@ -30,17 +30,14 @@ function buyerOf(record: CatalogPriceRecordData): string {
   return names.length > 0 ? names.join(' · ') : 'Everyone';
 }
 
-// What a record is for: its item, category, tax class and the places it ships between, whichever it is keyed by
+// What a record is for: its item, category and tax class, whichever it is keyed by
 function itemOf(record: CatalogPriceRecordData): string {
   const item = record.variantCode
     ? record.offeringName
       ? `${record.offeringName} (${record.variantCode})`
       : record.variantCode
     : undefined;
-  const from = record.departureRegion ? record.departureRegion : record.departureCountryCode;
-  const to = record.destinationRegion ? record.destinationRegion : record.destinationCountryCode;
-  const route = from || to ? `${from ? from : 'anywhere'} → ${to ? to : 'anywhere'}` : undefined;
-  const names = [item, record.categoryName, record.taxClassName, route].filter(Boolean);
+  const names = [item, record.categoryName, record.taxClassName].filter(Boolean);
   return names.length > 0 ? names.join(' · ') : 'Everything';
 }
 

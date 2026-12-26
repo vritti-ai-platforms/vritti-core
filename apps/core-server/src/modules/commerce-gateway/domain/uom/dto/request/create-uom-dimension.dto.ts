@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsNumber, IsOptional, IsPositive, IsString, MaxLength, MinLength } from 'class-validator';
+
+export const UOM_MEASURES = ['WEIGHT', 'VOLUME'] as const;
 
 export class CreateUomDimensionDto {
   @Trim({ nullify: false })
@@ -32,4 +34,26 @@ export class CreateUomDimensionDto {
   @IsOptional()
   @IsBoolean()
   isPhysical?: boolean;
+
+  @ApiPropertyOptional({
+    enum: UOM_MEASURES,
+    description:
+      'Says the dimension holds the organization’s weights or its volumes, so prices can be per a weight or a volume in its units; only for a physical dimension, one of each in the organization, sent with measureBaseSize; null clears it',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsIn(UOM_MEASURES)
+  measure?: (typeof UOM_MEASURES)[number] | null;
+
+  @ApiPropertyOptional({
+    description:
+      'How many grams (for weights) or millilitres (for volumes) one of the dimension’s base unit comes to, with up to 6 decimals; sent with measure',
+    example: 1000,
+    type: Number,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @IsPositive()
+  measureBaseSize?: number | null;
 }

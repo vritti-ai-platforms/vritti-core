@@ -46,6 +46,8 @@ export class OrgUomDimensionsService {
       name: dimension.name,
       description: dimension.description,
       isPhysical: dimension.isPhysical,
+      measure: dimension.measure,
+      measureBaseSize: dimension.measureBaseSize,
     };
     const changes = changesBetween(before, fields).filter((change) => !(madePhysical && change.field === 'isPhysical'));
     return this.database.runInTransaction(async () => {

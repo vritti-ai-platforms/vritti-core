@@ -60,6 +60,12 @@ export const RatesTab = ({ taxGroup }: RatesTabProps) => {
         enableSorting: true,
       },
       {
+        accessorKey: 'originJurisdictionName',
+        header: 'Shipped From',
+        cell: ({ row }) =>
+          row.original.originJurisdictionName === null ? 'Anywhere' : row.original.originJurisdictionName,
+      },
+      {
         accessorKey: 'jurisdictionCheck',
         header: 'Jurisdiction Check',
         cell: ({ row }) => {

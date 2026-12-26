@@ -31,6 +31,11 @@ export class CheckoutSiteDto extends CheckoutSiteScopeDto {
   @IsString()
   @MaxLength(32)
   pickupPostalCode: string | null;
+
+  // The tax registration of its legal entity the store sells under; null while the legal entity holds none
+  @IsOptional()
+  @IsUUID('7')
+  registrationId: string | null;
 }
 
 export class ShopperCheckoutsDto {

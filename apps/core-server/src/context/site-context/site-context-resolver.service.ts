@@ -10,7 +10,7 @@ export class SiteContextResolverService {
     private readonly siteRepository: SiteDomainRepository,
   ) {}
 
-  // Resolves a site's context (timezone, LE currency, legal entity) through the cache
+  // Resolves a site's context (timezone, LE currency, legal entity, tax registration) through the cache
   async resolve(siteId: string): Promise<SiteContext> {
     const cached = await this.cache.get(siteId);
     if (cached) return cached;
@@ -24,6 +24,7 @@ export class SiteContextResolverService {
       siteTimezone: workspaceContext.timezone,
       leCurrencyCode: workspaceContext.currencyCode,
       legalEntityId: workspaceContext.legalEntityId,
+      registrationId: workspaceContext.registrationId,
     };
 
     await this.cache.set(siteId, context);

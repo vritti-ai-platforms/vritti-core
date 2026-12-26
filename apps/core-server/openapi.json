@@ -25518,7 +25518,7 @@
     },
     "/commerce-api/org/tax-groups/{id}/rates": {
       "post": {
-        "description": "The component and jurisdiction must be of the group’s country. A PERCENT rate takes `rate`; an AMOUNT_PER_MEASURE rate takes `amount` and `measure`. `jurisdictionCheck` SAME / DIFFERENT limits the rate to supplies within or across jurisdictions (e.g. CGST vs IGST); omit it for a rate that always applies. Rates of one component, jurisdiction (none = the whole country) and jurisdiction check may not overlap in time; a new rate that starts after an open-ended one ends it the day before.",
+        "description": "The component and jurisdiction must be of the group’s country. A PERCENT rate takes `rate`; an AMOUNT_PER_MEASURE rate takes `amount` and `measure`. `jurisdictionCheck` SAME / DIFFERENT limits the rate to supplies within or across jurisdictions (e.g. CGST vs IGST); omit it for a rate that always applies. `originJurisdictionId` limits the rate to goods shipped from that jurisdiction; omit it for goods shipped from anywhere. Rates of one component, jurisdiction (none = the whole country), origin and jurisdiction check may not overlap in time; a new rate that starts after an open-ended one ends it the day before.",
         "operationId": "TaxGroupsGatewayController_createRate",
         "parameters": [
           {
@@ -70845,6 +70845,11 @@
             "description": "Weight of one primary unit, in grams (g), greater than 0 with up to 3 decimals; null clears it",
             "nullable": true
           },
+          "netWeight": {
+            "type": "number",
+            "description": "Weight of the contents of one primary unit without its packaging, in grams (g), greater than 0 with up to 3 decimals and not above the weight; null clears it",
+            "nullable": true
+          },
           "volume": {
             "type": "number",
             "description": "Volume of one primary unit, in millilitres (ml), greater than 0 with up to 3 decimals; null clears it",
@@ -76170,11 +76175,7 @@
                 "PRICE_LIST",
                 "ITEM",
                 "CATEGORY",
-                "ITEM_TAX_CLASS",
-                "DEPARTURE_COUNTRY",
-                "DEPARTURE_REGION",
-                "DESTINATION_COUNTRY",
-                "DESTINATION_REGION"
+                "ITEM_TAX_CLASS"
               ]
             }
           },
@@ -76242,9 +76243,10 @@
             "enum": [
               "RECORD",
               "MRP",
-              "COST"
+              "COST",
+              "TAX_RULES"
             ],
-            "description": "Where its value comes from; only a price may use MRP or COST"
+            "description": "Where its value comes from; only a price may use MRP or COST, only a tax TAX_RULES, the organization’s tax groups and their rates"
           },
           "calculation": {
             "type": "string",
@@ -76252,18 +76254,24 @@
               "PERCENT",
               "AMOUNT_PER_UNIT",
               "FIXED_AMOUNT",
-              "PERCENT_INCLUDED"
+              "PERCENT_INCLUDED",
+              "AMOUNT_PER_GROSS_WEIGHT",
+              "AMOUNT_PER_NET_WEIGHT",
+              "AMOUNT_PER_VOLUME"
             ],
-            "description": "A percent of other steps, an amount per unit, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit"
+            "description": "A percent of other steps, an amount per unit, an amount per the weight the line has with its packaging (gross), without it (net) or per its volume, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit, TAX_RULES a percent"
           },
           "scaleBasis": {
             "type": "string",
             "enum": [
               "NONE",
               "QUANTITY",
-              "VALUE"
+              "VALUE",
+              "GROSS_WEIGHT",
+              "NET_WEIGHT",
+              "VOLUME"
             ],
-            "description": "Lets its price records hold scales, by QUANTITY of the line or by VALUE of what the step is taken of; only for the RECORD source"
+            "description": "Lets its price records hold scales, by QUANTITY of the line, by its GROSS_WEIGHT, NET_WEIGHT or VOLUME, or by VALUE of what the step is taken of; only for the RECORD source"
           },
           "scaleType": {
             "type": "string",
@@ -76474,7 +76482,10 @@
             "enum": [
               "NONE",
               "QUANTITY",
-              "VALUE"
+              "VALUE",
+              "GROSS_WEIGHT",
+              "NET_WEIGHT",
+              "VOLUME"
             ],
             "description": "Switched back to NONE only once none of its price records holds scales"
           },
@@ -76709,7 +76720,8 @@
             "enum": [
               "RECORD",
               "MRP",
-              "COST"
+              "COST",
+              "TAX_RULES"
             ]
           },
           "calculation": {
@@ -76718,7 +76730,10 @@
               "PERCENT",
               "AMOUNT_PER_UNIT",
               "FIXED_AMOUNT",
-              "PERCENT_INCLUDED"
+              "PERCENT_INCLUDED",
+              "AMOUNT_PER_GROSS_WEIGHT",
+              "AMOUNT_PER_NET_WEIGHT",
+              "AMOUNT_PER_VOLUME"
             ]
           },
           "scaleBasis": {
@@ -76726,7 +76741,10 @@
             "enum": [
               "NONE",
               "QUANTITY",
-              "VALUE"
+              "VALUE",
+              "GROSS_WEIGHT",
+              "NET_WEIGHT",
+              "VOLUME"
             ]
           },
           "scaleType": {
@@ -76816,7 +76834,8 @@
             "enum": [
               "RECORD",
               "MRP",
-              "COST"
+              "COST",
+              "TAX_RULES"
             ]
           },
           "priceElementCalculation": {
@@ -76826,7 +76845,10 @@
               "PERCENT",
               "AMOUNT_PER_UNIT",
               "FIXED_AMOUNT",
-              "PERCENT_INCLUDED"
+              "PERCENT_INCLUDED",
+              "AMOUNT_PER_GROSS_WEIGHT",
+              "AMOUNT_PER_NET_WEIGHT",
+              "AMOUNT_PER_VOLUME"
             ]
           },
           "priceElementScaleBasis": {
@@ -76835,7 +76857,10 @@
             "enum": [
               "NONE",
               "QUANTITY",
-              "VALUE"
+              "VALUE",
+              "GROSS_WEIGHT",
+              "NET_WEIGHT",
+              "VOLUME"
             ]
           },
           "label": {
@@ -77598,6 +77623,11 @@
             "description": "Jurisdiction in the group’s country the rate applies in; omit or null for the whole country",
             "nullable": true
           },
+          "originJurisdictionId": {
+            "type": "object",
+            "description": "Jurisdiction in the group’s country the goods ship from for the rate to apply; omit or null for anywhere",
+            "nullable": true
+          },
           "jurisdictionCheck": {
             "type": "string",
             "description": "Same: the supplier and the place of supply are in the same jurisdiction (state); Different: they are not; null: the rate applies either way",
@@ -77747,6 +77777,11 @@
           "jurisdictionId": {
             "type": "object",
             "description": "Jurisdiction in the group’s country; null for the whole country",
+            "nullable": true
+          },
+          "originJurisdictionId": {
+            "type": "object",
+            "description": "Jurisdiction in the group’s country the goods ship from for the rate to apply; omit or null for anywhere",
             "nullable": true
           },
           "jurisdictionCheck": {
@@ -78000,6 +78035,16 @@
             "description": "Jurisdiction name; null for the whole country",
             "nullable": true
           },
+          "originJurisdictionId": {
+            "type": "string",
+            "description": "Jurisdiction the goods ship from for the rate to apply; null for anywhere",
+            "nullable": true
+          },
+          "originJurisdictionName": {
+            "type": "string",
+            "description": "Name of the jurisdiction the goods ship from; null for anywhere",
+            "nullable": true
+          },
           "jurisdictionCheck": {
             "type": "string",
             "description": "Same: the supplier and the place of supply are in the same jurisdiction (state); Different: they are not; null: the rate applies either way",
@@ -78080,6 +78125,8 @@
           "taxComponentName",
           "jurisdictionId",
           "jurisdictionName",
+          "originJurisdictionId",
+          "originJurisdictionName",
           "jurisdictionCheck",
           "calculation",
           "rate",
@@ -78362,6 +78409,21 @@
             "type": "boolean",
             "description": "Whether the dimension is a physical measure (weight, volume, length): it then has one base unit, every other unit deriving from it, and stays physical",
             "default": false
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "VOLUME"
+            ],
+            "description": "Says the dimension holds the organization’s weights or its volumes, so prices can be per a weight or a volume in its units; only for a physical dimension, one of each in the organization, sent with measureBaseSize; null clears it",
+            "nullable": true
+          },
+          "measureBaseSize": {
+            "type": "number",
+            "description": "How many grams (for weights) or millilitres (for volumes) one of the dimension’s base unit comes to, with up to 6 decimals; sent with measure",
+            "example": 1000,
+            "nullable": true
           }
         },
         "required": [
@@ -78440,6 +78502,21 @@
             "type": "boolean",
             "description": "Whether the dimension is a physical measure (weight, volume, length): it then has one base unit, every other unit deriving from it, and stays physical",
             "default": false
+          },
+          "measure": {
+            "type": "string",
+            "enum": [
+              "WEIGHT",
+              "VOLUME"
+            ],
+            "description": "Says the dimension holds the organization’s weights or its volumes, so prices can be per a weight or a volume in its units; only for a physical dimension, one of each in the organization, sent with measureBaseSize; null clears it",
+            "nullable": true
+          },
+          "measureBaseSize": {
+            "type": "number",
+            "description": "How many grams (for weights) or millilitres (for volumes) one of the dimension’s base unit comes to, with up to 6 decimals; sent with measure",
+            "example": 1000,
+            "nullable": true
           },
           "baseUnitId": {
             "type": "string",
@@ -87206,26 +87283,6 @@
             "type": "string",
             "description": "For items of one tax class"
           },
-          "departureCountryCode": {
-            "type": "string",
-            "description": "For lines shipped from this country",
-            "example": "IN"
-          },
-          "departureRegion": {
-            "type": "string",
-            "description": "For lines shipped from this region, as the country's region list names it",
-            "example": "Telangana"
-          },
-          "destinationCountryCode": {
-            "type": "string",
-            "description": "For lines shipped to this country",
-            "example": "IN"
-          },
-          "destinationRegion": {
-            "type": "string",
-            "description": "For lines shipped to this region, as the country's region list names it",
-            "example": "Karnataka"
-          },
           "amount": {
             "description": "For an element that is an amount per unit, in the catalog's currency",
             "allOf": [
@@ -87241,7 +87298,7 @@
           },
           "uomId": {
             "type": "string",
-            "description": "The unit an amount is for; required with amount, left out with percent"
+            "description": "The unit an amount is for: a unit of quantity, or of the organization’s weights or volumes where the element is an amount per weight or volume; left out with a percent or a fixed amount"
           },
           "perQuantity": {
             "type": "number",
@@ -87250,7 +87307,7 @@
           },
           "scaleUomId": {
             "type": "string",
-            "description": "The unit the scale quantities are in; required when the record has scales"
+            "description": "The unit the scales are counted in: of quantity, weight or volume as the element is scaled; required when the record has scales that are not by value"
           },
           "scaleType": {
             "type": "string",
@@ -87337,7 +87394,7 @@
           },
           "uomId": {
             "type": "string",
-            "description": "The unit an amount is for; required with amount, left out with percent"
+            "description": "The unit an amount is for: a unit of quantity, or of the organization’s weights or volumes where the element is an amount per weight or volume; left out with a percent or a fixed amount"
           },
           "perQuantity": {
             "type": "number",
@@ -87346,7 +87403,7 @@
           },
           "scaleUomId": {
             "type": "string",
-            "description": "The unit the scale quantities are in; required when the record has scales"
+            "description": "The unit the scales are counted in: of quantity, weight or volume as the element is scaled; required when the record has scales that are not by value"
           },
           "scaleType": {
             "type": "string",
@@ -87532,7 +87589,10 @@
               "PERCENT",
               "AMOUNT_PER_UNIT",
               "FIXED_AMOUNT",
-              "PERCENT_INCLUDED"
+              "PERCENT_INCLUDED",
+              "AMOUNT_PER_GROSS_WEIGHT",
+              "AMOUNT_PER_NET_WEIGHT",
+              "AMOUNT_PER_VOLUME"
             ]
           },
           "priceElementScaleBasis": {
@@ -87540,7 +87600,10 @@
             "enum": [
               "NONE",
               "QUANTITY",
-              "VALUE"
+              "VALUE",
+              "GROSS_WEIGHT",
+              "NET_WEIGHT",
+              "VOLUME"
             ]
           },
           "priceElementScaleType": {
@@ -87563,11 +87626,7 @@
                 "PRICE_LIST",
                 "ITEM",
                 "CATEGORY",
-                "ITEM_TAX_CLASS",
-                "DEPARTURE_COUNTRY",
-                "DEPARTURE_REGION",
-                "DESTINATION_COUNTRY",
-                "DESTINATION_REGION"
+                "ITEM_TAX_CLASS"
               ]
             }
           },
@@ -87620,22 +87679,6 @@
             "nullable": true
           },
           "taxClassName": {
-            "type": "object",
-            "nullable": true
-          },
-          "departureCountryCode": {
-            "type": "object",
-            "nullable": true
-          },
-          "departureRegion": {
-            "type": "object",
-            "nullable": true
-          },
-          "destinationCountryCode": {
-            "type": "object",
-            "nullable": true
-          },
-          "destinationRegion": {
             "type": "object",
             "nullable": true
           },
@@ -103153,6 +103196,14 @@
             "enum": [
               "base",
               "derived"
+            ]
+          },
+          "measure": {
+            "type": "string",
+            "description": "Only the units of the dimension that holds the organization’s weights, or its volumes",
+            "enum": [
+              "WEIGHT",
+              "VOLUME"
             ]
           }
         },

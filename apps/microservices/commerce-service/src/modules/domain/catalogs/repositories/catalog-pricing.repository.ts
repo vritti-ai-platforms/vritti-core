@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   catalogListings,
@@ -9,6 +9,7 @@ import {
   categories,
   inventoryItemMrps,
   inventoryItems,
+  inventoryItemUomConversions,
   offeringBom,
   offerings,
   offeringVariants,
@@ -19,7 +20,9 @@ import {
   pricingSchemeExclusions,
   pricingSchemeSteps,
   stockUnitsPerUnit,
+  type UomMeasure,
   uom,
+  uomDimensions,
 } from '@/db/schema';
 import type { EngineElement, EngineExclusion, EngineRecord, EngineStep } from '../pricing/price-engine';
 
@@ -56,6 +59,30 @@ export interface VariantUnitSizeRow {
   stockUnitsPerUnit: string | null;
 }
 
+// A unit of the organization's weights or volumes: what it measures and the sizes that say how many grams or
+// millilitres one of it comes to
+export interface MeasureUnitRow {
+  uomId: string;
+  measure: UomMeasure;
+  measureBaseSize: string;
+  baseUomQty: number;
+  uomQty: number;
+}
+
+// One item a variant is made of, with what tells its weight and volume: how much of it in the line's unit, that unit's
+// size in stock units, the item's figures per stock unit and the figures of the line's unit where it is a pack with
+// its own. Weights are in grams and volumes in millilitres
+export interface VariantContentRow {
+  offeringVariantId: string;
+  quantity: string;
+  stockUnitsPerItemUnit: string | null;
+  itemWeight: number | null;
+  itemNetWeight: number | null;
+  itemVolume: number | null;
+  packWeight: number | null;
+  packVolume: number | null;
+}
+
 // The buyer and line values a record's key columns can hold to be of use to a pricing run
 export interface PricingRecordKeys {
   partyId: string | null;
@@ -64,10 +91,6 @@ export interface PricingRecordKeys {
   offeringVariantIds: string[];
   categoryIds: string[];
   taxClassIds: string[];
-  departureCountryCodes: string[];
-  departureRegions: string[];
-  destinationCountryCodes: string[];
-  destinationRegions: string[];
 }
 
 // Reads what the price engine needs: a catalog's records and everything they are matched against
@@ -271,6 +294,52 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
       .where(inArray(offeringVariants.id, offeringVariantIds));
   }
 
+  // Those of the given units that are weights or volumes
+  async findMeasureUnits(uomIds: string[]): Promise<MeasureUnitRow[]> {
+    if (uomIds.length === 0) return [];
+    const rows = await this.db
+      .select({
+        uomId: uom.id,
+        measure: uomDimensions.measure,
+        measureBaseSize: uomDimensions.measureBaseSize,
+        baseUomQty: uom.baseUomQty,
+        uomQty: uom.uomQty,
+      })
+      .from(uom)
+      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .where(and(inArray(uom.id, uomIds), isNotNull(uomDimensions.measure)));
+    return rows.flatMap((row) =>
+      row.measure === null || row.measureBaseSize === null
+        ? []
+        : [{ ...row, measure: row.measure, measureBaseSize: row.measureBaseSize }],
+    );
+  }
+
+  // The items each given variant is made of, with what tells the weight and volume of one sales unit; the arithmetic
+  // is the service's
+  findVariantContents(offeringVariantIds: string[]): Promise<VariantContentRow[]> {
+    if (offeringVariantIds.length === 0) return Promise.resolve([]);
+    const itemUnit = alias(uom, 'item_unit');
+    const pack = alias(inventoryItemUomConversions, 'pack');
+    const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
+    return this.db
+      .select({
+        offeringVariantId: offeringBom.variantId,
+        quantity: sql<string>`${offeringBom.quantity}::text`,
+        stockUnitsPerItemUnit: stockUnitsPerUnit(item, itemUnit),
+        itemWeight: inventoryItems.weight,
+        itemNetWeight: inventoryItems.netWeight,
+        itemVolume: inventoryItems.volume,
+        packWeight: pack.weight,
+        packVolume: pack.volume,
+      })
+      .from(offeringBom)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, offeringBom.inventoryItemId))
+      .innerJoin(itemUnit, eq(itemUnit.id, offeringBom.uomId))
+      .leftJoin(pack, and(eq(pack.inventoryItemId, offeringBom.inventoryItemId), eq(pack.uomId, offeringBom.uomId)))
+      .where(inArray(offeringBom.variantId, offeringVariantIds));
+  }
+
   // The price lists a party and a site are in for a catalog
   async findPriceListIds(catalogId: string, partyId: string | null, siteId: string | null): Promise<string[]> {
     const members = [
@@ -308,10 +377,6 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         offeringVariantId: catalogPriceRecords.offeringVariantId,
         categoryId: catalogPriceRecords.categoryId,
         taxClassId: catalogPriceRecords.taxClassId,
-        departureCountryCode: catalogPriceRecords.departureCountryCode,
-        departureRegion: catalogPriceRecords.departureRegion,
-        destinationCountryCode: catalogPriceRecords.destinationCountryCode,
-        destinationRegion: catalogPriceRecords.destinationRegion,
         amount: catalogPriceRecords.amount,
         percent: catalogPriceRecords.percent,
         perQuantity: catalogPriceRecords.perQuantity,
@@ -332,10 +397,6 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
           oneOf(catalogPriceRecords.offeringVariantId, keys.offeringVariantIds),
           oneOf(catalogPriceRecords.categoryId, keys.categoryIds),
           oneOf(catalogPriceRecords.taxClassId, keys.taxClassIds),
-          oneOf(catalogPriceRecords.departureCountryCode, keys.departureCountryCodes),
-          oneOf(catalogPriceRecords.departureRegion, keys.departureRegions),
-          oneOf(catalogPriceRecords.destinationCountryCode, keys.destinationCountryCodes),
-          oneOf(catalogPriceRecords.destinationRegion, keys.destinationRegions),
         ),
       );
     if (records.length === 0) return [];
