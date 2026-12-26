@@ -37,14 +37,31 @@ export class PriceElementsDomainService {
 
   // Creates a price element; its kind, source and calculation are fixed from here on, its scale basis is not
   async create(data: CreatePriceElementDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
-    if (
-      data.source !== PriceElementSourceValues.RECORD &&
-      data.calculation !== PriceCalculationValues.AMOUNT_PER_UNIT
-    ) {
+    const fromTaxRules = data.source === PriceElementSourceValues.TAX_RULES;
+    const fromItem = data.source === PriceElementSourceValues.MRP || data.source === PriceElementSourceValues.COST;
+    if (fromItem && data.calculation !== PriceCalculationValues.AMOUNT_PER_UNIT) {
       throw new BadRequestException({
         label: 'Invalid Calculation',
         detail: 'A price taken from the MRP or the cost is an amount per unit.',
         errors: [{ field: 'calculation', message: 'The MRP and the cost are amounts per unit' }],
+      });
+    }
+    if (
+      fromTaxRules &&
+      data.calculation !== PriceCalculationValues.PERCENT &&
+      data.calculation !== PriceCalculationValues.PERCENT_INCLUDED
+    ) {
+      throw new BadRequestException({
+        label: 'Invalid Calculation',
+        detail: 'A tax worked out from the tax rules is a percent, on top of the price or already included in it.',
+        errors: [{ field: 'calculation', message: 'The tax rules charge a percent' }],
+      });
+    }
+    if (fromTaxRules && data.kind !== PriceElementKindValues.TAX) {
+      throw new BadRequestException({
+        label: 'Invalid Source',
+        detail: 'Only a tax can be worked out from the tax rules.',
+        errors: [{ field: 'source', message: 'Only for a tax' }],
       });
     }
     if (data.calculation === PriceCalculationValues.PERCENT_INCLUDED && data.kind !== PriceElementKindValues.TAX) {
@@ -54,11 +71,11 @@ export class PriceElementsDomainService {
         errors: [{ field: 'calculation', message: 'Only for a tax' }],
       });
     }
-    if (data.kind !== PriceElementKindValues.PRICE && data.source !== PriceElementSourceValues.RECORD) {
+    if (fromItem && data.kind !== PriceElementKindValues.PRICE) {
       throw new BadRequestException({
         label: 'Invalid Source',
-        detail: 'Only a price can come from the MRP or the cost. A discount, surcharge or tax comes from its records.',
-        errors: [{ field: 'source', message: 'Comes from records' }],
+        detail: 'Only a price can come from the MRP or the cost.',
+        errors: [{ field: 'source', message: 'Only for a price' }],
       });
     }
     PriceElementsDomainService.assertScaleBasis(data.source, data.scaleBasis, data.scaleType);
@@ -84,19 +101,19 @@ export class PriceElementsDomainService {
     };
   }
 
-  // Renames a price element and changes where its records are searched and whether they are scaled by quantity;
-  // scales are switched off only once no record holds any
+  // Renames a price element and changes where its records are searched and what their scales are counted by; that
+  // changes only once no record holds scales
   async update(id: string, data: Omit<UpdatePriceElementDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.requireElement(id);
     PriceElementsDomainService.assertScaleBasis(existing.source, data.scaleBasis, data.scaleType);
     if (
-      data.scaleBasis === PriceScaleBasisValues.NONE &&
+      data.scaleBasis !== existing.scaleBasis &&
       existing.scaleBasis !== PriceScaleBasisValues.NONE &&
       (await this.repository.hasScaledRecords(id))
     ) {
       throw new ConflictException({
         label: 'Records Hold Scales',
-        detail: `Price records of "${existing.name}" hold quantity scales. Remove the scales from those records first.`,
+        detail: `Price records of "${existing.name}" hold scales counted the way it is scaled now. Remove the scales from those records first.`,
         errors: [{ field: 'scaleBasis', message: 'Its records hold scales' }],
       });
     }
@@ -183,7 +200,7 @@ export class PriceElementsDomainService {
     return existing;
   }
 
-  // Only an element read from records can be scaled: the MRP and the cost have no records to hold scales. A scale
+  // Only an element read from records can be scaled: no other has records to hold scales. A scale
   // type left out leaves it to each record
   private static assertScaleBasis(
     source: PriceElementSource,
@@ -200,19 +217,19 @@ export class PriceElementsDomainService {
     if (scaleBasis !== PriceScaleBasisValues.NONE && source !== PriceElementSourceValues.RECORD) {
       throw new BadRequestException({
         label: 'No Scales For This Source',
-        detail: 'A price taken from the MRP or the cost has no records to hold scales.',
+        detail: 'Only an element read from price records has records to hold scales.',
         errors: [{ field: 'scaleBasis', message: 'Only for elements read from price records' }],
       });
     }
   }
 
-  // An element read from records names where they are searched; one read from the MRP or the cost has none to search
+  // An element read from records names where they are searched; any other has none to search
   private async assertSearchSequence(source: PriceElementSource, searchSequenceId: string | undefined): Promise<void> {
     if (source !== PriceElementSourceValues.RECORD) {
       if (searchSequenceId) {
         throw new BadRequestException({
           label: 'No Search Sequence',
-          detail: 'A price taken from the MRP or the cost has no records to search.',
+          detail: 'Only an element read from price records has records to search.',
           errors: [{ field: 'priceSearchSequenceId', message: 'Leave empty for this source' }],
         });
       }

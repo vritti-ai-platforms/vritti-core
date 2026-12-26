@@ -1,18 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { ArrayUnique, IsArray, IsBoolean, IsIn } from 'class-validator';
 
-export const PRICE_KEY_FIELDS = [
-  'CUSTOMER',
-  'SITE',
-  'PRICE_LIST',
-  'ITEM',
-  'CATEGORY',
-  'ITEM_TAX_CLASS',
-  'DEPARTURE_COUNTRY',
-  'DEPARTURE_REGION',
-  'DESTINATION_COUNTRY',
-  'DESTINATION_REGION',
-] as const;
+export const PRICE_KEY_FIELDS = ['CUSTOMER', 'SITE', 'PRICE_LIST', 'ITEM', 'CATEGORY', 'ITEM_TAX_CLASS'] as const;
 
 export class PriceSearchStepDto {
   @ApiProperty({

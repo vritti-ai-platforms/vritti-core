@@ -81,8 +81,8 @@ function setup(
 const dto = { id: 'pur-1', supplierId: 'sup-1' };
 
 const sites = [
-  { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
-  { siteId: 'site-2', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata' },
+  { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata', registrationId: null },
+  { siteId: 'site-2', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata', registrationId: null },
 ];
 
 function item(id: string, inventoryItemId: string, siteId: string, fields: Record<string, unknown>) {

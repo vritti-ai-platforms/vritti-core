@@ -204,7 +204,9 @@ function setup(
   };
 }
 
-const sites = [{ siteId: 'site-3', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat' }];
+const sites = [
+  { siteId: 'site-3', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat', registrationId: null },
+];
 
 const dto = {
   id: 'pur-1',

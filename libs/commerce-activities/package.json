@@ -22,7 +22,7 @@
     "@vritti/platform": "*"
   },
   "devDependencies": {
-    "@vritti/platform": "0.1.4",
+    "@vritti/platform": "0.1.5",
     "typescript": "^6.0.3"
   }
 }

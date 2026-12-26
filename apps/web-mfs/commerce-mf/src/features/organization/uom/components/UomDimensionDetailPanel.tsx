@@ -9,7 +9,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Layers, Pencil, Ruler, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useDeleteUomDimension, useUomDimension } from '@/hooks/organization/uom-dimensions';
-import type { UomDimensionDetailData } from '@/schemas/uom-dimensions';
+import { UOM_MEASURE_BASE_LABEL, type UomDimensionDetailData } from '@/schemas/uom-dimensions';
 import { EditUomDimensionDialog } from '../forms/EditUomDimensionDialog';
 import { UomDimensionDetailPanelSkeleton } from './UomDimensionDetailPanelSkeleton';
 import { UomTable } from './UomTable';
@@ -104,6 +104,14 @@ const UomDimensionDetailContent: React.FC<UomDimensionDetailContentProps> = ({ d
             type="string"
             value={dimension.isPhysical ? 'Yes — one base unit' : 'No'}
           />
+          {dimension.measure && (
+            <DetailField
+              className="px-4 py-2"
+              label={`${UOM_MEASURE_BASE_LABEL[dimension.measure]} in One Base Unit`}
+              type="number"
+              value={dimension.measureBaseSize}
+            />
+          )}
         </DetailSection>
       </div>
 

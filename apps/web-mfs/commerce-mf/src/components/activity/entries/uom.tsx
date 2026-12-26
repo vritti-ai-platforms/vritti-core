@@ -18,6 +18,8 @@ const DIMENSION_FIELDS: Record<string, ActivityFieldFormat> = {
   name: { label: 'Name', type: 'text' },
   description: { label: 'Description', type: 'text' },
   isPhysical: { label: 'Physical', type: 'boolean' },
+  measure: { label: 'Measures', type: 'text' },
+  measureBaseSize: { label: 'Size of base unit', type: 'number' },
 };
 
 // Shows a unit's size in the unit it derives from: "1 jar = 2 kg"

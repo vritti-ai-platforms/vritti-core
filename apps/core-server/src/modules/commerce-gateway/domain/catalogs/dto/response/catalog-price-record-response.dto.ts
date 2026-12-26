@@ -40,10 +40,6 @@ export class CatalogPriceRecordResponseDto {
   @ApiPropertyOptional({ nullable: true }) categoryName: string | null;
   @ApiPropertyOptional({ nullable: true }) taxClassId: string | null;
   @ApiPropertyOptional({ nullable: true }) taxClassName: string | null;
-  @ApiPropertyOptional({ nullable: true }) departureCountryCode: string | null;
-  @ApiPropertyOptional({ nullable: true }) departureRegion: string | null;
-  @ApiPropertyOptional({ nullable: true }) destinationCountryCode: string | null;
-  @ApiPropertyOptional({ nullable: true }) destinationRegion: string | null;
   @ApiPropertyOptional({ nullable: true, type: CurrencyAmountDto }) amount: CurrencyAmountDto | null;
   @ApiPropertyOptional({ nullable: true }) percent: number | null;
   @ApiProperty({ description: 'How many of the unit an amount is for', example: 1 }) perQuantity: number;

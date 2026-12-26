@@ -28,6 +28,7 @@ interface CheckoutSitePayload {
   siteId: string;
   legalEntityId: string;
   timezone: string;
+  registrationId: string | null;
   name: string;
   pickupPostalCode: string | null;
 }
@@ -198,6 +199,7 @@ function toCheckoutSite(site: AppSiteRow): CheckoutSitePayload {
     siteId: site.id,
     legalEntityId: site.legalEntityId,
     timezone: site.timezone,
+    registrationId: site.registrationId,
     name: site.name,
     pickupPostalCode: postalCodeOf(site.address?.postalCode),
   };

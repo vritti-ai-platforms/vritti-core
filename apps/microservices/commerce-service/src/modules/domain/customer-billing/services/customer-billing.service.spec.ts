@@ -8,7 +8,6 @@ import type { CustomerBillingLinesDomainRepository } from '../repositories/custo
 import { CustomerBillingDomainService } from './customer-billing.service';
 import type { CustomerBillingPaymentsDomainService } from './customer-billing-payments.service';
 import type { InvoiceNumbersDomainService } from './invoice-numbers.service';
-import type { TaxResolutionDomainService } from './tax-resolution.service';
 
 beforeAll(() => Logger.overrideLogger(false));
 
@@ -108,7 +107,6 @@ function setup(registrations: InvoiceRegistration[]) {
   const service = new CustomerBillingDomainService(
     repository as unknown as CustomerBillingDomainRepository,
     linesRepository as unknown as CustomerBillingLinesDomainRepository,
-    taxResolution as unknown as TaxResolutionDomainService,
     invoiceNumbers as unknown as InvoiceNumbersDomainService,
     {} as CustomerBillingPaymentsDomainService,
   );
@@ -123,7 +121,7 @@ const sellerAndBuyer = (buyer: Partial<InvoiceRegistration> = {}) => [
 describe('CustomerBillingDomainService.createForB2bDelivery', () => {
   it('totals the lines and their tax and writes the invoice, lines and taxes', async () => {
     const { service, repository, linesRepository, taxResolution } = setup(sellerAndBuyer());
-    const created = await service.createForB2bDelivery(input());
+    const created = await service.createForB2bDelivery(input(), taxResolution.resolve);
 
     expect(created).toEqual({
       id: 'invoice-1',
@@ -139,8 +137,8 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
     expect(taxResolution.resolve).toHaveBeenCalledWith(
       expect.objectContaining({
         countryCode: 'IN',
+        originJurisdictionId: 'juris-ts',
         placeOfSupplyJurisdictionId: 'juris-ka',
-        sameJurisdiction: false,
       }),
     );
     expect(repository.create).toHaveBeenCalledWith(
@@ -174,30 +172,36 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
 
   it('tells the engine when both registrations are in the same state', async () => {
     const { service, taxResolution } = setup(sellerAndBuyer({ jurisdictionId: 'juris-ts' }));
-    await service.createForB2bDelivery(input());
-    expect(taxResolution.resolve).toHaveBeenCalledWith(expect.objectContaining({ sameJurisdiction: true }));
+    await service.createForB2bDelivery(input(), taxResolution.resolve);
+    expect(taxResolution.resolve).toHaveBeenCalledWith(
+      expect.objectContaining({ originJurisdictionId: 'juris-ts', placeOfSupplyJurisdictionId: 'juris-ts' }),
+    );
   });
 
   it('refuses one registration on both sides', async () => {
-    const { service, repository } = setup(sellerAndBuyer());
-    await expect(service.createForB2bDelivery(input({ buyerRegistrationId: 'reg-ts' }))).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
+    const { service, repository, taxResolution } = setup(sellerAndBuyer());
+    await expect(
+      service.createForB2bDelivery(input({ buyerRegistrationId: 'reg-ts' }), taxResolution.resolve),
+    ).rejects.toBeInstanceOf(BadRequestException);
     expect(repository.create).not.toHaveBeenCalled();
   });
 
   it("refuses a registration that isn't its legal entity's", async () => {
-    const { service } = setup(sellerAndBuyer({ partyLegalEntityId: 'le-other' }));
-    await expect(service.createForB2bDelivery(input())).rejects.toBeInstanceOf(BadRequestException);
+    const { service, taxResolution } = setup(sellerAndBuyer({ partyLegalEntityId: 'le-other' }));
+    await expect(service.createForB2bDelivery(input(), taxResolution.resolve)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('refuses a composition registration', async () => {
-    const { service } = setup(sellerAndBuyer({ scheme: 'COMPOSITION' }));
-    await expect(service.createForB2bDelivery(input())).rejects.toBeInstanceOf(BadRequestException);
+    const { service, taxResolution } = setup(sellerAndBuyer({ scheme: 'COMPOSITION' }));
+    await expect(service.createForB2bDelivery(input(), taxResolution.resolve)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 
   it('refuses a line without a quantity before numbering anything', async () => {
-    const { service, invoiceNumbers } = setup(sellerAndBuyer());
+    const { service, invoiceNumbers, taxResolution } = setup(sellerAndBuyer());
     await expect(
       service.createForB2bDelivery(
         input({
@@ -212,6 +216,7 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
             },
           ],
         }),
+        taxResolution.resolve,
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(invoiceNumbers.next).not.toHaveBeenCalled();
@@ -220,7 +225,9 @@ describe('CustomerBillingDomainService.createForB2bDelivery', () => {
   it('takes no number when tax cannot be worked out', async () => {
     const { service, taxResolution, invoiceNumbers } = setup(sellerAndBuyer());
     taxResolution.resolve.mockRejectedValue(new BadRequestException({ label: 'No Tax Rate', detail: 'x' }));
-    await expect(service.createForB2bDelivery(input())).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.createForB2bDelivery(input(), taxResolution.resolve)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
     expect(invoiceNumbers.next).not.toHaveBeenCalled();
   });
 });

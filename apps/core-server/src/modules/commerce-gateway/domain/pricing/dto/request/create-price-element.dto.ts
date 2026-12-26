@@ -3,9 +3,17 @@ import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export const PRICE_ELEMENT_KINDS = ['PRICE', 'DISCOUNT', 'SURCHARGE', 'TAX'] as const;
-export const PRICE_ELEMENT_SOURCES = ['RECORD', 'MRP', 'COST'] as const;
-export const PRICE_CALCULATIONS = ['PERCENT', 'AMOUNT_PER_UNIT', 'FIXED_AMOUNT', 'PERCENT_INCLUDED'] as const;
-export const PRICE_SCALE_BASES = ['NONE', 'QUANTITY', 'VALUE'] as const;
+export const PRICE_ELEMENT_SOURCES = ['RECORD', 'MRP', 'COST', 'TAX_RULES'] as const;
+export const PRICE_CALCULATIONS = [
+  'PERCENT',
+  'AMOUNT_PER_UNIT',
+  'FIXED_AMOUNT',
+  'PERCENT_INCLUDED',
+  'AMOUNT_PER_GROSS_WEIGHT',
+  'AMOUNT_PER_NET_WEIGHT',
+  'AMOUNT_PER_VOLUME',
+] as const;
+export const PRICE_SCALE_BASES = ['NONE', 'QUANTITY', 'VALUE', 'GROSS_WEIGHT', 'NET_WEIGHT', 'VOLUME'] as const;
 export const PRICE_SCALE_TYPES = ['FROM', 'TO', 'GRADUATED'] as const;
 
 export class CreatePriceElementDto {
@@ -30,7 +38,8 @@ export class CreatePriceElementDto {
 
   @ApiProperty({
     enum: PRICE_ELEMENT_SOURCES,
-    description: 'Where its value comes from; only a price may use MRP or COST',
+    description:
+      'Where its value comes from; only a price may use MRP or COST, only a tax TAX_RULES, the organization’s tax groups and their rates',
   })
   @IsIn(PRICE_ELEMENT_SOURCES)
   source: (typeof PRICE_ELEMENT_SOURCES)[number];
@@ -38,7 +47,7 @@ export class CreatePriceElementDto {
   @ApiProperty({
     enum: PRICE_CALCULATIONS,
     description:
-      'A percent of other steps, an amount per unit, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit',
+      'A percent of other steps, an amount per unit, an amount per the weight the line has with its packaging (gross), without it (net) or per its volume, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit, TAX_RULES a percent',
   })
   @IsIn(PRICE_CALCULATIONS)
   calculation: (typeof PRICE_CALCULATIONS)[number];
@@ -46,7 +55,7 @@ export class CreatePriceElementDto {
   @ApiProperty({
     enum: PRICE_SCALE_BASES,
     description:
-      'Lets its price records hold scales, by QUANTITY of the line or by VALUE of what the step is taken of; only for the RECORD source',
+      'Lets its price records hold scales, by QUANTITY of the line, by its GROSS_WEIGHT, NET_WEIGHT or VOLUME, or by VALUE of what the step is taken of; only for the RECORD source',
   })
   @IsIn(PRICE_SCALE_BASES)
   scaleBasis: (typeof PRICE_SCALE_BASES)[number];

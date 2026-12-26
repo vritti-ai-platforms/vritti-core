@@ -23,6 +23,15 @@ export class CreateTaxGroupRateDto {
 
   @ApiPropertyOptional({
     description:
+      'Jurisdiction in the group’s country the goods ship from for the rate to apply; omit or null for anywhere',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  originJurisdictionId?: string | null;
+
+  @ApiPropertyOptional({
+    description:
       'Same: the supplier and the place of supply are in the same jurisdiction (state); Different: they are not; null: the rate applies either way',
     enum: TAX_JURISDICTION_CHECKS,
     nullable: true,

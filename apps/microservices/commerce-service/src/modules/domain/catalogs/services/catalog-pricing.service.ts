@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { PriceElementSourceValues } from '@/db/schema';
-import { type EngineBuyer, type EnginePlace, type PricedLine, priceLine } from '../pricing/price-engine';
-import { CatalogPricingDomainRepository, type VariantUnitSizeRow } from '../repositories/catalog-pricing.repository';
+import { PriceElementSourceValues, UomMeasureValues } from '@/db/schema';
+import {
+  type EngineBuyer,
+  type EngineElement,
+  type EngineLine,
+  type EngineTaxRate,
+  LineMeasureValues,
+  measureOfCalculation,
+  measureOfScaleBasis,
+  type PricedLine,
+  priceLine,
+} from '../pricing/price-engine';
+import {
+  CatalogPricingDomainRepository,
+  type VariantContentRow,
+  type VariantUnitSizeRow,
+} from '../repositories/catalog-pricing.repository';
 import { CatalogsDomainService } from './catalogs.service';
 
 export interface PricedListing {
@@ -23,9 +37,22 @@ export interface PricingLine {
   quantity: number;
 }
 
-// Where a site is, as far as tax records can name it
-export interface PricingSiteLocation extends EnginePlace {
-  siteId: string;
+// What the organization's tax rules charge on a line of a tax class shipping from a site; nothing when the rules hold
+// nothing for it or the site is not known
+export type PricingTaxRatesOf = (line: { taxClassId: string; shipsFromSiteId: string | null }) => EngineTaxRate[];
+
+// Reads the tax rules for a pricing run, once. It is asked only when the catalog's pricing scheme has a step worked
+// out from the tax rules, so a scheme without one costs no tax query
+export type PricingTaxSource = () => Promise<PricingTaxRatesOf>;
+
+type LineMeasures = EngineLine['measuresPerSalesUnit'];
+
+// What one sales unit of a variant weighs with its packaging, weighs without it and fills, in grams and millilitres;
+// a figure is absent when one of the items the variant is made of does not have it
+interface HeldPerSalesUnit {
+  grossWeight: Decimal | undefined;
+  netWeight: Decimal | undefined;
+  volume: Decimal | undefined;
 }
 
 export interface CatalogPrices {
@@ -51,10 +78,7 @@ export class CatalogPricingDomainService {
     siteId: string | null;
     onDate: string;
     lines: PricingLine[];
-    // Where the delivering sites are, which is where each line ships from; a site left out is not known
-    siteLocations: PricingSiteLocation[];
-    // Where the goods go; when left out a line stays where it ships from, as a sale over the counter does
-    destination?: EnginePlace;
+    taxes: PricingTaxSource;
   }): Promise<CatalogPrices> {
     const catalog = await this.catalogs.requireCatalog(input.catalogId);
     const quantities = new Map(input.lines.map((line) => [line.code, line.quantity]));
@@ -70,27 +94,37 @@ export class CatalogPricingDomainService {
         ...new Set(listings.flatMap((listing) => (listing.categoryId ? [listing.categoryId] : []))),
       ]),
     ]);
-    const destinations = input.destination ? [input.destination] : input.siteLocations;
     const recordElementIds = steps.flatMap((step) =>
       step.element && step.element.source === PriceElementSourceValues.RECORD ? [step.element.id] : [],
     );
-    const records = await this.repository.findRecords(catalog.id, recordElementIds, input.onDate, {
-      partyId: input.partyId,
-      siteId: input.siteId,
-      priceListIds,
-      offeringVariantIds: [...new Set(listings.map((listing) => listing.offeringVariantId))],
-      categoryIds: [...new Set([...categoryChains.values()].flat())],
-      taxClassIds: [...new Set(listings.map((listing) => listing.taxClassId))],
-      departureCountryCodes: [...new Set(input.siteLocations.map((site) => site.countryCode))],
-      departureRegions: CatalogPricingDomainService.regionsOf(input.siteLocations),
-      destinationCountryCodes: [...new Set(destinations.map((place) => place.countryCode))],
-      destinationRegions: CatalogPricingDomainService.regionsOf(destinations),
-    });
+    const usesTaxRules = steps.some((step) => step.element?.source === PriceElementSourceValues.TAX_RULES);
+    const [records, taxRatesOf] = await Promise.all([
+      this.repository.findRecords(catalog.id, recordElementIds, input.onDate, {
+        partyId: input.partyId,
+        siteId: input.siteId,
+        priceListIds,
+        offeringVariantIds: [...new Set(listings.map((listing) => listing.offeringVariantId))],
+        categoryIds: [...new Set([...categoryChains.values()].flat())],
+        taxClassIds: [...new Set(listings.map((listing) => listing.taxClassId))],
+      }),
+      usesTaxRules ? input.taxes() : undefined,
+    ]);
     const buyer: EngineBuyer = { partyId: input.partyId, siteId: input.siteId, priceListIds };
-    const units = await this.unitsPerSalesUnit(
-      listings.map((listing) => ({ offeringVariantId: listing.offeringVariantId, salesUomId: listing.salesUomId })),
-      records.flatMap((record) => [record.uomId, record.scaleUomId]),
-    );
+    const namedUnits = records.flatMap((record) => [record.uomId, record.scaleUomId]);
+    // Weights and volumes are read only when a step of the scheme is an amount per one or scaled by one
+    const usesMeasures = steps.some((step) => step.element && CatalogPricingDomainService.isMeasured(step.element));
+    const [units, measures] = await Promise.all([
+      this.unitsPerSalesUnit(
+        listings.map((listing) => ({ offeringVariantId: listing.offeringVariantId, salesUomId: listing.salesUomId })),
+        namedUnits,
+      ),
+      usesMeasures
+        ? this.measuresPerSalesUnit(
+            listings.map((listing) => listing.offeringVariantId),
+            namedUnits,
+          )
+        : undefined,
+    ]);
 
     const priced = new Map<string, PricedListing>();
     for (const listing of listings) {
@@ -101,9 +135,8 @@ export class CatalogPricingDomainService {
       if (quantity === undefined || !unitsPerSalesUnit) continue;
       const categoryIds = listing.categoryId ? categoryChains.get(listing.categoryId) : undefined;
       // A line ships from its listing's delivering site, or from the buyer's chosen store when the listing names none
-      const shipsFrom = listing.deliveringSiteId === null ? input.siteId : listing.deliveringSiteId;
-      const located = input.siteLocations.find((site) => site.siteId === shipsFrom);
-      const departure = located ? { countryCode: located.countryCode, region: located.region } : null;
+      const lineMeasures = measures ? measures.get(listing.offeringVariantId) : undefined;
+      const shipsFromSiteId = listing.deliveringSiteId === null ? input.siteId : listing.deliveringSiteId;
       priced.set(listing.code, {
         listingId: listing.listingId,
         offeringVariantId: listing.offeringVariantId,
@@ -119,10 +152,10 @@ export class CatalogPricingDomainService {
           {
             offeringVariantId: listing.offeringVariantId,
             taxClassId: listing.taxClassId,
-            departure,
-            destination: input.destination ? input.destination : departure,
+            taxRates: taxRatesOf ? taxRatesOf({ taxClassId: listing.taxClassId, shipsFromSiteId }) : [],
             quantity: String(quantity),
             unitsPerSalesUnit,
+            measuresPerSalesUnit: lineMeasures ? lineMeasures : CatalogPricingDomainService.noMeasures(),
             categoryIds: categoryIds ?? [],
             mrp: listing.mrpCurrencyCode === catalog.currencyCode ? listing.mrpAmount : null,
             // Cost comes from the delivering site's valuation price, which is not kept yet
@@ -160,8 +193,74 @@ export class CatalogPricingDomainService {
     return result;
   }
 
-  private static regionsOf(places: EnginePlace[]): string[] {
-    return [...new Set(places.flatMap((place) => (place.region ? [place.region] : [])))];
+  // For each variant, how many of each named weight or volume unit one of its sales units weighs with its packaging,
+  // weighs without it and fills. A variant's figures are those of the items it is made of added up; a unit is left
+  // out where one of those items does not have the figure
+  async measuresPerSalesUnit(
+    offeringVariantIds: string[],
+    uomIds: (string | null)[],
+  ): Promise<Map<string, LineMeasures>> {
+    const variantIds = [...new Set(offeringVariantIds)];
+    const result = new Map(variantIds.map((id) => [id, CatalogPricingDomainService.noMeasures()]));
+    const units = await this.repository.findMeasureUnits([...new Set(uomIds.flatMap((id) => (id ? [id] : [])))]);
+    if (units.length === 0) return result;
+
+    const contents = await this.repository.findVariantContents(variantIds);
+    for (const [variantId, measures] of result) {
+      const held = CatalogPricingDomainService.heldPerSalesUnit(
+        contents.filter((row) => row.offeringVariantId === variantId),
+      );
+      for (const unit of units) {
+        // One of the unit in grams or millilitres: the dimension's base unit's size, times the unit's own size in it
+        const size = new Decimal(unit.measureBaseSize).times(unit.baseUomQty).div(unit.uomQty);
+        const set = (measure: keyof LineMeasures, figure: Decimal | undefined) => {
+          if (figure !== undefined) measures[measure].set(unit.uomId, figure.div(size).toString());
+        };
+        if (unit.measure === UomMeasureValues.WEIGHT) {
+          set(LineMeasureValues.GROSS_WEIGHT, held.grossWeight);
+          set(LineMeasureValues.NET_WEIGHT, held.netWeight);
+        } else {
+          set(LineMeasureValues.VOLUME, held.volume);
+        }
+      }
+    }
+    return result;
+  }
+
+  // Adds up what the items of one variant weigh and fill. An item in a pack with its own weight or volume counts the
+  // pack's; otherwise the item's own per stock unit, for the stock units the line comes to. Net weight is always the
+  // item's own, a pack adding only packaging
+  private static heldPerSalesUnit(rows: VariantContentRow[]): HeldPerSalesUnit {
+    const sum = (figureOf: (row: VariantContentRow) => Decimal | undefined): Decimal | undefined => {
+      let total = new Decimal(0);
+      for (const row of rows) {
+        const figure = figureOf(row);
+        if (figure === undefined) return undefined;
+        total = total.plus(figure);
+      }
+      return rows.length === 0 ? undefined : total;
+    };
+    const perStockUnit = (row: VariantContentRow, figure: number | null) =>
+      figure === null || row.stockUnitsPerItemUnit === null
+        ? undefined
+        : new Decimal(row.quantity).times(row.stockUnitsPerItemUnit).times(figure);
+    const perPack = (row: VariantContentRow, pack: number | null, own: number | null) =>
+      pack === null ? perStockUnit(row, own) : new Decimal(row.quantity).times(pack);
+    return {
+      grossWeight: sum((row) => perPack(row, row.packWeight, row.itemWeight)),
+      netWeight: sum((row) => perStockUnit(row, row.itemNetWeight)),
+      volume: sum((row) => perPack(row, row.packVolume, row.itemVolume)),
+    };
+  }
+
+  // Whether an element's amount is per a weight or a volume, or its scales are counted in one
+  private static isMeasured(element: EngineElement): boolean {
+    const measures = [measureOfCalculation(element.calculation), measureOfScaleBasis(element.scaleBasis)];
+    return measures.some((measure) => measure !== undefined && measure !== LineMeasureValues.QUANTITY);
+  }
+
+  private static noMeasures(): LineMeasures {
+    return { GROSS_WEIGHT: new Map(), NET_WEIGHT: new Map(), VOLUME: new Map() };
   }
 
   private static factorOf(row: VariantUnitSizeRow): string | undefined {

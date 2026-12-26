@@ -101,6 +101,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
           type: sites.type,
           timezone: sites.timezone,
           legalEntityId: sites.legalEntityId,
+          registrationId: sites.registrationId,
           currencyCode: legalEntities.currencyCode,
           sortOrder: sites.sortOrder,
           address: sites.address,
@@ -283,12 +284,15 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
   // Resolves a site's workspace context
   async findWorkspaceContextById(
     siteId: string,
-  ): Promise<{ timezone: string; legalEntityId: string; currencyCode: string } | undefined> {
+  ): Promise<
+    { timezone: string; legalEntityId: string; currencyCode: string; registrationId: string | null } | undefined
+  > {
     const rows = await this.db
       .select({
         timezone: sites.timezone,
         legalEntityId: sites.legalEntityId,
         currencyCode: legalEntities.currencyCode,
+        registrationId: sites.registrationId,
       })
       .from(sites)
       .innerJoin(legalEntities, eq(legalEntities.id, sites.legalEntityId))

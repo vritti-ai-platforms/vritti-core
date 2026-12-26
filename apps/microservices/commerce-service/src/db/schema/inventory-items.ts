@@ -47,6 +47,7 @@ export const inventoryItems = commerceSchema.table(
       .references(() => taxClasses.id),
     metadata: jsonb('metadata').notNull().default({}),
     weight: decimal('weight', { precision: 12, scale: 3, mode: 'number' }),
+    netWeight: decimal('net_weight', { precision: 12, scale: 3, mode: 'number' }),
     volume: decimal('volume', { precision: 12, scale: 3, mode: 'number' }),
     length: decimal('length', { precision: 12, scale: 3, mode: 'number' }),
     width: decimal('width', { precision: 12, scale: 3, mode: 'number' }),
@@ -63,6 +64,8 @@ export const inventoryItems = commerceSchema.table(
     check(
       'inventory_items_measures_chk',
       sql`(${table.weight} IS NULL OR ${table.weight} > 0)
+        AND (${table.netWeight} IS NULL OR ${table.netWeight} > 0)
+        AND (${table.netWeight} IS NULL OR ${table.weight} IS NULL OR ${table.netWeight} <= ${table.weight})
         AND (${table.volume} IS NULL OR ${table.volume} > 0)
         AND (${table.length} IS NULL OR ${table.length} > 0)
         AND (${table.width} IS NULL OR ${table.width} > 0)

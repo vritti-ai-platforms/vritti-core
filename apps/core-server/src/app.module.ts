@@ -395,6 +395,7 @@ const graphqlBaseOptions = {
                   legalEntityId: siteContext.legalEntityId,
                   currencyCode: siteContext.leCurrencyCode,
                   timezone: siteContext.siteTimezone,
+                  registrationId: siteContext.registrationId,
                 },
               ]),
               siteTimezone: siteContext.siteTimezone,

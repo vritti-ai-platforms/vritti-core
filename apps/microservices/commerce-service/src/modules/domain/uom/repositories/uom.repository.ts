@@ -27,6 +27,7 @@ import {
   stockUnitsPerUnit,
   supplierItems,
   type Uom,
+  type UomMeasure,
   unitQuotable,
   uom,
   uomDimensions,
@@ -53,7 +54,7 @@ export type ItemConversionRow = {
   uomQty: number;
 };
 
-export type UnitSelectFilters = { dimensionId?: string; kind?: UomKind };
+export type UnitSelectFilters = { dimensionId?: string; kind?: UomKind; measure?: UomMeasure };
 
 @Injectable()
 export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
@@ -335,10 +336,21 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     });
   }
 
-  // Builds the conditions for one dimension's units and one kind of unit
+  // Builds the conditions for one dimension's units, one kind of unit, and the units of weights or of volumes
   private unitConditions(filters: UnitSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.dimensionId) conditions.push(eq(uom.dimensionId, filters.dimensionId));
+    if (filters.measure) {
+      conditions.push(
+        inArray(
+          uom.dimensionId,
+          this.db
+            .select({ id: uomDimensions.id })
+            .from(uomDimensions)
+            .where(eq(uomDimensions.measure, filters.measure)),
+        ),
+      );
+    }
     if (filters.kind === UomKindValues.BASE) conditions.push(isNull(uom.baseUnitId));
     if (filters.kind === UomKindValues.DERIVED) conditions.push(isNotNull(uom.baseUnitId));
     return conditions;

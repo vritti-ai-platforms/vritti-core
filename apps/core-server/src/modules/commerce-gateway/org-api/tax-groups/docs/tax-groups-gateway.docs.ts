@@ -117,7 +117,7 @@ export function ApiCreateTaxGroupRate() {
     ApiOperation({
       summary: 'Add a rate to a tax group',
       description:
-        'The component and jurisdiction must be of the group’s country. A PERCENT rate takes `rate`; an AMOUNT_PER_MEASURE rate takes `amount` and `measure`. `jurisdictionCheck` SAME / DIFFERENT limits the rate to supplies within or across jurisdictions (e.g. CGST vs IGST); omit it for a rate that always applies. Rates of one component, jurisdiction (none = the whole country) and jurisdiction check may not overlap in time; a new rate that starts after an open-ended one ends it the day before.',
+        'The component and jurisdiction must be of the group’s country. A PERCENT rate takes `rate`; an AMOUNT_PER_MEASURE rate takes `amount` and `measure`. `jurisdictionCheck` SAME / DIFFERENT limits the rate to supplies within or across jurisdictions (e.g. CGST vs IGST); omit it for a rate that always applies. `originJurisdictionId` limits the rate to goods shipped from that jurisdiction; omit it for goods shipped from anywhere. Rates of one component, jurisdiction (none = the whole country), origin and jurisdiction check may not overlap in time; a new rate that starts after an open-ended one ends it the day before.',
     }),
     ApiParam(ID),
     ApiBody({ type: CreateTaxGroupRateDto }),

@@ -41,6 +41,7 @@ function toPayload(data: TaxGroupRateFormData): TaxGroupRatePayload {
   return {
     taxComponentId: data.taxComponentId,
     jurisdictionId: data.jurisdictionId ?? null,
+    originJurisdictionId: data.originJurisdictionId ?? null,
     jurisdictionCheck: data.jurisdictionCheck ?? null,
     calculation: data.calculation,
     rate: isPercent ? (data.rate ?? null) : null,
@@ -61,6 +62,7 @@ export const TaxGroupRateDialog: React.FC<TaxGroupRateDialogProps> = ({ taxGroup
       ? {
           taxComponentId: rate.taxComponentId,
           jurisdictionId: rate.jurisdictionId ?? undefined,
+          originJurisdictionId: rate.originJurisdictionId ?? undefined,
           jurisdictionCheck: rate.jurisdictionCheck ?? undefined,
           calculation: rate.calculation,
           rate: rate.rate,
@@ -101,6 +103,13 @@ export const TaxGroupRateDialog: React.FC<TaxGroupRateDialogProps> = ({ taxGroup
             country={taxGroup.countryCode}
             clearable
             description="Leave empty when the rate holds across the whole country"
+          />
+          <JurisdictionSelector
+            name="originJurisdictionId"
+            label="Shipped From"
+            placeholder="Anywhere"
+            country={taxGroup.countryCode}
+            clearable
           />
           <Select
             name="jurisdictionCheck"

@@ -1,5 +1,6 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { type UomMeasure, uomMeasureEnum } from '@/db/schema';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
@@ -27,6 +28,11 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsIn(Object.values(UomKindValues))
   kind?: UomKind;
+
+  // Only the units of the organization's weights, or of its volumes
+  @IsOptional()
+  @IsIn(uomMeasureEnum.enumValues)
+  measure?: UomMeasure;
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {

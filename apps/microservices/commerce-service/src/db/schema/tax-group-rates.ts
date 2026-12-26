@@ -29,6 +29,7 @@ export const taxGroupRates = commerceSchema.table(
       .notNull()
       .references(() => taxComponents.id),
     jurisdictionId: uuid('jurisdiction_id').references(() => taxJurisdictions.id),
+    originJurisdictionId: uuid('origin_jurisdiction_id').references(() => taxJurisdictions.id),
     jurisdictionCheck: taxJurisdictionCheckEnum('jurisdiction_check'),
     calculation: taxCalculationEnum('calculation').notNull(),
     rate: decimal('rate', { precision: 7, scale: 4, mode: 'number' }),
@@ -49,6 +50,7 @@ export const taxGroupRates = commerceSchema.table(
     index('idx_tax_group_rates_group').on(table.taxGroupId),
     index('idx_tax_group_rates_component').on(table.taxComponentId),
     index('idx_tax_group_rates_jurisdiction').on(table.jurisdictionId),
+    index('idx_tax_group_rates_origin_jurisdiction').on(table.originJurisdictionId),
     check(
       'tax_group_rates_calculation_chk',
       sql`(${table.calculation} = 'PERCENT' and ${table.rate} is not null and ${table.amount} is null and ${table.currencyCode} is null and ${table.measure} is null)

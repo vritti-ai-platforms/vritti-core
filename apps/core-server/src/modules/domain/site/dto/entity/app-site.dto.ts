@@ -8,6 +8,7 @@ export interface AppSiteRow {
   type: SiteType;
   timezone: string;
   legalEntityId: string;
+  registrationId: string | null;
   currencyCode: string;
   sortOrder: number;
   address: Address | null;

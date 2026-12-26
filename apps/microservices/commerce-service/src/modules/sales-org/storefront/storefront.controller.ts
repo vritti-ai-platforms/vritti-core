@@ -4,10 +4,7 @@ import type {
   StorefrontListingDto,
 } from '@domain/catalogs/dto/entity/storefront-listing.dto';
 import type { CatalogListingDetailDto } from '@domain/catalogs/dto/entity/variant-options.dto';
-import {
-  CatalogStorefrontDomainService,
-  type StorefrontBuyer,
-} from '@domain/catalogs/services/catalog-storefront.service';
+import { CatalogStorefrontDomainService } from '@domain/catalogs/services/catalog-storefront.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
@@ -19,16 +16,6 @@ import {
   StorefrontScopeDto,
 } from './dto/storefront-request.dto';
 import { StorefrontPricingService } from './services/storefront-pricing.service';
-
-// Who a read is priced for: the shopper and the store they chose when known, on today's date at the delivering sites
-function buyerOf(scope: StorefrontScopeDto, sites: NatsSiteContext[]): StorefrontBuyer {
-  return {
-    partyId: scope.partyId ?? null,
-    siteId: scope.siteId ?? null,
-    onDate: StorefrontPricingService.todayAt(sites),
-    siteLocations: StorefrontPricingService.locationsOf(sites),
-  };
-}
 
 // What a storefront shows of the catalog its sales organization sells from through a channel
 @Controller()
@@ -49,7 +36,7 @@ export class SoStorefrontController {
   ): Promise<ListingsPageDto> {
     this.logger.log(`so.storefront.listings — channel: ${dto.distributionChannelId}`);
     const catalog = await this.pricing.catalogFor(salesOrgId, dto.distributionChannelId);
-    return this.storefront.findListings(catalog, buyerOf(dto, sites), dto.query);
+    return this.storefront.findListings(catalog, this.pricing.buyerFor(catalog, dto, sites), dto.query);
   }
 
   // One listing by code, with the axes a product page switches on
@@ -61,7 +48,7 @@ export class SoStorefrontController {
   ): Promise<CatalogListingDetailDto | null> {
     this.logger.log(`so.storefront.listingByCode — code: ${dto.code}`);
     const catalog = await this.pricing.catalogFor(salesOrgId, dto.distributionChannelId);
-    return this.storefront.findListingByCode(catalog, buyerOf(dto, sites), dto.code);
+    return this.storefront.findListingByCode(catalog, this.pricing.buyerFor(catalog, dto, sites), dto.code);
   }
 
   // Prices variants the caller already holds
@@ -73,7 +60,12 @@ export class SoStorefrontController {
   ): Promise<StorefrontListingDto[]> {
     this.logger.log(`so.storefront.listingsByCodes — codes: ${dto.codes.length}`);
     const catalog = await this.pricing.catalogFor(salesOrgId, dto.distributionChannelId);
-    return this.storefront.findListingsByCodes(catalog, buyerOf(dto, sites), dto.codes, dto.filters);
+    return this.storefront.findListingsByCodes(
+      catalog,
+      this.pricing.buyerFor(catalog, dto, sites),
+      dto.codes,
+      dto.filters,
+    );
   }
 
   // The filter rail of the channel's catalog

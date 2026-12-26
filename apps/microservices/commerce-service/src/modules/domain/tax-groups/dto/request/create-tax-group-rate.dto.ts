@@ -23,6 +23,10 @@ export class CreateTaxGroupRateDto {
   jurisdictionId?: string | null;
 
   @IsOptional()
+  @IsUUID('7')
+  originJurisdictionId?: string | null;
+
+  @IsOptional()
   @IsIn(taxJurisdictionCheckEnum.enumValues)
   jurisdictionCheck?: TaxJurisdictionCheck | null;
 

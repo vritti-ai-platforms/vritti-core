@@ -53,6 +53,7 @@ import {
 import {
   type PartyRegistrationPlacement,
   PartyTaxRegistrationsDomainRepository,
+  type TaxRegistrationPlace,
 } from '../repositories/party-tax-registrations.repository';
 
 export interface CreatePartyInput {
@@ -501,6 +502,11 @@ export class PartiesDomainService {
     const registration = await this.registrationsRepository.findById(registrationId);
     if (!registration) throw new NotFoundException('Tax registration not found.');
     return registration.jurisdictionId;
+  }
+
+  // Where each of the given active tax registrations is placed; one that is switched off or gone is left out
+  findRegistrationPlaces(registrationIds: string[]): Promise<TaxRegistrationPlace[]> {
+    return this.registrationsRepository.findPlaces(registrationIds);
   }
 
   // The month a legal entity's fiscal year starts in, which its invoices and credit notes are numbered within

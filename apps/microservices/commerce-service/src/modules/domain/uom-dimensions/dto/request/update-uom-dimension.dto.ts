@@ -3,7 +3,9 @@ import { Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsPositive,
   IsString,
@@ -13,7 +15,8 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
-import { MAX_UOM_QTY } from '@/db/schema';
+import { MAX_UOM_QTY, type UomMeasure, uomMeasureEnum } from '@/db/schema';
+import { MAX_MEASURE_BASE_SIZE } from './create-uom-dimension.dto';
 
 export class UomToBaseConversionDto {
   @IsUUID('7')
@@ -55,6 +58,18 @@ export class UpdateUomDimensionDto {
   @IsOptional()
   @IsBoolean()
   isPhysical?: boolean;
+
+  // What its units measure, for a physical dimension of weights or volumes; null for any other
+  @IsOptional()
+  @IsIn(uomMeasureEnum.enumValues)
+  measure?: UomMeasure | null;
+
+  // How many grams, or millilitres, one of its base unit comes to; given with a measure and only then
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
+  @IsPositive()
+  @Max(MAX_MEASURE_BASE_SIZE)
+  measureBaseSize?: number | null;
 
   @IsOptional()
   @IsUUID('7')

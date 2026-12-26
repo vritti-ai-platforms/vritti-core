@@ -74,6 +74,14 @@ export class InventoryItemResponseDto {
   weight: number | null;
 
   @ApiProperty({
+    description:
+      'Weight of the contents of one primary unit without its packaging, in grams (g); null when not maintained',
+    type: Number,
+    nullable: true,
+  })
+  netWeight: number | null;
+
+  @ApiProperty({
     description: 'Volume of one primary unit, in millilitres (ml); null when not maintained',
     type: Number,
     nullable: true,

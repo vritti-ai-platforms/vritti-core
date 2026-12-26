@@ -1,6 +1,18 @@
 import { z, zodCodeField, zodNumericField, zodResolver } from '@vritti/quantum-ui/zod';
 import type { Resolver } from 'react-hook-form';
 
+// What a physical dimension's units measure, where they are the organization's weights or volumes. Weights are kept
+// in grams and volumes in millilitres, so such a dimension says how many of those its base unit comes to
+export const UomMeasureValues = { WEIGHT: 'WEIGHT', VOLUME: 'VOLUME' } as const;
+export type UomMeasure = (typeof UomMeasureValues)[keyof typeof UomMeasureValues];
+
+export const UOM_MEASURE_LABEL: Record<UomMeasure, string> = { WEIGHT: 'Weight', VOLUME: 'Volume' };
+export const UOM_MEASURE_BASE_LABEL: Record<UomMeasure, string> = { WEIGHT: 'Grams', VOLUME: 'Millilitres' };
+export const uomMeasureOptions = [
+  { value: UomMeasureValues.WEIGHT, label: UOM_MEASURE_LABEL.WEIGHT },
+  { value: UomMeasureValues.VOLUME, label: UOM_MEASURE_LABEL.VOLUME },
+];
+
 export interface UomDimensionCountData {
   count: number;
 }
@@ -11,6 +23,8 @@ export interface UomDimensionData {
   name: string;
   description: string | null;
   isPhysical: boolean;
+  measure: UomMeasure | null;
+  measureBaseSize: number | null;
   canEdit?: boolean;
   canDelete?: boolean;
   createdAt: string;
@@ -32,9 +46,32 @@ const dimensionFields = {
   name: z.string().min(1, 'Name is required').max(100),
   description: z.string().optional(),
   isPhysical: z.boolean(),
+  measure: z.enum(UomMeasureValues).nullish(),
+  measureBaseSize: zodNumericField({ nullable: true, positive: true }),
 };
 
-const _createUomDimensionSchema = z.object(dimensionFields);
+// A dimension that holds the weights or the volumes says how many grams or millilitres its base unit comes to
+function refineMeasure(
+  data: { measure?: UomMeasure | null; measureBaseSize: number | null },
+  context: z.RefinementCtx,
+): void {
+  if (data.measure && data.measureBaseSize === null) {
+    context.addIssue({ code: 'custom', path: ['measureBaseSize'], message: 'Size is required' });
+  }
+}
+
+// What a dimension form sends for its measure: both figures together, or neither
+export function measurePayload(data: {
+  isPhysical: boolean;
+  measure?: UomMeasure | null;
+  measureBaseSize: number | null;
+}) {
+  return data.isPhysical && data.measure
+    ? { measure: data.measure, measureBaseSize: data.measureBaseSize }
+    : { measure: null, measureBaseSize: null };
+}
+
+const _createUomDimensionSchema = z.object(dimensionFields).superRefine(refineMeasure);
 
 export const createUomDimensionSchema = _createUomDimensionSchema;
 
@@ -56,6 +93,7 @@ export function buildUpdateUomDimensionSchema(options: { baseUnitIds: string[]; 
       conversions: z.record(z.string(), z.object({ uomQty: unitCount, baseUomQty: unitCount })).optional(),
     })
     .superRefine((data, ctx) => {
+      refineMeasure(data, ctx);
       if (!data.isPhysical || options.wasPhysical || options.baseUnitIds.length <= 1) return;
       if (!data.baseUnitId) {
         ctx.addIssue({ code: 'custom', path: ['baseUnitId'], message: 'Pick the base unit' });
@@ -87,6 +125,8 @@ export interface UpdateUomDimensionData {
   name?: string;
   description?: string;
   isPhysical?: boolean;
+  measure?: UomMeasure | null;
+  measureBaseSize?: number | null;
   baseUnitId?: string;
   conversions?: UomToBaseConversion[];
 }

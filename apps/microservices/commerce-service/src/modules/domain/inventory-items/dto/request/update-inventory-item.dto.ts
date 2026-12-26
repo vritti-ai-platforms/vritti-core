@@ -71,6 +71,12 @@ export class UpdateInventoryItemDto {
   @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
   @IsPositive()
   @Max(MAX_MEASURE)
+  netWeight?: number | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsPositive()
+  @Max(MAX_MEASURE)
   volume?: number | null;
 
   @IsOptional()

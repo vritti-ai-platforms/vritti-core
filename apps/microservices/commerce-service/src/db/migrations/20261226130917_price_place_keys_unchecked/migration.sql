@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."catalog_price_records" DROP CONSTRAINT "catalog_price_records_key_fields_chk";

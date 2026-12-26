@@ -8,6 +8,8 @@ export interface SiteContext {
   siteTimezone: string;
   leCurrencyCode: string;
   legalEntityId: string;
+  // The tax registration of its legal entity the site sells under; null while the legal entity holds none
+  registrationId: string | null;
 }
 
 @Injectable()

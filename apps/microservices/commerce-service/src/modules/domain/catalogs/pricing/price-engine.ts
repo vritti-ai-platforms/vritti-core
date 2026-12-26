@@ -16,6 +16,47 @@ import {
   PricingSchemeStepKindValues,
 } from '@/db/schema';
 
+// What an amount is per, or a scale counted in: the line's quantity, or what it weighs or fills
+export const LineMeasureValues = {
+  QUANTITY: 'QUANTITY',
+  GROSS_WEIGHT: 'GROSS_WEIGHT',
+  NET_WEIGHT: 'NET_WEIGHT',
+  VOLUME: 'VOLUME',
+} as const;
+export type LineMeasure = (typeof LineMeasureValues)[keyof typeof LineMeasureValues];
+
+// What an amount of a calculation is per; undefined for a percent or a fixed amount, which are per nothing
+export function measureOfCalculation(calculation: PriceCalculation): LineMeasure | undefined {
+  switch (calculation) {
+    case PriceCalculationValues.AMOUNT_PER_UNIT:
+      return LineMeasureValues.QUANTITY;
+    case PriceCalculationValues.AMOUNT_PER_GROSS_WEIGHT:
+      return LineMeasureValues.GROSS_WEIGHT;
+    case PriceCalculationValues.AMOUNT_PER_NET_WEIGHT:
+      return LineMeasureValues.NET_WEIGHT;
+    case PriceCalculationValues.AMOUNT_PER_VOLUME:
+      return LineMeasureValues.VOLUME;
+    default:
+      return undefined;
+  }
+}
+
+// What the scales of a scale basis are counted in; undefined for no scales and for scales by value
+export function measureOfScaleBasis(scaleBasis: PriceScaleBasis): LineMeasure | undefined {
+  switch (scaleBasis) {
+    case PriceScaleBasisValues.QUANTITY:
+      return LineMeasureValues.QUANTITY;
+    case PriceScaleBasisValues.GROSS_WEIGHT:
+      return LineMeasureValues.GROSS_WEIGHT;
+    case PriceScaleBasisValues.NET_WEIGHT:
+      return LineMeasureValues.NET_WEIGHT;
+    case PriceScaleBasisValues.VOLUME:
+      return LineMeasureValues.VOLUME;
+    default:
+      return undefined;
+  }
+}
+
 // One place an element's records are looked for: the set of fields a record must be keyed by, all of them matching the
 // buyer and the line. An exclusive step ends the search when it finds a record; otherwise the later steps are searched
 // too and every record found applies
@@ -33,7 +74,7 @@ export interface EngineElement {
   scaleBasis: PriceScaleBasis;
   // How its records' scales are read; null when each record says so itself
   scaleType: PriceScaleType | null;
-  // Where its records are looked for, most specific first; empty for an element read from the MRP or the cost
+  // Where its records are looked for, most specific first; empty for an element not read from records
   search: EngineSearchStep[];
 }
 
@@ -74,7 +115,7 @@ export interface EngineExclusion {
 
 // A record's value from a quantity up, in place of the record's own
 export interface EngineScale {
-  // Where the scale starts or ends: a quantity in the record's scale unit, or a value in minor units
+  // Where the scale starts or ends: a quantity, weight or volume in the record's scale unit, or a value in minor units
   level: string;
   amount: bigint | null;
   percent: number | null;
@@ -91,11 +132,8 @@ export interface EngineRecord {
   offeringVariantId: string | null;
   categoryId: string | null;
   taxClassId: string | null;
-  departureCountryCode: string | null;
-  departureRegion: string | null;
-  destinationCountryCode: string | null;
-  destinationRegion: string | null;
-  // An amount is for `perQuantity` of the unit `uomId`; a percent names neither
+  // An amount is for `perQuantity` of the unit `uomId`, a unit of quantity, weight or volume as its element is
+  // calculated; a percent and a fixed amount name neither
   amount: bigint | null;
   percent: number | null;
   perQuantity: string;
@@ -115,22 +153,34 @@ export interface EngineBuyer {
   priceListIds: string[];
 }
 
-// A place goods leave from or go to, as far as tax records can name it
-export interface EnginePlace {
-  countryCode: string;
-  region: string | null;
+// One tax the tax rules charge on a line, as a percent
+export interface EngineTaxComponent {
+  taxComponentId: string;
+  name: string;
+  percent: number;
+}
+
+// The taxes of one tax group a line's tax class falls under where the line ships from and is supplied; with a price
+// limit it is for a price per sales unit up to that limit only. No components is a group that charges nothing
+export interface EngineTaxRate {
+  maxUnitPrice: bigint | null;
+  components: EngineTaxComponent[];
 }
 
 export interface EngineLine {
   offeringVariantId: string;
-  // The item's tax class, and where the line ships from and to; null where it is not known
+  // The item's tax class; null where it is not known
   taxClassId: string | null;
-  departure: EnginePlace | null;
-  destination: EnginePlace | null;
+  // What the tax rules charge on the line, tightest price limit first and the one without a limit last; empty when
+  // the rules hold nothing for it or where it ships from is not known
+  taxRates: EngineTaxRate[];
   // How many sales units the line holds
   quantity: string;
   // How many of a unit one sales unit comes to, by unit id; a unit the item cannot be converted to is absent
   unitsPerSalesUnit: Map<string, string>;
+  // How many of a weight or volume unit one sales unit weighs with its packaging, weighs without it, and fills, by
+  // unit id; a unit is absent where the weight or the volume is not known
+  measuresPerSalesUnit: Record<Exclude<LineMeasure, 'QUANTITY'>, Map<string, string>>;
   // The variant's category and its ancestors, nearest first
   categoryIds: string[];
   // Per sales unit, in the catalog's currency; null when the listing names no MRP or the site has no valuation price
@@ -152,6 +202,8 @@ export interface PricedStep {
   // What this step added to the line's value for its whole quantity, negative for a discount; a subtotal's own figure
   value: bigint;
   recordId: string | null;
+  // The tax this entry is, for a step worked out from the tax rules, which adds one entry per tax
+  taxComponentId: string | null;
   // The quantity of the one scale that applied; null when the record's own value applied or several scales did
   appliedScaleLevel: string | null;
   // True for a price a later price took the place of: it shows what was found but is not in the unit price
@@ -178,17 +230,20 @@ export type PricedLine =
   | { priced: false; reason: string; steps: PricedStep[] };
 
 // A record the line can be priced from: where its amount is per a unit, or its scales are counted in one, the line's
-// quantity converts to that unit
+// quantity, weight or volume is known in that unit
 function isUsable(element: EngineElement, record: EngineRecord, line: EngineLine): boolean {
-  const perUnit = element.calculation === PriceCalculationValues.AMOUNT_PER_UNIT;
-  if (perUnit && (record.uomId === null || !line.unitsPerSalesUnit.has(record.uomId))) return false;
-  if (record.scales.length === 0 || element.scaleBasis !== PriceScaleBasisValues.QUANTITY) return true;
-  return record.scaleUomId !== null && line.unitsPerSalesUnit.has(record.scaleUomId);
+  const amountPer = measureOfCalculation(element.calculation);
+  if (amountPer && countedIn(line, amountPer, record.uomId) === undefined) return false;
+  const scaledBy = measureOfScaleBasis(element.scaleBasis);
+  if (record.scales.length === 0 || !scaledBy) return true;
+  return countedIn(line, scaledBy, record.scaleUomId) !== undefined;
 }
 
-// The line's quantity counted in another unit; undefined when the item cannot be converted to it
-function quantityIn(line: EngineLine, uomId: string | null): Decimal | undefined {
-  const factor = uomId === null ? undefined : line.unitsPerSalesUnit.get(uomId);
+// The line's whole quantity, weight or volume counted in a unit; undefined when it is not known in that unit
+function countedIn(line: EngineLine, measure: LineMeasure, uomId: string | null): Decimal | undefined {
+  const perSalesUnit =
+    measure === LineMeasureValues.QUANTITY ? line.unitsPerSalesUnit : line.measuresPerSalesUnit[measure];
+  const factor = uomId === null ? undefined : perSalesUnit.get(uomId);
   return factor === undefined ? undefined : new Decimal(line.quantity).times(factor);
 }
 
@@ -254,22 +309,14 @@ function positionOf(field: PriceKeyField, record: EngineRecord, buyer: EngineBuy
       return record.categoryId === null ? -1 : line.categoryIds.indexOf(record.categoryId);
     case PriceKeyFieldValues.ITEM_TAX_CLASS:
       return line.taxClassId !== null && record.taxClassId === line.taxClassId ? 0 : -1;
-    case PriceKeyFieldValues.DEPARTURE_COUNTRY:
-      return line.departure !== null && record.departureCountryCode === line.departure.countryCode ? 0 : -1;
-    case PriceKeyFieldValues.DEPARTURE_REGION:
-      return line.departure?.region && record.departureRegion === line.departure.region ? 0 : -1;
-    case PriceKeyFieldValues.DESTINATION_COUNTRY:
-      return line.destination !== null && record.destinationCountryCode === line.destination.countryCode ? 0 : -1;
-    case PriceKeyFieldValues.DESTINATION_REGION:
-      return line.destination?.region && record.destinationRegion === line.destination.region ? 0 : -1;
   }
 }
 
 // Builds one line's value by running a pricing scheme's steps in number order, each step worked out for the line's
-// whole quantity. A line has one price: a later
-// price step that finds a value other than zero takes the place of the earlier one, which then counts for nothing A manual step is
-// never worked out; a required step without a value leaves the line unpriced; a statistical step is shown but not
-// added; an applied record named in `excluded` is shown and counts for nothing
+// whole quantity. A line has one price: a later price step that finds a value other than zero takes the place of the
+// earlier one, which then counts for nothing. A manual step is never worked out; a required step without a value
+// leaves the line unpriced; a statistical step is shown but not added; an applied record named in `excluded` is shown
+// and counts for nothing. A step read from the tax rules adds one entry per tax the rules charge
 function run(
   steps: EngineStep[],
   records: EngineRecord[],
@@ -304,6 +351,7 @@ function run(
         rate: null,
         value: subtotal,
         recordId: null,
+        taxComponentId: null,
         appliedScaleLevel: null,
         isReplaced: false,
         isStatistical: false,
@@ -315,17 +363,15 @@ function run(
 
     if (step.isManual) continue;
     const element = step.element;
-    // A step read from records applies every record its search finds; any other step applies once
-    const found: (EngineRecord | undefined)[] =
-      element.source === PriceElementSourceValues.RECORD ? findRecords(element, records, buyer, line) : [undefined];
     const basis = rangeValue(step, stepValues, elementValues);
-    let applied = false;
+    // A step read from records applies every record its search finds, one read from the tax rules every tax they
+    // charge, and any other step applies once
+    const found = outcomesOf(element, records, buyer, line, basis, running);
+    // A tax group that charges nothing still answers the step: the line is taxed, at nothing
+    let applied = found !== undefined && element.source === PriceElementSourceValues.TAX_RULES;
     let held = 0n;
 
-    for (const record of found) {
-      const outcome = stepValue(element, record, line, basis, running);
-      if (!outcome) continue;
-      const recordId = record ? record.id : null;
+    for (const { outcome, recordId, taxComponentId, name } of found === undefined ? [] : found) {
       const isExcluded = excluded.has(entryKey(step.stepNumber, recordId));
       const counts = !step.isStatistical && !isExcluded;
       const isPrice = counts && element.kind === PriceElementKindValues.PRICE;
@@ -353,12 +399,13 @@ function run(
         stepNumber: step.stepNumber,
         kind: PricingSchemeStepKindValues.ELEMENT,
         priceElementId: element.id,
-        name: element.name,
+        name,
         basis: outcome.basis,
         percent: outcome.percent,
         rate: outcome.rate,
         value: outcome.value,
         recordId,
+        taxComponentId,
         appliedScaleLevel: outcome.appliedScaleLevel,
         isReplaced: false,
         isStatistical: step.isStatistical,
@@ -505,6 +552,63 @@ type StepOutcome = {
   appliedScaleLevel: string | null;
 };
 
+// One thing a step adds to the line: a record's value, a tax of the tax rules, or the step's single value
+interface FoundOutcome {
+  outcome: StepOutcome;
+  recordId: string | null;
+  taxComponentId: string | null;
+  name: string;
+}
+
+// Everything one element step adds to the line; undefined when a step read from the tax rules finds no tax group
+function outcomesOf(
+  element: EngineElement,
+  records: EngineRecord[],
+  buyer: EngineBuyer,
+  line: EngineLine,
+  basis: bigint | undefined,
+  running: bigint,
+): FoundOutcome[] | undefined {
+  if (element.source === PriceElementSourceValues.TAX_RULES) return taxOutcomes(element, line, basis);
+  const found: (EngineRecord | undefined)[] =
+    element.source === PriceElementSourceValues.RECORD ? findRecords(element, records, buyer, line) : [undefined];
+  return found.flatMap((record) => {
+    const outcome = stepValue(element, record, line, basis, running);
+    if (!outcome) return [];
+    return [{ outcome, recordId: record ? record.id : null, taxComponentId: null, name: element.name }];
+  });
+}
+
+// What the tax rules charge on the value a tax step is taken of, one entry per tax, each rounded half up on its own.
+// The tax group is the one whose price limit the line's price per sales unit before tax is within. A tax on top is
+// its percent of the value; a tax included is the part of the value its percent makes up beside the other taxes
+function taxOutcomes(element: EngineElement, line: EngineLine, basis: bigint | undefined): FoundOutcome[] | undefined {
+  if (basis === undefined) return undefined;
+  const isIncluded = element.calculation === PriceCalculationValues.PERCENT_INCLUDED;
+  const value = new Decimal(basis.toString());
+  const totalOf = (rate: EngineTaxRate) =>
+    rate.components.reduce((sum, component) => sum.plus(component.percent), new Decimal(0));
+  const rate = line.taxRates.find((candidate) => {
+    if (candidate.maxUnitPrice === null) return true;
+    const beforeTax = isIncluded ? value.times(100).div(totalOf(candidate).plus(100)) : value;
+    return beforeTax.div(line.quantity).lessThanOrEqualTo(candidate.maxUnitPrice.toString());
+  });
+  if (!rate) return undefined;
+  const divisor = isIncluded ? totalOf(rate).plus(100) : new Decimal(100);
+  return rate.components.map((component) => ({
+    outcome: {
+      value: BigInt(value.times(component.percent).div(divisor).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
+      basis,
+      percent: component.percent,
+      rate: null,
+      appliedScaleLevel: null,
+    },
+    recordId: null,
+    taxComponentId: component.taxComponentId,
+    name: component.name,
+  }));
+}
+
 // A rate for one unit as the value of a quantity of that unit, rounded half up to a minor unit
 function forQuantity(rate: bigint, quantity: Decimal): bigint {
   return BigInt(new Decimal(rate.toString()).times(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
@@ -575,7 +679,8 @@ function stepValue(
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
     return { value: sign * BigInt(fixed.toFixed(0)), basis: null, percent: null, rate, appliedScaleLevel };
   }
-  const recordUnits = quantityIn(line, record.uomId);
+  const amountPer = measureOfCalculation(element.calculation);
+  const recordUnits = amountPer ? countedIn(line, amountPer, record.uomId) : undefined;
   if (recordUnits === undefined) return undefined;
   const value = amounts
     .reduce(
@@ -593,15 +698,17 @@ function stepValue(
   };
 }
 
-// What a record's scales are measured against: for a quantity scale the line's quantity in the scale's unit; for a
-// value scale the size of the value the step is taken of, or of the price so far when it names none
+// What a record's scales are measured against: for a scale by quantity, weight or volume, the line's own in the
+// scale's unit; for a value scale the size of the value the step is taken of, or of the price so far when it names
+// none
 function heldFor(
   element: EngineElement,
   record: EngineRecord,
   line: EngineLine,
   scaleBase: bigint,
 ): Decimal | undefined {
-  if (element.scaleBasis === PriceScaleBasisValues.QUANTITY) return quantityIn(line, record.scaleUomId);
+  const scaledBy = measureOfScaleBasis(element.scaleBasis);
+  if (scaledBy) return countedIn(line, scaledBy, record.scaleUomId);
   if (element.scaleBasis === PriceScaleBasisValues.VALUE) return new Decimal(scaleBase.toString()).abs();
   return undefined;
 }

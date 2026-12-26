@@ -11,6 +11,7 @@ import type { SelectOptionsQueryDto, SelectQueryResult } from '@vritti/api-sdk/s
 import { type WorkspaceFeatureLocks } from '@vritti/platform/licensing';
 import { AUTH_STATUS_EVENTS, SiteUpdatedEvent } from '@/common/events/auth-status.events';
 import { PurchasingOrgContextCacheService } from '@/context/purchasing-org-context/purchasing-org-context-cache.service';
+import { SalesOrgContextCacheService } from '@/context/sales-org-context/sales-org-context-cache.service';
 import { SiteContextCacheService } from '@/context/site-context/site-context-cache.service';
 import { type LegalEntity, type SiteMetadata, type SiteType, sites } from '@/db/schema';
 import { OwnerNameCacheService } from '@/owner-names/owner-name-cache.service';
@@ -42,6 +43,7 @@ export class SiteDomainService {
     private readonly ownerNameCache: OwnerNameCacheService,
     private readonly purchasingOrgContextCache: PurchasingOrgContextCacheService,
     private readonly siteTaxContext: SiteTaxContextService,
+    private readonly salesOrgContextCache: SalesOrgContextCacheService,
   ) {}
 
   // Creates a site after validating its links
@@ -206,6 +208,7 @@ export class SiteDomainService {
 
     await this.siteContextCache.invalidate(id);
     await this.purchasingOrgContextCache.invalidateAll();
+    await this.salesOrgContextCache.invalidateAll();
     if (dto.name) await this.ownerNameCache.invalidate('site', id);
     if (code !== undefined) await this.ownerNameCache.invalidate('siteCode', id);
     await this.siteTaxContext.invalidate(id);

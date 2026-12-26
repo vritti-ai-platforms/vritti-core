@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { UOM_MEASURES } from './create-uom-dimension.dto';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
@@ -31,6 +32,14 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsIn(Object.values(UomKindValues))
   kind?: UomKind;
+
+  @ApiPropertyOptional({
+    description: 'Only the units of the dimension that holds the organization’s weights, or its volumes',
+    enum: UOM_MEASURES,
+  })
+  @IsOptional()
+  @IsIn(UOM_MEASURES)
+  measure?: (typeof UOM_MEASURES)[number];
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {

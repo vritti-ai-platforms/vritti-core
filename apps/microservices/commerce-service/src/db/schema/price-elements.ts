@@ -39,13 +39,20 @@ export const priceElements = commerceSchema.table(
     codeCheck('price_elements_code_chk', table.code),
     check(
       'price_elements_source_calculation_chk',
-      sql`${table.source} = 'RECORD' or ${table.calculation} = 'AMOUNT_PER_UNIT'`,
+      sql`${table.source}::text = 'RECORD'
+        or (${table.source}::text = 'TAX_RULES' and ${table.calculation}::text in ('PERCENT', 'PERCENT_INCLUDED'))
+        or (${table.source}::text in ('MRP', 'COST') and ${table.calculation}::text = 'AMOUNT_PER_UNIT')`,
     ),
     check(
       'price_elements_included_tax_chk',
       sql`${table.calculation}::text <> 'PERCENT_INCLUDED' or ${table.kind}::text = 'TAX'`,
     ),
-    check('price_elements_source_kind_chk', sql`${table.kind} = 'PRICE' or ${table.source} = 'RECORD'`),
+    check(
+      'price_elements_source_kind_chk',
+      sql`${table.source}::text = 'RECORD'
+        or (${table.source}::text = 'TAX_RULES' and ${table.kind}::text = 'TAX')
+        or (${table.source}::text in ('MRP', 'COST') and ${table.kind}::text = 'PRICE')`,
+    ),
     check(
       'price_elements_sequence_chk',
       sql`(${table.source} = 'RECORD') = (${table.priceSearchSequenceId} is not null)`,
