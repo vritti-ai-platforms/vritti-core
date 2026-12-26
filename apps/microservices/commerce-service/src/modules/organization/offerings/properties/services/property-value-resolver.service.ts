@@ -1,12 +1,13 @@
-import type { ResolvedPropertyValues } from '@domain/properties/dto/entity/resolved-property-values.dto';
-import type { TypedPropertyValueInput } from '@domain/properties/dto/entity/typed-property-value.dto';
-import type { PropertyValueEntriesDto } from '@domain/properties/dto/request/property-value-entries.dto';
+import type { PropertyValueInput, PropertyValueUnit } from '@domain/properties/dto/entity/property-value-input.dto';
+import type {
+  NumberPropertyValueEntryDto,
+  PropertyValueEntriesDto,
+} from '@domain/properties/dto/request/property-value-entries.dto';
 import { PropertiesDomainService } from '@domain/properties/services/properties.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
-import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
-import { PropertyTypeValues } from '@/db/schema';
+import { type HeldPropertyValue, PropertyTypeValues } from '@/db/schema';
 
 @Injectable()
 export class PropertyValueResolverService {
@@ -15,52 +16,69 @@ export class PropertyValueResolverService {
     private readonly conversions: UomConversionsDomainService,
   ) {}
 
-  // Turns what was entered for one property into the organization's values, adding typed values it does not hold yet
-  async resolve(propertyId: string, entries: PropertyValueEntriesDto): Promise<ResolvedPropertyValues> {
-    if (entries.text) return { valueIds: [], text: entries.text };
-    const property = await this.properties.findById(propertyId);
-    const typed = await this.typedInputs(property.uomDimensionId, entries);
-    const resolved = typed.length > 0 ? await this.properties.resolveTypedValues(propertyId, typed) : [];
-    const valueIds = entries.valueIds === undefined ? [] : entries.valueIds;
-    return { valueIds: [...new Set([...valueIds, ...resolved.map((value) => value.id)])], text: null };
+  // Turns what was entered for one property into the values an offering or a variant holds for it
+  async resolve(propertyId: string, entries: PropertyValueEntriesDto): Promise<HeldPropertyValue[]> {
+    const numbers = [...(await this.pickedNumbers(propertyId, entries.allowedNumberIds)), ...(entries.numbers ?? [])];
+    const units = await this.unitsOf(numbers);
+    const inputs: PropertyValueInput[] = [
+      ...(entries.valueIds ?? []).map(
+        (valueId): PropertyValueInput => ({ type: PropertyTypeValues.VALUE_LIST, valueId }),
+      ),
+      ...numbers.map(
+        (entry, index): PropertyValueInput => ({
+          type: PropertyTypeValues.NUMBER,
+          number: entry.number,
+          unit: entry.uomId === undefined ? null : this.requireUnit(units, entry.uomId, index),
+        }),
+      ),
+      ...(entries.dates ?? []).map((date): PropertyValueInput => ({ type: PropertyTypeValues.DATE, date })),
+      ...(entries.booleans ?? []).map(
+        (flag): PropertyValueInput => ({ type: PropertyTypeValues.BOOLEAN, boolean: flag }),
+      ),
+      ...(entries.text ? [{ type: PropertyTypeValues.TEXT, text: entries.text } satisfies PropertyValueInput] : []),
+    ];
+    return this.properties.holdValues(propertyId, inputs);
   }
 
-  // Builds the typed entries of a request, each number sized in the base unit of the property's unit group
-  private async typedInputs(
-    uomDimensionId: string | null,
-    entries: PropertyValueEntriesDto,
-  ): Promise<TypedPropertyValueInput[]> {
-    const numbers = entries.numbers === undefined ? [] : entries.numbers;
-    const units = await this.conversions.findBaseUnitSizes(
+  // Returns each unit a number was entered in with its size in the base unit of its group
+  private async unitsOf(numbers: NumberPropertyValueEntryDto[]): Promise<Map<string, PropertyValueUnit>> {
+    const sizes = await this.conversions.findBaseUnitSizes(
       numbers.flatMap((entry) => (entry.uomId === undefined ? [] : [entry.uomId])),
     );
-    const numberInputs = numbers.map((entry, index): TypedPropertyValueInput => {
-      if (entry.uomId === undefined) return { type: PropertyTypeValues.NUMBER, number: entry.number, unit: null };
-      const unit = units.get(entry.uomId);
-      if (!unit || unit.dimensionId !== uomDimensionId) {
+    return new Map(
+      [...sizes].map(([id, unit]) => [id, { id, dimensionId: unit.dimensionId, baseUnits: unit.baseUnits }]),
+    );
+  }
+
+  // Returns a unit a number names, refusing one out of reach
+  private requireUnit(units: Map<string, PropertyValueUnit>, uomId: string, index: number): PropertyValueUnit {
+    const unit = units.get(uomId);
+    if (unit) return unit;
+    throw new BadRequestException({
+      label: 'Unknown Unit',
+      detail: 'Pick a unit of the unit group this property measures in.',
+      errors: [{ field: `numbers.${index}.uomId`, message: 'Unknown unit' }],
+    });
+  }
+
+  // Returns the numbers picked from the ones the property offers, as the number and unit each stands for
+  private async pickedNumbers(
+    propertyId: string,
+    allowedNumberIds: string[] | undefined,
+  ): Promise<NumberPropertyValueEntryDto[]> {
+    if (allowedNumberIds === undefined || allowedNumberIds.length === 0) return [];
+    const { allowedNumbers = [] } = await this.properties.findById(propertyId);
+    const offered = new Map(allowedNumbers.map((entry) => [entry.id, entry]));
+    return allowedNumberIds.map((id, index) => {
+      const entry = offered.get(id);
+      if (!entry) {
         throw new BadRequestException({
-          label: 'Wrong Unit',
-          detail: 'Pick a unit of the unit group this property measures in.',
-          errors: [{ field: `numbers.${index}.uomId`, message: 'Not a unit of this property' }],
+          label: 'Not Offered',
+          detail: 'One of the numbers picked is no longer offered by this property.',
+          errors: [{ field: `allowedNumberIds.${index}`, message: 'No longer offered' }],
         });
       }
-      return {
-        type: PropertyTypeValues.NUMBER,
-        number: entry.number,
-        unit: {
-          id: entry.uomId,
-          symbol: unit.symbol,
-          baseNumber: new Decimal(entry.number).times(unit.baseUnits).toDecimalPlaces(6).toFixed(),
-        },
-      };
+      return { number: entry.number, ...(entry.uomId === null ? {} : { uomId: entry.uomId }) };
     });
-    const dates = entries.dates === undefined ? [] : entries.dates;
-    return [
-      ...numberInputs,
-      ...dates.map((date): TypedPropertyValueInput => ({ type: PropertyTypeValues.DATE, date })),
-      ...(entries.boolean === undefined
-        ? []
-        : [{ type: PropertyTypeValues.BOOLEAN, value: entries.boolean } satisfies TypedPropertyValueInput]),
-    ];
   }
 }

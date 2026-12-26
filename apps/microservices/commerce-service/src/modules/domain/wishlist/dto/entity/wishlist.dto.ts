@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { VariantFacet } from '@/db/schema';
+import type { VariantProperty } from '@/db/schema';
 
 // A saved product as the wishlist holds it
 export interface WishlistLineRow {
@@ -8,8 +8,7 @@ export interface WishlistLineRow {
   offeringVariantId: string;
   code: string;
   offeringName: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   createdAt: Date;
 }
 
@@ -27,8 +26,7 @@ export class WishlistItemDto {
   offeringVariantId: string;
   name: string;
   code: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   price: CurrencyAmountDto | null;
   // Whether it can still be bought
   isAvailable: boolean;
@@ -40,8 +38,7 @@ export class WishlistItemDto {
     dto.catalogListingId = row.price.listed ? row.price.catalogListingId : null;
     dto.offeringVariantId = row.offeringVariantId;
     dto.name = row.offeringName;
-    dto.dimensions = row.dimensions;
-    dto.attributes = row.attributes;
+    dto.properties = row.properties;
     dto.code = row.code;
     dto.price =
       row.price.listed && row.price.unitPrice !== null
@@ -74,8 +71,7 @@ export class SavedItemDto {
   offeringVariantId: string;
   name: string;
   code: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   createdAt: string;
 
   static from(row: WishlistLineRow): SavedItemDto {
@@ -85,8 +81,7 @@ export class SavedItemDto {
     dto.offeringVariantId = row.offeringVariantId;
     dto.name = row.offeringName;
     dto.code = row.code;
-    dto.dimensions = row.dimensions;
-    dto.attributes = row.attributes;
+    dto.properties = row.properties;
     dto.createdAt = row.createdAt.toISOString();
     return dto;
   }

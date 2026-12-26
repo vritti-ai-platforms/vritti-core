@@ -14,16 +14,33 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { fulfilmentTypeEnum } from './enums';
+import { fulfilmentTypeEnum, type PropertyType } from './enums';
 import { inventoryItems } from './inventory-items';
 import { offerings } from './offerings';
 import { taxClasses } from './tax-classes';
 import { uom } from './uom';
 
-export interface VariantFacet {
-  code: string;
+// One value of a property as a variant shows it: `key` is what a filter names it by, `sortOrder` is a list entry's
+// place in its list, and the typed fields are present for the property's type only
+export interface VariantPropertyValue {
+  key: string;
   label: string;
-  values: { code: string; value: string }[];
+  sortOrder?: number;
+  number?: string;
+  baseNumber?: string;
+  unit?: { symbol: string; name: string };
+  boolean?: boolean;
+  date?: string;
+}
+
+// One property a variant shows, cached on the variant for the storefront
+export interface VariantProperty {
+  code: string;
+  name: string;
+  type: PropertyType;
+  isVariant: boolean;
+  sortOrder: number;
+  values: VariantPropertyValue[];
 }
 
 export const offeringVariants = commerceSchema.table(
@@ -36,8 +53,7 @@ export const offeringVariants = commerceSchema.table(
       .references(() => offerings.id, { onDelete: 'cascade' }),
     code: varchar('code', { length: 200 }).notNull(),
     externalSku: varchar('external_sku', { length: 100 }),
-    dimensions: jsonb('dimensions').$type<VariantFacet[]>().notNull().default([]),
-    attributes: jsonb('attributes').$type<VariantFacet[]>().notNull().default([]),
+    properties: jsonb('properties').$type<VariantProperty[]>().notNull().default([]),
     salesUomId: uuid('sales_uom_id')
       .notNull()
       .references(() => uom.id),
@@ -62,6 +78,7 @@ export const offeringVariants = commerceSchema.table(
     unique('uq_offering_variants_offering_combination').on(table.offeringId, table.combinationKey),
     unique('uq_offering_variants_org_external_sku').on(table.organizationId, table.externalSku),
     index('idx_offering_variants_offering').on(table.offeringId, table.code),
+    index('idx_offering_variants_properties').using('gin', table.properties.op('jsonb_path_ops')),
     orgIsolationPolicy(),
   ],
 );
@@ -104,8 +121,10 @@ export type NewOfferingBomLine = typeof offeringBom.$inferInsert;
 
 const VARIANT_LABEL_SEPARATOR = ' · ';
 
-// Flattens an offering's name and a variant's facets into the one string an order line snapshots
-export function variantLabel(offeringName: string, dimensions: VariantFacet[] = [], max = 500): string {
-  const values = dimensions.flatMap((facet) => facet.values.map((entry) => entry.value));
+// Flattens an offering's name and the values a variant is made from into the one string an order line snapshots
+export function variantLabel(offeringName: string, properties: VariantProperty[] = [], max = 500): string {
+  const values = properties
+    .filter((property) => property.isVariant)
+    .flatMap((property) => property.values.map((entry) => entry.label));
   return [offeringName, ...values].join(VARIANT_LABEL_SEPARATOR).slice(0, max);
 }

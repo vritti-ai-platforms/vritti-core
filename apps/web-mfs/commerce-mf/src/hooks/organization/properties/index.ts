@@ -4,5 +4,6 @@ export { useDeleteProperty } from './useDeleteProperty';
 export { usePropertiesTable } from './usePropertiesTable';
 export { useProperty } from './useProperty';
 export { useSetPropertyActive } from './useSetPropertyActive';
+export { useSetPropertyAllowedNumbers } from './useSetPropertyAllowedNumbers';
 export { useUpdateProperty } from './useUpdateProperty';
 export { useUpsertPropertyValues } from './useUpsertPropertyValues';

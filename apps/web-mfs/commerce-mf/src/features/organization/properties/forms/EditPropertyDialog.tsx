@@ -30,11 +30,8 @@ function toFormValues(property: PropertyData): UpdatePropertyFormData {
     return { ...base, decimalPlaces: property.decimalPlaces };
   }
   if (property.type === PropertyTypeValues.VALUE_LIST) return { ...base, isMultiValued: property.isMultiValued };
-  if (property.type === PropertyTypeValues.BOOLEAN) {
-    const labels = Object.fromEntries(
-      property.values.map((value) => [value.booleanValue ? 'trueLabel' : 'falseLabel', value.value]),
-    );
-    return { ...base, ...labels };
+  if (property.type === PropertyTypeValues.BOOLEAN && property.trueLabel !== null && property.falseLabel !== null) {
+    return { ...base, trueLabel: property.trueLabel, falseLabel: property.falseLabel };
   }
   return base;
 }

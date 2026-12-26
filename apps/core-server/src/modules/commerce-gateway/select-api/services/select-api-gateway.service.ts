@@ -163,6 +163,12 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.propertyValues', query);
   }
 
+  // Returns the numbers one property offers as options for select dropdowns
+  selectPropertyAllowedNumbers(query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.propertyAllowedNumbers — propertyId: ${query.propertyId}`);
+    return this.nats.send<SelectQueryResult>('commerce', 'select.propertyAllowedNumbers', query);
+  }
+
   // Returns catalog options for select dropdowns
   selectCatalogs(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('org.catalogs.select');

@@ -4,6 +4,7 @@ import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/respo
 import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreatePropertyDto } from '@commerce/properties/dto/request/create-property.dto';
 import { SetPropertyActiveDto } from '@commerce/properties/dto/request/set-property-active.dto';
+import { SetPropertyAllowedNumbersDto } from '@commerce/properties/dto/request/set-property-allowed-numbers.dto';
 import { UpdatePropertyDto } from '@commerce/properties/dto/request/update-property.dto';
 import { UpsertPropertyValuesDto } from '@commerce/properties/dto/request/upsert-property-values.dto';
 import type { CreatedPropertyResponseDto } from '@commerce/properties/dto/response/created-property-response.dto';
@@ -41,6 +42,7 @@ import {
   ApiFindPropertyActivityCalendar,
   ApiFindPropertyById,
   ApiSetPropertyActive,
+  ApiSetPropertyAllowedNumbers,
   ApiUpdateProperty,
   ApiUpsertPropertyValues,
 } from './docs/properties-gateway.docs';
@@ -85,6 +87,18 @@ export class PropertiesGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PUT /commerce-api/org/properties/${id}/values`);
     return this.service.upsertValues(id, dto);
+  }
+
+  // Replaces the numbers a number property offers to pick from
+  @Put(':id/allowed-numbers')
+  @RequirePermission(ORG_PROPERTIES.edit)
+  @ApiSetPropertyAllowedNumbers()
+  setAllowedNumbers(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SetPropertyAllowedNumbersDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/org/properties/${id}/allowed-numbers`);
+    return this.service.setAllowedNumbers(id, dto);
   }
 
   // Switches a property on or off

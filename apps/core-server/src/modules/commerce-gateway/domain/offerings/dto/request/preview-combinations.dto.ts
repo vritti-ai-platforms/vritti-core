@@ -7,7 +7,10 @@ export class CombinationAxisDto {
   @IsUUID('7')
   propertyId: string;
 
-  @ApiProperty({ type: [String], description: 'Values selected on this axis' })
+  @ApiProperty({
+    type: [String],
+    description: "The values picked for this option, each named by the id of the offering's own row for it",
+  })
   @IsArray()
   @ArrayNotEmpty()
   @IsUUID('7', { each: true })

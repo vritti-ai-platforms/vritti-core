@@ -3,7 +3,7 @@ import type {
   StorefrontListingsDto as ListingsPageDto,
   StorefrontListingDto,
 } from '@domain/catalogs/dto/entity/storefront-listing.dto';
-import type { CatalogListingDetailDto } from '@domain/catalogs/dto/entity/variant-axis.dto';
+import type { CatalogListingDetailDto } from '@domain/catalogs/dto/entity/variant-options.dto';
 import {
   CatalogStorefrontDomainService,
   type StorefrontBuyer,

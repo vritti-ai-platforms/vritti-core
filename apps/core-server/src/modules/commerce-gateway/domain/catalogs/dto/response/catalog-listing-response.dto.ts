@@ -1,16 +1,6 @@
+import { VariantPropertyResponseDto } from '@commerce/offerings/dto/response/variant-property-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-
-export class CatalogListingFacetValueDto {
-  @ApiProperty() code: string;
-  @ApiProperty() value: string;
-}
-
-export class CatalogListingFacetDto {
-  @ApiProperty() code: string;
-  @ApiProperty() label: string;
-  @ApiProperty({ type: [CatalogListingFacetValueDto] }) values: CatalogListingFacetValueDto[];
-}
 
 export class CatalogListingResponseDto {
   @ApiProperty() id: string;
@@ -18,7 +8,7 @@ export class CatalogListingResponseDto {
   @ApiProperty() offeringVariantId: string;
   @ApiProperty() code: string;
   @ApiProperty() offeringName: string;
-  @ApiProperty({ type: [CatalogListingFacetDto] }) dimensions: CatalogListingFacetDto[];
+  @ApiProperty({ type: [VariantPropertyResponseDto] }) properties: VariantPropertyResponseDto[];
   @ApiPropertyOptional({ nullable: true }) inventoryItemMrpId: string | null;
   @ApiPropertyOptional({ nullable: true, type: CurrencyAmountDto }) mrp: CurrencyAmountDto | null;
   @ApiPropertyOptional({ nullable: true }) deliveringSiteId: string | null;

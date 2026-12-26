@@ -38,6 +38,13 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.uomDimensions.id,
     }),
     values: r.many.propertyValues(),
+    allowedNumbers: r.many.propertyAllowedNumbers(),
+  },
+  propertyAllowedNumbers: {
+    property: r.one.properties({
+      from: r.propertyAllowedNumbers.propertyId,
+      to: r.properties.id,
+    }),
   },
   propertyValues: {
     property: r.one.properties({

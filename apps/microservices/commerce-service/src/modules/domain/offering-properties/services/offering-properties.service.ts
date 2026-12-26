@@ -1,10 +1,9 @@
-import type { ResolvedPropertyValues } from '@domain/properties/dto/entity/resolved-property-values.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { PropertyTypeValues } from '@/db/schema';
+import { type HeldPropertyValue, heldValueKey, heldValueOf, heldValueRow, PropertyTypeValues } from '@/db/schema';
 import {
   type AppliedPropertyRow,
   type LinkedPropertyRow,
@@ -64,34 +63,33 @@ export class OfferingPropertiesDomainService {
   }
 
   // Replaces what the offering holds for one property, keeping every value its variants are made from
-  async setValues(offeringId: string, propertyId: string, values: ResolvedPropertyValues): Promise<SuccessResponseDto> {
+  async setValues(offeringId: string, propertyId: string, values: HeldPropertyValue[]): Promise<SuccessResponseDto> {
     const offering = await this.requireOffering(offeringId);
     const applied = await this.requireApplied(offering, propertyId);
     const { property } = applied;
-    const isVariant = applied.link?.isVariant === true;
-    await this.assertValuesFit(property, isVariant, values);
+    const wanted = _.uniqBy(values, heldValueKey);
+    this.assertCountFits(property, applied.link?.isVariant === true, wanted);
 
     const held = (await this.repository.findValues(offeringId)).filter((row) => row.propertyId === propertyId);
-    const wanted = new Set(values.valueIds);
-    const dropped = held.filter((row) => row.valueId === null || !wanted.has(row.valueId));
+    const wantedKeys = new Set(wanted.map(heldValueKey));
+    const heldKeys = new Set(held.map((row) => heldValueKey(heldValueOf(row))));
+    const isText = property.type === PropertyTypeValues.TEXT;
+    const dropped = held.filter((row) => isText || !wantedKeys.has(heldValueKey(heldValueOf(row))));
     this.assertNotHeldByVariants(property, dropped);
-    const heldValueIds = new Set(held.flatMap((row) => (row.valueId === null ? [] : [row.valueId])));
 
     await this.repository.transaction(async () => {
       await this.repository.deleteValues(dropped.map((row) => row.id));
-      await this.repository.insertValues([
-        ...values.valueIds
-          .filter((valueId) => !heldValueIds.has(valueId))
-          .map((valueId) => ({ offeringId, propertyId, valueId })),
-        ...(values.text === null ? [] : [{ offeringId, propertyId, textValue: values.text }]),
-      ]);
+      await this.repository.insertValues(
+        wanted
+          .filter((value) => isText || !heldKeys.has(heldValueKey(value)))
+          .map((value) => ({ offeringId, propertyId, ...heldValueRow(value) })),
+      );
     });
 
     this.logger.log(`Set ${property.code} on offering ${offering.code}`);
-    const count = values.valueIds.length + (values.text === null ? 0 : 1);
     return {
       success: true,
-      message: count === 0 ? `"${property.name}" cleared.` : `"${property.name}" saved.`,
+      message: wanted.length === 0 ? `"${property.name}" cleared.` : `"${property.name}" saved.`,
     };
   }
 
@@ -255,42 +253,14 @@ export class OfferingPropertiesDomainService {
     });
   }
 
-  // Refuses values of the wrong kind, of another property, or more of them than the property holds
-  private async assertValuesFit(
-    property: AppliedPropertyRow,
-    isVariant: boolean,
-    values: ResolvedPropertyValues,
-  ): Promise<void> {
-    if (property.type !== PropertyTypeValues.TEXT && values.text !== null) {
-      throw new BadRequestException({
-        label: 'Wrong Kind Of Value',
-        detail: `"${property.name}" does not take free text.`,
-        errors: [{ field: 'text', message: 'Does not fit the property' }],
-      });
-    }
-    if (property.type === PropertyTypeValues.TEXT && values.valueIds.length > 0) {
-      throw new BadRequestException({
-        label: 'Wrong Kind Of Value',
-        detail: `"${property.name}" is free text.`,
-        errors: [{ field: 'valueIds', message: 'Does not fit the property' }],
-      });
-    }
-    const distinct = _.uniq(values.valueIds);
-    const known = await this.repository.findValueIdsOfProperty(property.propertyId, distinct);
-    if (known.length !== distinct.length) {
-      throw new BadRequestException({
-        label: 'Unknown Value',
-        detail: `One of the values is not a value of "${property.name}".`,
-        errors: [{ field: 'valueIds', message: 'Unknown value' }],
-      });
-    }
-    if (!isVariant && !property.isMultiValued && distinct.length > 1) {
-      throw new BadRequestException({
-        label: 'One Value Only',
-        detail: `"${property.name}" holds one value. Mark it as a variant option to offer several.`,
-        errors: [{ field: 'valueIds', message: 'One value only' }],
-      });
-    }
+  // Refuses more values than the property holds: one, unless it holds several or the variants are made from it
+  private assertCountFits(property: AppliedPropertyRow, isVariant: boolean, values: HeldPropertyValue[]): void {
+    if (isVariant || property.isMultiValued || values.length <= 1) return;
+    throw new BadRequestException({
+      label: 'One Value Only',
+      detail: `"${property.name}" holds one value. Mark it as a variant option to offer several.`,
+      errors: [{ field: 'values', message: 'One value only' }],
+    });
   }
 
   // Refuses dropping a value the offering's variants are made from

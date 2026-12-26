@@ -1,17 +1,7 @@
+import { VariantPropertyResponseDto } from '@commerce/offerings/dto/response/variant-property-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-
-export class CartLineFacetValueDto {
-  @ApiProperty() code: string;
-  @ApiProperty() value: string;
-}
-
-export class CartLineFacetDto {
-  @ApiProperty() code: string;
-  @ApiProperty() label: string;
-  @ApiProperty({ type: [CartLineFacetValueDto] }) values: CartLineFacetValueDto[];
-}
 
 export class CartLineResponseDto {
   @ApiProperty() id: string;
@@ -21,8 +11,7 @@ export class CartLineResponseDto {
   @ApiProperty() quantity: number;
   @ApiProperty() name: string;
   @ApiProperty() code: string;
-  @ApiProperty({ type: [CartLineFacetDto] }) dimensions: CartLineFacetDto[];
-  @ApiProperty({ type: [CartLineFacetDto] }) attributes: CartLineFacetDto[];
+  @ApiProperty({ type: [VariantPropertyResponseDto] }) properties: VariantPropertyResponseDto[];
   @ApiPropertyOptional({ nullable: true, description: 'The site this line ships from' })
   deliveringSiteId: string | null;
   @ApiPropertyOptional({ nullable: true }) deliveringSiteName: string | null;

@@ -472,7 +472,7 @@ export function ApiSetOfferingPropertyValues() {
     ApiOperation({
       summary: 'Set what an offering holds for a property',
       description:
-        'Replaces the offering’s values of one property. Send the field that fits its type: valueIds for a value list, numbers (each with a unit where the property measures in a unit group), dates, boolean or text. A typed value the organization does not hold yet is added to the property. For a variant option, send every value the offering comes in; a value its variants are made from cannot be dropped.',
+        'Replaces the offering’s values of one property. Send the field that fits its type: valueIds for a value list, allowedNumberIds or numbers (each with a unit where the property measures in a unit group) for a number, dates, booleans or text. Only the entries of a value list are shared; every other value is kept on the offering itself. For a variant option, send every value the offering comes in; a value its variants are made from cannot be dropped.',
     }),
     ApiParam(ID),
     ApiParam({ name: 'propertyId', description: 'Property identifier' }),

@@ -278,12 +278,25 @@ export function ApiPropertyValuesSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get the values of a property as select options',
-      description:
-        "Returns one property's values in the property's own order: the list of a value list property, or every number, date or boolean entered so far on a typed one.",
+      description: "Returns the entries of a value list property in the list's own order.",
     }),
     ...BASE_SELECT_QUERIES,
     ApiQuery({ name: 'propertyId', required: true, description: 'The property whose values are listed' }),
     ApiResponse({ status: 200, description: 'Property value select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiPropertyAllowedNumbersSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the numbers a property offers as select options',
+      description:
+        'Returns the numbers a number property offers to pick from, smallest first, each labelled with its unit.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({ name: 'propertyId', required: true, description: 'The property whose numbers are listed' }),
+    ApiResponse({ status: 200, description: 'Allowed number select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }

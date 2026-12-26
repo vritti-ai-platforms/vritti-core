@@ -5,6 +5,8 @@ import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   categories,
   categoryProperties,
+  heldValueLabelSql,
+  heldValueSelection,
   type NewOfferingPropertyValue,
   offeringProperties,
   offeringPropertyValues,
@@ -12,7 +14,9 @@ import {
   offeringVariantPropertyValues,
   offeringVariants,
   properties,
+  propertyAllowedNumbers,
   propertyValues,
+  sameHeldValueSql,
   uom,
 } from '@/db/schema';
 import type {
@@ -92,43 +96,40 @@ export class OfferingPropertiesDomainRepository extends PrimaryBaseRepository<ty
       .where(
         and(
           eq(offeringVariants.offeringId, offeringId),
-          eq(offeringVariantPropertyValues.valueId, offeringPropertyValues.valueId),
+          eq(offeringVariantPropertyValues.propertyId, offeringPropertyValues.propertyId),
+          sameHeldValueSql(offeringVariantPropertyValues, offeringPropertyValues),
         ),
       );
     return this.db
       .select({
         id: offeringPropertyValues.id,
         propertyId: offeringPropertyValues.propertyId,
-        valueId: offeringPropertyValues.valueId,
+        ...heldValueSelection(offeringPropertyValues),
         code: propertyValues.code,
-        value: sql<string>`coalesce(${propertyValues.value}, ${offeringPropertyValues.textValue})`,
-        numberValue: propertyValues.numberValue,
-        uomId: propertyValues.uomId,
+        value: heldValueLabelSql(offeringPropertyValues),
         uomSymbol: uom.symbol,
-        booleanValue: propertyValues.booleanValue,
-        dateValue: propertyValues.dateValue,
+        allowedNumberId: propertyAllowedNumbers.id,
         variantCount: sql<number>`(${heldByVariants})`.mapWith(Number),
       })
       .from(offeringPropertyValues)
+      .innerJoin(properties, eq(properties.id, offeringPropertyValues.propertyId))
       .leftJoin(propertyValues, eq(propertyValues.id, offeringPropertyValues.valueId))
-      .leftJoin(uom, eq(uom.id, propertyValues.uomId))
+      .leftJoin(uom, eq(uom.id, offeringPropertyValues.uomId))
+      .leftJoin(
+        propertyAllowedNumbers,
+        and(
+          eq(propertyAllowedNumbers.propertyId, offeringPropertyValues.propertyId),
+          eq(propertyAllowedNumbers.numberValue, offeringPropertyValues.numberValue),
+          sql`${propertyAllowedNumbers.uomId} is not distinct from ${offeringPropertyValues.uomId}`,
+        ),
+      )
       .where(eq(offeringPropertyValues.offeringId, offeringId))
       .orderBy(
         asc(propertyValues.sortOrder),
-        asc(propertyValues.baseNumberValue),
-        asc(propertyValues.dateValue),
+        asc(offeringPropertyValues.baseNumberValue),
+        asc(offeringPropertyValues.dateValue),
         asc(propertyValues.value),
       );
-  }
-
-  // Returns which of the given values belong to the property
-  async findValueIdsOfProperty(propertyId: string, valueIds: string[]): Promise<string[]> {
-    if (valueIds.length === 0) return [];
-    const rows = await this.db
-      .select({ id: propertyValues.id })
-      .from(propertyValues)
-      .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.id, valueIds)));
-    return rows.map((row) => row.id);
   }
 
   // Counts the offering's variants holding a value of the property
@@ -171,6 +172,10 @@ export class OfferingPropertiesDomainRepository extends PrimaryBaseRepository<ty
       uomDimensionId: properties.uomDimensionId,
       decimalPlaces: properties.decimalPlaces,
       isMultiValued: properties.isMultiValued,
+      allowsOtherValues: properties.allowsOtherValues,
+      allowedNumberCount: this.db.$count(propertyAllowedNumbers, eq(propertyAllowedNumbers.propertyId, properties.id)),
+      trueLabel: properties.trueLabel,
+      falseLabel: properties.falseLabel,
       isPropertyActive: properties.isActive,
     };
   }

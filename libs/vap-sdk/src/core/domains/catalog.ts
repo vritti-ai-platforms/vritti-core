@@ -9,19 +9,58 @@ import { cacheFor } from '../transport/response-cache-store.js';
 import type { Money } from '../types.js';
 import { contextForScope, type RequestContext, requireChannel } from '../types.js';
 
-export type FilterKind = 'DIMENSION' | 'ATTRIBUTE';
+export type PropertyType = 'TEXT' | 'NUMBER' | 'BOOLEAN' | 'DATE' | 'VALUE_LIST';
 
 export type ListingSort = 'FEATURED' | 'PRICE_ASC' | 'PRICE_DESC' | 'NEWEST';
 
-export type ListingFilter = {
-  kind: FilterKind;
-  code: string;
-  name: string;
-  sortOrder: number;
-  values: { code: string; name: string; count: number }[];
+export type PropertyUnit = { symbol: string; name: string };
+
+// One value of a property. `key` is what a filter names it by; the typed fields are set for the property's type:
+// number, baseNumber and unit on a NUMBER, boolean on a BOOLEAN, date on a DATE
+export type PropertyValue = {
+  key: string;
+  label: string;
+  number: string | null;
+  baseNumber: string | null;
+  unit: PropertyUnit | null;
+  boolean: boolean | null;
+  date: string | null;
 };
 
-export type ListingFilterSelection = { code: string; values: string[] };
+// One property a listing shows, with the value or values it has
+export type ListingProperty = {
+  code: string;
+  name: string;
+  type: PropertyType;
+  isVariant: boolean;
+  sortOrder: number;
+  values: PropertyValue[];
+};
+
+// One property the listings can be filtered by. A NUMBER filter's min, max and a range sent back are in `unit`
+export type ListingFilter = {
+  code: string;
+  name: string;
+  type: PropertyType;
+  isVariant: boolean;
+  sortOrder: number;
+  unit: PropertyUnit | null;
+  min: string | null;
+  max: string | null;
+  values: { key: string; label: string; count: number }[];
+};
+
+// What a shopper picked for one property: some of its values, a number range in the filter's unit, a date range, or
+// yes or no
+export type ListingFilterSelection = {
+  code: string;
+  values?: string[];
+  min?: string;
+  max?: string;
+  from?: string;
+  to?: string;
+  is?: boolean;
+};
 
 export type ListingQuery = {
   filters?: ListingFilterSelection[];
@@ -38,29 +77,32 @@ export type CatalogListings = {
   filters: ListingFilter[];
 };
 
-export type VariantOption = {
-  code: string;
-  name: string;
+// One value a product comes in, and the sibling that has it while holding every other option where it is
+export type VariantOptionValue = {
+  value: PropertyValue;
   selected: boolean;
   variantCode: string | null;
 };
 
-export type VariantAxis = {
+// One property a product comes in several values of
+export type VariantOption = {
   code: string;
   name: string;
+  type: PropertyType;
   sortOrder: number;
-  options: VariantOption[];
+  values: VariantOptionValue[];
 };
 
 export type CatalogListingDetail = {
   listing: CatalogListing;
-  axes: VariantAxis[];
+  variantOptions: VariantOption[];
 };
 
 export type CatalogListing = {
   id: string;
   code: string;
   name: string;
+  properties: ListingProperty[];
   price: Money;
 };
 
@@ -92,7 +134,7 @@ export function createCatalogOperations(client: ApolloClient, context: RequestCo
       });
     },
 
-    // One listing by code, with the axes its product page switches on.
+    // One listing by code, with the variant options its product page switches on.
     async listingByCode(code: string, options: { cacheSeconds?: number } = {}): Promise<CatalogListingDetail | null> {
       const variables = { channelId: requireChannel(channel), code };
       return run(async () => {

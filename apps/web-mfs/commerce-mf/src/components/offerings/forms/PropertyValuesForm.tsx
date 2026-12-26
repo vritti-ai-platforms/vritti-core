@@ -3,6 +3,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { Select } from '@vritti/quantum-ui/Select';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
@@ -12,6 +13,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import {
+  BooleanChoiceValues,
   buildPropertyValuesSchema,
   type OfferingPropertyValueData,
   type PropertyValueEntries,
@@ -20,6 +22,7 @@ import {
   toPropertyValuesForm,
 } from '@/schemas/offerings';
 import { type PropertyType, PropertyTypeValues } from '@/schemas/properties';
+import { PropertyAllowedNumberSelector } from '@/selectors/property-allowed-number';
 import { PropertyValueSelector } from '@/selectors/property-value';
 import { UomSelector } from '@/selectors/uom';
 
@@ -28,12 +31,19 @@ export interface ValuedProperty {
   name: string;
   type: PropertyType;
   uomDimensionId: string | null;
+  allowsOtherValues: boolean;
+  allowedNumberCount: number;
+  trueLabel: string | null;
+  falseLabel: string | null;
 }
 
 interface PropertyValuesFormProps<TVariables> {
   property: ValuedProperty;
   takesSeveral: boolean;
-  held: Pick<OfferingPropertyValueData, 'valueId' | 'value' | 'numberValue' | 'uomId' | 'dateValue'>[];
+  held: Pick<
+    OfferingPropertyValueData,
+    'valueId' | 'value' | 'numberValue' | 'uomId' | 'allowedNumberId' | 'booleanValue' | 'dateValue'
+  >[];
   mutation: UseMutationResult<SuccessResponse, AxiosError, TVariables>;
   toVariables: (entries: PropertyValueEntries) => TVariables;
   onCancel: () => void;
@@ -48,18 +58,28 @@ export function PropertyValuesForm<TVariables>({
   toVariables,
   onCancel,
 }: PropertyValuesFormProps<TVariables>) {
-  const { type, uomDimensionId } = property;
-  const schema = useMemo(
-    () => buildPropertyValuesSchema({ type, uomDimensionId, takesSeveral }),
-    [type, uomDimensionId, takesSeveral],
+  const { type, uomDimensionId, allowsOtherValues } = property;
+  const offersNumbers = property.allowedNumberCount > 0;
+  const shape = useMemo(
+    () => ({ type, uomDimensionId, takesSeveral, offersNumbers, allowsOtherValues }),
+    [type, uomDimensionId, takesSeveral, offersNumbers, allowsOtherValues],
   );
+  const schema = useMemo(() => buildPropertyValuesSchema(shape), [shape]);
   const form = useForm<PropertyValuesFormData>({
     resolver: zodResolver(schema),
-    defaultValues: toPropertyValuesForm({ type, takesSeveral }, held),
+    defaultValues: toPropertyValuesForm(shape, held),
   });
   const numberFields = useFieldArray({ control: form.control, name: 'numbers', keyName: '_key' });
   const dateFields = useFieldArray({ control: form.control, name: 'dates', keyName: '_key' });
-  const isListed = type === PropertyTypeValues.VALUE_LIST || type === PropertyTypeValues.BOOLEAN;
+  const isListed = type === PropertyTypeValues.VALUE_LIST;
+  const typesNumbers = type === PropertyTypeValues.NUMBER && (allowsOtherValues || !offersNumbers);
+  const booleanOptions =
+    property.trueLabel !== null && property.falseLabel !== null
+      ? [
+          { value: BooleanChoiceValues.YES, label: property.trueLabel },
+          { value: BooleanChoiceValues.NO, label: property.falseLabel },
+        ]
+      : [];
 
   return (
     <Form
@@ -84,11 +104,42 @@ export function PropertyValuesForm<TVariables>({
         <PropertyValueSelector name="valueId" label={property.name} propertyId={property.propertyId} clearable />
       )}
 
-      {type === PropertyTypeValues.NUMBER && (
+      {type === PropertyTypeValues.BOOLEAN && takesSeveral && (
+        <Select name="booleans" label={property.name} options={booleanOptions} multiple clearable />
+      )}
+
+      {type === PropertyTypeValues.BOOLEAN && !takesSeveral && (
+        <Select name="boolean" label={property.name} options={booleanOptions} clearable />
+      )}
+
+      {type === PropertyTypeValues.NUMBER && offersNumbers && takesSeveral && (
+        <PropertyAllowedNumberSelector
+          name="allowedNumberIds"
+          label={property.name}
+          propertyId={property.propertyId}
+          multiple
+          clearable
+        />
+      )}
+
+      {type === PropertyTypeValues.NUMBER && offersNumbers && !takesSeveral && (
+        <PropertyAllowedNumberSelector
+          name="allowedNumberId"
+          label={property.name}
+          propertyId={property.propertyId}
+          clearable
+        />
+      )}
+
+      {typesNumbers && (
         <div className="flex flex-col gap-2">
           {numberFields.fields.map((field, index) => (
             <div key={field._key} className="flex items-start gap-2">
-              <TextField name={`numbers.${index}.number`} label={property.name} placeholder="e.g. 1.5" />
+              <TextField
+                name={`numbers.${index}.number`}
+                label={offersNumbers ? 'Another Number' : property.name}
+                placeholder="e.g. 1.5"
+              />
               {uomDimensionId !== null && (
                 <UomSelector name={`numbers.${index}.uomId`} label="Unit" dimensionId={uomDimensionId} />
               )}
@@ -113,7 +164,7 @@ export function PropertyValuesForm<TVariables>({
               startAdornment={<Plus className="size-4" />}
               onClick={() => numberFields.append({ number: '' })}
             >
-              Add Value
+              {offersNumbers ? 'Add Another Number' : 'Add Value'}
             </Button>
           )}
         </div>

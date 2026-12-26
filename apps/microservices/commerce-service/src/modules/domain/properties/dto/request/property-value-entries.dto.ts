@@ -1,6 +1,7 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -29,6 +30,11 @@ export class PropertyValueEntriesDto {
 
   @IsOptional()
   @IsArray()
+  @IsUUID('7', { each: true })
+  allowedNumberIds?: string[];
+
+  @IsOptional()
+  @IsArray()
   @ValidateNested({ each: true })
   @Type(() => NumberPropertyValueEntryDto)
   numbers?: NumberPropertyValueEntryDto[];
@@ -39,8 +45,10 @@ export class PropertyValueEntriesDto {
   dates?: string[];
 
   @IsOptional()
-  @IsBoolean()
-  boolean?: boolean;
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsBoolean({ each: true })
+  booleans?: boolean[];
 
   @IsOptional()
   @Trim()

@@ -4,6 +4,7 @@ import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/respo
 import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
 import type { CreatePropertyDto } from '@commerce/properties/dto/request/create-property.dto';
+import type { SetPropertyAllowedNumbersDto } from '@commerce/properties/dto/request/set-property-allowed-numbers.dto';
 import type { UpdatePropertyDto } from '@commerce/properties/dto/request/update-property.dto';
 import type { UpsertPropertyValuesDto } from '@commerce/properties/dto/request/upsert-property-values.dto';
 import type { CreatedPropertyResponseDto } from '@commerce/properties/dto/response/created-property-response.dto';
@@ -41,6 +42,12 @@ export class PropertiesGatewayService {
   upsertValues(id: string, dto: UpsertPropertyValuesDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.properties.values.upsert — propertyId: ${id}, count: ${dto.values.length}`);
     return this.nats.send('commerce', 'org.properties.values.upsert', { propertyId: id, values: dto.values });
+  }
+
+  // Replaces the numbers a number property offers to pick from
+  setAllowedNumbers(id: string, dto: SetPropertyAllowedNumbersDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.properties.allowedNumbers.set — propertyId: ${id}, count: ${dto.numbers.length}`);
+    return this.nats.send('commerce', 'org.properties.allowedNumbers.set', { propertyId: id, ...dto });
   }
 
   // Switches a property on or off

@@ -3,18 +3,14 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 export class OfferingVariantValueRefResponseDto {
   @ApiProperty() propertyId: string;
   @ApiProperty() propertyName: string;
-  @ApiProperty() valueId: string;
-  @ApiProperty() value: string;
-  @ApiProperty() valueCode: string;
-}
-
-export class OfferingVariantPropertyValueRefResponseDto {
-  @ApiProperty() propertyId: string;
-  @ApiProperty() propertyName: string;
-  @ApiProperty({ type: String, nullable: true, description: "The organization's value; null for free text" })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "VALUE_LIST: the entry of the organization's list; null for every other type",
+  })
   valueId: string | null;
-  @ApiProperty() value: string;
-  @ApiProperty({ type: String, nullable: true }) valueCode: string | null;
+  @ApiProperty({ description: 'The value as shown', example: '250 g' }) value: string;
+  @ApiProperty({ type: String, nullable: true, description: "VALUE_LIST: the entry's code" }) valueCode: string | null;
 }
 
 export class OfferingBomLineResponseDto {
@@ -46,11 +42,11 @@ export class OfferingVariantResponseDto {
   @ApiProperty() isOfferingActive: boolean;
   @ApiProperty({ type: [OfferingVariantValueRefResponseDto] }) values: OfferingVariantValueRefResponseDto[];
   @ApiProperty({
-    type: [OfferingVariantPropertyValueRefResponseDto],
+    type: [OfferingVariantValueRefResponseDto],
     description:
       'What the variant holds of its own for the properties it is not made from; several entries share a propertyId when the property holds several values',
   })
-  propertyValues: OfferingVariantPropertyValueRefResponseDto[];
+  propertyValues: OfferingVariantValueRefResponseDto[];
   @ApiProperty() bomLineCount: number;
   @ApiProperty({ description: "Whether the bill of materials satisfies this variant's fulfilment type" })
   canMarkActive: boolean;

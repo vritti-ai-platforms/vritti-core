@@ -10,14 +10,20 @@ export class OfferingPropertyValueResponseDto {
   id: string;
 
   @ApiProperty({
-    description: "The organization's value; null for free text",
+    description:
+      "VALUE_LIST: the entry of the organization's list; null for every other type, whose value is this row's own",
     type: String,
     format: 'uuid',
     nullable: true,
   })
   valueId: string | null;
 
-  @ApiProperty({ type: String, nullable: true, example: '1-5-kg' })
+  @ApiProperty({
+    description: 'The segment this value adds to the code of a variant made from it; null for free text',
+    type: String,
+    nullable: true,
+    example: '1-5kg',
+  })
   code: string | null;
 
   @ApiProperty({ description: 'The value as shown, or the free text', example: '1.5 kg' })
@@ -31,6 +37,14 @@ export class OfferingPropertyValueResponseDto {
 
   @ApiProperty({ type: String, nullable: true, example: 'kg' })
   uomSymbol: string | null;
+
+  @ApiProperty({
+    description: 'NUMBER: the number the property offers that this value equals, if any',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  allowedNumberId: string | null;
 
   @ApiProperty({ type: Boolean, nullable: true })
   booleanValue: boolean | null;
@@ -63,6 +77,18 @@ export class OfferingPropertyResponseDto {
 
   @ApiProperty()
   isMultiValued: boolean;
+
+  @ApiProperty({ description: 'NUMBER: whether a number other than the ones the property offers may be entered' })
+  allowsOtherValues: boolean;
+
+  @ApiProperty({ description: 'NUMBER: how many numbers the property offers to pick from' })
+  allowedNumberCount: number;
+
+  @ApiProperty({ description: 'BOOLEAN: the label shown for yes', type: String, nullable: true })
+  trueLabel: string | null;
+
+  @ApiProperty({ description: 'BOOLEAN: the label shown for no', type: String, nullable: true })
+  falseLabel: string | null;
 
   @ApiProperty()
   isPropertyActive: boolean;

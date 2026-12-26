@@ -396,6 +396,14 @@ export class SelectController {
     return this.propertiesService.findValuesForSelect(propertyId, page);
   }
 
+  // Returns the numbers one property offers as options for the select component
+  @MessagePattern({ cmd: 'select.propertyAllowedNumbers' })
+  async propertyAllowedNumbers(@Payload() query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.propertyAllowedNumbers — propertyId: ${query.propertyId}`);
+    const { propertyId, ...page } = query;
+    return this.propertiesService.findAllowedNumbersForSelect(propertyId, page);
+  }
+
   // Returns paginated active storage type options for the select component
   @MessagePattern({ cmd: 'select.storageTypes' })
   async storageTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {

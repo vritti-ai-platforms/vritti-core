@@ -1,4 +1,5 @@
 import { ActivitiesDomainService } from '@domain/activities/services/activities.service';
+import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
 import type { CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
 import type { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
@@ -18,6 +19,7 @@ export class OrgUomService {
     private readonly database: PrimaryDatabaseService,
     private readonly units: UomDomainService,
     private readonly dimensions: UomDimensionsDomainService,
+    private readonly variants: OfferingVariantsDomainService,
     private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
@@ -40,12 +42,19 @@ export class OrgUomService {
     });
   }
 
-  // Updates a unit's name, symbol, decimals and, while nothing uses it, its ratio, as the user
+  // Updates a unit's name, symbol, decimals and, while nothing uses it, its ratio, as the user; a new name or symbol
+  // reaches the variants showing a number in the unit
   async update(dto: UpdateUomDto): Promise<SuccessResponseDto> {
     const { id, ...data } = dto;
     const before = await this.units.requireById(id);
     return this.database.runInTransaction(async () => {
       const result = await this.units.update(before, data);
+      if (
+        (data.symbol !== undefined && data.symbol !== before.symbol) ||
+        (data.name !== undefined && data.name !== before.name)
+      ) {
+        await this.variants.refreshFacetsUsingUnit(id);
+      }
       const changes = changesBetween(
         OrgUomService.fields(before),
         OrgUomService.fields(await this.units.requireById(id)),

@@ -1,4 +1,4 @@
-import type { PropertyType } from '@/db/schema';
+import { type HeldValueRow, heldValueCodeSegment, type PropertyType } from '@/db/schema';
 
 export const OfferingPropertySourceValues = {
   CATEGORY: 'CATEGORY',
@@ -14,6 +14,10 @@ export interface AppliedPropertyRow {
   uomDimensionId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
+  allowsOtherValues: boolean;
+  allowedNumberCount: number;
+  trueLabel: string | null;
+  falseLabel: string | null;
   isPropertyActive: boolean;
 }
 
@@ -21,17 +25,13 @@ export type CategoryAppliedPropertyRow = AppliedPropertyRow & { categoryName: st
 
 export type LinkedPropertyRow = AppliedPropertyRow & { linkId: string; isVariant: boolean; sortOrder: number };
 
-export interface OfferingPropertyValueRow {
+export interface OfferingPropertyValueRow extends HeldValueRow {
   id: string;
   propertyId: string;
-  valueId: string | null;
   code: string | null;
   value: string;
-  numberValue: string | null;
-  uomId: string | null;
   uomSymbol: string | null;
-  booleanValue: boolean | null;
-  dateValue: string | null;
+  allowedNumberId: string | null;
   variantCount: number;
 }
 
@@ -43,6 +43,7 @@ export class OfferingPropertyValueDto {
   numberValue: string | null;
   uomId: string | null;
   uomSymbol: string | null;
+  allowedNumberId: string | null;
   booleanValue: boolean | null;
   dateValue: string | null;
   variantCount: number;
@@ -51,11 +52,12 @@ export class OfferingPropertyValueDto {
     const dto = new OfferingPropertyValueDto();
     dto.id = row.id;
     dto.valueId = row.valueId;
-    dto.code = row.code;
+    dto.code = heldValueCodeSegment(row);
     dto.value = row.value;
     dto.numberValue = row.numberValue;
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
+    dto.allowedNumberId = row.allowedNumberId;
     dto.booleanValue = row.booleanValue;
     dto.dateValue = row.dateValue;
     dto.variantCount = row.variantCount;
@@ -71,6 +73,10 @@ export class OfferingPropertyDto {
   uomDimensionId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
+  allowsOtherValues: boolean;
+  allowedNumberCount: number;
+  trueLabel: string | null;
+  falseLabel: string | null;
   isPropertyActive: boolean;
   source: OfferingPropertySource;
   categoryName: string | null;
@@ -91,6 +97,10 @@ export class OfferingPropertyDto {
     dto.uomDimensionId = property.uomDimensionId;
     dto.decimalPlaces = property.decimalPlaces;
     dto.isMultiValued = property.isMultiValued;
+    dto.allowsOtherValues = property.allowsOtherValues;
+    dto.allowedNumberCount = property.allowedNumberCount;
+    dto.trueLabel = property.trueLabel;
+    dto.falseLabel = property.falseLabel;
     dto.isPropertyActive = property.isPropertyActive;
     dto.source =
       source.categoryName === null ? OfferingPropertySourceValues.OFFERING : OfferingPropertySourceValues.CATEGORY;

@@ -40,7 +40,7 @@ export class StorefrontCatalogAppResolver {
     return this.service.findListings({ channelId, partyId }, { filters, page, perPage, sort });
   }
 
-  // One listing by code, with the axes a product page switches flavour and size on
+  // One listing by code, with the variant options a product page switches flavour and size on
   @Query(() => CatalogListingDetail, { name: 'catalogListingByCode', nullable: true })
   @RequirePermission(SO_CATALOGS.storefront)
   catalogListingByCode(

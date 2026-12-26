@@ -7,6 +7,7 @@ import {
   offeringPropertyValues,
   offeringVariantPropertyValues,
   properties,
+  propertyAllowedNumbers,
   propertyValues,
   uomDimensions,
 } from '@/db/schema';
@@ -73,12 +74,13 @@ export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof pro
     return row.max === null ? 0 : row.max + 1;
   }
 
-  // Selects a property with its unit group's name and its use by values, categories, offerings and variants
+  // Selects a property with its unit group's name, its list sizes and its use by categories, offerings and variants
   private selection() {
     return {
       ...getColumns(properties),
       unitGroupName: uomDimensions.name,
       valueCount: this.db.$count(propertyValues, eq(propertyValues.propertyId, properties.id)),
+      allowedNumberCount: this.db.$count(propertyAllowedNumbers, eq(propertyAllowedNumbers.propertyId, properties.id)),
       categoryCount: this.db.$count(categoryProperties, eq(categoryProperties.propertyId, properties.id)),
       offeringCount: this.db.$count(offeringProperties, eq(offeringProperties.propertyId, properties.id)),
       valueUseCount: sql<number>`${this.db.$count(

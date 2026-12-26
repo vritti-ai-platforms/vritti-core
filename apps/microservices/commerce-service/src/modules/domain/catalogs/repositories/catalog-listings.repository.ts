@@ -82,7 +82,7 @@ export class CatalogListingsDomainRepository extends PrimaryBaseRepository<typeo
       offeringVariantId: catalogListings.offeringVariantId,
       code: offeringVariants.code,
       offeringName: offerings.name,
-      dimensions: offeringVariants.dimensions,
+      properties: offeringVariants.properties,
       inventoryItemMrpId: catalogListings.inventoryItemMrpId,
       mrpAmount: inventoryItemMrps.amount,
       mrpCurrencyCode: inventoryItemMrps.currencyCode,

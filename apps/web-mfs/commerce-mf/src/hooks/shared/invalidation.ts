@@ -148,6 +148,7 @@ export const Tables = {
   priceElements: 'priceElements',
   pricingSchemes: 'pricingSchemes',
   properties: 'properties',
+  propertyAllowedNumbers: 'propertyAllowedNumbers',
   propertyValues: 'propertyValues',
   taxClassGroups: 'taxClassGroups',
   taxClasses: 'taxClasses',
@@ -184,6 +185,7 @@ const PICKERS = {
   deliverablePurchaseOrderItems: selectResolveKey('commerce-api/select-api/deliverable-purchase-order-items'),
   receivableInboundDeliveries: selectResolveKey('commerce-api/select-api/receivable-inbound-deliveries'),
   properties: selectResolveKey('commerce-api/select-api/properties'),
+  propertyAllowedNumbers: selectResolveKey('commerce-api/select-api/property-allowed-numbers'),
   propertyValues: selectResolveKey('commerce-api/select-api/property-values'),
   inventoryItemLots: selectResolveKey('commerce-api/select-api/inventory-item-lots'),
   inventoryItemMrps: selectResolveKey('commerce-api/select-api/inventory-item-mrps'),
@@ -586,6 +588,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.posTerminals]: [ORG_OFFERINGS_KEY, POS_TERMINALS_KEY],
   [Tables.properties]: [PROPERTIES_KEY, ORG_OFFERINGS_KEY, CATEGORIES_KEY, PICKERS.properties],
+  [Tables.propertyAllowedNumbers]: [PROPERTIES_KEY, ORG_OFFERINGS_KEY, PICKERS.propertyAllowedNumbers],
   [Tables.propertyValues]: [PROPERTIES_KEY, ORG_OFFERINGS_KEY, PICKERS.propertyValues],
   [Tables.purchaseItemAllocations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PICKERS.siteSuppliers, PICKERS.suppliers],
   [Tables.purchaseItems]: [

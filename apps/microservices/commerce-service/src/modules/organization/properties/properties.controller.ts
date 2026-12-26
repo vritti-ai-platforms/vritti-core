@@ -2,6 +2,7 @@ import type { CreatedPropertyDto } from '@domain/properties/dto/entity/created-p
 import type { PropertyDto } from '@domain/properties/dto/entity/property.dto';
 import { CreatePropertyDto } from '@domain/properties/dto/request/create-property.dto';
 import { SetPropertyActiveDto } from '@domain/properties/dto/request/set-property-active.dto';
+import { SetPropertyAllowedNumbersDto } from '@domain/properties/dto/request/set-property-allowed-numbers.dto';
 import { UpdatePropertyDto } from '@domain/properties/dto/request/update-property.dto';
 import { UpsertPropertyValuesDto } from '@domain/properties/dto/request/upsert-property-values.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -35,6 +36,13 @@ export class OrgPropertiesController {
   upsertValues(@Payload() dto: UpsertPropertyValuesDto): Promise<SuccessResponseDto> {
     this.logger.log(`properties.values.upsert — propertyId: ${dto.propertyId}, count: ${dto.values.length}`);
     return this.service.upsertValues(dto);
+  }
+
+  // Replaces the numbers a number property offers to pick from
+  @MessagePattern({ cmd: 'org.properties.allowedNumbers.set' })
+  setAllowedNumbers(@Payload() dto: SetPropertyAllowedNumbersDto): Promise<SuccessResponseDto> {
+    this.logger.log(`properties.allowedNumbers.set — propertyId: ${dto.propertyId}, count: ${dto.numbers.length}`);
+    return this.service.setAllowedNumbers(dto);
   }
 
   // Switches a property on or off

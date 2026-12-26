@@ -57,8 +57,7 @@ export class CartItemsDomainRepository extends PrimaryBaseRepository<typeof cart
       deliveringSiteId: cartItems.deliveringSiteId,
       code: offeringVariants.code,
       offeringName: offerings.name,
-      dimensions: offeringVariants.dimensions,
-      attributes: offeringVariants.attributes,
+      properties: offeringVariants.properties,
       createdAt: cartItems.createdAt,
     };
   }
