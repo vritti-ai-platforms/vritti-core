@@ -7,16 +7,20 @@ import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
+import { Typography } from '@vritti/quantum-ui/Typography';
 import { zodResolver } from '@vritti/quantum-ui/zod';
+import { Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useCreateCatalogPriceRecord, useUpdateCatalogPriceRecord } from '@/hooks/sales-org/catalogs';
 import {
   type CatalogData,
   type CatalogPriceRecordData,
+  type CatalogPriceRecordScalePayload,
   type CreateCatalogPriceRecordFormData,
   type CreateCatalogPriceRecordFormInput,
   createCatalogPriceRecordSchema,
+  MAX_PRICE_RECORD_SCALES,
   PriceRecordWhatValues,
   PriceRecordWhoValues,
   priceRecordWhatOptions,
@@ -25,13 +29,83 @@ import {
   type UpdateCatalogPriceRecordFormInput,
   updateCatalogPriceRecordSchema,
 } from '@/schemas/catalogs';
-import { PriceCalculationValues } from '@/schemas/pricing';
+import {
+  PRICE_SCALE_TYPE_LABEL,
+  type PriceCalculation,
+  PriceCalculationValues,
+  type PriceScaleBasis,
+  PriceScaleBasisValues,
+  type PriceScaleType,
+  PriceScaleTypeValues,
+  priceScaleTypeOptions,
+} from '@/schemas/pricing';
 import { CategorySelector } from '@/selectors/category';
 import { CompanySelector } from '@/selectors/company';
 import { OfferingVariantSelector } from '@/selectors/offering-variant';
 import { type PriceElementOption, PriceElementSelector } from '@/selectors/price-element';
 import { PriceListSelector } from '@/selectors/price-list';
 import { SiteSelector } from '@/selectors/site';
+import { UomSelector } from '@/selectors/uom';
+
+type RecordValueForm = Pick<
+  UpdateCatalogPriceRecordFormData,
+  'amount' | 'percent' | 'perQuantity' | 'uomId' | 'scaleUomId' | 'scaleType' | 'scales'
+>;
+
+// What a record form sends for its value, by how its element is calculated: a percent; an amount for a quantity of a
+// unit; or a fixed amount. With it go its scales, when the element is scaled: the unit they are counted in for scales
+// by quantity, and how they are read when the element leaves that open
+function valuePayload(
+  data: RecordValueForm,
+  calculation: PriceCalculation | undefined,
+  scaleBasis: PriceScaleBasis | undefined,
+  elementScaleType: PriceScaleType | null,
+) {
+  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
+  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const scales = isScaled ? scalePayload(data.scales, isPercent, byValue) : [];
+  const ownValue = () => {
+    if (isPercent) return data.percent === null ? {} : { percent: data.percent };
+    if (!data.amount) return {};
+    if (calculation === PriceCalculationValues.FIXED_AMOUNT) return { amount: data.amount };
+    return data.uomId && data.perQuantity !== null
+      ? { amount: data.amount, uomId: data.uomId, perQuantity: data.perQuantity }
+      : { amount: data.amount };
+  };
+  return {
+    ...ownValue(),
+    ...(scales.length > 0 && !byValue && data.scaleUomId ? { scaleUomId: data.scaleUomId } : {}),
+    ...(scales.length > 0 && elementScaleType === null && data.scaleType ? { scaleType: data.scaleType } : {}),
+    scales,
+  };
+}
+
+// The heading over the level boxes of the scale rows, by how the scales are read
+function scaleLevelHint(scaleType: PriceScaleType | undefined, byValue: boolean) {
+  const what = byValue ? 'Value' : 'Quantity';
+  return scaleType === undefined || scaleType === PriceScaleTypeValues.FROM ? `From ${what}` : `Up To ${what}`;
+}
+
+// The scales a record form sends, each at its quantity or its value, with the amount or the percent its element takes
+function scalePayload(
+  scales: UpdateCatalogPriceRecordFormData['scales'],
+  isPercent: boolean,
+  byValue: boolean,
+): CatalogPriceRecordScalePayload[] {
+  return scales.flatMap<CatalogPriceRecordScalePayload>((scale) => {
+    const level = byValue
+      ? scale.scaleValue
+        ? { scaleValue: scale.scaleValue }
+        : undefined
+      : scale.scaleQuantity === null
+        ? undefined
+        : { scaleQuantity: scale.scaleQuantity };
+    if (!level) return [];
+    if (isPercent) return scale.percent === null ? [] : [{ ...level, percent: scale.percent }];
+    return scale.amount ? [{ ...level, amount: scale.amount }] : [];
+  });
+}
 
 interface DialogProps {
   catalog: CatalogData;
@@ -47,6 +121,8 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
       who: PriceRecordWhoValues.EVERYONE,
       what: PriceRecordWhatValues.EVERYTHING,
       percent: null,
+      perQuantity: 1,
+      scales: [],
       validFrom: '',
     },
   });
@@ -55,7 +131,17 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
   const who = useWatch({ control: form.control, name: 'who' });
   const what = useWatch({ control: form.control, name: 'what' });
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
-  const isPercent = elementPicker.selectedOption?.additionals.calculation === PriceCalculationValues.PERCENT;
+  const scales = useFieldArray({ control: form.control, name: 'scales' });
+  const calculation = elementPicker.selectedOption?.additionals.calculation;
+  const scaleBasis = elementPicker.selectedOption?.additionals.scaleBasis;
+  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
+  const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
+  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const pickedScaleType = elementPicker.selectedOption?.additionals.scaleType;
+  const elementScaleType = pickedScaleType === undefined ? null : pickedScaleType;
+  const ownScaleType = useWatch({ control: form.control, name: 'scaleType' });
+  const scaleType = elementScaleType === null ? ownScaleType : elementScaleType;
 
   return (
     <Form
@@ -76,13 +162,7 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
             ? { offeringVariantId: data.offeringVariantId }
             : {}),
           ...(data.what === PriceRecordWhatValues.CATEGORY && data.categoryId ? { categoryId: data.categoryId } : {}),
-          ...(isPercent
-            ? data.percent === null
-              ? {}
-              : { percent: data.percent }
-            : data.amount
-              ? { amount: data.amount }
-              : {}),
+          ...valuePayload(data, calculation, scaleBasis, elementScaleType),
           validFrom: data.validFrom,
           ...(data.validTo ? { validTo: data.validTo } : {}),
         },
@@ -101,8 +181,83 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
         {what === PriceRecordWhatValues.CATEGORY && <CategorySelector name="categoryId" />}
         {isPercent ? (
           <TextField name="percent" label="Percent" placeholder="e.g. 18" type="number" positive />
+        ) : isFixed ? (
+          <CurrencyField name="amount" label="Fixed Amount" currencyCode={catalog.currencyCode} />
         ) : (
-          <CurrencyField name="amount" label="Amount Per Unit" currencyCode={catalog.currencyCode} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <CurrencyField name="amount" label="Amount" currencyCode={catalog.currencyCode} />
+            <TextField name="perQuantity" label="Per" placeholder="e.g. 1" type="number" positive />
+            <UomSelector name="uomId" label="Unit" />
+          </div>
+        )}
+        {isScaled && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Typography variant="body2" className="font-medium">
+                {byValue ? 'Value Scales' : 'Quantity Scales'}
+              </Typography>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  scales.append({ scaleQuantity: null, scaleValue: undefined, amount: undefined, percent: null })
+                }
+                disabled={scales.fields.length >= MAX_PRICE_RECORD_SCALES}
+                disabledTip={`A record holds at most ${MAX_PRICE_RECORD_SCALES} scales`}
+              >
+                <Plus className="mr-1 size-3" />
+                Add Scale
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select
+                name="scaleType"
+                label="Scale Type"
+                placeholder={elementScaleType === null ? 'Select scale type' : PRICE_SCALE_TYPE_LABEL[elementScaleType]}
+                options={priceScaleTypeOptions}
+                disabled={elementScaleType !== null}
+                disabledTip="The price element already says how its scales are read"
+              />
+              {!byValue && <UomSelector name="scaleUomId" label="Scale Unit" />}
+            </div>
+            {scales.fields.length > 0 && (
+              <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
+                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, byValue)}</div>
+                <div className="min-w-0 flex-1">{isPercent ? 'Percent' : 'Amount'}</div>
+                <div className="w-8" />
+              </div>
+            )}
+            {scales.fields.map((field, index) => (
+              <div key={field.id} className="flex items-start gap-1.5 rounded-lg border p-2">
+                <div className="w-60 shrink-0">
+                  {byValue ? (
+                    <CurrencyField name={`scales.${index}.scaleValue`} currencyCode={catalog.currencyCode} />
+                  ) : (
+                    <TextField name={`scales.${index}.scaleQuantity`} placeholder="e.g. 10" type="number" positive />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  {isPercent ? (
+                    <TextField name={`scales.${index}.percent`} placeholder="e.g. 20" type="number" positive />
+                  ) : (
+                    <CurrencyField name={`scales.${index}.amount`} currencyCode={catalog.currencyCode} />
+                  )}
+                </div>
+                <div className="flex h-9 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive-ink hover:bg-destructive/10 hover:text-destructive-ink"
+                    onClick={() => scales.remove(index)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DatePicker name="validFrom" label="Valid From" />
@@ -121,24 +276,43 @@ export const AddPriceRecordDialog: React.FC<DialogProps> = ({ catalog, onSuccess
   );
 };
 
-// Changes a record's value and period; what it is for is fixed
+// Changes a record's value, scales and period; what it is for is fixed
 export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPriceRecordData }> = ({
   catalog,
   record,
   onSuccess,
   onCancel,
 }) => {
-  const isPercent = record.priceElementCalculation === PriceCalculationValues.PERCENT;
+  const calculation = record.priceElementCalculation;
+  const scaleBasis = record.priceElementScaleBasis;
+  const isPercent = calculation === PriceCalculationValues.PERCENT;
+  const isFixed = calculation === PriceCalculationValues.FIXED_AMOUNT;
+  const byValue = scaleBasis === PriceScaleBasisValues.VALUE;
+  const isScaled = byValue || scaleBasis === PriceScaleBasisValues.QUANTITY;
+  const elementScaleType = record.priceElementScaleType;
   const form = useForm<UpdateCatalogPriceRecordFormInput, unknown, UpdateCatalogPriceRecordFormData>({
     resolver: zodResolver(updateCatalogPriceRecordSchema),
     defaultValues: {
       ...(record.amount ? { amount: record.amount } : {}),
       percent: record.percent,
+      perQuantity: record.perQuantity,
+      ...(record.uomId ? { uomId: record.uomId } : {}),
+      ...(record.scaleUomId ? { scaleUomId: record.scaleUomId } : {}),
+      ...(record.scaleType ? { scaleType: record.scaleType } : {}),
+      scales: record.scales.map((scale) => ({
+        scaleQuantity: scale.scaleQuantity,
+        scaleValue: scale.scaleValue === null ? undefined : scale.scaleValue,
+        amount: scale.amount === null ? undefined : scale.amount,
+        percent: scale.percent,
+      })),
       validFrom: record.validFrom,
       ...(record.validTo ? { validTo: record.validTo } : {}),
     },
   });
   const updateMutation = useUpdateCatalogPriceRecord({ onSuccess });
+  const scales = useFieldArray({ control: form.control, name: 'scales' });
+  const ownScaleType = useWatch({ control: form.control, name: 'scaleType' });
+  const scaleType = elementScaleType === null ? ownScaleType : elementScaleType;
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
 
   return (
@@ -149,23 +323,92 @@ export const EditPriceRecordDialog: React.FC<DialogProps & { record: CatalogPric
       transformSubmit={(data) => ({
         id: record.id,
         data: {
-          ...(isPercent
-            ? data.percent === null
-              ? {}
-              : { percent: data.percent }
-            : data.amount
-              ? { amount: data.amount }
-              : {}),
+          ...valuePayload(data, calculation, scaleBasis, elementScaleType),
           validFrom: data.validFrom,
           ...(data.validTo ? { validTo: data.validTo } : {}),
         },
       })}
     >
-      <div className="space-y-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
         {isPercent ? (
           <TextField name="percent" label="Percent" placeholder="e.g. 18" type="number" positive />
+        ) : isFixed ? (
+          <CurrencyField name="amount" label="Fixed Amount" currencyCode={catalog.currencyCode} />
         ) : (
-          <CurrencyField name="amount" label="Amount Per Unit" currencyCode={catalog.currencyCode} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <CurrencyField name="amount" label="Amount" currencyCode={catalog.currencyCode} />
+            <TextField name="perQuantity" label="Per" placeholder="e.g. 1" type="number" positive />
+            <UomSelector name="uomId" label="Unit" />
+          </div>
+        )}
+        {isScaled && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Typography variant="body2" className="font-medium">
+                {byValue ? 'Value Scales' : 'Quantity Scales'}
+              </Typography>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  scales.append({ scaleQuantity: null, scaleValue: undefined, amount: undefined, percent: null })
+                }
+                disabled={scales.fields.length >= MAX_PRICE_RECORD_SCALES}
+                disabledTip={`A record holds at most ${MAX_PRICE_RECORD_SCALES} scales`}
+              >
+                <Plus className="mr-1 size-3" />
+                Add Scale
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Select
+                name="scaleType"
+                label="Scale Type"
+                placeholder={elementScaleType === null ? 'Select scale type' : PRICE_SCALE_TYPE_LABEL[elementScaleType]}
+                options={priceScaleTypeOptions}
+                disabled={elementScaleType !== null}
+                disabledTip="The price element already says how its scales are read"
+              />
+              {!byValue && <UomSelector name="scaleUomId" label="Scale Unit" />}
+            </div>
+            {scales.fields.length > 0 && (
+              <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
+                <div className="w-60 shrink-0">{scaleLevelHint(scaleType, byValue)}</div>
+                <div className="min-w-0 flex-1">{isPercent ? 'Percent' : 'Amount'}</div>
+                <div className="w-8" />
+              </div>
+            )}
+            {scales.fields.map((field, index) => (
+              <div key={field.id} className="flex items-start gap-1.5 rounded-lg border p-2">
+                <div className="w-60 shrink-0">
+                  {byValue ? (
+                    <CurrencyField name={`scales.${index}.scaleValue`} currencyCode={catalog.currencyCode} />
+                  ) : (
+                    <TextField name={`scales.${index}.scaleQuantity`} placeholder="e.g. 10" type="number" positive />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  {isPercent ? (
+                    <TextField name={`scales.${index}.percent`} placeholder="e.g. 20" type="number" positive />
+                  ) : (
+                    <CurrencyField name={`scales.${index}.amount`} currencyCode={catalog.currencyCode} />
+                  )}
+                </div>
+                <div className="flex h-9 items-center">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive-ink hover:bg-destructive/10 hover:text-destructive-ink"
+                    onClick={() => scales.remove(index)}
+                  >
+                    <Trash2 className="size-4" />
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
         )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <DatePicker name="validFrom" label="Valid From" />

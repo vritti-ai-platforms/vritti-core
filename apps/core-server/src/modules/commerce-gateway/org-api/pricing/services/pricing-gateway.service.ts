@@ -29,12 +29,6 @@ export class PricingGatewayService {
     private readonly tableStateService: TableStateService,
   ) {}
 
-  // Adds the ready-made search sequence, price elements and pricing schemes that are not there yet
-  addStarterSetup(): Promise<SuccessResponseDto> {
-    this.logger.log('org.pricing.addStarterSetup');
-    return this.nats.send('commerce', 'org.pricing.addStarterSetup', {});
-  }
-
   // Creates a price list
   createPriceList(dto: CreatePriceListDto): Promise<CreateResponseDto<PricingCreateResponseDto>> {
     this.logger.log(`org.pricing.priceLists.create — code: ${dto.code}`);

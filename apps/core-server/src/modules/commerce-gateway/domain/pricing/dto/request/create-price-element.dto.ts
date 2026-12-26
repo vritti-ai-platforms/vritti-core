@@ -4,7 +4,9 @@ import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class
 
 export const PRICE_ELEMENT_KINDS = ['PRICE', 'DISCOUNT', 'SURCHARGE'] as const;
 export const PRICE_ELEMENT_SOURCES = ['RECORD', 'MRP', 'COST'] as const;
-export const PRICE_CALCULATIONS = ['PERCENT', 'AMOUNT_PER_UNIT'] as const;
+export const PRICE_CALCULATIONS = ['PERCENT', 'AMOUNT_PER_UNIT', 'FIXED_AMOUNT'] as const;
+export const PRICE_SCALE_BASES = ['NONE', 'QUANTITY', 'VALUE'] as const;
+export const PRICE_SCALE_TYPES = ['FROM', 'TO', 'GRADUATED'] as const;
 
 export class CreatePriceElementDto {
   @Trim({ nullify: false })
@@ -33,9 +35,30 @@ export class CreatePriceElementDto {
   @IsIn(PRICE_ELEMENT_SOURCES)
   source: (typeof PRICE_ELEMENT_SOURCES)[number];
 
-  @ApiProperty({ enum: PRICE_CALCULATIONS, description: 'A price is always an amount per unit' })
+  @ApiProperty({
+    enum: PRICE_CALCULATIONS,
+    description:
+      'A percent of other steps, an amount per unit, or a fixed amount for the line whatever its quantity; MRP and COST are amounts per unit',
+  })
   @IsIn(PRICE_CALCULATIONS)
   calculation: (typeof PRICE_CALCULATIONS)[number];
+
+  @ApiProperty({
+    enum: PRICE_SCALE_BASES,
+    description:
+      'Lets its price records hold scales, by QUANTITY of the line or by VALUE of what the step is taken of; only for the RECORD source',
+  })
+  @IsIn(PRICE_SCALE_BASES)
+  scaleBasis: (typeof PRICE_SCALE_BASES)[number];
+
+  @ApiPropertyOptional({
+    enum: PRICE_SCALE_TYPES,
+    description:
+      "How its records' scales are read: FROM a quantity, up TO a quantity, or GRADUATED (each stretch at its own rate). Left out, each record says so itself",
+  })
+  @IsOptional()
+  @IsIn(PRICE_SCALE_TYPES)
+  scaleType?: (typeof PRICE_SCALE_TYPES)[number];
 
   @ApiPropertyOptional({
     description: 'Search sequence its records are looked up with; required when the source is RECORD',

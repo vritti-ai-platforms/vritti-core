@@ -1,4 +1,4 @@
-import { CartItemDto, type CartItemRow } from '@domain/carts/dto/entity/cart.dto';
+import { CartItemDto, type CartItemRow, type CartLineAmounts } from '@domain/carts/dto/entity/cart.dto';
 import { CartsDomainService } from '@domain/carts/services/carts.service';
 import { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
 import type { CheckoutCustomerDto } from '@domain/orders/dto/entity/order-checkout.dto';
@@ -90,8 +90,8 @@ export class CheckoutsDomainService {
       view: CartItemDto.from(line.row, dto.currencyCode),
     }));
     const available = priced.flatMap((line) => {
-      const unitPrice = line.row.price.listed ? line.row.price.unitPrice : null;
-      return line.view.isAvailable && unitPrice !== null ? [{ ...line, unitPrice }] : [];
+      const amounts = line.row.price.listed ? line.row.price.amounts : null;
+      return line.view.isAvailable && amounts !== null ? [{ ...line, amounts }] : [];
     });
     if (available.length === 0) {
       throw new BadRequestException({
@@ -110,7 +110,7 @@ export class CheckoutsDomainService {
     }
 
     if (dto.addressId) await this.assertAddress(dto.partyId, dto.addressId);
-    const lines = available.map(({ store, row, unitPrice }) => toFrozenLine(store, row, unitPrice));
+    const lines = available.map(({ store, row, amounts }) => toFrozenLine(store, row, amounts));
     const totalAmount = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
 
     // The cart's fingerprint: the same cart reaches the same open checkout, any edit makes a new one
@@ -350,6 +350,7 @@ export class CheckoutsDomainService {
           code: line.code,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
+          lineTotal: line.lineTotal,
         })),
         checkoutId: checkout.id,
         salesOrganizationId: checkout.salesOrganizationId,
@@ -519,7 +520,7 @@ export interface CheckoutCartLine {
 }
 
 // A cart line frozen for the checkout, with the site it ships from
-function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: CartItemRow, unitPrice: bigint) {
+function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: CartItemRow, amounts: CartLineAmounts) {
   return {
     siteId: store.siteId,
     legalEntityId: store.legalEntityId,
@@ -528,8 +529,8 @@ function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: Car
     name: variantLabel(row.offeringName, row.properties),
     code: row.code,
     quantity: row.quantity,
-    unitPrice,
-    lineTotal: unitPrice * BigInt(row.quantity),
+    unitPrice: amounts.unitPrice,
+    lineTotal: amounts.lineValue,
   };
 }
 
@@ -544,14 +545,14 @@ function groupByStore(lines: CheckoutLine[]): StoreShare[] {
   return [...shares.values()];
 }
 
-// The cart's fingerprint: a hash of the currency and every frozen line — its store, variant, quantity and price —
+// The cart's fingerprint: a hash of the currency and every frozen line — its store, variant, quantity and value —
 // order-independent. The same cart gives the same key; any edit gives a new one
 function cartFingerprint(
   currencyCode: string,
-  lines: { siteId: string; offeringVariantId: string; quantity: number; unitPrice: bigint }[],
+  lines: { siteId: string; offeringVariantId: string; quantity: number; lineTotal: bigint }[],
 ): string {
   const parts = lines
-    .map((line) => `${line.siteId}:${line.offeringVariantId}:${line.quantity}:${line.unitPrice}`)
+    .map((line) => `${line.siteId}:${line.offeringVariantId}:${line.quantity}:${line.lineTotal}`)
     .sort();
   return sha256([currencyCode.toUpperCase(), ...parts].join('|'));
 }

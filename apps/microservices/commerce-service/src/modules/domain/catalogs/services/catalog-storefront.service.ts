@@ -107,7 +107,7 @@ export class CatalogStorefrontDomainService {
       partyId: buyer.partyId,
       siteId: buyer.siteId,
       onDate: buyer.onDate,
-      codes: lines.map((line) => line.code),
+      lines: lines.map((line) => ({ code: line.code, quantity: 1 })),
     });
     return lines.flatMap((line) => {
       const listing = prices.listings.get(line.code);

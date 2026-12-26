@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { PRICE_CALCULATIONS, PRICE_ELEMENT_KINDS, PRICE_ELEMENT_SOURCES } from '../request/create-price-element.dto';
+import {
+  PRICE_CALCULATIONS,
+  PRICE_ELEMENT_KINDS,
+  PRICE_ELEMENT_SOURCES,
+  PRICE_SCALE_BASES,
+} from '../request/create-price-element.dto';
 import { PRICING_SCHEME_STEP_KINDS } from '../request/pricing-scheme-step.dto';
 
 export class PricingSchemeStepResponseDto {
@@ -13,8 +18,11 @@ export class PricingSchemeStepResponseDto {
   priceElementSource: (typeof PRICE_ELEMENT_SOURCES)[number] | null;
   @ApiPropertyOptional({ nullable: true, enum: PRICE_CALCULATIONS })
   priceElementCalculation: (typeof PRICE_CALCULATIONS)[number] | null;
+  @ApiPropertyOptional({ nullable: true, enum: PRICE_SCALE_BASES })
+  priceElementScaleBasis: (typeof PRICE_SCALE_BASES)[number] | null;
   @ApiPropertyOptional({ nullable: true }) label: string | null;
   @ApiPropertyOptional({ nullable: true }) fromStepNumber: number | null;
+  @ApiPropertyOptional({ nullable: true }) toStepNumber: number | null;
 }
 
 export class PricingSchemeResponseDto {

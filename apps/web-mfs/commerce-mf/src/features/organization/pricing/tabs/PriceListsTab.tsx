@@ -113,6 +113,7 @@ export const PriceListsTab = () => {
     <>
       <DataTable
         table={table}
+        mode="tab"
         permission={ORG_PRICING.priceLists.view}
         searchConfig={{
           columns: [

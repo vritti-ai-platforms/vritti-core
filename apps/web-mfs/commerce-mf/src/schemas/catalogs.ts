@@ -2,7 +2,13 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
-import type { PriceCalculation, PriceElementKind } from './pricing';
+import {
+  type PriceCalculation,
+  type PriceElementKind,
+  type PriceScaleBasis,
+  type PriceScaleType,
+  PriceScaleTypeValues,
+} from './pricing';
 import type { PropertyType } from './properties';
 
 export type DistributionChannelSelectSource = 'id' | 'name' | 'code';
@@ -76,6 +82,14 @@ export type AddCatalogListingsFormData = z.infer<typeof addCatalogListingsSchema
 export type AddCatalogCategoryListingsFormData = z.infer<typeof addCatalogCategoryListingsSchema>;
 export type SetListingDeliveringSiteFormData = z.infer<typeof setListingDeliveringSiteSchema>;
 
+export interface CatalogPriceRecordScale {
+  // Where the scale starts or ends: a quantity of the record's scale unit, or a value
+  scaleQuantity: number | null;
+  scaleValue: CurrencyAmount | null;
+  amount: CurrencyAmount | null;
+  percent: number | null;
+}
+
 export interface CatalogPriceRecordData {
   id: string;
   catalogId: string;
@@ -83,6 +97,9 @@ export interface CatalogPriceRecordData {
   priceElementName: string;
   priceElementKind: PriceElementKind;
   priceElementCalculation: PriceCalculation;
+  priceElementScaleBasis: PriceScaleBasis;
+  // How scales are read for this element; null when each record says so itself, in `scaleType`
+  priceElementScaleType: PriceScaleType | null;
   partyId: string | null;
   partyName: string | null;
   siteId: string | null;
@@ -96,6 +113,16 @@ export interface CatalogPriceRecordData {
   categoryName: string | null;
   amount: CurrencyAmount | null;
   percent: number | null;
+  // An amount is for `perQuantity` of the unit; a percent names no unit
+  perQuantity: number;
+  uomId: string | null;
+  uomSymbol: string | null;
+  // The unit the scales' quantities are in
+  scaleUomId: string | null;
+  scaleUomSymbol: string | null;
+  scaleType: PriceScaleType | null;
+  // By quantity, smallest first; the record's own value applies outside them
+  scales: CatalogPriceRecordScale[];
   validFrom: string;
   validTo: string | null;
 }
@@ -124,12 +151,64 @@ export const priceRecordWhatOptions = [
   { value: PriceRecordWhatValues.CATEGORY, label: 'One category' },
 ];
 
+export const MAX_PRICE_RECORD_SCALES = 20;
+
+// A record's scales, one row per level: a quantity or a value, as the element is scaled, with the amount or the percent
+// the element takes
+const scalesField = z
+  .array(
+    z.object({
+      scaleQuantity: zodNumericField({ nullable: true, min: 0, minExclusive: true }),
+      scaleValue: zodCurrencyField({ optional: true }),
+      amount: zodCurrencyField({ optional: true }),
+      percent: zodNumericField({ nullable: true, min: 0, minExclusive: true, max: 1000 }),
+    }),
+  )
+  .max(MAX_PRICE_RECORD_SCALES, `At most ${MAX_PRICE_RECORD_SCALES} scales`)
+  .superRefine((scales, context) => {
+    const seen = new Set<string>();
+    scales.forEach((scale, index) => {
+      const level = scale.scaleValue?.value ? `v${scale.scaleValue.value}` : scale.scaleQuantity;
+      const field = scale.scaleValue?.value ? 'scaleValue' : 'scaleQuantity';
+      if (level === null) {
+        context.addIssue({ code: 'custom', path: [index, 'scaleQuantity'], message: 'Enter where the scale applies' });
+        context.addIssue({ code: 'custom', path: [index, 'scaleValue'], message: 'Enter where the scale applies' });
+      } else if (seen.has(String(level))) {
+        context.addIssue({ code: 'custom', path: [index, field], message: 'Already used' });
+      } else {
+        seen.add(String(level));
+      }
+      if (!scale.amount?.value && scale.percent === null) {
+        context.addIssue({ code: 'custom', path: [index, 'amount'], message: 'Enter an amount or a percent' });
+      }
+    });
+  });
+
 const recordValueFields = {
   amount: zodCurrencyField({ optional: true }),
   percent: zodNumericField({ nullable: true, min: 0, minExclusive: true, max: 1000 }),
+  perQuantity: zodNumericField({ nullable: true, min: 0, minExclusive: true }),
+  uomId: z.uuid().optional(),
+  scaleUomId: z.uuid().optional(),
+  scaleType: z.enum(PriceScaleTypeValues).optional(),
+  scales: scalesField,
   validFrom: z.string({ error: 'Start date is required' }).min(1, 'Start date is required'),
   validTo: z.string().optional(),
 };
+
+// A record holds an amount or a percent over a period. Which units it needs follows its price element's calculation
+// and scale basis, which the server checks
+function refineRecordValue(
+  data: { amount?: CurrencyAmount; percent: number | null; validFrom: string; validTo?: string },
+  context: z.RefinementCtx,
+) {
+  if (!data.amount?.value && data.percent === null) {
+    context.addIssue({ code: 'custom', path: ['amount'], message: 'Enter an amount or a percent' });
+  }
+  if (data.validTo && data.validTo < data.validFrom) {
+    context.addIssue({ code: 'custom', path: ['validTo'], message: 'Must be on or after the start date' });
+  }
+}
 
 export const createCatalogPriceRecordSchema = z
   .object({
@@ -155,25 +234,20 @@ export const createCatalogPriceRecordSchema = z
     if (data.who === PriceRecordWhoValues.PRICE_LIST) need('priceListId', 'Price list is required');
     if (data.what === PriceRecordWhatValues.ITEM) need('offeringVariantId', 'Item is required');
     if (data.what === PriceRecordWhatValues.CATEGORY) need('categoryId', 'Category is required');
-    if (!data.amount?.value && data.percent === null) {
-      context.addIssue({ code: 'custom', path: ['amount'], message: 'Enter an amount or a percent' });
-    }
-    if (data.validTo && data.validTo < data.validFrom) {
-      context.addIssue({ code: 'custom', path: ['validTo'], message: 'Must be on or after the start date' });
-    }
+    refineRecordValue(data, context);
   });
-export const updateCatalogPriceRecordSchema = z.object(recordValueFields).superRefine((data, context) => {
-  if (!data.amount?.value && data.percent === null) {
-    context.addIssue({ code: 'custom', path: ['amount'], message: 'Enter an amount or a percent' });
-  }
-  if (data.validTo && data.validTo < data.validFrom) {
-    context.addIssue({ code: 'custom', path: ['validTo'], message: 'Must be on or after the start date' });
-  }
-});
+export const updateCatalogPriceRecordSchema = z.object(recordValueFields).superRefine(refineRecordValue);
 export type CreateCatalogPriceRecordFormInput = z.input<typeof createCatalogPriceRecordSchema>;
 export type CreateCatalogPriceRecordFormData = z.output<typeof createCatalogPriceRecordSchema>;
 export type UpdateCatalogPriceRecordFormInput = z.input<typeof updateCatalogPriceRecordSchema>;
 export type UpdateCatalogPriceRecordFormData = z.output<typeof updateCatalogPriceRecordSchema>;
+
+export interface CatalogPriceRecordScalePayload {
+  scaleQuantity?: number;
+  scaleValue?: CurrencyAmount;
+  amount?: CurrencyAmount;
+  percent?: number;
+}
 
 export interface CatalogPriceRecordPayload {
   priceElementId: string;
@@ -184,12 +258,17 @@ export interface CatalogPriceRecordPayload {
   categoryId?: string;
   amount?: CurrencyAmount;
   percent?: number;
+  uomId?: string;
+  perQuantity?: number;
+  scaleUomId?: string;
+  scaleType?: PriceScaleType;
+  scales: CatalogPriceRecordScalePayload[];
   validFrom: string;
   validTo?: string;
 }
 export type CatalogPriceRecordUpdatePayload = Pick<
   CatalogPriceRecordPayload,
-  'amount' | 'percent' | 'validFrom' | 'validTo'
+  'amount' | 'percent' | 'uomId' | 'perQuantity' | 'scaleUomId' | 'scaleType' | 'scales' | 'validFrom' | 'validTo'
 >;
 
 export interface PriceListMemberData {

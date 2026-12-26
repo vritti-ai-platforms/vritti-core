@@ -1,5 +1,5 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCodeField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCodeField } from '@vritti/quantum-ui/zod';
 
 export const PriceElementKindValues = { PRICE: 'PRICE', DISCOUNT: 'DISCOUNT', SURCHARGE: 'SURCHARGE' } as const;
 export type PriceElementKind = (typeof PriceElementKindValues)[keyof typeof PriceElementKindValues];
@@ -7,8 +7,18 @@ export type PriceElementKind = (typeof PriceElementKindValues)[keyof typeof Pric
 export const PriceElementSourceValues = { RECORD: 'RECORD', MRP: 'MRP', COST: 'COST' } as const;
 export type PriceElementSource = (typeof PriceElementSourceValues)[keyof typeof PriceElementSourceValues];
 
-export const PriceCalculationValues = { PERCENT: 'PERCENT', AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT' } as const;
+export const PriceCalculationValues = {
+  PERCENT: 'PERCENT',
+  AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
+  FIXED_AMOUNT: 'FIXED_AMOUNT',
+} as const;
 export type PriceCalculation = (typeof PriceCalculationValues)[keyof typeof PriceCalculationValues];
+
+export const PriceScaleBasisValues = { NONE: 'NONE', QUANTITY: 'QUANTITY', VALUE: 'VALUE' } as const;
+export type PriceScaleBasis = (typeof PriceScaleBasisValues)[keyof typeof PriceScaleBasisValues];
+
+export const PriceScaleTypeValues = { FROM: 'FROM', TO: 'TO', GRADUATED: 'GRADUATED' } as const;
+export type PriceScaleType = (typeof PriceScaleTypeValues)[keyof typeof PriceScaleTypeValues];
 
 export const PriceSearchWhoValues = {
   CUSTOMER: 'CUSTOMER',
@@ -37,6 +47,17 @@ export const PRICE_ELEMENT_SOURCE_LABEL: Record<PriceElementSource, string> = {
 export const PRICE_CALCULATION_LABEL: Record<PriceCalculation, string> = {
   PERCENT: 'Percent',
   AMOUNT_PER_UNIT: 'Amount per unit',
+  FIXED_AMOUNT: 'Fixed amount',
+};
+export const PRICE_SCALE_BASIS_LABEL: Record<PriceScaleBasis, string> = {
+  NONE: 'No scales',
+  QUANTITY: 'By quantity',
+  VALUE: 'By value',
+};
+export const PRICE_SCALE_TYPE_LABEL: Record<PriceScaleType, string> = {
+  FROM: 'From a quantity',
+  TO: 'Up to a quantity',
+  GRADUATED: 'Graduated',
 };
 export const PRICE_SEARCH_WHO_LABEL: Record<PriceSearchWho, string> = {
   CUSTOMER: 'One customer',
@@ -56,6 +77,8 @@ const options = <T extends string>(labels: Record<T, string>) =>
 export const priceElementKindOptions = options(PRICE_ELEMENT_KIND_LABEL);
 export const priceElementSourceOptions = options(PRICE_ELEMENT_SOURCE_LABEL);
 export const priceCalculationOptions = options(PRICE_CALCULATION_LABEL);
+export const priceScaleBasisOptions = options(PRICE_SCALE_BASIS_LABEL);
+export const priceScaleTypeOptions = options(PRICE_SCALE_TYPE_LABEL);
 export const priceSearchWhoOptions = options(PRICE_SEARCH_WHO_LABEL);
 export const priceSearchWhatOptions = options(PRICE_SEARCH_WHAT_LABEL);
 
@@ -128,6 +151,9 @@ export interface PriceElementData {
   kind: PriceElementKind;
   source: PriceElementSource;
   calculation: PriceCalculation;
+  scaleBasis: PriceScaleBasis;
+  // How its records' scales are read; null when each record says so itself
+  scaleType: PriceScaleType | null;
   priceSearchSequenceId: string | null;
   priceSearchSequenceName: string | null;
   isActive: boolean;
@@ -145,6 +171,8 @@ export const createPriceElementSchema = z
     kind: z.enum(PriceElementKindValues, { error: 'Kind is required' }),
     source: z.enum(PriceElementSourceValues, { error: 'Source is required' }),
     calculation: z.enum(PriceCalculationValues, { error: 'Calculation is required' }),
+    scaleBasis: z.enum(PriceScaleBasisValues, { error: 'Scale basis is required' }),
+    scaleType: z.enum(PriceScaleTypeValues).optional(),
     priceSearchSequenceId: z.uuid('Search sequence is required').optional(),
   })
   .superRefine((data, context) => {
@@ -154,6 +182,8 @@ export const createPriceElementSchema = z
   });
 export const updatePriceElementSchema = z.object({
   name: nameField,
+  scaleBasis: z.enum(PriceScaleBasisValues, { error: 'Scale basis is required' }),
+  scaleType: z.enum(PriceScaleTypeValues).optional(),
   priceSearchSequenceId: z.uuid('Search sequence is required').optional(),
 });
 export type CreatePriceElementFormData = z.infer<typeof createPriceElementSchema>;
@@ -167,8 +197,10 @@ export interface PricingSchemeStepData {
   priceElementKind: PriceElementKind | null;
   priceElementSource: PriceElementSource | null;
   priceElementCalculation: PriceCalculation | null;
+  priceElementScaleBasis: PriceScaleBasis | null;
   label: string | null;
   fromStepNumber: number | null;
+  toStepNumber: number | null;
 }
 
 export interface PricingSchemeData {
@@ -182,37 +214,54 @@ export interface PricingSchemeData {
 }
 export type PricingSchemesTableResponse = TableResponse<PricingSchemeData>;
 
+// Step numbers go up in tens, in the order of the rows, so a percent step can name the row it is taken from
+export const PRICING_SCHEME_STEP_GAP = 10;
+
+// A step row of the scheme form. `key` names the row itself, so `fromKey` and `toKey` keep pointing at the same rows
+// when rows are dragged: the line a percent is taken of or a subtotal adds from, and the last line of that range. The
+// name, the type and the percent flag follow the picked element
 const schemeStepsField = z
   .array(
     z.object({
-      stepNumber: zodNumericField({ required: 'Step number is required', integer: true, min: 1, max: 9990 }),
+      key: z.string(),
       kind: z.enum(PricingSchemeStepKindValues),
       priceElementId: z.uuid('Price element is required').optional(),
+      priceElementName: z.string().optional(),
+      priceElementKind: z.enum(PriceElementKindValues).optional(),
+      isPercent: z.boolean(),
+      // True for an amount scaled by value, which may name the lines its scale is measured against
+      isValueScaled: z.boolean(),
       label: z.string().max(100).optional(),
-      fromStepNumber: zodNumericField({ nullable: true, integer: true, min: 1 }).transform((value) =>
-        value === null ? undefined : value,
-      ),
+      fromKey: z.string().optional(),
+      toKey: z.string().optional(),
     }),
   )
-  .min(1, 'Add at least one step')
+  .min(1, 'Add at least one line')
   .superRefine((steps, context) => {
-    const numbers = new Set<number>();
     steps.forEach((step, index) => {
-      if (numbers.has(step.stepNumber)) {
-        context.addIssue({ code: 'custom', path: [index, 'stepNumber'], message: 'Step number already used' });
+      const above = steps.slice(0, index);
+      const fromIndex = above.findIndex((earlier) => earlier.key === step.fromKey);
+      const toIndex = above.findIndex((earlier) => earlier.key === step.toKey);
+      if (step.fromKey && fromIndex < 0) {
+        context.addIssue({ code: 'custom', path: [index, 'fromKey'], message: 'Must be a line above this one' });
       }
-      numbers.add(step.stepNumber);
-      if (step.kind === PricingSchemeStepKindValues.ELEMENT && !step.priceElementId) {
+      if (step.toKey && !step.fromKey) {
+        context.addIssue({ code: 'custom', path: [index, 'toKey'], message: 'Pick the first line of the range' });
+      } else if (step.toKey && (toIndex < 0 || toIndex < fromIndex)) {
+        context.addIssue({ code: 'custom', path: [index, 'toKey'], message: 'Must be below the first line' });
+      }
+
+      if (step.kind === PricingSchemeStepKindValues.SUBTOTAL) {
+        if (!step.label) context.addIssue({ code: 'custom', path: [index, 'label'], message: 'Label is required' });
+        return;
+      }
+      if (!step.priceElementId) {
         context.addIssue({ code: 'custom', path: [index, 'priceElementId'], message: 'Price element is required' });
+      } else if (above.some((earlier) => earlier.priceElementId === step.priceElementId)) {
+        context.addIssue({ code: 'custom', path: [index, 'priceElementId'], message: 'Already on a line above' });
       }
-      if (step.kind === PricingSchemeStepKindValues.SUBTOTAL && !step.label) {
-        context.addIssue({ code: 'custom', path: [index, 'label'], message: 'Label is required' });
-      }
-    });
-    steps.forEach((step, index) => {
-      if (step.fromStepNumber === undefined) return;
-      if (!numbers.has(step.fromStepNumber) || step.fromStepNumber >= step.stepNumber) {
-        context.addIssue({ code: 'custom', path: [index, 'fromStepNumber'], message: 'Must be an earlier step' });
+      if (step.isPercent && !step.fromKey) {
+        context.addIssue({ code: 'custom', path: [index, 'fromKey'], message: 'Pick what the percent is taken of' });
       }
     });
   });
@@ -227,6 +276,22 @@ export type CreatePricingSchemeFormInput = z.input<typeof createPricingSchemeSch
 export type CreatePricingSchemeFormData = z.output<typeof createPricingSchemeSchema>;
 export type UpdatePricingSchemeFormInput = z.input<typeof updatePricingSchemeSchema>;
 export type UpdatePricingSchemeFormData = z.output<typeof updatePricingSchemeSchema>;
+export type PricingSchemeStepFormRow = CreatePricingSchemeFormData['steps'][number];
+
+export interface PricingSchemeStepPayload {
+  stepNumber: number;
+  kind: PricingSchemeStepKind;
+  priceElementId?: string;
+  label?: string;
+  fromStepNumber?: number;
+  toStepNumber?: number;
+}
+export interface CreatePricingSchemePayload {
+  code: string;
+  name: string;
+  steps: PricingSchemeStepPayload[];
+}
+export type UpdatePricingSchemePayload = Omit<CreatePricingSchemePayload, 'code'>;
 
 export interface PricingCreated {
   id: string;
@@ -241,6 +306,8 @@ export interface PriceElementSelectFields {
   kind: PriceElementKind;
   source: PriceElementSource;
   calculation: PriceCalculation;
+  scaleBasis: PriceScaleBasis;
+  scaleType: PriceScaleType | null;
 }
 export type PricingSchemeSelectSource = 'id' | 'name' | 'code';
 export type PricingSchemeSelectSort = 'name';

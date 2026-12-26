@@ -11,6 +11,9 @@ import {
   PriceElementKindValues,
   type PriceElementSource,
   PriceElementSourceValues,
+  type PriceScaleBasis,
+  PriceScaleBasisValues,
+  type PriceScaleType,
   priceElements,
 } from '@/db/schema';
 import { PriceElementDto } from '../dto/entity/price-element.dto';
@@ -32,13 +35,16 @@ export class PriceElementsDomainService {
 
   constructor(private readonly repository: PriceElementsDomainRepository) {}
 
-  // Creates a price element; its kind, source and calculation are fixed from here on
+  // Creates a price element; its kind, source and calculation are fixed from here on, its scale basis is not
   async create(data: CreatePriceElementDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
-    if (data.kind === PriceElementKindValues.PRICE && data.calculation !== PriceCalculationValues.AMOUNT_PER_UNIT) {
+    if (
+      data.source !== PriceElementSourceValues.RECORD &&
+      data.calculation !== PriceCalculationValues.AMOUNT_PER_UNIT
+    ) {
       throw new BadRequestException({
         label: 'Invalid Calculation',
-        detail: 'A price is an amount per unit. Only discounts and surcharges can be a percent.',
-        errors: [{ field: 'calculation', message: 'A price is an amount per unit' }],
+        detail: 'A price taken from the MRP or the cost is an amount per unit.',
+        errors: [{ field: 'calculation', message: 'The MRP and the cost are amounts per unit' }],
       });
     }
     if (data.kind !== PriceElementKindValues.PRICE && data.source !== PriceElementSourceValues.RECORD) {
@@ -48,6 +54,7 @@ export class PriceElementsDomainService {
         errors: [{ field: 'source', message: 'Comes from records' }],
       });
     }
+    PriceElementsDomainService.assertScaleBasis(data.source, data.scaleBasis, data.scaleType);
     await this.assertSearchSequence(data.source, data.priceSearchSequenceId);
     await this.assertUnique(data.name, data.code);
 
@@ -57,6 +64,8 @@ export class PriceElementsDomainService {
       kind: data.kind,
       source: data.source,
       calculation: data.calculation,
+      scaleBasis: data.scaleBasis,
+      scaleType: data.scaleType,
       priceSearchSequenceId: data.priceSearchSequenceId,
     });
 
@@ -68,13 +77,31 @@ export class PriceElementsDomainService {
     };
   }
 
-  // Renames a price element and changes where its records are searched
+  // Renames a price element and changes where its records are searched and whether they are scaled by quantity;
+  // scales are switched off only once no record holds any
   async update(id: string, data: Omit<UpdatePriceElementDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.requireElement(id);
+    PriceElementsDomainService.assertScaleBasis(existing.source, data.scaleBasis, data.scaleType);
+    if (
+      data.scaleBasis === PriceScaleBasisValues.NONE &&
+      existing.scaleBasis !== PriceScaleBasisValues.NONE &&
+      (await this.repository.hasScaledRecords(id))
+    ) {
+      throw new ConflictException({
+        label: 'Records Hold Scales',
+        detail: `Price records of "${existing.name}" hold quantity scales. Remove the scales from those records first.`,
+        errors: [{ field: 'scaleBasis', message: 'Its records hold scales' }],
+      });
+    }
     await this.assertSearchSequence(existing.source, data.priceSearchSequenceId);
     await this.assertUnique(data.name, undefined, id);
 
-    await this.repository.update(id, { name: data.name, priceSearchSequenceId: data.priceSearchSequenceId ?? null });
+    await this.repository.update(id, {
+      name: data.name,
+      scaleBasis: data.scaleBasis,
+      scaleType: data.scaleType === undefined ? null : data.scaleType,
+      priceSearchSequenceId: data.priceSearchSequenceId ?? null,
+    });
 
     this.logger.log(`Updated price element ${existing.code} (${id})`);
     return { success: true, message: `Price element "${data.name}" updated.` };
@@ -90,11 +117,6 @@ export class PriceElementsDomainService {
 
   async findById(id: string): Promise<PriceElementDto> {
     return PriceElementsDomainService.toDto(await this.requireElement(id));
-  }
-
-  // The id of the price element holding a code, when one does
-  findIdByCode(code: string): Promise<string | undefined> {
-    return this.repository.findIdByCode(code);
   }
 
   // Returns paginated price elements for the data table
@@ -121,7 +143,13 @@ export class PriceElementsDomainService {
       label: { default: 'name', allowed: { name: priceElements.name } },
       description: { default: 'code', allowed: { code: priceElements.code } },
       additionals: {
-        allowed: { kind: priceElements.kind, source: priceElements.source, calculation: priceElements.calculation },
+        allowed: {
+          kind: priceElements.kind,
+          source: priceElements.source,
+          calculation: priceElements.calculation,
+          scaleBasis: priceElements.scaleBasis,
+          scaleType: priceElements.scaleType,
+        },
       },
       orderBy: { default: 'name', allowed: { name: priceElements.name } },
       where: { isActive: true },
@@ -146,6 +174,29 @@ export class PriceElementsDomainService {
     const existing = await this.repository.findDetailById(id);
     if (!existing) throw new NotFoundException('Price element not found.');
     return existing;
+  }
+
+  // Only an element read from records can be scaled: the MRP and the cost have no records to hold scales. A scale
+  // type left out leaves it to each record
+  private static assertScaleBasis(
+    source: PriceElementSource,
+    scaleBasis: PriceScaleBasis,
+    scaleType: PriceScaleType | undefined,
+  ): void {
+    if (scaleBasis === PriceScaleBasisValues.NONE && scaleType !== undefined) {
+      throw new BadRequestException({
+        label: 'No Scales',
+        detail: 'A scale type is only for an element whose records hold scales.',
+        errors: [{ field: 'scaleType', message: 'Leave empty without scales' }],
+      });
+    }
+    if (scaleBasis !== PriceScaleBasisValues.NONE && source !== PriceElementSourceValues.RECORD) {
+      throw new BadRequestException({
+        label: 'No Scales For This Source',
+        detail: 'A price taken from the MRP or the cost has no records to hold scales.',
+        errors: [{ field: 'scaleBasis', message: 'Only for elements read from price records' }],
+      });
+    }
   }
 
   // An element read from records names where they are searched; one read from the MRP or the cost has none to search

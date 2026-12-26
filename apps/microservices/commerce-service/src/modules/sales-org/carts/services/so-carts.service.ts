@@ -45,7 +45,7 @@ export class SoCartsService {
     const catalog = await this.pricing.catalogFor(scope.salesOrganizationId, scope.distributionChannelId);
     const existing = await this.carts.findCart(scope, partyId);
     const selectedSiteId = existing ? existing.selectedSiteId : null;
-    const listings = await this.pricing.listingsFor(catalog, { partyId, siteId: selectedSiteId }, [line.code], sites);
+    const listings = await this.pricing.listingsFor(catalog, { partyId, siteId: selectedSiteId }, [line], sites);
     const listing = listings.get(line.code);
     if (!listing || !listing.isSellable) {
       throw new BadRequestException({
@@ -91,7 +91,7 @@ export class SoCartsService {
     const listings = await this.pricing.listingsFor(
       catalog,
       { partyId, siteId: selectedSiteId },
-      lines.map((line) => line.code),
+      lines.map((line) => ({ code: line.code, quantity: line.quantity })),
       sites,
     );
     await this.carts.setSelectedSite(
@@ -193,7 +193,7 @@ export class SoCartsService {
     const listings = await this.pricing.listingsFor(
       catalog,
       { partyId: cart.partyId, siteId: cart.selectedSiteId },
-      lines.map((line) => line.code),
+      lines.map((line) => ({ code: line.code, quantity: line.quantity })),
       sites,
     );
     await this.carts.setDeliveringSites(

@@ -3,12 +3,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type { UpdatePricingSchemeFormData } from '@/schemas/pricing';
+import type { UpdatePricingSchemePayload } from '@/schemas/pricing';
 import { updatePricingScheme } from '@/services/organization/pricing.service';
 
 interface Vars {
   id: string;
-  data: UpdatePricingSchemeFormData;
+  data: UpdatePricingSchemePayload;
 }
 
 export function useUpdatePricingScheme(

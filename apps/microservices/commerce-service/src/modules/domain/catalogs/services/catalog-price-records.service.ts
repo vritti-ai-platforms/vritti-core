@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import { and, eq } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
@@ -10,6 +11,8 @@ import {
   offeringVariants,
   PriceCalculationValues,
   PriceElementSourceValues,
+  PriceScaleBasisValues,
+  type PriceScaleType,
   type PriceSearchWhat,
   PriceSearchWhatValues,
   type PriceSearchWho,
@@ -17,12 +20,18 @@ import {
   priceElements,
 } from '@/db/schema';
 import { CatalogPriceRecordDto, type CatalogPriceRecordRow } from '../dto/entity/catalog-price-record.dto';
-import type { CreateCatalogPriceRecordDto, UpdateCatalogPriceRecordDto } from '../dto/request/catalog-price-record.dto';
+import type {
+  CreateCatalogPriceRecordDto,
+  PriceRecordScaleDto,
+  UpdateCatalogPriceRecordDto,
+} from '../dto/request/catalog-price-record.dto';
 import {
   CatalogPriceRecordsDomainRepository,
   type RecordElementRef,
   type RecordKey,
+  type RecordScaleInput,
 } from '../repositories/catalog-price-records.repository';
+import { CatalogPricingDomainService } from './catalog-pricing.service';
 import { CatalogsDomainService } from './catalogs.service';
 
 type RecordValue =
@@ -48,6 +57,7 @@ export class CatalogPriceRecordsDomainService {
   constructor(
     private readonly repository: CatalogPriceRecordsDomainRepository,
     private readonly catalogs: CatalogsDomainService,
+    private readonly pricing: CatalogPricingDomainService,
   ) {}
 
   // Adds a price record to a catalog: one value of one price element, for one who-and-what, over a period
@@ -91,40 +101,54 @@ export class CatalogPriceRecordsDomainService {
     }
 
     const value = CatalogPriceRecordsDomainService.valueOf(element, catalog.currencyCode, data.amount, data.percent);
+    const scales = CatalogPriceRecordsDomainService.scalesOf(element, catalog.currencyCode, data.scales);
+    const units = await this.unitsOf(element, data, scales.length > 0, key.offeringVariantId);
     const validTo = data.validTo ?? null;
     CatalogPriceRecordsDomainService.assertPeriod(data.validFrom, validTo);
     await this.assertNoOverlap(key, data.validFrom, validTo);
 
-    const entity = await this.repository.create({
-      salesOrganizationId: catalog.salesOrganizationId,
-      ...key,
-      ...value,
-      validFrom: data.validFrom,
-      validTo,
+    const entity = await this.repository.transaction(async () => {
+      const created = await this.repository.create({
+        salesOrganizationId: catalog.salesOrganizationId,
+        ...key,
+        ...value,
+        ...units,
+        validFrom: data.validFrom,
+        validTo,
+      });
+      await this.repository.replaceScales(created, scales);
+      return created;
     });
 
     this.logger.log(`Created price record ${entity.id} for ${element.name} in catalog ${catalog.id}`);
     return { success: true, message: `${element.name} record added.`, data: { id: entity.id } };
   }
 
-  // Changes a record's value and period; what it is for is fixed
+  // Changes a record's value, units, scales and period; what it is for is fixed
   async update(id: string, data: Omit<UpdateCatalogPriceRecordDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.requireRecord(id);
     const catalog = await this.catalogs.requireCatalog(existing.catalogId);
     const element = await this.requireRecordElement(existing.priceElementId, catalog.pricingSchemeId);
 
     const value = CatalogPriceRecordsDomainService.valueOf(element, catalog.currencyCode, data.amount, data.percent);
+    const scales = CatalogPriceRecordsDomainService.scalesOf(element, catalog.currencyCode, data.scales);
+    const units = await this.unitsOf(element, data, scales.length > 0, existing.offeringVariantId);
     const validTo = data.validTo ?? null;
     CatalogPriceRecordsDomainService.assertPeriod(data.validFrom, validTo);
     await this.assertNoOverlap(existing, data.validFrom, validTo, id);
 
-    await this.repository.update(id, { ...value, validFrom: data.validFrom, validTo });
+    await this.repository.transaction(async () => {
+      await this.repository.update(id, { ...value, ...units, validFrom: data.validFrom, validTo });
+      await this.repository.replaceScales(existing, scales);
+    });
     this.logger.log(`Updated price record ${id}`);
     return { success: true, message: `${element.name} record updated.` };
   }
 
   async findById(id: string): Promise<CatalogPriceRecordDto> {
-    return CatalogPriceRecordDto.from(await this.requireRecord(id));
+    const record = await this.requireRecord(id);
+    const catalog = await this.catalogs.requireCatalog(record.catalogId);
+    return CatalogPriceRecordDto.from(record, await this.repository.findScales([id]), catalog.currencyCode);
   }
 
   // Returns one page of a catalog's price records for the data table
@@ -132,7 +156,7 @@ export class CatalogPriceRecordsDomainService {
     catalogId: string,
     state: TableState,
   ): Promise<{ result: CatalogPriceRecordDto[]; count: number }> {
-    await this.catalogs.requireCatalog(catalogId);
+    const catalog = await this.catalogs.requireCatalog(catalogId);
     const filterWhere = FilterProcessor.buildWhere(state.filters, CatalogPriceRecordsDomainService.FIELD_MAP);
     const searchWhere = FilterProcessor.buildSearch(state.search, CatalogPriceRecordsDomainService.FIELD_MAP);
     const orderBy = FilterProcessor.buildOrderBy(state.sort, CatalogPriceRecordsDomainService.FIELD_MAP);
@@ -144,7 +168,8 @@ export class CatalogPriceRecordsDomainService {
       limit,
       offset,
     });
-    return { result: result.map((row) => CatalogPriceRecordDto.from(row)), count };
+    const scales = await this.repository.findScales(result.map((row) => row.id));
+    return { result: result.map((row) => CatalogPriceRecordDto.from(row, scales, catalog.currencyCode)), count };
   }
 
   async delete(id: string): Promise<SuccessResponseDto> {
@@ -180,6 +205,92 @@ export class CatalogPriceRecordsDomainService {
     return element;
   }
 
+  // The units a record is entered in: an amount per unit is for a quantity of a unit, a percent and a fixed amount
+  // name none; scales by quantity are counted in their own unit. A record for one item is refused in a unit that item cannot be counted in
+  private async unitsOf(
+    element: RecordElementRef,
+    data: { uomId?: string; perQuantity?: number; scaleUomId?: string; scaleType?: PriceScaleType },
+    hasScales: boolean,
+    offeringVariantId: string | null,
+  ): Promise<{
+    uomId: string | null;
+    perQuantity: string;
+    scaleUomId: string | null;
+    scaleType: PriceScaleType | null;
+  }> {
+    const perUnit = element.calculation === PriceCalculationValues.AMOUNT_PER_UNIT;
+    if (!perUnit && (data.uomId || data.perQuantity !== undefined)) {
+      throw new BadRequestException({
+        label: 'No Unit Here',
+        detail: `"${element.name}" is a percent or a fixed amount, so it is not per a unit.`,
+        errors: [{ field: 'uomId', message: 'Leave empty for this element' }],
+      });
+    }
+    if (perUnit && !data.uomId) {
+      throw new BadRequestException({
+        label: 'Unit Required',
+        detail: `"${element.name}" is an amount per unit. Pick the unit the amount is for.`,
+        errors: [{ field: 'uomId', message: 'Unit is required' }],
+      });
+    }
+    if (perUnit && data.perQuantity === undefined) {
+      throw new BadRequestException({
+        label: 'Quantity Required',
+        detail: 'Enter how many units the amount is for.',
+        errors: [{ field: 'perQuantity', message: 'Quantity is required' }],
+      });
+    }
+    const needsScaleUnit = hasScales && element.scaleBasis === PriceScaleBasisValues.QUANTITY;
+    if (needsScaleUnit !== Boolean(data.scaleUomId)) {
+      throw new BadRequestException({
+        label: needsScaleUnit ? 'Scale Unit Required' : 'No Scale Unit Here',
+        detail: needsScaleUnit
+          ? 'Pick the unit the scale quantities are in.'
+          : 'A scale unit is only for a record with scales by quantity.',
+        errors: [{ field: 'scaleUomId', message: needsScaleUnit ? 'Scale unit is required' : 'Leave empty' }],
+      });
+    }
+
+    // The record names how its scales are read only when it has scales and its element leaves that open
+    const ownScaleType = hasScales && element.scaleType === null;
+    if (ownScaleType !== (data.scaleType !== undefined)) {
+      throw new BadRequestException({
+        label: ownScaleType ? 'Scale Type Required' : 'Scale Type Is Set Elsewhere',
+        detail: ownScaleType
+          ? 'Pick how the scales are read: from a quantity, up to a quantity, or graduated.'
+          : hasScales
+            ? `"${element.name}" already says how its scales are read.`
+            : 'A scale type is only for a record that has scales.',
+        errors: [{ field: 'scaleType', message: ownScaleType ? 'Scale type is required' : 'Leave empty' }],
+      });
+    }
+
+    const named = [data.uomId, data.scaleUomId].flatMap((id) => (id ? [id] : []));
+    const unitNames = await this.repository.findUnits(named);
+    if (named.some((id) => !unitNames.has(id))) throw new NotFoundException('Unit not found.');
+
+    if (offeringVariantId && named.length > 0) {
+      const variant = await this.repository.findVariantUnit(offeringVariantId);
+      if (!variant) throw new NotFoundException('The item of this record no longer exists.');
+      const factors = (await this.pricing.unitsPerSalesUnit([variant], named)).get(variant.offeringVariantId);
+      const unusable = named.find((id) => !factors?.has(id));
+      if (unusable) {
+        throw new BadRequestException({
+          label: 'Unit Not Convertible',
+          detail: `"${variant.code}" cannot be counted in ${unitNames.get(unusable)}. Pick its sales unit, a unit of the same group, or a unit its item has a conversion for.`,
+          errors: [{ field: unusable === data.uomId ? 'uomId' : 'scaleUomId', message: 'Not a unit of this item' }],
+        });
+      }
+    }
+
+    return {
+      uomId: data.uomId ? data.uomId : null,
+      perQuantity: new Decimal(data.perQuantity === undefined ? 1 : data.perQuantity).toFixed(3),
+      scaleUomId: data.scaleUomId ? data.scaleUomId : null,
+      scaleType: data.scaleType === undefined ? null : data.scaleType,
+    };
+  }
+
   private async assertNoOverlap(key: RecordKey, validFrom: string, validTo: string | null, excludeId?: string) {
     if (await this.repository.overlaps(key, validFrom, validTo, excludeId)) {
       throw new ConflictException({
@@ -206,13 +317,14 @@ export class CatalogPriceRecordsDomainService {
     catalogCurrencyCode: string,
     amount: CurrencyAmountDto | undefined,
     percent: number | undefined,
+    fieldPrefix = '',
   ): RecordValue {
     if (element.calculation === PriceCalculationValues.PERCENT) {
       if (percent === undefined || amount) {
         throw new BadRequestException({
           label: 'Percent Required',
           detail: `"${element.name}" is a percent.`,
-          errors: [{ field: 'percent', message: 'Percent is required' }],
+          errors: [{ field: `${fieldPrefix}percent`, message: 'Percent is required' }],
         });
       }
       return { amount: null, currencyCode: null, percent };
@@ -221,14 +333,14 @@ export class CatalogPriceRecordsDomainService {
       throw new BadRequestException({
         label: 'Amount Required',
         detail: `"${element.name}" is an amount per unit.`,
-        errors: [{ field: 'amount', message: 'Amount is required' }],
+        errors: [{ field: `${fieldPrefix}amount`, message: 'Amount is required' }],
       });
     }
     if (amount.currency !== catalogCurrencyCode) {
       throw new BadRequestException({
         label: 'Wrong Currency',
         detail: `This catalog is priced in ${catalogCurrencyCode}.`,
-        errors: [{ field: 'amount', message: `Must be in ${catalogCurrencyCode}` }],
+        errors: [{ field: `${fieldPrefix}amount`, message: `Must be in ${catalogCurrencyCode}` }],
       });
     }
     return {
@@ -236,6 +348,80 @@ export class CatalogPriceRecordsDomainService {
       currencyCode: amount.currency,
       percent: null,
     };
+  }
+
+  // A record's scales: only on a scaled element, each at its own level — a quantity or a value, as the element is scaled
+  // — and valued like the record
+  private static scalesOf(
+    element: RecordElementRef,
+    catalogCurrencyCode: string,
+    scales: PriceRecordScaleDto[],
+  ): RecordScaleInput[] {
+    if (scales.length === 0) return [];
+    if (element.scaleBasis === PriceScaleBasisValues.NONE) {
+      throw new BadRequestException({
+        label: 'Not Scaled',
+        detail: `"${element.name}" takes no scales. Pick a scale basis for it on the Pricing page first.`,
+        errors: [{ field: 'scales', message: 'This element takes no scales' }],
+      });
+    }
+    const byValue = element.scaleBasis === PriceScaleBasisValues.VALUE;
+    const seen = new Set<string>();
+    return scales.map((scale, index) => {
+      const level = CatalogPriceRecordsDomainService.levelOf(scale, byValue, catalogCurrencyCode, index);
+      const key = level.scaleQuantity === null ? String(level.scaleValue) : level.scaleQuantity;
+      if (seen.has(key)) {
+        throw new BadRequestException({
+          label: 'Duplicate Scale',
+          detail: 'Each scale has its own level.',
+          errors: [{ field: `scales.${index}.${byValue ? 'scaleValue' : 'scaleQuantity'}`, message: 'Already used' }],
+        });
+      }
+      seen.add(key);
+      const value = CatalogPriceRecordsDomainService.valueOf(
+        element,
+        catalogCurrencyCode,
+        scale.amount,
+        scale.percent,
+        `scales.${index}.`,
+      );
+      return { ...level, amount: value.amount, percent: value.percent };
+    });
+  }
+
+  // Where a scale starts or ends: a value in the catalog's currency for an element scaled by value, a quantity otherwise
+  private static levelOf(
+    scale: PriceRecordScaleDto,
+    byValue: boolean,
+    catalogCurrencyCode: string,
+    index: number,
+  ): { scaleQuantity: string | null; scaleValue: bigint | null } {
+    if (byValue) {
+      if (!scale.scaleValue || scale.scaleQuantity !== undefined || scale.scaleValue.currency !== catalogCurrencyCode) {
+        throw new BadRequestException({
+          label: 'Scale Value Required',
+          detail: `Enter the value each scale applies at, in ${catalogCurrencyCode}.`,
+          errors: [{ field: `scales.${index}.scaleValue`, message: `A value in ${catalogCurrencyCode} is required` }],
+        });
+      }
+      const scaleValue = majorToMinor(scale.scaleValue.value, scale.scaleValue.currency, `scales.${index}.scaleValue`);
+      if (scaleValue <= 0n) {
+        throw new BadRequestException({
+          label: 'Scale Value Required',
+          detail: 'A scale value is above zero.',
+          errors: [{ field: `scales.${index}.scaleValue`, message: 'Must be above zero' }],
+        });
+      }
+      return { scaleQuantity: null, scaleValue };
+    }
+    if (scale.scaleQuantity === undefined || scale.scaleValue) {
+      throw new BadRequestException({
+        label: 'Scale Quantity Required',
+        detail: 'Enter the quantity each scale applies at.',
+        errors: [{ field: `scales.${index}.scaleQuantity`, message: 'Quantity is required' }],
+      });
+    }
+    return { scaleQuantity: new Decimal(scale.scaleQuantity).toFixed(3), scaleValue: null };
   }
 
   private static whoOf(data: { partyId?: string; siteId?: string; priceListId?: string }): PriceSearchWho {

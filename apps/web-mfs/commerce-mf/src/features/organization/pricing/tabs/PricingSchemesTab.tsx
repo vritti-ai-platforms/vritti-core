@@ -21,8 +21,22 @@ import {
   usePricingSchemesTable,
   useSetPricingSchemeActive,
 } from '@/hooks/organization/pricing';
-import { type PricingSchemeData, PricingSchemeStepKindValues } from '@/schemas/pricing';
+import { type PricingSchemeData, type PricingSchemeStepData, PricingSchemeStepKindValues } from '@/schemas/pricing';
 import { AddPricingSchemeDialog, EditPricingSchemeDialog } from '../forms/PricingSchemeDialog';
+
+// What a step is called: its element's name, or a subtotal's label
+function stepName(step: PricingSchemeStepData) {
+  return step.kind === PricingSchemeStepKindValues.ELEMENT ? step.priceElementName : step.label;
+}
+
+// What a step is taken of, in words: one line, or a range of lines; nothing for a step that names none
+function rangeText(step: PricingSchemeStepData, steps: PricingSchemeStepData[]) {
+  const from = steps.find((earlier) => earlier.stepNumber === step.fromStepNumber);
+  if (!from) return '';
+  const to = steps.find((earlier) => earlier.stepNumber === step.toStepNumber);
+  const lines = to ? `${stepName(from)} to ${stepName(to)}` : stepName(from);
+  return step.kind === PricingSchemeStepKindValues.ELEMENT ? ` (% of ${lines})` : ` (${lines})`;
+}
 
 export const PricingSchemesTab = () => {
   const queryClient = useQueryClient();
@@ -46,16 +60,17 @@ export const PricingSchemesTab = () => {
       },
       {
         id: 'steps',
-        header: 'Steps',
+        header: 'Builds The Price From',
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
-            {row.original.steps.map((step) => (
-              <Badge key={step.stepNumber} variant="outline">
-                {step.stepNumber}.{' '}
-                {step.kind === PricingSchemeStepKindValues.ELEMENT ? step.priceElementName : step.label}
-                {step.fromStepNumber ? ` (% of ${step.fromStepNumber})` : ''}
-              </Badge>
-            ))}
+            {row.original.steps.map((step) => {
+              return (
+                <Badge key={step.stepNumber} variant="outline">
+                  {stepName(step)}
+                  {rangeText(step, row.original.steps)}
+                </Badge>
+              );
+            })}
           </div>
         ),
         enableSorting: false,
@@ -87,7 +102,8 @@ export const PricingSchemesTab = () => {
               permission: ORG_PRICING.schemes.edit,
               dialog: {
                 title: 'Edit Pricing Scheme',
-                description: `Change the steps of ${r.name}.`,
+                description: `Change how ${r.name} builds a price.`,
+                className: 'max-w-4xl',
                 content: (close) => <EditPricingSchemeDialog scheme={r} onSuccess={close} onCancel={close} />,
               },
             },
@@ -130,6 +146,7 @@ export const PricingSchemesTab = () => {
     <>
       <DataTable
         table={table}
+        mode="tab"
         permission={ORG_PRICING.schemes.view}
         searchConfig={{
           columns: [
@@ -171,7 +188,8 @@ export const PricingSchemesTab = () => {
         handle={addDialog}
         icon={Calculator}
         title="Add Pricing Scheme"
-        description="The numbered steps that build a price, run from the lowest number up."
+        description="What builds a price, applied from top to bottom."
+        className="max-w-4xl"
         content={(close) => <AddPricingSchemeDialog onSuccess={close} onCancel={close} />}
       />
     </>

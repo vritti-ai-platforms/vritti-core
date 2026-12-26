@@ -20,17 +20,6 @@ import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 
 const ID = { name: 'id', description: 'Record ID' };
 
-export function ApiAddPricingStarterSetup() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Add the starter pricing setup',
-      description:
-        'Creates the ready-made search sequence, price elements (Price, MRP, Cost, Trade discount, Markup) and pricing schemes (List pricing, Retail pricing, Cost plus pricing) that are missing, matched by code. Safe to repeat.',
-    }),
-    ApiResponse({ status: 200, description: 'Starter setup added, or already in place.' }),
-  );
-}
-
 export function ApiCreatePriceList() {
   return applyDecorators(
     ApiOperation({ summary: 'Create a price list' }),

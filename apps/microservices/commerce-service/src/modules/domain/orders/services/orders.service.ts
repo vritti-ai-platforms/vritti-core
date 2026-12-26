@@ -497,7 +497,7 @@ export class OrdersDomainService {
     input: CheckoutOrderInput,
     payment: Pick<NewOrder, 'paymentStatus' | 'paymentIntentId' | 'placedAt' | 'needsReview'>,
   ): Promise<Order> {
-    const lines = input.lines.map((line) => ({ ...line, lineTotal: line.unitPrice * BigInt(line.quantity) }));
+    const lines = input.lines;
     const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
 
     return this.repository.transaction(async () => {

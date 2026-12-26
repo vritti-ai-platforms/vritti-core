@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { type PriceElement, priceElements, priceSearchSequences, pricingSchemeSteps } from '@/db/schema';
+import {
+  catalogPriceRecordScales,
+  catalogPriceRecords,
+  type PriceElement,
+  priceElements,
+  priceSearchSequences,
+  pricingSchemeSteps,
+} from '@/db/schema';
 
 export type PriceElementRow = PriceElement & {
   priceSearchSequenceName: string | null;
@@ -37,14 +44,15 @@ export class PriceElementsDomainRepository extends PrimaryBaseRepository<typeof 
     return row !== undefined;
   }
 
-  // The id of the price element holding a code, when one does
-  async findIdByCode(code: string): Promise<string | undefined> {
+  // Whether any price record of this element holds scales, read here rather than through the catalogs module
+  async hasScaledRecords(id: string): Promise<boolean> {
     const [row] = await this.db
-      .select({ id: priceElements.id })
-      .from(priceElements)
-      .where(eq(priceElements.code, code))
+      .select({ id: catalogPriceRecordScales.id })
+      .from(catalogPriceRecordScales)
+      .innerJoin(catalogPriceRecords, eq(catalogPriceRecords.id, catalogPriceRecordScales.priceRecordId))
+      .where(eq(catalogPriceRecords.priceElementId, id))
       .limit(1);
-    return row?.id;
+    return row !== undefined;
   }
 
   // Reports which of the two unique keys another price element already holds, in one pass

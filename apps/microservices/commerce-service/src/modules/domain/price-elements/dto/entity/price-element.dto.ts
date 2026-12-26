@@ -1,4 +1,11 @@
-import type { PriceCalculation, PriceElement, PriceElementKind, PriceElementSource } from '@/db/schema';
+import type {
+  PriceCalculation,
+  PriceElement,
+  PriceElementKind,
+  PriceElementSource,
+  PriceScaleBasis,
+  PriceScaleType,
+} from '@/db/schema';
 
 export class PriceElementDto {
   id: string;
@@ -7,6 +14,9 @@ export class PriceElementDto {
   kind: PriceElementKind;
   source: PriceElementSource;
   calculation: PriceCalculation;
+  scaleBasis: PriceScaleBasis;
+  // How its records' scales are read; null when each record says so itself
+  scaleType: PriceScaleType | null;
   priceSearchSequenceId: string | null;
   priceSearchSequenceName: string | null;
   isActive: boolean;
@@ -26,6 +36,8 @@ export class PriceElementDto {
     dto.kind = entity.kind;
     dto.source = entity.source;
     dto.calculation = entity.calculation;
+    dto.scaleBasis = entity.scaleBasis;
+    dto.scaleType = entity.scaleType;
     dto.priceSearchSequenceId = entity.priceSearchSequenceId;
     dto.priceSearchSequenceName = options.priceSearchSequenceName;
     dto.isActive = entity.isActive;

@@ -6,6 +6,7 @@ import {
   type PriceCalculation,
   type PriceElementKind,
   type PriceElementSource,
+  type PriceScaleBasis,
   type PricingSchemeStepKind,
   priceElements,
   pricingSchemeSteps,
@@ -21,8 +22,10 @@ export interface PricingSchemeStepRow {
   priceElementKind: PriceElementKind | null;
   priceElementSource: PriceElementSource | null;
   priceElementCalculation: PriceCalculation | null;
+  priceElementScaleBasis: PriceScaleBasis | null;
   label: string | null;
   fromStepNumber: number | null;
+  toStepNumber: number | null;
 }
 
 export interface SchemeElementRef {
@@ -30,12 +33,13 @@ export interface SchemeElementRef {
   name: string;
   kind: PriceElementKind;
   calculation: PriceCalculation;
+  scaleBasis: PriceScaleBasis;
   isActive: boolean;
 }
 
 export type SchemeStepInput = Pick<
   NewPricingSchemeStep,
-  'stepNumber' | 'kind' | 'priceElementId' | 'label' | 'fromStepNumber'
+  'stepNumber' | 'kind' | 'priceElementId' | 'label' | 'fromStepNumber' | 'toStepNumber'
 >;
 
 @Injectable()
@@ -63,8 +67,10 @@ export class PricingSchemesDomainRepository extends PrimaryBaseRepository<typeof
         priceElementKind: priceElements.kind,
         priceElementSource: priceElements.source,
         priceElementCalculation: priceElements.calculation,
+        priceElementScaleBasis: priceElements.scaleBasis,
         label: pricingSchemeSteps.label,
         fromStepNumber: pricingSchemeSteps.fromStepNumber,
+        toStepNumber: pricingSchemeSteps.toStepNumber,
       })
       .from(pricingSchemeSteps)
       .leftJoin(priceElements, eq(priceElements.id, pricingSchemeSteps.priceElementId))
@@ -81,20 +87,11 @@ export class PricingSchemesDomainRepository extends PrimaryBaseRepository<typeof
         name: priceElements.name,
         kind: priceElements.kind,
         calculation: priceElements.calculation,
+        scaleBasis: priceElements.scaleBasis,
         isActive: priceElements.isActive,
       })
       .from(priceElements)
       .where(inArray(priceElements.id, ids));
-  }
-
-  // The id of the pricing scheme holding a code, when one does
-  async findIdByCode(code: string): Promise<string | undefined> {
-    const [row] = await this.db
-      .select({ id: pricingSchemes.id })
-      .from(pricingSchemes)
-      .where(eq(pricingSchemes.code, code))
-      .limit(1);
-    return row?.id;
   }
 
   // Reports which of the two unique keys another scheme already holds, in one pass

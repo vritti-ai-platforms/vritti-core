@@ -1,5 +1,9 @@
 import type { CartItemRow, CartLinePrice, CartLineRow } from '@domain/carts/dto/entity/cart.dto';
-import { CatalogPricingDomainService, type PricedListing } from '@domain/catalogs/services/catalog-pricing.service';
+import {
+  CatalogPricingDomainService,
+  type PricedListing,
+  type PricingLine,
+} from '@domain/catalogs/services/catalog-pricing.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/entity/wishlist.dto';
 import { Injectable } from '@nestjs/common';
@@ -19,11 +23,11 @@ export class StorefrontPricingService {
     return this.catalogs.requireForChannel(salesOrganizationId, distributionChannelId);
   }
 
-  // What a catalog says today about the given variants for one buyer
+  // What a catalog says today about the given variants for one buyer, each priced for the quantity held
   async listingsFor(
     catalog: Catalog,
     buyer: { partyId: string; siteId: string | null },
-    codes: string[],
+    lines: PricingLine[],
     sites: NatsSiteContext[],
   ): Promise<Map<string, PricedListing>> {
     const prices = await this.pricing.priceVariants({
@@ -31,7 +35,7 @@ export class StorefrontPricingService {
       partyId: buyer.partyId,
       siteId: buyer.siteId,
       onDate: StorefrontPricingService.todayAt(sites),
-      codes,
+      lines,
     });
     return prices.listings;
   }
@@ -46,7 +50,7 @@ export class StorefrontPricingService {
     const listings = await this.listingsFor(
       catalog,
       { partyId: cart.partyId, siteId: cart.selectedSiteId },
-      lines.map((line) => line.code),
+      lines.map((line) => ({ code: line.code, quantity: line.quantity })),
       sites,
     );
     return lines.map((line) => ({ ...line, price: StorefrontPricingService.cartPrice(listings.get(line.code)) }));
@@ -62,7 +66,7 @@ export class StorefrontPricingService {
     const listings = await this.listingsFor(
       catalog,
       { partyId, siteId: null },
-      lines.map((line) => line.code),
+      lines.map((line) => ({ code: line.code, quantity: 1 })),
       sites,
     );
     return lines.map((line) => {
@@ -99,7 +103,7 @@ export class StorefrontPricingService {
       listed: true,
       catalogListingId: listing.listingId,
       isSellable: listing.isSellable,
-      unitPrice: listing.price.priced ? listing.price.unitPrice : null,
+      amounts: listing.price.priced ? { unitPrice: listing.price.unitPrice, lineValue: listing.price.netValue } : null,
     };
   }
 
