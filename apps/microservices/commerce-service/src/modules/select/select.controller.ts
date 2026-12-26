@@ -1,7 +1,6 @@
 import { CategoriesSelectQueryDto } from '@domain/categories/dto/request/categories-select-query.dto';
 import { CategoriesDomainService } from '@domain/categories/services/categories.service';
 import { CostCategoriesDomainService } from '@domain/cost-categories/services/cost-categories.service';
-import { CustomersDomainService } from '@domain/customers/services/customers.service';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
@@ -84,7 +83,6 @@ export class SelectController {
     private readonly offeringVariantsService: OfferingVariantsDomainService,
     private readonly uomDimensionsService: UomDimensionsDomainService,
     private readonly partiesService: PartiesDomainService,
-    private readonly customersService: CustomersDomainService,
     private readonly locationsService: LocationsDomainService,
     private readonly inventoryItemLotsService: InventoryItemLotsDomainService,
     private readonly inventoryItemMrpsService: InventoryItemMrpsDomainService,
@@ -230,13 +228,6 @@ export class SelectController {
     const { partyId, ...query } = data;
     this.logger.log(`select.partyAddresses — partyId: ${partyId}`);
     return this.partyAddressesService.findForSelect(query, partyId);
-  }
-
-  // Returns paginated customer options for the select component
-  @MessagePattern({ cmd: 'select.customers' })
-  async customers(@Payload() data: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.customers');
-    return this.customersService.findForSelect(data);
   }
 
   // Returns paginated location options for the select component

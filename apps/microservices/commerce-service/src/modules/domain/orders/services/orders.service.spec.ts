@@ -8,6 +8,7 @@ import {
   OrderSourceValues,
   OrderStatusValues,
   OrderTypeValues,
+  PricingSchemeStepKindValues,
 } from '@/db/schema';
 import type { PaidOrderInput } from '../dto/request/paid-order-input.dto';
 import type { OrdersDomainRepository, OrderWithState, SiteInventoryItem } from '../repositories/orders.repository';
@@ -32,7 +33,6 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
     paymentStatus: OrderPaymentStatusValues.UNPAID,
     onHold: false,
     holdReason: null,
-    customerId: null,
     partyId: null,
     customerName: 'Asha',
     customerPhone: null,
@@ -122,6 +122,7 @@ function setup(order: OrderWithState = staffOrder(), lines: OrderItem[] = []) {
     ),
     createComponents: jest.fn(),
     createItemComponents: jest.fn(),
+    createItemPrices: jest.fn().mockResolvedValue(undefined),
     updateItem: jest.fn(),
     deleteItem: jest.fn(),
     transaction: jest.fn((fn: () => Promise<unknown>) => fn()),
@@ -205,10 +206,101 @@ describe('OrdersDomainService create', () => {
           quantity: 1,
           unitPrice: 25000n,
           lineTotal: 25000n,
+          taxValue: 0n,
+          priceSteps: [],
         },
       ],
     } satisfies PaidOrderInput);
     expect(repository.createItemComponents).toHaveBeenCalledWith(['line-1']);
+  });
+
+  it('keeps the tax and every pricing step of a line bought at a checkout', async () => {
+    const tea = line({ code: 'tea-500g' });
+    const { service, repository } = setup(staffOrder(), [tea]);
+    const step = {
+      kind: PricingSchemeStepKindValues.ELEMENT,
+      priceElementId: 'element-price',
+      basis: null,
+      percent: null,
+      rate: null,
+      recordId: null,
+      taxComponentId: null,
+      isReplaced: false,
+      isStatistical: false,
+      isExcluded: false,
+      isTax: false,
+    };
+    await service.createPaid({
+      partyId: 'party-1',
+      salesOrganizationId: 'sales-org-1',
+      distributionChannelId: 'channel-1',
+      currencyCode: 'INR',
+      type: OrderTypeValues.TAKEAWAY,
+      customerName: null,
+      customerPhone: null,
+      shipmentAddress: null,
+      notes: null,
+      checkoutId: 'checkout-1',
+      paymentIntentId: 'intent-1',
+      paidAt: new Date(),
+      needsReview: false,
+      lines: [
+        {
+          offeringId: 'offering-1',
+          offeringVariantId: 'variant-1',
+          name: 'Tea',
+          code: 'tea-500g',
+          quantity: 2,
+          unitPrice: 25000n,
+          // 500.00 before tax and 25.00 of tax
+          lineTotal: 52500n,
+          taxValue: 2500n,
+          priceSteps: [
+            { ...step, stepNumber: 10, name: 'Price', rate: '25000', value: '50000', recordId: 'record-1' },
+            {
+              ...step,
+              stepNumber: 20,
+              name: 'IGST',
+              basis: '50000',
+              percent: 5,
+              value: '2500',
+              taxComponentId: 'component-igst',
+              isTax: true,
+            },
+          ],
+        },
+      ],
+    } satisfies PaidOrderInput);
+
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ subtotal: 50000n, taxAmount: 2500n, totalAmount: 52500n }),
+    );
+    expect(repository.createItems).toHaveBeenCalledWith([
+      expect.objectContaining({ unitPrice: 25000n, subtotal: 50000n, taxAmount: 2500n, total: 52500n }),
+    ]);
+    expect(repository.createItemPrices).toHaveBeenCalledWith([
+      expect.objectContaining({
+        orderItemId: 'line-1',
+        position: 0,
+        stepNumber: 10,
+        name: 'Price',
+        rate: 25000n,
+        value: 50000n,
+        catalogPriceRecordId: 'record-1',
+        isTax: false,
+      }),
+      expect.objectContaining({
+        orderItemId: 'line-1',
+        position: 1,
+        stepNumber: 20,
+        name: 'IGST',
+        basis: 50000n,
+        percent: 5,
+        value: 2500n,
+        taxComponentId: 'component-igst',
+        isTax: true,
+      }),
+    ]);
   });
 });
 

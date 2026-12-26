@@ -15,9 +15,11 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import {
   type B2bOrderTerms,
   type DeliveryShipmentStatus,
+  type FrozenPriceStep,
   InventoryTrackingValues,
   type NewB2bOrderTerms,
   type NewOrder,
+  type NewOrderItemPrice,
   type Order,
   type OrderItem,
   type OrderItemComponent,
@@ -498,7 +500,10 @@ export class OrdersDomainService {
     payment: Pick<NewOrder, 'paymentStatus' | 'paymentIntentId' | 'placedAt' | 'needsReview'>,
   ): Promise<Order> {
     const lines = input.lines;
-    const subtotal = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
+    // A line's value before tax is what it is charged at less the tax in it
+    const totalAmount = lines.reduce((sum, line) => sum + line.lineTotal, 0n);
+    const taxAmount = lines.reduce((sum, line) => sum + line.taxValue, 0n);
+    const subtotal = totalAmount - taxAmount;
 
     return this.repository.transaction(async () => {
       const orderNumber = await this.repository.generateOrderNumber();
@@ -518,11 +523,11 @@ export class OrdersDomainService {
         distributionChannelId: input.distributionChannelId,
         currencyCode: input.currencyCode,
         subtotal,
-        taxAmount: 0n,
+        taxAmount,
         serviceCharge: 0n,
         deliveryCharge: 0n,
         discountAmount: 0n,
-        totalAmount: subtotal,
+        totalAmount,
         paymentIntentId: payment.paymentIntentId,
         placedAt: payment.placedAt,
         needsReview: payment.needsReview,
@@ -538,12 +543,20 @@ export class OrdersDomainService {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           taxRate: 0,
-          taxAmount: 0n,
-          subtotal: line.lineTotal,
+          taxAmount: line.taxValue,
+          subtotal: line.lineTotal - line.taxValue,
           total: line.lineTotal,
         })),
       );
       await this.repository.createItemComponents(items.map((item) => item.id));
+      // A checkout holds a variant once, so a line is found again by its code
+      const itemIdByCode = new Map(items.map((item) => [item.code, item.id]));
+      await this.repository.createItemPrices(
+        lines.flatMap((line) => {
+          const orderItemId = itemIdByCode.get(line.code);
+          return orderItemId ? line.priceSteps.map((step, position) => toItemPrice(orderItemId, step, position)) : [];
+        }),
+      );
       return order;
     });
   }
@@ -571,11 +584,19 @@ export class OrdersDomainService {
   // order, the PO it supplies
   async findById(id: string): Promise<OrderDetailDto> {
     const entity = await this.requireOrderWithState(id);
-    const itemRows = await this.repository.findItemsByOrderId(id);
+    const [itemRows, priceRows] = await Promise.all([
+      this.repository.findItemsByOrderId(id),
+      this.repository.findItemPrices(id),
+    ]);
     const terms = entity.type === OrderTypeValues.B2B ? await this.findB2bTermsOrThrow(id) : null;
     return OrderDetailDto.fromDetail(
       entity,
-      itemRows.map(OrderItemDto.from),
+      itemRows.map((item) =>
+        OrderItemDto.from(
+          item,
+          priceRows.filter((price) => price.orderItemId === item.id),
+        ),
+      ),
       { itemsLock: orderItemsLock(entity), chargesLock: orderChargesLock(entity) },
       terms ? OrderB2bDto.from(terms) : null,
     );
@@ -801,4 +822,26 @@ function followsPurchaseOrder(order: Pick<Order, 'orderNumber'>): ConflictExcept
     label: 'Follows Its Purchase Order',
     detail: `${order.orderNumber} was placed by another of our companies; it changes with their purchase order.`,
   });
+}
+
+// A pricing step a checkout kept as a row of the order line it priced, its amounts back in minor units
+function toItemPrice(orderItemId: string, step: FrozenPriceStep, position: number): NewOrderItemPrice {
+  return {
+    orderItemId,
+    position,
+    stepNumber: step.stepNumber,
+    kind: step.kind,
+    priceElementId: step.priceElementId,
+    catalogPriceRecordId: step.recordId,
+    taxComponentId: step.taxComponentId,
+    name: step.name,
+    basis: step.basis === null ? null : BigInt(step.basis),
+    percent: step.percent,
+    rate: step.rate === null ? null : BigInt(step.rate),
+    value: BigInt(step.value),
+    isReplaced: step.isReplaced,
+    isStatistical: step.isStatistical,
+    isExcluded: step.isExcluded,
+    isTax: step.isTax,
+  };
 }

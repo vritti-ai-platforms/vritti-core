@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { CatalogPricingDomainService } from '@domain/catalogs/services/catalog-pricing.service';
 import type { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
+import type { CustomersDomainService } from '@domain/customers/services/customers.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { TaxClassMappingRow, TaxRateRow } from '@domain/tax-groups/repositories/tax-resolution.repository';
 import { TaxRuleBook } from '@domain/tax-groups/resolution/tax-rule-book';
@@ -51,9 +52,20 @@ const RATES = [
   rate({}),
 ];
 
-const CATALOG = { id: 'catalog-retail', currencyCode: 'INR' } as Catalog;
+const CATALOG = {
+  id: 'catalog-retail',
+  currencyCode: 'INR',
+  salesOrganizationId: 'sanjeevani-sales',
+  distributionChannelId: 'retail',
+} as Catalog;
 
-function setup(options: { mappings?: TaxClassMappingRow[]; rates?: TaxRateRow[] } = {}) {
+function setup(
+  options: {
+    mappings?: TaxClassMappingRow[];
+    rates?: TaxRateRow[];
+    customer?: { taxLiability: 'LIABLE' | 'EXEMPT'; isBlocked: boolean };
+  } = {},
+) {
   const parties = {
     findRegistrationPlaces: jest.fn().mockResolvedValue([
       { id: 'reg-ts', countryCode: 'IN', jurisdictionId: TELANGANA },
@@ -68,13 +80,15 @@ function setup(options: { mappings?: TaxClassMappingRow[]; rates?: TaxRateRow[] 
       ]),
     ),
   };
+  const customers = { findForChannel: jest.fn().mockResolvedValue(options.customer) };
   const service = new StorefrontPricingService(
     {} as CatalogsDomainService,
     {} as CatalogPricingDomainService,
     parties as unknown as PartiesDomainService,
     taxResolution as unknown as TaxResolutionDomainService,
+    customers as unknown as CustomersDomainService,
   );
-  return { service, parties, taxResolution };
+  return { service, parties, taxResolution, customers };
 }
 
 describe('StorefrontPricingService.taxesFor', () => {
@@ -82,7 +96,7 @@ describe('StorefrontPricingService.taxesFor', () => {
 
   it('taxes a line where the site it ships from is registered', async () => {
     const { service } = setup();
-    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26')();
+    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     const fromMedchal = taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' });
     expect(fromMedchal).toEqual([
       {
@@ -97,7 +111,7 @@ describe('StorefrontPricingService.taxesFor', () => {
 
   it('reads the rules of a country once for every site and line', async () => {
     const { service, parties, taxResolution } = setup();
-    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26')();
+    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' });
     taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-indiranagar' });
     expect(parties.findRegistrationPlaces).toHaveBeenCalledTimes(1);
@@ -108,23 +122,28 @@ describe('StorefrontPricingService.taxesFor', () => {
 
   it('finds no tax for a site without a tax registration or a line with no site', async () => {
     const { service } = setup();
-    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26')();
+    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     expect(taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-new' })).toEqual([]);
     expect(taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: null })).toEqual([]);
   });
 
   it('ships a line with no site from the only delivering site', async () => {
     const { service } = setup();
-    const taxRatesOf = await service.taxesFor(CATALOG, [site('site-medchal', 'reg-ts')], '2026-12-26')();
+    const taxRatesOf = await service.taxesFor(
+      CATALOG,
+      [site('site-medchal', 'reg-ts')],
+      '2026-12-26',
+      'party-shopper',
+    )();
     expect(taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: null })).toHaveLength(1);
   });
 
   it('leaves a line untaxed when its tax group is taxable without a rate, or holds a rate that is not a percent', async () => {
-    const withoutRate = await setup({ rates: [] }).service.taxesFor(CATALOG, sites, '2026-12-26')();
+    const withoutRate = await setup({ rates: [] }).service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     expect(withoutRate({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' })).toEqual([]);
     const perMeasure = await setup({
       rates: [rate({ jurisdictionCheck: null, calculation: 'AMOUNT_PER_MEASURE', rate: null })],
-    }).service.taxesFor(CATALOG, sites, '2026-12-26')();
+    }).service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     expect(perMeasure({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' })).toEqual([]);
   });
 
@@ -135,11 +154,29 @@ describe('StorefrontPricingService.taxesFor', () => {
         mapping(),
       ],
     });
-    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26')();
+    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26', 'party-shopper')();
     const options = taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' });
     expect(options.map((option) => [option.maxUnitPrice, option.components.length])).toEqual([
       [100000n, 0],
       [null, 2],
     ]);
+  });
+
+  it('taxes a customer held as tax exempt at nothing, without reading the tax rules', async () => {
+    const { service, taxResolution, customers } = setup({ customer: { taxLiability: 'EXEMPT', isBlocked: false } });
+    const taxRatesOf = await service.taxesFor(CATALOG, sites, '2026-12-26', 'party-hospital')();
+    expect(taxRatesOf({ taxClassId: 'class-medicines', shipsFromSiteId: 'site-medchal' })).toEqual([
+      { maxUnitPrice: null, components: [] },
+    ]);
+    expect(customers.findForChannel).toHaveBeenCalledWith('sanjeevani-sales', 'retail', 'party-hospital');
+    expect(taxResolution.loadRules).not.toHaveBeenCalled();
+  });
+
+  it('refuses a buyer the sales organization has blocked, and lets anyone else through', async () => {
+    const blocked = setup({ customer: { taxLiability: 'LIABLE', isBlocked: true } });
+    await expect(blocked.service.assertSoldTo(CATALOG, 'party-hospital')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Customer Blocked' }),
+    });
+    await expect(setup().service.assertSoldTo(CATALOG, 'party-shopper')).resolves.toBeUndefined();
   });
 });

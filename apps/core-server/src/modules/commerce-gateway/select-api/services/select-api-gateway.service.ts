@@ -74,12 +74,6 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.costCategories', query);
   }
 
-  // Returns customer options for select dropdowns
-  selectCustomers(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.customers');
-    return this.nats.send<SelectQueryResult>('commerce', 'select.customers', query);
-  }
-
   // Returns an inventory item's lot options for select dropdowns
   selectInventoryItemLots(query: LotsSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.inventoryItemLots');

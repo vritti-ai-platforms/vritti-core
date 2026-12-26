@@ -1,23 +1,17 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { type CustomerTaxLiability, customerTaxLiabilityEnum } from '@/db/schema';
 
 export class CreateCustomerDto {
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(255)
-  name: string;
+  @IsUUID('7')
+  distributionChannelId: string;
 
-  @IsString()
-  @IsNotEmpty()
-  @MinLength(4)
-  @MaxLength(32)
-  phone: string;
+  @IsUUID('7')
+  partyId: string;
 
   @IsOptional()
-  @IsEmail()
-  @MaxLength(255)
-  email?: string;
+  @IsUUID('7')
+  paymentTermId?: string;
 
-  @IsOptional()
-  @IsString()
-  notes?: string;
+  @IsIn(customerTaxLiabilityEnum.enumValues)
+  taxLiability: CustomerTaxLiability;
 }

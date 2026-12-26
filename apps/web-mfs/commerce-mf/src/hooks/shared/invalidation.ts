@@ -34,8 +34,8 @@ import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
 import { SO_CARTS_KEY } from '@/hooks/sales-org/carts/keys';
 import { SO_CATALOGS_KEY } from '@/hooks/sales-org/catalogs/keys';
+import { SO_CUSTOMERS_KEY } from '@/hooks/sales-org/customers/keys';
 import { CUSTOMER_BILLING_KEY } from '@/hooks/site/customer-billing/keys';
-import { CUSTOMERS_KEY } from '@/hooks/site/customers/keys';
 import { GOODS_RECEIPTS_KEY as SITE_GOODS_RECEIPTS_KEY } from '@/hooks/site/goods-receipts/keys';
 import { INBOUND_DELIVERIES_KEY as SITE_INBOUND_DELIVERIES_KEY } from '@/hooks/site/inbound-deliveries/keys';
 import { INVENTORY_ITEM_QUANTS_KEY } from '@/hooks/site/inventory-item-quants/keys';
@@ -63,7 +63,6 @@ export const Tables = {
   deliveryPackageMaterials: 'deliveryPackageMaterials',
   deliveryPackages: 'deliveryPackages',
   costCategories: 'costCategories',
-  customers: 'customers',
   documentCounters: 'documentCounters',
   transportDocumentRules: 'transportDocumentRules',
   goodsReceiptItems: 'goodsReceiptItems',
@@ -122,6 +121,7 @@ export const Tables = {
   purchases: 'purchases',
   purchasingGroups: 'purchasingGroups',
   purchasingOrgSupplierSettings: 'purchasingOrgSupplierSettings',
+  customers: 'customers',
   customerBillingLines: 'customerBillingLines',
   customerBilling: 'customerBilling',
   sitePurchasingSettings: 'sitePurchasingSettings',
@@ -238,6 +238,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   ],
   [Tables.catalogPriceRecords]: [SO_CATALOGS_KEY, PEOPLE_KEY],
   [Tables.catalogs]: [SO_CATALOGS_KEY, PICKERS.catalogs],
+  [Tables.customers]: [SO_CUSTOMERS_KEY],
   [Tables.categoryProperties]: [CATEGORIES_KEY, ORG_OFFERINGS_KEY, PROPERTIES_KEY],
   [Tables.categories]: [
     SITE_PURCHASES_KEY,
@@ -264,7 +265,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     COST_CATEGORIES_KEY,
     PICKERS.costCategories,
   ],
-  [Tables.customers]: [CUSTOMERS_KEY],
   [Tables.documentCounters]: [],
   [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY],
   [Tables.goodsReceiptItems]: [

@@ -44,7 +44,6 @@ import { PoSupplierSourcingRulesGatewayController } from './po-api/suppliers/sou
 import { SelectApiController } from './select-api/select-api.controller';
 import { SelectApiResolver } from './select-api/select-api.resolver';
 import { CustomerBillingGatewayController } from './site-api/customer-billing/customer-billing-gateway.controller';
-import { CustomersGatewayController } from './site-api/customers/customers-gateway.controller';
 import { GoodsReceiptsGatewayController } from './site-api/goods-receipts/goods-receipts-gateway.controller';
 import { GoodsReceiptsResolver } from './site-api/goods-receipts/goods-receipts-gateway.resolver';
 import { InboundDeliveriesGatewayController } from './site-api/inbound-deliveries/inbound-deliveries-gateway.controller';
@@ -67,6 +66,7 @@ import { PurchasesGatewayController } from './site-api/purchases/purchases-gatew
 import { StockAdjustmentsGatewayController } from './site-api/stock-adjustments/stock-adjustments-gateway.controller';
 import { SoCartsGatewayController } from './so-api/carts/carts-gateway.controller';
 import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.controller';
+import { SoCustomersGatewayController } from './so-api/customers/customers-gateway.controller';
 
 @Module({
   imports: [CommerceGatewayServicesModule],
@@ -107,6 +107,7 @@ import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.
     // Sales organization (so-api/)
     SoCartsGatewayController,
     SoCatalogsGatewayController,
+    SoCustomersGatewayController,
     // Purchasing organization (po-api/)
     PoPurchaseOrdersGatewayController,
     PoPurchasesGatewayController,
@@ -118,7 +119,6 @@ import { SoCatalogsGatewayController } from './so-api/catalogs/catalogs-gateway.
     PoSupplierSourcingRulesGatewayController,
     // Site (site-api/)
     CustomerBillingGatewayController,
-    CustomersGatewayController,
     GoodsReceiptsGatewayController,
     InboundDeliveriesGatewayController,
     InventoryItemQuantsGatewayController,

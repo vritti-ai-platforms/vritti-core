@@ -45,6 +45,7 @@ export * from './offering-properties';
 export * from './offering-variants';
 export * from './offerings';
 export * from './order-item-components';
+export * from './order-item-prices';
 export * from './order-manual-payments';
 export * from './orders';
 export * from './outbound-deliveries';

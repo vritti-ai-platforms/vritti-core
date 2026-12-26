@@ -54,12 +54,12 @@ import { PoSupplierPricingModule } from './modules/purchasing-org/suppliers/supp
 import { PoSuppliersModule } from './modules/purchasing-org/suppliers/suppliers.module';
 import { SoCartsModule } from './modules/sales-org/carts/carts.module';
 import { SoCatalogsModule } from './modules/sales-org/catalogs/catalogs.module';
+import { SoCustomersModule } from './modules/sales-org/customers/customers.module';
 import { SoStorefrontModule } from './modules/sales-org/storefront/storefront.module';
 import { SoWishlistModule } from './modules/sales-org/wishlist/wishlist.module';
 import { SelectModule } from './modules/select/select.module';
 import { SiteActivitiesModule } from './modules/site/activities/activities.module';
 import { SiteCustomerBillingModule } from './modules/site/customer-billing/customer-billing.module';
-import { SiteCustomersModule } from './modules/site/customers/customers.module';
 import { SiteGoodsReceiptsModule } from './modules/site/goods-receipts/goods-receipts.module';
 import { SiteInboundDeliveriesModule } from './modules/site/inbound-deliveries/inbound-deliveries.module';
 import { SiteInventoryItemsModule } from './modules/site/inventory-items/inventory-items.module';
@@ -186,6 +186,7 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgPricingModule,
     OrgTaxClassesModule,
     SoCatalogsModule,
+    SoCustomersModule,
     SoCartsModule,
     SoStorefrontModule,
     SoWishlistModule,
@@ -223,7 +224,6 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     LeCustomerBillingModule,
     OrgIntercompanyBalancesModule,
     SitePosTerminalsModule,
-    SiteCustomersModule,
     SiteOrdersModule,
     SiteOutboundDeliveriesModule,
     SiteSuppliersModule,

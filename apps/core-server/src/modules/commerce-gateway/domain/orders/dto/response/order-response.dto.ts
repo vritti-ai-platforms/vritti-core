@@ -16,6 +16,59 @@ import {
   type OrderEditLockValue,
 } from '../../order-statuses';
 
+export class OrderItemPriceResponseDto {
+  @ApiProperty({ description: 'The step of the pricing scheme', example: 10 })
+  stepNumber: number;
+
+  @ApiProperty({
+    enum: ['ELEMENT', 'SUBTOTAL'],
+    description: 'A price element’s value, or a subtotal of the steps before it',
+  })
+  kind: 'ELEMENT' | 'SUBTOTAL';
+
+  @ApiProperty({
+    description: 'The price element, the tax, or the subtotal’s label, as it read when the order was placed',
+  })
+  name: string;
+
+  @ApiProperty({
+    description:
+      'What a percent was taken of, in minor units (bigint serialized as string); null for an amount or a subtotal',
+    type: String,
+    nullable: true,
+  })
+  basis: string | null;
+
+  @ApiProperty({ description: 'The percent applied; null for an amount or a subtotal', type: Number, nullable: true })
+  percent: number | null;
+
+  @ApiProperty({
+    description:
+      'The amount applied per the price record’s own unit, in minor units (bigint serialized as string); null for a percent or a subtotal',
+    type: String,
+    nullable: true,
+  })
+  rate: string | null;
+
+  @ApiProperty({
+    description:
+      'What the step came to for the line’s whole quantity, negative for a discount, in minor units (bigint serialized as string)',
+  })
+  value: string;
+
+  @ApiProperty({ description: 'A price a later price took the place of; shown, not part of the line’s value' })
+  isReplaced: boolean;
+
+  @ApiProperty({ description: 'Shown for information only; not part of the line’s value' })
+  isStatistical: boolean;
+
+  @ApiProperty({ description: 'Left out by an exclusion rule of the pricing scheme; not part of the line’s value' })
+  isExcluded: boolean;
+
+  @ApiProperty({ description: 'A tax: part of what is charged, not of the line’s value before tax' })
+  isTax: boolean;
+}
+
 export class OrderItemResponseDto {
   @ApiProperty({ description: 'Order item ID' })
   id: string;
@@ -52,6 +105,13 @@ export class OrderItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Special instructions', nullable: true })
   notes: string | null;
+
+  @ApiProperty({
+    type: () => [OrderItemPriceResponseDto],
+    description:
+      'How the pricing scheme arrived at the line’s value, in the order it worked the steps out; empty for a line staff priced by hand',
+  })
+  prices: OrderItemPriceResponseDto[];
 }
 
 export class OrderResponseDto {

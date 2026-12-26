@@ -1,10 +1,52 @@
 import { deliveryStep, type OutboundDeliveryStep } from '@domain/outbound-deliveries/outbound-delivery-flow';
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { B2bOrderTerms, DeliveryShipmentStatus, Order, OrderItem, OutboundDeliveryStatus } from '@/db/schema';
+import type {
+  B2bOrderTerms,
+  DeliveryShipmentStatus,
+  Order,
+  OrderItem,
+  OrderItemPrice,
+  OutboundDeliveryStatus,
+  PricingSchemeStepKind,
+} from '@/db/schema';
 import type { OrderEditLock } from '../../order-editing';
 import { type OrderAction, orderActions } from '../../order-flow';
 import type { OrderOutboundDeliveryState, OrderTableRow, OrderWithState } from '../../repositories/orders.repository';
+
+// One step of the pricing scheme that priced a line: a price, discount, surcharge or tax with what it was taken of and
+// what it came to for the line's whole quantity, or a subtotal
+export class OrderItemPriceDto {
+  stepNumber: number;
+  kind: PricingSchemeStepKind;
+  name: string;
+  basis: string | null;
+  percent: number | null;
+  rate: string | null;
+  value: string;
+  // Shown, but counting for nothing in the line's value: replaced by a later price, left out by an exclusion rule, or
+  // kept for information only
+  isReplaced: boolean;
+  isStatistical: boolean;
+  isExcluded: boolean;
+  isTax: boolean;
+
+  static from(entity: OrderItemPrice): OrderItemPriceDto {
+    const dto = new OrderItemPriceDto();
+    dto.stepNumber = entity.stepNumber;
+    dto.kind = entity.kind;
+    dto.name = entity.name;
+    dto.basis = entity.basis === null ? null : entity.basis.toString();
+    dto.percent = entity.percent;
+    dto.rate = entity.rate === null ? null : entity.rate.toString();
+    dto.value = entity.value.toString();
+    dto.isReplaced = entity.isReplaced;
+    dto.isStatistical = entity.isStatistical;
+    dto.isExcluded = entity.isExcluded;
+    dto.isTax = entity.isTax;
+    return dto;
+  }
+}
 
 export class OrderItemDto {
   id: string;
@@ -22,8 +64,11 @@ export class OrderItemDto {
   subtotal: string;
   total: string;
   notes: string | null;
+  // How the pricing scheme arrived at the line's value, in the order it worked the steps out; empty for a line staff
+  // priced by hand
+  prices: OrderItemPriceDto[];
 
-  static from(entity: OrderItem): OrderItemDto {
+  static from(entity: OrderItem, prices: OrderItemPrice[]): OrderItemDto {
     const dto = new OrderItemDto();
     dto.id = entity.id;
     dto.name = entity.name;
@@ -37,6 +82,7 @@ export class OrderItemDto {
     dto.subtotal = entity.subtotal.toString();
     dto.total = entity.total.toString();
     dto.notes = entity.notes ?? null;
+    dto.prices = prices.map(OrderItemPriceDto.from);
     return dto;
   }
 }

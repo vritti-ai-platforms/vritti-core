@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { VariantProperty } from '@/db/schema';
+import type { FrozenPriceStep, VariantProperty } from '@/db/schema';
 
 export interface CartTableRow {
   id: string;
@@ -31,11 +31,13 @@ export interface CartLineRow {
 }
 
 // What the catalog says about a line: where it is listed, whether it may sell, and its price when it has one
-// A priced line's figures in minor units: what is charged for its whole quantity, tax included, and the price per
-// sales unit before tax
+// A priced line's figures in minor units: what is charged for its whole quantity, tax included, the tax in it, the
+// price per sales unit before tax, and every step of the pricing scheme that led there
 export interface CartLineAmounts {
   unitPrice: bigint;
   lineValue: bigint;
+  taxValue: bigint;
+  steps: FrozenPriceStep[];
 }
 
 export type CartLinePrice =

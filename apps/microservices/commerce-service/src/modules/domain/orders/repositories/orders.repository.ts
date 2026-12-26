@@ -15,12 +15,15 @@ import {
   type NewB2bOrderTerms,
   type NewOrderItem,
   type NewOrderItemComponent,
+  type NewOrderItemPrice,
   type Order,
   type OrderItem,
   type OrderItemComponent,
+  type OrderItemPrice,
   type OutboundDeliveryStatus,
   offeringBom,
   orderItemComponents,
+  orderItemPrices,
   orderItems,
   orderManualPayments,
   orderNumberSeq,
@@ -132,6 +135,22 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
   async createItems(data: NewOrderItem[]): Promise<OrderItem[]> {
     if (data.length === 0) return [];
     return this.db.insert(orderItems).values(data).returning() as Promise<OrderItem[]>;
+  }
+
+  // Inserts the steps of the pricing scheme that priced the lines
+  async createItemPrices(data: NewOrderItemPrice[]): Promise<void> {
+    if (data.length === 0) return;
+    await this.db.insert(orderItemPrices).values(data);
+  }
+
+  // Returns the pricing steps of an order's lines, each line's in the order the scheme worked them out
+  findItemPrices(orderId: string): Promise<OrderItemPrice[]> {
+    return this.db
+      .select(getColumns(orderItemPrices))
+      .from(orderItemPrices)
+      .innerJoin(orderItems, eq(orderItems.id, orderItemPrices.orderItemId))
+      .where(eq(orderItems.orderId, orderId))
+      .orderBy(orderItemPrices.orderItemId, orderItemPrices.position);
   }
 
   // Inserts what lines are made of as given, for lines that name their stock themselves
