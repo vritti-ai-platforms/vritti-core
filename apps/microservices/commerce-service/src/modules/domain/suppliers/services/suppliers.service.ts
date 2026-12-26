@@ -315,14 +315,14 @@ export class SuppliersDomainService {
   }
 
   // Rejects a party that is already a supplier of the caller's organization
-  // Rejects one of our sites supplying another legal entity that hasn't enrolled it with a payment term and markup, or
+  // Rejects one of our sites supplying another legal entity that hasn't enrolled it with a payment term, or
   // holds it inactive or blocked for posting
   async assertSuppliesLegalEntity(internal: InternalSupplier, legalEntityId: string, field: string): Promise<void> {
     const enrollment = await this.repository.findLeEnrollmentState(internal.id, legalEntityId);
     if (!enrollment) {
       throw new BadRequestException({
         label: 'Not Enrolled in the Legal Entity',
-        detail: `${internal.code} is a site of another legal entity; enroll it in this legal entity with a payment term and transfer markup first.`,
+        detail: `${internal.code} is a site of another legal entity; enroll it in this legal entity with a payment term first.`,
         errors: [{ field, message: 'Not enrolled in this legal entity' }],
       });
     }

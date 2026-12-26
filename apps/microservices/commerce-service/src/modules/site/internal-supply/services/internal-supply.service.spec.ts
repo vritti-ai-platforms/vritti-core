@@ -87,7 +87,7 @@ function setup(options: { listed?: boolean; priced?: boolean } = {}) {
   };
   const purchaseOrdersService = { syncTotalAmount: jest.fn(), findDetailOrThrow: jest.fn().mockResolvedValue(po) };
   const enrollments = {
-    requireIntercompanyTerms: jest.fn().mockResolvedValue({ transferMarkupPercent: '10.00', paymentTermId: 'term-30' }),
+    requireIntercompanyTerms: jest.fn().mockResolvedValue({ paymentTermId: 'term-30' }),
   };
   const workspaces = {
     runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
@@ -268,7 +268,7 @@ describe('InternalSupplyService.placeDelivery', () => {
             quantity: 20,
           },
         ],
-        transferTerms: expect.objectContaining({ buyerLegalEntityId: 'le-a', transferMarkupPercent: null }),
+        transferTerms: expect.objectContaining({ buyerLegalEntityId: 'le-a', paymentTermId: null }),
       }),
     );
     expect(allocationsService.allocate).toHaveBeenCalledWith('delivery-1');
@@ -298,7 +298,7 @@ describe('InternalSupplyService.placeDelivery', () => {
     expect(deliveriesService.create).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'INTERCOMPANY',
-        transferTerms: expect.objectContaining({ transferMarkupPercent: '10.00', paymentTermId: 'term-30' }),
+        transferTerms: expect.objectContaining({ paymentTermId: 'term-30' }),
       }),
     );
   });

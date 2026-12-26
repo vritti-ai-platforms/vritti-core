@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterOperators, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, eq, not } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
@@ -118,22 +117,15 @@ export class SupplierLeEnrollmentsDomainService {
       dto.preferredPaymentMethod ?? null,
       supplier.partyId,
     );
-    const entity = await this.repository.transaction(async () => {
-      const created = await this.repository.create({
-        supplierId: dto.supplierId,
-        ...(legalEntityId ? { legalEntityId } : {}),
-        defaultPaymentTermId: dto.defaultPaymentTermId,
-        preferredPaymentMethod: dto.preferredPaymentMethod ?? null,
-        preferredBankAccountId: dto.preferredBankAccountId ?? null,
-        paymentBlocked: dto.paymentBlocked,
-        postingBlocked: dto.postingBlocked,
-        isActive: dto.isActive,
-        ...(dto.transferMarkupPercent === undefined
-          ? {}
-          : { transferMarkupPercent: new Decimal(dto.transferMarkupPercent).toFixed(2) }),
-      });
-      await this.assertTransferMarkupAllowed(dto.supplierId, created.legalEntityId, dto.transferMarkupPercent);
-      return created;
+    const entity = await this.repository.create({
+      supplierId: dto.supplierId,
+      ...(legalEntityId ? { legalEntityId } : {}),
+      defaultPaymentTermId: dto.defaultPaymentTermId,
+      preferredPaymentMethod: dto.preferredPaymentMethod ?? null,
+      preferredBankAccountId: dto.preferredBankAccountId ?? null,
+      paymentBlocked: dto.paymentBlocked,
+      postingBlocked: dto.postingBlocked,
+      isActive: dto.isActive,
     });
     this.logger.log(`Enrolled supplier ${supplier.code} to legal entity ${entity.legalEntityId}`);
     return {
@@ -148,16 +140,9 @@ export class SupplierLeEnrollmentsDomainService {
   // Updates the supplier's default payment term, payment method and pay-to account at the request's legal entity — or,
   // from the organization workspace, at the one it names
   async update(dto: UpdateSupplierLeEnrollmentDto, legalEntityId?: string): Promise<SuccessResponseDto> {
-    const { supplierId, transferMarkupPercent, ...fields } = dto;
-    const data = {
-      ...fields,
-      ...(transferMarkupPercent === undefined
-        ? {}
-        : { transferMarkupPercent: new Decimal(transferMarkupPercent).toFixed(2) }),
-    };
+    const { supplierId, ...data } = dto;
     const record = await this.findBySupplierOrThrow(supplierId, legalEntityId);
     if (data.defaultPaymentTermId) await this.assertPaymentTermUsable(data.defaultPaymentTermId);
-    await this.assertTransferMarkupAllowed(supplierId, record.legalEntityId, transferMarkupPercent);
     await this.assertPreferredPaymentUsable(
       data.preferredBankAccountId === undefined ? record.preferredBankAccountId : data.preferredBankAccountId,
       data.preferredPaymentMethod === undefined ? record.preferredPaymentMethod : data.preferredPaymentMethod,
@@ -212,18 +197,15 @@ export class SupplierLeEnrollmentsDomainService {
     };
   }
 
-  // The terms a site of ours sells to another legal entity on: the markup and the payment term of its record there;
+  // The terms a site of ours sells to another legal entity on: the payment term of its record there;
   // refused when it has none there, it is inactive there or posting its invoices is blocked
-  async requireIntercompanyTerms(
-    supplierId: string,
-    legalEntityId: string,
-  ): Promise<{ transferMarkupPercent: string; paymentTermId: string }> {
+  async requireIntercompanyTerms(supplierId: string, legalEntityId: string): Promise<{ paymentTermId: string }> {
     const row = await this.repository.findRow(supplierId, legalEntityId);
     if (!row) {
       throw new BadRequestException({
         label: 'Not Enrolled in the Legal Entity',
         detail:
-          'The supplier is a site of another of our companies; enroll it in the receiving legal entity with a payment term and transfer markup first.',
+          'The supplier is a site of another of our companies; enroll it in the receiving legal entity with a payment term first.',
       });
     }
     if (!row.isActive || row.postingBlocked) {
@@ -234,7 +216,7 @@ export class SupplierLeEnrollmentsDomainService {
           : `${row.supplierCode} is inactive in the receiving legal entity.`,
       });
     }
-    return { transferMarkupPercent: row.transferMarkupPercent, paymentTermId: row.defaultPaymentTermId };
+    return { paymentTermId: row.defaultPaymentTermId };
   }
 
   // Returns the supplier's record at the request's legal entity with its supplier, party, term and account
@@ -370,26 +352,6 @@ export class SupplierLeEnrollmentsDomainService {
     const supplier = await this.repository.findSupplier(supplierId);
     if (!supplier) throw new NotFoundException('Supplier not found.');
     return supplier;
-  }
-
-  // Rejects a transfer markup other than none on a supplier that isn't one of our sites, or at the site's own legal
-  // entity, whose transfers are valued at cost
-  private async assertTransferMarkupAllowed(
-    supplierId: string,
-    legalEntityId: string,
-    markupPercent: number | undefined,
-  ): Promise<void> {
-    if (markupPercent === undefined || markupPercent === 0) return;
-    const ownLegalEntityId = await this.repository.findInternalLegalEntityId(supplierId);
-    if (ownLegalEntityId !== null && ownLegalEntityId !== legalEntityId) return;
-    throw new BadRequestException({
-      label: 'Markup Not Allowed',
-      detail:
-        ownLegalEntityId === null
-          ? 'Only one of our sites supplying another legal entity takes a transfer markup.'
-          : 'Transfers within a legal entity are valued at cost, so they take no markup.',
-      errors: [{ field: 'transferMarkupPercent', message: 'Must be 0 here' }],
-    });
   }
 
   // Rejects a default payment term that does not exist or is a draft

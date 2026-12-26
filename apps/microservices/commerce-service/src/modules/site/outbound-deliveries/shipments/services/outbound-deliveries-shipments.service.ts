@@ -1,5 +1,4 @@
 import { setTimeout as wait } from 'node:timers/promises';
-import { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
 import { DeliveryPackagesDomainService } from '@domain/delivery-packages/services/delivery-packages.service';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
 import type { CancelOutboundDeliveryShipmentDto } from '@domain/outbound-deliveries/dto/request/cancel-outbound-delivery-shipment.dto';
@@ -80,7 +79,6 @@ export class OutboundDeliveriesShipmentsService {
     private readonly logistics: LogisticsClientService,
     private readonly deliveriesService: OutboundDeliveriesDomainService,
     private readonly ordersService: OrdersDomainService,
-    private readonly allocationsRepository: DeliveryAllocationsDomainRepository,
     private readonly packagesService: DeliveryPackagesDomainService,
     private readonly shippingService: OutboundDeliveriesShippingService,
     private readonly stockService: OutboundDeliveriesStockService,
@@ -331,21 +329,15 @@ export class OutboundDeliveriesShipmentsService {
       };
     }
     const terms = await this.deliveriesService.findTransferTermsOrThrow(delivery.id);
-    const markup =
-      terms.transferMarkupPercent === null
-        ? new Decimal(1)
-        : new Decimal(terms.transferMarkupPercent).dividedBy(100).plus(1);
-    const value = (await this.allocationsRepository.findStockValue(delivery.id)).reduce(
-      (sum, row) => sum.plus(new Decimal(row.unitCost.toString()).times(row.quantity).times(markup)),
-      new Decimal(0),
-    );
+    const declaredValue = await this.transportDocumentsService.findWorth(delivery, terms);
+    const value = new Decimal(declaredValue.toString());
     const quantity = items.reduce((sum, item) => sum.plus(item.quantity), new Decimal(0));
     const perUnit = quantity.gt(0) ? value.dividedBy(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toNumber() : 0;
     return {
       order: null,
       invoiceNumber: delivery.deliveryNumber,
       currencyCode: terms.currencyCode,
-      declaredValue: BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
+      declaredValue,
       items: items.map((item) => ({
         name: item.name,
         ...(item.code ? { sku: item.code } : {}),

@@ -1,6 +1,5 @@
-import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z } from '@vritti/quantum-ui/zod';
 import type { SupplierPartyType, SupplyingSite } from './suppliers';
 
 export interface SupplierLeEnrollment {
@@ -15,8 +14,6 @@ export interface SupplierLeEnrollment {
   legalEntityId: string;
   defaultPaymentTermId: string;
   defaultPaymentTermName: string;
-  // Markup on cost, in percent, it sells at when it is one of our sites of another legal entity
-  transferMarkupPercent: number;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
   bankAccountName: string | null;
@@ -55,16 +52,12 @@ export interface CreateSupplierLeEnrollmentPayload {
   paymentBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
-  // Only an internal supplier's enrollment takes it
-  transferMarkupPercent?: number;
 }
 
 export interface UpdateSupplierLeEnrollmentPayload {
   defaultPaymentTermId: string;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
-  // Only an internal supplier's enrollment takes it
-  transferMarkupPercent?: number;
 }
 
 export interface UpdateSupplierLeEnrollmentVars {
@@ -124,10 +117,6 @@ const legalEntityFields = {
   defaultPaymentTermId: z.uuid('Default payment term is required'),
   preferredBankAccountId: z.uuid().optional(),
   preferredPaymentMethod: z.string().optional(),
-  // Shown only for an internal supplier
-  transferMarkupPercent: zodNumericField({ min: 0, max: 999.99 })
-    .refine((value) => new Decimal(value).decimalPlaces() <= 2, 'Up to 2 decimal places')
-    .optional(),
 };
 
 export const updateSupplierLeEnrollmentSchema = z.object(legalEntityFields);

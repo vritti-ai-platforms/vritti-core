@@ -5,13 +5,16 @@ import {
   type OutboundDeliveryTransportDocument,
 } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
+import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
+import { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import { TransportDocumentRulesDomainService } from '@domain/transport-document-rules/services/transport-document-rules.service';
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, InternalServerErrorException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type OutboundDelivery, OutboundDeliveryKindValues } from '@/db/schema';
+import { type OutboundDelivery, OutboundDeliveryKindValues, type OutboundDeliveryTransferTerms } from '@/db/schema';
 import { OutboundDeliveryTransportDocumentDto } from '../dto/outbound-delivery-transport-document.dto';
 
 // The transport document a delivery to another of our sites travels with: the rule of the place it is sent from — the
@@ -24,6 +27,8 @@ export class TransportDocumentsService {
     private readonly allocationsRepository: DeliveryAllocationsDomainRepository,
     private readonly partiesService: PartiesDomainService,
     private readonly rulesService: TransportDocumentRulesDomainService,
+    private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
+    private readonly siteWorkspacesService: SiteWorkspacesDomainService,
   ) {}
 
   // Records the document the delivery travels with; refused where no rule asks for one
@@ -55,21 +60,40 @@ export class TransportDocumentsService {
         : await this.partiesService.findRegistrationJurisdictionId(terms.sellerRegistrationId);
     const rule = await this.rulesService.resolve(terms.sellerAddress.countryCode, jurisdictionId);
     if (!rule) return null;
-    const markup =
-      terms.transferMarkupPercent === null
-        ? new Decimal(1)
-        : new Decimal(terms.transferMarkupPercent).dividedBy(100).plus(1);
-    const value = (await this.allocationsRepository.findStockValue(delivery.id)).reduce(
-      (sum, row) => sum.plus(new Decimal(row.unitCost.toString()).times(row.quantity).times(markup)),
-      new Decimal(0),
-    );
-    const worth = BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+    const worth = await this.findWorth(delivery, terms);
     const required = rule.currencyCode !== terms.currencyCode || worth >= rule.threshold;
     return OutboundDeliveryTransportDocumentDto.from(
       delivery,
       rule,
       CurrencyAmountDto.from(worth, terms.currencyCode),
       required,
+    );
+  }
+
+  // What a delivery to another of our sites carries is worth: each PO line's price where an invoice follows, read at
+  // the buying site, and the stock's own cost otherwise
+  async findWorth(delivery: OutboundDelivery, terms: OutboundDeliveryTransferTerms): Promise<bigint> {
+    const stock = await this.allocationsRepository.findStockValue(delivery.id);
+    if (!terms.invoiceExpected) return worthOf(stock.map((row) => ({ quantity: row.quantity, price: row.unitCost })));
+    const { receivingSiteId } = delivery;
+    if (receivingSiteId === null) {
+      throw new InternalServerErrorException(`${delivery.deliveryNumber} is not sent to one of our sites.`);
+    }
+    const items = await this.deliveriesService.findItemRows(delivery.id);
+    const purchaseOrderIds = _.uniq(items.flatMap((item) => (item.purchaseOrderId ? [item.purchaseOrderId] : [])));
+    const agreed = await this.siteWorkspacesService.runAtSite(
+      { siteId: receivingSiteId, legalEntityId: terms.buyerLegalEntityId },
+      () => this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(purchaseOrderIds),
+    );
+    return worthOf(
+      stock.map((row) => {
+        const item = items.find((candidate) => candidate.id === row.deliveryItemId);
+        const line = agreed.find((candidate) => candidate.id === item?.purchaseOrderItemId);
+        if (!line) {
+          throw new InternalServerErrorException(`${delivery.deliveryNumber} carries stock for no line of its PO.`);
+        }
+        return { quantity: row.quantity, price: line.primaryUomUnitPrice };
+      }),
     );
   }
 
@@ -87,4 +111,13 @@ export class TransportDocumentsService {
       detail: `${delivery.deliveryNumber} is worth ${document.value.value} ${document.value.currency}, so it travels with a ${document.documentName}; record it on the outbound delivery before it leaves.`,
     });
   }
+}
+
+// The value of stock at a price per stock unit, in the currency's smallest unit
+function worthOf(rows: { quantity: number; price: bigint }[]): bigint {
+  const value = rows.reduce(
+    (sum, row) => sum.plus(new Decimal(row.price.toString()).times(row.quantity)),
+    new Decimal(0),
+  );
+  return BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
 }
