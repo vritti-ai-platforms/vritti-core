@@ -1,27 +1,39 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
+import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
+import { CUSTOMER_TAX_LIABILITIES } from '../request/customer.dto';
+
+export class CustomerCreateResponseDto {
+  @ApiProperty() id: string;
+}
 
 export class CustomerResponseDto {
-  @ApiProperty({ description: 'Customer ID' })
-  id: string;
+  @ApiProperty() id: string;
+  @ApiProperty() salesOrganizationId: string;
+  @ApiProperty() distributionChannelId: string;
+  @ApiProperty({ description: 'The channel the customer is sold to through' }) distributionChannelName: string;
+  @ApiProperty() partyId: string;
+  @ApiProperty({ description: 'The name of the person or company' }) partyName: string;
+  @ApiProperty({ enum: ['PERSON', 'COMPANY'] }) partyType: 'PERSON' | 'COMPANY';
+  @ApiProperty({ type: String, nullable: true }) paymentTermId: string | null;
+  @ApiProperty({ type: String, nullable: true }) paymentTermName: string | null;
+  @ApiProperty({ enum: CUSTOMER_TAX_LIABILITIES }) taxLiability: (typeof CUSTOMER_TAX_LIABILITIES)[number];
+  @ApiProperty({ description: 'Whether selling to the customer is stopped' }) isBlocked: boolean;
+  @ApiProperty({ description: 'Why the customer is not sold to; null while not blocked', type: String, nullable: true })
+  blockReason: string | null;
+  @ApiProperty() createdAt: string;
+  @ApiProperty() updatedAt: string;
+}
 
-  @ApiProperty({ description: 'Customer name', example: 'Jane Doe' })
-  name: string;
+export class CustomerTableResponseDto extends TableResponseDto<CustomerResponseDto> {
+  @ApiProperty({ type: [CustomerResponseDto] })
+  declare result: CustomerResponseDto[];
 
-  @ApiPropertyOptional({ description: 'Phone number', nullable: true })
-  phone: string | null;
+  @ApiProperty()
+  declare count: number;
 
-  @ApiPropertyOptional({ description: 'Email address', nullable: true })
-  email: string | null;
+  @ApiProperty({ description: 'Current active filter/sort/visibility state' })
+  declare state: TableState;
 
-  @ApiPropertyOptional({ description: 'Additional notes', nullable: true })
-  notes: string | null;
-
-  @ApiProperty({ description: 'Whether the customer is active' })
-  isActive: boolean;
-
-  @ApiProperty({ description: 'ISO timestamp of creation' })
-  createdAt: string;
-
-  @ApiProperty({ description: 'ISO timestamp of last update' })
-  updatedAt: string;
+  @ApiProperty({ type: String, nullable: true })
+  declare activeViewId: string | null;
 }

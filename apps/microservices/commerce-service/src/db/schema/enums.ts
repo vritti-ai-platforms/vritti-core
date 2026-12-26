@@ -1107,3 +1107,11 @@ export const ValuationChangeKindValues = {
   MANUAL: 'MANUAL',
   MIGRATION: 'MIGRATION',
 } as const satisfies Record<ValuationChangeKind, ValuationChangeKind>;
+// Whether tax is charged on what a customer buys: liable as anyone is, or exempt, so every tax worked out from the
+// tax rules comes to nothing for them
+export const customerTaxLiabilityEnum = commerceSchema.enum('customer_tax_liability', ['LIABLE', 'EXEMPT']);
+export type CustomerTaxLiability = (typeof customerTaxLiabilityEnum.enumValues)[number];
+export const CustomerTaxLiabilityValues = {
+  LIABLE: 'LIABLE',
+  EXEMPT: 'EXEMPT',
+} as const satisfies Record<CustomerTaxLiability, CustomerTaxLiability>;

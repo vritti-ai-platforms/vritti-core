@@ -24,6 +24,7 @@ export class CheckoutCartService {
   // The cart's priced lines, narrowed to one store when the shopper checks out a single store
   async findForCheckout(dto: StartShopperCheckoutDto, siteId?: string): Promise<CheckoutCart> {
     const catalog = await this.pricing.catalogFor(dto.salesOrganizationId, dto.distributionChannelId);
+    await this.pricing.assertSoldTo(catalog, dto.partyId);
     const cart = await this.carts.findCart(dto, dto.partyId);
     if (!cart) return { currencyCode: catalog.currencyCode, lines: [] };
 

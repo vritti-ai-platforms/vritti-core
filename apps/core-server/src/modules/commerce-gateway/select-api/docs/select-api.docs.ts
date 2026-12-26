@@ -45,18 +45,6 @@ export function ApiCostCategoriesSelect() {
   );
 }
 
-export function ApiCustomersSelect() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Get customer select options',
-      description: 'Returns paginated customer options for the select component.',
-    }),
-    ...BASE_SELECT_QUERIES,
-    ApiResponse({ status: 200, description: 'Customer select options retrieved successfully.' }),
-    ApiResponse({ status: 401, description: 'Unauthorized.' }),
-  );
-}
-
 export function ApiInventoryItemMrpsSelect() {
   return applyDecorators(
     ApiOperation({

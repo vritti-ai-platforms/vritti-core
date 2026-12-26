@@ -49,6 +49,21 @@ export type OrderMoneyStatus =
 // What staff can do to an order; packing and shipping are its deliveries'. The server says which it offers
 export type OrderAction = 'CANCEL' | 'START_RETURN' | 'MARK_RETURNED' | 'HOLD' | 'RELEASE_HOLD';
 
+// One step of the pricing scheme that priced a line, as it was when the order was placed; amounts are minor units
+export interface OrderItemPriceData {
+  stepNumber: number;
+  kind: 'ELEMENT' | 'SUBTOTAL';
+  name: string;
+  basis: string | null;
+  percent: number | null;
+  rate: string | null;
+  value: string;
+  isReplaced: boolean;
+  isStatistical: boolean;
+  isExcluded: boolean;
+  isTax: boolean;
+}
+
 export interface OrderItemData {
   id: string;
   name: string;
@@ -65,6 +80,8 @@ export interface OrderItemData {
   subtotal: string;
   total: string;
   notes: string | null;
+  // How the pricing scheme arrived at the line's value; empty for a line staff priced by hand
+  prices: OrderItemPriceData[];
 }
 
 export interface OrderData {

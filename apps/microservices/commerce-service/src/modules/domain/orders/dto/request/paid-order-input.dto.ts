@@ -1,8 +1,8 @@
 import type { Address } from '@vritti/api-sdk/address';
-import type { OrderType } from '@/db/schema';
+import type { FrozenPriceStep, OrderType } from '@/db/schema';
 
-// One line of a paid order, priced as the checkout froze it: the value of its whole quantity, and the price per unit
-// that value came to
+// One line of a paid order, priced as the checkout froze it: what is charged for its whole quantity with the tax in
+// it, the price per unit before tax, and the steps of the pricing scheme that led there
 export interface PaidOrderLine {
   offeringId: string | null;
   offeringVariantId: string | null;
@@ -11,6 +11,8 @@ export interface PaidOrderLine {
   quantity: number;
   unitPrice: bigint;
   lineTotal: bigint;
+  taxValue: bigint;
+  priceSteps: FrozenPriceStep[];
 }
 
 export interface CheckoutOrderInput {

@@ -4,6 +4,7 @@ import {
   bigint,
   index,
   integer,
+  jsonb,
   timestamp,
   uniqueIndex,
   uuid,
@@ -11,7 +12,7 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { checkoutStatusEnum } from './enums';
+import { checkoutStatusEnum, type PricingSchemeStepKind } from './enums';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { parties, partyAddresses } from './parties';
@@ -75,6 +76,25 @@ export const checkouts = commerceSchema.table(
 export type Checkout = typeof checkouts.$inferSelect;
 export type NewCheckout = typeof checkouts.$inferInsert;
 
+// One step of a line's price as the pricing scheme worked it out, kept as it was when the checkout opened; amounts
+// are minor units written as text
+export interface FrozenPriceStep {
+  stepNumber: number;
+  kind: PricingSchemeStepKind;
+  priceElementId: string | null;
+  name: string;
+  basis: string | null;
+  percent: number | null;
+  rate: string | null;
+  value: string;
+  recordId: string | null;
+  taxComponentId: string | null;
+  isReplaced: boolean;
+  isStatistical: boolean;
+  isExcluded: boolean;
+  isTax: boolean;
+}
+
 // One cart line as it was when the checkout opened, and the store whose order it becomes
 export const checkoutLines = commerceSchema.table(
   'checkout_lines',
@@ -94,6 +114,8 @@ export const checkoutLines = commerceSchema.table(
     quantity: integer('quantity').notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     lineTotal: bigint('line_total', { mode: 'bigint' }).notNull(),
+    taxValue: bigint('tax_value', { mode: 'bigint' }).notNull().default(0n),
+    priceSteps: jsonb('price_steps').$type<FrozenPriceStep[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

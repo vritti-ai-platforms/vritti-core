@@ -1,5 +1,5 @@
 import type { CartItemRow, CartLinePrice, CartLineRow } from '@domain/carts/dto/entity/cart.dto';
-import type { EngineTaxRate } from '@domain/catalogs/pricing/price-engine';
+import type { EngineTaxRate, PricedStep } from '@domain/catalogs/pricing/price-engine';
 import {
   CatalogPricingDomainService,
   type PricedListing,
@@ -8,13 +8,23 @@ import {
 } from '@domain/catalogs/services/catalog-pricing.service';
 import type { StorefrontBuyer } from '@domain/catalogs/services/catalog-storefront.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
+import { CustomersDomainService } from '@domain/customers/services/customers.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { TaxRateOption } from '@domain/tax-groups/resolution/tax-rule-book';
 import { TaxResolutionDomainService } from '@domain/tax-groups/services/tax-resolution.service';
 import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/entity/wishlist.dto';
 import { Injectable } from '@nestjs/common';
+import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { type Cart, type Catalog, TaxBaseValues, TaxCalculationValues, TaxTreatmentValues } from '@/db/schema';
+import {
+  type Cart,
+  type Catalog,
+  CustomerTaxLiabilityValues,
+  type FrozenPriceStep,
+  TaxBaseValues,
+  TaxCalculationValues,
+  TaxTreatmentValues,
+} from '@/db/schema';
 import type { StorefrontScopeDto } from '../dto/storefront-request.dto';
 
 // Prices what a shopper holds from the catalog their sales organization sells from through a channel
@@ -25,6 +35,7 @@ export class StorefrontPricingService {
     private readonly pricing: CatalogPricingDomainService,
     private readonly parties: PartiesDomainService,
     private readonly taxResolution: TaxResolutionDomainService,
+    private readonly customers: CustomersDomainService,
   ) {}
 
   // The catalog a sales organization sells from through one channel
@@ -40,8 +51,23 @@ export class StorefrontPricingService {
       partyId: scope.partyId ?? null,
       siteId: scope.siteId ?? null,
       onDate,
-      taxes: this.taxesFor(catalog, sites, onDate),
+      taxes: this.taxesFor(catalog, sites, onDate, scope.partyId ?? null),
     };
+  }
+
+  // Refuses a buyer the catalog's sales organization has stopped selling to through its channel
+  async assertSoldTo(catalog: Catalog, partyId: string): Promise<void> {
+    const customer = await this.customers.findForChannel(
+      catalog.salesOrganizationId,
+      catalog.distributionChannelId,
+      partyId,
+    );
+    if (customer?.isBlocked) {
+      throw new ConflictException({
+        label: 'Customer Blocked',
+        detail: 'This customer is not being sold to at the moment.',
+      });
+    }
   }
 
   // What a catalog says today about the given variants for one buyer, each priced for the quantity held
@@ -58,7 +84,7 @@ export class StorefrontPricingService {
       siteId: buyer.siteId,
       onDate,
       lines,
-      taxes: this.taxesFor(catalog, sites, onDate),
+      taxes: this.taxesFor(catalog, sites, onDate, buyer.partyId),
     });
     return prices.listings;
   }
@@ -127,16 +153,47 @@ export class StorefrontPricingService {
       catalogListingId: listing.listingId,
       isSellable: listing.isSellable,
       amounts: listing.price.priced
-        ? { unitPrice: listing.price.unitPrice, lineValue: listing.price.grossValue }
+        ? {
+            unitPrice: listing.price.unitPrice,
+            lineValue: listing.price.grossValue,
+            taxValue: listing.price.taxValue,
+            steps: listing.price.steps.map(StorefrontPricingService.frozenStep),
+          }
         : null,
+    };
+  }
+
+  // A pricing step as a checkout and an order keep it, its amounts written as text
+  private static frozenStep(step: PricedStep): FrozenPriceStep {
+    return {
+      stepNumber: step.stepNumber,
+      kind: step.kind,
+      priceElementId: step.priceElementId,
+      name: step.name,
+      basis: step.basis === null ? null : step.basis.toString(),
+      percent: step.percent,
+      rate: step.rate === null ? null : step.rate.toString(),
+      value: step.value.toString(),
+      recordId: step.recordId,
+      taxComponentId: step.taxComponentId,
+      isReplaced: step.isReplaced,
+      isStatistical: step.isStatistical,
+      isExcluded: step.isExcluded,
+      isTax: step.isTax,
     };
   }
 
   // The organization's tax rules for a pricing run: each delivering site is placed by its tax registration, the rules
   // of the countries they are in are read once, and every line is then taxed from them. A line is supplied where it
-  // ships from, as a sale over the counter is
-  taxesFor(catalog: Catalog, sites: NatsSiteContext[], onDate: string): PricingTaxSource {
+  // ships from, as a sale over the counter is. A buyer the sales organization holds as tax exempt is taxed at nothing
+  taxesFor(catalog: Catalog, sites: NatsSiteContext[], onDate: string, partyId: string | null): PricingTaxSource {
     return async () => {
+      const customer = partyId
+        ? await this.customers.findForChannel(catalog.salesOrganizationId, catalog.distributionChannelId, partyId)
+        : undefined;
+      if (customer?.taxLiability === CustomerTaxLiabilityValues.EXEMPT) {
+        return () => [{ maxUnitPrice: null, components: [] }];
+      }
       const registrationIds = StorefrontPricingService.registrationIdsOf(sites);
       const places = await this.parties.findRegistrationPlaces([...new Set(registrationIds.values())]);
       const countryCodes = [...new Set(places.map((place) => place.countryCode))];

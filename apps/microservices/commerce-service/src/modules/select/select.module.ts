@@ -1,6 +1,5 @@
 import { CategoriesDomainModule } from '@domain/categories/categories.module';
 import { CostCategoriesDomainModule } from '@domain/cost-categories/cost-categories.module';
-import { CustomersDomainModule } from '@domain/customers/customers.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemLotsDomainModule } from '@domain/inventory-item-lots/inventory-item-lots.module';
 import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inventory-item-mrps.module';
@@ -59,7 +58,6 @@ import { UnitPickersService } from './services/unit-pickers.service';
     UomDimensionsDomainModule,
     UomConversionsDomainModule,
     PartiesDomainModule,
-    CustomersDomainModule,
     LocationsDomainModule,
     PartyAddressesDomainModule,
     PartyBankAccountsDomainModule,

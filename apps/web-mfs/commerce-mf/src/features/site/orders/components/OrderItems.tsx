@@ -11,13 +11,14 @@ import {
 } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { Package, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
+import { ListTree, Package, Pencil, Plus, ReceiptText, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useRemoveOrderItem } from '@/hooks/site/orders';
 import type { OrderDetail, OrderItemData } from '@/schemas/orders';
 import { OrderAmount } from '../components/OrderAmount';
 import { OrderAmountBreakdown } from '../components/OrderAmountBreakdown';
+import { OrderItemPrices } from '../components/OrderItemPrices';
 import { ORDER_EDIT_LOCK_TIPS } from '../components/order-edit-locks';
 import { AddOrderItemDialog } from '../forms/items/AddOrderItemDialog';
 import { EditOrderItemDialog } from '../forms/items/EditOrderItemDialog';
@@ -80,6 +81,19 @@ export const OrderItems = ({ order, actions }: OrderItemsProps) => {
         cell: ({ row }) => (
           <RowActions
             actions={[
+              {
+                id: 'prices',
+                icon: ListTree,
+                label: 'View Price',
+                permission: SITE_ORDERS.view,
+                disabled: row.original.prices.length === 0,
+                disabledTip: 'This line was priced by hand',
+                dialog: {
+                  title: `Price of "${row.original.name}"`,
+                  description: 'How the price was worked out when the order was placed.',
+                  content: () => <OrderItemPrices line={row.original} currencyCode={order.currencyCode} />,
+                },
+              },
               {
                 id: 'edit',
                 icon: Pencil,

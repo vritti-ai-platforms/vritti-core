@@ -514,10 +514,6 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
   orders: {
-    customer: r.one.customers({
-      from: r.orders.customerId,
-      to: r.customers.id,
-    }),
     checkout: r.one.checkouts({
       from: r.orders.checkoutId,
       to: r.checkouts.id,
@@ -595,9 +591,6 @@ export const relations = defineRelations(schema, (r) => ({
       from: r.checkoutLines.offeringVariantId,
       to: r.offeringVariants.id,
     }),
-  },
-  customers: {
-    orders: r.many.orders(),
   },
   orderItems: {
     order: r.one.orders({

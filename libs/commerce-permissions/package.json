@@ -21,6 +21,10 @@
       "types": "./dist/catalogs.d.ts",
       "default": "./dist/catalogs.js"
     },
+    "./customers": {
+      "types": "./dist/customers.d.ts",
+      "default": "./dist/customers.js"
+    },
     "./categories": {
       "types": "./dist/categories.d.ts",
       "default": "./dist/categories.js"

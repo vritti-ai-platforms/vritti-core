@@ -22,14 +22,6 @@ export class SelectApiResolver {
     return this.nats.send<SelectOptions>('commerce', 'select.categories', input ?? {});
   }
 
-  @Query(() => SelectOptions, { name: 'customersOptions' })
-  customersOptions(
-    @Args('input', { type: () => SelectOptionsInput, nullable: true }) input?: SelectOptionsInput,
-  ): Promise<SelectOptions> {
-    this.logger.log('QUERY customersOptions');
-    return this.nats.send<SelectOptions>('commerce', 'select.customers', input ?? {});
-  }
-
   @Query(() => SelectOptions, { name: 'costCategoriesOptions' })
   costCategoriesOptions(
     @Args('input', { type: () => SelectOptionsInput, nullable: true }) input?: SelectOptionsInput,

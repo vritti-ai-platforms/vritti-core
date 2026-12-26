@@ -878,7 +878,6 @@ type Query {
   inventoryItems(first: Int, after: String, filters: [FeedFilterInput!], search: FeedSearchInput, sort: [FeedSortInput!]): InventoryItemConnection!
   inventoryItem(id: ID!): InventoryItem!
   categoriesOptions(input: SelectOptionsInput): SelectOptions!
-  customersOptions(input: SelectOptionsInput): SelectOptions!
   costCategoriesOptions(input: SelectOptionsInput): SelectOptions!
   inventoryItemSerialsOptions(input: SelectOptionsInput, quantId: ID): SelectOptions!
   inventoryItemQuantsOptions(input: SelectOptionsInput, inventoryItemId: ID): SelectOptions!

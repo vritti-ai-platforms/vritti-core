@@ -16,7 +16,6 @@ import {
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { checkouts } from './checkouts';
 import { commerceSchema } from './commerce-schema';
-import { customers } from './customers';
 import { orderPaymentStatusEnum, orderSourceEnum, orderStatusEnum, orderTypeEnum } from './enums';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
@@ -36,7 +35,6 @@ export const orders = commerceSchema.table(
     paymentStatus: orderPaymentStatusEnum('payment_status'),
     onHold: boolean('on_hold').notNull().default(false),
     holdReason: text('hold_reason'),
-    customerId: uuid('customer_id').references(() => customers.id, { onDelete: 'set null' }),
     partyId: uuid('party_id').references(() => parties.id, { onDelete: 'set null' }),
     customerName: varchar('customer_name', { length: 255 }),
     customerPhone: varchar('customer_phone', { length: 20 }),

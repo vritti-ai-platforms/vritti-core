@@ -58,7 +58,6 @@ import { PoSuppliersGatewayService } from './po-api/suppliers/services/po-suppli
 import { PoSupplierSourcingRulesGatewayService } from './po-api/suppliers/sourcing-rules/services/po-supplier-sourcing-rules-gateway.service';
 import { SelectApiGatewayService } from './select-api/services/select-api-gateway.service';
 import { CustomerBillingGatewayService } from './site-api/customer-billing/services/customer-billing-gateway.service';
-import { CustomersGatewayService } from './site-api/customers/services/customers-gateway.service';
 import { GoodsReceiptsGatewayService } from './site-api/goods-receipts/services/goods-receipts-gateway.service';
 import { InboundDeliveriesGatewayService } from './site-api/inbound-deliveries/services/inbound-deliveries-gateway.service';
 import { InventoryItemQuantsGatewayService } from './site-api/inventory-item-quants/services/inventory-item-quants-gateway.service';
@@ -74,6 +73,7 @@ import { PurchasesGatewayService } from './site-api/purchases/services/purchases
 import { StockAdjustmentsGatewayService } from './site-api/stock-adjustments/services/stock-adjustments-gateway.service';
 import { SoCartsGatewayService } from './so-api/carts/services/carts-gateway.service';
 import { SoCatalogsGatewayService } from './so-api/catalogs/services/catalogs-gateway.service';
+import { SoCustomersGatewayService } from './so-api/customers/services/customers-gateway.service';
 import { StorefrontGatewayService } from './so-api/storefront/services/storefront-gateway.service';
 
 const services = [
@@ -116,6 +116,7 @@ const services = [
   // Sales organization (so-api/)
   SoCartsGatewayService,
   SoCatalogsGatewayService,
+  SoCustomersGatewayService,
   StorefrontGatewayService,
   // Purchasing organization (po-api/)
   PoPurchaseOrdersGatewayService,
@@ -128,7 +129,6 @@ const services = [
   PoSupplierSourcingRulesGatewayService,
   // Site (site-api/)
   CustomerBillingGatewayService,
-  CustomersGatewayService,
   GoodsReceiptsGatewayService,
   InboundDeliveriesGatewayService,
   InventoryItemQuantsGatewayService,

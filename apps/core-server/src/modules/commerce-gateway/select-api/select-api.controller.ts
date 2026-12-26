@@ -41,7 +41,6 @@ import {
   ApiCatalogsSelect,
   ApiCategoriesSelect,
   ApiCostCategoriesSelect,
-  ApiCustomersSelect,
   ApiDeliverablePurchaseOrderItemsSelect,
   ApiInventoryItemLotsSelect,
   ApiInventoryItemMrpsSelect,
@@ -110,14 +109,6 @@ export class SelectApiController {
   selectCostCategories(@Query() query: CostCategoriesSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/cost-categories');
     return this.service.selectCostCategories(query);
-  }
-
-  // Returns customer options for select dropdowns
-  @Get('customers')
-  @ApiCustomersSelect()
-  selectCustomers(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/customers');
-    return this.service.selectCustomers(query);
   }
 
   // Returns an inventory item's lot options for select dropdowns

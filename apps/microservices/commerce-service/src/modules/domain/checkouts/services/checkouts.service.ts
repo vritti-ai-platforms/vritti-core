@@ -351,6 +351,8 @@ export class CheckoutsDomainService {
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           lineTotal: line.lineTotal,
+          taxValue: line.taxValue,
+          priceSteps: line.priceSteps,
         })),
         checkoutId: checkout.id,
         salesOrganizationId: checkout.salesOrganizationId,
@@ -531,6 +533,8 @@ function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: Car
     quantity: row.quantity,
     unitPrice: amounts.unitPrice,
     lineTotal: amounts.lineValue,
+    taxValue: amounts.taxValue,
+    priceSteps: amounts.steps,
   };
 }
 
