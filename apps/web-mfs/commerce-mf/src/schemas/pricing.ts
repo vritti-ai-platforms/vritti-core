@@ -1,7 +1,12 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
 
-export const PriceElementKindValues = { PRICE: 'PRICE', DISCOUNT: 'DISCOUNT', SURCHARGE: 'SURCHARGE' } as const;
+export const PriceElementKindValues = {
+  PRICE: 'PRICE',
+  DISCOUNT: 'DISCOUNT',
+  SURCHARGE: 'SURCHARGE',
+  TAX: 'TAX',
+} as const;
 export type PriceElementKind = (typeof PriceElementKindValues)[keyof typeof PriceElementKindValues];
 
 export const PriceElementSourceValues = { RECORD: 'RECORD', MRP: 'MRP', COST: 'COST' } as const;
@@ -11,8 +16,14 @@ export const PriceCalculationValues = {
   PERCENT: 'PERCENT',
   AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
   FIXED_AMOUNT: 'FIXED_AMOUNT',
+  PERCENT_INCLUDED: 'PERCENT_INCLUDED',
 } as const;
 export type PriceCalculation = (typeof PriceCalculationValues)[keyof typeof PriceCalculationValues];
+
+// Whether an element's records hold a percent: one taken of other lines, or one already inside them
+export function isPercentCalculation(calculation: PriceCalculation | undefined): boolean {
+  return calculation === PriceCalculationValues.PERCENT || calculation === PriceCalculationValues.PERCENT_INCLUDED;
+}
 
 export const PriceScaleBasisValues = { NONE: 'NONE', QUANTITY: 'QUANTITY', VALUE: 'VALUE' } as const;
 export type PriceScaleBasis = (typeof PriceScaleBasisValues)[keyof typeof PriceScaleBasisValues];
@@ -20,16 +31,20 @@ export type PriceScaleBasis = (typeof PriceScaleBasisValues)[keyof typeof PriceS
 export const PriceScaleTypeValues = { FROM: 'FROM', TO: 'TO', GRADUATED: 'GRADUATED' } as const;
 export type PriceScaleType = (typeof PriceScaleTypeValues)[keyof typeof PriceScaleTypeValues];
 
-export const PriceSearchWhoValues = {
+// What a price record can be keyed by; a search step and a record each name a set of these
+export const PriceKeyFieldValues = {
   CUSTOMER: 'CUSTOMER',
   SITE: 'SITE',
   PRICE_LIST: 'PRICE_LIST',
-  EVERYONE: 'EVERYONE',
+  ITEM: 'ITEM',
+  CATEGORY: 'CATEGORY',
+  ITEM_TAX_CLASS: 'ITEM_TAX_CLASS',
+  DEPARTURE_COUNTRY: 'DEPARTURE_COUNTRY',
+  DEPARTURE_REGION: 'DEPARTURE_REGION',
+  DESTINATION_COUNTRY: 'DESTINATION_COUNTRY',
+  DESTINATION_REGION: 'DESTINATION_REGION',
 } as const;
-export type PriceSearchWho = (typeof PriceSearchWhoValues)[keyof typeof PriceSearchWhoValues];
-
-export const PriceSearchWhatValues = { ITEM: 'ITEM', CATEGORY: 'CATEGORY', EVERYTHING: 'EVERYTHING' } as const;
-export type PriceSearchWhat = (typeof PriceSearchWhatValues)[keyof typeof PriceSearchWhatValues];
+export type PriceKeyField = (typeof PriceKeyFieldValues)[keyof typeof PriceKeyFieldValues];
 
 export const PricingSchemeStepKindValues = { ELEMENT: 'ELEMENT', SUBTOTAL: 'SUBTOTAL' } as const;
 export type PricingSchemeStepKind = (typeof PricingSchemeStepKindValues)[keyof typeof PricingSchemeStepKindValues];
@@ -38,6 +53,7 @@ export const PRICE_ELEMENT_KIND_LABEL: Record<PriceElementKind, string> = {
   PRICE: 'Price',
   DISCOUNT: 'Discount',
   SURCHARGE: 'Surcharge',
+  TAX: 'Tax',
 };
 export const PRICE_ELEMENT_SOURCE_LABEL: Record<PriceElementSource, string> = {
   RECORD: 'Price records',
@@ -48,6 +64,7 @@ export const PRICE_CALCULATION_LABEL: Record<PriceCalculation, string> = {
   PERCENT: 'Percent',
   AMOUNT_PER_UNIT: 'Amount per unit',
   FIXED_AMOUNT: 'Fixed amount',
+  PERCENT_INCLUDED: 'Percent included in the price',
 };
 export const PRICE_SCALE_BASIS_LABEL: Record<PriceScaleBasis, string> = {
   NONE: 'No scales',
@@ -59,17 +76,27 @@ export const PRICE_SCALE_TYPE_LABEL: Record<PriceScaleType, string> = {
   TO: 'Up to a quantity',
   GRADUATED: 'Graduated',
 };
-export const PRICE_SEARCH_WHO_LABEL: Record<PriceSearchWho, string> = {
-  CUSTOMER: 'One customer',
-  SITE: 'One site',
-  PRICE_LIST: 'One price list',
-  EVERYONE: 'Everyone',
+export const PRICE_KEY_FIELD_LABEL: Record<PriceKeyField, string> = {
+  CUSTOMER: 'Customer',
+  SITE: 'Site',
+  PRICE_LIST: 'Price list',
+  ITEM: 'Item',
+  CATEGORY: 'Category',
+  ITEM_TAX_CLASS: 'Item tax class',
+  DEPARTURE_COUNTRY: 'Departure country',
+  DEPARTURE_REGION: 'Departure region',
+  DESTINATION_COUNTRY: 'Destination country',
+  DESTINATION_REGION: 'Destination region',
 };
-export const PRICE_SEARCH_WHAT_LABEL: Record<PriceSearchWhat, string> = {
-  ITEM: 'One item',
-  CATEGORY: 'One category',
-  EVERYTHING: 'Everything',
-};
+// What a key with no fields means: a record that is for everyone and everything
+export const NO_KEY_FIELDS_LABEL = 'Everyone, everything';
+
+// A key's fields in words, in the fields' own order
+export function keyFieldsText(keyFields: PriceKeyField[]): string {
+  return keyFields.length === 0
+    ? NO_KEY_FIELDS_LABEL
+    : keyFields.map((field) => PRICE_KEY_FIELD_LABEL[field]).join(' + ');
+}
 
 const options = <T extends string>(labels: Record<T, string>) =>
   (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
@@ -79,8 +106,7 @@ export const priceElementSourceOptions = options(PRICE_ELEMENT_SOURCE_LABEL);
 export const priceCalculationOptions = options(PRICE_CALCULATION_LABEL);
 export const priceScaleBasisOptions = options(PRICE_SCALE_BASIS_LABEL);
 export const priceScaleTypeOptions = options(PRICE_SCALE_TYPE_LABEL);
-export const priceSearchWhoOptions = options(PRICE_SEARCH_WHO_LABEL);
-export const priceSearchWhatOptions = options(PRICE_SEARCH_WHAT_LABEL);
+export const priceKeyFieldOptions = options(PRICE_KEY_FIELD_LABEL);
 
 const nameField = z.string({ error: 'Name is required' }).min(1, 'Name is required').max(255);
 
@@ -99,9 +125,62 @@ export const updatePriceListSchema = z.object({ name: nameField });
 export type CreatePriceListFormData = z.infer<typeof createPriceListSchema>;
 export type UpdatePriceListFormData = z.infer<typeof updatePriceListSchema>;
 
+export interface PriceExclusionGroupData {
+  id: string;
+  code: string;
+  name: string;
+  elements: { priceElementId: string; priceElementName: string; priceElementKind: PriceElementKind }[];
+  schemeCount: number;
+  canDelete: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+export type PriceExclusionGroupsTableResponse = TableResponse<PriceExclusionGroupData>;
+
+const exclusionElementsField = z.array(z.uuid()).min(1, 'Pick at least one price element');
+export const createPriceExclusionGroupSchema = z.object({
+  code: zodCodeField({ max: 50 }),
+  name: nameField,
+  priceElementIds: exclusionElementsField,
+});
+export const updatePriceExclusionGroupSchema = z.object({ name: nameField, priceElementIds: exclusionElementsField });
+export type CreatePriceExclusionGroupFormData = z.infer<typeof createPriceExclusionGroupSchema>;
+export type UpdatePriceExclusionGroupFormData = z.infer<typeof updatePriceExclusionGroupSchema>;
+
+export const PriceExclusionProcedureValues = {
+  BEST_BETWEEN_ELEMENTS: 'BEST_BETWEEN_ELEMENTS',
+  LEAST_BETWEEN_ELEMENTS: 'LEAST_BETWEEN_ELEMENTS',
+  BEST_WITHIN_ELEMENT: 'BEST_WITHIN_ELEMENT',
+  LEAST_WITHIN_ELEMENT: 'LEAST_WITHIN_ELEMENT',
+  BEST_BETWEEN_GROUPS: 'BEST_BETWEEN_GROUPS',
+  LEAST_BETWEEN_GROUPS: 'LEAST_BETWEEN_GROUPS',
+  EXCLUSIVE: 'EXCLUSIVE',
+} as const;
+export type PriceExclusionProcedure =
+  (typeof PriceExclusionProcedureValues)[keyof typeof PriceExclusionProcedureValues];
+export const PRICE_EXCLUSION_PROCEDURE_LABEL: Record<PriceExclusionProcedure, string> = {
+  BEST_BETWEEN_ELEMENTS: 'Keep the best one in the group',
+  LEAST_BETWEEN_ELEMENTS: 'Keep the least favourable one in the group',
+  BEST_WITHIN_ELEMENT: 'Keep the best record of each element',
+  LEAST_WITHIN_ELEMENT: 'Keep the least favourable record of each element',
+  BEST_BETWEEN_GROUPS: 'Keep the better of two groups',
+  LEAST_BETWEEN_GROUPS: 'Keep the less favourable of two groups',
+  EXCLUSIVE: 'Drop the second group when the first applies',
+};
+export const priceExclusionProcedureOptions = options(PRICE_EXCLUSION_PROCEDURE_LABEL);
+
+// The procedures that set a second exclusion group against the first
+export const TWO_GROUP_EXCLUSION_PROCEDURES: readonly PriceExclusionProcedure[] = [
+  PriceExclusionProcedureValues.BEST_BETWEEN_GROUPS,
+  PriceExclusionProcedureValues.LEAST_BETWEEN_GROUPS,
+  PriceExclusionProcedureValues.EXCLUSIVE,
+];
+
 export interface PriceSearchStep {
-  who: PriceSearchWho;
-  what: PriceSearchWhat;
+  // The fields a record must be keyed by to be found at this step; none means a record for everyone and everything
+  keyFields: PriceKeyField[];
+  // Whether finding a record here ends the search
+  isExclusive: boolean;
 }
 
 export interface PriceSearchSequenceData {
@@ -119,17 +198,17 @@ export type PriceSearchSequencesTableResponse = TableResponse<PriceSearchSequenc
 const searchStepsField = z
   .array(
     z.object({
-      who: z.enum(PriceSearchWhoValues, { error: 'Pick whose records to look at' }),
-      what: z.enum(PriceSearchWhatValues, { error: 'Pick what the records are for' }),
+      keyFields: z.array(z.enum(PriceKeyFieldValues)),
+      isExclusive: z.boolean(),
     }),
   )
   .min(1, 'Add at least one step')
   .superRefine((steps, context) => {
     const seen = new Set<string>();
     steps.forEach((step, index) => {
-      const key = `${step.who}:${step.what}`;
+      const key = [...step.keyFields].sort().join('+');
       if (seen.has(key)) {
-        context.addIssue({ code: 'custom', path: [index, 'what'], message: 'This step is already in the list' });
+        context.addIssue({ code: 'custom', path: [index, 'keyFields'], message: 'This step is already in the list' });
       }
       seen.add(key);
     });
@@ -201,6 +280,17 @@ export interface PricingSchemeStepData {
   label: string | null;
   fromStepNumber: number | null;
   toStepNumber: number | null;
+  isManual: boolean;
+  isRequired: boolean;
+  isStatistical: boolean;
+}
+
+export interface PricingSchemeExclusionData {
+  procedure: PriceExclusionProcedure;
+  priceExclusionGroupId: string;
+  priceExclusionGroupName: string;
+  secondPriceExclusionGroupId: string | null;
+  secondPriceExclusionGroupName: string | null;
 }
 
 export interface PricingSchemeData {
@@ -209,6 +299,8 @@ export interface PricingSchemeData {
   name: string;
   isActive: boolean;
   steps: PricingSchemeStepData[];
+  // The exclusion rules, in the order they are applied
+  exclusions: PricingSchemeExclusionData[];
   createdAt: string;
   updatedAt: string;
 }
@@ -229,8 +321,14 @@ const schemeStepsField = z
       priceElementName: z.string().optional(),
       priceElementKind: z.enum(PriceElementKindValues).optional(),
       isPercent: z.boolean(),
+      // True for a tax worked back out of a price that already includes it
+      isIncluded: z.boolean(),
       // True for an amount scaled by value, which may name the lines its scale is measured against
       isValueScaled: z.boolean(),
+      // Entered by hand on a document; must have a value; shown for information only
+      isManual: z.boolean(),
+      isRequired: z.boolean(),
+      isStatistical: z.boolean(),
       label: z.string().max(100).optional(),
       fromKey: z.string().optional(),
       toKey: z.string().optional(),
@@ -266,17 +364,62 @@ const schemeStepsField = z
     });
   });
 
+export const MAX_PRICING_SCHEME_EXCLUSIONS = 20;
+
+// A scheme's exclusion rules: each weighs the price elements of one group, or sets two different groups against each
+// other
+const schemeExclusionsField = z
+  .array(
+    z.object({
+      procedure: z.enum(PriceExclusionProcedureValues),
+      priceExclusionGroupId: z.uuid('Exclusion group is required').optional(),
+      secondPriceExclusionGroupId: z.uuid().optional(),
+    }),
+  )
+  .max(MAX_PRICING_SCHEME_EXCLUSIONS, `At most ${MAX_PRICING_SCHEME_EXCLUSIONS} exclusion rules`)
+  .superRefine((exclusions, context) => {
+    exclusions.forEach((exclusion, index) => {
+      if (!exclusion.priceExclusionGroupId) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'priceExclusionGroupId'],
+          message: 'Exclusion group is required',
+        });
+      }
+      if (!TWO_GROUP_EXCLUSION_PROCEDURES.includes(exclusion.procedure)) return;
+      if (!exclusion.secondPriceExclusionGroupId) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'secondPriceExclusionGroupId'],
+          message: 'Second group is required',
+        });
+      } else if (exclusion.secondPriceExclusionGroupId === exclusion.priceExclusionGroupId) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'secondPriceExclusionGroupId'],
+          message: 'Pick a different group',
+        });
+      }
+    });
+  });
+
 export const createPricingSchemeSchema = z.object({
   code: zodCodeField({ max: 50 }),
   name: nameField,
   steps: schemeStepsField,
+  exclusions: schemeExclusionsField,
 });
-export const updatePricingSchemeSchema = z.object({ name: nameField, steps: schemeStepsField });
+export const updatePricingSchemeSchema = z.object({
+  name: nameField,
+  steps: schemeStepsField,
+  exclusions: schemeExclusionsField,
+});
 export type CreatePricingSchemeFormInput = z.input<typeof createPricingSchemeSchema>;
 export type CreatePricingSchemeFormData = z.output<typeof createPricingSchemeSchema>;
 export type UpdatePricingSchemeFormInput = z.input<typeof updatePricingSchemeSchema>;
 export type UpdatePricingSchemeFormData = z.output<typeof updatePricingSchemeSchema>;
 export type PricingSchemeStepFormRow = CreatePricingSchemeFormData['steps'][number];
+export type PricingSchemeExclusionFormRow = CreatePricingSchemeFormData['exclusions'][number];
 
 export interface PricingSchemeStepPayload {
   stepNumber: number;
@@ -285,11 +428,20 @@ export interface PricingSchemeStepPayload {
   label?: string;
   fromStepNumber?: number;
   toStepNumber?: number;
+  isManual: boolean;
+  isRequired: boolean;
+  isStatistical: boolean;
+}
+export interface PricingSchemeExclusionPayload {
+  procedure: PriceExclusionProcedure;
+  priceExclusionGroupId: string;
+  secondPriceExclusionGroupId?: string;
 }
 export interface CreatePricingSchemePayload {
   code: string;
   name: string;
   steps: PricingSchemeStepPayload[];
+  exclusions: PricingSchemeExclusionPayload[];
 }
 export type UpdatePricingSchemePayload = Omit<CreatePricingSchemePayload, 'code'>;
 
@@ -311,5 +463,7 @@ export interface PriceElementSelectFields {
 }
 export type PricingSchemeSelectSource = 'id' | 'name' | 'code';
 export type PricingSchemeSelectSort = 'name';
+export type PriceExclusionGroupSelectSource = 'id' | 'name' | 'code';
+export type PriceExclusionGroupSelectSort = 'name';
 export type PriceListSelectSource = 'id' | 'name' | 'code';
 export type PriceListSelectSort = 'name';

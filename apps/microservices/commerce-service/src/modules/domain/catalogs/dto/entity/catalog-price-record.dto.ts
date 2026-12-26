@@ -4,6 +4,7 @@ import type {
   CatalogPriceRecordScale,
   PriceCalculation,
   PriceElementKind,
+  PriceKeyField,
   PriceScaleBasis,
   PriceScaleType,
 } from '@/db/schema';
@@ -19,6 +20,7 @@ export type CatalogPriceRecordRow = CatalogPriceRecord & {
   variantCode: string | null;
   offeringName: string | null;
   categoryName: string | null;
+  taxClassName: string | null;
   uomSymbol: string | null;
   scaleUomSymbol: string | null;
 };
@@ -62,6 +64,8 @@ export class CatalogPriceRecordDto {
   priceElementScaleBasis: PriceScaleBasis;
   // How scales are read for this element; null when each record says so itself, in `scaleType`
   priceElementScaleType: PriceScaleType | null;
+  // The fields the record is keyed by, in the fields' own order
+  keyFields: PriceKeyField[];
   partyId: string | null;
   partyName: string | null;
   siteId: string | null;
@@ -72,6 +76,12 @@ export class CatalogPriceRecordDto {
   offeringName: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  taxClassId: string | null;
+  taxClassName: string | null;
+  departureCountryCode: string | null;
+  departureRegion: string | null;
+  destinationCountryCode: string | null;
+  destinationRegion: string | null;
   amount: CurrencyAmountDto | null;
   percent: number | null;
   // An amount is for `perQuantity` of the unit; a percent names no unit
@@ -107,6 +117,7 @@ export class CatalogPriceRecordDto {
     dto.priceElementCalculation = row.priceElementCalculation;
     dto.priceElementScaleBasis = row.priceElementScaleBasis;
     dto.priceElementScaleType = row.priceElementScaleType;
+    dto.keyFields = row.keyFields;
     dto.partyId = row.partyId;
     dto.partyName = row.partyName;
     dto.siteId = row.siteId;
@@ -117,6 +128,12 @@ export class CatalogPriceRecordDto {
     dto.offeringName = row.offeringName;
     dto.categoryId = row.categoryId;
     dto.categoryName = row.categoryName;
+    dto.taxClassId = row.taxClassId;
+    dto.taxClassName = row.taxClassName;
+    dto.departureCountryCode = row.departureCountryCode;
+    dto.departureRegion = row.departureRegion;
+    dto.destinationCountryCode = row.destinationCountryCode;
+    dto.destinationRegion = row.destinationRegion;
     dto.amount = row.currencyCode === null ? null : CurrencyAmountDto.from(row.amount, row.currencyCode);
     dto.percent = row.percent;
     dto.perQuantity = Number(row.perQuantity);

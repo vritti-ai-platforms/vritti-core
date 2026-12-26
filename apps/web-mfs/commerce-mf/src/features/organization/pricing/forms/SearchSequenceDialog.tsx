@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { Checkbox } from '@vritti/quantum-ui/Checkbox';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
@@ -13,11 +14,10 @@ import { useCreatePriceSearchSequence, useUpdatePriceSearchSequence } from '@/ho
 import {
   type CreatePriceSearchSequenceFormData,
   createPriceSearchSequenceSchema,
+  NO_KEY_FIELDS_LABEL,
+  PriceKeyFieldValues,
   type PriceSearchSequenceData,
-  PriceSearchWhatValues,
-  PriceSearchWhoValues,
-  priceSearchWhatOptions,
-  priceSearchWhoOptions,
+  priceKeyFieldOptions,
   type UpdatePriceSearchSequenceFormData,
   updatePriceSearchSequenceSchema,
 } from '@/schemas/pricing';
@@ -27,7 +27,8 @@ interface DialogProps {
   onCancel: () => void;
 }
 
-const FIRST_STEP = { who: PriceSearchWhoValues.EVERYONE, what: PriceSearchWhatValues.ITEM };
+// A new step looks for a record on the item and ends the search when it finds one
+const FIRST_STEP = { keyFields: [PriceKeyFieldValues.ITEM], isExclusive: true };
 
 export const AddSearchSequenceDialog: React.FC<DialogProps> = ({ onSuccess, onCancel }) => {
   const form = useForm<CreatePriceSearchSequenceFormData>({
@@ -61,8 +62,8 @@ export const AddSearchSequenceDialog: React.FC<DialogProps> = ({ onSuccess, onCa
           </div>
           <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
             <div className="w-4" />
-            <div className="flex-1">For</div>
-            <div className="flex-1">Applies To</div>
+            <div className="flex-1">Record Keyed By</div>
+            <div className="w-44 shrink-0">When Found</div>
             <div className="w-8" />
           </div>
           <SortableList items={steps.fields} onReorder={handleReorder} className="space-y-2">
@@ -72,11 +73,16 @@ export const AddSearchSequenceDialog: React.FC<DialogProps> = ({ onSuccess, onCa
                   <div className="flex h-9 w-4 items-center justify-center">
                     <SortableDragHandle />
                   </div>
-                  <div className="flex-1">
-                    <Select name={`steps.${index}.who`} placeholder="Whose records" options={priceSearchWhoOptions} />
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      name={`steps.${index}.keyFields`}
+                      placeholder={NO_KEY_FIELDS_LABEL}
+                      options={priceKeyFieldOptions}
+                      multiple
+                    />
                   </div>
-                  <div className="flex-1">
-                    <Select name={`steps.${index}.what`} placeholder="For what" options={priceSearchWhatOptions} />
+                  <div className="flex h-9 w-44 shrink-0 items-center">
+                    <Checkbox name={`steps.${index}.isExclusive`} label="Stop searching" />
                   </div>
                   <div className="flex h-9 items-center">
                     <Button
@@ -149,8 +155,8 @@ export const EditSearchSequenceDialog: React.FC<DialogProps & { sequence: PriceS
           </div>
           <div className="flex items-center gap-1.5 border border-transparent px-2 text-xs font-medium text-muted-foreground">
             <div className="w-4" />
-            <div className="flex-1">For</div>
-            <div className="flex-1">Applies To</div>
+            <div className="flex-1">Record Keyed By</div>
+            <div className="w-44 shrink-0">When Found</div>
             <div className="w-8" />
           </div>
           <SortableList items={steps.fields} onReorder={handleReorder} className="space-y-2">
@@ -160,11 +166,16 @@ export const EditSearchSequenceDialog: React.FC<DialogProps & { sequence: PriceS
                   <div className="flex h-9 w-4 items-center justify-center">
                     <SortableDragHandle />
                   </div>
-                  <div className="flex-1">
-                    <Select name={`steps.${index}.who`} placeholder="Whose records" options={priceSearchWhoOptions} />
+                  <div className="min-w-0 flex-1">
+                    <Select
+                      name={`steps.${index}.keyFields`}
+                      placeholder={NO_KEY_FIELDS_LABEL}
+                      options={priceKeyFieldOptions}
+                      multiple
+                    />
                   </div>
-                  <div className="flex-1">
-                    <Select name={`steps.${index}.what`} placeholder="For what" options={priceSearchWhatOptions} />
+                  <div className="flex h-9 w-44 shrink-0 items-center">
+                    <Checkbox name={`steps.${index}.isExclusive`} label="Stop searching" />
                   </div>
                   <div className="flex h-9 items-center">
                     <Button

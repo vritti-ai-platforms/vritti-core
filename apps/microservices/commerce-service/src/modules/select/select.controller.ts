@@ -25,6 +25,7 @@ import { PartyRelationshipsDomainService } from '@domain/party-relationships/ser
 import { PaymentTermsDomainService } from '@domain/payment-terms/services/payment-terms.service';
 import { PosTerminalsDomainService } from '@domain/pos-terminals/services/pos-terminals.service';
 import { PriceElementsDomainService } from '@domain/price-elements/services/price-elements.service';
+import { PriceExclusionGroupsDomainService } from '@domain/price-exclusion-groups/services/price-exclusion-groups.service';
 import { PriceListsDomainService } from '@domain/price-lists/services/price-lists.service';
 import { PriceSearchSequencesDomainService } from '@domain/price-search-sequences/services/price-search-sequences.service';
 import { PricingSchemesDomainService } from '@domain/pricing-schemes/services/pricing-schemes.service';
@@ -100,6 +101,7 @@ export class SelectController {
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly partyAddressesService: PartyAddressesDomainService,
+    private readonly priceExclusionGroupsService: PriceExclusionGroupsDomainService,
     private readonly priceListsService: PriceListsDomainService,
     private readonly priceSearchSequencesService: PriceSearchSequencesDomainService,
     private readonly priceElementsService: PriceElementsDomainService,
@@ -416,6 +418,12 @@ export class SelectController {
   async packagingTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.packagingTypes');
     return this.packagingTypesService.findForSelect(query);
+  }
+
+  @MessagePattern({ cmd: 'select.priceExclusionGroups' })
+  async priceExclusionGroups(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceExclusionGroups');
+    return this.priceExclusionGroupsService.findForSelect(query);
   }
 
   @MessagePattern({ cmd: 'select.priceLists' })

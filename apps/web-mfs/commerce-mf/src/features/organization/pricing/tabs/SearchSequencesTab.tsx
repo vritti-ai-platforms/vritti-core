@@ -20,7 +20,7 @@ import {
   useDeletePriceSearchSequence,
   usePriceSearchSequencesTable,
 } from '@/hooks/organization/pricing';
-import { PRICE_SEARCH_WHAT_LABEL, PRICE_SEARCH_WHO_LABEL, type PriceSearchSequenceData } from '@/schemas/pricing';
+import { keyFieldsText, type PriceSearchSequenceData } from '@/schemas/pricing';
 import { AddSearchSequenceDialog, EditSearchSequenceDialog } from '../forms/SearchSequenceDialog';
 
 export const SearchSequencesTab = () => {
@@ -48,8 +48,9 @@ export const SearchSequencesTab = () => {
         cell: ({ row }) => (
           <div className="flex flex-wrap gap-1">
             {row.original.steps.map((step, index) => (
-              <Badge key={`${step.who}:${step.what}`} variant="outline">
-                {index + 1}. {PRICE_SEARCH_WHO_LABEL[step.who]} · {PRICE_SEARCH_WHAT_LABEL[step.what]}
+              <Badge key={step.keyFields.join('+')} variant="outline">
+                {index + 1}. {keyFieldsText(step.keyFields)}
+                {step.isExclusive ? '' : ' · keeps searching'}
               </Badge>
             ))}
           </div>

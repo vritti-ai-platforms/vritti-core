@@ -6,17 +6,23 @@ import {
   PriceElementKindValues,
   type PriceElementSource,
   PriceElementSourceValues,
+  type PriceKeyField,
+  PriceKeyFieldValues,
   type PriceScaleBasis,
   PriceScaleBasisValues,
   type PriceScaleType,
   PriceScaleTypeValues,
-  type PriceSearchWhat,
-  PriceSearchWhatValues,
-  type PriceSearchWho,
-  PriceSearchWhoValues,
   type PricingSchemeStepKind,
   PricingSchemeStepKindValues,
 } from '@/db/schema';
+
+// One place an element's records are looked for: the set of fields a record must be keyed by, all of them matching the
+// buyer and the line. An exclusive step ends the search when it finds a record; otherwise the later steps are searched
+// too and every record found applies
+export interface EngineSearchStep {
+  keyFields: PriceKeyField[];
+  isExclusive: boolean;
+}
 
 export interface EngineElement {
   id: string;
@@ -28,7 +34,7 @@ export interface EngineElement {
   // How its records' scales are read; null when each record says so itself
   scaleType: PriceScaleType | null;
   // Where its records are looked for, most specific first; empty for an element read from the MRP or the cost
-  search: { who: PriceSearchWho; what: PriceSearchWhat }[];
+  search: EngineSearchStep[];
 }
 
 export interface EngineStep {
@@ -39,6 +45,31 @@ export interface EngineStep {
   // The earlier step a percent is taken of or a subtotal adds from, and the last step of that range when it is one
   fromStepNumber: number | null;
   toStepNumber: number | null;
+  // Applied only when entered by hand on a document, never worked out here
+  isManual: boolean;
+  // The line cannot be priced while this step has no value
+  isRequired: boolean;
+  // Worked out and shown, and usable as what another step is taken of, but not part of the line's value
+  isStatistical: boolean;
+}
+
+// How a pricing scheme settles steps that should not all apply together. "Best" is best for the buyer: the lowest
+// value
+export type EngineExclusionProcedure =
+  | 'BEST_WITHIN_ELEMENT'
+  | 'LEAST_WITHIN_ELEMENT'
+  | 'BEST_BETWEEN_ELEMENTS'
+  | 'LEAST_BETWEEN_ELEMENTS'
+  | 'BEST_BETWEEN_GROUPS'
+  | 'LEAST_BETWEEN_GROUPS'
+  | 'EXCLUSIVE';
+
+export interface EngineExclusion {
+  procedure: EngineExclusionProcedure;
+  // The price elements of the exclusion group
+  elementIds: string[];
+  // The price elements of the second group, for a procedure that sets two groups against each other
+  secondElementIds: string[];
 }
 
 // A record's value from a quantity up, in place of the record's own
@@ -52,11 +83,18 @@ export interface EngineScale {
 export interface EngineRecord {
   id: string;
   priceElementId: string;
+  // The fields the record is keyed by, in the fields' own order
+  keyFields: PriceKeyField[];
   partyId: string | null;
   siteId: string | null;
   priceListId: string | null;
   offeringVariantId: string | null;
   categoryId: string | null;
+  taxClassId: string | null;
+  departureCountryCode: string | null;
+  departureRegion: string | null;
+  destinationCountryCode: string | null;
+  destinationRegion: string | null;
   // An amount is for `perQuantity` of the unit `uomId`; a percent names neither
   amount: bigint | null;
   percent: number | null;
@@ -77,8 +115,18 @@ export interface EngineBuyer {
   priceListIds: string[];
 }
 
+// A place goods leave from or go to, as far as tax records can name it
+export interface EnginePlace {
+  countryCode: string;
+  region: string | null;
+}
+
 export interface EngineLine {
   offeringVariantId: string;
+  // The item's tax class, and where the line ships from and to; null where it is not known
+  taxClassId: string | null;
+  departure: EnginePlace | null;
+  destination: EnginePlace | null;
   // How many sales units the line holds
   quantity: string;
   // How many of a unit one sales unit comes to, by unit id; a unit the item cannot be converted to is absent
@@ -108,12 +156,25 @@ export interface PricedStep {
   appliedScaleLevel: string | null;
   // True for a price a later price took the place of: it shows what was found but is not in the unit price
   isReplaced: boolean;
+  // True for a step shown for information only: its value is not part of the line's value
+  isStatistical: boolean;
+  // True for a step an exclusion rule left out: it shows what was found but counts for nothing
+  isExcluded: boolean;
+  // True for a tax: it is part of what is charged but not of the line's value before tax
+  isTax: boolean;
 }
 
-// A priced line carries the value of its whole quantity, which is what is charged, and the price per sales unit that
-// value comes to, rounded to a minor unit
+// A priced line carries, for its whole quantity, its value before tax, its tax and the two together, which is what is
+// charged; and the price per sales unit the value before tax comes to, rounded to a minor unit
 export type PricedLine =
-  | { priced: true; netValue: bigint; unitPrice: bigint; steps: PricedStep[] }
+  | {
+      priced: true;
+      netValue: bigint;
+      taxValue: bigint;
+      grossValue: bigint;
+      unitPrice: bigint;
+      steps: PricedStep[];
+    }
   | { priced: false; reason: string; steps: PricedStep[] };
 
 // A record the line can be priced from: where its amount is per a unit, or its scales are counted in one, the line's
@@ -131,32 +192,90 @@ function quantityIn(line: EngineLine, uomId: string | null): Decimal | undefined
   return factor === undefined ? undefined : new Decimal(line.quantity).times(factor);
 }
 
-// The first usable record an element's search sequence finds for a buyer and a line
-export function findRecord(
+// The records an element's search sequence finds for a buyer and a line, in the order its steps are searched: one per
+// step that finds any, up to and including the first exclusive step that does
+export function findRecords(
   element: EngineElement,
   records: EngineRecord[],
   buyer: EngineBuyer,
   line: EngineLine,
-): EngineRecord | undefined {
+): EngineRecord[] {
   const own = records.filter((record) => record.priceElementId === element.id && isUsable(element, record, line));
+  const found: EngineRecord[] = [];
   for (const step of element.search) {
-    const whats = whatKeys(step.what, line);
-    for (const what of whats) {
-      const found = own.find((record) => matchesWho(step.who, record, buyer) && matchesWhat(what, record));
-      if (found) return found;
-    }
+    const match = closestMatch(step.keyFields, own, buyer, line);
+    if (!match) continue;
+    found.push(match);
+    if (step.isExclusive) break;
   }
-  return undefined;
+  return found;
+}
+
+// The record keyed by exactly these fields whose every field matches the buyer and the line; among several, the one
+// on the nearest category, then on the buyer's first price list
+function closestMatch(
+  keyFields: PriceKeyField[],
+  records: EngineRecord[],
+  buyer: EngineBuyer,
+  line: EngineLine,
+): EngineRecord | undefined {
+  let closest: { record: EngineRecord; distance: number } | undefined;
+  for (const record of records) {
+    if (record.keyFields.length !== keyFields.length) continue;
+    if (!keyFields.every((field, index) => record.keyFields[index] === field)) continue;
+    let distance = 0;
+    let matches = true;
+    for (const field of keyFields) {
+      const at = positionOf(field, record, buyer, line);
+      if (at < 0) {
+        matches = false;
+        break;
+      }
+      distance = distance * 1000 + at;
+    }
+    if (matches && (!closest || distance < closest.distance)) closest = { record, distance };
+  }
+  return closest?.record;
+}
+
+// Where a record's value for a field sits among the values the buyer and the line offer for it, nearest first; -1 when
+// it is none of them
+function positionOf(field: PriceKeyField, record: EngineRecord, buyer: EngineBuyer, line: EngineLine): number {
+  switch (field) {
+    case PriceKeyFieldValues.CUSTOMER:
+      return buyer.partyId !== null && record.partyId === buyer.partyId ? 0 : -1;
+    case PriceKeyFieldValues.SITE:
+      return buyer.siteId !== null && record.siteId === buyer.siteId ? 0 : -1;
+    case PriceKeyFieldValues.PRICE_LIST:
+      return record.priceListId === null ? -1 : buyer.priceListIds.indexOf(record.priceListId);
+    case PriceKeyFieldValues.ITEM:
+      return record.offeringVariantId === line.offeringVariantId ? 0 : -1;
+    case PriceKeyFieldValues.CATEGORY:
+      return record.categoryId === null ? -1 : line.categoryIds.indexOf(record.categoryId);
+    case PriceKeyFieldValues.ITEM_TAX_CLASS:
+      return line.taxClassId !== null && record.taxClassId === line.taxClassId ? 0 : -1;
+    case PriceKeyFieldValues.DEPARTURE_COUNTRY:
+      return line.departure !== null && record.departureCountryCode === line.departure.countryCode ? 0 : -1;
+    case PriceKeyFieldValues.DEPARTURE_REGION:
+      return line.departure?.region && record.departureRegion === line.departure.region ? 0 : -1;
+    case PriceKeyFieldValues.DESTINATION_COUNTRY:
+      return line.destination !== null && record.destinationCountryCode === line.destination.countryCode ? 0 : -1;
+    case PriceKeyFieldValues.DESTINATION_REGION:
+      return line.destination?.region && record.destinationRegion === line.destination.region ? 0 : -1;
+  }
 }
 
 // Builds one line's value by running a pricing scheme's steps in number order, each step worked out for the line's
 // whole quantity. A line has one price: a later
-// price step that finds a value other than zero takes the place of the earlier one, which then counts for nothing
-export function priceLine(
+// price step that finds a value other than zero takes the place of the earlier one, which then counts for nothing A manual step is
+// never worked out; a required step without a value leaves the line unpriced; a statistical step is shown but not
+// added; an applied record named in `excluded` is shown and counts for nothing
+function run(
   steps: EngineStep[],
   records: EngineRecord[],
   buyer: EngineBuyer,
   line: EngineLine,
+  excluded: Set<string>,
 ): PricedLine {
   const ordered = [...steps].sort((a, b) => a.stepNumber - b.stepNumber);
   const priced: PricedStep[] = [];
@@ -165,6 +284,10 @@ export function priceLine(
   let running = 0n;
   let activePrice: { stepNumber: number; value: bigint; entry: PricedStep } | undefined;
   const missing: string[] = [];
+  const unmet: string[] = [];
+  // Tax added on top of the price, and tax worked back out of a price that already holds it
+  let taxAdded = 0n;
+  let taxIncluded = 0n;
 
   for (const step of ordered) {
     if (step.kind === PricingSchemeStepKindValues.SUBTOTAL || !step.element) {
@@ -183,52 +306,174 @@ export function priceLine(
         recordId: null,
         appliedScaleLevel: null,
         isReplaced: false,
+        isStatistical: false,
+        isExcluded: false,
+        isTax: false,
       });
       continue;
     }
 
+    if (step.isManual) continue;
     const element = step.element;
-    const record =
-      element.source === PriceElementSourceValues.RECORD ? findRecord(element, records, buyer, line) : undefined;
-    const outcome = stepValue(element, record, line, rangeValue(step, stepValues, elementValues), running);
-    if (!outcome) {
+    // A step read from records applies every record its search finds; any other step applies once
+    const found: (EngineRecord | undefined)[] =
+      element.source === PriceElementSourceValues.RECORD ? findRecords(element, records, buyer, line) : [undefined];
+    const basis = rangeValue(step, stepValues, elementValues);
+    let applied = false;
+    let held = 0n;
+
+    for (const record of found) {
+      const outcome = stepValue(element, record, line, basis, running);
+      if (!outcome) continue;
+      const recordId = record ? record.id : null;
+      const isExcluded = excluded.has(entryKey(step.stepNumber, recordId));
+      const counts = !step.isStatistical && !isExcluded;
+      const isPrice = counts && element.kind === PriceElementKindValues.PRICE;
+      if (isPrice && activePrice) {
+        if (outcome.value === 0n) continue;
+        running -= activePrice.value;
+        if (activePrice.stepNumber === step.stepNumber) held -= activePrice.value;
+        else {
+          stepValues.set(activePrice.stepNumber, 0n);
+          elementValues.set(activePrice.stepNumber, 0n);
+        }
+        activePrice.entry.isReplaced = true;
+      }
+
+      applied = true;
+      const isTax = element.kind === PriceElementKindValues.TAX;
+      const isIncluded = element.calculation === PriceCalculationValues.PERCENT_INCLUDED;
+      // A statistical step still holds its value for the steps taken of it; an excluded record holds nothing
+      if (!isExcluded) held += outcome.value;
+      // A tax worked back out of the price is already in the running value, so it is not added again
+      if (counts && !isIncluded) running += outcome.value;
+      if (counts && isTax && isIncluded) taxIncluded += outcome.value;
+      if (counts && isTax && !isIncluded) taxAdded += outcome.value;
+      const entry: PricedStep = {
+        stepNumber: step.stepNumber,
+        kind: PricingSchemeStepKindValues.ELEMENT,
+        priceElementId: element.id,
+        name: element.name,
+        basis: outcome.basis,
+        percent: outcome.percent,
+        rate: outcome.rate,
+        value: outcome.value,
+        recordId,
+        appliedScaleLevel: outcome.appliedScaleLevel,
+        isReplaced: false,
+        isStatistical: step.isStatistical,
+        isExcluded,
+        isTax,
+      };
+      priced.push(entry);
+      if (isPrice) activePrice = { stepNumber: step.stepNumber, value: outcome.value, entry };
+    }
+
+    if (!applied) {
+      if (step.isRequired) unmet.push(element.name);
       if (element.kind === PriceElementKindValues.PRICE) missing.push(element.name);
       continue;
     }
-
-    const isPrice = element.kind === PriceElementKindValues.PRICE;
-    if (isPrice && activePrice) {
-      if (outcome.value === 0n) continue;
-      running -= activePrice.value;
-      stepValues.set(activePrice.stepNumber, 0n);
-      elementValues.set(activePrice.stepNumber, 0n);
-      activePrice.entry.isReplaced = true;
-    }
-
-    running += outcome.value;
-    stepValues.set(step.stepNumber, outcome.value);
-    elementValues.set(step.stepNumber, outcome.value);
-    const entry: PricedStep = {
-      stepNumber: step.stepNumber,
-      kind: PricingSchemeStepKindValues.ELEMENT,
-      priceElementId: element.id,
-      name: element.name,
-      basis: outcome.basis,
-      percent: outcome.percent,
-      rate: outcome.rate,
-      value: outcome.value,
-      recordId: record ? record.id : null,
-      appliedScaleLevel: outcome.appliedScaleLevel,
-      isReplaced: false,
-    };
-    priced.push(entry);
-    if (isPrice) activePrice = { stepNumber: step.stepNumber, value: outcome.value, entry };
+    stepValues.set(step.stepNumber, held);
+    elementValues.set(step.stepNumber, held);
   }
 
+  if (unmet.length > 0) {
+    return { priced: false, reason: `${unmet.join(' and ')} must have a value for this item.`, steps: priced };
+  }
   if (!activePrice) return { priced: false, reason: `No ${missing.join(' or ')} found for this item.`, steps: priced };
-  if (running < 0n) return { priced: false, reason: 'The discounts on this item exceed its price.', steps: priced };
-  const unitPrice = new Decimal(running.toString()).div(line.quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
-  return { priced: true, netValue: running, unitPrice: BigInt(unitPrice.toFixed(0)), steps: priced };
+  const taxValue = taxAdded + taxIncluded;
+  const netValue = running - taxValue;
+  if (netValue < 0n) return { priced: false, reason: 'The discounts on this item exceed its price.', steps: priced };
+  const unitPrice = new Decimal(netValue.toString()).div(line.quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
+  return {
+    priced: true,
+    netValue,
+    taxValue,
+    grossValue: running,
+    unitPrice: BigInt(unitPrice.toFixed(0)),
+    steps: priced,
+  };
+}
+
+// Prices one line. The scheme is run once; where its exclusion rules leave steps out, it is run again without them, so
+// every percent and subtotal follows what actually applies
+export function priceLine(
+  steps: EngineStep[],
+  records: EngineRecord[],
+  buyer: EngineBuyer,
+  line: EngineLine,
+  exclusions: EngineExclusion[] = [],
+): PricedLine {
+  const first = run(steps, records, buyer, line, new Set());
+  const excluded = excludedEntries(first.steps, exclusions);
+  return excluded.size === 0 ? first : run(steps, records, buyer, line, excluded);
+}
+
+// What names one applied record of one step, for leaving it out
+function entryKey(stepNumber: number, recordId: string | null): string {
+  return `${stepNumber}:${recordId === null ? '' : recordId}`;
+}
+
+// The applied records the exclusion rules leave out, judged on what each came to. Only those with a value other than
+// zero that are part of the price take part; a tie keeps the earlier one
+function excludedEntries(priced: PricedStep[], exclusions: EngineExclusion[]): Set<string> {
+  const excluded = new Set<string>();
+  const keyOf = (entry: PricedStep) => entryKey(entry.stepNumber, entry.recordId);
+  const found = (elementIds: string[]) =>
+    priced.filter(
+      (entry) =>
+        entry.priceElementId !== null &&
+        elementIds.includes(entry.priceElementId) &&
+        entry.value !== 0n &&
+        !entry.isStatistical &&
+        !entry.isReplaced &&
+        !excluded.has(keyOf(entry)),
+    );
+  const total = (entries: PricedStep[]) => entries.reduce((sum, entry) => sum + entry.value, 0n);
+  const drop = (entries: PricedStep[]) => {
+    for (const entry of entries) excluded.add(keyOf(entry));
+  };
+  // Keeps one of the entries, the lowest or the highest value, and drops the rest
+  const keepOne = (entries: PricedStep[], best: boolean) => {
+    if (entries.length < 2) return;
+    const kept = entries.reduce((winner, entry) =>
+      (best ? entry.value < winner.value : entry.value > winner.value) ? entry : winner,
+    );
+    drop(entries.filter((entry) => entry !== kept));
+  };
+
+  for (const exclusion of exclusions) {
+    const group = found(exclusion.elementIds);
+    const second = found(exclusion.secondElementIds);
+    switch (exclusion.procedure) {
+      case 'BEST_WITHIN_ELEMENT':
+      case 'LEAST_WITHIN_ELEMENT':
+        for (const elementId of exclusion.elementIds) {
+          keepOne(
+            group.filter((entry) => entry.priceElementId === elementId),
+            exclusion.procedure === 'BEST_WITHIN_ELEMENT',
+          );
+        }
+        break;
+      case 'BEST_BETWEEN_ELEMENTS':
+      case 'LEAST_BETWEEN_ELEMENTS':
+        keepOne(group, exclusion.procedure === 'BEST_BETWEEN_ELEMENTS');
+        break;
+      case 'BEST_BETWEEN_GROUPS':
+      case 'LEAST_BETWEEN_GROUPS': {
+        if (group.length === 0 || second.length === 0) break;
+        const best = exclusion.procedure === 'BEST_BETWEEN_GROUPS';
+        const secondWins = best ? total(second) < total(group) : total(second) > total(group);
+        drop(secondWins ? group : second);
+        break;
+      }
+      case 'EXCLUSIVE':
+        if (group.length > 0) drop(second);
+        break;
+    }
+  }
+  return excluded;
 }
 
 // What a step is taken of. One step named: that step's value, a subtotal's included. A range named: the price elements
@@ -291,17 +536,27 @@ function stepValue(
   const portions = portionsOf(element, record, line, basis === undefined ? running : basis);
   const appliedScaleLevel = portions.length === 1 && portions[0].scale ? portions[0].scale.level : null;
 
-  if (element.calculation === PriceCalculationValues.PERCENT) {
+  if (
+    element.calculation === PriceCalculationValues.PERCENT ||
+    element.calculation === PriceCalculationValues.PERCENT_INCLUDED
+  ) {
+    const isIncluded = element.calculation === PriceCalculationValues.PERCENT_INCLUDED;
     const percents = portions.flatMap(({ rate, share }) =>
       rate.percent === null ? [] : [{ percent: rate.percent, share }],
     );
     if (basis === undefined || percents.length !== portions.length) return undefined;
+    // A percent on top is the percent of the basis; a percent included is the part of the basis that percent makes up
     const share = percents
       .reduce(
-        (sum, part) => sum.plus(new Decimal(basis.toString()).times(part.percent).times(part.share)),
+        (sum, part) =>
+          sum.plus(
+            new Decimal(basis.toString())
+              .times(part.percent)
+              .times(part.share)
+              .div(isIncluded ? new Decimal(100).plus(part.percent) : 100),
+          ),
         new Decimal(0),
       )
-      .div(100)
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
     return {
       value: sign * BigInt(share.toFixed(0)),
@@ -392,35 +647,4 @@ function portionsOf(element: EngineElement, record: EngineRecord, line: EngineLi
   }
   if (covered.lessThan(held)) portions.push({ rate: record, scale: null, share: held.minus(covered).div(held) });
   return portions;
-}
-
-function matchesWho(who: PriceSearchWho, record: EngineRecord, buyer: EngineBuyer): boolean {
-  switch (who) {
-    case PriceSearchWhoValues.CUSTOMER:
-      return buyer.partyId !== null && record.partyId === buyer.partyId;
-    case PriceSearchWhoValues.SITE:
-      return buyer.siteId !== null && record.siteId === buyer.siteId;
-    case PriceSearchWhoValues.PRICE_LIST:
-      return record.priceListId !== null && buyer.priceListIds.includes(record.priceListId);
-    case PriceSearchWhoValues.EVERYONE:
-      return record.partyId === null && record.siteId === null && record.priceListId === null;
-  }
-}
-
-type WhatKey = { offeringVariantId: string | null; categoryId: string | null };
-
-// The item keys one search step tries, in order: the variant, each category from the nearest up, or everything
-function whatKeys(what: PriceSearchWhat, line: EngineLine): WhatKey[] {
-  switch (what) {
-    case PriceSearchWhatValues.ITEM:
-      return [{ offeringVariantId: line.offeringVariantId, categoryId: null }];
-    case PriceSearchWhatValues.CATEGORY:
-      return line.categoryIds.map((categoryId) => ({ offeringVariantId: null, categoryId }));
-    case PriceSearchWhatValues.EVERYTHING:
-      return [{ offeringVariantId: null, categoryId: null }];
-  }
-}
-
-function matchesWhat(what: WhatKey, record: EngineRecord): boolean {
-  return record.offeringVariantId === what.offeringVariantId && record.categoryId === what.categoryId;
 }

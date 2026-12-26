@@ -59,10 +59,14 @@ function setup() {
     transaction: jest.fn((fn: () => Promise<unknown>) => fn()),
     create: jest.fn().mockResolvedValue({ id: 'scheme-1', code: 'retail', name: 'Retail pricing' }),
     replaceSteps,
+    replaceExclusions: jest.fn(),
+    countExclusionGroups: jest.fn().mockResolvedValue(0),
   } as unknown as PricingSchemesDomainRepository;
   jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   return { service: new PricingSchemesDomainService(repository), replaceSteps };
 }
+
+const NO_FLAGS = { isManual: false, isRequired: false, isStatistical: false };
 
 const element = (
   stepNumber: number,
@@ -75,23 +79,32 @@ const element = (
   priceElementId,
   fromStepNumber,
   toStepNumber,
+  ...NO_FLAGS,
+});
+
+const subtotalStep = (
+  stepNumber: number,
+  label: string,
+  range: { fromStepNumber?: number; toStepNumber?: number } = {},
+): PricingSchemeStepInputDto => ({
+  stepNumber,
+  kind: PricingSchemeStepKindValues.SUBTOTAL,
+  label,
+  ...range,
+  ...NO_FLAGS,
 });
 
 const create = (service: PricingSchemesDomainService, steps: PricingSchemeStepInputDto[]) =>
-  service.create({ code: 'retail', name: 'Retail pricing', steps });
+  service.create({ code: 'retail', name: 'Retail pricing', steps, exclusions: [] });
 
 describe('PricingSchemesDomainService steps', () => {
   it('stores a price, a percent of it and a subtotal', async () => {
     const { service, replaceSteps } = setup();
-    await create(service, [
-      element(10, MRP),
-      element(20, TRADE, 10),
-      { stepNumber: 30, kind: PricingSchemeStepKindValues.SUBTOTAL, label: 'Net price' },
-    ]);
+    await create(service, [element(10, MRP), element(20, TRADE, 10), subtotalStep(30, 'Net price')]);
     expect(replaceSteps).toHaveBeenCalledWith('scheme-1', [
-      { stepNumber: 10, kind: 'ELEMENT', priceElementId: MRP, fromStepNumber: undefined },
-      { stepNumber: 20, kind: 'ELEMENT', priceElementId: TRADE, fromStepNumber: 10 },
-      { stepNumber: 30, kind: 'SUBTOTAL', label: 'Net price' },
+      { stepNumber: 10, kind: 'ELEMENT', priceElementId: MRP, fromStepNumber: undefined, ...NO_FLAGS },
+      { stepNumber: 20, kind: 'ELEMENT', priceElementId: TRADE, fromStepNumber: 10, ...NO_FLAGS },
+      { stepNumber: 30, kind: 'SUBTOTAL', label: 'Net price', ...NO_FLAGS },
     ]);
   });
 
@@ -126,9 +139,7 @@ describe('PricingSchemesDomainService steps', () => {
 
   it('refuses a scheme with no price step', async () => {
     const { service } = setup();
-    await expect(
-      create(service, [{ stepNumber: 10, kind: PricingSchemeStepKindValues.SUBTOTAL, label: 'Net price' }]),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    await expect(create(service, [subtotalStep(10, 'Net price')])).rejects.toBeInstanceOf(BadRequestException);
   });
 
   it('refuses a price element on two steps', async () => {
@@ -150,13 +161,7 @@ describe('PricingSchemesDomainService steps', () => {
       element(10, MRP),
       element(20, TRADE, 10),
       element(30, FESTIVAL, 10, 20),
-      {
-        stepNumber: 40,
-        kind: PricingSchemeStepKindValues.SUBTOTAL,
-        label: 'Discounts',
-        fromStepNumber: 20,
-        toStepNumber: 30,
-      },
+      subtotalStep(40, 'Discounts', { fromStepNumber: 20, toStepNumber: 30 }),
     ]);
     expect(replaceSteps).toHaveBeenCalledWith(
       'scheme-1',
@@ -173,10 +178,7 @@ describe('PricingSchemesDomainService steps', () => {
       create(service, [element(10, MRP), element(20, TRADE, 10), element(30, FESTIVAL, 20, 10)]),
     ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
-      create(service, [
-        element(10, MRP),
-        { stepNumber: 20, kind: PricingSchemeStepKindValues.SUBTOTAL, label: 'Net price', toStepNumber: 10 },
-      ]),
+      create(service, [element(10, MRP), subtotalStep(20, 'Net price', { toStepNumber: 10 })]),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
@@ -185,9 +187,31 @@ describe('PricingSchemesDomainService steps', () => {
     await create(service, [
       element(10, MRP),
       element(20, TRADE, 10),
-      { stepNumber: 30, kind: PricingSchemeStepKindValues.SUBTOTAL, label: 'After trade discount' },
+      subtotalStep(30, 'After trade discount'),
       element(40, FESTIVAL, 30),
     ]);
     expect(replaceSteps).toHaveBeenCalledTimes(1);
+  });
+
+  it('stores the flags of a step and refuses them on a subtotal', async () => {
+    const { service, replaceSteps } = setup();
+    await create(service, [element(10, MRP), { ...element(20, TRADE, 10), isRequired: true, isStatistical: true }]);
+    expect(replaceSteps).toHaveBeenCalledWith(
+      'scheme-1',
+      expect.arrayContaining([expect.objectContaining({ stepNumber: 20, isRequired: true, isStatistical: true })]),
+    );
+    await expect(
+      create(service, [element(10, MRP), { ...subtotalStep(20, 'Net price'), isStatistical: true }]),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('refuses a scheme whose only price is for information or waits to be typed in', async () => {
+    const { service } = setup();
+    await expect(create(service, [{ ...element(10, MRP), isStatistical: true }])).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(create(service, [{ ...element(10, MRP), isManual: true }])).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
   });
 });

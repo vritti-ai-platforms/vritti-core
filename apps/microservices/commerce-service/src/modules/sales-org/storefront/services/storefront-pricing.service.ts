@@ -3,6 +3,7 @@ import {
   CatalogPricingDomainService,
   type PricedListing,
   type PricingLine,
+  type PricingSiteLocation,
 } from '@domain/catalogs/services/catalog-pricing.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/entity/wishlist.dto';
@@ -36,6 +37,7 @@ export class StorefrontPricingService {
       siteId: buyer.siteId,
       onDate: StorefrontPricingService.todayAt(sites),
       lines,
+      siteLocations: StorefrontPricingService.locationsOf(sites),
     });
     return prices.listings;
   }
@@ -103,8 +105,16 @@ export class StorefrontPricingService {
       listed: true,
       catalogListingId: listing.listingId,
       isSellable: listing.isSellable,
-      amounts: listing.price.priced ? { unitPrice: listing.price.unitPrice, lineValue: listing.price.netValue } : null,
+      amounts: listing.price.priced
+        ? { unitPrice: listing.price.unitPrice, lineValue: listing.price.grossValue }
+        : null,
     };
+  }
+
+  // Where each delivering site is, for the taxes that depend on it. The site context carries no country or region yet,
+  // so no site is located and a tax record keyed by where a line ships from or to finds nothing
+  static locationsOf(_sites: NatsSiteContext[]): PricingSiteLocation[] {
+    return [];
   }
 
   // Today's date where the sales organization's first delivering site is, which is the day its prices are valid for

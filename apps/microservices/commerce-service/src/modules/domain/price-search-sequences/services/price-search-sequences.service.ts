@@ -6,7 +6,7 @@ import { BadRequestException, ConflictException, NotFoundException } from '@vrit
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { priceSearchSequences } from '@/db/schema';
+import { PRICE_KEY_FIELD_ORDER, priceSearchSequences } from '@/db/schema';
 import { PriceSearchSequenceDto } from '../dto/entity/price-search-sequence.dto';
 import { CreatePriceSearchSequenceDto } from '../dto/request/create-price-search-sequence.dto';
 import type { PriceSearchStepInputDto } from '../dto/request/price-search-step-input.dto';
@@ -14,6 +14,7 @@ import { UpdatePriceSearchSequenceDto } from '../dto/request/update-price-search
 import {
   type PriceSearchSequenceRow,
   PriceSearchSequencesDomainRepository,
+  type PriceSearchStepRow,
 } from '../repositories/price-search-sequences.repository';
 
 @Injectable()
@@ -29,12 +30,12 @@ export class PriceSearchSequencesDomainService {
 
   // Creates a search sequence with its steps in the order given
   async create(data: CreatePriceSearchSequenceDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
-    PriceSearchSequencesDomainService.assertDistinctSteps(data.steps);
+    const steps = PriceSearchSequencesDomainService.orderedSteps(data.steps);
     await this.assertUnique(data.name, data.code);
 
     const entity = await this.repository.transaction(async () => {
       const created = await this.repository.create({ code: data.code, name: data.name });
-      await this.repository.replaceSteps(created.id, data.steps);
+      await this.repository.replaceSteps(created.id, steps);
       return created;
     });
 
@@ -49,12 +50,12 @@ export class PriceSearchSequencesDomainService {
   // Renames a search sequence and replaces its steps
   async update(id: string, data: Omit<UpdatePriceSearchSequenceDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.requireSequence(id);
-    PriceSearchSequencesDomainService.assertDistinctSteps(data.steps);
+    const steps = PriceSearchSequencesDomainService.orderedSteps(data.steps);
     await this.assertUnique(data.name, undefined, id);
 
     await this.repository.transaction(async () => {
       await this.repository.update(id, { name: data.name });
-      await this.repository.replaceSteps(id, data.steps);
+      await this.repository.replaceSteps(id, steps);
     });
 
     this.logger.log(`Updated price search sequence ${existing.code} (${id})`);
@@ -130,20 +131,23 @@ export class PriceSearchSequencesDomainService {
     }
   }
 
-  // A sequence searches each who-and-what pair once
-  private static assertDistinctSteps(steps: PriceSearchStepInputDto[]): void {
+  // The steps with each key in the fields' own order, so the same fields always read the same; a sequence looks for
+  // each set of fields once
+  private static orderedSteps(steps: PriceSearchStepInputDto[]): PriceSearchStepRow[] {
     const seen = new Set<string>();
-    for (const step of steps) {
-      const key = `${step.who}:${step.what}`;
+    return steps.map((step) => {
+      const keyFields = PRICE_KEY_FIELD_ORDER.filter((field) => step.keyFields.includes(field));
+      const key = keyFields.join('+');
       if (seen.has(key)) {
         throw new BadRequestException({
           label: 'Repeated Step',
-          detail: 'Each step of a search sequence must look in a different place.',
+          detail: 'Each step of a search sequence must look for a different set of fields.',
           errors: [{ field: 'steps', message: 'The same step appears twice' }],
         });
       }
       seen.add(key);
-    }
+      return { keyFields, isExclusive: step.isExclusive };
+    });
   }
 
   private static toDto(row: PriceSearchSequenceRow): PriceSearchSequenceDto {

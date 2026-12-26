@@ -2,10 +2,10 @@ import {
   PriceCalculationValues,
   PriceElementKindValues,
   PriceElementSourceValues,
+  type PriceKeyField,
+  PriceKeyFieldValues,
   PriceScaleBasisValues,
   PriceScaleTypeValues,
-  PriceSearchWhatValues,
-  PriceSearchWhoValues,
   PricingSchemeStepKindValues,
 } from '@/db/schema';
 import {
@@ -17,13 +17,15 @@ import {
   priceLine,
 } from './price-engine';
 
+const { CUSTOMER, SITE, PRICE_LIST, ITEM, CATEGORY } = PriceKeyFieldValues;
+const exclusive = (...keyFields: PriceKeyField[]) => ({ keyFields, isExclusive: true });
 const SEARCH = [
-  { who: PriceSearchWhoValues.CUSTOMER, what: PriceSearchWhatValues.ITEM },
-  { who: PriceSearchWhoValues.SITE, what: PriceSearchWhatValues.ITEM },
-  { who: PriceSearchWhoValues.PRICE_LIST, what: PriceSearchWhatValues.ITEM },
-  { who: PriceSearchWhoValues.EVERYONE, what: PriceSearchWhatValues.ITEM },
-  { who: PriceSearchWhoValues.EVERYONE, what: PriceSearchWhatValues.CATEGORY },
-  { who: PriceSearchWhoValues.EVERYONE, what: PriceSearchWhatValues.EVERYTHING },
+  exclusive(CUSTOMER, ITEM),
+  exclusive(SITE, ITEM),
+  exclusive(PRICE_LIST, ITEM),
+  exclusive(ITEM),
+  exclusive(CATEGORY),
+  exclusive(),
 ];
 
 const element = (id: string, overrides: Partial<EngineElement>): EngineElement => ({
@@ -66,6 +68,9 @@ const step = (
   label: null,
   fromStepNumber,
   toStepNumber,
+  isManual: false,
+  isRequired: false,
+  isStatistical: false,
 });
 const subtotal = (
   stepNumber: number,
@@ -78,16 +83,39 @@ const subtotal = (
   label: 'Net price',
   fromStepNumber,
   toStepNumber,
+  isManual: false,
+  isRequired: false,
+  isStatistical: false,
 });
+
+// The key a record's filled columns give it, in the fields' own order
+const keyOf = (keys: Partial<EngineRecord>): PriceKeyField[] => [
+  ...(keys.partyId ? [CUSTOMER] : []),
+  ...(keys.siteId ? [SITE] : []),
+  ...(keys.priceListId ? [PRICE_LIST] : []),
+  ...(keys.offeringVariantId ? [ITEM] : []),
+  ...(keys.categoryId ? [CATEGORY] : []),
+  ...(keys.taxClassId ? [PriceKeyFieldValues.ITEM_TAX_CLASS] : []),
+  ...(keys.departureCountryCode ? [PriceKeyFieldValues.DEPARTURE_COUNTRY] : []),
+  ...(keys.departureRegion ? [PriceKeyFieldValues.DEPARTURE_REGION] : []),
+  ...(keys.destinationCountryCode ? [PriceKeyFieldValues.DESTINATION_COUNTRY] : []),
+  ...(keys.destinationRegion ? [PriceKeyFieldValues.DESTINATION_REGION] : []),
+];
 
 const record = (id: string, of: EngineElement, overrides: Partial<EngineRecord>): EngineRecord => ({
   id,
   priceElementId: of.id,
+  keyFields: keyOf(overrides),
   partyId: null,
   siteId: null,
   priceListId: null,
   offeringVariantId: null,
   categoryId: null,
+  taxClassId: null,
+  departureCountryCode: null,
+  departureRegion: null,
+  destinationCountryCode: null,
+  destinationRegion: null,
   amount: null,
   percent: null,
   perQuantity: '1',
@@ -101,6 +129,9 @@ const record = (id: string, of: EngineElement, overrides: Partial<EngineRecord>)
 const BUYER: EngineBuyer = { partyId: 'sheshu', siteId: 'suchitra', priceListIds: ['city-outlets'] };
 const LINE: EngineLine = {
   offeringVariantId: 'paracetamol',
+  taxClassId: 'medicines-class',
+  departure: { countryCode: 'IN', region: 'Telangana' },
+  destination: { countryCode: 'IN', region: 'Telangana' },
   quantity: '1',
   // Sold by the strip; a box holds 10 strips
   unitsPerSalesUnit: new Map([
@@ -546,6 +577,247 @@ describe('priceLine', () => {
         priceLine([step(10, MRP), step(20, delivery)], [fee], BUYER, { ...LINE, quantity });
       expect(at('10')).toMatchObject({ netValue: 34000n });
       expect(at('20')).toMatchObject({ netValue: 60000n });
+    });
+  });
+
+  describe('step flags', () => {
+    const records = [record('r1', TRADE, { percent: 10 }), record('r2', MARKUP, { percent: 5 })];
+
+    it('never works out a manual step', () => {
+      const result = priceLine([step(10, MRP), { ...step(20, TRADE, 10), isManual: true }], records, BUYER, LINE);
+      expect(result).toMatchObject({ priced: true, netValue: 3000n });
+      expect(result.steps).toHaveLength(1);
+    });
+
+    it('leaves the line unpriced while a required step has no value', () => {
+      const result = priceLine([step(10, MRP), { ...step(20, TRADE, 10), isRequired: true }], [], BUYER, LINE);
+      expect(result).toMatchObject({ priced: false, reason: 'Trade discount must have a value for this item.' });
+    });
+
+    it('shows a statistical step without adding it, and lets another step be taken of it', () => {
+      const result = priceLine(
+        [step(10, MRP), { ...step(20, TRADE, 10), isStatistical: true }, step(30, MARKUP, 20)],
+        records,
+        BUYER,
+        LINE,
+      );
+      // The 10% discount of 300 is for information; the 5% markup of that -300 takes 15 off
+      expect(result.steps.map((entry) => [entry.value, entry.isStatistical])).toEqual([
+        [3000n, false],
+        [-300n, true],
+        [-15n, false],
+      ]);
+      expect(result).toMatchObject({ priced: true, netValue: 2985n });
+    });
+
+    it('does not let a statistical price stand as the price', () => {
+      const result = priceLine([{ ...step(10, MRP), isStatistical: true }], [], BUYER, LINE);
+      expect(result).toMatchObject({ priced: false });
+    });
+  });
+
+  describe('exclusion', () => {
+    const FESTIVAL = element('Festival discount', {
+      kind: PriceElementKindValues.DISCOUNT,
+      calculation: PriceCalculationValues.PERCENT,
+    });
+    const scheme = [step(10, MRP), step(20, TRADE, 10), step(30, FESTIVAL, 10), subtotal(40)];
+    const records = [record('r1', TRADE, { percent: 10 }), record('r2', FESTIVAL, { percent: 15 })];
+
+    it('gives both discounts with no exclusion rule', () => {
+      expect(priceLine(scheme, records, BUYER, LINE)).toMatchObject({ netValue: 2250n });
+    });
+
+    it('keeps only the discount that is best for the buyer', () => {
+      const result = priceLine(scheme, records, BUYER, LINE, [
+        { procedure: 'BEST_BETWEEN_ELEMENTS', elementIds: [TRADE.id, FESTIVAL.id], secondElementIds: [] },
+      ]);
+      expect(result).toMatchObject({ priced: true, netValue: 2550n });
+      expect(result.steps.map((entry) => [entry.name, entry.isExcluded])).toEqual([
+        ['MRP', false],
+        ['Trade discount', true],
+        ['Festival discount', false],
+        ['Net price', false],
+      ]);
+    });
+
+    it('keeps the least favourable one when told to', () => {
+      const result = priceLine(scheme, records, BUYER, LINE, [
+        { procedure: 'LEAST_BETWEEN_ELEMENTS', elementIds: [TRADE.id, FESTIVAL.id], secondElementIds: [] },
+      ]);
+      expect(result).toMatchObject({ netValue: 2700n });
+    });
+
+    it('sets two groups against each other by their totals', () => {
+      const result = priceLine(scheme, records, BUYER, LINE, [
+        { procedure: 'BEST_BETWEEN_GROUPS', elementIds: [TRADE.id], secondElementIds: [FESTIVAL.id] },
+      ]);
+      expect(result).toMatchObject({ netValue: 2550n });
+    });
+
+    it('drops the second group whenever the first applies', () => {
+      const result = priceLine(scheme, records, BUYER, LINE, [
+        { procedure: 'EXCLUSIVE', elementIds: [TRADE.id], secondElementIds: [FESTIVAL.id] },
+      ]);
+      expect(result).toMatchObject({ netValue: 2700n });
+    });
+
+    it('leaves a lone discount alone', () => {
+      const result = priceLine(scheme, [records[0]], BUYER, LINE, [
+        { procedure: 'BEST_BETWEEN_ELEMENTS', elementIds: [TRADE.id, FESTIVAL.id], secondElementIds: [] },
+      ]);
+      expect(result).toMatchObject({ netValue: 2700n });
+    });
+  });
+
+  describe('free keys', () => {
+    it('matches a record keyed by several fields at once', () => {
+      const keyed = element('Keyed discount', {
+        kind: PriceElementKindValues.DISCOUNT,
+        calculation: PriceCalculationValues.PERCENT,
+        search: [exclusive(CUSTOMER, CATEGORY), exclusive(CATEGORY)],
+      });
+      const records = [
+        record('general', keyed, { categoryId: 'medicines', percent: 5 }),
+        record('own', keyed, { partyId: 'sheshu', categoryId: 'medicines', percent: 9 }),
+      ];
+      const forSheshu = priceLine([step(10, MRP), step(20, keyed, 10)], records, BUYER, LINE);
+      expect(forSheshu.steps[1].recordId).toBe('own');
+      const forAnother = priceLine([step(10, MRP), step(20, keyed, 10)], records, { ...BUYER, partyId: 'other' }, LINE);
+      expect(forAnother.steps[1].recordId).toBe('general');
+    });
+
+    it('prefers the nearest category among records of one step', () => {
+      const result = priceLine(
+        [step(10, MRP), step(20, TRADE, 10)],
+        [
+          record('far', TRADE, { categoryId: 'medicines', percent: 5 }),
+          record('near', TRADE, { categoryId: 'tablets', percent: 7 }),
+        ],
+        BUYER,
+        LINE,
+      );
+      expect(result.steps[1].recordId).toBe('near');
+    });
+
+    it('applies every record found while its steps are not exclusive', () => {
+      const stacked = element('Stacked discount', {
+        kind: PriceElementKindValues.DISCOUNT,
+        calculation: PriceCalculationValues.PERCENT,
+        search: [
+          { keyFields: [ITEM], isExclusive: false },
+          { keyFields: [CATEGORY], isExclusive: false },
+          { keyFields: [], isExclusive: true },
+        ],
+      });
+      const records = [
+        record('item', stacked, { offeringVariantId: 'paracetamol', percent: 10 }),
+        record('category', stacked, { categoryId: 'tablets', percent: 5 }),
+        record('all', stacked, { percent: 2 }),
+      ];
+      const result = priceLine([step(10, MRP), step(20, stacked, 10)], records, BUYER, LINE);
+      // 10% + 5% + 2% of 3000
+      expect(result.steps.slice(1).map((entry) => [entry.recordId, entry.value])).toEqual([
+        ['item', -300n],
+        ['category', -150n],
+        ['all', -60n],
+      ]);
+      expect(result).toMatchObject({ priced: true, netValue: 2490n });
+
+      const best = priceLine([step(10, MRP), step(20, stacked, 10)], records, BUYER, LINE, [
+        { procedure: 'BEST_WITHIN_ELEMENT', elementIds: [stacked.id], secondElementIds: [] },
+      ]);
+      expect(best).toMatchObject({ netValue: 2700n });
+      expect(best.steps.slice(1).map((entry) => entry.isExcluded)).toEqual([false, true, true]);
+
+      const least = priceLine([step(10, MRP), step(20, stacked, 10)], records, BUYER, LINE, [
+        { procedure: 'LEAST_WITHIN_ELEMENT', elementIds: [stacked.id], secondElementIds: [] },
+      ]);
+      expect(least).toMatchObject({ netValue: 2940n });
+    });
+
+    it('stops at the first exclusive step that finds a record', () => {
+      const result = priceLine(
+        [step(10, MRP), step(20, TRADE, 10)],
+        [
+          record('item', TRADE, { offeringVariantId: 'paracetamol', percent: 10 }),
+          record('category', TRADE, { categoryId: 'tablets', percent: 5 }),
+        ],
+        BUYER,
+        LINE,
+      );
+      expect(result.steps).toHaveLength(2);
+      expect(result).toMatchObject({ netValue: 2700n });
+    });
+  });
+
+  describe('tax', () => {
+    const { ITEM_TAX_CLASS, DEPARTURE_REGION, DESTINATION_REGION, DEPARTURE_COUNTRY, DESTINATION_COUNTRY } =
+      PriceKeyFieldValues;
+    const tax = (id: string, search: ReturnType<typeof exclusive>[], included = false) =>
+      element(id, {
+        kind: PriceElementKindValues.TAX,
+        calculation: included ? PriceCalculationValues.PERCENT_INCLUDED : PriceCalculationValues.PERCENT,
+        search,
+      });
+    const sameState = [exclusive(ITEM_TAX_CLASS, DEPARTURE_REGION, DESTINATION_REGION)];
+    const CGST = tax('CGST', sameState);
+    const SGST = tax('SGST', sameState);
+    const IGST = tax('IGST', [exclusive(ITEM_TAX_CLASS, DEPARTURE_COUNTRY, DESTINATION_COUNTRY)]);
+    const inTelangana = { taxClassId: 'medicines-class', departureRegion: 'Telangana', destinationRegion: 'Telangana' };
+    const records = [
+      record('cgst', CGST, { ...inTelangana, percent: 6 }),
+      record('sgst', SGST, { ...inTelangana, percent: 6 }),
+      record('igst', IGST, {
+        taxClassId: 'medicines-class',
+        departureCountryCode: 'IN',
+        destinationCountryCode: 'IN',
+        percent: 12,
+      }),
+    ];
+    const net = [step(10, PRICE), subtotal(20)];
+    const price = record('p', PRICE, { amount: 10000n });
+
+    it('adds tax on top of the net value, found by tax class and the states the line ships between', () => {
+      const result = priceLine(
+        [...net, step(30, CGST, 20), step(40, SGST, 20), subtotal(50)],
+        [price, ...records],
+        BUYER,
+        LINE,
+      );
+      expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 1200n, grossValue: 11200n });
+      expect(result.steps.map((entry) => [entry.name, entry.value, entry.isTax])).toEqual([
+        ['Price', 10000n, false],
+        ['Net price', 10000n, false],
+        ['CGST', 600n, true],
+        ['SGST', 600n, true],
+        ['Net price', 11200n, false],
+      ]);
+    });
+
+    it('finds no same-state tax for a line shipped to another state', () => {
+      const result = priceLine([...net, step(30, CGST, 20), step(40, SGST, 20)], [price, ...records], BUYER, {
+        ...LINE,
+        destination: { countryCode: 'IN', region: 'Karnataka' },
+      });
+      expect(result).toMatchObject({ netValue: 10000n, taxValue: 0n, grossValue: 10000n });
+    });
+
+    it('works tax back out of a price that already includes it', () => {
+      const included = tax('GST included', [exclusive(ITEM_TAX_CLASS)], true);
+      // 112.00 including 12% holds 12.00 of tax
+      const result = priceLine(
+        [step(10, PRICE), step(20, included, 10)],
+        [record('p', PRICE, { amount: 11200n }), record('t', included, { taxClassId: 'medicines-class', percent: 12 })],
+        BUYER,
+        LINE,
+      );
+      expect(result).toMatchObject({ priced: true, netValue: 10000n, taxValue: 1200n, grossValue: 11200n });
+    });
+
+    it('gives the net price per unit, not the price with tax', () => {
+      const result = priceLine([...net, step(30, IGST, 20)], [price, ...records], BUYER, { ...LINE, quantity: '4' });
+      expect(result).toMatchObject({ netValue: 40000n, taxValue: 4800n, grossValue: 44800n, unitPrice: 10000n });
     });
   });
 });

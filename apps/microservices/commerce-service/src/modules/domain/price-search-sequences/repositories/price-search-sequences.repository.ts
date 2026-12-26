@@ -2,17 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { eq, getColumns, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  type PriceKeyField,
   type PriceSearchSequence,
-  type PriceSearchWhat,
-  type PriceSearchWho,
   priceElements,
   priceSearchSequenceSteps,
   priceSearchSequences,
 } from '@/db/schema';
 
 export interface PriceSearchStepRow {
-  who: PriceSearchWho;
-  what: PriceSearchWhat;
+  keyFields: PriceKeyField[];
+  isExclusive: boolean;
 }
 
 export type PriceSearchSequenceRow = PriceSearchSequence & {
@@ -35,8 +34,8 @@ export class PriceSearchSequencesDomainRepository extends PrimaryBaseRepository<
       steps.map((step, index) => ({
         priceSearchSequenceId: sequenceId,
         sortOrder: index,
-        who: step.who,
-        what: step.what,
+        keyFields: step.keyFields,
+        isExclusive: step.isExclusive,
       })),
     );
   }
@@ -97,8 +96,8 @@ export class PriceSearchSequencesDomainRepository extends PrimaryBaseRepository<
     return this.db
       .select({
         steps: sql<PriceSearchStepRow[]>`coalesce(json_agg(json_build_object(
-          'who', ${priceSearchSequenceSteps.who},
-          'what', ${priceSearchSequenceSteps.what}
+          'keyFields', to_json(${priceSearchSequenceSteps.keyFields}),
+          'isExclusive', ${priceSearchSequenceSteps.isExclusive}
         ) order by ${priceSearchSequenceSteps.sortOrder}), '[]'::json)`.as('steps'),
       })
       .from(priceSearchSequenceSteps)

@@ -257,6 +257,12 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.packagingTypes', query);
   }
 
+  // Returns exclusion group options for select dropdowns
+  selectPriceExclusionGroups(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.priceExclusionGroups');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.priceExclusionGroups', query);
+  }
+
   // Returns price list options for select dropdowns
   selectPriceLists(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.priceLists');

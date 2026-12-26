@@ -58,6 +58,7 @@ import {
   ApiPaymentTermsSelect,
   ApiPosTerminalsSelect,
   ApiPriceElementsSelect,
+  ApiPriceExclusionGroupsSelect,
   ApiPriceListsSelect,
   ApiPriceSearchSequencesSelect,
   ApiPricingSchemesSelect,
@@ -362,6 +363,13 @@ export class SelectApiController {
   }
 
   // Returns price list options for select dropdowns
+  @Get('price-exclusion-groups')
+  @ApiPriceExclusionGroupsSelect()
+  selectPriceExclusionGroups(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/price-exclusion-groups');
+    return this.service.selectPriceExclusionGroups(query);
+  }
+
   @Get('price-lists')
   @ApiPriceListsSelect()
   selectPriceLists(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {

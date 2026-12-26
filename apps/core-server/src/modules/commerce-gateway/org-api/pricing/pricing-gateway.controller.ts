@@ -1,14 +1,18 @@
 import { CreatePriceElementDto } from '@commerce/pricing/dto/request/create-price-element.dto';
+import { CreatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/create-price-exclusion-group.dto';
 import { CreatePriceListDto } from '@commerce/pricing/dto/request/create-price-list.dto';
 import { CreatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/create-price-search-sequence.dto';
 import { CreatePricingSchemeDto } from '@commerce/pricing/dto/request/create-pricing-scheme.dto';
 import { SetPricingActiveDto } from '@commerce/pricing/dto/request/set-pricing-active.dto';
 import { UpdatePriceElementDto } from '@commerce/pricing/dto/request/update-price-element.dto';
+import { UpdatePriceExclusionGroupDto } from '@commerce/pricing/dto/request/update-price-exclusion-group.dto';
 import { UpdatePriceListDto } from '@commerce/pricing/dto/request/update-price-list.dto';
 import { UpdatePriceSearchSequenceDto } from '@commerce/pricing/dto/request/update-price-search-sequence.dto';
 import { UpdatePricingSchemeDto } from '@commerce/pricing/dto/request/update-pricing-scheme.dto';
 import type { PriceElementResponseDto } from '@commerce/pricing/dto/response/price-element-response.dto';
 import type { PriceElementTableResponseDto } from '@commerce/pricing/dto/response/price-element-table-response.dto';
+import type { PriceExclusionGroupResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-response.dto';
+import type { PriceExclusionGroupTableResponseDto } from '@commerce/pricing/dto/response/price-exclusion-group-table-response.dto';
 import type { PriceListResponseDto } from '@commerce/pricing/dto/response/price-list-response.dto';
 import type { PriceListTableResponseDto } from '@commerce/pricing/dto/response/price-list-table-response.dto';
 import type { PriceSearchSequenceResponseDto } from '@commerce/pricing/dto/response/price-search-sequence-response.dto';
@@ -37,15 +41,19 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import {
   ApiCreatePriceElement,
+  ApiCreatePriceExclusionGroup,
   ApiCreatePriceList,
   ApiCreatePriceSearchSequence,
   ApiCreatePricingScheme,
   ApiDeletePriceElement,
+  ApiDeletePriceExclusionGroup,
   ApiDeletePriceList,
   ApiDeletePriceSearchSequence,
   ApiDeletePricingScheme,
   ApiFindPriceElementById,
   ApiFindPriceElementsForTable,
+  ApiFindPriceExclusionGroupById,
+  ApiFindPriceExclusionGroupsForTable,
   ApiFindPriceListById,
   ApiFindPriceListsForTable,
   ApiFindPriceSearchSequenceById,
@@ -56,6 +64,7 @@ import {
   ApiSetPriceListActive,
   ApiSetPricingSchemeActive,
   ApiUpdatePriceElement,
+  ApiUpdatePriceExclusionGroup,
   ApiUpdatePriceList,
   ApiUpdatePriceSearchSequence,
   ApiUpdatePricingScheme,
@@ -71,6 +80,18 @@ export class PricingGatewayController {
   private readonly logger = new Logger(PricingGatewayController.name);
 
   constructor(private readonly service: PricingGatewayService) {}
+
+  // Creates an exclusion group
+  @Post('exclusion-groups')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermission(ORG_PRICING.exclusionGroups.add)
+  @ApiCreatePriceExclusionGroup()
+  createPriceExclusionGroup(
+    @Body() dto: CreatePriceExclusionGroupDto,
+  ): Promise<CreateResponseDto<PricingCreateResponseDto>> {
+    this.logger.log('POST /commerce-api/org/pricing/exclusion-groups');
+    return this.service.createPriceExclusionGroup(dto);
+  }
 
   // Creates a price list
   @Post('price-lists')
@@ -112,6 +133,18 @@ export class PricingGatewayController {
   createPricingScheme(@Body() dto: CreatePricingSchemeDto): Promise<CreateResponseDto<PricingCreateResponseDto>> {
     this.logger.log('POST /commerce-api/org/pricing/schemes');
     return this.service.createPricingScheme(dto);
+  }
+
+  // Updates an exclusion group
+  @Patch('exclusion-groups/:id')
+  @RequirePermission(ORG_PRICING.exclusionGroups.edit)
+  @ApiUpdatePriceExclusionGroup()
+  updatePriceExclusionGroup(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdatePriceExclusionGroupDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/org/pricing/exclusion-groups/${id}`);
+    return this.service.updatePriceExclusionGroup(id, dto);
   }
 
   // Updates a price list
@@ -198,6 +231,15 @@ export class PricingGatewayController {
     return this.service.setPricingSchemeActive(id, dto.isActive);
   }
 
+  // Returns an exclusion group by ID
+  @Get('exclusion-groups/:id')
+  @RequirePermission(ORG_PRICING.exclusionGroups.view)
+  @ApiFindPriceExclusionGroupById()
+  findPriceExclusionGroupById(@Param('id', new ParseUUIDPipe()) id: string): Promise<PriceExclusionGroupResponseDto> {
+    this.logger.log(`GET /commerce-api/org/pricing/exclusion-groups/${id}`);
+    return this.service.findPriceExclusionGroupById(id);
+  }
+
   // Returns a price list by ID
   @Get('price-lists/:id')
   @RequirePermission(ORG_PRICING.priceLists.view)
@@ -234,6 +276,15 @@ export class PricingGatewayController {
     return this.service.findPricingSchemeById(id);
   }
 
+  // Returns paginated exclusion groups for the data table
+  @Get('exclusion-groups/table')
+  @RequirePermission(ORG_PRICING.exclusionGroups.view)
+  @ApiFindPriceExclusionGroupsForTable()
+  getPriceExclusionGroupsTable(@UserId() userId: string): Promise<PriceExclusionGroupTableResponseDto> {
+    this.logger.log('GET /commerce-api/org/pricing/exclusion-groups/table');
+    return this.service.findPriceExclusionGroupsForTable(userId);
+  }
+
   // Returns paginated price lists for the data table
   @Get('price-lists/table')
   @RequirePermission(ORG_PRICING.priceLists.view)
@@ -268,6 +319,15 @@ export class PricingGatewayController {
   getPricingSchemesTable(@UserId() userId: string): Promise<PricingSchemeTableResponseDto> {
     this.logger.log('GET /commerce-api/org/pricing/schemes/table');
     return this.service.findPricingSchemesForTable(userId);
+  }
+
+  // Deletes an exclusion group
+  @Delete('exclusion-groups/:id')
+  @RequirePermission(ORG_PRICING.exclusionGroups.delete)
+  @ApiDeletePriceExclusionGroup()
+  deletePriceExclusionGroup(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/org/pricing/exclusion-groups/${id}`);
+    return this.service.deletePriceExclusionGroup(id);
   }
 
   // Deletes a price list

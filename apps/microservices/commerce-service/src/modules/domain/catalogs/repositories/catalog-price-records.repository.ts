@@ -11,15 +11,15 @@ import {
   offeringVariants,
   type PriceCalculation,
   type PriceElementSource,
+  type PriceKeyField,
   type PriceScaleBasis,
   type PriceScaleType,
-  type PriceSearchWhat,
-  type PriceSearchWho,
   parties,
   priceElements,
   priceLists,
   priceSearchSequenceSteps,
   pricingSchemeSteps,
+  taxClasses,
   uom,
 } from '@/db/schema';
 import type { CatalogPriceRecordRow, CatalogPriceRecordScaleRow } from '../dto/entity/catalog-price-record.dto';
@@ -45,6 +45,11 @@ export interface RecordKey {
   priceListId: string | null;
   offeringVariantId: string | null;
   categoryId: string | null;
+  taxClassId: string | null;
+  departureCountryCode: string | null;
+  departureRegion: string | null;
+  destinationCountryCode: string | null;
+  destinationRegion: string | null;
 }
 
 const recordUnit = alias(uom, 'record_unit');
@@ -125,20 +130,13 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
     return row;
   }
 
-  // Whether a search sequence looks for records of this who-and-what
-  async sequenceSearches(sequenceId: string, who: PriceSearchWho, what: PriceSearchWhat): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: priceSearchSequenceSteps.id })
+  // The sets of key fields a search sequence looks for, one per step
+  async findSequenceKeys(sequenceId: string): Promise<PriceKeyField[][]> {
+    const rows = await this.db
+      .select({ keyFields: priceSearchSequenceSteps.keyFields })
       .from(priceSearchSequenceSteps)
-      .where(
-        and(
-          eq(priceSearchSequenceSteps.priceSearchSequenceId, sequenceId),
-          eq(priceSearchSequenceSteps.who, who),
-          eq(priceSearchSequenceSteps.what, what),
-        ),
-      )
-      .limit(1);
-    return row !== undefined;
+      .where(eq(priceSearchSequenceSteps.priceSearchSequenceId, sequenceId));
+    return rows.map((row) => row.keyFields);
   }
 
   // Whether another record with the same key is valid on any day of the given period
@@ -155,6 +153,11 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
           sameOrNull(catalogPriceRecords.priceListId, key.priceListId),
           sameOrNull(catalogPriceRecords.offeringVariantId, key.offeringVariantId),
           sameOrNull(catalogPriceRecords.categoryId, key.categoryId),
+          sameOrNull(catalogPriceRecords.taxClassId, key.taxClassId),
+          sameOrNull(catalogPriceRecords.departureCountryCode, key.departureCountryCode),
+          sameOrNull(catalogPriceRecords.departureRegion, key.departureRegion),
+          sameOrNull(catalogPriceRecords.destinationCountryCode, key.destinationCountryCode),
+          sameOrNull(catalogPriceRecords.destinationRegion, key.destinationRegion),
           validTo === null ? undefined : lte(catalogPriceRecords.validFrom, validTo),
           or(isNull(catalogPriceRecords.validTo), gte(catalogPriceRecords.validTo, validFrom)),
           excludeId ? ne(catalogPriceRecords.id, excludeId) : undefined,
@@ -187,7 +190,7 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
     return row;
   }
 
-  // Whether the named party, price list, variant and category exist in this organization
+  // Whether the named party, price list, variant, category and tax class exist in this organization
   async keyRefsExist(key: RecordKey): Promise<boolean> {
     const checks: Promise<unknown[]>[] = [];
     if (key.partyId) checks.push(this.db.select({ id: parties.id }).from(parties).where(eq(parties.id, key.partyId)));
@@ -209,6 +212,9 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
     }
     if (key.categoryId) {
       checks.push(this.db.select({ id: categories.id }).from(categories).where(eq(categories.id, key.categoryId)));
+    }
+    if (key.taxClassId) {
+      checks.push(this.db.select({ id: taxClasses.id }).from(taxClasses).where(eq(taxClasses.id, key.taxClassId)));
     }
     const results = await Promise.all(checks);
     return results.every((rows) => rows.length > 0);
@@ -236,6 +242,7 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
       variantCode: offeringVariants.code,
       offeringName: offerings.name,
       categoryName: categories.name,
+      taxClassName: taxClasses.name,
       uomSymbol: recordUnit.symbol,
       scaleUomSymbol: scaleUnit.symbol,
     };
@@ -249,6 +256,7 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
       { table: offeringVariants, on: eq(offeringVariants.id, catalogPriceRecords.offeringVariantId) },
       { table: offerings, on: eq(offerings.id, offeringVariants.offeringId) },
       { table: categories, on: eq(categories.id, catalogPriceRecords.categoryId) },
+      { table: taxClasses, on: eq(taxClasses.id, catalogPriceRecords.taxClassId) },
       { table: recordUnit, on: eq(recordUnit.id, catalogPriceRecords.uomId) },
       { table: scaleUnit, on: eq(scaleUnit.id, catalogPriceRecords.scaleUomId) },
     ];

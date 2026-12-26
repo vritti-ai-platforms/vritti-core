@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsString, MaxLength, MinLength, ValidateNested } from 'class-validator';
+import { PricingSchemeExclusionDto } from './pricing-scheme-exclusion.dto';
 import { PricingSchemeStepDto } from './pricing-scheme-step.dto';
 
 export class UpdatePricingSchemeDto {
@@ -19,4 +20,11 @@ export class UpdatePricingSchemeDto {
   @ValidateNested({ each: true })
   @Type(() => PricingSchemeStepDto)
   steps: PricingSchemeStepDto[];
+
+  @ApiProperty({ type: [PricingSchemeExclusionDto], description: 'Exclusion rules, in the order they are applied' })
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PricingSchemeExclusionDto)
+  exclusions: PricingSchemeExclusionDto[];
 }

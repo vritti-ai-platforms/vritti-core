@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { PriceElementSourceValues } from '@/db/schema';
-import { type EngineBuyer, type PricedLine, priceLine } from '../pricing/price-engine';
+import { type EngineBuyer, type EnginePlace, type PricedLine, priceLine } from '../pricing/price-engine';
 import { CatalogPricingDomainRepository, type VariantUnitSizeRow } from '../repositories/catalog-pricing.repository';
 import { CatalogsDomainService } from './catalogs.service';
 
@@ -21,6 +21,11 @@ export interface PricedListing {
 export interface PricingLine {
   code: string;
   quantity: number;
+}
+
+// Where a site is, as far as tax records can name it
+export interface PricingSiteLocation extends EnginePlace {
+  siteId: string;
 }
 
 export interface CatalogPrices {
@@ -46,22 +51,41 @@ export class CatalogPricingDomainService {
     siteId: string | null;
     onDate: string;
     lines: PricingLine[];
+    // Where the delivering sites are, which is where each line ships from; a site left out is not known
+    siteLocations: PricingSiteLocation[];
+    // Where the goods go; when left out a line stays where it ships from, as a sale over the counter does
+    destination?: EnginePlace;
   }): Promise<CatalogPrices> {
     const catalog = await this.catalogs.requireCatalog(input.catalogId);
     const quantities = new Map(input.lines.map((line) => [line.code, line.quantity]));
     const listings = await this.repository.findListings(catalog.id, [...quantities.keys()]);
 
-    const steps = await this.repository.findSchemeSteps(catalog.pricingSchemeId);
-    const recordElementIds = steps.flatMap((step) =>
-      step.element && step.element.source === PriceElementSourceValues.RECORD ? [step.element.id] : [],
-    );
-    const [records, priceListIds, categoryChains] = await Promise.all([
-      this.repository.findRecords(catalog.id, recordElementIds, input.onDate),
+    // Everything that does not depend on the listings' categories is read at once; the records come last, narrowed to
+    // the buyer and the lines, so a large catalog costs no more than the lines priced
+    const [steps, exclusions, priceListIds, categoryChains] = await Promise.all([
+      this.repository.findSchemeSteps(catalog.pricingSchemeId),
+      this.repository.findExclusions(catalog.pricingSchemeId),
       this.repository.findPriceListIds(catalog.id, input.partyId, input.siteId),
       this.repository.findCategoryChains([
         ...new Set(listings.flatMap((listing) => (listing.categoryId ? [listing.categoryId] : []))),
       ]),
     ]);
+    const destinations = input.destination ? [input.destination] : input.siteLocations;
+    const recordElementIds = steps.flatMap((step) =>
+      step.element && step.element.source === PriceElementSourceValues.RECORD ? [step.element.id] : [],
+    );
+    const records = await this.repository.findRecords(catalog.id, recordElementIds, input.onDate, {
+      partyId: input.partyId,
+      siteId: input.siteId,
+      priceListIds,
+      offeringVariantIds: [...new Set(listings.map((listing) => listing.offeringVariantId))],
+      categoryIds: [...new Set([...categoryChains.values()].flat())],
+      taxClassIds: [...new Set(listings.map((listing) => listing.taxClassId))],
+      departureCountryCodes: [...new Set(input.siteLocations.map((site) => site.countryCode))],
+      departureRegions: CatalogPricingDomainService.regionsOf(input.siteLocations),
+      destinationCountryCodes: [...new Set(destinations.map((place) => place.countryCode))],
+      destinationRegions: CatalogPricingDomainService.regionsOf(destinations),
+    });
     const buyer: EngineBuyer = { partyId: input.partyId, siteId: input.siteId, priceListIds };
     const units = await this.unitsPerSalesUnit(
       listings.map((listing) => ({ offeringVariantId: listing.offeringVariantId, salesUomId: listing.salesUomId })),
@@ -76,6 +100,10 @@ export class CatalogPricingDomainService {
       const unitsPerSalesUnit = units.get(listing.offeringVariantId);
       if (quantity === undefined || !unitsPerSalesUnit) continue;
       const categoryIds = listing.categoryId ? categoryChains.get(listing.categoryId) : undefined;
+      // A line ships from its listing's delivering site, or from the buyer's chosen store when the listing names none
+      const shipsFrom = listing.deliveringSiteId === null ? input.siteId : listing.deliveringSiteId;
+      const located = input.siteLocations.find((site) => site.siteId === shipsFrom);
+      const departure = located ? { countryCode: located.countryCode, region: located.region } : null;
       priced.set(listing.code, {
         listingId: listing.listingId,
         offeringVariantId: listing.offeringVariantId,
@@ -84,15 +112,24 @@ export class CatalogPricingDomainService {
         offeringName: listing.offeringName,
         deliveringSiteId: listing.deliveringSiteId,
         isSellable: listing.isSellable,
-        price: priceLine(steps, records, buyer, {
-          offeringVariantId: listing.offeringVariantId,
-          quantity: String(quantity),
-          unitsPerSalesUnit,
-          categoryIds: categoryIds ?? [],
-          mrp: listing.mrpCurrencyCode === catalog.currencyCode ? listing.mrpAmount : null,
-          // Cost comes from the delivering site's valuation price, which is not kept yet
-          cost: null,
-        }),
+        price: priceLine(
+          steps,
+          records,
+          buyer,
+          {
+            offeringVariantId: listing.offeringVariantId,
+            taxClassId: listing.taxClassId,
+            departure,
+            destination: input.destination ? input.destination : departure,
+            quantity: String(quantity),
+            unitsPerSalesUnit,
+            categoryIds: categoryIds ?? [],
+            mrp: listing.mrpCurrencyCode === catalog.currencyCode ? listing.mrpAmount : null,
+            // Cost comes from the delivering site's valuation price, which is not kept yet
+            cost: null,
+          },
+          exclusions,
+        ),
       });
     }
 
@@ -121,6 +158,10 @@ export class CatalogPricingDomainService {
       if (factor !== undefined) result.get(row.offeringVariantId)?.set(row.uomId, factor);
     }
     return result;
+  }
+
+  private static regionsOf(places: EnginePlace[]): string[] {
+    return [...new Set(places.flatMap((place) => (place.region ? [place.region] : [])))];
   }
 
   private static factorOf(row: VariantUnitSizeRow): string | undefined {

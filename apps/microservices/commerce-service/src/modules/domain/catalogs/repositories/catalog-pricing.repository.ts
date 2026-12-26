@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, gte, inArray, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
-import { alias } from '@vritti/api-sdk/drizzle-pg-core';
+import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   catalogListings,
   catalogPriceRecordScales,
@@ -13,13 +13,15 @@ import {
   offerings,
   offeringVariants,
   priceElements,
+  priceExclusionGroupElements,
   priceListMembers,
   priceSearchSequenceSteps,
+  pricingSchemeExclusions,
   pricingSchemeSteps,
   stockUnitsPerUnit,
   uom,
 } from '@/db/schema';
-import type { EngineElement, EngineRecord, EngineStep } from '../pricing/price-engine';
+import type { EngineElement, EngineExclusion, EngineRecord, EngineStep } from '../pricing/price-engine';
 
 export interface PricingListingRow {
   listingId: string;
@@ -28,6 +30,7 @@ export interface PricingListingRow {
   code: string;
   offeringName: string;
   salesUomId: string;
+  taxClassId: string;
   categoryId: string | null;
   isSellable: boolean;
   deliveringSiteId: string | null;
@@ -53,6 +56,20 @@ export interface VariantUnitSizeRow {
   stockUnitsPerUnit: string | null;
 }
 
+// The buyer and line values a record's key columns can hold to be of use to a pricing run
+export interface PricingRecordKeys {
+  partyId: string | null;
+  siteId: string | null;
+  priceListIds: string[];
+  offeringVariantIds: string[];
+  categoryIds: string[];
+  taxClassIds: string[];
+  departureCountryCodes: string[];
+  departureRegions: string[];
+  destinationCountryCodes: string[];
+  destinationRegions: string[];
+}
+
 // Reads what the price engine needs: a catalog's records and everything they are matched against
 @Injectable()
 export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof catalogPriceRecords> {
@@ -69,6 +86,9 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         label: pricingSchemeSteps.label,
         fromStepNumber: pricingSchemeSteps.fromStepNumber,
         toStepNumber: pricingSchemeSteps.toStepNumber,
+        isManual: pricingSchemeSteps.isManual,
+        isRequired: pricingSchemeSteps.isRequired,
+        isStatistical: pricingSchemeSteps.isStatistical,
         elementId: priceElements.id,
         elementName: priceElements.name,
         elementKind: priceElements.kind,
@@ -91,8 +111,8 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         : await this.db
             .select({
               sequenceId: priceSearchSequenceSteps.priceSearchSequenceId,
-              who: priceSearchSequenceSteps.who,
-              what: priceSearchSequenceSteps.what,
+              keyFields: priceSearchSequenceSteps.keyFields,
+              isExclusive: priceSearchSequenceSteps.isExclusive,
             })
             .from(priceSearchSequenceSteps)
             .where(inArray(priceSearchSequenceSteps.priceSearchSequenceId, sequenceIds))
@@ -118,7 +138,7 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
                 scaleType: step.elementScaleType,
                 search: searches
                   .filter((search) => search.sequenceId === step.searchSequenceId)
-                  .map((search) => ({ who: search.who, what: search.what })),
+                  .map((search) => ({ keyFields: search.keyFields, isExclusive: search.isExclusive })),
               }
             : null;
         return {
@@ -128,8 +148,44 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
           label: step.label,
           fromStepNumber: step.fromStepNumber,
           toStepNumber: step.toStepNumber,
+          isManual: step.isManual,
+          isRequired: step.isRequired,
+          isStatistical: step.isStatistical,
         };
       });
+  }
+
+  // A pricing scheme's exclusion rules in the order they apply, each with the price elements of its groups
+  async findExclusions(pricingSchemeId: string): Promise<EngineExclusion[]> {
+    const rules = await this.db
+      .select({
+        procedure: pricingSchemeExclusions.procedure,
+        groupId: pricingSchemeExclusions.priceExclusionGroupId,
+        secondGroupId: pricingSchemeExclusions.secondPriceExclusionGroupId,
+      })
+      .from(pricingSchemeExclusions)
+      .where(eq(pricingSchemeExclusions.pricingSchemeId, pricingSchemeId))
+      .orderBy(asc(pricingSchemeExclusions.sortOrder));
+    if (rules.length === 0) return [];
+
+    const groupIds = [
+      ...new Set(rules.flatMap((rule) => (rule.secondGroupId ? [rule.groupId, rule.secondGroupId] : [rule.groupId]))),
+    ];
+    const members = await this.db
+      .select({
+        groupId: priceExclusionGroupElements.priceExclusionGroupId,
+        priceElementId: priceExclusionGroupElements.priceElementId,
+      })
+      .from(priceExclusionGroupElements)
+      .where(inArray(priceExclusionGroupElements.priceExclusionGroupId, groupIds));
+    const elementsOf = (groupId: string | null) =>
+      members.flatMap((member) => (member.groupId === groupId ? [member.priceElementId] : []));
+
+    return rules.map((rule) => ({
+      procedure: rule.procedure,
+      elementIds: elementsOf(rule.groupId),
+      secondElementIds: elementsOf(rule.secondGroupId),
+    }));
   }
 
   // A catalog's listings of the given variants, each with its offering, category and MRP
@@ -143,6 +199,7 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         code: offeringVariants.code,
         offeringName: offerings.name,
         salesUomId: offeringVariants.salesUomId,
+        taxClassId: offeringVariants.taxClassId,
         categoryId: offerings.categoryId,
         isSellable: sql<boolean>`${catalogListings.isActive} and ${offeringVariants.isActive} and ${offeringVariants.isOfferingActive}`,
         deliveringSiteId: catalogListings.deliveringSiteId,
@@ -228,18 +285,33 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
     return [...new Set(rows.map((row) => row.priceListId))];
   }
 
-  // A catalog's records for the given elements that are valid on a day, each with its scales
-  async findRecords(catalogId: string, priceElementIds: string[], onDate: string): Promise<EngineRecord[]> {
+  // A catalog's records for the given elements that are valid on a day and can match the buyer and the lines being
+  // priced, each with its scales. A key column a record leaves empty matches anyone; a filled one must be among the
+  // values on offer, so the rows read grow with the lines priced, not with the catalog
+  async findRecords(
+    catalogId: string,
+    priceElementIds: string[],
+    onDate: string,
+    keys: PricingRecordKeys,
+  ): Promise<EngineRecord[]> {
     if (priceElementIds.length === 0) return [];
+    const oneOf = (column: AnyPgColumn, values: string[]) =>
+      values.length === 0 ? isNull(column) : or(isNull(column), inArray(column, values));
     const records = await this.db
       .select({
         id: catalogPriceRecords.id,
         priceElementId: catalogPriceRecords.priceElementId,
+        keyFields: catalogPriceRecords.keyFields,
         partyId: catalogPriceRecords.partyId,
         siteId: catalogPriceRecords.siteId,
         priceListId: catalogPriceRecords.priceListId,
         offeringVariantId: catalogPriceRecords.offeringVariantId,
         categoryId: catalogPriceRecords.categoryId,
+        taxClassId: catalogPriceRecords.taxClassId,
+        departureCountryCode: catalogPriceRecords.departureCountryCode,
+        departureRegion: catalogPriceRecords.departureRegion,
+        destinationCountryCode: catalogPriceRecords.destinationCountryCode,
+        destinationRegion: catalogPriceRecords.destinationRegion,
         amount: catalogPriceRecords.amount,
         percent: catalogPriceRecords.percent,
         perQuantity: catalogPriceRecords.perQuantity,
@@ -254,6 +326,16 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
           inArray(catalogPriceRecords.priceElementId, priceElementIds),
           lte(catalogPriceRecords.validFrom, onDate),
           or(isNull(catalogPriceRecords.validTo), gte(catalogPriceRecords.validTo, onDate)),
+          oneOf(catalogPriceRecords.partyId, keys.partyId ? [keys.partyId] : []),
+          oneOf(catalogPriceRecords.siteId, keys.siteId ? [keys.siteId] : []),
+          oneOf(catalogPriceRecords.priceListId, keys.priceListIds),
+          oneOf(catalogPriceRecords.offeringVariantId, keys.offeringVariantIds),
+          oneOf(catalogPriceRecords.categoryId, keys.categoryIds),
+          oneOf(catalogPriceRecords.taxClassId, keys.taxClassIds),
+          oneOf(catalogPriceRecords.departureCountryCode, keys.departureCountryCodes),
+          oneOf(catalogPriceRecords.departureRegion, keys.departureRegions),
+          oneOf(catalogPriceRecords.destinationCountryCode, keys.destinationCountryCodes),
+          oneOf(catalogPriceRecords.destinationRegion, keys.destinationRegions),
         ),
       );
     if (records.length === 0) return [];

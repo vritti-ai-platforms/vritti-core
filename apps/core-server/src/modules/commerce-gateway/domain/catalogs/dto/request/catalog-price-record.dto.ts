@@ -1,5 +1,6 @@
 import { PRICE_SCALE_TYPES } from '@commerce/pricing/dto/request/create-price-element.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
@@ -7,12 +8,16 @@ import {
   IsArray,
   IsDateString,
   IsIn,
+  IsISO31661Alpha2,
   IsNumber,
   IsOptional,
   IsPositive,
+  IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 
@@ -81,6 +86,43 @@ export class CreateCatalogPriceRecordDto {
   @IsOptional()
   @IsUUID('7')
   categoryId?: string;
+
+  @ApiPropertyOptional({ description: 'For items of one tax class' })
+  @IsOptional()
+  @IsUUID('7')
+  taxClassId?: string;
+
+  @ApiPropertyOptional({ description: 'For lines shipped from this country', example: 'IN' })
+  @IsOptional()
+  @IsISO31661Alpha2()
+  departureCountryCode?: string;
+
+  @ApiPropertyOptional({
+    description: "For lines shipped from this region, as the country's region list names it",
+    example: 'Telangana',
+  })
+  @IsOptional()
+  @Trim({ nullify: false })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  departureRegion?: string;
+
+  @ApiPropertyOptional({ description: 'For lines shipped to this country', example: 'IN' })
+  @IsOptional()
+  @IsISO31661Alpha2()
+  destinationCountryCode?: string;
+
+  @ApiPropertyOptional({
+    description: "For lines shipped to this region, as the country's region list names it",
+    example: 'Karnataka',
+  })
+  @IsOptional()
+  @Trim({ nullify: false })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  destinationRegion?: string;
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,

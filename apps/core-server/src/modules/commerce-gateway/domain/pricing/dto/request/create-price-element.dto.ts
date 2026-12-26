@@ -2,9 +2,9 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
-export const PRICE_ELEMENT_KINDS = ['PRICE', 'DISCOUNT', 'SURCHARGE'] as const;
+export const PRICE_ELEMENT_KINDS = ['PRICE', 'DISCOUNT', 'SURCHARGE', 'TAX'] as const;
 export const PRICE_ELEMENT_SOURCES = ['RECORD', 'MRP', 'COST'] as const;
-export const PRICE_CALCULATIONS = ['PERCENT', 'AMOUNT_PER_UNIT', 'FIXED_AMOUNT'] as const;
+export const PRICE_CALCULATIONS = ['PERCENT', 'AMOUNT_PER_UNIT', 'FIXED_AMOUNT', 'PERCENT_INCLUDED'] as const;
 export const PRICE_SCALE_BASES = ['NONE', 'QUANTITY', 'VALUE'] as const;
 export const PRICE_SCALE_TYPES = ['FROM', 'TO', 'GRADUATED'] as const;
 
@@ -38,7 +38,7 @@ export class CreatePriceElementDto {
   @ApiProperty({
     enum: PRICE_CALCULATIONS,
     description:
-      'A percent of other steps, an amount per unit, or a fixed amount for the line whatever its quantity; MRP and COST are amounts per unit',
+      'A percent of other steps, an amount per unit, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit',
   })
   @IsIn(PRICE_CALCULATIONS)
   calculation: (typeof PRICE_CALCULATIONS)[number];

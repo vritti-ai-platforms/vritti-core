@@ -2,15 +2,18 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type {
   CreatePriceElementFormData,
+  CreatePriceExclusionGroupFormData,
   CreatePriceListFormData,
   CreatePriceSearchSequenceFormData,
   CreatePricingSchemePayload,
   PriceElementsTableResponse,
+  PriceExclusionGroupsTableResponse,
   PriceListsTableResponse,
   PriceSearchSequencesTableResponse,
   PricingCreated,
   PricingSchemesTableResponse,
   UpdatePriceElementFormData,
+  UpdatePriceExclusionGroupFormData,
   UpdatePriceListFormData,
   UpdatePriceSearchSequenceFormData,
   UpdatePricingSchemePayload,
@@ -40,6 +43,31 @@ export function setPriceListActive({ id, isActive }: { id: string; isActive: boo
 
 export function deletePriceList(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/price-lists/${id}`).then((r) => r.data);
+}
+
+// Fetches the current page of exclusion groups from the saved table state
+export function getPriceExclusionGroupsTable(): Promise<PriceExclusionGroupsTableResponse> {
+  return axios
+    .get<PriceExclusionGroupsTableResponse>(`${BASE}/exclusion-groups/table`, { showSuccessToast: false })
+    .then((r) => r.data);
+}
+
+export function createPriceExclusionGroup(data: CreatePriceExclusionGroupFormData): Promise<PricingCreated> {
+  return axios.post<CreateResponse<PricingCreated>>(`${BASE}/exclusion-groups`, data).then((r) => r.data.data);
+}
+
+export function updatePriceExclusionGroup({
+  id,
+  data,
+}: {
+  id: string;
+  data: UpdatePriceExclusionGroupFormData;
+}): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/exclusion-groups/${id}`, data).then((r) => r.data);
+}
+
+export function deletePriceExclusionGroup(id: string): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/exclusion-groups/${id}`).then((r) => r.data);
 }
 
 // Fetches the current page of search sequences from the saved table state

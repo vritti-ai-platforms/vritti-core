@@ -5,6 +5,8 @@ import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import {
   type PriceCalculation,
   type PriceElementKind,
+  type PriceKeyField,
+  PriceKeyFieldValues,
   type PriceScaleBasis,
   type PriceScaleType,
   PriceScaleTypeValues,
@@ -100,6 +102,8 @@ export interface CatalogPriceRecordData {
   priceElementScaleBasis: PriceScaleBasis;
   // How scales are read for this element; null when each record says so itself, in `scaleType`
   priceElementScaleType: PriceScaleType | null;
+  // The fields the record is keyed by, in the fields' own order
+  keyFields: PriceKeyField[];
   partyId: string | null;
   partyName: string | null;
   siteId: string | null;
@@ -111,6 +115,12 @@ export interface CatalogPriceRecordData {
   offeringName: string | null;
   categoryId: string | null;
   categoryName: string | null;
+  taxClassId: string | null;
+  taxClassName: string | null;
+  departureCountryCode: string | null;
+  departureRegion: string | null;
+  destinationCountryCode: string | null;
+  destinationRegion: string | null;
   amount: CurrencyAmount | null;
   percent: number | null;
   // An amount is for `perQuantity` of the unit; a percent names no unit
@@ -127,29 +137,6 @@ export interface CatalogPriceRecordData {
   validTo: string | null;
 }
 export type CatalogPriceRecordsTableResponse = TableResponse<CatalogPriceRecordData>;
-
-// Who a record is for and what it is for, each a choice the form makes before it shows the matching picker
-export const PriceRecordWhoValues = {
-  EVERYONE: 'EVERYONE',
-  CUSTOMER: 'CUSTOMER',
-  SITE: 'SITE',
-  PRICE_LIST: 'PRICE_LIST',
-} as const;
-export type PriceRecordWho = (typeof PriceRecordWhoValues)[keyof typeof PriceRecordWhoValues];
-export const PriceRecordWhatValues = { EVERYTHING: 'EVERYTHING', ITEM: 'ITEM', CATEGORY: 'CATEGORY' } as const;
-export type PriceRecordWhat = (typeof PriceRecordWhatValues)[keyof typeof PriceRecordWhatValues];
-
-export const priceRecordWhoOptions = [
-  { value: PriceRecordWhoValues.EVERYONE, label: 'Everyone' },
-  { value: PriceRecordWhoValues.CUSTOMER, label: 'One customer' },
-  { value: PriceRecordWhoValues.SITE, label: 'One site' },
-  { value: PriceRecordWhoValues.PRICE_LIST, label: 'One price list' },
-];
-export const priceRecordWhatOptions = [
-  { value: PriceRecordWhatValues.EVERYTHING, label: 'Everything' },
-  { value: PriceRecordWhatValues.ITEM, label: 'One item' },
-  { value: PriceRecordWhatValues.CATEGORY, label: 'One category' },
-];
 
 export const MAX_PRICE_RECORD_SCALES = 20;
 
@@ -213,27 +200,48 @@ function refineRecordValue(
 export const createCatalogPriceRecordSchema = z
   .object({
     priceElementId: z.uuid('Price element is required'),
-    who: z.enum(PriceRecordWhoValues),
+    // The fields the record is keyed by; each one named needs its value below
+    keyFields: z.array(z.enum(PriceKeyFieldValues)),
     partyId: z.uuid().optional(),
     siteId: z.uuid().optional(),
     priceListId: z.uuid().optional(),
-    what: z.enum(PriceRecordWhatValues),
     offeringVariantId: z.uuid().optional(),
     categoryId: z.uuid().optional(),
+    taxClassId: z.uuid().optional(),
+    departureCountryCode: z.string().optional(),
+    departureRegion: z.string().max(100).optional(),
+    destinationCountryCode: z.string().optional(),
+    destinationRegion: z.string().max(100).optional(),
     ...recordValueFields,
   })
   .superRefine((data, context) => {
     const need = (
-      field: 'partyId' | 'siteId' | 'priceListId' | 'offeringVariantId' | 'categoryId',
+      field:
+        | 'partyId'
+        | 'siteId'
+        | 'priceListId'
+        | 'offeringVariantId'
+        | 'categoryId'
+        | 'taxClassId'
+        | 'departureCountryCode'
+        | 'departureRegion'
+        | 'destinationCountryCode'
+        | 'destinationRegion',
       message: string,
     ) => {
       if (!data[field]) context.addIssue({ code: 'custom', path: [field], message });
     };
-    if (data.who === PriceRecordWhoValues.CUSTOMER) need('partyId', 'Customer is required');
-    if (data.who === PriceRecordWhoValues.SITE) need('siteId', 'Site is required');
-    if (data.who === PriceRecordWhoValues.PRICE_LIST) need('priceListId', 'Price list is required');
-    if (data.what === PriceRecordWhatValues.ITEM) need('offeringVariantId', 'Item is required');
-    if (data.what === PriceRecordWhatValues.CATEGORY) need('categoryId', 'Category is required');
+    const keyed = (field: PriceKeyField) => data.keyFields.includes(field);
+    if (keyed(PriceKeyFieldValues.CUSTOMER)) need('partyId', 'Customer is required');
+    if (keyed(PriceKeyFieldValues.SITE)) need('siteId', 'Site is required');
+    if (keyed(PriceKeyFieldValues.PRICE_LIST)) need('priceListId', 'Price list is required');
+    if (keyed(PriceKeyFieldValues.ITEM)) need('offeringVariantId', 'Item is required');
+    if (keyed(PriceKeyFieldValues.CATEGORY)) need('categoryId', 'Category is required');
+    if (keyed(PriceKeyFieldValues.ITEM_TAX_CLASS)) need('taxClassId', 'Tax class is required');
+    if (keyed(PriceKeyFieldValues.DEPARTURE_COUNTRY)) need('departureCountryCode', 'Country is required');
+    if (keyed(PriceKeyFieldValues.DEPARTURE_REGION)) need('departureRegion', 'Region is required');
+    if (keyed(PriceKeyFieldValues.DESTINATION_COUNTRY)) need('destinationCountryCode', 'Country is required');
+    if (keyed(PriceKeyFieldValues.DESTINATION_REGION)) need('destinationRegion', 'Region is required');
     refineRecordValue(data, context);
   });
 export const updateCatalogPriceRecordSchema = z.object(recordValueFields).superRefine(refineRecordValue);
@@ -256,6 +264,11 @@ export interface CatalogPriceRecordPayload {
   priceListId?: string;
   offeringVariantId?: string;
   categoryId?: string;
+  taxClassId?: string;
+  departureCountryCode?: string;
+  departureRegion?: string;
+  destinationCountryCode?: string;
+  destinationRegion?: string;
   amount?: CurrencyAmount;
   percent?: number;
   uomId?: string;

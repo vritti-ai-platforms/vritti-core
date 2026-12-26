@@ -23831,6 +23831,46 @@
         ]
       }
     },
+    "/commerce-api/org/pricing/exclusion-groups": {
+      "post": {
+        "description": "A named set of price elements that a pricing scheme's exclusion rule weighs against each other.",
+        "operationId": "PricingGatewayController_createPriceExclusionGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceExclusionGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exclusion group created."
+          },
+          "400": {
+            "description": "Invalid input."
+          },
+          "404": {
+            "description": "A price element no longer exists."
+          },
+          "409": {
+            "description": "Its code or name is already in use."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create an exclusion group",
+        "tags": [
+          "Commerce - Pricing"
+        ]
+      }
+    },
     "/commerce-api/org/pricing/price-lists": {
       "post": {
         "operationId": "PricingGatewayController_createPriceList",
@@ -23970,6 +24010,128 @@
           }
         ],
         "summary": "Create a pricing scheme",
+        "tags": [
+          "Commerce - Pricing"
+        ]
+      }
+    },
+    "/commerce-api/org/pricing/exclusion-groups/{id}": {
+      "patch": {
+        "description": "Renames it and replaces its price elements.",
+        "operationId": "PricingGatewayController_updatePriceExclusionGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Record ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePriceExclusionGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Exclusion group updated."
+          },
+          "400": {
+            "description": "Invalid input."
+          },
+          "404": {
+            "description": "Exclusion group or a price element not found."
+          },
+          "409": {
+            "description": "Its name is already in use."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Update an exclusion group",
+        "tags": [
+          "Commerce - Pricing"
+        ]
+      },
+      "get": {
+        "operationId": "PricingGatewayController_findPriceExclusionGroupById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Record ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceExclusionGroupResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Exclusion group not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get an exclusion group",
+        "tags": [
+          "Commerce - Pricing"
+        ]
+      },
+      "delete": {
+        "operationId": "PricingGatewayController_deletePriceExclusionGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Record ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exclusion group deleted."
+          },
+          "404": {
+            "description": "Exclusion group not found."
+          },
+          "409": {
+            "description": "A pricing scheme still uses it."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete an exclusion group",
         "tags": [
           "Commerce - Pricing"
         ]
@@ -24583,6 +24745,34 @@
           }
         ],
         "summary": "Activate or deactivate a pricing scheme",
+        "tags": [
+          "Commerce - Pricing"
+        ]
+      }
+    },
+    "/commerce-api/org/pricing/exclusion-groups/table": {
+      "get": {
+        "description": "Every exclusion group of the organization with its price elements, filtered and sorted by the saved table state `commerce-org-price-exclusion-groups`.",
+        "operationId": "PricingGatewayController_getPriceExclusionGroupsTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceExclusionGroupTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Exclusion groups table",
         "tags": [
           "Commerce - Pricing"
         ]
@@ -55769,6 +55959,167 @@
         ]
       }
     },
+    "/commerce-api/select-api/price-exclusion-groups": {
+      "get": {
+        "description": "Returns paginated exclusion group options for the select component.",
+        "operationId": "SelectApiController_selectPriceExclusionGroups",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Search term to filter by name",
+            "schema": {
+              "example": "united",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Maximum number of results",
+            "schema": {
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "withTotalCount",
+            "required": false,
+            "in": "query",
+            "description": "Also count every matching option into totalCount; off by default, since the count adds a full pass",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "description": "Number of results to skip",
+            "schema": {
+              "default": 0,
+              "example": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "values",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to fetch specific options",
+            "schema": {
+              "example": "1,2,3",
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeIds",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated IDs to exclude",
+            "schema": {
+              "example": "5,10",
+              "type": "string"
+            }
+          },
+          {
+            "name": "valueKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option value; the select's default when left out",
+            "schema": {
+              "example": "id",
+              "type": "string"
+            }
+          },
+          {
+            "name": "labelKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option label; the select's default when left out",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "descriptionKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the source the select allows for the option description",
+            "schema": {
+              "example": "description",
+              "type": "string"
+            }
+          },
+          {
+            "name": "additionalKeys",
+            "required": false,
+            "in": "query",
+            "description": "Comma-separated keys of the additionals the select allows",
+            "schema": {
+              "example": "locationName,availableQuantity",
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupIdKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of the grouping the select allows",
+            "schema": {
+              "example": "regionId",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderByKey",
+            "required": false,
+            "in": "query",
+            "description": "Key of a sort the select allows; the select's default sort when left out",
+            "schema": {
+              "example": "name",
+              "type": "string"
+            }
+          },
+          {
+            "name": "orderDirection",
+            "required": false,
+            "in": "query",
+            "description": "Direction of the sort columns that do not fix their own; ascending when left out",
+            "schema": {
+              "example": "asc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Exclusion group select options retrieved successfully."
+          },
+          "401": {
+            "description": "Unauthorized."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get exclusion group select options",
+        "tags": [
+          "Commerce - Select"
+        ]
+      }
+    },
     "/commerce-api/select-api/price-lists": {
       "get": {
         "description": "Returns paginated price list options for the select component.",
@@ -75759,6 +76110,33 @@
           "isActive"
         ]
       },
+      "CreatePriceExclusionGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Unique code within the organization",
+            "example": "discounts"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name",
+            "example": "Discounts"
+          },
+          "priceElementIds": {
+            "description": "The price elements an exclusion rule weighs against each other",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "priceElementIds"
+        ]
+      },
       "CreatePriceListDto": {
         "type": "object",
         "properties": {
@@ -75781,29 +76159,33 @@
       "PriceSearchStepDto": {
         "type": "object",
         "properties": {
-          "who": {
-            "type": "string",
-            "enum": [
-              "CUSTOMER",
-              "SITE",
-              "PRICE_LIST",
-              "EVERYONE"
-            ],
-            "description": "Whose records this step looks at"
+          "keyFields": {
+            "type": "array",
+            "description": "The fields a price record must be keyed by to be found at this step, all of them matching the buyer and the line; none looks for a record that is for everyone and everything",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "SITE",
+                "PRICE_LIST",
+                "ITEM",
+                "CATEGORY",
+                "ITEM_TAX_CLASS",
+                "DEPARTURE_COUNTRY",
+                "DEPARTURE_REGION",
+                "DESTINATION_COUNTRY",
+                "DESTINATION_REGION"
+              ]
+            }
           },
-          "what": {
-            "type": "string",
-            "enum": [
-              "ITEM",
-              "CATEGORY",
-              "EVERYTHING"
-            ],
-            "description": "What the records are for"
+          "isExclusive": {
+            "type": "boolean",
+            "description": "True ends the search when this step finds a record; false also searches the later steps, and every record found applies"
           }
         },
         "required": [
-          "who",
-          "what"
+          "keyFields",
+          "isExclusive"
         ]
       },
       "CreatePriceSearchSequenceDto": {
@@ -75851,7 +76233,8 @@
             "enum": [
               "PRICE",
               "DISCOUNT",
-              "SURCHARGE"
+              "SURCHARGE",
+              "TAX"
             ]
           },
           "source": {
@@ -75868,9 +76251,10 @@
             "enum": [
               "PERCENT",
               "AMOUNT_PER_UNIT",
-              "FIXED_AMOUNT"
+              "FIXED_AMOUNT",
+              "PERCENT_INCLUDED"
             ],
-            "description": "A percent of other steps, an amount per unit, or a fixed amount for the line whatever its quantity; MRP and COST are amounts per unit"
+            "description": "A percent of other steps, an amount per unit, a fixed amount for the line whatever its quantity, or, for a tax only, a percent already included in the steps it is taken of; MRP and COST are amounts per unit"
           },
           "scaleBasis": {
             "type": "string",
@@ -75936,11 +76320,55 @@
             "type": "number",
             "description": "With fromStepNumber, the last step of the range: the price elements on those steps are added together",
             "example": 30
+          },
+          "isManual": {
+            "type": "boolean",
+            "description": "Applied only when entered by hand on a document, never worked out"
+          },
+          "isRequired": {
+            "type": "boolean",
+            "description": "The line cannot be priced while this step has no value"
+          },
+          "isStatistical": {
+            "type": "boolean",
+            "description": "Worked out and shown, but not part of the price"
           }
         },
         "required": [
           "stepNumber",
-          "kind"
+          "kind",
+          "isManual",
+          "isRequired",
+          "isStatistical"
+        ]
+      },
+      "PricingSchemeExclusionDto": {
+        "type": "object",
+        "properties": {
+          "procedure": {
+            "type": "string",
+            "enum": [
+              "BEST_WITHIN_ELEMENT",
+              "LEAST_WITHIN_ELEMENT",
+              "BEST_BETWEEN_ELEMENTS",
+              "LEAST_BETWEEN_ELEMENTS",
+              "BEST_BETWEEN_GROUPS",
+              "LEAST_BETWEEN_GROUPS",
+              "EXCLUSIVE"
+            ],
+            "description": "BEST/LEAST_WITHIN_ELEMENT keep one record of each price element of the group when a line finds several; BEST/LEAST_BETWEEN_ELEMENTS keep one price element of the group, the best or the least favourable for the buyer; BEST/LEAST_BETWEEN_GROUPS keep one of two groups by their totals; EXCLUSIVE drops the second group whenever the first applies"
+          },
+          "priceExclusionGroupId": {
+            "type": "string"
+          },
+          "secondPriceExclusionGroupId": {
+            "type": "string",
+            "description": "Required for a procedure that sets two groups against each other"
+          }
+        },
+        "required": [
+          "procedure",
+          "priceExclusionGroupId"
         ]
       },
       "CreatePricingSchemeDto": {
@@ -75962,12 +76390,41 @@
             "items": {
               "$ref": "#/components/schemas/PricingSchemeStepDto"
             }
+          },
+          "exclusions": {
+            "description": "Exclusion rules, in the order they are applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricingSchemeExclusionDto"
+            }
           }
         },
         "required": [
           "code",
           "name",
-          "steps"
+          "steps",
+          "exclusions"
+        ]
+      },
+      "UpdatePriceExclusionGroupDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name",
+            "example": "Discounts"
+          },
+          "priceElementIds": {
+            "description": "Replaces the price elements of the group",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "priceElementIds"
         ]
       },
       "UpdatePriceListDto": {
@@ -76054,11 +76511,19 @@
             "items": {
               "$ref": "#/components/schemas/PricingSchemeStepDto"
             }
+          },
+          "exclusions": {
+            "description": "Exclusion rules, in the order they are applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricingSchemeExclusionDto"
+            }
           }
         },
         "required": [
           "name",
-          "steps"
+          "steps",
+          "exclusions"
         ]
       },
       "SetPricingActiveDto": {
@@ -76071,6 +76536,75 @@
         },
         "required": [
           "isActive"
+        ]
+      },
+      "PriceExclusionGroupElementResponseDto": {
+        "type": "object",
+        "properties": {
+          "priceElementId": {
+            "type": "string"
+          },
+          "priceElementName": {
+            "type": "string"
+          },
+          "priceElementKind": {
+            "type": "string",
+            "enum": [
+              "PRICE",
+              "DISCOUNT",
+              "SURCHARGE",
+              "TAX"
+            ]
+          }
+        },
+        "required": [
+          "priceElementId",
+          "priceElementName",
+          "priceElementKind"
+        ]
+      },
+      "PriceExclusionGroupResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "elements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceExclusionGroupElementResponseDto"
+            }
+          },
+          "schemeCount": {
+            "type": "number",
+            "description": "Exclusion rules of pricing schemes that use this group"
+          },
+          "canDelete": {
+            "type": "boolean",
+            "description": "False while a pricing scheme uses it"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "elements",
+          "schemeCount",
+          "canDelete",
+          "createdAt",
+          "updatedAt"
         ]
       },
       "PriceListResponseDto": {
@@ -76166,7 +76700,8 @@
             "enum": [
               "PRICE",
               "DISCOUNT",
-              "SURCHARGE"
+              "SURCHARGE",
+              "TAX"
             ]
           },
           "source": {
@@ -76182,7 +76717,8 @@
             "enum": [
               "PERCENT",
               "AMOUNT_PER_UNIT",
-              "FIXED_AMOUNT"
+              "FIXED_AMOUNT",
+              "PERCENT_INCLUDED"
             ]
           },
           "scaleBasis": {
@@ -76270,7 +76806,8 @@
             "enum": [
               "PRICE",
               "DISCOUNT",
-              "SURCHARGE"
+              "SURCHARGE",
+              "TAX"
             ]
           },
           "priceElementSource": {
@@ -76288,7 +76825,8 @@
             "enum": [
               "PERCENT",
               "AMOUNT_PER_UNIT",
-              "FIXED_AMOUNT"
+              "FIXED_AMOUNT",
+              "PERCENT_INCLUDED"
             ]
           },
           "priceElementScaleBasis": {
@@ -76311,11 +76849,59 @@
           "toStepNumber": {
             "type": "object",
             "nullable": true
+          },
+          "isManual": {
+            "type": "boolean"
+          },
+          "isRequired": {
+            "type": "boolean"
+          },
+          "isStatistical": {
+            "type": "boolean"
           }
         },
         "required": [
           "stepNumber",
-          "kind"
+          "kind",
+          "isManual",
+          "isRequired",
+          "isStatistical"
+        ]
+      },
+      "PricingSchemeExclusionResponseDto": {
+        "type": "object",
+        "properties": {
+          "procedure": {
+            "type": "string",
+            "enum": [
+              "BEST_WITHIN_ELEMENT",
+              "LEAST_WITHIN_ELEMENT",
+              "BEST_BETWEEN_ELEMENTS",
+              "LEAST_BETWEEN_ELEMENTS",
+              "BEST_BETWEEN_GROUPS",
+              "LEAST_BETWEEN_GROUPS",
+              "EXCLUSIVE"
+            ]
+          },
+          "priceExclusionGroupId": {
+            "type": "string"
+          },
+          "priceExclusionGroupName": {
+            "type": "string"
+          },
+          "secondPriceExclusionGroupId": {
+            "type": "object",
+            "nullable": true
+          },
+          "secondPriceExclusionGroupName": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "procedure",
+          "priceExclusionGroupId",
+          "priceExclusionGroupName"
         ]
       },
       "PricingSchemeResponseDto": {
@@ -76340,6 +76926,13 @@
               "$ref": "#/components/schemas/PricingSchemeStepResponseDto"
             }
           },
+          "exclusions": {
+            "description": "The exclusion rules in the order they are applied",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PricingSchemeExclusionResponseDto"
+            }
+          },
           "createdAt": {
             "type": "string"
           },
@@ -76353,8 +76946,36 @@
           "name",
           "isActive",
           "steps",
+          "exclusions",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "PriceExclusionGroupTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceExclusionGroupResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state"
         ]
       },
       "PriceListTableResponseDto": {
@@ -86581,6 +87202,30 @@
             "type": "string",
             "description": "For one category and the categories beneath it"
           },
+          "taxClassId": {
+            "type": "string",
+            "description": "For items of one tax class"
+          },
+          "departureCountryCode": {
+            "type": "string",
+            "description": "For lines shipped from this country",
+            "example": "IN"
+          },
+          "departureRegion": {
+            "type": "string",
+            "description": "For lines shipped from this region, as the country's region list names it",
+            "example": "Telangana"
+          },
+          "destinationCountryCode": {
+            "type": "string",
+            "description": "For lines shipped to this country",
+            "example": "IN"
+          },
+          "destinationRegion": {
+            "type": "string",
+            "description": "For lines shipped to this region, as the country's region list names it",
+            "example": "Karnataka"
+          },
           "amount": {
             "description": "For an element that is an amount per unit, in the catalog's currency",
             "allOf": [
@@ -86877,7 +87522,8 @@
             "enum": [
               "PRICE",
               "DISCOUNT",
-              "SURCHARGE"
+              "SURCHARGE",
+              "TAX"
             ]
           },
           "priceElementCalculation": {
@@ -86885,7 +87531,8 @@
             "enum": [
               "PERCENT",
               "AMOUNT_PER_UNIT",
-              "FIXED_AMOUNT"
+              "FIXED_AMOUNT",
+              "PERCENT_INCLUDED"
             ]
           },
           "priceElementScaleBasis": {
@@ -86904,6 +87551,25 @@
               "TO",
               "GRADUATED"
             ]
+          },
+          "keyFields": {
+            "type": "array",
+            "description": "The fields the record is keyed by",
+            "items": {
+              "type": "string",
+              "enum": [
+                "CUSTOMER",
+                "SITE",
+                "PRICE_LIST",
+                "ITEM",
+                "CATEGORY",
+                "ITEM_TAX_CLASS",
+                "DEPARTURE_COUNTRY",
+                "DEPARTURE_REGION",
+                "DESTINATION_COUNTRY",
+                "DESTINATION_REGION"
+              ]
+            }
           },
           "partyId": {
             "type": "object",
@@ -86946,6 +87612,30 @@
             "nullable": true
           },
           "categoryName": {
+            "type": "object",
+            "nullable": true
+          },
+          "taxClassId": {
+            "type": "object",
+            "nullable": true
+          },
+          "taxClassName": {
+            "type": "object",
+            "nullable": true
+          },
+          "departureCountryCode": {
+            "type": "object",
+            "nullable": true
+          },
+          "departureRegion": {
+            "type": "object",
+            "nullable": true
+          },
+          "destinationCountryCode": {
+            "type": "object",
+            "nullable": true
+          },
+          "destinationRegion": {
             "type": "object",
             "nullable": true
           },
@@ -87018,6 +87708,7 @@
           "priceElementKind",
           "priceElementCalculation",
           "priceElementScaleBasis",
+          "keyFields",
           "perQuantity",
           "scales",
           "validFrom"

@@ -5,6 +5,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
   DataTable,
+  NumberCell,
   type RowAction,
   RowActions,
   StringCell,
@@ -38,6 +39,16 @@ function rangeText(step: PricingSchemeStepData, steps: PricingSchemeStepData[]) 
   return step.kind === PricingSchemeStepKindValues.ELEMENT ? ` (% of ${lines})` : ` (${lines})`;
 }
 
+// A step's flags in words; nothing for a step with none
+function flagText(step: PricingSchemeStepData) {
+  const flags = [
+    step.isRequired ? 'required' : undefined,
+    step.isStatistical ? 'for information' : undefined,
+    step.isManual ? 'by hand' : undefined,
+  ].filter(Boolean);
+  return flags.length > 0 ? ` · ${flags.join(', ')}` : '';
+}
+
 export const PricingSchemesTab = () => {
   const queryClient = useQueryClient();
   const tableQuery = usePricingSchemesTable();
@@ -68,6 +79,7 @@ export const PricingSchemesTab = () => {
                 <Badge key={step.stepNumber} variant="outline">
                   {stepName(step)}
                   {rangeText(step, row.original.steps)}
+                  {flagText(step)}
                 </Badge>
               );
             })}
@@ -88,6 +100,12 @@ export const PricingSchemesTab = () => {
           />
         ),
         enableSorting: true,
+      },
+      {
+        id: 'exclusions',
+        header: 'Exclusion Rules',
+        cell: ({ row }) => <NumberCell value={row.original.exclusions.length} />,
+        enableSorting: false,
       },
       {
         id: 'actions',

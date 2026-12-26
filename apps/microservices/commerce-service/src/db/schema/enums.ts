@@ -950,12 +950,18 @@ export const SourcingRuleValues = {
   BLOCKED: 'BLOCKED',
 } as const satisfies Record<SourcingRule, SourcingRule>;
 
-export const priceElementKindEnum = commerceSchema.enum('price_element_kind', ['PRICE', 'DISCOUNT', 'SURCHARGE']);
+export const priceElementKindEnum = commerceSchema.enum('price_element_kind', [
+  'PRICE',
+  'DISCOUNT',
+  'SURCHARGE',
+  'TAX',
+]);
 export type PriceElementKind = (typeof priceElementKindEnum.enumValues)[number];
 export const PriceElementKindValues = {
   PRICE: 'PRICE',
   DISCOUNT: 'DISCOUNT',
   SURCHARGE: 'SURCHARGE',
+  TAX: 'TAX',
 } as const satisfies Record<PriceElementKind, PriceElementKind>;
 
 export const priceElementSourceEnum = commerceSchema.enum('price_element_source', ['RECORD', 'MRP', 'COST']);
@@ -970,35 +976,43 @@ export const priceCalculationEnum = commerceSchema.enum('price_calculation', [
   'PERCENT',
   'AMOUNT_PER_UNIT',
   'FIXED_AMOUNT',
+  'PERCENT_INCLUDED',
 ]);
 export type PriceCalculation = (typeof priceCalculationEnum.enumValues)[number];
 export const PriceCalculationValues = {
   PERCENT: 'PERCENT',
   AMOUNT_PER_UNIT: 'AMOUNT_PER_UNIT',
   FIXED_AMOUNT: 'FIXED_AMOUNT',
+  PERCENT_INCLUDED: 'PERCENT_INCLUDED',
 } as const satisfies Record<PriceCalculation, PriceCalculation>;
 
-export const priceSearchWhoEnum = commerceSchema.enum('price_search_who', [
+// What a price record can be keyed by. A search step and a record each name a set of these, kept in this order
+export const priceKeyFieldEnum = commerceSchema.enum('price_key_field', [
   'CUSTOMER',
   'SITE',
   'PRICE_LIST',
-  'EVERYONE',
+  'ITEM',
+  'CATEGORY',
+  'ITEM_TAX_CLASS',
+  'DEPARTURE_COUNTRY',
+  'DEPARTURE_REGION',
+  'DESTINATION_COUNTRY',
+  'DESTINATION_REGION',
 ]);
-export type PriceSearchWho = (typeof priceSearchWhoEnum.enumValues)[number];
-export const PriceSearchWhoValues = {
+export type PriceKeyField = (typeof priceKeyFieldEnum.enumValues)[number];
+export const PriceKeyFieldValues = {
   CUSTOMER: 'CUSTOMER',
   SITE: 'SITE',
   PRICE_LIST: 'PRICE_LIST',
-  EVERYONE: 'EVERYONE',
-} as const satisfies Record<PriceSearchWho, PriceSearchWho>;
-
-export const priceSearchWhatEnum = commerceSchema.enum('price_search_what', ['ITEM', 'CATEGORY', 'EVERYTHING']);
-export type PriceSearchWhat = (typeof priceSearchWhatEnum.enumValues)[number];
-export const PriceSearchWhatValues = {
   ITEM: 'ITEM',
   CATEGORY: 'CATEGORY',
-  EVERYTHING: 'EVERYTHING',
-} as const satisfies Record<PriceSearchWhat, PriceSearchWhat>;
+  ITEM_TAX_CLASS: 'ITEM_TAX_CLASS',
+  DEPARTURE_COUNTRY: 'DEPARTURE_COUNTRY',
+  DEPARTURE_REGION: 'DEPARTURE_REGION',
+  DESTINATION_COUNTRY: 'DESTINATION_COUNTRY',
+  DESTINATION_REGION: 'DESTINATION_REGION',
+} as const satisfies Record<PriceKeyField, PriceKeyField>;
+export const PRICE_KEY_FIELD_ORDER: readonly PriceKeyField[] = priceKeyFieldEnum.enumValues;
 
 export const pricingSchemeStepKindEnum = commerceSchema.enum('pricing_scheme_step_kind', ['ELEMENT', 'SUBTOTAL']);
 export type PricingSchemeStepKind = (typeof pricingSchemeStepKindEnum.enumValues)[number];
@@ -1022,6 +1036,33 @@ export const PriceScaleTypeValues = {
   TO: 'TO',
   GRADUATED: 'GRADUATED',
 } as const satisfies Record<PriceScaleType, PriceScaleType>;
+
+export const priceExclusionProcedureEnum = commerceSchema.enum('price_exclusion_procedure', [
+  'BEST_WITHIN_ELEMENT',
+  'LEAST_WITHIN_ELEMENT',
+  'BEST_BETWEEN_ELEMENTS',
+  'LEAST_BETWEEN_ELEMENTS',
+  'BEST_BETWEEN_GROUPS',
+  'LEAST_BETWEEN_GROUPS',
+  'EXCLUSIVE',
+]);
+export type PriceExclusionProcedure = (typeof priceExclusionProcedureEnum.enumValues)[number];
+export const PriceExclusionProcedureValues = {
+  BEST_WITHIN_ELEMENT: 'BEST_WITHIN_ELEMENT',
+  LEAST_WITHIN_ELEMENT: 'LEAST_WITHIN_ELEMENT',
+  BEST_BETWEEN_ELEMENTS: 'BEST_BETWEEN_ELEMENTS',
+  LEAST_BETWEEN_ELEMENTS: 'LEAST_BETWEEN_ELEMENTS',
+  BEST_BETWEEN_GROUPS: 'BEST_BETWEEN_GROUPS',
+  LEAST_BETWEEN_GROUPS: 'LEAST_BETWEEN_GROUPS',
+  EXCLUSIVE: 'EXCLUSIVE',
+} as const satisfies Record<PriceExclusionProcedure, PriceExclusionProcedure>;
+
+// The procedures that set a second exclusion group against the first
+export const TWO_GROUP_EXCLUSION_PROCEDURES: readonly PriceExclusionProcedure[] = [
+  PriceExclusionProcedureValues.BEST_BETWEEN_GROUPS,
+  PriceExclusionProcedureValues.LEAST_BETWEEN_GROUPS,
+  PriceExclusionProcedureValues.EXCLUSIVE,
+];
 
 export const priceControlEnum = commerceSchema.enum('price_control', ['STANDARD', 'MOVING_AVERAGE']);
 export type PriceControl = (typeof priceControlEnum.enumValues)[number];

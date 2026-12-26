@@ -31,8 +31,8 @@ export interface CartLineRow {
 }
 
 // What the catalog says about a line: where it is listed, whether it may sell, and its price when it has one
-// A priced line's figures in minor units: the value of its whole quantity, which is what is charged, and the price per
-// sales unit that value comes to
+// A priced line's figures in minor units: what is charged for its whole quantity, tax included, and the price per
+// sales unit before tax
 export interface CartLineAmounts {
   unitPrice: bigint;
   lineValue: bigint;
