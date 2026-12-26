@@ -62,6 +62,7 @@ import {
   ApiPriceSearchSequencesSelect,
   ApiPricingSchemesSelect,
   ApiPropertiesSelect,
+  ApiPropertyAllowedNumbersSelect,
   ApiPropertyValuesSelect,
   ApiPurchaseOrderItemsSelect,
   ApiPurchaseOrdersSelect,
@@ -217,6 +218,14 @@ export class SelectApiController {
   selectPropertyValues(@Query() query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/property-values');
     return this.service.selectPropertyValues(query);
+  }
+
+  // Returns the numbers one property offers as options for select dropdowns
+  @Get('property-allowed-numbers')
+  @ApiPropertyAllowedNumbersSelect()
+  selectPropertyAllowedNumbers(@Query() query: PropertyValuesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/property-allowed-numbers');
+    return this.service.selectPropertyAllowedNumbers(query);
   }
 
   // Returns catalog options for select dropdowns

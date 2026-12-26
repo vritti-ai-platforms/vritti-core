@@ -6,6 +6,7 @@ import type { CatalogListing } from '../graphql/catalog-listing.type';
 import type {
   CatalogListingDetail,
   CatalogListings,
+  FilterInput,
   ListingFilter,
   ListingQuery,
 } from '../graphql/catalog-listings.type';
@@ -145,13 +146,16 @@ export class StorefrontGatewayService {
     const page = await this.nats.send<Omit<CatalogListings, 'filters' | 'channelId'>>(
       'commerce',
       'so.storefront.listings',
-      { ...StorefrontGatewayService.scopeOf(scope), query },
+      {
+        ...StorefrontGatewayService.scopeOf(scope),
+        query: { ...query, filters: StorefrontGatewayService.selectionsOf(query.filters) },
+      },
     );
     // `filters` is resolved lazily by its field resolver
     return { ...page, channelId: scope.channelId } as CatalogListings;
   }
 
-  // One listing by code, with the axes a product page switches on
+  // One listing by code, with the variant options a product page switches on
   findListingByCode(scope: StorefrontScope, code: string): Promise<CatalogListingDetail | null> {
     this.logger.log(`so.storefront.listingByCode — code: ${code}`);
     return this.nats.send('commerce', 'so.storefront.listingByCode', {
@@ -161,16 +165,12 @@ export class StorefrontGatewayService {
   }
 
   // Prices variants the caller already holds
-  findListingsByCodes(
-    scope: StorefrontScope,
-    codes: string[],
-    filters: { code: string; values: string[] }[],
-  ): Promise<CatalogListing[]> {
+  findListingsByCodes(scope: StorefrontScope, codes: string[], filters: FilterInput[]): Promise<CatalogListing[]> {
     this.logger.log(`so.storefront.listingsByCodes — codes: ${codes.length}`);
     return this.nats.send('commerce', 'so.storefront.listingsByCodes', {
       ...StorefrontGatewayService.scopeOf(scope),
       codes,
-      filters,
+      filters: StorefrontGatewayService.selectionsOf(filters),
     });
   }
 
@@ -260,6 +260,15 @@ export class StorefrontGatewayService {
       code: input.code,
     });
     return this.findCart(orgId, appId, partyId, input.channelId);
+  }
+
+  // The shopper's picks as commerce takes them: yes or no is the value key true or false
+  private static selectionsOf(filters: FilterInput[] | undefined) {
+    return (filters ?? []).map(({ is, values, ...range }) => ({
+      ...range,
+      ...(is === undefined ? {} : { values: [String(is)] }),
+      ...(values === undefined ? {} : { values }),
+    }));
   }
 
   private static scopeOf(scope: StorefrontScope) {

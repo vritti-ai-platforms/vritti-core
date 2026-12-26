@@ -65,8 +65,7 @@ export class WishlistDomainRepository extends PrimaryBaseRepository<typeof wishl
         offeringVariantId: offeringVariants.id,
         code: offeringVariants.code,
         offeringName: offerings.name,
-        dimensions: offeringVariants.dimensions,
-        attributes: offeringVariants.attributes,
+        properties: offeringVariants.properties,
         createdAt: wishlistItems.createdAt,
       })
       .from(wishlistItems)

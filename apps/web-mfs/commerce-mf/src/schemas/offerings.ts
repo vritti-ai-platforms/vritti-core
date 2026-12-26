@@ -125,9 +125,9 @@ export type OfferingVariantsTableResponse = TableResponse<OfferingVariantData>;
 export interface VariantValueRefData {
   propertyId: string;
   propertyName: string;
-  valueId: string;
+  valueId: string | null;
   value: string;
-  valueCode: string;
+  valueCode: string | null;
 }
 
 export interface VariantBomData {
@@ -170,7 +170,7 @@ export interface OfferingVariantData {
   isOfferingActive: boolean;
   sortOrder: number;
   values: VariantValueRefData[];
-  propertyValues: VariantPropertyValueRefData[];
+  propertyValues: VariantValueRefData[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
@@ -294,14 +294,6 @@ export const addBomLineSchema = editBomLineSchema.extend({
 export type AddBomLineFormData = z.infer<typeof addBomLineSchema>;
 export type EditBomLineFormData = z.infer<typeof editBomLineSchema>;
 
-export interface VariantPropertyValueRefData {
-  propertyId: string;
-  propertyName: string;
-  valueId: string | null;
-  value: string;
-  valueCode: string | null;
-}
-
 export const OfferingPropertySourceValues = {
   CATEGORY: 'CATEGORY',
   OFFERING: 'OFFERING',
@@ -316,6 +308,7 @@ export interface OfferingPropertyValueData {
   numberValue: string | null;
   uomId: string | null;
   uomSymbol: string | null;
+  allowedNumberId: string | null;
   booleanValue: boolean | null;
   dateValue: string | null;
   variantCount: number;
@@ -329,6 +322,10 @@ export interface OfferingPropertyData {
   uomDimensionId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
+  allowsOtherValues: boolean;
+  allowedNumberCount: number;
+  trueLabel: string | null;
+  falseLabel: string | null;
   isPropertyActive: boolean;
   source: OfferingPropertySource;
   categoryName: string | null;
@@ -339,9 +336,10 @@ export interface OfferingPropertyData {
 
 export interface PropertyValueEntries {
   valueIds?: string[];
+  allowedNumberIds?: string[];
   numbers?: { number: string; uomId?: string }[];
   dates?: string[];
-  boolean?: boolean;
+  booleans?: boolean[];
   text?: string | null;
 }
 
@@ -395,21 +393,38 @@ const numberEntrySchema = z.object({
   uomId: z.uuid('Unit is required').optional(),
 });
 
-// Builds the form schema for entering what an offering or a variant holds for one property; a property an offering's
-// variants are made from, or one that holds several values, takes a list
-export function buildPropertyValuesSchema(property: {
+export const BooleanChoiceValues = { YES: 'true', NO: 'false' } as const;
+export type BooleanChoice = (typeof BooleanChoiceValues)[keyof typeof BooleanChoiceValues];
+
+// What the values form needs to know of the property it is for
+export interface ValuedPropertyShape {
   type: PropertyType;
   uomDimensionId: string | null;
   takesSeveral: boolean;
-}) {
+  offersNumbers: boolean;
+  allowsOtherValues: boolean;
+}
+
+// Builds the form schema for entering what an offering or a variant holds for one property; a property an offering's
+// variants are made from, or one that holds several values, takes a list
+export function buildPropertyValuesSchema(property: ValuedPropertyShape) {
   if (property.type === PropertyTypeValues.TEXT) return z.object({ text: z.string().max(5000) });
   if (property.type === PropertyTypeValues.NUMBER) {
     const entry =
       property.uomDimensionId === null ? numberEntrySchema.omit({ uomId: true }) : numberEntrySchema.required();
-    return z.object({ numbers: z.array(entry) });
+    return z.object({
+      numbers: z.array(entry),
+      allowedNumberIds: z.array(z.uuid()).optional(),
+      allowedNumberId: z.uuid().optional(),
+    });
   }
   if (property.type === PropertyTypeValues.DATE) {
     return z.object({ dates: z.array(z.object({ date: z.iso.date('Enter a date') })) });
+  }
+  if (property.type === PropertyTypeValues.BOOLEAN) {
+    return property.takesSeveral
+      ? z.object({ booleans: z.array(z.enum(BooleanChoiceValues)) })
+      : z.object({ boolean: z.enum(BooleanChoiceValues).optional() });
   }
   return property.takesSeveral ? z.object({ valueIds: z.array(z.uuid()) }) : z.object({ valueId: z.uuid().optional() });
 }
@@ -417,28 +432,46 @@ export function buildPropertyValuesSchema(property: {
 export interface PropertyValuesFormData {
   text?: string;
   numbers?: { number: string; uomId?: string }[];
+  allowedNumberIds?: string[];
+  allowedNumberId?: string;
   dates?: { date: string }[];
+  boolean?: BooleanChoice;
+  booleans?: BooleanChoice[];
   valueIds?: string[];
   valueId?: string;
 }
 
-// Returns the form's starting values from what is held for the property today
-export function toPropertyValuesForm(
-  property: { type: PropertyType; takesSeveral: boolean },
-  held: Pick<OfferingPropertyValueData, 'valueId' | 'value' | 'numberValue' | 'uomId' | 'dateValue'>[],
-): PropertyValuesFormData {
+type HeldValue = Pick<
+  OfferingPropertyValueData,
+  'valueId' | 'value' | 'numberValue' | 'uomId' | 'allowedNumberId' | 'booleanValue' | 'dateValue'
+>;
+
+// Returns the form's starting values from what is held for the property today; a held number the property offers
+// starts in the picker, any other in a typed row
+export function toPropertyValuesForm(property: ValuedPropertyShape, held: HeldValue[]): PropertyValuesFormData {
   if (property.type === PropertyTypeValues.TEXT) return { text: held.length > 0 ? held[0].value : '' };
   if (property.type === PropertyTypeValues.NUMBER) {
+    const picked = property.offersNumbers
+      ? held.flatMap((entry) => (entry.allowedNumberId === null ? [] : [entry.allowedNumberId]))
+      : [];
+    const typed = held.filter((entry) => !property.offersNumbers || entry.allowedNumberId === null);
     return {
-      numbers: held.flatMap((entry) =>
+      numbers: typed.flatMap((entry) =>
         entry.numberValue === null
           ? []
           : [{ number: entry.numberValue, ...(entry.uomId !== null && { uomId: entry.uomId }) }],
       ),
+      ...(property.takesSeveral ? { allowedNumberIds: picked } : { allowedNumberId: picked[0] }),
     };
   }
   if (property.type === PropertyTypeValues.DATE) {
     return { dates: held.flatMap((entry) => (entry.dateValue === null ? [] : [{ date: entry.dateValue }])) };
+  }
+  if (property.type === PropertyTypeValues.BOOLEAN) {
+    const choices = held.flatMap((entry): BooleanChoice[] =>
+      entry.booleanValue === null ? [] : [entry.booleanValue ? BooleanChoiceValues.YES : BooleanChoiceValues.NO],
+    );
+    return property.takesSeveral ? { booleans: choices } : { boolean: choices[0] };
   }
   const valueIds = held.flatMap((entry) => (entry.valueId === null ? [] : [entry.valueId]));
   return property.takesSeveral ? { valueIds } : { valueId: valueIds[0] };
@@ -447,8 +480,15 @@ export function toPropertyValuesForm(
 // Shapes the entered values as the request takes them
 export function toPropertyValueEntries(data: PropertyValuesFormData): PropertyValueEntries {
   if (data.text !== undefined) return { text: data.text === '' ? null : data.text };
-  if (data.numbers) return { numbers: data.numbers };
+  if (data.numbers) {
+    const picked = data.allowedNumberIds ?? (data.allowedNumberId === undefined ? [] : [data.allowedNumberId]);
+    return { numbers: data.numbers, allowedNumberIds: picked };
+  }
   if (data.dates) return { dates: data.dates.map((entry) => entry.date) };
+  if (data.booleans) return { booleans: data.booleans.map((choice) => choice === BooleanChoiceValues.YES) };
+  if ('boolean' in data) {
+    return { booleans: data.boolean === undefined ? [] : [data.boolean === BooleanChoiceValues.YES] };
+  }
   if (data.valueIds) return { valueIds: data.valueIds };
   return { valueIds: data.valueId === undefined ? [] : [data.valueId] };
 }
@@ -469,9 +509,7 @@ export function variantOptionsOf(properties: OfferingPropertyData[]): VariantOpt
       code: property.code,
       name: property.name,
       values: property.values.flatMap((value) =>
-        value.valueId === null || value.code === null
-          ? []
-          : [{ id: value.valueId, code: value.code, value: value.value }],
+        value.code === null ? [] : [{ id: value.id, code: value.code, value: value.value }],
       ),
     }));
 }
@@ -481,7 +519,7 @@ export function detailPropertiesOf(properties: OfferingPropertyData[]): Offering
   return properties.filter((property) => !property.isVariant);
 }
 
-// The variant code = offering code + one value code per variant option, in option order
+// The variant code = offering code + one segment per variant option, in option order
 export function deriveCode(offeringCode: string, options: VariantOptionData[], valueIds: string[]): string {
   const codes = options.flatMap((option) => {
     const match = option.values.find((value) => valueIds.includes(value.id));

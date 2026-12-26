@@ -9,6 +9,7 @@ const PROPERTY_FIELDS: Record<string, ActivityFieldFormat> = {
   description: { label: 'Description', type: 'text' },
   decimalPlaces: { label: 'Decimal places', type: 'number' },
   isMultiValued: { label: 'Holds several values', type: 'boolean' },
+  allowsOtherValues: { label: 'Takes other numbers', type: 'boolean' },
   trueLabel: { label: 'Label for yes', type: 'text' },
   falseLabel: { label: 'Label for no', type: 'text' },
 };

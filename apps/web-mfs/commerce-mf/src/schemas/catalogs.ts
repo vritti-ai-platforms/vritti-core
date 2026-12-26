@@ -3,6 +3,7 @@ import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { PriceCalculation, PriceElementKind } from './pricing';
+import type { PropertyType } from './properties';
 
 export type DistributionChannelSelectSource = 'id' | 'name' | 'code';
 export type DistributionChannelSelectSort = 'sortOrder';
@@ -40,10 +41,14 @@ export const updateCatalogSchema = z.object({
 export type CreateCatalogFormData = z.infer<typeof createCatalogSchema>;
 export type UpdateCatalogFormData = z.infer<typeof updateCatalogSchema>;
 
-export interface CatalogListingFacet {
+// One property a listed variant shows, as cached on the variant: each value by its filter key and its label
+export interface CatalogListingProperty {
   code: string;
-  label: string;
-  values: { code: string; value: string }[];
+  name: string;
+  type: PropertyType;
+  isVariant: boolean;
+  sortOrder: number;
+  values: { key: string; label: string }[];
 }
 
 export interface CatalogListingData {
@@ -52,7 +57,7 @@ export interface CatalogListingData {
   offeringVariantId: string;
   code: string;
   offeringName: string;
-  dimensions: CatalogListingFacet[];
+  properties: CatalogListingProperty[];
   inventoryItemMrpId: string | null;
   mrp: CurrencyAmount | null;
   deliveringSiteId: string | null;

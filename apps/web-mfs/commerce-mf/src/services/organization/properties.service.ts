@@ -6,6 +6,7 @@ import type {
   PropertiesTableResponse,
   PropertyData,
   SetPropertyActiveData,
+  SetPropertyAllowedNumbersData,
   UpdatePropertyData,
   UpsertPropertyValuesData,
 } from '@/schemas/properties';
@@ -35,6 +36,14 @@ export function updateProperty({ id, data }: UpdatePropertyData): Promise<Succes
 // Replaces a value list property's values
 export function upsertPropertyValues({ propertyId, values }: UpsertPropertyValuesData): Promise<SuccessResponse> {
   return axios.put<SuccessResponse>(`${BASE}/${propertyId}/values`, { values }).then((r) => r.data);
+}
+
+// Replaces the numbers a number property offers to pick from
+export function setPropertyAllowedNumbers({
+  propertyId,
+  ...body
+}: SetPropertyAllowedNumbersData): Promise<SuccessResponse> {
+  return axios.put<SuccessResponse>(`${BASE}/${propertyId}/allowed-numbers`, body).then((r) => r.data);
 }
 
 // Switches a property on or off

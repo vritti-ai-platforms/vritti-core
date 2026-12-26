@@ -525,7 +525,7 @@ function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: Car
     legalEntityId: store.legalEntityId,
     offeringId: row.offeringId,
     offeringVariantId: row.offeringVariantId,
-    name: variantLabel(row.offeringName, row.dimensions),
+    name: variantLabel(row.offeringName, row.properties),
     code: row.code,
     quantity: row.quantity,
     unitPrice,

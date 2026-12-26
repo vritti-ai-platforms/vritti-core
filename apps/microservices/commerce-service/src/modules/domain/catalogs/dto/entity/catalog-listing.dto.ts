@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { VariantFacet } from '@/db/schema';
+import type { VariantProperty } from '@/db/schema';
 
 export interface CatalogListingRow {
   id: string;
@@ -7,7 +7,7 @@ export interface CatalogListingRow {
   offeringVariantId: string;
   code: string;
   offeringName: string;
-  dimensions: VariantFacet[];
+  properties: VariantProperty[];
   inventoryItemMrpId: string | null;
   mrpAmount: bigint | null;
   mrpCurrencyCode: string | null;
@@ -23,7 +23,7 @@ export class CatalogListingDto {
   offeringVariantId: string;
   code: string;
   offeringName: string;
-  dimensions: VariantFacet[];
+  properties: VariantProperty[];
   inventoryItemMrpId: string | null;
   mrp: CurrencyAmountDto | null;
   deliveringSiteId: string | null;
@@ -38,7 +38,7 @@ export class CatalogListingDto {
     dto.offeringVariantId = row.offeringVariantId;
     dto.code = row.code;
     dto.offeringName = row.offeringName;
-    dto.dimensions = row.dimensions;
+    dto.properties = row.properties;
     dto.inventoryItemMrpId = row.inventoryItemMrpId;
     dto.mrp = row.mrpCurrencyCode === null ? null : CurrencyAmountDto.from(row.mrpAmount, row.mrpCurrencyCode);
     dto.deliveringSiteId = row.deliveringSiteId;

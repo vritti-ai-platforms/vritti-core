@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
@@ -29,8 +30,7 @@ export class NumberPropertyValueEntryDto {
 
 export class PropertyValueEntriesDto {
   @ApiPropertyOptional({
-    description:
-      'VALUE_LIST: the values held, by id. Also accepted for any typed property to keep values it already has.',
+    description: "VALUE_LIST: the entries of the organization's list held, by id",
     type: [String],
     format: 'uuid',
   })
@@ -40,7 +40,18 @@ export class PropertyValueEntriesDto {
   valueIds?: string[];
 
   @ApiPropertyOptional({
-    description: 'NUMBER: the figures held, each with its unit where the property measures in a unit group',
+    description: 'NUMBER: the numbers held, picked from the ones the property offers, by id',
+    type: [String],
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsUUID('7', { each: true })
+  allowedNumberIds?: string[];
+
+  @ApiPropertyOptional({
+    description:
+      'NUMBER: the figures held as typed, each with its unit where the property measures in a unit group; refused when the property takes only the numbers it offers',
     type: [NumberPropertyValueEntryDto],
   })
   @IsOptional()
@@ -55,10 +66,15 @@ export class PropertyValueEntriesDto {
   @IsDateString({ strict: true }, { each: true })
   dates?: string[];
 
-  @ApiPropertyOptional({ description: 'BOOLEAN: yes or no' })
+  @ApiPropertyOptional({
+    description: 'BOOLEAN: yes (true) or no (false); both only where the variants of the offering are made from it',
+    type: [Boolean],
+  })
   @IsOptional()
-  @IsBoolean()
-  boolean?: boolean;
+  @IsArray()
+  @ArrayMaxSize(2)
+  @IsBoolean({ each: true })
+  booleans?: boolean[];
 
   @Trim()
   @ApiPropertyOptional({

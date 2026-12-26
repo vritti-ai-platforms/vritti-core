@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import { PropertyTypeValues } from '@/db/schema';
+import { type HeldPropertyValue, PropertyTypeValues } from '@/db/schema';
 import type { LinkedPropertyRow, OfferingPropertyValueRow } from '../dto/entity/offering-property.dto';
 import type { OfferingPropertiesDomainRepository } from '../repositories/offering-properties.repository';
 import { OfferingPropertiesDomainService } from './offering-properties.service';
@@ -13,6 +13,10 @@ const size = {
   uomDimensionId: null,
   decimalPlaces: null,
   isMultiValued: false,
+  allowsOtherValues: true,
+  allowedNumberCount: 0,
+  trueLabel: null,
+  falseLabel: null,
   isPropertyActive: true,
 };
 
@@ -23,9 +27,12 @@ function held(valueId: string, value: string, variantCount: number): OfferingPro
     valueId,
     code: valueId,
     value,
+    textValue: null,
     numberValue: null,
     uomId: null,
+    baseNumberValue: null,
     uomSymbol: null,
+    allowedNumberId: null,
     booleanValue: null,
     dateValue: null,
     variantCount,
@@ -48,7 +55,6 @@ function setup(options: {
     findCategoryApplied: jest.fn().mockResolvedValue(options.fromCategory ?? []),
     findLinked: jest.fn().mockResolvedValue(options.linked ?? []),
     findValues: jest.fn().mockResolvedValue(options.values ?? []),
-    findValueIdsOfProperty: jest.fn((_propertyId: string, ids: string[]) => Promise.resolve(ids)),
     countVariantsHolding: jest.fn().mockResolvedValue(options.variantsHolding ?? 0),
     nextSortOrder: jest.fn().mockResolvedValue(3),
     transaction: jest.fn((fn: () => Promise<unknown>) => fn()),
@@ -68,25 +74,39 @@ function setup(options: {
   };
 }
 
+function listValues(...valueIds: string[]): HeldPropertyValue[] {
+  return valueIds.map((valueId) => ({ type: PropertyTypeValues.VALUE_LIST, valueId }));
+}
+
 const variantLink: LinkedPropertyRow = { ...size, linkId: 'link-1', isVariant: true, sortOrder: 0 };
 const detailLink: LinkedPropertyRow = { ...size, linkId: 'link-1', isVariant: false, sortOrder: 0 };
 
 beforeAll(() => Logger.overrideLogger(false));
 
 describe('OfferingPropertiesDomainService setValues', () => {
-  it('links the offering to the values, adding the new and dropping the unticked', async () => {
+  it('holds the values, adding the new and dropping the unticked', async () => {
     const { service, insertValues, deleteValues } = setup({
       linked: [variantLink],
       values: [held('v-250g', '250 g', 0), held('v-500g', '500 g', 2)],
     });
-    await service.setValues('o1', 'size', { valueIds: ['v-500g', 'v-1kg'], text: null });
+    await service.setValues('o1', 'size', listValues('v-500g', 'v-1kg'));
     expect(deleteValues).toHaveBeenCalledWith(['row-v-250g']);
     expect(insertValues).toHaveBeenCalledWith([{ offeringId: 'o1', propertyId: 'size', valueId: 'v-1kg' }]);
   });
 
+  it('keeps a number on the offering itself, with its unit and its size in the base unit', async () => {
+    const { service, insertValues } = setup({ linked: [variantLink] });
+    await service.setValues('o1', 'size', [
+      { type: PropertyTypeValues.NUMBER, number: '250', uomId: 'g', baseNumber: '0.25' },
+    ]);
+    expect(insertValues).toHaveBeenCalledWith([
+      { offeringId: 'o1', propertyId: 'size', numberValue: '250', uomId: 'g', baseNumberValue: '0.25' },
+    ]);
+  });
+
   it('refuses dropping a value existing variants are made from', async () => {
     const { service, deleteValues } = setup({ linked: [variantLink], values: [held('v-500g', '500 g', 2)] });
-    await expect(service.setValues('o1', 'size', { valueIds: [], text: null })).rejects.toMatchObject({
+    await expect(service.setValues('o1', 'size', listValues())).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Value In Use' }),
     });
     expect(deleteValues).not.toHaveBeenCalled();
@@ -94,14 +114,14 @@ describe('OfferingPropertiesDomainService setValues', () => {
 
   it('refuses a second value on a property that holds one and does not make variants', async () => {
     const { service } = setup({ linked: [detailLink] });
-    await expect(service.setValues('o1', 'size', { valueIds: ['v-250g', 'v-500g'], text: null })).rejects.toMatchObject(
-      { response: expect.objectContaining({ label: 'One Value Only' }) },
-    );
+    await expect(service.setValues('o1', 'size', listValues('v-250g', 'v-500g'))).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'One Value Only' }),
+    });
   });
 
   it('refuses a property the offering does not have', async () => {
     const { service } = setup({});
-    await expect(service.setValues('o1', 'size', { valueIds: [], text: null })).rejects.toMatchObject({
+    await expect(service.setValues('o1', 'size', listValues())).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Not On Offering' }),
     });
   });

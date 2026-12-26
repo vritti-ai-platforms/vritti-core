@@ -1,4 +1,5 @@
 import { ActivitiesDomainModule } from '@domain/activities/activities.module';
+import { OfferingVariantsDomainModule } from '@domain/offering-variants/offering-variants.module';
 import { UomDomainModule } from '@domain/uom/uom.module';
 import { UomDimensionsDomainModule } from '@domain/uom-dimensions/uom-dimensions.module';
 import { Module } from '@nestjs/common';
@@ -8,7 +9,7 @@ import { OrgUomService } from './root/services/org-uom.service';
 import { UomController } from './root/uom.controller';
 
 @Module({
-  imports: [UomDomainModule, UomDimensionsDomainModule, ActivitiesDomainModule],
+  imports: [UomDomainModule, UomDimensionsDomainModule, OfferingVariantsDomainModule, ActivitiesDomainModule],
   controllers: [UomController, UomDimensionsController],
   providers: [OrgUomService, OrgUomDimensionsService],
 })

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import type { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import type { PropertiesDomainService } from '@domain/properties/services/properties.service';
+import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { propertyActivitySubject } from '@vritti/commerce-activities';
 import { OrgPropertiesService } from './org-properties.service';
@@ -21,12 +22,15 @@ function setup() {
         description: null,
         decimalPlaces: null,
         isMultiValued: false,
+        trueLabel: null,
+        falseLabel: null,
         values: [],
       }),
       update,
       upsertValues,
     } as unknown as PropertiesDomainService,
     { refreshFacetsShowing } as unknown as OfferingVariantsDomainService,
+    {} as unknown as UomConversionsDomainService,
     { record } as unknown as ActivitiesDomainService,
   );
   return { service, record, refreshFacetsShowing, update, upsertValues };
@@ -67,7 +71,7 @@ describe('OrgPropertiesService', () => {
     });
   });
 
-  it('leaves the cached facets alone when values are only added', async () => {
+  it('rebuilds the cached facets when values are added, since each carries its place in the list', async () => {
     const { service, refreshFacetsShowing, upsertValues } = setup();
     upsertValues.mockResolvedValue({
       propertyId: 'p1',
@@ -79,6 +83,6 @@ describe('OrgPropertiesService', () => {
       renamed: [],
     });
     await service.upsertValues({ propertyId: 'p1', values: [] });
-    expect(refreshFacetsShowing).not.toHaveBeenCalled();
+    expect(refreshFacetsShowing).toHaveBeenCalledWith('size');
   });
 });

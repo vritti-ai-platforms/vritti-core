@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
+import { PropertyTypeValues } from '@/db/schema';
 import type { OfferingVariantsDomainRepository } from '../repositories/offering-variants.repository';
 import { OfferingVariantsDomainService } from './offering-variants.service';
 
@@ -81,6 +82,26 @@ function setupGenerate(existingKeys: string[] = []) {
   );
   const insertVariantValues = jest.fn();
   const refreshFacets = jest.fn();
+  const none = {
+    valueId: null,
+    textValue: null,
+    numberValue: null,
+    uomId: null,
+    baseNumberValue: null,
+    booleanValue: null,
+    dateValue: null,
+    code: null,
+    uomSymbol: null,
+  };
+  const number = (id: string, figure: string, base: string) => ({
+    ...none,
+    id,
+    value: `${figure} g`,
+    numberValue: figure,
+    uomId: 'g',
+    baseNumberValue: base,
+    uomSymbol: 'g',
+  });
   const size = { propertyId: 'size', propertyCode: 'size', propertyName: 'Size', optionSortOrder: 0 };
   const colour = { propertyId: 'colour', propertyCode: 'colour', propertyName: 'Colour', optionSortOrder: 1 };
   const repository = {
@@ -93,9 +114,9 @@ function setupGenerate(existingKeys: string[] = []) {
     }),
     countVariantOptions: jest.fn().mockResolvedValue(2),
     findVariantOptionValues: jest.fn().mockResolvedValue([
-      { ...size, valueId: 'v-250g', value: '250 g', valueCode: '250-g' },
-      { ...size, valueId: 'v-500g', value: '500 g', valueCode: '500-g' },
-      { ...colour, valueId: 'v-red', value: 'Red', valueCode: 'red' },
+      { ...size, ...number('h-250g', '250', '0.25') },
+      { ...size, ...number('h-500g', '500', '0.5') },
+      { ...colour, ...none, id: 'h-red', valueId: 'v-red', value: 'Red', code: 'red' },
     ]),
     findCombinationKeys: jest.fn().mockResolvedValue(existingKeys),
     findTakenCodes: jest.fn().mockResolvedValue([]),
@@ -108,23 +129,23 @@ function setupGenerate(existingKeys: string[] = []) {
 }
 
 describe('OfferingVariantsDomainService generate', () => {
-  it("makes variants from the values the offering's variant options come in, coded in option order", async () => {
+  it("makes variants from the values the offering's variant options come in, each holding its own copy of a number", async () => {
     const { service, insertVariants, insertVariantValues, refreshFacets } = setupGenerate();
     await expect(
       service.generate({
         offeringId: 'offering-1',
         salesUomId: 'uom-1',
-        combinations: [{ valueIds: ['v-red', 'v-250g'] }, { valueIds: ['v-500g'] }],
+        combinations: [{ valueIds: ['h-red', 'h-250g'] }, { valueIds: ['h-500g'] }],
       }),
     ).resolves.toEqual({ success: true, message: '2 variants created.' });
     expect(insertVariants.mock.calls[0][0].map((row: { code: string }) => row.code)).toEqual([
-      'tea-250-g-red',
-      'tea-500-g',
+      'tea-250g-red',
+      'tea-500g',
     ]);
     expect(insertVariantValues).toHaveBeenCalledWith([
-      { variantId: 'new-0', propertyId: 'size', valueId: 'v-250g' },
+      { variantId: 'new-0', propertyId: 'size', numberValue: '250', uomId: 'g', baseNumberValue: '0.25' },
       { variantId: 'new-0', propertyId: 'colour', valueId: 'v-red' },
-      { variantId: 'new-1', propertyId: 'size', valueId: 'v-500g' },
+      { variantId: 'new-1', propertyId: 'size', numberValue: '500', uomId: 'g', baseNumberValue: '0.5' },
     ]);
     expect(refreshFacets).toHaveBeenCalledWith(['new-0', 'new-1']);
   });
@@ -132,7 +153,7 @@ describe('OfferingVariantsDomainService generate', () => {
   it('refuses a value the offering does not come in', async () => {
     const { service, insertVariants } = setupGenerate();
     await expect(
-      service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['v-1kg'] }] }),
+      service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['h-1kg'] }] }),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Unknown Value' }) });
     expect(insertVariants).not.toHaveBeenCalled();
   });
@@ -143,15 +164,15 @@ describe('OfferingVariantsDomainService generate', () => {
       service.generate({
         offeringId: 'offering-1',
         salesUomId: 'uom-1',
-        combinations: [{ valueIds: ['v-250g', 'v-500g'] }],
+        combinations: [{ valueIds: ['h-250g', 'h-500g'] }],
       }),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Duplicate Option' }) });
   });
 
   it('skips a combination that already exists', async () => {
-    const { service, insertVariants } = setupGenerate(['v-250g']);
+    const { service, insertVariants } = setupGenerate(['size:n:250:g']);
     await expect(
-      service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['v-250g'] }] }),
+      service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['h-250g'] }] }),
     ).resolves.toEqual({
       success: true,
       message: 'Nothing to create — every selected combination already exists.',
@@ -168,7 +189,6 @@ describe('OfferingVariantsDomainService setPropertyValues', () => {
     const repository = {
       findById: jest.fn().mockResolvedValue({ id: 'variant-1', offeringId: 'offering-1', code: 'tea-500g' }),
       findOffering: jest.fn().mockResolvedValue({ id: 'offering-1', name: 'Tea' }),
-      findValueIdsOfProperty: jest.fn().mockResolvedValue(['v-pedigree']),
       transaction: jest.fn((fn: () => Promise<void>) => fn()),
       deleteVariantValuesOfProperty,
       insertVariantValues,
@@ -176,7 +196,9 @@ describe('OfferingVariantsDomainService setPropertyValues', () => {
     } as unknown as OfferingVariantsDomainRepository;
     const service = new OfferingVariantsDomainService(repository);
     await expect(
-      service.setPropertyValues('variant-1', { id: 'brand', name: 'Brand' }, { valueIds: ['v-pedigree'], text: null }),
+      service.setPropertyValues('variant-1', { id: 'brand', name: 'Brand' }, [
+        { type: PropertyTypeValues.VALUE_LIST, valueId: 'v-pedigree' },
+      ]),
     ).resolves.toEqual({ success: true, message: '"Brand" saved on "tea-500g".' });
     expect(deleteVariantValuesOfProperty).toHaveBeenCalledWith(['variant-1'], 'brand');
     expect(insertVariantValues).toHaveBeenCalledWith([

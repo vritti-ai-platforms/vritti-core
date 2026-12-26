@@ -2,33 +2,38 @@ import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
-import { and, asc, eq } from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, sql } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { format, isValid, parse } from 'date-fns';
 import {
-  type NewPropertyValue,
+  type HeldPropertyValue,
+  heldValueKey,
+  type NewPropertyAllowedNumber,
   type PropertyType,
   PropertyTypeValues,
-  type PropertyValue,
   properties,
+  propertyAllowedNumbers,
   propertyValues,
+  uom,
 } from '@/db/schema';
 import type { CreatedPropertyDto } from '../dto/entity/created-property.dto';
-import { PropertyDto, type PropertySource } from '../dto/entity/property.dto';
+import { type PropertyAllowedNumberSource, PropertyDto, type PropertySource } from '../dto/entity/property.dto';
+import type {
+  NumberPropertyValueInput,
+  PropertyValueInput,
+  PropertyValueUnit,
+} from '../dto/entity/property-value-input.dto';
 import type { PropertyValuesChangeDto } from '../dto/entity/property-values-change.dto';
-import type { NumberPropertyValueInput, TypedPropertyValueInput } from '../dto/entity/typed-property-value.dto';
 import type { CreatePropertyDto } from '../dto/request/create-property.dto';
 import type { UpdatePropertyDto } from '../dto/request/update-property.dto';
 import type { PropertyListValueInputDto, UpsertPropertyValuesDto } from '../dto/request/upsert-property-values.dto';
 import { PropertiesDomainRepository, type PropertyUnitGroup } from '../repositories/properties.repository';
+import { PropertyAllowedNumbersDomainRepository } from '../repositories/property-allowed-numbers.repository';
 import { PropertyValuesDomainRepository } from '../repositories/property-values.repository';
 
-const TRUE_VALUE_CODE = 'yes';
-const FALSE_VALUE_CODE = 'no';
 const DATE_FORMAT = 'yyyy-MM-dd';
 const MAX_NUMBER_VALUE = new Decimal('1e12');
 
@@ -52,9 +57,10 @@ export class PropertiesDomainService {
   constructor(
     private readonly repository: PropertiesDomainRepository,
     private readonly valuesRepository: PropertyValuesDomainRepository,
+    private readonly allowedNumbersRepository: PropertyAllowedNumbersDomainRepository,
   ) {}
 
-  // Creates a property of the organization, with its two values when it is a boolean
+  // Creates a property of the organization
   async create(data: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
     await this.assertKeysFree(data.name, data.code);
     const unitGroup = await this.requireUnitGroup(data);
@@ -62,38 +68,17 @@ export class PropertiesDomainService {
     this.assertMultiValuedFits(data.type, data.isMultiValued);
     const booleanLabels = this.booleanLabelsOf(data);
 
-    const sortOrder = await this.repository.nextSortOrder();
-
-    const property = await this.repository.transaction(async () => {
-      const created = await this.repository.create({
-        sortOrder,
-        code: data.code,
-        name: data.name,
-        description: data.description,
-        type: data.type,
-        uomDimensionId: unitGroup?.id,
-        decimalPlaces,
-        isMultiValued: data.isMultiValued,
-      });
-      if (booleanLabels) {
-        await this.valuesRepository.createValues([
-          {
-            propertyId: created.id,
-            code: TRUE_VALUE_CODE,
-            value: booleanLabels.trueLabel,
-            booleanValue: true,
-            sortOrder: 0,
-          },
-          {
-            propertyId: created.id,
-            code: FALSE_VALUE_CODE,
-            value: booleanLabels.falseLabel,
-            booleanValue: false,
-            sortOrder: 1,
-          },
-        ]);
-      }
-      return created;
+    const property = await this.repository.create({
+      sortOrder: await this.repository.nextSortOrder(),
+      code: data.code,
+      name: data.name,
+      description: data.description,
+      type: data.type,
+      uomDimensionId: unitGroup?.id,
+      decimalPlaces,
+      isMultiValued: data.isMultiValued,
+      trueLabel: booleanLabels?.trueLabel,
+      falseLabel: booleanLabels?.falseLabel,
     });
 
     this.logger.log(`Created property: ${property.name} (${property.code})`);
@@ -120,16 +105,14 @@ export class PropertiesDomainService {
     }
     this.assertDecimalPlacesChange(existing, data.decimalPlaces);
     this.assertMultiValuedChange(existing, data.isMultiValued);
-    const labels = await this.booleanLabelChanges(existing, data);
+    const labels = this.booleanLabelChanges(existing, data);
 
-    await this.repository.transaction(async () => {
-      await this.repository.update(id, {
-        name: data.name,
-        description: data.description,
-        decimalPlaces: data.decimalPlaces,
-        isMultiValued: data.isMultiValued,
-      });
-      for (const label of labels) await this.valuesRepository.updateValue(label.id, { value: label.value });
+    await this.repository.update(id, {
+      name: data.name,
+      description: data.description,
+      decimalPlaces: data.decimalPlaces,
+      isMultiValued: data.isMultiValued,
+      ...labels,
     });
 
     this.logger.log(`Updated property: ${data.name ?? existing.name} (${id})`);
@@ -205,18 +188,57 @@ export class PropertiesDomainService {
     };
   }
 
-  // Returns the organization's value for each typed entry of one property, adding those it does not hold yet
-  async resolveTypedValues(propertyId: string, inputs: TypedPropertyValueInput[]): Promise<PropertyValue[]> {
+  // Replaces the numbers a number property offers to pick from, and whether other numbers may be entered
+  async setAllowedNumbers(
+    propertyId: string,
+    data: { allowsOtherValues: boolean; numbers: { number: string; unit: PropertyValueUnit | null }[] },
+  ): Promise<SuccessResponseDto> {
     const property = await this.requireProperty(propertyId);
-    const wanted = inputs.map((input, index) => this.typedValueRow(property, input, `values.${index}`));
-    const codes = _.uniq(wanted.map((row) => row.code));
-    const existing = await this.valuesRepository.findValuesByCodes(propertyId, codes);
-    const existingCodes = new Set(existing.map((value) => value.code));
-    const created = await this.valuesRepository.createValues(
-      _.uniqBy(wanted, (row) => row.code).filter((row) => !existingCodes.has(row.code)),
+    if (property.type !== PropertyTypeValues.NUMBER) {
+      throw new BadRequestException({
+        label: 'Not A Number',
+        detail: `"${property.name}" is not a number, so it has no numbers to pick from.`,
+      });
+    }
+    if (!data.allowsOtherValues && data.numbers.length === 0) {
+      throw new BadRequestException({
+        label: 'No Numbers',
+        detail: `Add the numbers "${property.name}" can take, or let other numbers be entered.`,
+        errors: [{ field: 'allowsOtherValues', message: 'Add at least one number first' }],
+      });
+    }
+    const held = data.numbers.map((entry, index) =>
+      this.heldNumber(property, { type: PropertyTypeValues.NUMBER, ...entry }, `numbers.${index}`),
     );
-    const byCode = new Map([...existing, ...created].map((value) => [value.code, value]));
-    return wanted.map((row) => byCode.get(row.code) as PropertyValue);
+    const seen = new Set<string>();
+    for (const [index, value] of held.entries()) {
+      if (seen.has(heldValueKey(value))) {
+        throw new BadRequestException({
+          label: 'Duplicate Number',
+          detail: 'A number appears twice.',
+          errors: [{ field: `numbers.${index}.number`, message: 'Duplicate number' }],
+        });
+      }
+      seen.add(heldValueKey(value));
+    }
+
+    await this.repository.transaction(async () => {
+      await this.allowedNumbersRepository.replaceOfProperty(
+        propertyId,
+        held.map(
+          (value): NewPropertyAllowedNumber => ({
+            propertyId,
+            numberValue: value.number,
+            uomId: value.uomId,
+            baseNumberValue: value.baseNumber,
+          }),
+        ),
+      );
+      await this.repository.update(propertyId, { allowsOtherValues: data.allowsOtherValues });
+    });
+
+    this.logger.log(`Set ${held.length} allowed numbers on property ${property.code}`);
+    return { success: true, message: `"${property.name}" now offers ${pluralize('number', held.length, true)}.` };
   }
 
   // Switches a property on or off; an inactive property is no longer offered to categories and offerings
@@ -233,10 +255,14 @@ export class PropertiesDomainService {
     return { success: true, message: `Property "${existing.name}" ${isActive ? 'activated' : 'deactivated'}.` };
   }
 
-  // Returns a property with its values
+  // Returns a property with its list entries and the numbers it offers
   async findById(id: string): Promise<PropertyDto> {
     const property = await this.requireProperty(id);
-    return PropertyDto.from(property, await this.valuesRepository.findValues(id));
+    const [values, allowedNumbers] = await Promise.all([
+      this.valuesRepository.findValues(id),
+      this.allowedNumbersRepository.findOfProperty(id),
+    ]);
+    return PropertyDto.from(property, { values, allowedNumbers });
   }
 
   // Returns paginated properties for the data table
@@ -270,6 +296,7 @@ export class PropertiesDomainService {
           uomDimensionId: properties.uomDimensionId,
           decimalPlaces: properties.decimalPlaces,
           isMultiValued: properties.isMultiValued,
+          allowsOtherValues: properties.allowsOtherValues,
         },
       },
       searchKeys: ['name', 'code'],
@@ -292,6 +319,55 @@ export class PropertiesDomainService {
         allowed: { sortOrder: propertyValues.sortOrder, value: propertyValues.value },
       },
       conditions: [eq(propertyValues.propertyId, propertyId)],
+    });
+  }
+
+  // Returns the numbers one property offers as select options, smallest first
+  findAllowedNumbersForSelect(propertyId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    const label = sql<string>`trim_scale(${propertyAllowedNumbers.numberValue})::text || coalesce(' ' || ${uom.symbol}, '')`;
+    return this.allowedNumbersRepository.findForSelect({
+      ...selectPageOptions(query),
+      value: { default: 'id', allowed: { id: propertyAllowedNumbers.id } },
+      label: { default: 'label', allowed: { label } },
+      orderBy: { default: 'size', allowed: { size: propertyAllowedNumbers.baseNumberValue } },
+      searchKeys: ['label'],
+      joins: [{ table: uom, on: eq(uom.id, propertyAllowedNumbers.uomId), type: 'left' }],
+      conditions: [eq(propertyAllowedNumbers.propertyId, propertyId)],
+    });
+  }
+
+  // Checks what was entered for one property and returns the values an offering or a variant would hold
+  async holdValues(propertyId: string, inputs: PropertyValueInput[]): Promise<HeldPropertyValue[]> {
+    const property = await this.requireProperty(propertyId);
+    const wrong = inputs.findIndex((input) => input.type !== property.type);
+    if (wrong !== -1) {
+      throw new BadRequestException({
+        label: 'Wrong Kind Of Value',
+        detail: `"${property.name}" does not take this kind of value.`,
+        errors: [{ field: `values.${wrong}`, message: 'Does not fit the property' }],
+      });
+    }
+    const listIds = inputs.flatMap((input) => (input.type === PropertyTypeValues.VALUE_LIST ? [input.valueId] : []));
+    const knownIds = new Set(await this.valuesRepository.findIdsOfProperty(propertyId, [...new Set(listIds)]));
+    const allowed =
+      property.type === PropertyTypeValues.NUMBER ? await this.allowedNumbersRepository.findOfProperty(propertyId) : [];
+
+    return inputs.map((input, index): HeldPropertyValue => {
+      const field = `values.${index}`;
+      if (input.type === PropertyTypeValues.NUMBER) {
+        return this.allowedNumber(property, allowed, this.heldNumber(property, input, field), field);
+      }
+      if (input.type === PropertyTypeValues.DATE) {
+        return { type: PropertyTypeValues.DATE, date: this.checkedDate(input.date, field) };
+      }
+      if (input.type === PropertyTypeValues.VALUE_LIST && !knownIds.has(input.valueId)) {
+        throw new BadRequestException({
+          label: 'Unknown Value',
+          detail: `One of the values is not a value of "${property.name}".`,
+          errors: [{ field, message: 'Unknown value' }],
+        });
+      }
+      return input;
     });
   }
 
@@ -425,7 +501,7 @@ export class PropertiesDomainService {
         errors: [{ field: 'decimalPlaces', message: 'Only for numbers' }],
       });
     }
-    if (decimalPlaces < existing.decimalPlaces && existing.valueCount > 0) {
+    if (decimalPlaces < existing.decimalPlaces && existing.valueUseCount + existing.allowedNumberCount > 0) {
       throw new ConflictException({
         label: 'Values Exist',
         detail: `"${existing.name}" already has values entered to ${pluralize('decimal place', existing.decimalPlaces, true)}, so it cannot take fewer.`,
@@ -447,30 +523,23 @@ export class PropertiesDomainService {
     }
   }
 
-  // Returns the boolean value rows whose label an update changes
-  private async booleanLabelChanges(
+  // Returns the boolean labels an update changes
+  private booleanLabelChanges(
     existing: PropertySource,
     data: Pick<UpdatePropertyDto, 'trueLabel' | 'falseLabel'>,
-  ): Promise<{ id: string; value: string }[]> {
-    if (data.trueLabel === undefined && data.falseLabel === undefined) return [];
-    if (existing.type !== PropertyTypeValues.BOOLEAN) {
+  ): { trueLabel: string; falseLabel: string } | undefined {
+    if (data.trueLabel === undefined && data.falseLabel === undefined) return undefined;
+    if (existing.type !== PropertyTypeValues.BOOLEAN || existing.trueLabel === null || existing.falseLabel === null) {
       throw new BadRequestException({
         label: 'Labels Not Allowed',
         detail: 'Only a boolean property has a label for yes and for no.',
         errors: [{ field: data.trueLabel === undefined ? 'falseLabel' : 'trueLabel', message: 'Only for booleans' }],
       });
     }
-    const values = await this.valuesRepository.findValuesByCodes(existing.id, [TRUE_VALUE_CODE, FALSE_VALUE_CODE]);
-    const trueValue = values.find((value) => value.booleanValue === true);
-    const falseValue = values.find((value) => value.booleanValue === false);
-    if (!trueValue || !falseValue) throw new NotFoundException('Boolean values not found.');
-    const trueLabel = data.trueLabel ?? trueValue.value;
-    const falseLabel = data.falseLabel ?? falseValue.value;
+    const trueLabel = data.trueLabel === undefined ? existing.trueLabel : data.trueLabel;
+    const falseLabel = data.falseLabel === undefined ? existing.falseLabel : data.falseLabel;
     this.assertLabelsDiffer(trueLabel, falseLabel);
-    return [
-      { id: trueValue.id, value: trueLabel },
-      { id: falseValue.id, value: falseLabel },
-    ].filter((label, index) => label.value !== [trueValue, falseValue][index].value);
+    return { trueLabel, falseLabel };
   }
 
   // Refuses a submitted list naming a code or a name twice
@@ -497,37 +566,40 @@ export class PropertiesDomainService {
     }
   }
 
-  // Builds the organization's value row for one typed entry, refusing an entry that does not fit the property
-  private typedValueRow(property: PropertySource, input: TypedPropertyValueInput, field: string): NewPropertyValue {
-    if (input.type !== property.type) {
-      throw new BadRequestException({
-        label: 'Wrong Kind Of Value',
-        detail: `"${property.name}" does not take this kind of value.`,
-        errors: [{ field, message: 'Does not fit the property' }],
-      });
-    }
-    if (input.type === PropertyTypeValues.NUMBER) return this.numberValueRow(property, input, field);
-    if (input.type === PropertyTypeValues.DATE) {
-      const date = parse(input.date, DATE_FORMAT, new Date());
-      if (!isValid(date) || format(date, DATE_FORMAT) !== input.date) {
-        throw new BadRequestException({
-          label: 'Invalid Date',
-          detail: `"${input.date}" is not a date.`,
-          errors: [{ field, message: 'Enter a date' }],
-        });
-      }
-      return { propertyId: property.id, code: input.date, value: input.date, dateValue: input.date };
-    }
-    return {
-      propertyId: property.id,
-      code: input.value ? TRUE_VALUE_CODE : FALSE_VALUE_CODE,
-      value: input.value ? TRUE_VALUE_CODE : FALSE_VALUE_CODE,
-      booleanValue: input.value,
-    };
+  // Returns a date as entered, refusing anything that is not a calendar date
+  private checkedDate(value: string, field: string): string {
+    const date = parse(value, DATE_FORMAT, new Date());
+    if (isValid(date) && format(date, DATE_FORMAT) === value) return value;
+    throw new BadRequestException({
+      label: 'Invalid Date',
+      detail: `"${value}" is not a date.`,
+      errors: [{ field, message: 'Enter a date' }],
+    });
   }
 
-  // Builds a number value's row: the figure as typed, its unit and its size in the unit group's base unit
-  private numberValueRow(property: PropertySource, input: NumberPropertyValueInput, field: string): NewPropertyValue {
+  // Refuses a number the property does not offer when it takes only the numbers it offers
+  private allowedNumber(
+    property: PropertySource,
+    allowed: PropertyAllowedNumberSource[],
+    value: Extract<HeldPropertyValue, { type: typeof PropertyTypeValues.NUMBER }>,
+    field: string,
+  ): HeldPropertyValue {
+    if (property.allowsOtherValues) return value;
+    if (allowed.some((entry) => entry.numberValue === value.number && entry.uomId === value.uomId)) return value;
+    throw new BadRequestException({
+      label: 'Not Offered',
+      detail: `"${property.name}" takes only the numbers set up on it.`,
+      errors: [{ field, message: 'Pick one of the numbers offered' }],
+    });
+  }
+
+  // Builds the number an offering or a variant would hold: the figure as typed, its unit and its size in the unit
+  // group's base unit
+  private heldNumber(
+    property: PropertySource,
+    input: NumberPropertyValueInput,
+    field: string,
+  ): Extract<HeldPropertyValue, { type: typeof PropertyTypeValues.NUMBER }> {
     const figure = new Decimal(input.number);
     if (!figure.isFinite() || figure.abs().gte(MAX_NUMBER_VALUE)) {
       throw new BadRequestException({
@@ -552,15 +624,18 @@ export class PropertiesDomainService {
         errors: [{ field, message: input.unit ? 'No unit on this property' : 'Unit is required' }],
       });
     }
-    const typed = figure.toFixed();
-    const label = input.unit ? `${typed} ${input.unit.symbol}` : typed;
+    if (input.unit && input.unit.dimensionId !== property.uomDimensionId) {
+      throw new BadRequestException({
+        label: 'Wrong Unit',
+        detail: `Pick a unit of ${property.unitGroupName}, the unit group "${property.name}" measures in.`,
+        errors: [{ field, message: 'Not a unit of this property' }],
+      });
+    }
     return {
-      propertyId: property.id,
-      code: `${figure.isNegative() ? 'minus-' : ''}${_.kebabCase(label)}`,
-      value: label,
-      numberValue: typed,
-      uomId: input.unit?.id,
-      baseNumberValue: input.unit ? input.unit.baseNumber : typed,
+      type: PropertyTypeValues.NUMBER,
+      number: figure.toFixed(),
+      uomId: input.unit ? input.unit.id : null,
+      baseNumber: (input.unit ? figure.times(input.unit.baseUnits).toDecimalPlaces(6) : figure).toFixed(),
     };
   }
 }

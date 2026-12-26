@@ -1,16 +1,20 @@
 import { Injectable } from '@nestjs/common';
 import type { Catalog } from '@/db/schema';
-import { ListingFilterDto, ListingFilterKindValues } from '../dto/entity/listing-filter.dto';
+import { ListingFilterDto } from '../dto/entity/listing-filter.dto';
 import {
   StorefrontListingDto,
   type StorefrontListingRow,
   type StorefrontListingsDto,
 } from '../dto/entity/storefront-listing.dto';
-import { buildVariantAxes, type CatalogListingDetailDto } from '../dto/entity/variant-axis.dto';
-import { LISTINGS_PER_PAGE, type ListingQueryDto, ListingSortValues } from '../dto/request/listing-query.dto';
+import { buildVariantOptions, type CatalogListingDetailDto } from '../dto/entity/variant-options.dto';
+import {
+  LISTINGS_PER_PAGE,
+  type ListingFilterSelectionDto,
+  type ListingQueryDto,
+  ListingSortValues,
+} from '../dto/request/listing-query.dto';
 import {
   CatalogStorefrontDomainRepository,
-  type ListingFilterSelection,
   type StorefrontListingLine,
 } from '../repositories/catalog-storefront.repository';
 import { CatalogPricingDomainService } from './catalog-pricing.service';
@@ -54,7 +58,7 @@ export class CatalogStorefrontDomainService {
     };
   }
 
-  // One listing by code, with the axes a product page switches on
+  // One listing by code, with the variant options a product page switches on
   async findListingByCode(
     catalog: Catalog,
     buyer: StorefrontBuyer,
@@ -67,16 +71,10 @@ export class CatalogStorefrontDomainService {
 
     // A sibling is offered only when it has a price too
     const siblingLines = await this.repository.findLines(catalog.id, { offeringId: line.offeringId });
-    const offered = new Set(
-      (await this.priced(catalog, buyer, siblingLines)).map((sibling) => sibling.offeringVariantId),
-    );
-    const siblings = await this.repository.findAvailableSiblings(catalog.id, line.offeringId);
+    const siblings = await this.priced(catalog, buyer, siblingLines);
     return {
       listing: StorefrontListingDto.from(row),
-      axes: buildVariantAxes(
-        siblings.filter((sibling) => offered.has(sibling.variantId)),
-        row.offeringVariantId,
-      ),
+      variantOptions: buildVariantOptions(siblings, row.offeringVariantId),
     };
   }
 
@@ -85,22 +83,16 @@ export class CatalogStorefrontDomainService {
     catalog: Catalog,
     buyer: StorefrontBuyer,
     codes: string[],
-    filters: ListingFilterSelection[] = [],
+    filters: ListingFilterSelectionDto[] = [],
   ): Promise<StorefrontListingDto[]> {
     const lines = await this.repository.findLines(catalog.id, { codes, filters });
     return (await this.priced(catalog, buyer, lines)).map((row) => StorefrontListingDto.from(row));
   }
 
-  // The filter rail: dimension groups then attribute groups, each value carrying how many products have it
+  // The filter rail: the properties the catalog's listings show, those that make variants first, each value with how
+  // many products have it
   async findFilters(catalog: Catalog): Promise<ListingFilterDto[]> {
-    const [dimensions, attributes] = await Promise.all([
-      this.repository.findListingDimensions(catalog.id),
-      this.repository.findListingAttributes(catalog.id),
-    ]);
-    return [
-      ...ListingFilterDto.group(dimensions, ListingFilterKindValues.DIMENSION),
-      ...ListingFilterDto.group(attributes, ListingFilterKindValues.ATTRIBUTE),
-    ];
+    return ListingFilterDto.group(await this.repository.findFilterRows(catalog.id));
   }
 
   // The lines the catalog's pricing scheme prices for this buyer, in the order given
@@ -115,7 +107,7 @@ export class CatalogStorefrontDomainService {
       partyId: buyer.partyId,
       siteId: buyer.siteId,
       onDate: buyer.onDate,
-      codes: lines.map((line) => line.code),
+      lines: lines.map((line) => ({ code: line.code, quantity: 1 })),
     });
     return lines.flatMap((line) => {
       const listing = prices.listings.get(line.code);
@@ -126,8 +118,7 @@ export class CatalogStorefrontDomainService {
           offeringVariantId: line.offeringVariantId,
           code: line.code,
           name: line.name,
-          dimensions: line.dimensions,
-          attributes: line.attributes,
+          properties: line.properties,
           priceCurrency: catalog.currencyCode,
           priceAmount: listing.price.unitPrice,
         },

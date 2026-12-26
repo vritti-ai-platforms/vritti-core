@@ -1,14 +1,17 @@
 import { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
 import type { CreatedPropertyDto } from '@domain/properties/dto/entity/created-property.dto';
-import type { PropertyDto } from '@domain/properties/dto/entity/property.dto';
+import type { PropertyAllowedNumberDto, PropertyDto } from '@domain/properties/dto/entity/property.dto';
 import type { CreatePropertyDto } from '@domain/properties/dto/request/create-property.dto';
+import type { SetPropertyAllowedNumbersDto } from '@domain/properties/dto/request/set-property-allowed-numbers.dto';
 import type { UpdatePropertyDto } from '@domain/properties/dto/request/update-property.dto';
 import type { UpsertPropertyValuesDto } from '@domain/properties/dto/request/upsert-property-values.dto';
 import { PropertiesDomainService } from '@domain/properties/services/properties.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PropertyActivityActionValues, propertyActivitySubject } from '@vritti/commerce-activities';
@@ -20,6 +23,7 @@ export class OrgPropertiesService {
     private readonly database: PrimaryDatabaseService,
     private readonly properties: PropertiesDomainService,
     private readonly variants: OfferingVariantsDomainService,
+    private readonly conversions: UomConversionsDomainService,
     private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
@@ -54,11 +58,11 @@ export class OrgPropertiesService {
     });
   }
 
-  // Replaces a value list property's values and rebuilds the cached facets showing a renamed one, as the user
+  // Replaces a value list property's values and rebuilds the cached facets showing it, as the user
   upsertValues(dto: UpsertPropertyValuesDto): Promise<SuccessResponseDto> {
     return this.database.runInTransaction(async () => {
       const change = await this.properties.upsertValues(dto);
-      if (change.renamed.length > 0) await this.variants.refreshFacetsShowing(change.propertyCode);
+      await this.variants.refreshFacetsShowing(change.propertyCode);
       if (change.added.length + change.removed.length + change.renamed.length > 0) {
         await this.activitiesService.record(propertyActivitySubject(change.propertyId), {
           action: PropertyActivityActionValues.VALUES_CHANGED,
@@ -69,6 +73,59 @@ export class OrgPropertiesService {
         success: true,
         message: `"${change.propertyName}" now has ${pluralize('value', change.valueCount, true)}.`,
       };
+    });
+  }
+
+  // Replaces the numbers a number property offers to pick from, as the user
+  async setAllowedNumbers(dto: SetPropertyAllowedNumbersDto): Promise<SuccessResponseDto> {
+    const before = await this.properties.findById(dto.propertyId);
+    const sizes = await this.conversions.findBaseUnitSizes(
+      dto.numbers.flatMap((entry) => (entry.uomId === undefined ? [] : [entry.uomId])),
+    );
+    const numbers = dto.numbers.map((entry, index) => {
+      if (entry.uomId === undefined) return { number: entry.number, unit: null };
+      const size = sizes.get(entry.uomId);
+      if (!size) {
+        throw new BadRequestException({
+          label: 'Unknown Unit',
+          detail: 'Pick a unit of the unit group this property measures in.',
+          errors: [{ field: `numbers.${index}.uomId`, message: 'Unknown unit' }],
+        });
+      }
+      return {
+        number: entry.number,
+        unit: { id: entry.uomId, dimensionId: size.dimensionId, baseUnits: size.baseUnits },
+      };
+    });
+
+    return this.database.runInTransaction(async () => {
+      const result = await this.properties.setAllowedNumbers(dto.propertyId, {
+        allowsOtherValues: dto.allowsOtherValues,
+        numbers,
+      });
+      const after = await this.properties.findById(dto.propertyId);
+      const was = new Set((before.allowedNumbers ?? []).map((entry) => this.numberLabel(entry)));
+      const now = new Set((after.allowedNumbers ?? []).map((entry) => this.numberLabel(entry)));
+      const added = [...now].filter((label) => !was.has(label));
+      const removed = [...was].filter((label) => !now.has(label));
+      if (added.length + removed.length > 0) {
+        await this.activitiesService.record(propertyActivitySubject(dto.propertyId), {
+          action: PropertyActivityActionValues.VALUES_CHANGED,
+          params: { added, removed, renamed: [] },
+        });
+      }
+      const changes = changesBetween(
+        { allowsOtherValues: before.allowsOtherValues },
+        { allowsOtherValues: dto.allowsOtherValues },
+      );
+      if (changes.length > 0) {
+        await this.activitiesService.record(propertyActivitySubject(dto.propertyId), {
+          action: PropertyActivityActionValues.CHANGED,
+          params: {},
+          changes,
+        });
+      }
+      return result;
     });
   }
 
@@ -84,7 +141,7 @@ export class OrgPropertiesService {
     });
   }
 
-  // Returns a property with its values
+  // Returns a property with its list entries and the numbers it offers
   findById(id: string): Promise<PropertyDto> {
     return this.properties.findById(id);
   }
@@ -112,14 +169,13 @@ export class OrgPropertiesService {
       description: property.description,
       decimalPlaces: property.decimalPlaces,
       isMultiValued: property.isMultiValued,
-      trueLabel: this.booleanLabelOf(property, true),
-      falseLabel: this.booleanLabelOf(property, false),
+      trueLabel: property.trueLabel,
+      falseLabel: property.falseLabel,
     };
   }
 
-  // Returns the label a boolean property shows for yes or for no, or null on any other type
-  private booleanLabelOf(property: PropertyDto, flag: boolean): string | null {
-    const value = property.values?.find((entry) => entry.booleanValue === flag);
-    return value ? value.value : null;
+  // A number a property offers as people read it
+  private numberLabel(entry: PropertyAllowedNumberDto): string {
+    return entry.uomSymbol === null ? entry.number : `${entry.number} ${entry.uomSymbol}`;
   }
 }

@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { VariantFacet } from '@/db/schema';
+import type { VariantProperty } from '@/db/schema';
 
 export interface CartTableRow {
   id: string;
@@ -26,8 +26,7 @@ export interface CartLineRow {
   deliveringSiteId: string | null;
   code: string;
   offeringName: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   createdAt: Date;
 }
 
@@ -57,8 +56,7 @@ export class CartItemDto {
   quantity: number;
   name: string;
   code: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   // The site this line ships from; null when none can supply it yet
   deliveringSiteId: string | null;
   // Null when the catalog has no price for this line
@@ -75,8 +73,7 @@ export class CartItemDto {
     dto.quantity = row.quantity;
     dto.name = row.offeringName;
     dto.code = row.code;
-    dto.dimensions = row.dimensions;
-    dto.attributes = row.attributes;
+    dto.properties = row.properties;
     dto.deliveringSiteId = row.deliveringSiteId;
 
     const unit = unitMinor(row);

@@ -17,7 +17,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
-import { CircleCheck, CircleSlash, ListChecks, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
+import { CircleCheck, CircleSlash, ListChecks, ListOrdered, Pencil, Plus, Tags, Trash2 } from 'lucide-react';
 import { Suspense, useMemo } from 'react';
 import {
   PROPERTIES_TABLE_KEY,
@@ -33,6 +33,7 @@ import {
 } from '@/schemas/properties';
 import { AddPropertyDialog } from './forms/AddPropertyDialog';
 import { EditPropertyDialog } from './forms/EditPropertyDialog';
+import { PropertyAllowedNumbersDialog } from './forms/PropertyAllowedNumbersDialog';
 import { PropertyListValuesDialog } from './forms/PropertyListValuesDialog';
 
 const STATUS_OPTIONS = [
@@ -84,7 +85,7 @@ export const PropertiesPage = () => {
       {
         accessorKey: 'valueCount',
         header: 'Values',
-        cell: ({ row }) => <NumberCell value={row.original.valueCount} />,
+        cell: ({ row }) => <NumberCell value={row.original.valueCount + row.original.allowedNumberCount} />,
         enableSorting: false,
       },
       {
@@ -142,6 +143,25 @@ export const PropertiesPage = () => {
                 content: (close) => (
                   <Suspense fallback={dialogSkeleton}>
                     <PropertyListValuesDialog propertyId={property.id} onSuccess={close} onCancel={close} />
+                  </Suspense>
+                ),
+              },
+            },
+            {
+              id: 'numbers',
+              icon: ListOrdered,
+              label: 'Edit Numbers',
+              permission: ORG_PROPERTIES.edit,
+              disabled: property.type !== PropertyTypeValues.NUMBER,
+              disabledTip: 'Only a number property offers numbers to pick from.',
+              dialog: {
+                title: `${property.name} Numbers`,
+                description:
+                  'The numbers offerings pick from. Each offering keeps its own copy, so a change here changes none of them.',
+                className: 'max-w-2xl',
+                content: (close) => (
+                  <Suspense fallback={dialogSkeleton}>
+                    <PropertyAllowedNumbersDialog propertyId={property.id} onSuccess={close} onCancel={close} />
                   </Suspense>
                 ),
               },

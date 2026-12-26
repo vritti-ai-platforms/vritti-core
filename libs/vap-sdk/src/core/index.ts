@@ -21,12 +21,22 @@ export {
   type CatalogListings,
   type CatalogOperations,
   createCatalogOperations,
-  type FilterKind,
   type ListingFilter,
   type ListingFilterSelection,
+  type ListingProperty,
   type ListingQuery,
   type ListingSort,
+  type PropertyType,
+  type PropertyUnit,
+  type PropertyValue,
+  type VariantOption,
+  type VariantOptionValue,
 } from './domains/catalog.js';
+export {
+  LISTING_PAGE_PARAMS,
+  listingFiltersFromSearchParams,
+  listingFiltersToSearchParams,
+} from './domains/catalog-filters.js';
 export {
   CHECKOUT_REFERENCE_TYPE,
   type Checkout,

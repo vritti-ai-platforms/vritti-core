@@ -2,6 +2,7 @@ import { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/a
 import { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreatePropertyDto } from '@commerce/properties/dto/request/create-property.dto';
 import { SetPropertyActiveDto } from '@commerce/properties/dto/request/set-property-active.dto';
+import { SetPropertyAllowedNumbersDto } from '@commerce/properties/dto/request/set-property-allowed-numbers.dto';
 import { UpdatePropertyDto } from '@commerce/properties/dto/request/update-property.dto';
 import { UpsertPropertyValuesDto } from '@commerce/properties/dto/request/upsert-property-values.dto';
 import { PropertyResponseDto } from '@commerce/properties/dto/response/property-response.dto';
@@ -64,6 +65,23 @@ export function ApiUpsertPropertyValues() {
   );
 }
 
+export function ApiSetPropertyAllowedNumbers() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Replace the numbers a number property offers',
+      description:
+        'Sends the whole list. Offerings pick from it, and each keeps its own copy of the number and unit it takes, so a later change to the list changes no offering or variant.',
+    }),
+    ApiParam(PROPERTY_ID),
+    ApiBody({ type: SetPropertyAllowedNumbersDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'Not a number property, a number named twice, a unit of another unit group, or no number listed.',
+    }),
+  );
+}
+
 export function ApiSetPropertyActive() {
   return applyDecorators(
     ApiOperation({
@@ -79,7 +97,10 @@ export function ApiSetPropertyActive() {
 
 export function ApiFindPropertyById() {
   return applyDecorators(
-    ApiOperation({ summary: 'Get a property', description: 'The property with its values in order.' }),
+    ApiOperation({
+      summary: 'Get a property',
+      description: "The property with its value list's entries in order and the numbers it offers.",
+    }),
     ApiParam(PROPERTY_ID),
     ApiResponse({ status: 200, type: PropertyResponseDto }),
     ApiResponse({ status: 404, description: 'Property not found.' }),

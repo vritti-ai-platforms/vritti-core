@@ -1,8 +1,10 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
+import Decimal from '@vritti/api-sdk/decimal';
 import { PropertyTypeValues } from '@/db/schema';
-import type { PropertySource, PropertyValueSource } from '../dto/entity/property.dto';
+import type { PropertyAllowedNumberSource, PropertySource, PropertyValueSource } from '../dto/entity/property.dto';
 import type { PropertiesDomainRepository } from '../repositories/properties.repository';
+import type { PropertyAllowedNumbersDomainRepository } from '../repositories/property-allowed-numbers.repository';
 import type { PropertyValuesDomainRepository } from '../repositories/property-values.repository';
 import { PropertiesDomainService } from './properties.service';
 
@@ -17,12 +19,16 @@ function property(overrides: Partial<PropertySource>): PropertySource {
     uomDimensionId: 'weight-group',
     decimalPlaces: 2,
     isMultiValued: false,
+    allowsOtherValues: true,
+    trueLabel: null,
+    falseLabel: null,
     isActive: true,
     sortOrder: 0,
     createdAt: new Date(0),
     updatedAt: new Date(0),
     unitGroupName: 'Weight',
     valueCount: 0,
+    allowedNumberCount: 0,
     categoryCount: 0,
     offeringCount: 0,
     valueUseCount: 0,
@@ -37,20 +43,21 @@ function listValue(overrides: Partial<PropertyValueSource>): PropertyValueSource
     propertyId: 'p1',
     code: 'red',
     value: 'Red',
-    numberValue: null,
-    uomId: null,
-    baseNumberValue: null,
-    booleanValue: null,
-    dateValue: null,
     sortOrder: 0,
     createdAt: new Date(0),
-    uomSymbol: null,
     useCount: 0,
     ...overrides,
   };
 }
 
-function setup(found: PropertySource, values: PropertyValueSource[] = []) {
+const kg = { id: 'kg', dimensionId: 'weight-group', baseUnits: new Decimal(1) };
+const g = { id: 'g', dimensionId: 'weight-group', baseUnits: new Decimal('0.001') };
+
+function setup(
+  found: PropertySource,
+  values: PropertyValueSource[] = [],
+  allowedNumbers: PropertyAllowedNumberSource[] = [],
+) {
   const createValues = jest.fn((rows: { code: string }[]) =>
     Promise.resolve(rows.map((row) => ({ ...row, id: `new-${row.code}` }))),
   );
@@ -64,13 +71,22 @@ function setup(found: PropertySource, values: PropertyValueSource[] = []) {
   } as unknown as PropertiesDomainRepository;
   const valuesRepository = {
     findValues: jest.fn().mockResolvedValue(values),
-    findValuesByCodes: jest.fn().mockResolvedValue([]),
+    findIdsOfProperty: jest.fn().mockResolvedValue(values.map((value) => value.id)),
     createValues,
     updateValue,
     deleteValues,
   } as unknown as PropertyValuesDomainRepository;
+  const replaceOfProperty = jest.fn();
+  const update = jest.fn();
+  Object.assign(repository, { update });
+  const allowedNumbersRepository = {
+    findOfProperty: jest.fn().mockResolvedValue(allowedNumbers),
+    replaceOfProperty,
+  } as unknown as PropertyAllowedNumbersDomainRepository;
   return {
-    service: new PropertiesDomainService(repository, valuesRepository),
+    service: new PropertiesDomainService(repository, valuesRepository, allowedNumbersRepository),
+    replaceOfProperty,
+    update,
     createValues,
     updateValue,
     deleteValues,
@@ -80,45 +96,106 @@ function setup(found: PropertySource, values: PropertyValueSource[] = []) {
 
 beforeAll(() => Logger.overrideLogger(false));
 
-describe('PropertiesDomainService resolveTypedValues', () => {
-  it('adds a number with its unit, keeping the figure as typed and its size in the base unit', async () => {
-    const { service, createValues } = setup(property({}));
-    await service.resolveTypedValues('p1', [
-      { type: PropertyTypeValues.NUMBER, number: '1.50', unit: { id: 'kg', symbol: 'kg', baseNumber: '1500' } },
-    ]);
-    expect(createValues).toHaveBeenCalledWith([
-      { propertyId: 'p1', code: '1-5-kg', value: '1.5 kg', numberValue: '1.5', uomId: 'kg', baseNumberValue: '1500' },
-    ]);
+describe('PropertiesDomainService holdValues', () => {
+  it('returns a number with its unit, the figure as typed and its size in the base unit', async () => {
+    const { service } = setup(property({}));
+    await expect(
+      service.holdValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '250.0', unit: g }]),
+    ).resolves.toEqual([{ type: PropertyTypeValues.NUMBER, number: '250', uomId: 'g', baseNumber: '0.25' }]);
   });
 
   it('refuses more decimals than the property takes', async () => {
     const { service } = setup(property({}));
     await expect(
-      service.resolveTypedValues('p1', [
-        { type: PropertyTypeValues.NUMBER, number: '1.555', unit: { id: 'kg', symbol: 'kg', baseNumber: '1555' } },
-      ]),
+      service.holdValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '1.555', unit: kg }]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Too Many Decimals' }) });
   });
 
   it('refuses a number without a unit on a property that measures in a unit group', async () => {
     const { service } = setup(property({}));
     await expect(
-      service.resolveTypedValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '2', unit: null }]),
+      service.holdValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '2', unit: null }]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Unit Required' }) });
+  });
+
+  it('refuses a unit of another unit group', async () => {
+    const { service } = setup(property({}));
+    await expect(
+      service.holdValues('p1', [
+        { type: PropertyTypeValues.NUMBER, number: '2', unit: { ...kg, dimensionId: 'length-group' } },
+      ]),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Wrong Unit' }) });
+  });
+
+  it('takes only the numbers the property offers when it takes no others', async () => {
+    const offered = [{ id: 'a1', uomId: 'g', numberValue: '250', baseNumberValue: '0.25', uomSymbol: 'g' }];
+    const { service } = setup(property({ allowsOtherValues: false }), [], offered);
+    await expect(
+      service.holdValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '250', unit: g }]),
+    ).resolves.toHaveLength(1);
+    await expect(
+      service.holdValues('p1', [{ type: PropertyTypeValues.NUMBER, number: '205', unit: g }]),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Not Offered' }) });
   });
 
   it('refuses a date on a number property', async () => {
     const { service } = setup(property({}));
     await expect(
-      service.resolveTypedValues('p1', [{ type: PropertyTypeValues.DATE, date: '2026-03-12' }]),
+      service.holdValues('p1', [{ type: PropertyTypeValues.DATE, date: '2026-03-12' }]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Wrong Kind Of Value' }) });
   });
 
   it('refuses a date that does not exist', async () => {
     const { service } = setup(property({ type: PropertyTypeValues.DATE, uomDimensionId: null, decimalPlaces: null }));
     await expect(
-      service.resolveTypedValues('p1', [{ type: PropertyTypeValues.DATE, date: '2026-02-30' }]),
+      service.holdValues('p1', [{ type: PropertyTypeValues.DATE, date: '2026-02-30' }]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Invalid Date' }) });
+  });
+
+  it('refuses a list entry of another property', async () => {
+    const list = property({ type: PropertyTypeValues.VALUE_LIST, uomDimensionId: null, decimalPlaces: null });
+    const { service } = setup(list, [listValue({ id: 'v1' })]);
+    await expect(
+      service.holdValues('p1', [{ type: PropertyTypeValues.VALUE_LIST, valueId: 'other' }]),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Unknown Value' }) });
+  });
+});
+
+describe('PropertiesDomainService setAllowedNumbers', () => {
+  it('replaces the numbers the property offers, each with its size in the base unit', async () => {
+    const { service, replaceOfProperty, update } = setup(property({}));
+    await service.setAllowedNumbers('p1', {
+      allowsOtherValues: false,
+      numbers: [
+        { number: '250', unit: g },
+        { number: '1', unit: kg },
+      ],
+    });
+    expect(replaceOfProperty).toHaveBeenCalledWith('p1', [
+      { propertyId: 'p1', numberValue: '250', uomId: 'g', baseNumberValue: '0.25' },
+      { propertyId: 'p1', numberValue: '1', uomId: 'kg', baseNumberValue: '1' },
+    ]);
+    expect(update).toHaveBeenCalledWith('p1', { allowsOtherValues: false });
+  });
+
+  it('refuses taking only the numbers offered while none is offered', async () => {
+    const { service } = setup(property({}));
+    await expect(service.setAllowedNumbers('p1', { allowsOtherValues: false, numbers: [] })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'No Numbers' }),
+    });
+  });
+
+  it('refuses the same number twice', async () => {
+    const { service } = setup(property({}));
+    await expect(
+      service.setAllowedNumbers('p1', {
+        allowsOtherValues: true,
+        numbers: [
+          { number: '250', unit: g },
+          { number: '250.0', unit: g },
+        ],
+      }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Duplicate Number' }) });
   });
 });
 

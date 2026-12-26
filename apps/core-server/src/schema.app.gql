@@ -50,23 +50,64 @@ type Money {
   value: String!
 }
 
-type VariantFacetValue {
-  code: String!
-  value: String!
+type PropertyUnit {
+  symbol: String!
+  name: String!
 }
 
-type VariantFacet {
-  code: String!
+"""
+One value of a property. The typed fields are set for the property type they belong to.
+"""
+type PropertyValue {
+  """
+  What a filter names the value by: a list entry's code, a number's size in the base unit of its unit group, true or false, or the date
+  """
+  key: String!
+
+  """The value as shown, e.g. 250 g"""
   label: String!
-  values: [VariantFacetValue!]!
+
+  """NUMBER: the figure as entered, a decimal string"""
+  number: String
+
+  """NUMBER: its size in the base unit of its unit group"""
+  baseNumber: String
+
+  """NUMBER in a unit group: the unit it was entered in"""
+  unit: PropertyUnit
+
+  """BOOLEAN: yes or no"""
+  boolean: Boolean
+
+  """DATE: the date, YYYY-MM-DD"""
+  date: String
+}
+
+"""One property a listing shows, with the value or values it has"""
+type ListingProperty {
+  code: String!
+  name: String!
+  type: PropertyType!
+
+  """Whether the product comes in several values of it, one per variant"""
+  isVariant: Boolean!
+  sortOrder: Int!
+  values: [PropertyValue!]!
+}
+
+enum PropertyType {
+  TEXT
+  NUMBER
+  BOOLEAN
+  DATE
+  VALUE_LIST
 }
 
 type CatalogListing {
   id: ID!
   code: String!
   name: String!
-  dimensions: [VariantFacet!]!
-  attributes: [VariantFacet!]!
+  properties: [ListingProperty!]!
   price: Money!
 }
 
@@ -126,27 +167,41 @@ type CartQuantity {
 }
 
 type ListingFilterValue {
-  code: String!
-  name: String!
+  """What FilterInput.values names this value by"""
+  key: String!
+  label: String!
 
-  """
-  Listings carrying this value. Zero renders disabled rather than hidden.
-  """
+  """Listings showing this value. Zero renders disabled rather than hidden."""
   count: Int!
 }
 
+"""
+One property the listings can be filtered by, with the control its type calls for
+"""
 type ListingFilter {
-  """Ordering and presentation only — both kinds filter identically"""
-  kind: FilterKind!
   code: String!
   name: String!
-  sortOrder: Int!
-  values: [ListingFilterValue!]!
-}
 
-enum FilterKind {
-  DIMENSION
-  ATTRIBUTE
+  """
+  VALUE_LIST: pick values. NUMBER: a range or values. BOOLEAN: yes or no. DATE: a date range.
+  """
+  type: PropertyType!
+
+  """
+  Whether products come in several values of it; these filters come first
+  """
+  isVariant: Boolean!
+  sortOrder: Int!
+
+  """NUMBER in a unit group: the unit min, max and a range sent back are in"""
+  unit: PropertyUnit
+
+  """NUMBER or DATE: the smallest or earliest value on sale"""
+  min: String
+
+  """NUMBER or DATE: the largest or latest value on sale"""
+  max: String
+  values: [ListingFilterValue!]!
 }
 
 type CatalogListings {
@@ -159,32 +214,33 @@ type CatalogListings {
   filters: [ListingFilter!]!
 }
 
-type VariantOption {
-  code: String!
-  name: String!
+type VariantOptionValue {
+  value: PropertyValue!
   selected: Boolean!
 
   """
-  The sibling this option leads to, holding every other axis where it is. Null when that combination is not sold here — render it disabled rather than hiding it, or the range looks smaller than it is.
+  The sibling that has this value while holding every other option where it is. Null when that combination is not sold here — render it disabled rather than hiding it, or the range looks smaller than it is.
   """
   variantCode: String
 }
 
-type VariantAxis {
-  """The dimension code, e.g. pack-size"""
+"""One property a product comes in several values of, e.g. Pack Size"""
+type VariantOption {
+  """The property code, e.g. pack-size"""
   code: String!
   name: String!
+  type: PropertyType!
   sortOrder: Int!
-  options: [VariantOption!]!
+  values: [VariantOptionValue!]!
 }
 
 type CatalogListingDetail {
   listing: CatalogListing!
 
   """
-  Only axes and values an available sibling carries — never an option the shop cannot fulfil
+  Only options and values an available sibling has — never one the shop cannot fulfil
   """
-  axes: [VariantAxis!]!
+  variantOptions: [VariantOption!]!
 }
 
 type WishlistItem {
@@ -703,9 +759,30 @@ input CartScopeInput {
   channelId: ID!
 }
 
+"""
+What a shopper picked for one property: some of its values, a number range in the unit the filter states, a date range, or yes or no. Entries for different properties narrow each other.
+"""
 input FilterInput {
+  """The property code"""
   code: String!
-  values: [String!]!
+
+  """Value keys; a listing showing any of them passes"""
+  values: [String!]
+
+  """NUMBER: the smallest size, in the filter's unit"""
+  min: String
+
+  """NUMBER: the largest size, in the filter's unit"""
+  max: String
+
+  """DATE: the earliest date, YYYY-MM-DD"""
+  from: String
+
+  """DATE: the latest date, YYYY-MM-DD"""
+  to: String
+
+  """BOOLEAN: yes or no"""
+  is: Boolean
 }
 
 enum ListingSort {

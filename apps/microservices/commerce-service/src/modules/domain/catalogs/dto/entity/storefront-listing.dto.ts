@@ -1,13 +1,12 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { VariantFacet } from '@/db/schema';
+import type { VariantProperty } from '@/db/schema';
 
 export interface StorefrontListingRow {
   id: string;
   offeringVariantId: string;
   code: string;
   name: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   priceCurrency: string;
   priceAmount: bigint;
 }
@@ -17,8 +16,7 @@ export class StorefrontListingDto {
   offeringVariantId: string;
   code: string;
   name: string;
-  dimensions: VariantFacet[];
-  attributes: VariantFacet[];
+  properties: VariantProperty[];
   price: CurrencyAmountDto;
 
   static from(row: StorefrontListingRow): StorefrontListingDto {
@@ -27,8 +25,7 @@ export class StorefrontListingDto {
     dto.offeringVariantId = row.offeringVariantId;
     dto.code = row.code;
     dto.name = row.name;
-    dto.dimensions = row.dimensions;
-    dto.attributes = row.attributes;
+    dto.properties = row.properties;
     dto.price = CurrencyAmountDto.from(row.priceAmount, row.priceCurrency);
     return dto;
   }

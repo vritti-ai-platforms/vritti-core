@@ -41,13 +41,15 @@ export interface PropertyValueData {
   propertyId: string;
   code: string;
   value: string;
-  numberValue: string | null;
-  uomId: string | null;
-  uomSymbol: string | null;
-  booleanValue: boolean | null;
-  dateValue: string | null;
   sortOrder: number;
   canDelete: boolean;
+}
+
+export interface PropertyAllowedNumberData {
+  id: string;
+  number: string;
+  uomId: string | null;
+  uomSymbol: string | null;
 }
 
 export interface PropertyTableRow {
@@ -60,8 +62,12 @@ export interface PropertyTableRow {
   unitGroupName: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
+  allowsOtherValues: boolean;
+  trueLabel: string | null;
+  falseLabel: string | null;
   isActive: boolean;
   valueCount: number;
+  allowedNumberCount: number;
   categoryCount: number;
   offeringCount: number;
   canDelete: boolean;
@@ -69,7 +75,10 @@ export interface PropertyTableRow {
   updatedAt: string;
 }
 
-export type PropertyData = PropertyTableRow & { values: PropertyValueData[] };
+export type PropertyData = PropertyTableRow & {
+  values: PropertyValueData[];
+  allowedNumbers: PropertyAllowedNumberData[];
+};
 
 export type PropertiesTableResponse = TableResponse<PropertyTableRow>;
 
@@ -87,6 +96,9 @@ export interface PropertySelectFields {
   decimalPlaces: number | null;
   isMultiValued: boolean;
 }
+
+export type PropertyAllowedNumberSelectSource = 'id' | 'label';
+export type PropertyAllowedNumberSelectSort = 'size';
 
 export type PropertyValueSelectSource = 'id' | 'value' | 'code';
 export type PropertyValueSelectSort = 'sortOrder' | 'value';
@@ -208,6 +220,37 @@ export type PropertyValuesFormData = z.infer<typeof propertyValuesSchema>;
 export interface UpsertPropertyValuesData {
   propertyId: string;
   values: PropertyValuesFormData['values'];
+}
+
+const allowedNumberSchema = z.object({
+  number: z
+    .string({ error: 'Enter a number' })
+    .trim()
+    .regex(/^-?\d+(\.\d+)?$/, 'Enter a number'),
+  uomId: z.uuid('Unit is required').optional(),
+});
+
+// Builds the form schema for the numbers a number property offers; each takes a unit when the property measures in a
+// unit group, and taking only these numbers needs at least one
+export function buildAllowedNumbersSchema(uomDimensionId: string | null) {
+  const entry = uomDimensionId === null ? allowedNumberSchema.omit({ uomId: true }) : allowedNumberSchema.required();
+  return z
+    .object({ onlyThese: z.boolean(), numbers: z.array(entry) })
+    .refine((data) => !data.onlyThese || data.numbers.length > 0, {
+      path: ['onlyThese'],
+      message: 'Add at least one number first',
+    });
+}
+
+export interface AllowedNumbersFormData {
+  onlyThese: boolean;
+  numbers: { number: string; uomId?: string }[];
+}
+
+export interface SetPropertyAllowedNumbersData {
+  propertyId: string;
+  allowsOtherValues: boolean;
+  numbers: { number: string; uomId?: string }[];
 }
 
 export interface SetPropertyActiveData {

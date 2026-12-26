@@ -155,24 +155,34 @@ an outer table's column used there silently reads the inner table. Keep outer co
 
 One organization list (commerce-service `properties`, feature **Properties** in the Products app): Size, Brand,
 Weight are all properties, each with a type — Text, Number (optionally in a physical unit group), Boolean, Date or
-Value list. There are no per-offering dimensions or attributes and no templates.
+Value list. There are no per-offering dimensions or attributes and no templates. It follows SAP's classification.
 
-- **Values are never copied.** `property_values` holds the organization's values: a value list's entries, and each
-  distinct number + unit, date or boolean, added on first use (`PropertiesDomainService.resolveTypedValues`; a number's
-  `base_number_value` is its size in the unit group's base unit). Offerings and variants only link to them
-  (`offering_property_values`, `offering_variant_property_values`); free text is the one value kept on the link row.
+- **Only a value list's entries are shared.** `property_values` holds them; offerings and variants point to an entry
+  (`value_id`), so a rename reaches everything. Every other value sits on the offering's or variant's own row
+  (`offering_property_values`, `offering_variant_property_values`): text, a number with its unit (`uom_id`) and its
+  size in the unit group's base unit, a boolean, a date. Nothing stores a unit's symbol or a formatted "1 kg".
+- **A number property may offer numbers to pick from** (`property_allowed_numbers`, `properties.allows_other_values`
+  = SAP's additional values). Picking copies the number and unit onto the row; the list is checked at entry only, so
+  changing it later changes no offering or variant.
+- **Held values in code** are `HeldPropertyValue`; `heldValueRow` / `heldValueOf` / `heldValueKey` /
+  `heldValueLabelSql` / `sameHeldValueSql` in `db/schema/offering-properties.ts` are the only definitions.
+  `PropertiesDomainService.holdValues` checks what was entered against the property and returns them.
 - **An offering's properties** = those of its category and every category above it (`category_properties`, ltree) plus
   those chosen on it (`offering_properties`). Never stored per offering; values of a property that stops applying stay
   stored and are not read.
 - **Variant option** is a usage, not a table: `offering_properties.is_variant`. The offering holds every value the
-  option comes in, each variant holds one. Text and several-values properties cannot make variants.
+  option comes in, each variant holds its own copy of one; a combination names the offering's rows. A variant's code
+  takes a segment per option (`heldValueCodeSegment`: the entry's code, `1-5kg`, `yes`, the date) when it is created
+  and keeps it. Text and several-values properties cannot make variants.
 - **A describing value** sits on the offering and reaches its variants; a variant holds its own only to differ.
-- **Cached facets** (`offering_variants.dimensions` = variant options, `.attributes` = describing properties) keep the
-  `VariantFacet` shape the storefront reads; `variantOptionsFacetSql()` / `detailPropertiesFacetSql()` in
-  `db/schema/offering-properties.ts` are the only builders. Rebuild them after any write that changes what a variant
-  shows (`OfferingVariantsDomainService.refreshFacetsOfOffering` / `refreshFacetsShowing` / `refreshFacetsUnderCategory`)
-  — the API-layer services do, since domain modules never call each other.
-- Pickers: `PropertySelector`, `PropertyValueSelector` (`propertyId`), `UomDimensionSelector` (`mode` physical).
+- **Cached on the variant**: `offering_variants.properties` (`VariantProperty[]`, each value with a `key`, a `label`
+  and its typed fields) is all the storefront reads — listings, typed filters (values, number and date ranges) and a
+  product page's variant options. `variantPropertiesSql()` is its only builder. Rebuild it after any write that
+  changes what a variant shows (`OfferingVariantsDomainService.refreshFacetsOfOffering` / `refreshFacetsShowing` /
+  `refreshFacetsUnderCategory` / `refreshFacetsUsingUnit` after a unit is renamed) — the API-layer services do,
+  since domain modules never call each other.
+- Pickers: `PropertySelector`, `PropertyValueSelector` and `PropertyAllowedNumberSelector` (`propertyId`),
+  `UomDimensionSelector` (`mode` physical).
 
 ## Conventions
 

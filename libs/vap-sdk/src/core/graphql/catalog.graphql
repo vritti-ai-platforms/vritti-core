@@ -1,7 +1,30 @@
+fragment PropertyValueFields on PropertyValue {
+  key
+  label
+  number
+  baseNumber
+  unit {
+    symbol
+    name
+  }
+  boolean
+  date
+}
+
 fragment ListingFields on CatalogListing {
   id
   code
   name
+  properties {
+    code
+    name
+    type
+    isVariant
+    sortOrder
+    values {
+      ...PropertyValueFields
+    }
+  }
   price {
     ...MoneyFields
   }
@@ -16,13 +39,20 @@ query CatalogListings($channelId: ID!, $filters: [FilterInput!], $page: Int, $pe
     page
     perPage
     filters {
-      kind
       code
       name
+      type
+      isVariant
       sortOrder
-      values {
-        code
+      unit {
+        symbol
         name
+      }
+      min
+      max
+      values {
+        key
+        label
         count
       }
     }
@@ -34,13 +64,15 @@ query CatalogListingByCode($channelId: ID!, $code: String!) {
     listing {
       ...ListingFields
     }
-    axes {
+    variantOptions {
       code
       name
+      type
       sortOrder
-      options {
-        code
-        name
+      values {
+        value {
+          ...PropertyValueFields
+        }
         selected
         variantCode
       }

@@ -3,14 +3,6 @@ import type { FulfilmentType, OfferingVariant } from '@/db/schema';
 export class OfferingVariantValueRefDto {
   propertyId: string;
   propertyName: string;
-  valueId: string;
-  value: string;
-  valueCode: string;
-}
-
-export class OfferingVariantPropertyValueRefDto {
-  propertyId: string;
-  propertyName: string;
   valueId: string | null;
   value: string;
   valueCode: string | null;
@@ -31,7 +23,7 @@ export class OfferingVariantDto {
   isActive: boolean;
   isOfferingActive: boolean;
   values: OfferingVariantValueRefDto[];
-  propertyValues: OfferingVariantPropertyValueRefDto[];
+  propertyValues: OfferingVariantValueRefDto[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
@@ -44,7 +36,7 @@ export class OfferingVariantDto {
     entity: OfferingVariant,
     options: {
       values?: OfferingVariantValueRefDto[];
-      propertyValues?: OfferingVariantPropertyValueRefDto[];
+      propertyValues?: OfferingVariantValueRefDto[];
       bomLineCount?: number;
       salesUomName: string;
       canMarkActive?: boolean;
@@ -89,7 +81,7 @@ export class OfferingVariantDto {
     entity: OfferingVariant,
     options: {
       values?: OfferingVariantValueRefDto[];
-      propertyValues?: OfferingVariantPropertyValueRefDto[];
+      propertyValues?: OfferingVariantValueRefDto[];
       bomLineCount?: number;
       salesUomName: string;
       canMarkActive?: boolean;

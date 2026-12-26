@@ -5,6 +5,7 @@ import {
   asc,
   countDistinct,
   eq,
+  exists,
   getColumns,
   inArray,
   notExists,
@@ -21,9 +22,11 @@ import {
   categories,
   checkoutLines,
   checkouts,
-  detailPropertiesFacetSql,
   type FulfilmentType,
   FulfilmentTypeValues,
+  type HeldValueRow,
+  heldValueLabelSql,
+  heldValueSelection,
   inventoryItems,
   type NewOfferingVariant,
   type NewOfferingVariantPropertyValue,
@@ -38,7 +41,7 @@ import {
   propertyValues,
   taxClasses,
   uom,
-  variantOptionsFacetSql,
+  variantPropertiesSql,
 } from '@/db/schema';
 
 export interface OfferingRef {
@@ -49,15 +52,8 @@ export interface OfferingRef {
   taxClassId: string;
 }
 
+// One value a variant holds, as its row and detail page name it
 export interface VariantValueRef {
-  propertyId: string;
-  propertyName: string;
-  valueId: string;
-  value: string;
-  valueCode: string;
-}
-
-export interface VariantPropertyValueRef {
   propertyId: string;
   propertyName: string;
   valueId: string | null;
@@ -100,20 +96,22 @@ export type OfferingVariantTableRow = OfferingVariant & {
   salesUomName: string;
   taxClassName: string;
   values: VariantValueRef[];
-  propertyValues: VariantPropertyValueRef[];
+  propertyValues: VariantValueRef[];
   bomLineCount: number;
   canMarkActive: boolean;
   canDelete: boolean;
 };
 
-export interface VariantOptionValueRow {
+// One value an offering's variant option comes in: `id` is the offering's own row for it
+export interface VariantOptionValueRow extends HeldValueRow {
+  id: string;
   propertyId: string;
   propertyCode: string;
   propertyName: string;
   optionSortOrder: number;
-  valueId: string;
   value: string;
-  valueCode: string;
+  code: string | null;
+  uomSymbol: string | null;
 }
 
 export interface VariantProperty {
@@ -145,13 +143,14 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
 
   // The values the variant is made from, in the offering's variant option order
   private valuesJson() {
+    const valueUom = alias(uom, 'value_uom');
     return this.db
       .select({
         json: sql`coalesce(json_agg(json_build_object(
           'propertyId', ${properties.id},
           'propertyName', ${properties.name},
           'valueId', ${propertyValues.id},
-          'value', ${propertyValues.value},
+          'value', ${this.heldLabel(valueUom)},
           'valueCode', ${propertyValues.code}
         ) order by ${offeringProperties.sortOrder}), '[]'::json)`,
       })
@@ -165,25 +164,28 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
         ),
       )
       .innerJoin(properties, eq(properties.id, offeringVariantPropertyValues.propertyId))
-      .innerJoin(propertyValues, eq(propertyValues.id, offeringVariantPropertyValues.valueId))
+      .leftJoin(propertyValues, eq(propertyValues.id, offeringVariantPropertyValues.valueId))
+      .leftJoin(valueUom, eq(valueUom.id, offeringVariantPropertyValues.uomId))
       .where(eq(offeringVariantPropertyValues.variantId, offeringVariants.id));
   }
 
   // The values the variant holds of its own for the properties it is not made from
   private propertyValuesJson() {
+    const valueUom = alias(uom, 'value_uom');
     return this.db
       .select({
         json: sql`coalesce(json_agg(json_build_object(
           'propertyId', ${properties.id},
           'propertyName', ${properties.name},
           'valueId', ${propertyValues.id},
-          'value', coalesce(${propertyValues.value}, ${offeringVariantPropertyValues.textValue}),
+          'value', ${this.heldLabel(valueUom)},
           'valueCode', ${propertyValues.code}
-        ) order by ${properties.name}, ${propertyValues.sortOrder}, ${propertyValues.value}), '[]'::json)`,
+        ) order by ${properties.name}, ${propertyValues.sortOrder}, ${offeringVariantPropertyValues.baseNumberValue}), '[]'::json)`,
       })
       .from(offeringVariantPropertyValues)
       .innerJoin(properties, eq(properties.id, offeringVariantPropertyValues.propertyId))
       .leftJoin(propertyValues, eq(propertyValues.id, offeringVariantPropertyValues.valueId))
+      .leftJoin(valueUom, eq(valueUom.id, offeringVariantPropertyValues.uomId))
       .leftJoin(
         offeringProperties,
         and(
@@ -197,6 +199,18 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
           sql`${offeringProperties.isVariant} is not true`,
         ),
       );
+  }
+
+  // A variant's held value as people read it, its unit read through an alias since the variant's own row joins uom
+  private heldLabel(valueUom: { symbol: AnyPgColumn }): SQL<string> {
+    return sql<string>`coalesce(
+      ${propertyValues.value},
+      ${offeringVariantPropertyValues.textValue},
+      trim_scale(${offeringVariantPropertyValues.numberValue})::text || coalesce(' ' || ${valueUom.symbol}, ''),
+      case ${offeringVariantPropertyValues.booleanValue}
+        when true then ${properties.trueLabel} when false then ${properties.falseLabel} end,
+      ${offeringVariantPropertyValues.dateValue}::text
+    )`;
   }
 
   async findCodesInOffering(offeringId: string, codes: string[]): Promise<string[]> {
@@ -215,7 +229,7 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       salesUomName: uom.name,
       taxClassName: taxClasses.name,
       values: sql<VariantValueRef[]>`(${this.valuesJson()})`,
-      propertyValues: sql<VariantPropertyValueRef[]>`(${this.propertyValuesJson()})`,
+      propertyValues: sql<VariantValueRef[]>`(${this.propertyValuesJson()})`,
       bomLineCount: this.db.$count(offeringBom, eq(offeringBom.variantId, offeringVariants.id)),
       canMarkActive: sql<boolean>`${offeringVariants.isActive} or ${this.db.$count(
         offeringBom,
@@ -295,13 +309,15 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
   async findVariantOptionValues(offeringId: string): Promise<VariantOptionValueRow[]> {
     return this.db
       .select({
+        id: offeringPropertyValues.id,
         propertyId: properties.id,
         propertyCode: properties.code,
         propertyName: properties.name,
         optionSortOrder: offeringProperties.sortOrder,
-        valueId: propertyValues.id,
-        value: propertyValues.value,
-        valueCode: propertyValues.code,
+        ...heldValueSelection(offeringPropertyValues),
+        value: heldValueLabelSql(offeringPropertyValues),
+        code: propertyValues.code,
+        uomSymbol: uom.symbol,
       })
       .from(offeringProperties)
       .innerJoin(properties, eq(properties.id, offeringProperties.propertyId))
@@ -312,12 +328,14 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
           eq(offeringPropertyValues.propertyId, offeringProperties.propertyId),
         ),
       )
-      .innerJoin(propertyValues, eq(propertyValues.id, offeringPropertyValues.valueId))
+      .leftJoin(propertyValues, eq(propertyValues.id, offeringPropertyValues.valueId))
+      .leftJoin(uom, eq(uom.id, offeringPropertyValues.uomId))
       .where(and(eq(offeringProperties.offeringId, offeringId), eq(offeringProperties.isVariant, true)))
       .orderBy(
         asc(offeringProperties.sortOrder),
         asc(propertyValues.sortOrder),
-        asc(propertyValues.baseNumberValue),
+        asc(offeringPropertyValues.baseNumberValue),
+        asc(offeringPropertyValues.dateValue),
         asc(propertyValues.value),
       );
   }
@@ -328,16 +346,6 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       offeringProperties,
       and(eq(offeringProperties.offeringId, offeringId), eq(offeringProperties.isVariant, true)),
     );
-  }
-
-  // Returns which of the given values belong to the property
-  async findValueIdsOfProperty(propertyId: string, valueIds: string[]): Promise<string[]> {
-    if (valueIds.length === 0) return [];
-    const rows = await this.db
-      .select({ id: propertyValues.id })
-      .from(propertyValues)
-      .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.id, valueIds)));
-    return rows.map((row) => row.id);
   }
 
   // Active variants for a picker, joined to their offering so its name can label them; search matches the
@@ -369,9 +377,10 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
         allowed: {
           // Read off the cached column rather than re-joining the junctions, which is what that column is for
           facets: sql<string | null>`(
-          select string_agg(entry->>'value', ' \u00b7 ')
-          from jsonb_array_elements(${offeringVariants.dimensions}) facet,
+          select string_agg(entry->>'label', ' \u00b7 ')
+          from jsonb_array_elements(${offeringVariants.properties}) facet,
                jsonb_array_elements(facet->'values') entry
+          where (facet->>'isVariant')::boolean
         )`,
         },
       },
@@ -395,16 +404,38 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
 
   // Rewrites the cached facets of every variant showing a property, in one statement, after it or a value is renamed
   async refreshFacetsShowing(propertyCode: string): Promise<void> {
-    const showsProperty = sql`jsonb_build_array(jsonb_build_object('code', ${propertyCode}::text))`;
     await this.db
       .update(offeringVariants)
       .set(this.facets())
       .where(
-        or(
-          sql`${offeringVariants.dimensions} @> ${showsProperty}`,
-          sql`${offeringVariants.attributes} @> ${showsProperty}`,
+        sql`${offeringVariants.properties} @> jsonb_build_array(jsonb_build_object('code', ${propertyCode}::text))`,
+      );
+  }
+
+  // Rewrites the cached facets of every variant showing a number in a unit, after the unit's symbol or name changes
+  async refreshFacetsUsingUnit(uomId: string): Promise<void> {
+    const ownValue = this.db
+      .select({ one: sql`1` })
+      .from(offeringVariantPropertyValues)
+      .where(
+        and(
+          eq(offeringVariantPropertyValues.variantId, offeringVariants.id),
+          eq(offeringVariantPropertyValues.uomId, uomId),
         ),
       );
+    const offeringValue = this.db
+      .select({ one: sql`1` })
+      .from(offeringPropertyValues)
+      .where(
+        and(
+          eq(offeringPropertyValues.offeringId, offeringVariants.offeringId),
+          eq(offeringPropertyValues.uomId, uomId),
+        ),
+      );
+    await this.db
+      .update(offeringVariants)
+      .set(this.facets())
+      .where(or(exists(ownValue), exists(offeringValue)));
   }
 
   // Rewrites the cached facets of every variant sold under a category or a category below it
@@ -599,8 +630,8 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       );
   }
 
-  // The two cached columns as the junctions render them
+  // The cached properties column as the junctions render it
   private facets() {
-    return { dimensions: variantOptionsFacetSql(), attributes: detailPropertiesFacetSql() };
+    return { properties: variantPropertiesSql() };
   }
 }

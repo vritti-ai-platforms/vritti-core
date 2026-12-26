@@ -7,7 +7,6 @@ import {
   offeringVariantPropertyValues,
   type PropertyValue,
   propertyValues,
-  uom,
 } from '@/db/schema';
 import type { PropertyValueSource } from '../dto/entity/property.dto';
 
@@ -17,34 +16,31 @@ export class PropertyValuesDomainRepository extends PrimaryBaseRepository<typeof
     super(database, propertyValues);
   }
 
-  // Returns a property's values in their order, each with its unit and how many offerings and variants hold it
+  // Returns a value list's entries in their order, each with how many offerings and variants hold it
   findValues(propertyId: string): Promise<PropertyValueSource[]> {
     return this.db
-      .select(this.valueSelection())
+      .select({
+        ...getColumns(propertyValues),
+        useCount: sql<number>`${this.db.$count(
+          offeringPropertyValues,
+          eq(offeringPropertyValues.valueId, propertyValues.id),
+        )} + ${this.db.$count(offeringVariantPropertyValues, eq(offeringVariantPropertyValues.valueId, propertyValues.id))}`.mapWith(
+          Number,
+        ),
+      })
       .from(propertyValues)
-      .leftJoin(uom, eq(uom.id, propertyValues.uomId))
       .where(eq(propertyValues.propertyId, propertyId))
-      .orderBy(
-        asc(propertyValues.sortOrder),
-        asc(propertyValues.baseNumberValue),
-        asc(propertyValues.dateValue),
-        asc(propertyValues.value),
-      );
+      .orderBy(asc(propertyValues.sortOrder), asc(propertyValues.value));
   }
 
-  // Returns the values of a property carrying the given codes
-  findValuesByCodes(propertyId: string, codes: string[]): Promise<PropertyValue[]> {
-    if (codes.length === 0) return Promise.resolve([]);
-    return this.db
-      .select()
+  // Returns which of the given entries belong to the property
+  async findIdsOfProperty(propertyId: string, ids: string[]): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({ id: propertyValues.id })
       .from(propertyValues)
-      .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.code, codes)));
-  }
-
-  // Returns the given values with the property each belongs to
-  findValuesByIds(ids: string[]): Promise<PropertyValue[]> {
-    if (ids.length === 0) return Promise.resolve([]);
-    return this.db.select().from(propertyValues).where(inArray(propertyValues.id, ids));
+      .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.id, ids)));
+    return rows.map((row) => row.id);
   }
 
   async createValues(rows: NewPropertyValue[]): Promise<PropertyValue[]> {
@@ -59,19 +55,5 @@ export class PropertyValuesDomainRepository extends PrimaryBaseRepository<typeof
   async deleteValues(ids: string[]): Promise<void> {
     if (ids.length === 0) return;
     await this.db.delete(propertyValues).where(inArray(propertyValues.id, ids));
-  }
-
-  // Selects a value with its unit's symbol and how many offerings and variants hold it
-  private valueSelection() {
-    return {
-      ...getColumns(propertyValues),
-      uomSymbol: uom.symbol,
-      useCount: sql<number>`${this.db.$count(
-        offeringPropertyValues,
-        eq(offeringPropertyValues.valueId, propertyValues.id),
-      )} + ${this.db.$count(offeringVariantPropertyValues, eq(offeringVariantPropertyValues.valueId, propertyValues.id))}`.mapWith(
-        Number,
-      ),
-    };
   }
 }

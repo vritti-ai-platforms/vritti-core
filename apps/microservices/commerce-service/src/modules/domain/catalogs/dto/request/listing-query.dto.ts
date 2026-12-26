@@ -1,5 +1,17 @@
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsEnum, IsInt, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsNumberString,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export const ListingSortValues = {
   FEATURED: 'FEATURED',
@@ -12,18 +24,36 @@ export type ListingSort = (typeof ListingSortValues)[keyof typeof ListingSortVal
 export const LISTINGS_PER_PAGE = 12;
 export const LISTINGS_PER_PAGE_MAX = 60;
 
+// What a shopper picked for one property: some of its values, a number range in the filter's unit, or a date range
 export class ListingFilterSelectionDto {
   @IsString()
   code: string;
 
+  @IsOptional()
   @IsArray()
   @ArrayNotEmpty()
   @IsString({ each: true })
-  values: string[];
+  values?: string[];
+
+  @IsOptional()
+  @IsNumberString()
+  min?: string;
+
+  @IsOptional()
+  @IsNumberString()
+  max?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  from?: string;
+
+  @IsOptional()
+  @IsDateString({ strict: true })
+  to?: string;
 }
 
 export class ListingQueryDto {
-  // Group code → value codes.
+  // One entry per property the shopper filtered by
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
