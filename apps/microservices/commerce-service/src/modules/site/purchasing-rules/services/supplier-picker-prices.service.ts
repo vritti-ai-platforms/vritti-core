@@ -1,3 +1,4 @@
+import { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import type { SupplierPickerDeliveryCostDto } from '@domain/supplier-delivery-costs/dto/entity/supplier-picker-delivery-cost.dto';
 import { SupplierDeliveryCostsDomainService } from '@domain/supplier-delivery-costs/services/supplier-delivery-costs.service';
 import type { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
@@ -14,6 +15,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
 import { formatISO } from 'date-fns';
+import { ExchangeRateUsageValues, type ExchangeRatio } from '@/db/schema';
 
 @Injectable()
 export class SupplierPickerPricesService {
@@ -21,6 +23,7 @@ export class SupplierPickerPricesService {
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly deliveryCostsService: SupplierDeliveryCostsDomainService,
+    private readonly exchangeRatesService: ExchangeRatesDomainService,
   ) {}
 
   // Adds to each supplier option (valued by supplier id) as `itemPrice` what it charges on the day (today when none is
@@ -112,15 +115,21 @@ export class SupplierPickerPricesService {
         currencyCode: currency,
       });
     }
+    const onDate = asked.onDate ?? formatISO(new Date(), { representation: 'date' });
+    // A cost agreed in another currency is shown at the organization's purchasing rate on the day, read once a pair
+    const ratios = new Map<string, Promise<ExchangeRatio | null>>();
+    const ratioOf = (from: string, to: string) => {
+      const pair = `${from}:${to}`;
+      const known = ratios.get(pair);
+      if (known) return known;
+      const ratio = this.exchangeRatesService.findRatio(ExchangeRateUsageValues.PURCHASING, from, to, onDate);
+      ratios.set(pair, ratio);
+      return ratio;
+    };
     return this.deliveryCostsService.findForPicker(
-      {
-        purchasingOrgId: at.purchasingOrgId,
-        inventoryItemId,
-        uomId,
-        onDate: asked.onDate ?? formatISO(new Date(), { representation: 'date' }),
-        quantity: asked.quantity,
-      },
+      { purchasingOrgId: at.purchasingOrgId, inventoryItemId, uomId, onDate, quantity: asked.quantity },
       unitPrices,
+      ratioOf,
     );
   }
 

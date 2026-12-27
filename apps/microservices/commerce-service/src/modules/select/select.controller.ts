@@ -1,5 +1,7 @@
 import { CategoriesSelectQueryDto } from '@domain/categories/dto/request/categories-select-query.dto';
 import { CategoriesDomainService } from '@domain/categories/services/categories.service';
+import { ExchangeRatioQueryDto } from '@domain/exchange-rates/dto/request/exchange-ratio-query.dto';
+import { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
@@ -47,6 +49,7 @@ import { SelectModePayload } from '@vritti/api-sdk/nats';
 import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
+import type { ExchangeRatio } from '@/db/schema';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
 import { InventoryItemLotsSelectQueryDto } from './dto/request/inventory-item-lots-select-query.dto';
 import { InventoryItemSerialsSelectQueryDto } from './dto/request/inventory-item-serials-select-query.dto';
@@ -106,6 +109,7 @@ export class SelectController {
     private readonly storageTypesService: StorageTypesDomainService,
     private readonly propertiesService: PropertiesDomainService,
     private readonly packagingTypesService: PackagingTypesDomainService,
+    private readonly exchangeRatesService: ExchangeRatesDomainService,
     private readonly taxComponentsService: TaxComponentsDomainService,
     private readonly taxGroupsService: TaxGroupsDomainService,
     private readonly taxJurisdictionsService: TaxJurisdictionsDomainService,
@@ -391,6 +395,27 @@ export class SelectController {
   async storageTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.storageTypes');
     return this.storageTypesService.findForSelect(query);
+  }
+
+  // Returns what one currency is worth in another on a day for a kind of document, by the organization's exchange
+  // rates; no ratio when it keeps none for them
+  @MessagePattern({ cmd: 'select.exchangeRatio' })
+  async exchangeRatio(@Payload() query: ExchangeRatioQueryDto): Promise<{ ratio: ExchangeRatio | null }> {
+    this.logger.log(`select.exchangeRatio — ${query.fromCurrencyCode}/${query.toCurrencyCode} on ${query.onDate}`);
+    const ratio = await this.exchangeRatesService.findRatio(
+      query.usage,
+      query.fromCurrencyCode,
+      query.toCurrencyCode,
+      query.onDate,
+    );
+    return { ratio };
+  }
+
+  // Returns exchange rate type options for the select component
+  @MessagePattern({ cmd: 'select.exchangeRateTypes' })
+  async exchangeRateTypes(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.exchangeRateTypes');
+    return this.exchangeRatesService.findTypesForSelect(query);
   }
 
   // Returns paginated active packaging type options for the select component

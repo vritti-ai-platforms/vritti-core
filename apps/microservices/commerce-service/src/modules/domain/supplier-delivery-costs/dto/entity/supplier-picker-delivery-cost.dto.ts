@@ -11,4 +11,6 @@ export class SupplierPickerDeliveryCostDto {
   wholeOrderCost: CurrencyAmountDto | null;
   // Whether a cost charged per quantity is in a unit the item can't be counted in, and so is left out
   hasUncountedCost: boolean;
+  // The currencies of costs left out because the organization keeps no rate from them on the day
+  unratedCurrencyCodes: string[];
 }

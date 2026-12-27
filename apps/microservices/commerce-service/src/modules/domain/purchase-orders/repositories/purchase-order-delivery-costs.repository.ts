@@ -1,12 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, getColumns, gte, inArray, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, getColumns, gte, inArray, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type CostCategory,
   type DeliveryCostScale,
   deliveryCostScalesOf,
+  type ExchangeRateEntry,
+  type ExchangeRateRule,
   type ExchangeRatio,
+  exchangeRateSettings,
+  exchangeRates,
+  exchangeRateTypes,
   goodsReceiptItems,
   goodsReceipts,
   inventoryItems,
@@ -27,6 +32,7 @@ import {
   stockUnitsPerUnit,
   supplierDeliveryCosts,
   supplierItems,
+  supplierPoEnrollments,
   suppliers,
   uom,
 } from '@/db/schema';
@@ -40,9 +46,13 @@ export type DeliveryCostOrder = Pick<
   | 'purchasingOrganizationId'
   | 'currencyCode'
   | 'exchangeRate'
+  | 'conversionRates'
   | 'orderDate'
   | 'supplyingSiteId'
->;
+> & { supplierCurrencyCode: string | null };
+
+// The rate type purchasing converts at with its rates in force on a day
+export type PurchasingRates = { rule: ExchangeRateRule; entries: ExchangeRateEntry[] };
 
 export type SupplierTerm = SupplierDeliveryCost & { scales: DeliveryCostScale[] };
 
@@ -170,6 +180,11 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
       .where(eq(purchaseOrderDeliveryCostReceipts.id, receiptId));
   }
 
+  // Keeps on an order what other currencies are worth in its own
+  async setConversionRates(purchaseOrderId: string, conversionRates: Record<string, ExchangeRatio>): Promise<void> {
+    await this.db.update(purchaseOrders).set({ conversionRates }).where(eq(purchaseOrders.id, purchaseOrderId));
+  }
+
   // Names who is paid what a goods receipt took
   async setReceiptPayee(receiptId: string, payeeSupplierId: string): Promise<void> {
     await this.db
@@ -188,17 +203,26 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
         purchasingOrganizationId: purchaseOrders.purchasingOrganizationId,
         currencyCode: purchaseOrders.currencyCode,
         exchangeRate: purchaseOrders.exchangeRate,
+        conversionRates: purchaseOrders.conversionRates,
         orderDate: purchaseOrders.orderDate,
         supplyingSiteId: purchaseOrders.supplyingSiteId,
+        supplierCurrencyCode: supplierPoEnrollments.currencyCode,
       })
       .from(purchaseOrders)
+      .leftJoin(
+        supplierPoEnrollments,
+        and(
+          eq(supplierPoEnrollments.supplierId, purchaseOrders.supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, purchaseOrders.purchasingOrganizationId),
+        ),
+      )
       .where(eq(purchaseOrders.id, purchaseOrderId))
       .limit(1);
     return order;
   }
 
-  // The delivery costs agreed with an order's supplier for everything ordered from it, in force on the order's date in
-  // its currency
+  // The delivery costs agreed with an order's supplier for everything ordered from it, in force on the order's date, in
+  // whatever currency each was agreed
   findSupplierTerms(order: DeliveryCostOrder & { purchasingOrganizationId: string }): Promise<SupplierTerm[]> {
     return this.db
       .select({ ...getColumns(supplierDeliveryCosts), scales: deliveryCostScalesOf(supplierDeliveryCosts.id) })
@@ -232,6 +256,55 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
       .where(
         and(eq(purchaseOrderItems.purchaseOrderId, order.id), eq(purchaseOrderItems.deliveryCostTermsCopied, false)),
       );
+  }
+
+  // The rate type purchasing converts at and its rates in force on a day that touch the given currencies; nothing when
+  // the organization keeps no rates
+  async findPurchasingRates(currencyCodes: string[], onDate: string): Promise<PurchasingRates | undefined> {
+    const [rule] = await this.db
+      .select({
+        id: exchangeRateTypes.id,
+        twoWay: exchangeRateTypes.twoWay,
+        referenceCurrencyCode: exchangeRateTypes.referenceCurrencyCode,
+      })
+      .from(exchangeRateSettings)
+      .innerJoin(exchangeRateTypes, eq(exchangeRateTypes.id, exchangeRateSettings.purchasingRateTypeId))
+      .limit(1);
+    if (!rule) return undefined;
+    const entries = await this.db
+      .selectDistinctOn([exchangeRates.fromCurrencyCode, exchangeRates.toCurrencyCode], {
+        fromCurrencyCode: exchangeRates.fromCurrencyCode,
+        toCurrencyCode: exchangeRates.toCurrencyCode,
+        fromUnits: exchangeRates.fromUnits,
+        toUnits: exchangeRates.toUnits,
+      })
+      .from(exchangeRates)
+      .where(
+        and(
+          eq(exchangeRates.rateTypeId, rule.id),
+          lte(exchangeRates.validFrom, onDate),
+          or(
+            inArray(exchangeRates.fromCurrencyCode, currencyCodes),
+            inArray(exchangeRates.toCurrencyCode, currencyCodes),
+          ),
+        ),
+      )
+      .orderBy(exchangeRates.fromCurrencyCode, exchangeRates.toCurrencyCode, desc(exchangeRates.validFrom));
+    return { rule, entries };
+  }
+
+  // The currencies an order's delivery costs wait for a rate from
+  async findPendingRateCurrencies(purchaseOrderId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ currencyCode: purchaseOrderDeliveryCosts.amountCurrencyCode })
+      .from(purchaseOrderDeliveryCosts)
+      .where(
+        and(
+          eq(purchaseOrderDeliveryCosts.purchaseOrderId, purchaseOrderId),
+          eq(purchaseOrderDeliveryCosts.isRatePending, true),
+        ),
+      );
+    return rows.flatMap((row) => row.currencyCode ?? []);
   }
 
   // The lines of an order that have not taken their items' delivery costs yet
@@ -417,12 +490,11 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
     return count > 0;
   }
 
-  // The supplier's terms that apply to an order: its purchasing organization's, in its currency, in force on its date
+  // The supplier's terms that apply to an order: its purchasing organization's, in force on its date
   private termsInForce(order: DeliveryCostOrder & { purchasingOrganizationId: string }) {
     return and(
       eq(supplierDeliveryCosts.supplierId, order.supplierId),
       eq(supplierDeliveryCosts.purchasingOrganizationId, order.purchasingOrganizationId),
-      eq(supplierDeliveryCosts.currencyCode, order.currencyCode),
       lte(supplierDeliveryCosts.validFrom, order.orderDate),
       or(isNull(supplierDeliveryCosts.validTo), gte(supplierDeliveryCosts.validTo, order.orderDate)),
     );

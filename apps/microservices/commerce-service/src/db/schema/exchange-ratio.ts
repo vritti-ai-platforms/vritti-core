@@ -65,3 +65,66 @@ export function isUnitExchangeRatio(ratio: ExchangeRatio): boolean {
 export function exchangeRatioText(ratio: ExchangeRatio, from: string, to: string): string {
   return `${ratio.fromUnits} ${from} = ${ratio.toUnits} ${to}`;
 }
+
+// A rate of a type as its lookup reads it: one pair of currencies in the direction it was entered
+export interface ExchangeRateEntry extends ExchangeRatio {
+  fromCurrencyCode: string;
+  toCurrencyCode: string;
+}
+
+// How a rate type's entries are read: both ways or only as entered, and through a reference currency or pair by pair
+export interface ExchangeRateRule {
+  twoWay: boolean;
+  referenceCurrencyCode: string | null;
+}
+
+// A ratio read the other way round
+export function reversedExchangeRatio(ratio: ExchangeRatio): ExchangeRatio {
+  return { fromUnits: ratio.toUnits, toUnits: ratio.fromUnits };
+}
+
+// The ratio that takes an amount through two ratios in turn (A to B, then B to C), in its smallest whole numbers. A
+// side that outgrows what a ratio holds is scaled down with the other, the only place a rate loses exactness
+export function chainedExchangeRatio(first: ExchangeRatio, second: ExchangeRatio): ExchangeRatio {
+  let fromUnits = BigInt(first.fromUnits) * BigInt(second.fromUnits);
+  let toUnits = BigInt(first.toUnits) * BigInt(second.toUnits);
+  let a = fromUnits;
+  let b = toUnits;
+  while (b !== 0n) [a, b] = [b, a % b];
+  fromUnits /= a;
+  toUnits /= a;
+  const largest = fromUnits > toUnits ? fromUnits : toUnits;
+  if (largest > BigInt(MAX_EXCHANGE_UNITS)) {
+    const scale = new Decimal(MAX_EXCHANGE_UNITS).dividedBy(largest.toString());
+    const scaled = (units: bigint) =>
+      Decimal.max(1, new Decimal(units.toString()).times(scale).toDecimalPlaces(0, Decimal.ROUND_HALF_UP)).toNumber();
+    return { fromUnits: scaled(fromUnits), toUnits: scaled(toUnits) };
+  }
+  return { fromUnits: Number(fromUnits), toUnits: Number(toUnits) };
+}
+
+// What one currency is worth in another by a rate type's entries in force, or nothing when they do not say. A pair is
+// read as entered, the other way round where the type is two-way, and through the type's reference currency when it
+// has one (each currency's own rate against it, either way round)
+export function resolveExchangeRatio(
+  rule: ExchangeRateRule,
+  from: string,
+  to: string,
+  entries: ExchangeRateEntry[],
+): ExchangeRatio | null {
+  if (from === to) return UNIT_EXCHANGE_RATIO;
+  const reference = rule.referenceCurrencyCode;
+  if (reference === null) return pairRatio(entries, from, to, rule.twoWay);
+  const toReference = from === reference ? UNIT_EXCHANGE_RATIO : pairRatio(entries, from, reference, true);
+  const fromReference = to === reference ? UNIT_EXCHANGE_RATIO : pairRatio(entries, reference, to, true);
+  if (toReference === null || fromReference === null) return null;
+  return chainedExchangeRatio(toReference, fromReference);
+}
+
+function pairRatio(entries: ExchangeRateEntry[], from: string, to: string, bothWays: boolean): ExchangeRatio | null {
+  const entered = entries.find((entry) => entry.fromCurrencyCode === from && entry.toCurrencyCode === to);
+  if (entered) return { fromUnits: entered.fromUnits, toUnits: entered.toUnits };
+  if (!bothWays) return null;
+  const opposite = entries.find((entry) => entry.fromCurrencyCode === to && entry.toCurrencyCode === from);
+  return opposite ? reversedExchangeRatio(opposite) : null;
+}

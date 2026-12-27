@@ -93,6 +93,13 @@ export class PurchaseOrderDeliveryCostResponseDto {
   @ApiProperty()
   payeeSupplierName: string;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'The currency it was agreed in while the order has no rate from it; it charges nothing until one is set',
+  })
+  pendingRateCurrencyCode: string | null;
+
   @ApiProperty({ description: "Whether the cost came from the supplier's terms" })
   fromSupplierTerms: boolean;
 

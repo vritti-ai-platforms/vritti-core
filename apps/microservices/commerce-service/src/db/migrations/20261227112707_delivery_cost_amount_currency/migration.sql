@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchase_order_delivery_costs" ADD COLUMN "amount_currency_code" varchar(3);--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_order_delivery_costs" ADD COLUMN "is_rate_pending" boolean DEFAULT false NOT NULL;

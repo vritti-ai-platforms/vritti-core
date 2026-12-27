@@ -141,9 +141,7 @@ export const SupplierDetailPage = () => {
             permission: PO_SUPPLIERS.deliveryCosts.view,
             disabled: isInternal,
             lockTip: internalTip,
-            content: (
-              <DeliveryCostsTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
-            ),
+            content: <DeliveryCostsTab supplierId={id} currencyCode={terms.currencyCode} />,
           },
           {
             value: 'sourcing-rules',

@@ -10,14 +10,18 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { format, parseISO, subDays } from 'date-fns';
 import {
   DeliveryCostCalculationValues,
+  deliveryCostNeedsRate,
   deliveryCostRateAt,
-  deliveryCostShares,
+  deliveryCostRuleIn,
+  deliveryCostSharesIn,
+  type ExchangeRatio,
   type StoredDeliveryCostRule,
   type StoredDeliveryCostScale,
   type SupplierDeliveryCost,
   storedDeliveryCostRule,
   storedDeliveryCostScales,
   supplierDeliveryCosts,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import { SupplierDeliveryCostDto } from '../dto/entity/supplier-delivery-cost.dto';
 import { SupplierPickerDeliveryCostDto } from '../dto/entity/supplier-picker-delivery-cost.dto';
@@ -29,6 +33,9 @@ import {
   type ItemDeliveryCostTerm,
   SupplierDeliveryCostsDomainRepository,
 } from '../repositories/supplier-delivery-costs.repository';
+
+// A term that applies with what its currency is worth in the price's
+type RatedTerm = { term: ItemDeliveryCostTerm; ratio: ExchangeRatio };
 
 @Injectable()
 export class SupplierDeliveryCostsDomainService {
@@ -48,7 +55,9 @@ export class SupplierDeliveryCostsDomainService {
   async create(dto: AddSupplierDeliveryCostDto, purchasingOrgId: string): Promise<CreateResponseDto<{ id: string }>> {
     const supplierItemId = dto.supplierItemId ?? null;
     const validTo = dto.validTo ?? null;
-    await this.assertOrderCurrency(dto.supplierId, purchasingOrgId, dto.currencyCode);
+    if (!(await this.repository.ordersFrom(dto.supplierId, purchasingOrgId))) {
+      throw new NotFoundException('This purchasing organization does not order from the supplier.');
+    }
     if (supplierItemId && !(await this.repository.isItemOfSupplier(supplierItemId, dto.supplierId))) {
       throw new BadRequestException({
         label: "Not This Supplier's Item",
@@ -140,14 +149,24 @@ export class SupplierDeliveryCostsDomainService {
   async findForPicker(
     filter: { purchasingOrgId: string; inventoryItemId: string; uomId: string; onDate: string; quantity: number },
     prices: Map<string, { unitPrice: bigint; currencyCode: string }>,
+    ratioOf: (from: string, to: string) => Promise<ExchangeRatio | null>,
   ): Promise<Map<string, SupplierPickerDeliveryCostDto>> {
     const terms = await this.repository.findTermsForItem({ ...filter, supplierIds: [...prices.keys()] });
     const costs = new Map<string, SupplierPickerDeliveryCostDto>();
     for (const [supplierId, supplierTerms] of Object.entries(_.groupBy(terms, 'supplierId'))) {
       const price = prices.get(supplierId);
       if (!price) continue;
-      const applying = this.applyingTerms(supplierTerms.filter((term) => term.currencyCode === price.currencyCode));
-      if (applying.length > 0) costs.set(supplierId, this.pickerCost(applying, price, filter.quantity));
+      const applying: RatedTerm[] = [];
+      const unrated: string[] = [];
+      for (const term of this.applyingTerms(supplierTerms, price.currencyCode)) {
+        const ratio = deliveryCostNeedsRate(term, term.currencyCode, price.currencyCode)
+          ? await ratioOf(term.currencyCode, price.currencyCode)
+          : UNIT_EXCHANGE_RATIO;
+        if (ratio) applying.push({ term, ratio });
+        else unrated.push(term.currencyCode);
+      }
+      if (applying.length === 0 && unrated.length === 0) continue;
+      costs.set(supplierId, this.pickerCost(applying, price, filter.quantity, _.uniq(unrated).sort()));
     }
     return costs;
   }
@@ -171,18 +190,24 @@ export class SupplierDeliveryCostsDomainService {
     };
   }
 
-  // Of the costs that could apply to an item, one per kind: the item's own where it has one, else the supplier's
-  private applyingTerms(terms: ItemDeliveryCostTerm[]): ItemDeliveryCostTerm[] {
-    return Object.values(_.groupBy(terms, (term) => `${term.category}|${term.calculation}`)).map(
-      (ofKind) => ofKind.find((term) => term.supplierItemId !== null) ?? ofKind[0],
-    );
+  // Of the costs that could apply to an item, one per kind: the item's own where it has one, else the supplier's; and
+  // of those, the one agreed in the price's currency, else in the currency the supplier is usually ordered from in,
+  // else the first by currency — as an order takes them
+  private applyingTerms(terms: ItemDeliveryCostTerm[], currencyCode: string): ItemDeliveryCostTerm[] {
+    const preference = (term: ItemDeliveryCostTerm) =>
+      term.currencyCode === currencyCode ? 0 : term.currencyCode === term.supplierCurrencyCode ? 1 : 2;
+    return Object.values(_.groupBy(terms, (term) => `${term.category}|${term.calculation}`)).map((ofKind) => {
+      const ofItem = ofKind.filter((term) => term.supplierItemId !== null);
+      return _.sortBy(ofItem.length > 0 ? ofItem : ofKind, [preference, 'currencyCode'])[0];
+    });
   }
 
   // Works out what the applying costs add to a line of the quantity at the price
   private pickerCost(
-    terms: ItemDeliveryCostTerm[],
+    terms: RatedTerm[],
     price: { unitPrice: bigint; currencyCode: string },
     quantity: number,
+    unratedCurrencyCodes: string[],
   ): SupplierPickerDeliveryCostDto {
     const lineValue = BigInt(
       new Decimal(price.unitPrice.toString()).times(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
@@ -190,9 +215,10 @@ export class SupplierDeliveryCostsDomainService {
     let lineCost = 0n;
     let wholeOrderCost = 0n;
     let hasUncountedCost = false;
-    for (const term of terms) {
+    for (const { term, ratio } of terms) {
       if (term.wholeOrder) {
-        wholeOrderCost += BigInt(deliveryCostRateAt(term, lineValue.toString()).toFixed(0));
+        const charged = deliveryCostRuleIn(term, term.currencyCode, price.currencyCode, ratio);
+        wholeOrderCost += BigInt(deliveryCostRateAt(charged, lineValue.toString()).toFixed(0));
         continue;
       }
       const stockQuantity =
@@ -204,7 +230,13 @@ export class SupplierDeliveryCostsDomainService {
       if (term.calculation === DeliveryCostCalculationValues.PER_QUANTITY && unitQuantity === null) {
         hasUncountedCost = true;
       }
-      const [share] = deliveryCostShares(term, [{ id: term.id, value: lineValue, quantity, unitQuantity }]);
+      const [share] = deliveryCostSharesIn(
+        term,
+        [{ id: term.id, value: lineValue, quantity, unitQuantity }],
+        term.currencyCode,
+        price.currencyCode,
+        ratio,
+      );
       lineCost += share.value;
     }
     const unitCost = BigInt(
@@ -216,6 +248,7 @@ export class SupplierDeliveryCostsDomainService {
     dto.landedUnitPrice = CurrencyAmountDto.from(price.unitPrice + unitCost, price.currencyCode);
     dto.wholeOrderCost = wholeOrderCost > 0n ? CurrencyAmountDto.from(wholeOrderCost, price.currencyCode) : null;
     dto.hasUncountedCost = hasUncountedCost;
+    dto.unratedCurrencyCodes = unratedCurrencyCodes;
     return dto;
   }
 
@@ -295,18 +328,6 @@ export class SupplierDeliveryCostsDomainService {
       label: 'Ends Before It Starts',
       detail: 'The last day must be on or after the first day.',
       errors: [{ field: 'validTo', message: 'Must be on or after the first day' }],
-    });
-  }
-
-  // A delivery cost is in one of the currencies the purchasing organization orders from the supplier in
-  private async assertOrderCurrency(supplierId: string, purchasingOrgId: string, currencyCode: string): Promise<void> {
-    const currencies = await this.repository.findOrderCurrencies(supplierId, purchasingOrgId);
-    if (!currencies) throw new NotFoundException('This purchasing organization does not order from the supplier.');
-    if (currencies.includes(currencyCode)) return;
-    throw new BadRequestException({
-      label: 'Currency Not Ordered In',
-      detail: `Orders to this supplier are in ${currencies.join(', ')}; a delivery cost applies to orders in its own currency.`,
-      errors: [{ field: 'currencyCode', message: "Not one of the supplier's order currencies" }],
     });
   }
 }

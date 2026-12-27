@@ -19,6 +19,7 @@ import type React from 'react';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ExchangeRateUsageValues, useProposedExchangeRates } from '@/hooks/shared/useProposedExchangeRate';
 import {
   buildDirectReceiptSchema,
   type CreateDirectReceiptPayload,
@@ -147,6 +148,20 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
       { keepDefaultValues: true, keepDirty: true, keepTouched: true, keepErrors: true },
     );
   }, [currencyKey, form]);
+  const receivedDate = useWatch({ control: form.control, name: 'receivedDate' });
+  // Each rate starts from the organization's rate in force, until another is typed
+  const proposedRates = useProposedExchangeRates(
+    ExchangeRateUsageValues.PURCHASING,
+    foreignCurrencies.map((currencyCode) => ({ from: currencyCode, to: leCurrencyCode })),
+    receivedDate,
+  );
+  useEffect(() => {
+    proposedRates.forEach((rate, index) => {
+      const name = `exchangeRates.${index}.rate` as const;
+      if (rate === undefined || form.getValues(name) !== undefined || form.getFieldState(name).isDirty) return;
+      form.setValue(name, rate);
+    });
+  }, [proposedRates, form]);
 
   const tableLines = lines.map((line) => {
     const open = openLinesById.get(line.allocationId);

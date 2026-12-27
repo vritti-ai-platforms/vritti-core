@@ -10,7 +10,7 @@ import { SupplierDeliveryCostsDomainService } from './supplier-delivery-costs.se
 
 function setup(overrides: Partial<Record<keyof SupplierDeliveryCostsDomainRepository, jest.Mock>> = {}) {
   const repository = {
-    findOrderCurrencies: jest.fn().mockResolvedValue(['INR']),
+    ordersFrom: jest.fn().mockResolvedValue(true),
     isItemOfSupplier: jest.fn().mockResolvedValue(true),
     unitExists: jest.fn().mockResolvedValue(true),
     findOverlapping: jest.fn().mockResolvedValue([]),
@@ -56,6 +56,7 @@ function term(overrides: Partial<ItemDeliveryCostTerm>): ItemDeliveryCostTerm {
     scales: [],
     stockUnitsPerLineUnit: '10',
     stockUnitsPerCostUnit: null,
+    supplierCurrencyCode: 'INR',
     ...overrides,
   } as ItemDeliveryCostTerm;
 }
@@ -125,6 +126,9 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
     quantity: 20,
   };
   const prices = new Map([['supplier-1', { unitPrice: 1000n, currencyCode: 'INR' }]]);
+  const noRates = jest.fn().mockResolvedValue(null);
+  const sameCurrency = (from: string, to: string) =>
+    from === to ? Promise.resolve({ fromUnits: 1, toUnits: 1 }) : noRates(from, to);
 
   it("adds the line's freight and customs to the unit price and names a whole-order amount apart", async () => {
     const { service } = setup({
@@ -141,22 +145,29 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
         term({ id: 'order', calculation: DeliveryCostCalculationValues.FIXED, wholeOrder: true, amount: 50_000n }),
       ]),
     });
-    const cost = (await service.findForPicker(filter, prices)).get('supplier-1');
+    const cost = (await service.findForPicker(filter, prices, sameCurrency)).get('supplier-1');
     expect(cost).toEqual({
       lineCost: { currency: 'INR', value: '14.00' },
       unitCost: { currency: 'INR', value: '0.70' },
       landedUnitPrice: { currency: 'INR', value: '10.70' },
       wholeOrderCost: { currency: 'INR', value: '500.00' },
       hasUncountedCost: false,
+      unratedCurrencyCodes: [],
     });
   });
 
-  it("takes the item's own cost over the supplier's, skips another currency and flags a unit it cannot count", async () => {
+  it("takes the item's own cost over the supplier's, names a currency with no rate and flags a unit it cannot count", async () => {
     const { service } = setup({
       findTermsForItem: jest.fn().mockResolvedValue([
         term({ id: 'supplier-wide', percent: 5 }),
         term({ id: 'own', supplierItemId: 'supplier-item-1', percent: 2 }),
-        term({ id: 'usd', category: CostCategoryValues.CUSTOMS, percent: 50, currencyCode: 'USD' }),
+        term({
+          id: 'usd',
+          category: CostCategoryValues.CUSTOMS,
+          calculation: DeliveryCostCalculationValues.FIXED,
+          amount: 5_000n,
+          currencyCode: 'USD',
+        }),
         term({
           id: 'per-litre',
           category: CostCategoryValues.CUSTOMS,
@@ -167,11 +178,30 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
         }),
       ]),
     });
-    const cost = (await service.findForPicker(filter, prices)).get('supplier-1');
+    const cost = (await service.findForPicker(filter, prices, sameCurrency)).get('supplier-1');
     expect(cost).toMatchObject({
       lineCost: { currency: 'INR', value: '4.00' },
       hasUncountedCost: true,
       wholeOrderCost: null,
+      unratedCurrencyCodes: ['USD'],
     });
+  });
+
+  it('adds a cost agreed in another currency at the rate given for it', async () => {
+    const { service } = setup({
+      findTermsForItem: jest.fn().mockResolvedValue([
+        term({
+          id: 'usd',
+          category: CostCategoryValues.CUSTOMS,
+          calculation: DeliveryCostCalculationValues.FIXED,
+          amount: 100n,
+          currencyCode: 'USD',
+        }),
+      ]),
+    });
+    const usdAt = jest.fn().mockResolvedValue({ fromUnits: 4, toUnits: 333 });
+    const cost = (await service.findForPicker(filter, prices, usdAt)).get('supplier-1');
+    expect(usdAt).toHaveBeenCalledWith('USD', 'INR');
+    expect(cost).toMatchObject({ lineCost: { currency: 'INR', value: '83.25' }, unratedCurrencyCodes: [] });
   });
 });

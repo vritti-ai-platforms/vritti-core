@@ -1,3 +1,4 @@
+import type { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import 'reflect-metadata';
 import type { SupplierDeliveryCostsDomainService } from '@domain/supplier-delivery-costs/services/supplier-delivery-costs.service';
 import { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
@@ -37,6 +38,7 @@ function setup(
     { findPricesInForceBySupplier, findLastOrderPricesBySupplier } as unknown as SupplierItemPricesDomainService,
     { findLeadTimesBySupplier } as unknown as SupplierItemsDomainService,
     { findForPicker } as unknown as SupplierDeliveryCostsDomainService,
+    { findRatio: jest.fn().mockResolvedValue(null) } as unknown as ExchangeRatesDomainService,
   );
   return {
     service,
@@ -140,6 +142,7 @@ describe('SupplierPickerPricesService.withItemPrice delivery costs', () => {
     expect(findForPicker).toHaveBeenCalledWith(
       { purchasingOrgId: 'po-1', inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-01', quantity: 250 },
       new Map([['sup-1', { unitPrice: 850n, currencyCode: 'INR' }]]),
+      expect.any(Function),
     );
     expect(options.map((option) => option.additionals?.itemDeliveryCost)).toEqual([cost, null]);
   });

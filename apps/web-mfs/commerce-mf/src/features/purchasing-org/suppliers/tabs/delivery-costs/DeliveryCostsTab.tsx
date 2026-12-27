@@ -27,14 +27,13 @@ import { AddDeliveryCostForm, EditDeliveryCostForm } from './DeliveryCostForm';
 
 interface DeliveryCostsTabProps {
   supplierId: string;
-  // The supplier's default order currency and every currency it is ordered in
+  // The supplier's default order currency
   currencyCode: CurrencyCode;
-  currencyCodes: CurrencyCode[];
 }
 
 // The freight and customs agreed with the supplier in the purchasing organization; purchase orders to it copy the
 // ones in force on their order date
-export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, currencyCode, currencyCodes }) => {
+export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, currencyCode }) => {
   const queryClient = useQueryClient();
   const costsQuery = useSupplierDeliveryCostsTable(supplierId);
   const addDialog = useDialog();
@@ -207,13 +206,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
         description="Freight or customs agreed with the supplier. Purchase orders to it start with the costs in force on their order date."
         className="max-w-3xl"
         content={(close) => (
-          <AddDeliveryCostForm
-            supplierId={supplierId}
-            currencyCode={currencyCode}
-            currencyCodes={currencyCodes}
-            onSuccess={close}
-            onCancel={close}
-          />
+          <AddDeliveryCostForm supplierId={supplierId} currencyCode={currencyCode} onSuccess={close} onCancel={close} />
         )}
       />
       <Dialog

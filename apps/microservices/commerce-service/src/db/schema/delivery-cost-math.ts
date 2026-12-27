@@ -7,6 +7,7 @@ import {
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
 } from './enums';
+import { convertMinorAt, type ExchangeRatio } from './exchange-ratio';
 
 // The most breaks one delivery cost keeps
 export const MAX_DELIVERY_COST_SCALES = 20;
@@ -44,6 +45,56 @@ export function deliveryCostRateAt(rule: DeliveryCostRule, basis: Decimal.Value)
   if (reached) return new Decimal(reached.rate);
   const own = rule.calculation === DeliveryCostCalculationValues.PERCENT ? rule.percent : rule.amount;
   return new Decimal(own === null ? 0 : own.toString());
+}
+
+// A delivery cost agreed in one currency as it is charged in another: its amounts and the goods values its breaks start
+// at converted at the ratio, each rounded once; percentages and quantities stay as they are
+export function deliveryCostRuleIn<TRule extends DeliveryCostRule>(
+  rule: TRule,
+  from: string,
+  to: string,
+  ratio: ExchangeRatio,
+): TRule {
+  if (from === to) return rule;
+  const converted = (minor: string) => convertMinorAt(BigInt(minor), from, to, ratio).toString();
+  const isPercent = rule.calculation === DeliveryCostCalculationValues.PERCENT;
+  const startsAtQuantity = rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  return {
+    ...rule,
+    amount: rule.amount === null ? null : convertMinorAt(rule.amount, from, to, ratio),
+    scales: rule.scales.map((scale) => ({
+      from: startsAtQuantity ? scale.from : converted(scale.from),
+      rate: isPercent ? scale.rate : converted(scale.rate),
+    })),
+  };
+}
+
+// Whether a delivery cost agreed in one currency needs a rate to be charged in another: a plain percentage of the
+// goods does not
+export function deliveryCostNeedsRate(rule: DeliveryCostRule, from: string, to: string): boolean {
+  if (from === to) return false;
+  return rule.calculation !== DeliveryCostCalculationValues.PERCENT || rule.scales.length > 0;
+}
+
+// What a delivery cost agreed in one currency comes to on each line of an order in another, at the ratio between
+// them; nothing while there is no ratio. An amount per quantity is worked out in its own currency and each line's
+// share converted, so a small rate is not rounded before it is multiplied
+export function deliveryCostSharesIn(
+  rule: DeliveryCostRule,
+  lines: DeliveryCostLine[],
+  from: string,
+  to: string,
+  ratio: ExchangeRatio | null,
+): DeliveryCostShare[] {
+  if (!deliveryCostNeedsRate(rule, from, to)) return deliveryCostShares(rule, lines);
+  if (ratio === null) return [];
+  if (rule.calculation !== DeliveryCostCalculationValues.PER_QUANTITY) {
+    return deliveryCostShares(deliveryCostRuleIn(rule, from, to, ratio), lines);
+  }
+  return deliveryCostShares(rule, lines).map((share) => ({
+    ...share,
+    value: convertMinorAt(share.value, from, to, ratio),
+  }));
 }
 
 // What a delivery cost comes to on each of the lines it is charged on. One amount for the whole order is shared over

@@ -38,6 +38,7 @@ export type ItemDeliveryCostTerm = SupplierDeliveryCost & {
   scales: DeliveryCostScale[];
   stockUnitsPerLineUnit: string | null;
   stockUnitsPerCostUnit: string | null;
+  supplierCurrencyCode: string | null;
 };
 
 const itemUnit = alias(uom, 'delivery_cost_item_unit');
@@ -127,12 +128,20 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
         stockUnitsPerCostUnit: sql<
           string | null
         >`case when ${supplierDeliveryCosts.uomId} is null then null else ${stockUnitsPerUnit(item, uom)} end`,
+        supplierCurrencyCode: supplierPoEnrollments.currencyCode,
       })
       .from(supplierDeliveryCosts)
       .innerJoin(inventoryItems, eq(inventoryItems.id, filter.inventoryItemId))
       .innerJoin(lineUnit, eq(lineUnit.id, filter.uomId))
       .leftJoin(uom, eq(uom.id, supplierDeliveryCosts.uomId))
       .leftJoin(supplierItems, eq(supplierItems.id, supplierDeliveryCosts.supplierItemId))
+      .leftJoin(
+        supplierPoEnrollments,
+        and(
+          eq(supplierPoEnrollments.supplierId, supplierDeliveryCosts.supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, supplierDeliveryCosts.purchasingOrganizationId),
+        ),
+      )
       .where(
         and(
           inArray(supplierDeliveryCosts.supplierId, filter.supplierIds),
@@ -147,19 +156,16 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
       );
   }
 
-  // The currencies a purchasing organization orders from a supplier in; none when it does not order from it
-  async findOrderCurrencies(supplierId: string, purchasingOrgId: string): Promise<string[] | undefined> {
-    const [row] = await this.db
-      .select({ currencyCodes: supplierPoEnrollments.currencyCodes })
-      .from(supplierPoEnrollments)
-      .where(
-        and(
-          eq(supplierPoEnrollments.supplierId, supplierId),
-          eq(supplierPoEnrollments.purchasingOrganizationId, purchasingOrgId),
-        ),
-      )
-      .limit(1);
-    return row?.currencyCodes;
+  // Whether a purchasing organization orders from a supplier
+  async ordersFrom(supplierId: string, purchasingOrgId: string): Promise<boolean> {
+    const count = await this.db.$count(
+      supplierPoEnrollments,
+      and(
+        eq(supplierPoEnrollments.supplierId, supplierId),
+        eq(supplierPoEnrollments.purchasingOrganizationId, purchasingOrgId),
+      ),
+    );
+    return count > 0;
   }
 
   // Whether a supplier item is the supplier's

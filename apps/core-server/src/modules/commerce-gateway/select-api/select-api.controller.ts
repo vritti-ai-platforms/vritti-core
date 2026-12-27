@@ -1,4 +1,8 @@
 import { CategoriesSelectQueryDto } from '@commerce/categories/dto/request/categories-select-query.dto';
+import {
+  type ExchangeRatioLookupResponseDto,
+  ExchangeRatioQueryDto,
+} from '@commerce/exchange-rates/dto/request/exchange-ratio-query.dto';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -40,6 +44,8 @@ import {
   ApiCatalogsSelect,
   ApiCategoriesSelect,
   ApiDeliverablePurchaseOrderItemsSelect,
+  ApiExchangeRateTypesSelect,
+  ApiExchangeRatioLookup,
   ApiInventoryItemLotsSelect,
   ApiInventoryItemMrpsSelect,
   ApiInventoryItemQuantsSelect,
@@ -334,6 +340,22 @@ export class SelectApiController {
   selectStorageTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/storage-types');
     return this.service.selectStorageTypes(query);
+  }
+
+  // Returns what one currency is worth in another on a day for a kind of document, by the organization's exchange rates
+  @Get('exchange-ratio')
+  @ApiExchangeRatioLookup()
+  findExchangeRatio(@Query() query: ExchangeRatioQueryDto): Promise<ExchangeRatioLookupResponseDto> {
+    this.logger.log('GET /commerce-api/select-api/exchange-ratio');
+    return this.service.findExchangeRatio(query);
+  }
+
+  // Returns exchange rate type options for select dropdowns
+  @Get('exchange-rate-types')
+  @ApiExchangeRateTypesSelect()
+  selectExchangeRateTypes(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/exchange-rate-types');
+    return this.service.selectExchangeRateTypes(query);
   }
 
   // Returns active packaging type options for select dropdowns

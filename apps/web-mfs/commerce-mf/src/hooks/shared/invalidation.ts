@@ -11,6 +11,7 @@ import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/supplier
 import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { ORG_CUSTOMER_BILLING_KEY } from '@/hooks/organization/customer-billing/keys';
+import { EXCHANGE_RATES_KEY } from '@/hooks/organization/exchange-rates/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
 import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
@@ -97,6 +98,7 @@ export const Tables = {
   outboundDeliveries: 'outboundDeliveries',
   outboundDeliveryItems: 'outboundDeliveryItems',
   packagingTypeItems: 'packagingTypeItems',
+  exchangeRates: 'exchangeRates',
   packagingTypes: 'packagingTypes',
   parties: 'parties',
   partyAddresses: 'partyAddresses',
@@ -199,6 +201,7 @@ const PICKERS = {
   posTerminalLocations: selectResolveKey('commerce-api/site/pos-terminals/locations/select'),
   offeringVariants: selectResolveKey('commerce-api/select-api/offering-variants'),
   offerings: selectResolveKey('commerce-api/select-api/offerings'),
+  exchangeRateTypes: selectResolveKey('commerce-api/select-api/exchange-rate-types'),
   packagingTypes: selectResolveKey('commerce-api/select-api/packaging-types'),
   paymentTerms: selectResolveKey('commerce-api/select-api/payment-terms'),
   purchaseOrderItems: selectResolveKey('commerce-api/select-api/purchase-order-items'),
@@ -480,6 +483,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.outboundDeliveries]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.outboundDeliveryItems]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.packagingTypeItems]: [PACKAGING_TYPES_KEY],
+  [Tables.exchangeRates]: [EXCHANGE_RATES_KEY, PICKERS.exchangeRateTypes],
   [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, OUTBOUND_DELIVERIES_KEY],
   [Tables.parties]: [
     PO_QUOTATIONS_KEY,

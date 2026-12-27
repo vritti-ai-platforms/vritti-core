@@ -74,6 +74,8 @@ export class PurchaseOrderDeliveryCostDto {
   uomSymbol: string | null;
   payeeSupplierId: string;
   payeeSupplierName: string;
+  // The currency its amount is in while the order has no rate from it: it charges nothing until one is set
+  pendingRateCurrencyCode: string | null;
   // Whether it came from the supplier's terms, and whether it was changed on the order since
   fromSupplierTerms: boolean;
   isChanged: boolean;
@@ -97,7 +99,14 @@ export class PurchaseOrderDeliveryCostDto {
     dto.calculation = cost.calculation;
     dto.wholeOrder = cost.wholeOrder;
     dto.distribution = cost.distribution;
-    dto.amount = cost.amount === null ? null : CurrencyAmountDto.from(cost.amount, currencyCode);
+    dto.amount =
+      cost.amount === null
+        ? null
+        : CurrencyAmountDto.from(
+            cost.amount,
+            cost.amountCurrencyCode === null ? currencyCode : cost.amountCurrencyCode,
+          );
+    dto.pendingRateCurrencyCode = cost.isRatePending ? cost.amountCurrencyCode : null;
     dto.percent = cost.percent;
     dto.uomId = cost.uomId;
     dto.uomSymbol = cost.uomSymbol;
