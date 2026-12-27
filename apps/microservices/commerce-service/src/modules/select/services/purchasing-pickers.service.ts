@@ -7,9 +7,10 @@ import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppl
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
-import type { NatsSiteContext } from '@vritti/platform/tenancy';
+import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
@@ -62,7 +63,10 @@ export class PurchasingPickersService {
       case InventoryItemSelectModeValues.AT_SITE:
         return this.findSiteInventoryItems(query, this.siteCurrencyOf(sites, query.atSiteId));
       case InventoryItemSelectModeValues.FOR_SUPPLIER:
-        return this.findSupplierSiteInventoryItems(query, this.siteCurrencyOf(sites, query.atSiteId));
+        return this.findSupplierSiteInventoryItems(
+          query,
+          this.purchasesRepository.requireSiteOf(sites, query.atSiteId, 'atSiteId'),
+        );
       case InventoryItemSelectModeValues.QUOTATION:
         return this.findQuotationInventoryItems(query);
       default:
@@ -75,8 +79,14 @@ export class PurchasingPickersService {
   findSuppliers(
     query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
     sites: NatsSiteContext[],
+    workspace: Pick<NatsHeaders, 'purchasingOrgId' | 'legalEntityId' | 'siteId'>,
   ): Promise<SelectQueryResult> {
     switch (query.mode) {
+      case SupplierSelectModeValues.ENROLLABLE:
+        return this.suppliersService.findForSelect(query, {
+          activeOnly: true,
+          notEnrolledIn: PurchasingPickersService.enrollingWorkspace(workspace),
+        });
       case SupplierSelectModeValues.PRICED:
         return this.findPricedSuppliers(query, sites);
       case SupplierSelectModeValues.ITEM:
@@ -85,7 +95,7 @@ export class PurchasingPickersService {
           activeOnly: query.activeOnly,
         });
       default:
-        return this.findPlainSuppliers(query);
+        return this.findPlainSuppliers(query, sites);
     }
   }
 
@@ -104,8 +114,11 @@ export class PurchasingPickersService {
   }
 
   // Lists the suppliers by the picker's filters
-  private async findPlainSuppliers(query: SuppliersSelectQueryDto): Promise<SelectQueryResult> {
-    return this.suppliersService.findForSelect(query, await this.supplierFilters(query));
+  private async findPlainSuppliers(
+    query: SuppliersSelectQueryDto,
+    sites: NatsSiteContext[],
+  ): Promise<SelectQueryResult> {
+    return this.suppliersService.findForSelect(query, await this.supplierFilters(query, sites));
   }
 
   // Lists the suppliers enrolled at the site for an item, adding each one's price on the day asked (not after today at
@@ -118,7 +131,7 @@ export class PurchasingPickersService {
       const site = this.purchasesRepository.requireSiteOf(sites, query.enrolledAtSiteId, 'enrolledAtSiteId');
       this.orderingService.assertOrderDateNotAhead(query.onDate, site.timezone || undefined, 'onDate');
     }
-    const filters = await this.supplierFilters(query);
+    const filters = await this.supplierFilters(query, sites);
     const result = await this.suppliersService.findForPricedSelect(query, {
       ...filters,
       pricedItemId: query.pricedItemId,
@@ -135,9 +148,10 @@ export class PurchasingPickersService {
   }
 
   // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether
-  // only those suppliers stay
+  // only those suppliers stay, and the site's legal entity decides what one of our own sites offers it
   private async supplierFilters(
     query: SuppliersSelectQueryDto | PricedSuppliersSelectQueryDto,
+    sites: NatsSiteContext[],
   ): Promise<SupplierSelectFilters> {
     const picker = query.enrolledAtSiteId
       ? await this.purchasingRulesService.findSupplierPicker(query.enrolledAtSiteId, {
@@ -151,6 +165,7 @@ export class PurchasingPickersService {
       activeOnly: query.activeOnly,
       inventoryItemId: query.inventoryItemId,
       enrolledAtSiteId: query.enrolledAtSiteId,
+      buyerLegalEntityId: sites.find((site) => site.siteId === query.enrolledAtSiteId)?.legalEntityId,
       supplyingInventoryItemIds: picker?.itemIds,
       onlySupplying: picker?.onlySupplying,
       onlySourced: picker?.onlySourced,
@@ -198,7 +213,7 @@ export class PurchasingPickersService {
   // Lists a site's items for a supplier, as far as the site's rules let it supply them, with their stock there
   private async findSupplierSiteInventoryItems(
     query: ForSupplierInventoryItemsSelectQueryDto,
-    leCurrencyCode: CurrencyCode,
+    site: NatsSiteContext,
   ): Promise<SelectQueryResult> {
     const result = await this.inventoryItemsService.findForSupplierSiteSelect(
       query,
@@ -207,9 +222,10 @@ export class PurchasingPickersService {
         stockStatus: query.stockStatus,
         categoryIds: query.categoryIds,
         supplierId: query.supplierId,
+        buyerLegalEntityId: site.legalEntityId,
         siteRequires: await this.purchasingRulesService.requiresSupplierItems(query.atSiteId),
       },
-      leCurrencyCode,
+      site.currencyCode as CurrencyCode,
     );
     return this.withStockDisplay(query, result);
   }
@@ -293,5 +309,17 @@ export class PurchasingPickersService {
   // The currency of a site's legal entity, which its stock is valued in, from the request's site contexts
   private siteCurrencyOf(sites: NatsSiteContext[], siteId: string): CurrencyCode {
     return this.purchasesRepository.requireSiteOf(sites, siteId, 'atSiteId').currencyCode as CurrencyCode;
+  }
+
+  // The workspace a supplier is enrolled in from: a purchasing organization, or a legal entity's own workspace
+  private static enrollingWorkspace(
+    workspace: Pick<NatsHeaders, 'purchasingOrgId' | 'legalEntityId' | 'siteId'>,
+  ): { purchasingOrganizationId: string } | { legalEntityId: string } {
+    if (workspace.purchasingOrgId) return { purchasingOrganizationId: workspace.purchasingOrgId };
+    if (workspace.legalEntityId && !workspace.siteId) return { legalEntityId: workspace.legalEntityId };
+    throw new BadRequestException({
+      label: 'Not an Enrolling Workspace',
+      detail: 'Suppliers are enrolled in a purchasing organization or in a legal entity.',
+    });
   }
 }

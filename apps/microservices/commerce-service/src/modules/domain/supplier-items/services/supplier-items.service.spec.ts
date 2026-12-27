@@ -236,3 +236,52 @@ describe('SupplierItemsDomainService purchasing data', () => {
     ]);
   });
 });
+
+describe('SupplierItemsDomainService items of one of our own sites', () => {
+  function serviceFor(supplyingSiteId: string | null) {
+    const repository = {
+      findSupplierById: jest.fn().mockResolvedValue({ id: 'supplier-1', supplyingSiteId }),
+      findItemBySupplierInventoryItemAndUom: jest.fn().mockResolvedValue(undefined),
+      findSupplierItemById: jest.fn().mockResolvedValue({ id: 'si-1', supplierId: 'supplier-1', uomId: 'strip' }),
+      assertMinOrderFitsUnit: jest.fn(),
+      findUomSymbol: jest.fn().mockResolvedValue('strip'),
+      createSupplierItem: jest.fn().mockResolvedValue({ id: 'si-1' }),
+      updateSupplierItem: jest.fn(),
+    } as unknown as SupplierItemsDomainRepository;
+    return new SupplierItemsDomainService(
+      {} as PrimaryDatabaseService,
+      repository,
+      {} as SourcingRulesDomainRepository,
+    );
+  }
+  const named = { inventoryItemId: 'item-1', uomId: 'strip', supplierItemCode: 'SVP-1', supplierItemName: 'Para 650' };
+
+  it('refuses a supplier code or name on an item of one of our own sites, naming each field', async () => {
+    const service = serviceFor('site-medchal');
+    await expect(service.addItem('supplier-1', named, 'Paracetamol')).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'No Supplier Code or Name',
+        errors: [
+          expect.objectContaining({ field: 'supplierItemCode' }),
+          expect.objectContaining({ field: 'supplierItemName' }),
+        ],
+      }),
+    });
+    await expect(service.updateItem('supplier-1', 'si-1', { supplierItemName: 'Para 650' })).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [expect.objectContaining({ field: 'supplierItemName' })] }),
+    });
+  });
+
+  it('takes them for an outside supplier, and neither for one of our own sites', async () => {
+    await expect(serviceFor(null).addItem('supplier-1', named, 'Paracetamol')).resolves.toMatchObject({
+      success: true,
+    });
+    await expect(
+      serviceFor('site-medchal').addItem(
+        'supplier-1',
+        { inventoryItemId: 'item-1', uomId: 'strip', supplierItemCode: null, supplierItemName: null },
+        'Paracetamol',
+      ),
+    ).resolves.toMatchObject({ success: true });
+  });
+});

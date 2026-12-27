@@ -14,11 +14,18 @@ import { UomSelector } from '@/selectors/uom';
 
 interface AddSupplierItemDialogProps {
   supplierId: string;
+  // One of our own sites ships our items under our own names: no supplier code or name
+  isInternal: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ supplierId, onSuccess, onCancel }) => {
+export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
+  supplierId,
+  isInternal,
+  onSuccess,
+  onCancel,
+}) => {
   const form = useForm<AddSupplierItemFormData>({
     resolver: zodResolver(addSupplierItemSchema),
     defaultValues: {
@@ -39,8 +46,8 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
       onCancel={onCancel}
       transformSubmit={(data) => ({
         inventoryItemId: data.inventoryItemId,
-        supplierItemCode: data.supplierItemCode,
-        supplierItemName: data.supplierItemName ? data.supplierItemName : null,
+        supplierItemCode: isInternal ? null : data.supplierItemCode,
+        supplierItemName: isInternal || !data.supplierItemName ? null : data.supplierItemName,
         uomId: data.uomId,
         minOrderQuantity: data.minOrderQuantity,
         defaultLeadTimeDays: data.defaultLeadTimeDays,
@@ -71,17 +78,21 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({ su
           ) : (
             <UomSelector name="uomId" label="Unit of Measure" placeholder="Select inventory item first" disabled />
           )}
-          <TextField
-            name="supplierItemCode"
-            label="Supplier Item Code"
-            description="The supplier's own code for this item"
-          />
-          <TextField
-            name="supplierItemName"
-            label="Supplier Item Name"
-            placeholder="e.g. Vanilla Powder TC 0720 500g"
-            description="Printed on purchase orders instead of the item's name"
-          />
+          {!isInternal && (
+            <TextField
+              name="supplierItemCode"
+              label="Supplier Item Code"
+              description="The supplier's own code for this item"
+            />
+          )}
+          {!isInternal && (
+            <TextField
+              name="supplierItemName"
+              label="Supplier Item Name"
+              placeholder="e.g. Vanilla Powder TC 0720 500g"
+              description="Printed on purchase orders instead of the item's name"
+            />
+          )}
         </FormSection>
 
         <FormSection title="Ordering Terms">

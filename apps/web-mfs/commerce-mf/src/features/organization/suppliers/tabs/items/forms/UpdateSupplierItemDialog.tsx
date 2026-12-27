@@ -18,6 +18,8 @@ import { UomSelector } from '@/selectors/uom';
 
 interface UpdateSupplierItemDialogProps {
   supplierId: string;
+  // One of our own sites ships our items under our own names: no supplier code or name
+  isInternal: boolean;
   item: SupplierItemTableRow;
   // The item's prices are per its unit, so the unit is fixed once it is priced
   unitLocked?: boolean;
@@ -27,6 +29,7 @@ interface UpdateSupplierItemDialogProps {
 
 export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> = ({
   supplierId,
+  isInternal,
   item,
   unitLocked = false,
   onSuccess,
@@ -55,8 +58,8 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
       transformSubmit={(data) => ({
         itemId: item.id,
         data: {
-          supplierItemCode: data.supplierItemCode ? data.supplierItemCode : null,
-          supplierItemName: data.supplierItemName ? data.supplierItemName : null,
+          supplierItemCode: isInternal || !data.supplierItemCode ? null : data.supplierItemCode,
+          supplierItemName: isInternal || !data.supplierItemName ? null : data.supplierItemName,
           uomId: data.uomId,
           minOrderQuantity: data.minOrderQuantity ?? null,
           defaultLeadTimeDays: data.defaultLeadTimeDays ?? null,
@@ -75,13 +78,17 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         disabled={unitLocked}
         onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
       />
-      <TextField name="supplierItemCode" label="Supplier Item Code" placeholder="Supplier's code for this item" />
-      <TextField
-        name="supplierItemName"
-        label="Supplier Item Name"
-        placeholder="e.g. Vanilla Powder TC 0720 500g"
-        description="Printed on purchase orders instead of the item's name"
-      />
+      {!isInternal && (
+        <TextField name="supplierItemCode" label="Supplier Item Code" placeholder="Supplier's code for this item" />
+      )}
+      {!isInternal && (
+        <TextField
+          name="supplierItemName"
+          label="Supplier Item Name"
+          placeholder="e.g. Vanilla Powder TC 0720 500g"
+          description="Printed on purchase orders instead of the item's name"
+        />
+      )}
       <TextField
         name="minOrderQuantity"
         label="Min Order Qty"

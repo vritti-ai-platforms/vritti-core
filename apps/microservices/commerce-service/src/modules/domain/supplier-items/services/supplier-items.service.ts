@@ -134,7 +134,7 @@ export class SupplierItemsDomainService {
     data: Omit<AddSupplierItemDto, 'supplierId'>,
     inventoryItemName: string,
   ): Promise<CreateResponseDto<SupplierItemDto>> {
-    await this.requireSupplier(supplierId);
+    SupplierItemsDomainService.assertNoSupplierNames(await this.requireSupplier(supplierId), data);
 
     const existing = await this.repository.findItemBySupplierInventoryItemAndUom(
       supplierId,
@@ -171,7 +171,7 @@ export class SupplierItemsDomainService {
     supplierItemId: string,
     data: Omit<UpdateSupplierItemDto, 'supplierId' | 'supplierItemId'>,
   ): Promise<SuccessResponseDto> {
-    await this.requireSupplier(supplierId);
+    SupplierItemsDomainService.assertNoSupplierNames(await this.requireSupplier(supplierId), data);
     const existing = await this.repository.findSupplierItemById(supplierItemId);
     if (!existing || existing.supplierId !== supplierId) {
       throw new NotFoundException('Supplier item not found.');
@@ -680,6 +680,25 @@ export class SupplierItemsDomainService {
     throw new ConflictException({
       label: 'Item Has Prices',
       detail: `${supplierItemIds.length === 1 ? 'This item has' : 'These items have'} ${pluralize('price', prices, true)} across ${pluralize('purchasing organization', purchasingOrgs, true)}. Price history is kept, so only an item that was never priced can be deleted.`,
+    });
+  }
+
+  // One of our own sites ships our items under our own names, so its items take no supplier code or name
+  private static assertNoSupplierNames(
+    supplier: Pick<Supplier, 'supplyingSiteId'>,
+    data: { supplierItemCode?: string | null; supplierItemName?: string | null },
+  ): void {
+    if (!supplier.supplyingSiteId) return;
+    const message = 'An internal supplier ships our own items under their own names';
+    const errors = [
+      ...(data.supplierItemCode ? [{ field: 'supplierItemCode', message }] : []),
+      ...(data.supplierItemName ? [{ field: 'supplierItemName', message }] : []),
+    ];
+    if (errors.length === 0) return;
+    throw new BadRequestException({
+      label: 'No Supplier Code or Name',
+      detail: 'This supplier is one of our own sites; its items keep our own code and name.',
+      errors,
     });
   }
 

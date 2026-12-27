@@ -115,6 +115,8 @@ export type SiteInventoryItemSelectFilters = {
 };
 
 export type SupplierSiteInventoryItemSelectFilters = SiteInventoryItemSelectFilters & {
+  // The legal entity of the site, which decides what one of our own sites offers it
+  buyerLegalEntityId: string;
   supplierId: string;
   siteRequires: boolean;
 };
@@ -328,7 +330,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   // only from suppliers set up for it, leaving out the others where the site's rules require them — every item while the
   // site's own rule is on, else the ones it ties to it
   findForSupplierSiteSelectOptions(page: SelectPageOptions, filters: SupplierSiteInventoryItemSelectFilters) {
-    const supplied = suppliesItem(filters.supplierId, inventoryItems.id);
+    const supplied = suppliesItem(filters.supplierId, inventoryItems.id, filters.buyerLegalEntityId);
     return this.findForSelect({
       ...this.itemSelect(page),
       joins: this.siteJoins(filters),

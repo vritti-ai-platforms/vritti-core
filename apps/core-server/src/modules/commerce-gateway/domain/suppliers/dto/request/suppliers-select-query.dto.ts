@@ -19,6 +19,7 @@ export const SupplierSelectModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',
   ITEM: 'item',
+  ENROLLABLE: 'enrollable',
 } as const;
 
 class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
@@ -157,8 +158,16 @@ export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
   activeOnly?: boolean;
 }
 
+// The organization's active suppliers the request's workspace has not enrolled yet
+export class EnrollableSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.ENROLLABLE] })
+  @Equals(SupplierSelectModeValues.ENROLLABLE)
+  mode: typeof SupplierSelectModeValues.ENROLLABLE;
+}
+
 export const SUPPLIER_SELECT_MODES = {
   [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
   [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ENROLLABLE]: EnrollableSuppliersSelectQueryDto,
 } as const;
