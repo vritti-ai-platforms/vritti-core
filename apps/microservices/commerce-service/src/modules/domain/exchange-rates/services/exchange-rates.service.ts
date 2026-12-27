@@ -13,6 +13,7 @@ import {
   exchangeRates,
   exchangeRateTypes,
   resolveExchangeRatio,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import { ExchangeRateDto, ExchangeRateSettingsDto, ExchangeRateTypeDto } from '../dto/entity/exchange-rate.dto';
 import type {
@@ -219,6 +220,18 @@ export class ExchangeRatesDomainService {
     if (!type) return null;
     const entries = await this.ratesRepository.findInForce(type.id, [from, to], onDate);
     return resolveExchangeRatio(type, from, to, entries);
+  }
+
+  // What one currency is worth in another for a kind of document on a day: one for one in the same currency, else
+  // the rate in force, refused when the organization keeps none (SAP refuses a document without a rate too)
+  async requireRatio(usage: ExchangeRateUsage, from: string, to: string, onDate: string): Promise<ExchangeRatio> {
+    if (from === to) return UNIT_EXCHANGE_RATIO;
+    const ratio = await this.findRatio(usage, from, to, onDate);
+    if (ratio) return ratio;
+    throw new BadRequestException({
+      label: 'No Exchange Rate',
+      detail: `There is no exchange rate from ${from} to ${to} on ${onDate}. Add one under Exchange Rates.`,
+    });
   }
 
   // Deletes a rate type that has no rates and that no kind of document converts at, unless it is the last one

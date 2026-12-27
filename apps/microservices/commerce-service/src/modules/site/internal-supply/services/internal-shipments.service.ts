@@ -38,6 +38,7 @@ import {
   InventoryTrackingValues,
   type OutboundDelivery,
   type OutboundDeliveryTransferTerms,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 
 // What one delivery line took: its PO line, the stock it took and that stock's value at what it moves at. A line that
@@ -233,6 +234,8 @@ export class InternalShipmentsService {
         invoiceDate: today,
         fiscalYearStartMonth: terms.fiscalYearStartMonth,
         currencyCode,
+        // Stock between our sites is ordered in the supplying site's own currency
+        exchangeRate: UNIT_EXCHANGE_RATIO,
         sellerAddress: terms.sellerAddress,
         buyerAddress: delivery.shipToAddress,
         createdBy: null,

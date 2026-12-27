@@ -1,6 +1,7 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { type UomMeasure, UomMeasureValues } from './uom-dimensions';
 
 export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', CUSTOMS: 'CUSTOMS' } as const;
 export type DeliveryCostCategory = (typeof DeliveryCostCategoryValues)[keyof typeof DeliveryCostCategoryValues];
@@ -14,6 +15,9 @@ export const DeliveryCostCalculationValues = {
   FIXED: 'FIXED',
   PER_QUANTITY: 'PER_QUANTITY',
   PERCENT: 'PERCENT',
+  PER_GROSS_WEIGHT: 'PER_GROSS_WEIGHT',
+  PER_NET_WEIGHT: 'PER_NET_WEIGHT',
+  PER_VOLUME: 'PER_VOLUME',
 } as const;
 export type DeliveryCostCalculation =
   (typeof DeliveryCostCalculationValues)[keyof typeof DeliveryCostCalculationValues];
@@ -22,7 +26,31 @@ export const DELIVERY_COST_CALCULATION_LABELS: Record<DeliveryCostCalculation, s
   FIXED: 'Fixed Amount',
   PER_QUANTITY: 'Amount per Quantity',
   PERCENT: 'Percentage of Goods',
+  PER_GROSS_WEIGHT: 'Amount per Gross Weight',
+  PER_NET_WEIGHT: 'Amount per Net Weight',
+  PER_VOLUME: 'Amount per Volume',
 };
+
+// Whether a cost is an amount for each one of a unit: of the quantity, of what it weighs, or of what it fills
+export function isPerUnitDeliveryCost(calculation: DeliveryCostCalculation | undefined): boolean {
+  return (
+    calculation !== undefined &&
+    calculation !== DeliveryCostCalculationValues.FIXED &&
+    calculation !== DeliveryCostCalculationValues.PERCENT
+  );
+}
+
+// What the unit of a cost charged by weight or volume has to measure; nothing for a cost per quantity
+export function deliveryCostMeasure(calculation: DeliveryCostCalculation | undefined): UomMeasure | undefined {
+  if (calculation === DeliveryCostCalculationValues.PER_VOLUME) return UomMeasureValues.VOLUME;
+  if (
+    calculation === DeliveryCostCalculationValues.PER_GROSS_WEIGHT ||
+    calculation === DeliveryCostCalculationValues.PER_NET_WEIGHT
+  ) {
+    return UomMeasureValues.WEIGHT;
+  }
+  return undefined;
+}
 
 export const DeliveryCostDistributionValues = {
   BY_VALUE: 'BY_VALUE',
@@ -177,7 +205,7 @@ function checkRule(rule: RuleFormValues, ctx: z.RefinementCtx): void {
     return;
   }
   if (!rule.amount?.value) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Amount is required' });
-  if (rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY && !rule.uomId) {
+  if (isPerUnitDeliveryCost(rule.calculation) && !rule.uomId) {
     ctx.addIssue({ code: 'custom', path: ['uomId'], message: 'Unit is required' });
   }
 }
@@ -197,7 +225,7 @@ type ScaleFormValues = z.infer<typeof scalesField>[number];
 // Each break starts at a quantity (a cost charged per quantity) or a goods value (any other), gives an amount or a
 // percentage as the cost is charged, and no two start at the same point
 function checkScales(calculation: DeliveryCostCalculation, scales: ScaleFormValues[], ctx: z.RefinementCtx): void {
-  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const perQuantity = isPerUnitDeliveryCost(calculation);
   const percent = calculation === DeliveryCostCalculationValues.PERCENT;
   const startOf = (scale: ScaleFormValues) => (perQuantity ? scale.fromQuantity : scale.fromValue?.value);
   scales.forEach((scale, index) => {
@@ -354,7 +382,7 @@ export function deliveryCostRulePayload(
     ...(wholeOrder ? { wholeOrder: true, distribution: rule.distribution } : {}),
     ...(!percent && rule.amount ? { amount: { ...rule.amount, currency } } : {}),
     ...(percent && rule.percent !== null && rule.percent !== undefined ? { percent: rule.percent } : {}),
-    ...(rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY && rule.uomId ? { uomId: rule.uomId } : {}),
+    ...(isPerUnitDeliveryCost(rule.calculation) && rule.uomId ? { uomId: rule.uomId } : {}),
   };
 }
 
@@ -364,7 +392,7 @@ export function deliveryCostScalesPayload(
   scales: ScaleFormValues[],
   currency: CurrencyCode,
 ): DeliveryCostScalePayload[] {
-  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const perQuantity = isPerUnitDeliveryCost(calculation);
   const percent = calculation === DeliveryCostCalculationValues.PERCENT;
   return scales.map((scale) => ({
     ...(perQuantity && scale.fromQuantity !== null && scale.fromQuantity !== undefined

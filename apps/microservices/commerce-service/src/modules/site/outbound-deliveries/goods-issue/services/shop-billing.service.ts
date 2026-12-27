@@ -53,6 +53,8 @@ export class ShopBillingService {
       invoiceDate: formatISO(delivery.goodsIssuedAt, { representation: 'date' }),
       fiscalYearStartMonth: seller.fiscalYearStartMonth,
       currencyCode: order.currencyCode,
+      // The invoice converts as its order does
+      exchangeRate: order.exchangeRate,
       sellerAddress: seller.address,
       buyerAddress: order.shipmentAddress,
       createdBy: null,

@@ -4,7 +4,8 @@ import { IsNumber, IsOptional, IsPositive, Max } from 'class-validator';
 
 export class DeliveryCostScaleDto {
   @ApiPropertyOptional({
-    description: "The quantity of the cost's unit the break starts at; for a cost charged per quantity",
+    description:
+      "The quantity of the cost's unit the break starts at; for a cost charged per quantity, weight or volume",
     example: 500,
   })
   @IsOptional()
@@ -22,7 +23,7 @@ export class DeliveryCostScaleDto {
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
-    description: 'The amount charged from the break up; for a fixed amount or an amount per quantity',
+    description: 'The amount charged from the break up; for a fixed amount or an amount per quantity, weight or volume',
   })
   @IsOptional()
   @IsCurrency()

@@ -18,7 +18,7 @@ export class DeliveryCostLineShareResponseDto {
 
   @ApiPropertyOptional({
     description:
-      "The line's quantity in the cost's unit, for a cost charged per quantity; null for any other cost, and where the item can't be counted in that unit (the cost then takes nothing of the line)",
+      "The line's quantity in the cost's unit, for a cost charged per quantity, weight or volume; null for any other cost, and where the item can't be counted or measured in that unit (the cost then takes nothing of the line)",
     nullable: true,
   })
   basisQuantity: number | null;

@@ -1,3 +1,4 @@
+import { ExchangeRatesDomainModule } from '@domain/exchange-rates/exchange-rates.module';
 import { GoodsReceiptLineItemsDomainModule } from '@domain/goods-receipt-line-items/goods-receipt-line-items.module';
 import { GoodsReceiptLinesDomainModule } from '@domain/goods-receipt-lines/goods-receipt-lines.module';
 import { GoodsReceiptLotsDomainModule } from '@domain/goods-receipt-lots/goods-receipt-lots.module';
@@ -33,6 +34,7 @@ import { GoodsReceiptsService } from './root/services/goods-receipts-root.servic
   imports: [
     GoodsReceiptsDomainModule,
     GoodsReceiptLotsDomainModule,
+    ExchangeRatesDomainModule,
     GoodsReceiptLinesDomainModule,
     GoodsReceiptLineItemsDomainModule,
     InboundDeliveriesDomainModule,

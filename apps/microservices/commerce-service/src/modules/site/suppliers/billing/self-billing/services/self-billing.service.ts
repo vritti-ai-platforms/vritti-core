@@ -45,7 +45,7 @@ export class SelfBillingService {
         SupplierBillingLinesDomainService.openQtyOf(row).gt(0),
     );
     const groups = _.groupBy(selfInvoiced, (row) => {
-      const rate = reducedExchangeRatio(row.poExchangeRate);
+      const rate = reducedExchangeRatio(row.receiptExchangeRate);
       return `${row.poSupplierId}|${row.poCurrencyCode}|${rate.fromUnits}:${rate.toUnits}`;
     });
     const ids: string[] = [];
@@ -88,7 +88,7 @@ export class SelfBillingService {
         documentNumber,
         documentDate,
         currencyCode: first.poCurrencyCode,
-        exchangeRate: first.poExchangeRate,
+        exchangeRate: first.receiptExchangeRate,
       },
       site,
       SupplierBillingSourceValues.SELF_INVOICED,

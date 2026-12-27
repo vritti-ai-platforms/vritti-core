@@ -9,12 +9,14 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { format, parseISO, subDays } from 'date-fns';
 import {
-  DeliveryCostCalculationValues,
   deliveryCostNeedsRate,
   deliveryCostRateAt,
   deliveryCostRuleIn,
   deliveryCostSharesIn,
+  deliveryCostUnitError,
+  deliveryCostUnitQuantity,
   type ExchangeRatio,
+  isPerUnitDeliveryCost,
   type StoredDeliveryCostRule,
   type StoredDeliveryCostScale,
   type SupplierDeliveryCost,
@@ -221,15 +223,16 @@ export class SupplierDeliveryCostsDomainService {
         wholeOrderCost += BigInt(deliveryCostRateAt(charged, lineValue.toString()).toFixed(0));
         continue;
       }
-      const stockQuantity =
-        term.stockUnitsPerLineUnit === null ? null : new Decimal(quantity).times(term.stockUnitsPerLineUnit);
       const unitQuantity =
-        stockQuantity === null || term.stockUnitsPerCostUnit === null
+        term.stockUnitsPerLineUnit === null || term.costUnit === null
           ? null
-          : stockQuantity.dividedBy(term.stockUnitsPerCostUnit);
-      if (term.calculation === DeliveryCostCalculationValues.PER_QUANTITY && unitQuantity === null) {
-        hasUncountedCost = true;
-      }
+          : deliveryCostUnitQuantity(
+              term.calculation,
+              new Decimal(quantity).times(term.stockUnitsPerLineUnit),
+              term.costUnit,
+              term.figures,
+            );
+      if (isPerUnitDeliveryCost(term.calculation) && unitQuantity === null) hasUncountedCost = true;
       const [share] = deliveryCostSharesIn(
         term,
         [{ id: term.id, value: lineValue, quantity, unitQuantity }],
@@ -267,8 +270,9 @@ export class SupplierDeliveryCostsDomainService {
     const { rule, errors } = storedDeliveryCostRule(dto, currencyCode, forOneItem);
     const stored = storedDeliveryCostScales(dto.scales ?? [], dto.calculation, currencyCode);
     errors.push(...stored.errors);
-    if (rule.uomId && !(await this.repository.unitExists(rule.uomId))) {
-      errors.push({ field: 'uomId', message: 'Unit not found' });
+    if (rule.uomId) {
+      const unitError = deliveryCostUnitError(rule.calculation, await this.repository.findUnitMeasure(rule.uomId));
+      if (unitError) errors.push({ field: 'uomId', message: unitError });
     }
     if (errors.length > 0) {
       throw new BadRequestException({

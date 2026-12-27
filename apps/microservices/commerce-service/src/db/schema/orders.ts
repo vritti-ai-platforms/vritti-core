@@ -17,6 +17,7 @@ import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from 
 import { checkouts } from './checkouts';
 import { commerceSchema } from './commerce-schema';
 import { orderPaymentStatusEnum, orderSourceEnum, orderStatusEnum, orderTypeEnum } from './enums';
+import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { addressPart, parties } from './parties';
@@ -49,6 +50,7 @@ export const orders = commerceSchema.table(
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     notes: text('notes'),
     placedAt: timestamp('placed_at', { withTimezone: true }).defaultNow().notNull(),
     fulfilledAt: timestamp('fulfilled_at', { withTimezone: true }),
@@ -77,6 +79,10 @@ export const orders = commerceSchema.table(
     index('idx_orders_checkout').on(table.checkoutId),
     index('idx_orders_sales_org').on(table.salesOrganizationId, table.distributionChannelId),
     unique('uq_orders_purchase_order').on(table.purchaseOrderId),
+    check(
+      'orders_exchange_ratio_chk',
+      sql`(${table.exchangeRate}->>'fromUnits')::int > 0 and (${table.exchangeRate}->>'toUnits')::int > 0`,
+    ),
     check(
       'orders_b2b_chk',
       sql`(${table.type}::text = 'B2B') = (${table.purchaseOrderId} is not null) and (${table.type}::text = 'B2B') = (${table.channel}::text = 'PURCHASE_ORDER') and (${table.type}::text = 'B2B') = (${table.paymentStatus} is null)`,

@@ -5,6 +5,7 @@ import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type CostCategory,
   type DeliveryCostScale,
+  type DeliveryCostUnit,
   deliveryCostScalesOf,
   type ExchangeRateEntry,
   type ExchangeRateRule,
@@ -15,6 +16,8 @@ import {
   goodsReceiptItems,
   goodsReceipts,
   inventoryItems,
+  inventoryItemUomConversions,
+  type LineMeasureFigures,
   type NewPurchaseOrderDeliveryCost,
   type NewPurchaseOrderDeliveryCostReceipt,
   type NewPurchaseOrderItemDeliveryCost,
@@ -34,7 +37,9 @@ import {
   supplierItems,
   supplierPoEnrollments,
   suppliers,
+  type UomMeasure,
   uom,
+  uomDimensions,
 } from '@/db/schema';
 
 // What of an order decides the delivery costs it takes from its supplier's terms
@@ -62,9 +67,11 @@ export type OrderDeliveryCost = PurchaseOrderDeliveryCost & { term: SupplierTerm
 export type DeliveryCostOrderLine = Pick<
   PurchaseOrderItem,
   'id' | 'inventoryItemId' | 'totalPrice' | 'primaryUomQty' | 'freePrimaryQty'
->;
+> &
+  LineMeasureFigures;
 
-export type LineUnitSize = { lineId: string; uomId: string; stockUnitsPerUnit: string | null };
+// A delivery cost's unit as one line's item meets it
+export type LineCostUnit = DeliveryCostUnit & { lineId: string; uomId: string };
 
 export type DeliveryCostView = PurchaseOrderDeliveryCost & {
   itemName: string | null;
@@ -98,13 +105,13 @@ export type ReceivableShare = {
   payeeSupplierId: string;
   value: bigint;
   currencyCode: string;
-  exchangeRate: ExchangeRatio;
   primaryUomQty: number;
   freePrimaryQty: number;
   receivedPrimaryQty: number;
 };
 
 const costUnit = alias(uom, 'delivery_cost_unit');
+const lineUnit = alias(uom, 'delivery_cost_line_unit');
 const payee = alias(suppliers, 'order_delivery_cost_payee');
 const payeeParty = alias(parties, 'order_delivery_cost_payee_party');
 const costLine = alias(purchaseOrderItems, 'delivery_cost_line');
@@ -336,7 +343,7 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
     return rows.map(({ cost, term, scales }) => ({ ...cost, term: term ? { ...term, scales } : null }));
   }
 
-  // What delivery costs are charged on of an order's lines
+  // What delivery costs are charged on of an order's lines, with what each line's item weighs and fills
   findLines(purchaseOrderId: string): Promise<DeliveryCostOrderLine[]> {
     return this.db
       .select({
@@ -345,24 +352,45 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
         totalPrice: purchaseOrderItems.totalPrice,
         primaryUomQty: purchaseOrderItems.primaryUomQty,
         freePrimaryQty: purchaseOrderItems.freePrimaryQty,
+        weight: inventoryItems.weight,
+        netWeight: inventoryItems.netWeight,
+        volume: inventoryItems.volume,
+        packWeight: inventoryItemUomConversions.weight,
+        packVolume: inventoryItemUomConversions.volume,
+        stockUnitsPerPack: stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, lineUnit),
       })
       .from(purchaseOrderItems)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
+      .innerJoin(lineUnit, eq(lineUnit.id, purchaseOrderItems.uomId))
+      .leftJoin(
+        inventoryItemUomConversions,
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, purchaseOrderItems.inventoryItemId),
+          eq(inventoryItemUomConversions.uomId, purchaseOrderItems.uomId),
+        ),
+      )
       .where(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId))
       .orderBy(purchaseOrderItems.id);
   }
 
-  // How many stock units of each line's item one of each unit comes to; null where the item can't be counted in it
-  findUnitSizes(purchaseOrderId: string, uomIds: string[]): Promise<LineUnitSize[]> {
+  // Each of the units as every line's item meets it: how many stock units of the item one comes to, null where the
+  // item can't be counted in it, and what a unit of weight or volume measures with its size
+  findCostUnits(purchaseOrderId: string, uomIds: string[]): Promise<LineCostUnit[]> {
     if (uomIds.length === 0) return Promise.resolve([]);
     return this.db
       .select({
         lineId: purchaseOrderItems.id,
         uomId: costUnit.id,
         stockUnitsPerUnit: stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, costUnit),
+        measure: uomDimensions.measure,
+        measureBaseSize: uomDimensions.measureBaseSize,
+        baseUomQty: costUnit.baseUomQty,
+        uomQty: costUnit.uomQty,
       })
       .from(purchaseOrderItems)
       .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
       .innerJoin(costUnit, inArray(costUnit.id, uomIds))
+      .innerJoin(uomDimensions, eq(uomDimensions.id, costUnit.dimensionId))
       .where(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId));
   }
 
@@ -446,7 +474,6 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
         payeeSupplierId: purchaseOrderDeliveryCosts.payeeSupplierId,
         value: purchaseOrderItemDeliveryCosts.value,
         currencyCode: purchaseOrders.currencyCode,
-        exchangeRate: purchaseOrders.exchangeRate,
         primaryUomQty: purchaseOrderItems.primaryUomQty,
         freePrimaryQty: purchaseOrderItems.freePrimaryQty,
         receivedPrimaryQty: purchaseOrderItems.receivedPrimaryQty,
@@ -476,9 +503,15 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
     return (await this.db.$count(suppliers, eq(suppliers.id, supplierId))) > 0;
   }
 
-  // Whether a unit exists in the organization
-  async unitExists(uomId: string): Promise<boolean> {
-    return (await this.db.$count(uom, eq(uom.id, uomId))) > 0;
+  // What a unit measures, weight or volume or neither; nothing when the organization has no such unit
+  async findUnitMeasure(uomId: string): Promise<{ measure: UomMeasure | null } | undefined> {
+    const [unit] = await this.db
+      .select({ measure: uomDimensions.measure })
+      .from(uom)
+      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .where(eq(uom.id, uomId))
+      .limit(1);
+    return unit;
   }
 
   // Whether a line is on an order

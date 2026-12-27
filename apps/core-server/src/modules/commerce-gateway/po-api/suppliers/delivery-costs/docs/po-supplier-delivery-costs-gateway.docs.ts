@@ -10,7 +10,7 @@ export function ApiAddPoSupplierDeliveryCost() {
     ApiOperation({
       summary: 'Add a supplier delivery cost',
       description:
-        "Adds freight or customs the purchasing organization agreed with the supplier (SAP's planned delivery costs): a fixed amount on each line or once for the whole order, an amount per quantity of a unit, or a percentage of the goods, with optional breaks, for everything ordered from the supplier or for one of its items, from a day on in one order currency. The same cost already running ends the day before. Purchase orders to the supplier copy the costs in force on their order date.",
+        "Adds freight or customs the purchasing organization agreed with the supplier (SAP's planned delivery costs): a fixed amount on each line or once for the whole order, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods, with optional breaks, for everything ordered from the supplier or for one of its items, from a day on in one order currency. The same cost already running ends the day before. Purchase orders to the supplier copy the costs in force on their order date.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiBody({ type: AddSupplierDeliveryCostDto }),

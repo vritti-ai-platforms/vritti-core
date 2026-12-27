@@ -43,17 +43,17 @@ type DeliveryCostRuleColumns = {
   uomId: AnyPgColumn;
 };
 
-// A delivery cost is freight or customs; an amount, an amount per quantity of a unit, or a percentage; and only a fixed
-// amount can be one amount for the whole order, shared over its lines
+// A delivery cost is freight or customs; an amount, an amount per quantity, weight or volume counted in a unit, or a
+// percentage; and only a fixed amount can be one amount for the whole order, shared over its lines
 function deliveryCostRuleChecks(name: string, table: DeliveryCostRuleColumns) {
   return [
     check(`${name}_category_chk`, sql`${table.category}::text in ('FREIGHT', 'CUSTOMS')`),
     check(
       `${name}_rate_chk`,
-      sql`case ${table.calculation}::text
-        when 'PERCENT' then ${table.percent} > 0 and ${table.amount} is null and ${table.uomId} is null
-        when 'PER_QUANTITY' then ${table.amount} > 0 and ${table.percent} is null and ${table.uomId} is not null
-        else ${table.amount} > 0 and ${table.percent} is null and ${table.uomId} is null end`,
+      sql`case
+        when ${table.calculation}::text = 'PERCENT' then ${table.percent} > 0 and ${table.amount} is null and ${table.uomId} is null
+        when ${table.calculation}::text = 'FIXED' then ${table.amount} > 0 and ${table.percent} is null and ${table.uomId} is null
+        else ${table.amount} > 0 and ${table.percent} is null and ${table.uomId} is not null end`,
     ),
     check(
       `${name}_whole_order_chk`,

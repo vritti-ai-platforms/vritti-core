@@ -3,7 +3,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
-import { IsDateString, IsOptional, IsString, IsUUID, Matches, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDateString, IsOptional, IsString, IsUUID, Matches, ValidateNested } from 'class-validator';
 
 export class CreatePurchaseOrderDto {
   @ApiProperty({ description: 'Supplier ID' })
@@ -45,4 +45,12 @@ export class CreatePurchaseOrderDto {
   @ValidateNested()
   @Type(() => ExchangeRatioDto)
   exchangeRate: ExchangeRatioDto;
+
+  @ApiPropertyOptional({
+    description:
+      "Whether goods receipts of the order take its rate; when not, each takes the organization's rate on the day it arrives",
+  })
+  @IsOptional()
+  @IsBoolean()
+  exchangeRateFixed?: boolean;
 }

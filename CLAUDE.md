@@ -186,8 +186,10 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
 - **Supplier terms** (`supplier_delivery_costs`, breaks in `supplier_delivery_cost_scales`): per purchasing organization,
   for everything ordered from the supplier or for one supplier item (the item's wins over the supplier's for the same
   category and way of charging); FIXED (on each line, or once for the whole order and shared by value, quantity or
-  equally), PER_QUANTITY (of a named unit) or PERCENT of the goods; in any one currency, dated, optionally paid to
-  another supplier. A new term ends the same one already running the day before.
+  equally), PER_QUANTITY (of a named unit), PER_GROSS_WEIGHT / PER_NET_WEIGHT / PER_VOLUME (of a unit of weight or
+  volume, from what the item weighs and fills — a pack's own weight and volume first) or PERCENT of the goods; in any
+  one currency, dated, optionally paid to another supplier. A new term ends the same one already running the day
+  before.
 - **On the order** (`purchase_order_delivery_costs`, each line's share in `purchase_order_item_delivery_costs`): the
   supplier's terms in force on the order date are copied when the order is made, an item's when its line joins — one
   of a kind, the order's currency first. A cost agreed in another currency keeps its amount in that currency
@@ -213,7 +215,13 @@ turn it into the ratio (`ratioOfRate` / `rateOfRatio` in commerce-mf `utils/exch
 
 - **On documents**: a purchase order keeps its rate into its legal entity's currency and its rates from the supplier's
   other currencies (`purchase_orders.exchange_ratio`, `conversion_ratios`); a supplier invoice keeps its own
-  (`supplier_billing.exchange_ratio`). Amounts convert with `convertMinorAt` (amount × toUnits ÷ fromUnits, rounded
+  (`supplier_billing.exchange_ratio`). A sales order and its checkout lines keep what the catalog's currency is worth
+  in their store's legal entity's (`orders.exchange_ratio`, `checkout_lines.exchange_ratio`, the sales rate on the day
+  the checkout starts, refused without one), and a customer invoice takes its order's (`customer_billing.exchange_ratio`).
+- **Fixed exchange rate** (SAP's indicator, `purchase_orders.exchange_rate_fixed`): when set, goods receipts of the
+  order are valued at the order's rate and an invoice at another rate is held; when not, each receipt takes the
+  purchasing rate on the day it arrives and is refused without one. A posted receipt item keeps the rate it was valued
+  at (`goods_receipt_items.exchange_ratio`), which invoice costing and self-invoices read. Amounts convert with `convertMinorAt` (amount × toUnits ÷ fromUnits, rounded
   once); rates compare with `sameExchangeRatio`. Never multiply by a rate.
 - **Organization rates** (feature **Exchange Rates**): `exchange_rate_types` (two-way or as entered only; an optional
   reference currency every rate is kept against), `exchange_rates` (type, pair, ratio, `valid_from` — it holds until a

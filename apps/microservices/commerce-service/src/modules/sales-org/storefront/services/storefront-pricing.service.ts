@@ -10,6 +10,7 @@ import {
 import type { StorefrontBuyer } from '@domain/catalogs/services/catalog-storefront.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import { CustomersDomainService } from '@domain/customers/services/customers.service';
+import { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { PartiesDomainService } from '@domain/parties/services/parties.service';
 import { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
@@ -19,13 +20,17 @@ import type { WishlistItemRow, WishlistLineRow } from '@domain/wishlist/dto/enti
 import { Injectable } from '@nestjs/common';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
+import { formatISO } from 'date-fns';
 import {
   type Cart,
   type Catalog,
   CustomerTaxLiabilityValues,
+  convertMinorAt,
+  ExchangeRateUsageValues,
   TaxBaseValues,
   TaxCalculationValues,
   TaxTreatmentValues,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import type { StorefrontScopeDto } from '../dto/storefront-request.dto';
 
@@ -40,6 +45,7 @@ export class StorefrontPricingService {
     private readonly customers: CustomersDomainService,
     private readonly valuation: ItemValuationDomainService,
     private readonly siteWorkspaces: SiteWorkspacesDomainService,
+    private readonly exchangeRates: ExchangeRatesDomainService,
   ) {}
 
   // The catalog a sales organization sells from through one channel
@@ -211,19 +217,35 @@ export class StorefrontPricingService {
     };
   }
 
-  // What each delivering site values its stock at, read at each site in turn. A site that keeps its books in another
-  // currency than the catalog's gives no cost, since the two cannot be compared
+  // What each delivering site values its stock at, read at each site in turn, in the catalog's currency. A site that
+  // keeps its books in another currency is converted at the organization's sales rate on the day, and gives no cost
+  // when there is none
   costsFor(catalog: Catalog, sites: NatsSiteContext[]): PricingCostSource {
     return async (stock) => {
       const values = new Map<string, bigint>();
+      const today = formatISO(new Date(), { representation: 'date' });
       for (const site of sites) {
-        if (site.currencyCode !== catalog.currencyCode) continue;
         const inventoryItemIds = stock.flatMap((held) => (held.siteId === site.siteId ? [held.inventoryItemId] : []));
         if (inventoryItemIds.length === 0) continue;
+        const ratio =
+          site.currencyCode === catalog.currencyCode
+            ? UNIT_EXCHANGE_RATIO
+            : await this.exchangeRates.findRatio(
+                ExchangeRateUsageValues.SALES,
+                site.currencyCode,
+                catalog.currencyCode,
+                today,
+              );
+        if (!ratio) continue;
         const prices = await this.siteWorkspaces.runAtSite(site, () =>
           this.valuation.findPrices(site.siteId, inventoryItemIds),
         );
-        for (const [inventoryItemId, price] of prices) values.set(`${site.siteId}:${inventoryItemId}`, price);
+        for (const [inventoryItemId, price] of prices) {
+          values.set(
+            `${site.siteId}:${inventoryItemId}`,
+            convertMinorAt(price, site.currencyCode, catalog.currencyCode, ratio),
+          );
+        }
       }
       return ({ inventoryItemId, siteId }) => values.get(`${siteId}:${inventoryItemId}`);
     };

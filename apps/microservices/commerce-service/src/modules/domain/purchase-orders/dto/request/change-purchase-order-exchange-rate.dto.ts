@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsUUID, ValidateNested } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { ExchangeRatioDto } from '@/db/schema';
 
 export class ChangePurchaseOrderExchangeRateDto {
@@ -9,4 +9,8 @@ export class ChangePurchaseOrderExchangeRateDto {
   @ValidateNested()
   @Type(() => ExchangeRatioDto)
   exchangeRate: ExchangeRatioDto;
+
+  @IsOptional()
+  @IsBoolean()
+  exchangeRateFixed?: boolean;
 }

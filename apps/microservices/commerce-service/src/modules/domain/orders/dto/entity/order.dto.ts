@@ -4,6 +4,7 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
   B2bOrderTerms,
   DeliveryShipmentStatus,
+  ExchangeRatio,
   Order,
   OrderItem,
   OrderItemPrice,
@@ -115,6 +116,8 @@ export class OrderDto {
   discountAmount: string;
   totalAmount: string;
   currencyCode: string;
+  // What the order's currency is worth in the currency of its site's legal entity
+  exchangeRate: ExchangeRatio;
   // Set when a payment landed on an order that had already been cancelled
   needsReview: boolean;
   placedAt: string;
@@ -147,6 +150,7 @@ export class OrderDto {
     dto.discountAmount = entity.discountAmount.toString();
     dto.totalAmount = entity.totalAmount.toString();
     dto.currencyCode = entity.currencyCode;
+    dto.exchangeRate = entity.exchangeRate;
     dto.needsReview = entity.needsReview;
     dto.placedAt = entity.placedAt.toISOString();
     dto.createdAt = entity.createdAt.toISOString();

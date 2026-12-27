@@ -1,5 +1,6 @@
 import type { Address } from '@vritti/api-sdk/address';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
+import type { ExchangeRatio } from '@/db/schema';
 
 // Where a billing comes from: the seller's site, the buyer's party, and the order and delivery it bills
 interface DeliveryBillingSource {
@@ -8,6 +9,8 @@ interface DeliveryBillingSource {
   partyId: string;
   outboundDeliveryId: string;
   invoiceDate: string;
+  // What the invoice's currency is worth in the currency of the seller's legal entity
+  exchangeRate: ExchangeRatio;
   // The month (1–12) the seller's legal entity starts its fiscal year in, which the invoice is numbered within
   fiscalYearStartMonth: number;
   sellerAddress: Address | null;

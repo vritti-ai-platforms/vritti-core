@@ -1,4 +1,5 @@
 import type { OrderData } from '@/schemas/orders';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { OrderAmount } from './OrderAmount';
 
 interface OrderAmountBreakdownProps {
@@ -50,5 +51,13 @@ export const OrderAmountBreakdown = ({ order }: OrderAmountBreakdownProps) => (
         <OrderAmount minor={order.totalAmount} currencyCode={order.currencyCode} />
       </span>
     </div>
+    {order.exchangeRate.fromUnits !== order.exchangeRate.toUnits && (
+      <div className="flex justify-between text-muted-foreground">
+        <span>Exchange Rate</span>
+        <span className="font-mono">
+          1 {order.currencyCode} = {rateOfRatio(order.exchangeRate)}
+        </span>
+      </div>
+    )}
   </div>
 );

@@ -5,6 +5,7 @@ import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -48,7 +49,13 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   const initialToday = isoTodayDate(useWorkspaceTimeZone());
   const form = useForm<CreatePurchaseOrderFormData>({
     resolver: zodResolver(schema),
-    defaultValues: { exchangeRate: 1, orderDate: initialToday, taxDate: initialToday, notes: '' },
+    defaultValues: {
+      exchangeRate: 1,
+      exchangeRateFixed: false,
+      orderDate: initialToday,
+      taxDate: initialToday,
+      notes: '',
+    },
   });
   const createMutation = binding.useCreate({ onSuccess });
 
@@ -105,6 +112,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         siteId: data.siteId,
         currencyCode: data.currencyCode,
         exchangeRate: ratioOfRate(data.exchangeRate),
+        exchangeRateFixed: needsExchangeRate && data.exchangeRateFixed,
         orderDate: data.orderDate,
         taxDate: data.taxDate,
         notes: data.notes,
@@ -162,6 +170,13 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
             placeholder="e.g. 83.25"
             positive
             nonZero
+          />
+        )}
+        {needsExchangeRate && (
+          <Switch
+            name="exchangeRateFixed"
+            label="Fixed exchange rate"
+            description="Goods receipts of this order take this rate. Otherwise each takes the rate on the day it arrives."
           />
         )}
       </FormSection>

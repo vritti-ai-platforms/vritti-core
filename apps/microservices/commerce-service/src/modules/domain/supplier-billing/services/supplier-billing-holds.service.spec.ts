@@ -34,6 +34,7 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   unitPrice: 5000n,
   poNumber: 'PO-1',
   poExchangeRate: { fromUnits: 1, toUnits: 1 },
+  poExchangeRateFixed: true,
   poUnitPrice: 5000n,
   poIsEstimatedPrice: false,
   poUomQty: 10,

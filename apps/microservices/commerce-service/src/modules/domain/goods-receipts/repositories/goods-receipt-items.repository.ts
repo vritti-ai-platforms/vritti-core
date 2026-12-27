@@ -59,6 +59,7 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   poTotalPrice: bigint;
   poCurrencyCode: string;
   poExchangeRate: ExchangeRatio;
+  poExchangeRateFixed: boolean;
   orderedMrp: bigint | null;
   orderedMrpCurrencyCode: string | null;
   lotMrps: string[];
@@ -217,6 +218,10 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   }
 
   // Inserts the given items in one statement
+  async setExchangeRate(id: string, exchangeRate: ExchangeRatio): Promise<void> {
+    await this.db.update(goodsReceiptItems).set({ exchangeRate }).where(eq(goodsReceiptItems.id, id));
+  }
+
   async insertMany(rows: NewGoodsReceiptItem[]): Promise<void> {
     await this.db.insert(goodsReceiptItems).values(rows);
   }
@@ -272,6 +277,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       poTotalPrice: purchaseOrderItems.totalPrice,
       poCurrencyCode: purchaseOrderItems.currencyCode,
       poExchangeRate: purchaseOrders.exchangeRate,
+      poExchangeRateFixed: purchaseOrders.exchangeRateFixed,
       orderedMrp: inventoryItemMrps.amount,
       orderedMrpCurrencyCode: inventoryItemMrps.currencyCode,
       lotMrps: sql<string[]>`coalesce((${lotMrps}), '{}')`,

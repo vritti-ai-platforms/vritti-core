@@ -7,6 +7,9 @@ export const DeliveryCostCalculationValues = {
   FIXED: 'FIXED',
   PER_QUANTITY: 'PER_QUANTITY',
   PERCENT: 'PERCENT',
+  PER_GROSS_WEIGHT: 'PER_GROSS_WEIGHT',
+  PER_NET_WEIGHT: 'PER_NET_WEIGHT',
+  PER_VOLUME: 'PER_VOLUME',
 } as const;
 export type DeliveryCostCalculation =
   (typeof DeliveryCostCalculationValues)[keyof typeof DeliveryCostCalculationValues];

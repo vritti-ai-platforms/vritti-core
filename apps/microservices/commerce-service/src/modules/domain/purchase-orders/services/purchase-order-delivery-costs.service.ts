@@ -13,6 +13,8 @@ import {
   deliveryCostNeedsRate,
   deliveryCostReceived,
   deliveryCostSharesIn,
+  deliveryCostUnitError,
+  deliveryCostUnitQuantity,
   type ExchangeRatio,
   type NewPurchaseOrderDeliveryCost,
   type NewPurchaseOrderDeliveryCostReceipt,
@@ -37,7 +39,7 @@ import type {
 import {
   type DeliveryCostOrder,
   type DeliveryCostOrderLine,
-  type LineUnitSize,
+  type LineCostUnit,
   type OrderDeliveryCost,
   PurchaseOrderDeliveryCostsDomainRepository,
   type SupplierTerm,
@@ -53,6 +55,8 @@ export interface DeliveryCostReceiptMove {
   goodsReceiptItemId: string;
   purchaseOrderItemId: string;
   acceptedPrimaryQty: Decimal.Value;
+  // What the order's currency is worth in the legal entity's as the receipt values the item
+  exchangeRate: ExchangeRatio;
 }
 
 // What a goods receipt's item takes of its order line's delivery costs, in the legal entity's currency
@@ -151,7 +155,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
     if (costs.length === 0) return;
     const lines = await this.repository.findLines(order.id);
     const rules = new Map(costs.map((cost) => [cost.id, this.ruleOf(cost)]));
-    const unitSizes = await this.repository.findUnitSizes(
+    const units = await this.repository.findCostUnits(
       order.id,
       _.uniq(costs.flatMap((cost) => rules.get(cost.id)?.uomId ?? [])),
     );
@@ -172,7 +176,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
       const charged = this.linesChargedBy(cost, costs, lines);
       const lineShares = deliveryCostSharesIn(
         rule,
-        charged.map((line) => this.costLine(line, rule.uomId, unitSizes)),
+        charged.map((line) => this.costLine(line, rule, units)),
         currencyCode,
         order.currencyCode,
         ratio === undefined ? null : ratio,
@@ -222,7 +226,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
           move.acceptedPrimaryQty,
         );
         if (value <= 0n) continue;
-        const stockValue = convertMinorAt(value, share.currencyCode, leCurrencyCode, share.exchangeRate);
+        const stockValue = convertMinorAt(value, share.currencyCode, leCurrencyCode, move.exchangeRate);
         receipts.push({
           purchaseOrderId: share.purchaseOrderId,
           itemDeliveryCostId: share.itemDeliveryCostId,
@@ -429,16 +433,20 @@ export class PurchaseOrderDeliveryCostsDomainService {
     return lines.filter((line) => !withOwn.has(line.id));
   }
 
-  // A line as a delivery cost is charged on it: its goods value, what it orders with its free goods, and that counted
-  // in the cost's unit when the item can be
-  private costLine(line: DeliveryCostOrderLine, uomId: string | null, unitSizes: LineUnitSize[]) {
+  // A line as a delivery cost is charged on it: its goods value, what it orders with its free goods, and that counted,
+  // weighed or measured in the cost's unit when the item can be
+  private costLine(
+    line: DeliveryCostOrderLine,
+    rule: Pick<StoredDeliveryCostRule, 'calculation' | 'uomId'>,
+    units: LineCostUnit[],
+  ) {
     const quantity = new Decimal(line.primaryUomQty).plus(line.freePrimaryQty);
-    const size = uomId === null ? undefined : unitSizes.find((each) => each.lineId === line.id && each.uomId === uomId);
+    const unit = units.find((each) => each.lineId === line.id && each.uomId === rule.uomId);
     return {
       id: line.id,
       value: line.totalPrice,
       quantity,
-      unitQuantity: size && size.stockUnitsPerUnit !== null ? quantity.dividedBy(size.stockUnitsPerUnit) : null,
+      unitQuantity: unit ? deliveryCostUnitQuantity(rule.calculation, quantity, unit, line) : null,
     };
   }
 
@@ -463,8 +471,9 @@ export class PurchaseOrderDeliveryCostsDomainService {
     forOneLine: boolean,
   ): Promise<StoredDeliveryCostRule> {
     const { rule, errors } = storedDeliveryCostRule(dto, currencyCode, forOneLine);
-    if (rule.uomId && !(await this.repository.unitExists(rule.uomId))) {
-      errors.push({ field: 'uomId', message: 'Unit not found' });
+    if (rule.uomId) {
+      const unitError = deliveryCostUnitError(rule.calculation, await this.repository.findUnitMeasure(rule.uomId));
+      if (unitError) errors.push({ field: 'uomId', message: unitError });
     }
     if (errors.length === 0) return rule;
     throw new BadRequestException({

@@ -29,9 +29,27 @@ const order = {
   supplierCurrencyCode: 'INR',
 };
 
+// A unit that neither weighs nor fills
+const plainUnit = { measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 };
+const noFigures = {
+  weight: null,
+  netWeight: null,
+  volume: null,
+  packWeight: null,
+  packVolume: null,
+  stockUnitsPerPack: '1',
+};
+
 const lines = [
-  { id: 'line-a', inventoryItemId: 'item-a', totalPrice: 60_000n, primaryUomQty: 100, freePrimaryQty: 0 },
-  { id: 'line-b', inventoryItemId: 'item-b', totalPrice: 40_000n, primaryUomQty: 290, freePrimaryQty: 10 },
+  { ...noFigures, id: 'line-a', inventoryItemId: 'item-a', totalPrice: 60_000n, primaryUomQty: 100, freePrimaryQty: 0 },
+  {
+    ...noFigures,
+    id: 'line-b',
+    inventoryItemId: 'item-b',
+    totalPrice: 40_000n,
+    primaryUomQty: 290,
+    freePrimaryQty: 10,
+  },
 ];
 
 function cost(overrides: Partial<OrderDeliveryCost>): OrderDeliveryCost {
@@ -65,7 +83,7 @@ function repositoryWith(overrides: Partial<Record<keyof PurchaseOrderDeliveryCos
     findSupplierTerms: jest.fn().mockResolvedValue([]),
     findCosts: jest.fn().mockResolvedValue([]),
     findLines: jest.fn().mockResolvedValue(lines),
-    findUnitSizes: jest.fn().mockResolvedValue([]),
+    findCostUnits: jest.fn().mockResolvedValue([]),
     createMany: jest.fn(),
     markTermsCopied: jest.fn(),
     update: jest.fn(),
@@ -170,12 +188,12 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       term,
     });
     const sizes = [
-      { lineId: 'line-a', uomId: 'kg', stockUnitsPerUnit: '2' },
-      { lineId: 'line-b', uomId: 'kg', stockUnitsPerUnit: null },
+      { ...plainUnit, lineId: 'line-a', uomId: 'kg', stockUnitsPerUnit: '2' },
+      { ...plainUnit, lineId: 'line-b', uomId: 'kg', stockUnitsPerUnit: null },
     ];
     const repository = repositoryWith({
       findCosts: jest.fn().mockResolvedValue([followed]),
-      findUnitSizes: jest.fn().mockResolvedValue(sizes),
+      findCostUnits: jest.fn().mockResolvedValue(sizes),
     });
     await serviceWith(repository).sync('po-1');
     expect(repository.replaceShares.mock.calls[0][1]).toEqual([
@@ -280,7 +298,9 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
         { ...perKg, isChanged: false },
         { ...percent, isChanged: false },
       ]),
-      findUnitSizes: jest.fn().mockResolvedValue([{ lineId: 'line-a', uomId: 'kg', stockUnitsPerUnit: '2' }]),
+      findCostUnits: jest
+        .fn()
+        .mockResolvedValue([{ ...plainUnit, lineId: 'line-a', uomId: 'kg', stockUnitsPerUnit: '2' }]),
     });
     await serviceWith(repository).sync('po-1');
     expect(repository.findPurchasingRates).not.toHaveBeenCalled();
@@ -289,6 +309,52 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       'percent',
       expect.objectContaining({ isRatePending: false, value: 5_000n }),
     );
+  });
+
+  it('charges by weight and volume from what the item weighs and fills, a pack by its own weight', async () => {
+    // A kilogram is 1,000 g; a litre 1,000 ml
+    const kg = { stockUnitsPerUnit: null, measure: 'WEIGHT', measureBaseSize: '1000', baseUomQty: 1, uomQty: 1 };
+    const litre = { stockUnitsPerUnit: null, measure: 'VOLUME', measureBaseSize: '1', baseUomQty: 1000, uomQty: 1 };
+    const perUnit = (id: string, calculation: DeliveryCostCalculation, uomId: string) =>
+      cost({ id, calculation, amount: 1_000n, uomId, category: id as never });
+    const repository = repositoryWith({
+      findLines: jest.fn().mockResolvedValue([
+        // 100 strips of 12 g (10 g without the foil) and 5 ml, ordered loose
+        { ...lines[0], weight: 12, netWeight: 10, volume: 5 },
+        // 300 strips ordered in boxes of 10 that weigh 150 g with the box; the item keeps no volume
+        { ...lines[1], weight: 12, netWeight: 10, packWeight: 150, stockUnitsPerPack: '10' },
+      ]),
+      findCosts: jest
+        .fn()
+        .mockResolvedValue([
+          perUnit('gross', DeliveryCostCalculationValues.PER_GROSS_WEIGHT, 'kg'),
+          perUnit('net', DeliveryCostCalculationValues.PER_NET_WEIGHT, 'kg'),
+          perUnit('volume', DeliveryCostCalculationValues.PER_VOLUME, 'litre'),
+        ]),
+      findCostUnits: jest.fn().mockResolvedValue(
+        ['line-a', 'line-b'].flatMap((lineId) => [
+          { ...kg, lineId, uomId: 'kg' },
+          { ...litre, lineId, uomId: 'litre' },
+        ]),
+      ),
+    });
+    await serviceWith(repository).sync('po-1');
+    const shares = repository.replaceShares.mock.calls[0][1].map(
+      (share: { deliveryCostId: string; purchaseOrderItemId: string; basisQuantity: string | null; value: bigint }) => [
+        share.deliveryCostId,
+        share.purchaseOrderItemId,
+        share.basisQuantity,
+        share.value,
+      ],
+    );
+    expect(shares).toEqual([
+      ['gross', 'line-a', '1.200', 1_200n],
+      ['gross', 'line-b', '4.500', 4_500n],
+      ['net', 'line-a', '1.000', 1_000n],
+      ['net', 'line-b', '3.000', 3_000n],
+      ['volume', 'line-a', '0.500', 500n],
+      ['volume', 'line-b', null, 0n],
+    ]);
   });
 
   it("takes one term of a kind: the order's currency before the supplier's usual one", async () => {
@@ -359,16 +425,16 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       payeeSupplierId: 'carrier-1',
       value: 1_000n,
       currencyCode: 'USD',
-      exchangeRate: { fromUnits: 1, toUnits: 80 },
       primaryUomQty: 100,
       freePrimaryQty: 0,
       receivedPrimaryQty: 0,
     };
+    const rate = { fromUnits: 1, toUnits: 80 };
     const repository = repositoryWith({ findReceivableShares: jest.fn().mockResolvedValue([share]) });
     const received = await serviceWith(repository).accrueReceipt(
       [
-        { goodsReceiptItemId: 'gri-1', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 30 },
-        { goodsReceiptItemId: 'gri-2', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 70 },
+        { goodsReceiptItemId: 'gri-1', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 30, exchangeRate: rate },
+        { goodsReceiptItemId: 'gri-2', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 70, exchangeRate: rate },
       ],
       'INR',
     );

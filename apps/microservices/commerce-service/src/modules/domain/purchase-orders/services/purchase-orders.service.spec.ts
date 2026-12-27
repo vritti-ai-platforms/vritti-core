@@ -211,7 +211,7 @@ describe('PurchaseOrdersDomainService validations', () => {
   it('locks rates once a receipt is posted', async () => {
     const service = serviceWith({ update: jest.fn() });
     await expect(
-      service.changeExchangeRate(po({ hasPostedGoodsReceipt: true }), { fromUnits: 1, toUnits: 80 }, 'INR'),
+      service.changeExchangeRate(po({ hasPostedGoodsReceipt: true }), { fromUnits: 1, toUnits: 80 }, undefined, 'INR'),
     ).rejects.toMatchObject(rejection('Cannot Change Exchange Rate'));
     await expect(
       service.setConversionRate(po({ hasPostedGoodsReceipt: true }), 'USD', { fromUnits: 1, toUnits: 80 }),
@@ -415,6 +415,7 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
       service.changeExchangeRate(
         po({ status: 'PENDING_APPROVAL', currencyCode: 'USD' }),
         { fromUnits: 1, toUnits: 80 },
+        undefined,
         'INR',
       ),
     ).rejects.toMatchObject(rejection('Cannot Change Exchange Rate'));

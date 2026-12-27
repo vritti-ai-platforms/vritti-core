@@ -13,7 +13,7 @@ import { IsBoolean, IsIn, IsNumber, IsOptional, IsPositive, IsUUID, Max } from '
 export class UpdatePurchaseOrderDeliveryCostDto {
   @ApiProperty({
     description:
-      'How the cost is charged: a fixed amount, an amount per quantity of a unit, or a percentage of the goods',
+      'How the cost is charged: a fixed amount, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods',
     enum: Object.values(DeliveryCostCalculationValues),
   })
   @IsIn(Object.values(DeliveryCostCalculationValues))

@@ -2,6 +2,7 @@ import type { Address } from '@vritti/quantum-ui/address';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import type {
   OutboundDeliveryShipmentStatus,
   OutboundDeliveryStatus,
@@ -112,6 +113,8 @@ export interface OrderData {
   discountAmount: string;
   totalAmount: string;
   currencyCode: CurrencyCode;
+  // What the order's currency is worth in the currency of its site's legal entity
+  exchangeRate: ExchangeRatio;
   // A payment landed after the order or its checkout was cancelled
   needsReview: boolean;
   placedAt: string;

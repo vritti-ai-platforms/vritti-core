@@ -182,13 +182,14 @@ export class SupplierBillingCostingDomainService {
     return this.finalUnitCost(line, leCurrencyCode).minus(this.provisionalUnitCost(line, leCurrencyCode));
   }
 
-  // Returns the provisional cost goods receipt posting valued the stock at, per primary unit in the legal entity's currency
+  // Returns the provisional cost goods receipt posting valued the stock at, at the rate that receipt kept, per primary
+  // unit in the legal entity's currency
   private provisionalUnitCost(line: CostingSlice, leCurrencyCode: string): Decimal {
     const orderedTotalInLeCurrency = convertMinorAt(
       line.orderedTotalPrice,
       line.orderCurrencyCode,
       leCurrencyCode,
-      line.orderExchangeRate,
+      line.receiptExchangeRate,
     );
     return new Decimal(orderedTotalInLeCurrency.toString())
       .div(new Decimal(line.orderedPrimaryQty).plus(line.orderedFreePrimaryQty))

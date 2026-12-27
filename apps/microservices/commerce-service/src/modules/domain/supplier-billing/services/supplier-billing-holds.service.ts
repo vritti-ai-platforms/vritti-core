@@ -162,8 +162,8 @@ export class SupplierBillingHoldsDomainService {
         );
       }
 
-      // Rate: the invoice converts at another rate than the PO line's order
-      if (!sameExchangeRatio(invoice.exchangeRate, line.poExchangeRate)) {
+      // Rate: the invoice converts at another rate than the one its PO line's order fixed
+      if (line.poExchangeRateFixed && !sameExchangeRatio(invoice.exchangeRate, line.poExchangeRate)) {
         onLine(
           SupplierBillingHoldCodeValues.RATE_DIFFERS,
           `${line.poNumber} converts at ${exchangeRatioText(line.poExchangeRate, invoice.currencyCode, leCurrencyCode)}, the invoice at ${exchangeRatioText(invoice.exchangeRate, invoice.currencyCode, leCurrencyCode)}.`,

@@ -5,6 +5,7 @@ import {
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
   type DeliveryCostScale,
+  isPerUnitDeliveryCost,
 } from '@/db/schema';
 
 // One break of a delivery cost as it is shown: from a quantity of its unit or a goods value, the amount or percentage
@@ -21,7 +22,7 @@ export class DeliveryCostScaleViewDto {
     currencyCode: string,
   ): DeliveryCostScaleViewDto {
     const dto = new DeliveryCostScaleViewDto();
-    const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+    const perQuantity = isPerUnitDeliveryCost(calculation);
     const percent = calculation === DeliveryCostCalculationValues.PERCENT;
     dto.fromQuantity = perQuantity ? Number(scale.from) : null;
     dto.fromValue = perQuantity ? null : CurrencyAmountDto.from(BigInt(scale.from), currencyCode);

@@ -1,3 +1,4 @@
+import { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import { GoodsReceiptLineItemsDomainService } from '@domain/goods-receipt-line-items/services/goods-receipt-line-items.service';
 import type { GoodsReceiptLineRow } from '@domain/goods-receipt-lines/repositories/goods-receipt-lines.repository';
 import { GoodsReceiptLinesDomainService } from '@domain/goods-receipt-lines/services/goods-receipt-lines.service';
@@ -32,10 +33,13 @@ import { ConflictException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { allocateByWeight, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { formatISO, parseISO } from 'date-fns';
 import {
   CostCategoryValues,
   CostDistributionMethodValues,
   CostSourceTypeValues,
+  ExchangeRateUsageValues,
+  type ExchangeRatio,
   type GoodsReceiptLot,
   InboundDeliverySourceValues,
   InventoryItemLedgerReferenceTypeValues,
@@ -78,6 +82,7 @@ export class GoodsReceiptsPostService {
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly selfBillingService: SelfBillingService,
     private readonly transitLossesService: TransitLossesService,
+    private readonly exchangeRatesService: ExchangeRatesDomainService,
   ) {}
 
   // Lands a draft receipt's accepted stock at its site at provisional PO cost, in that site's context, and moves the
@@ -123,6 +128,7 @@ export class GoodsReceiptsPostService {
               goodsReceiptItemId: cost.item.id,
               purchaseOrderItemId: cost.item.purchaseOrderItemId,
               acceptedPrimaryQty: cost.acceptedPrimaryQty,
+              exchangeRate: cost.exchangeRate,
             })),
             leCurrencyCode,
           );
@@ -135,6 +141,7 @@ export class GoodsReceiptsPostService {
         leCurrencyCode,
       );
     }
+    await this.itemsService.keepExchangeRates(landing.costs);
     await this.goodsReceiptsService.markPosted(receipt.id);
     await this.moveFulfilledDocuments(receipt, landing.costs);
   }
@@ -154,9 +161,24 @@ export class GoodsReceiptsPostService {
     return this.database.runWithRlsContext(siteContext, run);
   }
 
-  // Checks a draft's items are enabled at its site and its lots keep their MRPs, and works out what it lands at
+  // Checks a draft's items are enabled at its site and its lots keep their MRPs, and works out what it lands at. An
+  // item of an order in another currency whose rate is not fixed is valued at the organization's purchasing rate on
+  // the day the receipt arrives
   async prepareLanding(receipt: GoodsReceiptRow, leCurrencyCode: string): Promise<ReceiptLanding> {
-    const costs = await this.itemsService.findProvisionalCosts(receipt.id, leCurrencyCode);
+    const receivedOn = formatISO(parseISO(receipt.receivedDate), { representation: 'date' });
+    const dayRates = new Map<string, ExchangeRatio>();
+    for (const currencyCode of await this.itemsService.findReceiptDayCurrencies(receipt.id, leCurrencyCode)) {
+      const ratio = await this.exchangeRatesService.findRatio(
+        ExchangeRateUsageValues.PURCHASING,
+        currencyCode,
+        leCurrencyCode,
+        receivedOn,
+      );
+      if (ratio) dayRates.set(currencyCode, ratio);
+    }
+    const costs = await this.itemsService.findProvisionalCosts(receipt.id, leCurrencyCode, (item) =>
+      dayRates.get(item.poCurrencyCode),
+    );
     await this.inventoryItemSitesRepository.isAddedToSite(
       _.uniq(costs.map((cost) => cost.item.inventoryItemId)),
       'items',

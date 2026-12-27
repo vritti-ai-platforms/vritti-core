@@ -25,7 +25,7 @@ const slice: CostingSlice = {
   orderedFreePrimaryQty: 0,
   orderedTotalPrice: 10000n,
   orderCurrencyCode: 'INR',
-  orderExchangeRate: { fromUnits: 1, toUnits: 1 },
+  receiptExchangeRate: { fromUnits: 1, toUnits: 1 },
   invoicedReceiptPrimaryQty: 100,
   receivedPrimaryQty: 100,
   quantId: 'quant-1',

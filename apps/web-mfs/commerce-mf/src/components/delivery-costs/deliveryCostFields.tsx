@@ -11,6 +11,8 @@ import {
   DELIVERY_COST_DISTRIBUTION_OPTIONS,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
+  deliveryCostMeasure,
+  isPerUnitDeliveryCost,
 } from '@/schemas/delivery-costs';
 import { UomSelector } from '@/selectors/uom';
 
@@ -35,7 +37,7 @@ export function deliveryCostRuleFields({
   calculationFixed = false,
 }: DeliveryCostRuleFieldsOptions) {
   const fixed = calculation === DeliveryCostCalculationValues.FIXED;
-  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const perQuantity = isPerUnitDeliveryCost(calculation);
   const percent = calculation === DeliveryCostCalculationValues.PERCENT;
   return (
     <>
@@ -50,7 +52,15 @@ export function deliveryCostRuleFields({
       {(fixed || perQuantity) && (
         <CurrencyField name="amount" label={perQuantity ? 'Amount per Unit' : 'Amount'} currencyCode={currencyCode} />
       )}
-      {perQuantity && <UomSelector name="uomId" label="Per" placeholder="e.g. Kilogram" />}
+      {perQuantity && (
+        <UomSelector
+          key={calculation}
+          name="uomId"
+          label="Per"
+          placeholder="e.g. Kilogram"
+          measure={deliveryCostMeasure(calculation)}
+        />
+      )}
       {percent && <TextField name="percent" label="Percentage" type="number" positive placeholder="e.g. 2.5" />}
       {fixed && !forOneItem && (
         <Switch
@@ -84,7 +94,7 @@ export function deliveryCostScalesSection({
   calculation,
   currencyCode,
 }: DeliveryCostScalesSectionOptions) {
-  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const perQuantity = isPerUnitDeliveryCost(calculation);
   const percent = calculation === DeliveryCostCalculationValues.PERCENT;
   return (
     <FormSection title="Breaks" contentClassName="flex flex-col gap-2">

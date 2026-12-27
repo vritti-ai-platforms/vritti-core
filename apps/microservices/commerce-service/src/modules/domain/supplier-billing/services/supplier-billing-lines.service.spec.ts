@@ -44,6 +44,7 @@ const receipt = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): Invoiceab
   poSiteId: 'site-1',
   poCurrencyCode: 'INR',
   poExchangeRate: { fromUnits: 1, toUnits: 1 },
+  receiptExchangeRate: { fromUnits: 1, toUnits: 1 },
   purchaseOrderItemId: 'poi-1',
   poUomQty: 10,
   poPrimaryUomQty: 100,

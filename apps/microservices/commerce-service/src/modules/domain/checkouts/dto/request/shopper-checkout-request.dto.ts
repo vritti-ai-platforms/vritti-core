@@ -9,6 +9,7 @@ import {
   IsString,
   IsUrl,
   IsUUID,
+  Length,
   Matches,
   MaxLength,
   MinLength,
@@ -31,6 +32,11 @@ export class CheckoutSiteDto extends CheckoutSiteScopeDto {
   @IsString()
   @MaxLength(32)
   pickupPostalCode: string | null;
+
+  // The currency the store's legal entity keeps its books in
+  @IsString()
+  @Length(3, 3)
+  currencyCode: string;
 
   // The tax registration of its legal entity the store sells under; null while the legal entity holds none
   @IsOptional()

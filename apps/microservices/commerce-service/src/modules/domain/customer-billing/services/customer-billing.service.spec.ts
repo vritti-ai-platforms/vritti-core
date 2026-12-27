@@ -39,6 +39,7 @@ const input = (overrides: Partial<CreateB2bBillingInput> = {}): CreateB2bBilling
   createdBy: null,
   invoiceDate: '2026-12-15',
   currencyCode: 'INR',
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   lines: [
     {
       outboundDeliveryItemId: 'order-line-1',

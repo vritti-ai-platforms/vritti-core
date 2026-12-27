@@ -4,9 +4,12 @@ import { type TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { formatISO, parseISO } from 'date-fns';
 import {
   convertMinorAt,
+  type ExchangeRatio,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
   InboundDeliverySourceValues,
@@ -30,7 +33,13 @@ export interface GoodsReceiptItemCost {
   acceptedPrimaryQty: number;
   unitCost: bigint;
   value: bigint;
+  // What its order's currency is worth in the legal entity's as the receipt values it
+  exchangeRate: ExchangeRatio;
 }
+
+// What an order's currency is worth in the legal entity's on the day a receipt arrives, for an item whose order does
+// not fix its rate; nothing when no rate is known
+export type ReceiptDayRate = (item: GoodsReceiptItemRow) => ExchangeRatio | undefined;
 
 @Injectable()
 export class GoodsReceiptItemsDomainService {
@@ -146,12 +155,19 @@ export class GoodsReceiptItemsDomainService {
     return this.itemsRepository.findTreeByReceiptId(goodsReceiptId);
   }
 
-  // Values each item from its PO line: the LE-currency line total over its ordered plus expected free primary units
-  async findProvisionalCosts(goodsReceiptId: string, leCurrencyCode: string): Promise<GoodsReceiptItemCost[]> {
+  // Values each item from its PO line: the LE-currency line total over its ordered plus expected free primary units.
+  // A posted item keeps the rate it was valued at; before that an order in the legal entity's currency or with a fixed
+  // rate converts at its own, and any other at the rate on the day the receipt arrives (SAP's fixed exchange rate)
+  async findProvisionalCosts(
+    goodsReceiptId: string,
+    leCurrencyCode: string,
+    receiptDayRate: ReceiptDayRate,
+  ): Promise<GoodsReceiptItemCost[]> {
     const items = await this.itemsRepository.findByReceiptId(goodsReceiptId);
     return items.map((item) => {
+      const exchangeRate = this.rateOf(item, leCurrencyCode, receiptDayRate);
       const lineTotal = new Decimal(
-        convertMinorAt(item.poTotalPrice, item.poCurrencyCode, leCurrencyCode, item.poExchangeRate).toString(),
+        convertMinorAt(item.poTotalPrice, item.poCurrencyCode, leCurrencyCode, exchangeRate).toString(),
       );
       const expectedPrimaryQty = new Decimal(item.poPrimaryUomQty).plus(item.poFreePrimaryQty);
       const acceptedQty = new Decimal(item.receivedQty).minus(item.rejectedQuantity);
@@ -164,14 +180,31 @@ export class GoodsReceiptItemsDomainService {
         value: BigInt(
           lineTotal.times(acceptedPrimaryQty).dividedBy(expectedPrimaryQty).toFixed(0, Decimal.ROUND_HALF_UP),
         ),
+        exchangeRate,
       };
     });
   }
 
+  // The currencies of a draft receipt's items that convert at the rate on the day it arrives
+  async findReceiptDayCurrencies(goodsReceiptId: string, leCurrencyCode: string): Promise<string[]> {
+    const items = await this.itemsRepository.findByReceiptId(goodsReceiptId);
+    return _.uniq(
+      items
+        .filter((item) => GoodsReceiptItemsDomainService.takesReceiptDayRate(item, leCurrencyCode))
+        .map((item) => item.poCurrencyCode),
+    );
+  }
+
+  // Keeps on each item the rate a posted receipt valued it at, in the caller's transaction
+  async keepExchangeRates(costs: GoodsReceiptItemCost[]): Promise<void> {
+    for (const cost of costs) await this.itemsRepository.setExchangeRate(cost.item.id, cost.exchangeRate);
+  }
+
   // Returns the provisional cost of every item on the receipt, read-only until a supplier invoice sets the final one
   async findItemsCost(goodsReceiptId: string, leCurrencyCode: string): Promise<GoodsReceiptItemsCostDto> {
+    // A draft's items are shown at their order's rate; the rate on the day it arrives is taken when it is posted
     return GoodsReceiptItemsCostDto.from(
-      await this.findProvisionalCosts(goodsReceiptId, leCurrencyCode),
+      await this.findProvisionalCosts(goodsReceiptId, leCurrencyCode, (item) => item.poExchangeRate),
       leCurrencyCode,
     );
   }
@@ -219,6 +252,22 @@ export class GoodsReceiptItemsDomainService {
       label: 'Too Many Rejected',
       detail: `Only ${receivedQty} were received, so no more than that can be rejected.`,
       errors: [{ field: 'rejectedQuantity', message: 'More than received' }],
+    });
+  }
+
+  private static takesReceiptDayRate(item: GoodsReceiptItemRow, leCurrencyCode: string): boolean {
+    return item.exchangeRate === null && item.poCurrencyCode !== leCurrencyCode && !item.poExchangeRateFixed;
+  }
+
+  private rateOf(item: GoodsReceiptItemRow, leCurrencyCode: string, receiptDayRate: ReceiptDayRate): ExchangeRatio {
+    if (item.exchangeRate !== null) return item.exchangeRate;
+    if (!GoodsReceiptItemsDomainService.takesReceiptDayRate(item, leCurrencyCode)) return item.poExchangeRate;
+    const rate = receiptDayRate(item);
+    if (rate) return rate;
+    const day = formatISO(parseISO(item.receivedDate), { representation: 'date' });
+    throw new BadRequestException({
+      label: 'No Exchange Rate',
+      detail: `There is no exchange rate from ${item.poCurrencyCode} to ${leCurrencyCode} on ${day}. Add one under Exchange Rates, or fix the exchange rate on the purchase order.`,
     });
   }
 }
