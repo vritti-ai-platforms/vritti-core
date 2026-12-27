@@ -1,16 +1,17 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
 
 export class CreateSupplierBillingDto {
@@ -52,12 +53,12 @@ export class CreateSupplierBillingDto {
   @ApiPropertyOptional({
     description:
       "1 unit of the invoice currency in the legal entity's currency; forced to 1 in that currency, required otherwise",
-    example: 83.25,
+    type: () => ExchangeRatioDto,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 
   @Trim()
   @ApiPropertyOptional({ description: 'Internal notes', nullable: true })

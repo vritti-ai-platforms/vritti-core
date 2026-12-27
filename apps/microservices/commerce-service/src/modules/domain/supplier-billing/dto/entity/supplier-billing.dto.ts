@@ -1,5 +1,6 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
+  type ExchangeRatio,
   type SupplierBillingDocumentType,
   type SupplierBillingPaymentStatus,
   type SupplierBillingSource,
@@ -31,7 +32,7 @@ export class SupplierBillingDto {
   taxDate: string;
   source: SupplierBillingSource;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   // Empty on a billing between sites of one of our companies, which owes nothing
   paymentTermId: string | null;
   paymentTermName: string | null;

@@ -80,7 +80,9 @@ export class LePurchaseOrdersRootController {
     @Payload() dto: ChangePurchaseOrderExchangeRateDto,
     @RpcLeCurrencyCode() leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchaseOrders.changeExchangeRate — id: ${dto.id}, rate: ${dto.exchangeRate}`);
+    this.logger.log(
+      `le.purchaseOrders.changeExchangeRate — id: ${dto.id}, rate: ${dto.exchangeRate.fromUnits}:${dto.exchangeRate.toUnits}`,
+    );
     return this.service.changeExchangeRate(dto, leCurrencyCode);
   }
 

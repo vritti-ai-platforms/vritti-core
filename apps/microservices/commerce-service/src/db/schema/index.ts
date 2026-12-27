@@ -19,6 +19,7 @@ export * from './delivery-costs';
 export * from './delivery-packages';
 export * from './document-counters';
 export * from './enums';
+export * from './exchange-ratio';
 export * from './goods-receipt-items';
 export * from './goods-receipt-line-items';
 export * from './goods-receipt-lines';

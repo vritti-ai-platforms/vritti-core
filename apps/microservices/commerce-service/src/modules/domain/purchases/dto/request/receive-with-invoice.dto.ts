@@ -17,6 +17,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+import { ExchangeRatioDto } from '@/db/schema';
 
 export class ReceiveWithInvoiceLineDto {
   // A released allocation of a direct purchase, ordered on a confirmed PO the invoice drafts at its prices
@@ -100,9 +101,9 @@ export class ReceiveWithInvoiceDto {
   currencyCode: string;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 
   @IsDateString()
   receivedDate: string;

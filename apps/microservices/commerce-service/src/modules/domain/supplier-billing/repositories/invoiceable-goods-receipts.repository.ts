@@ -16,6 +16,7 @@ import {
   currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
+  type ExchangeRatio,
   type GoodsReceiptStatus,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
@@ -60,7 +61,7 @@ export type InvoiceableGoodsReceiptRow = {
   poPurchasingOrganizationId: string | null;
   poSiteId: string;
   poCurrencyCode: string;
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatio;
   purchaseOrderItemId: string;
   poUomQty: number;
   poPrimaryUomQty: number;

@@ -22,6 +22,7 @@ import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { SupplierBillingCreateBinding } from '../bindings';
 
 interface CreateSupplierBillingDialogProps {
@@ -113,7 +114,10 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
         documentDate: data.documentDate,
         taxDate: data.taxDate,
         currencyCode: data.currencyCode,
-        exchangeRate: data.currencyCode === leCurrencyCode ? undefined : data.exchangeRate,
+        exchangeRate:
+          data.currencyCode === leCurrencyCode || data.exchangeRate === undefined
+            ? undefined
+            : ratioOfRate(data.exchangeRate),
         notes: data.notes || null,
       })}
     >

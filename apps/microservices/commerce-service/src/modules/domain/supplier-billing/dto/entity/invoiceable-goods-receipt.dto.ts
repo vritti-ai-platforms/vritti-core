@@ -1,6 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { DisplayUnitRatios } from '@/db/schema';
+import type { DisplayUnitRatios, ExchangeRatio } from '@/db/schema';
 import type { InvoiceableGoodsReceiptRow } from '../../repositories/invoiceable-goods-receipts.repository';
 
 export class InvoiceableGoodsReceiptDto {
@@ -21,7 +21,7 @@ export class InvoiceableGoodsReceiptDto {
   uomSymbol: string;
   primaryUomSymbol: string;
   poUnitPrice: CurrencyAmountDto;
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatio;
   acceptedPrimaryQty: number;
   invoicedPrimaryQty: number;
   openPrimaryQty: number;

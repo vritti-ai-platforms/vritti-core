@@ -25,6 +25,7 @@ import {
 } from '@/schemas/purchase-orders';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from './bindings';
 import { CreatePurchaseOrderDialog } from './forms/CreatePurchaseOrderDialog';
 import {
@@ -107,7 +108,9 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
       {
         accessorKey: 'totalAmount',
         header: 'Total',
-        cell: ({ row }) => <CurrencyCell value={row.original.totalAmount} exchangeRate={row.original.exchangeRate} />,
+        cell: ({ row }) => (
+          <CurrencyCell value={row.original.totalAmount} exchangeRate={rateOfRatio(row.original.exchangeRate)} />
+        ),
         enableSorting: false,
       },
       {

@@ -215,7 +215,10 @@ describe('PurchasesItemListService.order', () => {
     const { service, database, orderingService, progressService } = setup({ allocations: [first, second] });
 
     const result = await service.order(
-      { allocationIds: ['alloc-1', 'alloc-2'], exchangeRates: [{ currencyCode: 'USD', rate: 83.25 }] },
+      {
+        allocationIds: ['alloc-1', 'alloc-2'],
+        exchangeRates: [{ currencyCode: 'USD', rate: { fromUnits: 4, toUnits: 333 } }],
+      },
       site,
     );
 
@@ -223,7 +226,7 @@ describe('PurchasesItemListService.order', () => {
     expect(orderingService.addAllocations).toHaveBeenCalledTimes(1);
     expect(orderingService.addAllocations).toHaveBeenCalledWith(
       [first, second],
-      expect.objectContaining({ siteId: 'site-1', exchangeRates: new Map([['USD', 83.25]]) }),
+      expect.objectContaining({ siteId: 'site-1', exchangeRates: new Map([['USD', { fromUnits: 4, toUnits: 333 }]]) }),
     );
     expect(progressService.notifyPurchases).toHaveBeenCalledWith(['pur-1', 'pur-2']);
     expect(result.message).toBe('2 allocations put on draft purchase order PO-202611-0001.');
@@ -275,7 +278,7 @@ describe('PurchasesItemListService.release', () => {
       { id: 'pi-3', purchaseId: 'pur-2' },
     ] as PurchaseItemRow[];
     const { service, releaseService } = setup({ items });
-    const exchangeRates = [{ currencyCode: 'USD', rate: 83.25 }];
+    const exchangeRates = [{ currencyCode: 'USD', rate: { fromUnits: 4, toUnits: 333 } }];
 
     await service.release({ purchaseItemIds: ['pi-1', 'pi-2', 'pi-3'], exchangeRates }, site);
 

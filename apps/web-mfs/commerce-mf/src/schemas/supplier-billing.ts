@@ -4,7 +4,9 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import { DELIVERY_COST_CATEGORY_LABELS, type DeliveryCostCategory } from './delivery-costs';
+import { exchangeRateField } from './exchange-rate';
 import type { PurchaseRef } from './purchases';
 
 export const SupplierBillingDocumentTypeValues = {
@@ -147,7 +149,7 @@ export function buildCreateSupplierBillingSchema({
       supplierId: z.uuid('Supplier is required'),
       siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
       currencyCode: currencyCodeField,
-      exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
+      exchangeRate: exchangeRateField().optional(),
       ...invoiceHeaderFields,
     })
     .superRefine((data, ctx) => {
@@ -162,9 +164,7 @@ export type CreateSupplierBillingFormData = z.infer<ReturnType<typeof buildCreat
 export function buildEditSupplierBillingSchema({ foreignCurrency }: { foreignCurrency: boolean }) {
   return z.object({
     ...invoiceHeaderFields,
-    exchangeRate: foreignCurrency
-      ? zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true })
-      : zodNumericField({ positive: true }).optional(),
+    exchangeRate: foreignCurrency ? exchangeRateField() : zodNumericField({ positive: true }).optional(),
   });
 }
 
@@ -332,7 +332,7 @@ export interface SupplierBilling {
   source: SupplierBillingSource;
   customerBillingId: string | null;
   currencyCode: CurrencyCode;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   paymentTermId: string;
   paymentTermName: string | null;
   dueDate: string;
@@ -378,7 +378,7 @@ export interface InvoiceableGoodsReceipt {
   uomSymbol: string;
   primaryUomSymbol: string;
   poUnitPrice: CurrencyValue;
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatio;
   acceptedPrimaryQty: number;
   invoicedPrimaryQty: number;
   openPrimaryQty: number;
@@ -403,7 +403,7 @@ export interface CreateSupplierBillingPayload {
   documentDate: string;
   taxDate: string;
   currencyCode: CurrencyCode;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRatio;
   notes: string | null;
 }
 
@@ -411,7 +411,7 @@ export interface UpdateSupplierBillingPayload {
   documentNumber: string;
   documentDate: string;
   taxDate?: string;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRatio;
   notes: string | null;
 }
 

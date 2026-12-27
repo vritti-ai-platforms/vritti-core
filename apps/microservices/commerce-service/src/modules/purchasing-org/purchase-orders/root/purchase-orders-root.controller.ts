@@ -80,7 +80,9 @@ export class PoPurchaseOrdersRootController {
     @Payload() dto: ChangePurchaseOrderExchangeRateDto,
     @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchaseOrders.changeExchangeRate — id: ${dto.id}, rate: ${dto.exchangeRate}`);
+    this.logger.log(
+      `po.purchaseOrders.changeExchangeRate — id: ${dto.id}, rate: ${dto.exchangeRate.fromUnits}:${dto.exchangeRate.toUnits}`,
+    );
     return this.poService.changeExchangeRate(dto, sites);
   }
 

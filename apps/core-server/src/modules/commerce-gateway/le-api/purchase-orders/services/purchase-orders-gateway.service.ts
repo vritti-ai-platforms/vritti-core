@@ -183,7 +183,9 @@ export class LePurchaseOrdersGatewayService {
 
   // Changes the exchange rate of a purchase order in another currency than the legal entity's
   changeExchangeRate(id: string, dto: ChangePurchaseOrderExchangeRateDto): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchaseOrders.changeExchangeRate — id: ${id}, rate: ${dto.exchangeRate}`);
+    this.logger.log(
+      `le.purchaseOrders.changeExchangeRate — id: ${id}, rate: ${dto.exchangeRate.fromUnits}:${dto.exchangeRate.toUnits}`,
+    );
     return this.nats.send('commerce', 'le.purchaseOrders.changeExchangeRate', { id, ...dto });
   }
 

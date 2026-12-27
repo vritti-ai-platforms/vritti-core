@@ -1,5 +1,7 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsPositive, IsUUID } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsOptional, IsUUID, ValidateNested } from 'class-validator';
 
 export class ChangePurchaseOrderSupplierDto {
   @ApiProperty({ description: 'Supplier ID' })
@@ -9,10 +11,10 @@ export class ChangePurchaseOrderSupplierDto {
   @ApiPropertyOptional({
     description:
       "1 unit of the new currency in the legal entity's currency, when the new supplier moves the PO into a currency other than the legal entity's",
-    example: 83.5,
+    type: () => ExchangeRatioDto,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 }

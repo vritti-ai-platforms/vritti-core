@@ -198,7 +198,7 @@ describe('PurchaseOrderingService.addAllocations', () => {
         purchasingGroupId: 'pg-ph',
         supplierId: 'sup-a',
         currencyCode: 'INR',
-        exchangeRate: 1,
+        exchangeRate: { fromUnits: 1, toUnits: 1 },
         paymentTermId: 'term-1',
         status: PurchaseOrderStatusValues.DRAFT,
         orderDate: service.todayAt(),
@@ -387,11 +387,11 @@ describe('PurchaseOrderingService.addAllocations', () => {
 
     await service.addAllocations([allocation({ currencyCode: 'USD' })], {
       ...site,
-      exchangeRates: new Map([['USD', 83.25]]),
+      exchangeRates: new Map([['USD', { fromUnits: 4, toUnits: 333 }]]),
     });
 
     expect(purchaseOrdersService.createForPurchase).toHaveBeenCalledWith(
-      expect.objectContaining({ currencyCode: 'USD', exchangeRate: 83.25 }),
+      expect.objectContaining({ currencyCode: 'USD', exchangeRate: { fromUnits: 4, toUnits: 333 } }),
     );
   });
 
@@ -421,7 +421,8 @@ describe('PurchaseOrderingService.assertRatesGiven', () => {
   it('names every foreign currency without a rate', () => {
     const { service } = setup();
 
-    const refuse = () => service.assertRatesGiven(['USD', 'EUR', 'INR', 'USD'], new Map([['EUR', 90]]), 'INR');
+    const refuse = () =>
+      service.assertRatesGiven(['USD', 'EUR', 'INR', 'USD'], new Map([['EUR', { fromUnits: 1, toUnits: 90 }]]), 'INR');
 
     expect(refuse).toThrow(BadRequestException);
     expect(refuse).toThrow(
@@ -437,7 +438,9 @@ describe('PurchaseOrderingService.assertRatesGiven', () => {
   it('passes when every foreign currency has a rate', () => {
     const { service } = setup();
 
-    expect(() => service.assertRatesGiven(['USD', 'INR'], new Map([['USD', 83]]), 'INR')).not.toThrow();
+    expect(() =>
+      service.assertRatesGiven(['USD', 'INR'], new Map([['USD', { fromUnits: 1, toUnits: 83 }]]), 'INR'),
+    ).not.toThrow();
   });
 });
 

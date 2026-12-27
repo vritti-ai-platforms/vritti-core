@@ -14,6 +14,7 @@ import {
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { ReleasePreviewSummary, releasedIds } from '../../release/ReleasePreviewSummary';
 
@@ -105,7 +106,10 @@ const ReleaseItemsForm: React.FC<ReleaseItemsFormProps> = ({
       transformSubmit={(data) => ({
         id: purchase.id,
         itemIds: releasable.map((item) => item.id),
-        exchangeRates: data.exchangeRates.length > 0 ? data.exchangeRates : undefined,
+        exchangeRates:
+          data.exchangeRates.length > 0
+            ? data.exchangeRates.map((rate) => ({ ...rate, rate: ratioOfRate(rate.rate) }))
+            : undefined,
       })}
     >
       <ReleasePreviewSummary

@@ -17,6 +17,7 @@ import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormDat
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { ReceivingBinding } from '../bindings';
 
 interface CreatePurchaseSupplierBillingDialogProps {
@@ -91,7 +92,7 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
         documentDate: data.documentDate,
         taxDate: data.taxDate,
         currencyCode: data.currencyCode,
-        exchangeRate: needsExchangeRate ? data.exchangeRate : undefined,
+        exchangeRate: needsExchangeRate && data.exchangeRate !== undefined ? ratioOfRate(data.exchangeRate) : undefined,
         purchaseIds,
       })}
     >

@@ -22,6 +22,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { exchangeRatioText } from '@/db/schema';
 import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
@@ -196,7 +197,7 @@ export class PurchaseOrdersService {
     });
     return {
       success: true,
-      message: `1 ${dto.currencyCode} = ${dto.rate} ${po.currencyCode} on "${po.poNumber}"; ${pluralize('line', repricedCount, true)} converted again.`,
+      message: `${exchangeRatioText(dto.rate, dto.currencyCode, po.currencyCode)} on "${po.poNumber}"; ${pluralize('line', repricedCount, true)} converted again.`,
     };
   }
 

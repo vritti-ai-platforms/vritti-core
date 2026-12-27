@@ -1,3 +1,4 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -294,7 +295,7 @@ export class SupplierBillingResponseDto {
   @ApiProperty({
     description: "1 unit of the invoice currency in the legal entity's currency; 1 when the two are the same",
   })
-  exchangeRate: number;
+  exchangeRate: ExchangeRatioDto;
 
   @ApiProperty({ description: "Payment term, from the supplier's enrollment at the site" })
   paymentTermId: string;

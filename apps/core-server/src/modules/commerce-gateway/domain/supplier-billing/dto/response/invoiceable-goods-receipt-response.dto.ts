@@ -1,3 +1,4 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -66,7 +67,7 @@ export class InvoiceableGoodsReceiptResponseDto {
   poUnitPrice: CurrencyAmountDto;
 
   @ApiProperty({ description: "The order's exchange rate into the legal entity's currency" })
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatioDto;
 
   @ApiProperty({ description: "Quantity the receipt accepted, in the item's primary unit" })
   acceptedPrimaryQty: number;

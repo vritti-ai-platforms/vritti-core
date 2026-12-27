@@ -12,6 +12,7 @@ import {
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
 import type { SupplierPickerOption } from '@/selectors/supplier';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface ChangeSupplierDialogProps {
@@ -57,7 +58,7 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
       transformSubmit={(data) => ({
         id: purchaseOrder.id,
         supplierId: data.supplierId,
-        exchangeRate: data.rateCurrency ? data.exchangeRate : undefined,
+        exchangeRate: data.rateCurrency && data.exchangeRate !== undefined ? ratioOfRate(data.exchangeRate) : undefined,
       })}
     >
       <SupplierSelector

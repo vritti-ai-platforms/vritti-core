@@ -6,6 +6,7 @@ import {
   type CostCategory,
   type DeliveryCostScale,
   deliveryCostScalesOf,
+  type ExchangeRatio,
   goodsReceiptItems,
   goodsReceipts,
   inventoryItems,
@@ -87,7 +88,7 @@ export type ReceivableShare = {
   payeeSupplierId: string;
   value: bigint;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   primaryUomQty: number;
   freePrimaryQty: number;
   receivedPrimaryQty: number;

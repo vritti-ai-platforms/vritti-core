@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
-import { allocateByWeight, convertMinor } from '@vritti/api-sdk/money';
+import { allocateByWeight } from '@vritti/api-sdk/money';
 import {
   type CostCategory,
   CostCategoryValues,
   CostDistributionMethodValues,
   CostSourceTypeValues,
+  convertMinorAt,
   type NewInventoryItemCost,
   type SupplierBilling,
 } from '@/db/schema';
@@ -128,7 +129,7 @@ export class SupplierBillingCostingDomainService {
       new Decimal(quant.receivedPrimaryQty).times(quant.unitCost.toString()).toNumber(),
     );
     for (const charge of charges) {
-      const amount = convertMinor(
+      const amount = convertMinorAt(
         charge.unitPrice - charge.discountAmount,
         charge.currencyCode,
         leCurrencyCode,
@@ -183,7 +184,7 @@ export class SupplierBillingCostingDomainService {
 
   // Returns the provisional cost goods receipt posting valued the stock at, per primary unit in the legal entity's currency
   private provisionalUnitCost(line: CostingSlice, leCurrencyCode: string): Decimal {
-    const orderedTotalInLeCurrency = convertMinor(
+    const orderedTotalInLeCurrency = convertMinorAt(
       line.orderedTotalPrice,
       line.orderCurrencyCode,
       leCurrencyCode,
@@ -200,7 +201,7 @@ export class SupplierBillingCostingDomainService {
       .times(line.invoicedQty)
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
     const invoicedNetAmount = BigInt(invoicedGrossAmount.toFixed(0)) - line.discountAmount;
-    const invoicedNetInLeCurrency = convertMinor(
+    const invoicedNetInLeCurrency = convertMinorAt(
       invoicedNetAmount,
       line.currencyCode,
       leCurrencyCode,
@@ -326,7 +327,7 @@ export class SupplierBillingCostingDomainService {
   // What a line settling a delivery cost invoices above (or below) what the goods receipt added to the stock's value
   // for the quantity it covers, in the legal entity's currency
   private deliveryCostDifference(line: DeliveryCostLine, leCurrencyCode: string): bigint {
-    const invoiced = convertMinor(
+    const invoiced = convertMinorAt(
       line.unitPrice - line.discountAmount,
       line.currencyCode,
       leCurrencyCode,

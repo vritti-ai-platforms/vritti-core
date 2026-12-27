@@ -15,7 +15,7 @@ const invoice = (overrides: Partial<SupplierBillingRow> = {}): SupplierBillingRo
     supplierId: 'sup-1',
     status: 'DRAFT',
     currencyCode: 'INR',
-    exchangeRate: 1,
+    exchangeRate: { fromUnits: 1, toUnits: 1 },
     taxDate: '2026-11-01',
     ...overrides,
   }) as SupplierBillingRow;
@@ -131,7 +131,7 @@ describe('SupplierBillingDomainService.assertUpdatable', () => {
 
   it('keeps the rate at 1 for an invoice in the legal entity currency', async () => {
     await expect(
-      serviceWith({}).assertUpdatable(invoice(), { id: 'inv-1', exchangeRate: 2 }, 'INR'),
+      serviceWith({}).assertUpdatable(invoice(), { id: 'inv-1', exchangeRate: { fromUnits: 1, toUnits: 2 } }, 'INR'),
     ).rejects.toMatchObject(rejection('Exchange rate is 1', 'exchangeRate'));
   });
 });

@@ -8,6 +8,7 @@ import {
   decimal,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -34,6 +35,7 @@ import {
   supplierBillingSourceEnum,
   supplierBillingStatusEnum,
 } from './enums';
+import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceiptLots } from './goods-receipt-lots';
 import { inventoryItems } from './inventory-items';
@@ -70,7 +72,7 @@ export const supplierBilling = commerceSchema.table(
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
     source: supplierBillingSourceEnum('source').notNull().default('ENTERED'),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-    exchangeRate: decimal('exchange_rate', { precision: 18, scale: 6, mode: 'number' }).notNull().default(1),
+    exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     // All three empty only on a billing between sites of one of our companies, which owes nothing
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     dueDate: date('due_date', { mode: 'string' }),
@@ -95,6 +97,10 @@ export const supplierBilling = commerceSchema.table(
     check(
       'supplier_billing_payment_chk',
       sql`(${table.paymentTermId} is null) = (${table.dueDate} is null) and (${table.paymentTermId} is null) = (${table.paymentStatus} is null) and (${table.paymentTermId} is not null or ${table.source}::text = 'INTERCOMPANY')`,
+    ),
+    check(
+      'supplier_billing_exchange_ratio_chk',
+      sql`(${table.exchangeRate}->>'fromUnits')::int > 0 and (${table.exchangeRate}->>'toUnits')::int > 0`,
     ),
     index('idx_supplier_billing_le').on(table.legalEntityId),
     index('idx_supplier_billing_site').on(table.siteId),

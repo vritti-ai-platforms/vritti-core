@@ -105,7 +105,7 @@ describe('PurchasesDirectReceiptsService.create', () => {
         siteId: 'site-1',
         supplierId: 'sup-1',
         currencyCode: 'INR',
-        exchangeRate: 1,
+        exchangeRate: { fromUnits: 1, toUnits: 1 },
         orderDate: '2026-11-22',
         lines: [
           expect.objectContaining({ allocation: first, uomQty: 4, primaryUomQty: 40, unitPrice: 500n }),
@@ -133,7 +133,7 @@ describe('PurchasesDirectReceiptsService.create', () => {
           { allocationId: 'a2', uomQty: 1 },
         ],
         {
-          exchangeRates: [{ currencyCode: 'USD', rate: 83 }],
+          exchangeRates: [{ currencyCode: 'USD', rate: { fromUnits: 1, toUnits: 83 } }],
         },
       ),
       site,

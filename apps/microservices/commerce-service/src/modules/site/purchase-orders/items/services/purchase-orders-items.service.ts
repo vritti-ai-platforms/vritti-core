@@ -26,7 +26,12 @@ import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptio
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, formatISO, parseISO } from 'date-fns';
-import { type LinePriceSource, LinePriceSourceValues, PurchaseOrderStatusValues } from '@/db/schema';
+import {
+  type ExchangeRatio,
+  type LinePriceSource,
+  LinePriceSourceValues,
+  PurchaseOrderStatusValues,
+} from '@/db/schema';
 import {
   InternalSupplyService,
   type InternalSupplySites,
@@ -332,7 +337,7 @@ export class PurchaseOrdersItemsService {
   private async withConversionRate(
     po: PurchaseOrderRow,
     currencyCode: string,
-    rate: number | undefined,
+    rate: ExchangeRatio | undefined,
   ): Promise<PurchaseOrderLinesContext> {
     if (rate === undefined || currencyCode === po.currencyCode) return po;
     const stored = await this.purchaseOrdersService.setConversionRate(po, currencyCode, rate);

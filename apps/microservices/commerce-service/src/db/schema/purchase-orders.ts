@@ -34,6 +34,7 @@ import {
   purchaseOrderStatusEnum,
   purchaseTypeEnum,
 } from './enums';
+import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { inventoryItems } from './inventory-items';
 import { paymentTerms } from './payment-terms';
@@ -68,10 +69,10 @@ export const purchaseOrders = commerceSchema.table(
     invoiceStatus: purchaseOrderBillingStatusEnum('invoice_status').notNull().default('NOTHING_TO_INVOICE'),
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
-    exchangeRate: decimal('exchange_rate', { precision: 18, scale: 6, mode: 'number' }).notNull().default(1),
+    exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     // Rates from the currencies of lines priced in another of the supplier's currencies into the PO currency,
     // as decimal strings: { "USD": "83.250000" } reads 1 USD = 83.25 in the PO currency
-    conversionRates: jsonb('conversion_rates').$type<Record<string, string>>().notNull().default({}),
+    conversionRates: jsonb('conversion_ratios').$type<Record<string, ExchangeRatio>>().notNull().default({}),
     orderDate: date('order_date', { mode: 'string' }).notNull(),
     orderDateFixed: boolean('order_date_fixed').notNull().default(false),
     taxDate: date('tax_date', { mode: 'string' }).notNull(),
@@ -125,6 +126,10 @@ export const purchaseOrders = commerceSchema.table(
     check(
       'purchase_orders_payment_term_chk',
       sql`${table.paymentTermId} is not null or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
+    ),
+    check(
+      'purchase_orders_exchange_ratio_chk',
+      sql`(${table.exchangeRate}->>'fromUnits')::int > 0 and (${table.exchangeRate}->>'toUnits')::int > 0`,
     ),
     check(
       'purchase_orders_invoice_expected_chk',

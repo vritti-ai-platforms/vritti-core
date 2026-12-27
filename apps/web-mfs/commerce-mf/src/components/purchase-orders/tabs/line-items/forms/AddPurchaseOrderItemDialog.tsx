@@ -23,6 +23,7 @@ import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { type UomOption, UomSelector } from '@/selectors/uom';
+import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
@@ -138,7 +139,8 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
         uomQty: data.uomQty,
         ...(toOwnSite ? {} : { unitPrice: data.unitPrice as CurrencyValue }),
         isEstimatedPrice: data.isEstimatedPrice,
-        conversionRate: data.rateCurrency ? data.conversionRate : undefined,
+        conversionRate:
+          data.rateCurrency && data.conversionRate !== undefined ? ratioOfRate(data.conversionRate) : undefined,
         schemeBuyQty: data.schemeBuyQty,
         schemeFreeQty: data.schemeFreeQty,
         hasScheme: data.hasScheme,
@@ -260,7 +262,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           <ConversionPreview
             price={unitPrice}
             poCurrencyCode={purchaseOrder.currencyCode}
-            rate={storedRate ? Number(storedRate) : enteredRate}
+            rate={storedRate ? rateOfRatio(storedRate) : enteredRate}
           />
         )}
       </FormSection>

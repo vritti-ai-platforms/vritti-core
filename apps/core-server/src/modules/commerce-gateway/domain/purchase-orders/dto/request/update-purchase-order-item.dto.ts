@@ -1,6 +1,18 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsBoolean, IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsUUID,
+  Matches,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 
 export class UpdatePurchaseOrderItemDto {
   @ApiPropertyOptional({ description: 'Inventory item ID' })
@@ -52,12 +64,12 @@ export class UpdatePurchaseOrderItemDto {
   @ApiPropertyOptional({
     description:
       "1 unit of the supplier item's currency in the PO currency, when unitPrice is in the item's currency and no rate is stored on the PO for it yet; once given it applies to every line in that currency",
-    example: 83.25,
+    type: () => ExchangeRatioDto,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  conversionRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  conversionRate?: ExchangeRatioDto;
 
   @ApiPropertyOptional({ description: 'Free-goods scheme buy qty (e.g. 9 in "9+1").' })
   @IsOptional()

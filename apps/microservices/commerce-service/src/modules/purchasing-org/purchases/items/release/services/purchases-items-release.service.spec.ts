@@ -432,13 +432,17 @@ describe('PurchasesItemsReleaseService.release', () => {
     const { service, orderingService } = setup({ plans });
 
     await service.release(
-      { id: 'pur-1', itemIds: ['pi-1'], exchangeRates: [{ currencyCode: 'USD', rate: 83.25 }] },
+      {
+        id: 'pur-1',
+        itemIds: ['pi-1'],
+        exchangeRates: [{ currencyCode: 'USD', rate: { fromUnits: 4, toUnits: 333 } }],
+      },
       site,
     );
 
     expect(orderingService.addAllocations).toHaveBeenCalledWith(
       expect.any(Array),
-      expect.objectContaining({ exchangeRates: new Map([['USD', 83.25]]) }),
+      expect.objectContaining({ exchangeRates: new Map([['USD', { fromUnits: 4, toUnits: 333 }]]) }),
     );
   });
 
@@ -498,7 +502,7 @@ describe('PurchasesItemsReleaseService.release', () => {
         {
           id: 'pur-1',
           itemIds: ['pi-1'],
-          exchangeRates: [{ currencyCode: 'USD', toCurrencyCode: 'INR', rate: 83.25 }],
+          exchangeRates: [{ currencyCode: 'USD', toCurrencyCode: 'INR', rate: { fromUnits: 4, toUnits: 333 } }],
         },
         site,
       ),

@@ -1,16 +1,17 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { ExchangeRatioDto } from '@/db/schema';
 
 export class CreateSupplierBillingDto {
   @IsUUID('7')
@@ -40,9 +41,9 @@ export class CreateSupplierBillingDto {
   currencyCode?: string;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 
   @Trim()
   @IsOptional()

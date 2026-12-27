@@ -15,6 +15,7 @@ import {
 import {
   type DisplayUnitRatios,
   displayUnitRatios,
+  type ExchangeRatio,
   type GoodsReceiptItem,
   type GoodsReceiptStatus,
   GoodsReceiptStatusValues,
@@ -57,7 +58,7 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   poUnitPrice: bigint;
   poTotalPrice: bigint;
   poCurrencyCode: string;
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatio;
   orderedMrp: bigint | null;
   orderedMrpCurrencyCode: string | null;
   lotMrps: string[];

@@ -1,6 +1,7 @@
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type {
+  ExchangeRatio,
   PurchaseOrderBillingStatus,
   PurchaseOrderReceiptStatus,
   PurchaseOrderStatus,
@@ -29,8 +30,8 @@ export class PurchaseOrderDto {
   paymentTermId: string | null;
   purchases: PurchaseRef[];
   currencyCode: string;
-  exchangeRate: number;
-  conversionRates: Record<string, string>;
+  exchangeRate: ExchangeRatio;
+  conversionRates: Record<string, ExchangeRatio>;
   orderDate: string;
   taxDate: string;
   latestExpectedDeliveryDate: string | null;

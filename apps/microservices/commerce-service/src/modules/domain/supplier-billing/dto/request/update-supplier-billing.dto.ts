@@ -1,15 +1,16 @@
 import { Trim } from '@vritti/api-sdk/decorators';
+import { Type } from 'class-transformer';
 import {
   IsDateString,
   IsNotEmpty,
-  IsNumber,
   IsOptional,
-  IsPositive,
   IsString,
   IsUUID,
   Matches,
   MaxLength,
+  ValidateNested,
 } from 'class-validator';
+import { ExchangeRatioDto } from '@/db/schema';
 
 export class UpdateSupplierBillingDto {
   @IsUUID('7')
@@ -37,9 +38,9 @@ export class UpdateSupplierBillingDto {
   taxDate?: string;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 
   @Trim()
   @IsOptional()

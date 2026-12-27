@@ -11,7 +11,9 @@ import {
 } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import { paidQtyToCover } from '@/utils/freeQty';
+import { exchangeRateField } from './exchange-rate';
 import type { GoodsReceiptStatus } from './goods-receipts';
 import type { InboundDeliverySource, InboundDeliveryStatus } from './inbound-deliveries';
 import type { InventoryItemUnitData } from './inventory-item-uom-conversions';
@@ -1052,7 +1054,7 @@ export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
 export interface PurchaseExchangeRate {
   currencyCode: CurrencyCode;
   toCurrencyCode?: CurrencyCode;
-  rate: number;
+  rate: ExchangeRatio;
 }
 
 export interface PurchaseItemIdsPayload {
@@ -1135,7 +1137,7 @@ export interface CreatePurchaseSupplierBillingPayload {
   documentDate: string;
   taxDate?: string;
   currencyCode: CurrencyCode;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRatio;
   purchaseIds?: string[];
 }
 
@@ -1411,7 +1413,7 @@ export const purchaseExchangeRatesShape = z.array(
   z.object({
     currencyCode: zodCurrencyCode(),
     toCurrencyCode: zodCurrencyCode().optional(),
-    rate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
+    rate: exchangeRateField(),
   }),
 );
 
@@ -1439,7 +1441,7 @@ export function buildPurchaseSupplierBillingSchema({ leCurrencyCode }: { leCurre
       documentDate: requiredDate('Invoice date is required'),
       taxDate: requiredDate('Tax date is required'),
       currencyCode: zodCurrencyCode('Currency is required'),
-      exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
+      exchangeRate: exchangeRateField().optional(),
     })
     .superRefine((data, ctx) => requireForeignRate(data, ctx, leCurrencyCode));
 }

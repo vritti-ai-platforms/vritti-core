@@ -1,3 +1,4 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency, IsCurrencyCode } from '@vritti/api-sdk/money';
@@ -145,12 +146,12 @@ export class ReceiveWithInvoiceDto {
 
   @ApiPropertyOptional({
     description: "1 unit of the invoice currency in the legal entity's currency; required in another currency",
-    example: 83.25,
+    type: () => ExchangeRatioDto,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  exchangeRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  exchangeRate?: ExchangeRatioDto;
 
   @ApiProperty({ description: 'When the goods were received (ISO string)', example: '2026-11-11T10:30:00.000Z' })
   @IsDateString()

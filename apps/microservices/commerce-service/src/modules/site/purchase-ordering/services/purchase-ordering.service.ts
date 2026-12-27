@@ -36,6 +36,7 @@ import type { CreateResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, formatISO, max, parseISO } from 'date-fns';
 import {
   DIRECT_PURCHASE_TYPES,
+  type ExchangeRatio,
   InboundDeliverySourceValues,
   type PurchaseOrder,
   type PurchaseOrderItem,
@@ -64,7 +65,7 @@ export interface OrderingSite {
   legalEntityId: string;
   leCurrencyCode: string;
   siteTimezone?: string;
-  exchangeRates?: Map<string, number>;
+  exchangeRates?: Map<string, ExchangeRatio>;
 }
 
 export interface DraftOrderRef {
@@ -103,7 +104,7 @@ export interface DirectOrder {
   purchasingGroupId: string;
   supplierId: string;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   orderDate: string;
   lines: DirectOrderLine[];
 }
@@ -458,9 +459,9 @@ export class PurchaseOrderingService {
   // Returns the rates given into a legal entity's currency, keyed by the currency they convert from: a rate naming that
   // currency wins over one naming none
   ratesInto(
-    rates: { currencyCode: string; toCurrencyCode?: string; rate: number }[] | undefined,
+    rates: { currencyCode: string; toCurrencyCode?: string; rate: ExchangeRatio }[] | undefined,
     leCurrencyCode: string,
-  ): Map<string, number> {
+  ): Map<string, ExchangeRatio> {
     const applicable = (rates ?? []).filter((rate) => !rate.toCurrencyCode || rate.toCurrencyCode === leCurrencyCode);
     return new Map(
       _.sortBy(applicable, (rate) => (rate.toCurrencyCode ? 1 : 0)).map((rate) => [rate.currencyCode, rate.rate]),
@@ -468,7 +469,7 @@ export class PurchaseOrderingService {
   }
 
   // Rejects ordering in a currency other than the given legal entity's without its rate, naming the currencies
-  assertRatesGiven(currencyCodes: string[], rates: Map<string, number>, leCurrencyCode: string): void {
+  assertRatesGiven(currencyCodes: string[], rates: Map<string, ExchangeRatio>, leCurrencyCode: string): void {
     const missing = _.uniq(currencyCodes).filter(
       (currencyCode) => currencyCode !== leCurrencyCode && !rates.has(currencyCode),
     );
