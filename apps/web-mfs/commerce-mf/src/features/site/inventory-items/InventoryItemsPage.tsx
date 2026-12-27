@@ -29,6 +29,7 @@ import {
   useBulkUnblockSiteItems,
   useInventoryItemsStockTable,
   useRemoveFromSite,
+  useSiteValuationDefault,
 } from '@/hooks/site/inventory-items';
 import {
   inventoryItemTypeOptions,
@@ -36,14 +37,15 @@ import {
   StockStatusFilterValues,
   stockStatusFilterOptions,
 } from '@/schemas/inventory-items';
-import { ReplenishmentMethodValues, SiteItemStatusValues } from '@/schemas/site-items';
+import { PriceControlValues } from '@/schemas/item-valuation';
+import { type BulkAddPricedItem, ReplenishmentMethodValues, SiteItemStatusValues } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { LocationFilter } from '@/selectors/location';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { UomFilter } from '@/selectors/uom';
 import { inventoryItemsPath } from '@/utils/featurePaths';
 import { AddToSiteForm } from './forms/AddToSiteForm';
-import { BulkAddToSiteForm } from './forms/BulkAddToSiteForm';
+import { BulkAddToSiteForm, NO_PRICED_ITEMS } from './forms/BulkAddToSiteForm';
 import { BulkBlockSiteItemsForm } from './forms/BulkBlockSiteItemsForm';
 import { BulkSetPurchasingGroupForm } from './forms/BulkSetPurchasingGroupForm';
 import { EditReplenishmentForm } from './forms/EditReplenishmentForm';
@@ -61,7 +63,10 @@ export const InventoryItemsPage = () => {
   const addItemsPath = inventoryItemsPath(useFeaturePaths(), 'add');
   const workspaceCurrency = useWorkspaceCurrency();
   // each bulk dialog opens for the items ticked then
-  const bulkAddDialog = useDataDialog<string[]>();
+  const bulkAddDialog = useDataDialog<BulkAddPricedItem[]>();
+  // A legal entity that keeps standard prices has each added item's price typed, since no receipt sets it
+  const valuationDefault = useSiteValuationDefault();
+  const standardPrices = valuationDefault.data?.defaultPriceControl === PriceControlValues.STANDARD;
   const bulkUnblockMutation = useBulkUnblockSiteItems();
   const removeMutation = useRemoveFromSite();
   const bulkRemoveMutation = useBulkRemoveFromSite();
@@ -218,7 +223,12 @@ export const InventoryItemsPage = () => {
                 startAdornment={<PackagePlus className="size-4" />}
                 disabled={carried}
                 disabledTip="Some selected items are already at this site; select only items it does not carry."
-                onClick={() => bulkAddDialog.open(ids)}
+                isLoading={valuationDefault.isLoading}
+                onClick={() =>
+                  bulkAddDialog.open(
+                    ticked.map((item) => ({ inventoryItemId: item.id, name: item.name, uomSymbol: item.uomSymbol })),
+                  )
+                }
               >
                 Add to Site
               </Button>
@@ -375,12 +385,16 @@ export const InventoryItemsPage = () => {
         handle={bulkAddDialog}
         icon={PackagePlus}
         title="Add to Site"
-        description={(ids) =>
-          `Add ${pluralize('selected item', ids.length, true)} to this site. Each is restocked manually until you set its stock levels.`
+        description={(picked) =>
+          `Add ${pluralize('selected item', picked.length, true)} to this site. Each is restocked manually until you set its stock levels.`
         }
-        render={(close, ids) => (
+        render={(close, picked) => (
           <BulkAddToSiteForm
-            items={ids.map((inventoryItemId) => ({ inventoryItemId, replenishment: ReplenishmentMethodValues.MANUAL }))}
+            items={picked.map(({ inventoryItemId }) => ({
+              inventoryItemId,
+              replenishment: ReplenishmentMethodValues.MANUAL,
+            }))}
+            pricedItems={standardPrices ? picked : NO_PRICED_ITEMS}
             onSuccess={() => {
               close();
               table.resetRowSelection();

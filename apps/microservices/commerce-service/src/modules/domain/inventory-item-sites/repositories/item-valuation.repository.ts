@@ -3,9 +3,11 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, eq, inArray, isNotNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type InventoryItemSite,
+  type InventoryTracking,
   inventoryItemQuants,
   inventoryItemSites,
   inventoryItemSiteValuationChanges,
+  inventoryItems,
   type NewInventoryItemSiteValuationChange,
   type PriceControl,
   quantOnHand,
@@ -22,12 +24,13 @@ export class ItemValuationDomainRepository extends PrimaryBaseRepository<typeof 
   findValuationPrices(
     siteId: string,
     inventoryItemIds: string[],
-  ): Promise<{ inventoryItemId: string; price: bigint | null }[]> {
+  ): Promise<{ inventoryItemId: string; price: bigint | null; valuedPerBatch: boolean }[]> {
     if (inventoryItemIds.length === 0) return Promise.resolve([]);
     return this.db
       .select({
         inventoryItemId: inventoryItemSites.inventoryItemId,
         price: inventoryItemSites.valuationPrice,
+        valuedPerBatch: inventoryItemSites.valuedPerBatch,
       })
       .from(inventoryItemSites)
       .where(
@@ -74,12 +77,26 @@ export class ItemValuationDomainRepository extends PrimaryBaseRepository<typeof 
     return row.onHand;
   }
 
-  // Sets an item's valuation price at a site, and its price control when one is given
-  async setValuation(siteItemId: string, valuationPrice: bigint, priceControl?: PriceControl): Promise<void> {
-    await this.db
-      .update(inventoryItemSites)
-      .set({ valuationPrice, ...(priceControl ? { priceControl } : {}) })
-      .where(eq(inventoryItemSites.id, siteItemId));
+  // Writes an item's valuation at a site: its price and what its stock on hand is worth
+  async setValuation(siteItemId: string, valuation: { valuationPrice: bigint; stockValue: bigint }): Promise<void> {
+    await this.db.update(inventoryItemSites).set(valuation).where(eq(inventoryItemSites.id, siteItemId));
+  }
+
+  // Writes how an item is valued at a site along with its price and stock value
+  async setValuationControl(
+    siteItemId: string,
+    valuation: { valuationPrice: bigint; stockValue: bigint; priceControl: PriceControl; valuedPerBatch: boolean },
+  ): Promise<void> {
+    await this.db.update(inventoryItemSites).set(valuation).where(eq(inventoryItemSites.id, siteItemId));
+  }
+
+  // Returns how an item is tracked
+  async findItemTracking(inventoryItemId: string): Promise<InventoryTracking | undefined> {
+    const [row] = await this.db
+      .select({ tracking: inventoryItems.tracking })
+      .from(inventoryItems)
+      .where(eq(inventoryItems.id, inventoryItemId));
+    return row?.tracking;
   }
 
   // Keeps the numbers behind one change of a valuation price

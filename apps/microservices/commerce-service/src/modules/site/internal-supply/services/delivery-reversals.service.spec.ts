@@ -6,6 +6,7 @@ import type { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveri
 import type { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import type { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import type { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import type { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -119,6 +120,7 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     { sync: jest.fn() } as unknown as SupplierBillingHoldsDomainService,
     { refreshPaymentStatus: jest.fn() } as unknown as SupplierBillingPaymentsDomainService,
     { runAtSite: (_site: unknown, work: () => Promise<unknown>) => work() } as unknown as SiteWorkspacesDomainService,
+    { applyReturn: jest.fn().mockResolvedValue(8000n) } as unknown as ItemValuationDomainService,
   );
   return {
     service,

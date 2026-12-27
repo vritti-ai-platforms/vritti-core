@@ -636,6 +636,7 @@ export const costSourceTypeEnum = commerceSchema.enum('cost_source_type', [
   'STOCK_TRANSFER',
   'MANUAL_ADJUSTMENT',
   'SUPPLIER_BILLING',
+  'OUTBOUND_DELIVERY',
 ]);
 export type CostSourceType = (typeof costSourceTypeEnum.enumValues)[number];
 export const CostSourceTypeValues = {
@@ -644,6 +645,7 @@ export const CostSourceTypeValues = {
   STOCK_TRANSFER: 'STOCK_TRANSFER',
   MANUAL_ADJUSTMENT: 'MANUAL_ADJUSTMENT',
   SUPPLIER_BILLING: 'SUPPLIER_BILLING',
+  OUTBOUND_DELIVERY: 'OUTBOUND_DELIVERY',
 } as const satisfies Record<CostSourceType, CostSourceType>;
 
 export const costDistributionMethodEnum = commerceSchema.enum('cost_distribution_method', [
@@ -1099,6 +1101,8 @@ export const valuationChangeKindEnum = commerceSchema.enum('valuation_change_kin
   'INVOICE_DIFFERENCE',
   'MANUAL',
   'MIGRATION',
+  'ISSUE',
+  'RETURN',
 ]);
 export type ValuationChangeKind = (typeof valuationChangeKindEnum.enumValues)[number];
 export const ValuationChangeKindValues = {
@@ -1106,7 +1110,18 @@ export const ValuationChangeKindValues = {
   INVOICE_DIFFERENCE: 'INVOICE_DIFFERENCE',
   MANUAL: 'MANUAL',
   MIGRATION: 'MIGRATION',
+  ISSUE: 'ISSUE',
+  RETURN: 'RETURN',
 } as const satisfies Record<ValuationChangeKind, ValuationChangeKind>;
+
+// How a period-end run values the stock on hand: from the latest receipts back (first in, first out), or at the lower
+// of its valuation price and the price it was last received at
+export const valuationRunMethodEnum = commerceSchema.enum('valuation_run_method', ['FIFO', 'LOWEST_VALUE']);
+export type ValuationRunMethod = (typeof valuationRunMethodEnum.enumValues)[number];
+export const ValuationRunMethodValues = {
+  FIFO: 'FIFO',
+  LOWEST_VALUE: 'LOWEST_VALUE',
+} as const satisfies Record<ValuationRunMethod, ValuationRunMethod>;
 // Whether tax is charged on what a customer buys: liable as anyone is, or exempt, so every tax worked out from the
 // tax rules comes to nothing for them
 export const customerTaxLiabilityEnum = commerceSchema.enum('customer_tax_liability', ['LIABLE', 'EXEMPT']);

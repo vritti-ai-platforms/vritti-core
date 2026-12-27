@@ -27,6 +27,7 @@ import {
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItemSerials,
+  inventoryItemSites,
   inventoryItems,
   inventoryStockLevels,
   LocationRoleValues,
@@ -83,7 +84,10 @@ export interface LocationItemRow {
   uomSymbol: string;
   totalQuantity: number;
   reservedQuantity: number;
-  totalValueMinor: bigint;
+  // What the batches at the location carry, and how the site values the item: at a price, or batch by batch
+  batchValueMinor: bigint;
+  valuationPrice: bigint | null;
+  valuedPerBatch: boolean | null;
   costCurrency: string | null;
   batchCount: number;
   displayUnitRatios: DisplayUnitRatios;
@@ -659,7 +663,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         uomSymbol: uom.symbol,
         totalQuantity: sql<number>`SUM(${inventoryItemQuants.quantity})`.mapWith(Number),
         reservedQuantity: sql<number>`SUM(${inventoryItemQuants.reservedQuantity})`.mapWith(Number),
-        totalValueMinor: sql<bigint>`SUM(${inventoryItemQuants.quantValue})`.mapWith((v) => BigInt(v ?? '0')),
+        batchValueMinor: sql<bigint>`SUM(${inventoryItemQuants.quantValue})`.mapWith((v) => BigInt(v ?? '0')),
+        valuationPrice: inventoryItemSites.valuationPrice,
+        valuedPerBatch: inventoryItemSites.valuedPerBatch,
         costCurrency: sql<string | null>`MAX(${inventoryItemQuants.costCurrency})`,
         batchCount: sql<number>`COUNT(*)`.mapWith(Number),
         displayUnitRatios: displayUnitRatios(),
@@ -667,6 +673,14 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       joins: [
         { table: inventoryItems, on: eq(inventoryItemQuants.inventoryItemId, inventoryItems.id), type: 'inner' },
         { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
+        {
+          table: inventoryItemSites,
+          on: and(
+            eq(inventoryItemSites.inventoryItemId, inventoryItemQuants.inventoryItemId),
+            eq(inventoryItemSites.siteId, inventoryItemQuants.siteId),
+          ),
+          type: 'left',
+        },
       ],
       groupBy: [
         inventoryItemQuants.inventoryItemId,
@@ -674,6 +688,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         inventoryItems.name,
         inventoryItems.sku,
         uom.symbol,
+        inventoryItemSites.id,
       ],
       where,
       orderBy: options.orderBy?.length ? options.orderBy : [asc(inventoryItems.name)],

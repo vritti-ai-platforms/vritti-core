@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { decimal, index, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { bigint, decimal, index, text, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemLedgerReferenceTypeEnum, inventoryItemLedgerTypeEnum } from './enums';
@@ -16,6 +16,7 @@ export const inventoryItemLedger = commerceSchema.table(
       .references(() => inventoryItems.id, { onDelete: 'cascade' }),
     type: inventoryItemLedgerTypeEnum('type').notNull(),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    value: bigint('value', { mode: 'bigint' }),
     referenceType: inventoryItemLedgerReferenceTypeEnum('reference_type'),
     referenceId: uuid('reference_id'),
     notes: text('notes'),

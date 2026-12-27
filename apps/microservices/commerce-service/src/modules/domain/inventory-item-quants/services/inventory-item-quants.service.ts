@@ -271,20 +271,20 @@ export class InventoryItemQuantsDomainService {
     return { quant: updated };
   }
 
-  // Adjusts a quant within a transaction (no ledger — caller handles it). QUANTITY | LOT: delta-based adjustment;
-  // auto-deletes quant when quantity <= 0. SERIAL | LOT_SERIAL: resolves serials → consumes those quant_items;
-  // auto-deletes at zero
+  // Adjusts a quant within a transaction (no ledger — caller handles it), answering with how its value moved.
+  // QUANTITY | LOT: delta-based adjustment. SERIAL | LOT_SERIAL: resolves serials → consumes those quant_items
   async adjustQuantScoped(
     quantId: string,
     params: AdjustQuantParams,
-  ): Promise<{ quant: InventoryItemQuant; consumedItems: InventoryItemSerial[] }> {
+  ): Promise<{ quant: InventoryItemQuant; consumedItems: InventoryItemSerial[]; valueDelta: bigint }> {
     return this.database.runInTransaction(async () => {
       // PR4 (cost-tracking foundation, plan §6): zero-qty quants STAY — cost history, returns, and period-end snapshots
       // all read this row.
       switch (params.tracking) {
         case InventoryTrackingValues.QUANTITY:
         case InventoryTrackingValues.LOT: {
-          let quant = await this.repository.updateQuantity(quantId, params.delta);
+          const moved = await this.repository.updateQuantity(quantId, params.delta);
+          let quant = moved;
           // Outflow: decrement value (clears to 0 on final depletion). Inflow (rare): add baseline.
           if (params.delta < 0) {
             quant = await this.repository.applyOutflowValue(quantId, Math.abs(params.delta));
@@ -292,7 +292,7 @@ export class InventoryItemQuantsDomainService {
             const add = this.roundMinor(quant.unitCost, params.delta);
             quant = await this.repository.addQuantCostValue(quantId, add, add);
           }
-          return { quant, consumedItems: [] };
+          return { quant, consumedItems: [], valueDelta: quant.quantValue - moved.quantValue };
         }
         case InventoryTrackingValues.SERIAL:
         case InventoryTrackingValues.LOT_SERIAL: {
@@ -301,9 +301,9 @@ export class InventoryItemQuantsDomainService {
             throw new BadRequestException('Some serials are not AVAILABLE or do not belong to the given quant.');
           }
           await this.repository.consumeQuantItems(items.map((i) => i.id));
-          await this.repository.updateQuantity(quantId, -items.length);
+          const moved = await this.repository.updateQuantity(quantId, -items.length);
           const quant = await this.repository.applyOutflowValue(quantId, items.length);
-          return { quant, consumedItems: items };
+          return { quant, consumedItems: items, valueDelta: quant.quantValue - moved.quantValue };
         }
       }
     });

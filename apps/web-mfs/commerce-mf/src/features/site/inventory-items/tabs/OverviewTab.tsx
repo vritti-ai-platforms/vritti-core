@@ -78,6 +78,8 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               <DetailField label="Price Control" type="string" value={PRICE_CONTROL_LABEL[valuation.priceControl]} />
               <DetailField label={`Price Per ${item.uomSymbol}`} type="currency" value={valuation.valuationPrice} />
+              <DetailField label="Stock Value" type="currency" value={valuation.stockValue} />
+              <DetailField label="Valued Per Batch" type="string" value={valuation.valuedPerBatch ? 'Yes' : 'No'} />
             </div>
             <Dialog
               handle={valuationDialog}

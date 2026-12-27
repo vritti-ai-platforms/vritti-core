@@ -5,6 +5,7 @@ import { GOODS_RECEIPTS_KEY as LE_GOODS_RECEIPTS_KEY } from '@/hooks/legal-entit
 import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/legal-entity/inbound-deliveries/keys';
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
+import { LE_VALUATION_RUNS_KEY, LE_VALUATION_SETTINGS_KEY } from '@/hooks/legal-entity/stock-valuation/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
 import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
@@ -122,6 +123,8 @@ export const Tables = {
   purchasingGroups: 'purchasingGroups',
   purchasingOrgSupplierSettings: 'purchasingOrgSupplierSettings',
   customers: 'customers',
+  valuationRuns: 'valuationRuns',
+  legalEntityValuationSettings: 'legalEntityValuationSettings',
   customerBillingLines: 'customerBillingLines',
   customerBilling: 'customerBilling',
   sitePurchasingSettings: 'sitePurchasingSettings',
@@ -239,6 +242,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.catalogPriceRecords]: [SO_CATALOGS_KEY, PEOPLE_KEY],
   [Tables.catalogs]: [SO_CATALOGS_KEY, PICKERS.catalogs],
   [Tables.customers]: [SO_CUSTOMERS_KEY],
+  [Tables.valuationRuns]: [LE_VALUATION_RUNS_KEY],
+  [Tables.legalEntityValuationSettings]: [LE_VALUATION_SETTINGS_KEY],
   [Tables.categoryProperties]: [CATEGORIES_KEY, ORG_OFFERINGS_KEY, PROPERTIES_KEY],
   [Tables.categories]: [
     SITE_PURCHASES_KEY,

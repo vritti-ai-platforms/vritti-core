@@ -32280,6 +32280,207 @@
         ]
       }
     },
+    "/commerce-api/le/stock-valuation/runs": {
+      "post": {
+        "description": "Values everything the site holds now by the method and keeps the result beside what the books hold it at. First in, first out values the stock from the latest receipts back; lowest value takes the lower of the book value and the price each item was last received at. A run reports: it changes no price and posts nothing.",
+        "operationId": "LeStockValuationGatewayController_createRun",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateValuationRunDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Valued."
+          },
+          "400": {
+            "description": "The site holds no stock, or invalid input."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Value a site's stock on hand",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      }
+    },
+    "/commerce-api/le/stock-valuation/settings": {
+      "patch": {
+        "description": "The price control an item starts with when a site of the legal entity begins to carry it, and whether the legal entity reports first in, first out. Items its sites already carry keep how they are valued.",
+        "operationId": "LeStockValuationGatewayController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateValuationSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated."
+          },
+          "400": {
+            "description": "Invalid input."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change how the legal entity values its stock",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      },
+      "get": {
+        "description": "A legal entity that has saved nothing values new items at a moving average.",
+        "operationId": "LeStockValuationGatewayController_findSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get how the legal entity values its stock",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      }
+    },
+    "/commerce-api/le/stock-valuation/runs/table": {
+      "get": {
+        "operationId": "LeStockValuationGatewayController_getRunsTable",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationRunTableResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The valuation runs of the legal entity's sites, latest first",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      }
+    },
+    "/commerce-api/le/stock-valuation/runs/{id}": {
+      "get": {
+        "operationId": "LeStockValuationGatewayController_findRun",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Valuation run ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationRunResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a valuation run",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      }
+    },
+    "/commerce-api/le/stock-valuation/runs/{id}/items/table": {
+      "get": {
+        "operationId": "LeStockValuationGatewayController_getRunItemsTable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Valuation run ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationRunItemTableResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a valuation run valued, item by item",
+        "tags": [
+          "Commerce - Legal Entity Stock Valuation"
+        ]
+      }
+    },
     "/commerce-api/le/supplier-billing": {
       "post": {
         "description": "Records a draft invoice of a supplier at one of the legal entity's sites. The currency defaults to the supplier's and must be one of its currencies; the rate is 1 in the legal entity's currency and required otherwise. Payment term and due date come from the supplier's enrollment at the site.",
@@ -44542,6 +44743,34 @@
           }
         ],
         "summary": "Count the rows of an inventory item's tabs",
+        "tags": [
+          "Commerce - Inventory Items"
+        ]
+      }
+    },
+    "/commerce-api/site/inventory-items/setup/valuation-default": {
+      "get": {
+        "description": "The site's legal entity sets it; an item added to the site keeps it unless another is asked for.",
+        "operationId": "SiteInventoryItemsGatewayController_findValuationDefault",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationDefaultResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the price control new items start with at the site",
         "tags": [
           "Commerce - Inventory Items"
         ]
@@ -82128,6 +82357,27 @@
             "type": "string",
             "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
             "format": "uuid"
+          },
+          "priceControl": {
+            "type": "string",
+            "description": "How the item is valued at the site; the legal entity's default price control when omitted",
+            "enum": [
+              "STANDARD",
+              "MOVING_AVERAGE"
+            ]
+          },
+          "valuedPerBatch": {
+            "type": "boolean",
+            "description": "Whether stock leaves at each batch's own cost instead of the valuation price; only for an item tracked by lot or serial number and kept at a moving average",
+            "example": false
+          },
+          "valuationPrice": {
+            "description": "What one stock unit is worth to begin with, in the legal entity's currency; needed for a standard price, and a moving average takes its first receipt's when omitted",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         },
         "required": [
@@ -82166,6 +82416,27 @@
             "type": "string",
             "description": "The active purchasing group that buys the item at the site; the organization's default group when omitted",
             "format": "uuid"
+          },
+          "priceControl": {
+            "type": "string",
+            "description": "How the item is valued at the site; the legal entity's default price control when omitted",
+            "enum": [
+              "STANDARD",
+              "MOVING_AVERAGE"
+            ]
+          },
+          "valuedPerBatch": {
+            "type": "boolean",
+            "description": "Whether stock leaves at each batch's own cost instead of the valuation price; only for an item tracked by lot or serial number and kept at a moving average",
+            "example": false
+          },
+          "valuationPrice": {
+            "description": "What one stock unit is worth to begin with, in the legal entity's currency; needed for a standard price, and a moving average takes its first receipt's when omitted",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         },
         "required": [
@@ -85502,6 +85773,245 @@
           "inboundDeliveryCount",
           "goodsReceiptCount",
           "invoiceCount"
+        ]
+      },
+      "CreateValuationRunDto": {
+        "type": "object",
+        "properties": {
+          "siteId": {
+            "type": "string",
+            "description": "The site of the legal entity whose stock on hand is valued"
+          },
+          "method": {
+            "type": "string",
+            "description": "FIFO values the stock from the latest receipts back; LOWEST_VALUE takes the lower of its book value and the price it was last received at",
+            "enum": [
+              "FIFO",
+              "LOWEST_VALUE"
+            ],
+            "example": "FIFO"
+          }
+        },
+        "required": [
+          "siteId",
+          "method"
+        ]
+      },
+      "UpdateValuationSettingsDto": {
+        "type": "object",
+        "properties": {
+          "defaultPriceControl": {
+            "type": "string",
+            "description": "The price control an item starts with when a site of the legal entity begins to carry it",
+            "enum": [
+              "STANDARD",
+              "MOVING_AVERAGE"
+            ],
+            "example": "MOVING_AVERAGE"
+          },
+          "reportsFifo": {
+            "type": "boolean",
+            "description": "Whether the legal entity reports its stock first in, first out",
+            "example": false
+          }
+        },
+        "required": [
+          "defaultPriceControl",
+          "reportsFifo"
+        ]
+      },
+      "ValuationRunResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "siteCode": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "FIFO",
+              "LOWEST_VALUE"
+            ]
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "How many items the site held stock of"
+          },
+          "bookValue": {
+            "description": "What the books hold the stock at",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "runValue": {
+            "description": "What the method values the stock at",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "difference": {
+            "description": "The run value less the book value",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "siteId",
+          "siteName",
+          "siteCode",
+          "method",
+          "itemCount",
+          "bookValue",
+          "runValue",
+          "difference",
+          "createdAt"
+        ]
+      },
+      "ValuationRunTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValuationRunResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state",
+          "activeViewId"
+        ]
+      },
+      "ValuationRunItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "inventoryItemId": {
+            "type": "string"
+          },
+          "inventoryItemName": {
+            "type": "string"
+          },
+          "inventoryItemSku": {
+            "type": "string",
+            "nullable": true
+          },
+          "uomSymbol": {
+            "type": "string",
+            "description": "The symbol of the item's stock unit"
+          },
+          "onHand": {
+            "type": "number",
+            "description": "Stock on hand when the run was made, in the stock unit"
+          },
+          "bookValue": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "runValue": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "difference": {
+            "$ref": "#/components/schemas/CurrencyAmountDto"
+          },
+          "uncoveredQuantity": {
+            "type": "number",
+            "description": "Stock on hand no receipt on record covers, which a first in, first out run values at the valuation price"
+          }
+        },
+        "required": [
+          "id",
+          "inventoryItemId",
+          "inventoryItemName",
+          "inventoryItemSku",
+          "uomSymbol",
+          "onHand",
+          "bookValue",
+          "runValue",
+          "difference",
+          "uncoveredQuantity"
+        ]
+      },
+      "ValuationRunItemTableResponseDto": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ValuationRunItemResponseDto"
+            }
+          },
+          "count": {
+            "type": "number"
+          },
+          "state": {
+            "type": "object",
+            "description": "Current active filter/sort/visibility state"
+          },
+          "activeViewId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "result",
+          "count",
+          "state",
+          "activeViewId"
+        ]
+      },
+      "ValuationSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "defaultPriceControl": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "MOVING_AVERAGE"
+            ]
+          },
+          "reportsFifo": {
+            "type": "boolean",
+            "description": "Whether the legal entity reports its stock first in, first out"
+          }
+        },
+        "required": [
+          "defaultPriceControl",
+          "reportsFifo"
         ]
       },
       "LeCreateSupplierBillingDto": {
@@ -95614,6 +96124,14 @@
             "description": "The inventory item to add",
             "format": "uuid"
           },
+          "valuationPrice": {
+            "description": "What one stock unit is worth to begin with, in the legal entity's currency; needed where the legal entity keeps standard prices",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
+          },
           "replenishment": {
             "type": "string",
             "description": "Bought when needed, with no stock levels",
@@ -95634,6 +96152,14 @@
             "type": "string",
             "description": "The inventory item to add",
             "format": "uuid"
+          },
+          "valuationPrice": {
+            "description": "What one stock unit is worth to begin with, in the legal entity's currency; needed where the legal entity keeps standard prices",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           },
           "replenishment": {
             "type": "string",
@@ -95765,6 +96291,11 @@
             ],
             "description": "MOVING_AVERAGE: every receipt is averaged into the price. STANDARD: the price stays and receipts report the difference."
           },
+          "valuedPerBatch": {
+            "type": "boolean",
+            "description": "Whether stock leaves at each batch's own cost instead of the valuation price. Only for an item tracked by lot or serial number and kept at a moving average, and switched only while the site holds no stock of it.",
+            "example": false
+          },
           "valuationPrice": {
             "description": "What one stock unit is worth, in the legal entity's currency",
             "allOf": [
@@ -95776,6 +96307,7 @@
         },
         "required": [
           "priceControl",
+          "valuedPerBatch",
           "valuationPrice"
         ]
       },
@@ -96426,12 +96958,42 @@
                 "$ref": "#/components/schemas/CurrencyAmountDto"
               }
             ]
+          },
+          "valuedPerBatch": {
+            "type": "boolean",
+            "description": "Whether stock leaves at each batch's own cost instead of the valuation price"
+          },
+          "stockValue": {
+            "description": "What the stock on hand is worth",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CurrencyAmountDto"
+              }
+            ]
           }
         },
         "required": [
           "inventoryItemId",
           "siteId",
-          "priceControl"
+          "priceControl",
+          "valuedPerBatch",
+          "stockValue"
+        ]
+      },
+      "ValuationDefaultResponseDto": {
+        "type": "object",
+        "properties": {
+          "defaultPriceControl": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "MOVING_AVERAGE"
+            ],
+            "description": "The price control an item added to the site starts with, set by the site's legal entity"
+          }
+        },
+        "required": [
+          "defaultPriceControl"
         ]
       },
       "SourcingRuleChangeResponseDto": {

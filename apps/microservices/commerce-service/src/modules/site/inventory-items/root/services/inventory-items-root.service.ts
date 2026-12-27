@@ -8,18 +8,22 @@ import type { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request
 import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
 import type { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
+import type { LegalEntityValuation } from '@domain/inventory-item-sites/services/starting-valuation';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
 import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
+import { ValuationSettingsDomainService } from '@domain/stock-valuation/services/valuation-settings.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { toSiteStockDisplay } from '../dto/entity/site-stock-display.dto';
 import type { SiteStockTableRowDto } from '../dto/entity/site-stock-table-row.dto';
+import type { SiteValuationDefaultDto } from '../dto/entity/site-valuation-default.dto';
 
 @Injectable()
 export class SiteInventoryItemsService {
@@ -30,27 +34,32 @@ export class SiteInventoryItemsService {
     private readonly inventoryItemsService: InventoryItemsDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
+    private readonly valuationSettingsService: ValuationSettingsDomainService,
   ) {}
 
   // Adds an item to the current site with how it is replenished here, bought by the given purchasing group, else the
   // organization's default
-  async addToSite(dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  async addToSite(dto: CreateSiteItemDto, headers: NatsHeaders): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`addToSite — inventoryItemId=${dto.inventoryItemId}`);
     if (dto.purchasingGroupId)
       await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
     const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
-    const entity = await this.siteItemsService.create({ ...dto, siteId: undefined }, defaultGroup.id);
+    const entity = await this.siteItemsService.create(
+      { ...dto, siteId: undefined },
+      defaultGroup.id,
+      await this.legalEntityValuation(headers),
+    );
     return { success: true, message: 'Item added to this site.', data: InventoryItemSiteDto.from(entity) };
   }
 
   // Adds the picked items to the current site, each with how it is restocked here, bought by the chosen purchasing
   // group, else the organization's default; refused whole, naming each item that cannot be added
-  async bulkAddToSite(dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
+  async bulkAddToSite(dto: BulkCreateSiteItemsDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     this.logger.log(`bulkAddToSite — ${dto.items.length} selected`);
     const group = dto.purchasingGroupId
       ? await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId')
       : await this.purchasingGroupsService.findOrCreateDefault();
-    return this.siteItemsService.createMany(dto.items, group.id);
+    return this.siteItemsService.createMany(dto.items, group.id, await this.legalEntityValuation(headers));
   }
 
   // Changes how the current site replenishes an item
@@ -140,5 +149,18 @@ export class SiteInventoryItemsService {
   bulkRemoveFromSite(dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`bulkRemoveFromSite — ${dto.inventoryItemIds.length} selected`);
     return this.siteItemsService.deleteMany({ inventoryItemIds: dto.inventoryItemIds });
+  }
+
+  // Returns the price control an item added to the current site starts with
+  async findValuationDefault(headers: NatsHeaders): Promise<SiteValuationDefaultDto> {
+    this.logger.log('findValuationDefault');
+    const { defaultPriceControl } = await this.legalEntityValuation(headers);
+    return { defaultPriceControl };
+  }
+
+  // How the request's legal entity values what its sites start to carry, in its currency
+  private async legalEntityValuation(headers: NatsHeaders): Promise<LegalEntityValuation> {
+    const settings = await this.valuationSettingsService.find(headers.legalEntityId);
+    return { defaultPriceControl: settings.defaultPriceControl, currencyCode: headers.leCurrencyCode };
   }
 }

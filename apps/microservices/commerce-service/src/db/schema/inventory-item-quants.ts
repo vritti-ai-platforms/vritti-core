@@ -101,7 +101,6 @@ const siteStockByLocation = new QueryBuilder()
     locationName: locations.name,
     locationPath: locations.pathBreadcrumb,
     quantity: sql<number>`sum(${inventoryItemQuants.quantity})`.as('quantity'),
-    value: sql<string>`sum(${inventoryItemQuants.quantValue})`.as('value'),
     lotCount: sql<number>`count(distinct ${inventoryItemQuants.lotId})`.as('lot_count'),
     earliestExpiry: sql<string | null>`min(${inventoryItemLots.expiryDate})`.as('earliest_expiry'),
   })
@@ -112,8 +111,8 @@ const siteStockByLocation = new QueryBuilder()
   .groupBy(inventoryItemQuants.inventoryItemId, inventoryItemQuants.siteId, locations.id)
   .as('site_stock_by_location');
 
-// Each item's stock at each site the request reaches (RLS narrows the quants): on hand, its value in minor units, the
-// locations holding it, largest first, and what is in transit to it, which is not on hand. A query joins it on the item,
+// Each item's stock at each site the request reaches (RLS narrows the quants): on hand, the locations holding it,
+// largest first, and what is in transit to it, which is not on hand. A query joins it on the item,
 // and on the site too when its rows span sites
 export const siteStockByItem = new QueryBuilder()
   .select({
@@ -121,9 +120,6 @@ export const siteStockByItem = new QueryBuilder()
     siteId: siteStockByLocation.siteId,
     onHand: sql<number>`sum(${siteStockByLocation.quantity}) filter (where not ${siteStockByLocation.isTransit})`.as(
       'on_hand',
-    ),
-    value: sql<string>`sum(${siteStockByLocation.value}) filter (where not ${siteStockByLocation.isTransit})`.as(
-      'stock_value',
     ),
     inTransit: sql<number>`sum(${siteStockByLocation.quantity}) filter (where ${siteStockByLocation.isTransit})`.as(
       'in_transit',
@@ -146,9 +142,6 @@ export const siteStockByItem = new QueryBuilder()
 // The joined stock on hand, 0 where the site holds none
 export const siteStockOnHand = sql<number>`coalesce(${siteStockByItem.onHand}, 0)`;
 
-// The joined stock's value in minor units of the site's currency, 0 where the site holds none
-export const siteStockValue = sql<string>`coalesce(${siteStockByItem.value}, 0)`;
-
 // The joined stock in transit to the site, 0 where none is
 export const siteStockInTransit = sql<number>`coalesce(${siteStockByItem.inTransit}, 0)`;
 
@@ -157,7 +150,7 @@ export const siteStockLocations = sql<SiteStockLocation[]>`coalesce(${siteStockB
 
 // One item's stock at one site, read per row of the outer query through the active stock index on site and item —
 // for a page of rows, where joining the whole site's stock (siteStockByItem) would add up every item the site holds:
-// on hand, its value in minor units, the locations holding it, largest first, and what is in transit to it
+// on hand, the locations holding it, largest first, and what is in transit to it
 export function itemStockAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
   const atSite = and(
     eq(inventoryItemQuants.siteId, siteId),
@@ -184,10 +177,6 @@ export function itemStockAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColum
     .select({ onHand: sql`sum(${inventoryItemQuants.quantity})` })
     .from(inventoryItemQuants)
     .where(held);
-  const value = new QueryBuilder()
-    .select({ value: sql`sum(${inventoryItemQuants.quantValue})` })
-    .from(inventoryItemQuants)
-    .where(held);
   const inTransit = new QueryBuilder()
     .select({ inTransit: sql`sum(${inventoryItemQuants.quantity})` })
     .from(inventoryItemQuants)
@@ -206,7 +195,6 @@ export function itemStockAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColum
     .from(byLocation);
   return {
     onHand: sql<number>`coalesce((${onHand}), 0)`,
-    value: sql<string>`coalesce((${value}), 0)`,
     inTransit: sql<number>`coalesce((${inTransit}), 0)`,
     locations: sql<SiteStockLocation[]>`coalesce((${locationList}), '[]'::json)`,
   };

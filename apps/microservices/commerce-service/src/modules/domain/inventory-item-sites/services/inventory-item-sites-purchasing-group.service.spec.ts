@@ -11,6 +11,8 @@ function serviceWith(repository: Record<string, jest.Mock>) {
   return new InventoryItemSitesDomainService(repository as unknown as InventoryItemSitesDomainRepository);
 }
 
+const legalEntity = { defaultPriceControl: 'MOVING_AVERAGE', currencyCode: 'INR' } as const;
+
 describe('InventoryItemSitesDomainService.setPurchasingGroupMany', () => {
   it('sets the group on the carried items once each and reports the skipped ones', async () => {
     const setPurchasingGroupMany = jest.fn().mockResolvedValue(2);
@@ -85,8 +87,9 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
       create,
       findByCompositeKey,
       findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findTracking: jest.fn().mockResolvedValue('LOT'),
     });
-    await service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default');
+    await service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default', legalEntity);
     expect(findByCompositeKey).toHaveBeenLastCalledWith('item-1', 'site-1');
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-ph' }));
   });
@@ -98,8 +101,13 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
       create,
       findByCompositeKey,
       findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findTracking: jest.fn().mockResolvedValue('LOT'),
     });
-    await service.create({ ...dto, purchasingGroupId: 'group-fm', referenceSiteId: 'site-1' }, 'group-default');
+    await service.create(
+      { ...dto, purchasingGroupId: 'group-fm', referenceSiteId: 'site-1' },
+      'group-default',
+      legalEntity,
+    );
     expect(findByCompositeKey).toHaveBeenCalledTimes(1);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-fm' }));
   });
@@ -110,14 +118,17 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
       create,
       findByCompositeKey: jest.fn().mockResolvedValue(undefined),
       findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findTracking: jest.fn().mockResolvedValue('LOT'),
     });
-    await service.create(dto, 'group-default');
+    await service.create(dto, 'group-default', legalEntity);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ purchasingGroupId: 'group-default' }));
   });
 
   it('refuses a reference site that does not carry the item', async () => {
     const service = serviceWith({ findByCompositeKey: jest.fn().mockResolvedValue(undefined) });
-    await expect(service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default')).rejects.toMatchObject({
+    await expect(
+      service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default', legalEntity),
+    ).rejects.toMatchObject({
       status: 400,
       response: expect.objectContaining({
         errors: [{ field: 'referenceSiteId', message: 'Does not carry this item' }],

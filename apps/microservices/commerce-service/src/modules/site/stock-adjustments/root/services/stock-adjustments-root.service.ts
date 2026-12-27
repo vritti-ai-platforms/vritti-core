@@ -6,6 +6,7 @@ import {
 } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
+import { valueAt } from '@domain/inventory-item-sites/services/valuation-math';
 import { StockAdjustmentLineItemsDomainRepository } from '@domain/stock-adjustment-line-items/repositories/stock-adjustment-line-items.repository';
 import type { StockAdjustmentLineWithRefs } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
 import { StockAdjustmentLinesDomainRepository } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
@@ -165,7 +166,7 @@ export class StockAdjustmentsService {
             unitCostMinor as bigint,
           );
         } else {
-          await this.publishChangeLine(id, adjustment, tracking, line, lineItems);
+          await this.publishChangeLine(id, adjustment, tracking, line, lineItems, leCurrencyCode);
         }
       }
 
@@ -300,6 +301,7 @@ export class StockAdjustmentsService {
       }
     }
 
+    const openingValue = valueAt(primaryUomQty, unitCost);
     await this.itemValuationService.applyReceipt(
       {
         inventoryItemId: adjustment.inventoryItemId,
@@ -308,7 +310,7 @@ export class StockAdjustmentsService {
         sourceId: adjustmentId,
       },
       primaryUomQty,
-      BigInt(new Decimal(primaryUomQty).times(unitCost.toString()).toFixed(0, Decimal.ROUND_HALF_UP)),
+      openingValue,
       { landed: false },
     );
     const { quant } = await this.batchesService.createQuantScoped(createParams);
@@ -317,6 +319,7 @@ export class StockAdjustmentsService {
       inventoryItemId: adjustment.inventoryItemId,
       type: InventoryItemLedgerTypeValues.OPENING_STOCK,
       quantity: primaryUomQty,
+      value: openingValue,
       referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_ADJUSTMENT,
       referenceId: adjustmentId,
       notes: adjustment.reason ?? null,
@@ -332,6 +335,7 @@ export class StockAdjustmentsService {
     tracking: InventoryTracking,
     line: StockAdjustmentLineWithRefs,
     lineItems: StockAdjustmentLineItem[],
+    leCurrencyCode: string,
   ): Promise<void> {
     if (!line.quantId) {
       throw new BadRequestException(`Line ${line.id} is missing quantId for ${adjustment.type} adjustment.`);
@@ -346,54 +350,50 @@ export class StockAdjustmentsService {
 
     const isDeduct = this.isDeductType(adjustment.type);
     let signedDelta: number;
-    let writeOffPrimaryUomQty = 0;
+    let batchValueDelta: bigint;
 
     if (tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL) {
       const serials = lineItems.map((li) => li.serialNumber);
       if (serials.length !== line.uomQty) {
         throw new BadRequestException(`Line ${line.id}: expected ${line.uomQty} serials, got ${serials.length}.`);
       }
-      writeOffPrimaryUomQty = serials.length;
-      // Take the write-off snapshot before consuming the serials.
-      if (isDeduct) await this.snapshotWriteOff(line, writeOffPrimaryUomQty);
-      await this.batchesService.adjustQuantScoped(line.quantId, { tracking, serials });
+      const { valueDelta } = await this.batchesService.adjustQuantScoped(line.quantId, { tracking, serials });
       signedDelta = isDeduct ? -serials.length : serials.length;
+      batchValueDelta = valueDelta;
     } else {
       // Snapshot of line qty in the item's primary UOM, computed at create/update time.
       const primaryUomQty = line.primaryUomQty;
       const delta = isDeduct ? -Math.abs(primaryUomQty) : primaryUomQty;
-      writeOffPrimaryUomQty = Math.abs(delta);
-      if (isDeduct) await this.snapshotWriteOff(line, writeOffPrimaryUomQty);
-      await this.batchesService.adjustQuantScoped(line.quantId, { tracking, delta });
+      const { valueDelta } = await this.batchesService.adjustQuantScoped(line.quantId, { tracking, delta });
       signedDelta = delta;
+      batchValueDelta = valueDelta;
     }
+
+    // What left is taken out of the item's valuation at the site, what was found goes in, and a write-off is what left
+    const source = {
+      inventoryItemId: adjustment.inventoryItemId,
+      siteId: adjustment.siteId,
+      sourceType: CostSourceTypeValues.STOCK_ADJUSTMENT,
+      sourceId: adjustmentId,
+    };
+    const batchValue = batchValueDelta < 0n ? -batchValueDelta : batchValueDelta;
+    const value =
+      signedDelta < 0
+        ? await this.itemValuationService.applyIssue(source, -signedDelta, batchValue)
+        : await this.itemValuationService.applyReturn(source, signedDelta, batchValue);
+    if (isDeduct && value > 0n) await this.linesRepository.setWriteOff(line.id, value, leCurrencyCode);
 
     await this.ledgerService.createEntry({
       inventoryItemId: adjustment.inventoryItemId,
       type: InventoryItemLedgerTypeValues.ADJUSTMENT,
       quantity: signedDelta,
+      value: signedDelta < 0 ? -value : value,
       referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_ADJUSTMENT,
       referenceId: adjustmentId,
       notes: `${adjustment.type}: ${adjustment.reason ?? ''}`,
     });
 
     await this.linesRepository.setResolvedQuant(line.id, line.quantId);
-  }
-
-  // PR4: reads the source quant's denormalized unit_cost + cost_currency and snapshots `unit_cost × primaryUomQty` onto
-  // the SA line.
-  private async snapshotWriteOff(line: StockAdjustmentLineWithRefs, primaryUomQty: number): Promise<void> {
-    if (!line.quantId) return;
-    const sourceQuant = await this.quantsRepository.findById(line.quantId);
-    if (!sourceQuant) return;
-    const unitCost = BigInt(sourceQuant.unitCost?.toString() ?? '0');
-    if (unitCost === 0n || primaryUomQty <= 0) return;
-    const writeOffAmount = BigInt(
-      new Decimal(unitCost.toString()).times(primaryUomQty).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
-    );
-    const currency = sourceQuant.costCurrency ?? '';
-    if (!currency) return;
-    await this.linesRepository.setWriteOff(line.id, writeOffAmount, currency);
   }
 
   private isDeductType(type: StockAdjustmentType): boolean {

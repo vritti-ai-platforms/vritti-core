@@ -5,12 +5,15 @@ import {
   type PickQuantRow,
 } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
+import { valueAt } from '@domain/inventory-item-sites/services/valuation-math';
 import { LocationsDomainRepository } from '@domain/locations/repositories/locations.repository';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   CostSourceTypeValues,
@@ -84,6 +87,14 @@ export interface PickedMaterialStockPlan extends MaterialStockPlan {
   quantity: number;
 }
 
+// Stock a delivery moved on or off the shelf at a site, with what its batch carried for it
+interface ValuedMove {
+  inventoryItemId: string;
+  siteId: string;
+  quantity: number;
+  batchValue: bigint;
+}
+
 export type MaterialRestock = { to: 'origin' } | { to: 'location'; locationId: string } | { to: 'waste' };
 
 const RESTOCK_ROLES: readonly LocationRole[] = [LocationRoleValues.STORAGE, LocationRoleValues.RESERVED_STORAGE];
@@ -102,6 +113,7 @@ export class DeliveryAllocationsDomainService {
     private readonly quantsService: InventoryItemQuantsDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly ledgerService: InventoryItemLedgerDomainService,
+    private readonly itemValuationService: ItemValuationDomainService,
     private readonly locationsRepository: LocationsDomainRepository,
   ) {}
 
@@ -465,11 +477,13 @@ export class DeliveryAllocationsDomainService {
       const packed = rows.filter((row) => row.packedAt && !row.issuedAt);
       if (packed.length === 0) return;
 
+      const left: ValuedMove[] = [];
       for (const row of packed) {
-        await this.quantsService.adjustQuantScoped(row.quantId, {
+        const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(row.quantId, {
           tracking: InventoryTrackingValues.QUANTITY,
           delta: -row.quantity,
         });
+        left.push({ ...row, siteId: quant.siteId, batchValue: -valueDelta });
         await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
       }
       await this.quantsRepository.setSerialStatus(
@@ -477,7 +491,7 @@ export class DeliveryAllocationsDomainService {
         SerialStatusValues.CONSUMED,
       );
       await this.repository.markIssued(deliveryId, new Date());
-      await this.writeLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_DEDUCT, packed, -1);
+      await this.writeValuedLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_DEDUCT, left);
       this.logger.log(`Delivery ${deliveryId} handed over — ${packed.length} pick(s) taken out of stock`);
     });
   }
@@ -488,23 +502,24 @@ export class DeliveryAllocationsDomainService {
   async release(deliveryId: string): Promise<void> {
     return this.database.runInTransaction(async () => {
       const rows = (await this.repository.findAllocations(deliveryId)).filter((row) => !row.deliveryPackageMaterialId);
-      const issued = rows.filter((row) => row.issuedAt);
+      const issued: ValuedMove[] = [];
       for (const row of rows) {
         if (!row.issuedAt) {
           await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
           continue;
         }
-        await this.quantsService.adjustQuantScoped(row.quantId, {
+        const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(row.quantId, {
           tracking: InventoryTrackingValues.QUANTITY,
           delta: row.quantity,
         });
+        issued.push({ ...row, siteId: quant.siteId, batchValue: valueDelta });
       }
       // Every unit the order held or took is free again
       await this.quantsRepository.setSerialStatus(
         rows.flatMap((row) => (row.serialId ? [row.serialId] : [])),
         SerialStatusValues.AVAILABLE,
       );
-      await this.writeLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_CANCEL, issued, 1);
+      await this.writeValuedLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_CANCEL, issued);
       // Only the rows given up here: material rows left behind keep their package from being deleted
       await this.repository.deleteByIds(rows.map((row) => row.id));
       await this.repository.resetItemsStock(deliveryId);
@@ -669,11 +684,13 @@ export class DeliveryAllocationsDomainService {
   // Takes the stock picked for one material row of a package out of stock at once, recording each part as issued from
   // the quant it left, so a later return knows where it came from
   async issueMaterialStock(deliveryId: string, materialId: string, takes: StockTake[]): Promise<void> {
+    const left: ValuedMove[] = [];
     for (const take of takes) {
-      await this.quantsService.adjustQuantScoped(take.quantId, {
+      const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(take.quantId, {
         tracking: InventoryTrackingValues.QUANTITY,
         delta: -take.quantity,
       });
+      left.push({ ...take, siteId: quant.siteId, batchValue: -valueDelta });
     }
     const issuedAt = new Date();
     await this.repository.createAllocations(
@@ -687,7 +704,7 @@ export class DeliveryAllocationsDomainService {
         issuedAt,
       })),
     );
-    await this.writeLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_DEDUCT, takes, -1);
+    await this.writeValuedLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_DEDUCT, left);
   }
 
   // Gives back so much of the stock issued for package material, latest issued first, or all of it when no quantity is
@@ -702,25 +719,26 @@ export class DeliveryAllocationsDomainService {
     const rows = await this.repository.findMaterialAllocationsForUpdate(materialIds);
     let left = quantity ?? rows.reduce((total, row) => total.plus(row.quantity), new Decimal(0));
     const emptied: string[] = [];
-    const returned: { inventoryItemId: string; quantity: number }[] = [];
+    const returned: ValuedMove[] = [];
     const wasted: ReleasedStock[] = [];
     for (const row of rows) {
       if (left.lessThanOrEqualTo(0)) break;
       const part = Decimal.min(left, row.quantity);
       left = left.minus(part);
-      await this.restockMaterial(
-        deliveryId,
-        row,
-        part.toNumber(),
-        restock.to === 'location' ? restock.locationId : null,
+      returned.push(
+        await this.restockMaterial(
+          deliveryId,
+          row,
+          part.toNumber(),
+          restock.to === 'location' ? restock.locationId : null,
+        ),
       );
-      returned.push({ inventoryItemId: row.inventoryItemId, quantity: part.toNumber() });
       if (restock.to === 'waste') wasted.push({ ...toReleased(row), quantity: part.toNumber() });
       if (part.equals(row.quantity)) emptied.push(row.id);
       else await this.repository.setQuantity(row.id, new Decimal(row.quantity).minus(part).toNumber());
     }
     await this.repository.deleteByIds(emptied);
-    await this.writeLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_CANCEL, returned, 1);
+    await this.writeValuedLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_CANCEL, returned);
     return wasted;
   }
 
@@ -996,25 +1014,27 @@ export class DeliveryAllocationsDomainService {
   }
 
   // Puts so much of an issued material row back on hand: into the quant it left, or into a storage location with the
-  // lot and cost it left with
+  // lot and cost it left with; answers with what came back and what its batch carries for it
   private async restockMaterial(
     deliveryId: string,
     row: DeliveryAllocation,
     quantity: number,
     locationId: string | null,
-  ): Promise<void> {
+  ): Promise<ValuedMove> {
+    const move = { inventoryItemId: row.inventoryItemId, quantity };
     if (locationId) {
       const origin = await this.quantsRepository.findQuantForUpdate(row.quantId);
       if (!origin) throw new NotFoundException('The stock this material came from was not found.');
       if (origin.locationId !== locationId) {
         await this.createQuantLike(deliveryId, origin, quantity, locationId);
-        return;
+        return { ...move, siteId: origin.siteId, batchValue: valueAt(quantity, origin.unitCost) };
       }
     }
-    await this.quantsService.adjustQuantScoped(row.quantId, {
+    const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(row.quantId, {
       tracking: InventoryTrackingValues.QUANTITY,
       delta: quantity,
     });
+    return { ...move, siteId: quant.siteId, batchValue: valueDelta };
   }
 
   // Adds so much stock at a location with a source quant's lot, supplier, unit cost and currency, answering with its quant.
@@ -1040,22 +1060,52 @@ export class DeliveryAllocationsDomainService {
     return quant.id;
   }
 
-  // One ledger entry per stock item, for the total the order moved on or off the shelf
+  // One ledger entry per stock item, for the total the delivery moved between locations of its site
   private async writeLedger(
     deliveryId: string,
     type: InventoryItemLedgerType,
     moves: { inventoryItemId: string; quantity: number }[],
     sign: 1 | -1,
   ): Promise<void> {
-    const totals = new Map<string, Decimal>();
-    for (const move of moves) {
-      totals.set(move.inventoryItemId, (totals.get(move.inventoryItemId) ?? new Decimal(0)).plus(move.quantity));
+    for (const itemMoves of Object.values(_.groupBy(moves, 'inventoryItemId'))) {
+      await this.ledgerService.createEntry({
+        inventoryItemId: itemMoves[0].inventoryItemId,
+        type,
+        quantity: Decimal.sum(0, ...itemMoves.map((move) => move.quantity))
+          .times(sign)
+          .toNumber(),
+        referenceType: InventoryItemLedgerReferenceTypeValues.ORDER,
+        referenceId: deliveryId,
+      });
     }
-    for (const [inventoryItemId, total] of totals) {
+  }
+
+  // Takes what left the site's stock out of each item's valuation there, or puts back what returned, and writes one
+  // ledger entry per stock item for the total and what it was worth
+  private async writeValuedLedger(
+    deliveryId: string,
+    type: typeof InventoryItemLedgerTypeValues.ORDER_DEDUCT | typeof InventoryItemLedgerTypeValues.ORDER_CANCEL,
+    moves: ValuedMove[],
+  ): Promise<void> {
+    const leaves = type === InventoryItemLedgerTypeValues.ORDER_DEDUCT;
+    for (const itemMoves of Object.values(_.groupBy(moves, 'inventoryItemId'))) {
+      const [{ inventoryItemId, siteId }] = itemMoves;
+      const total = Decimal.sum(0, ...itemMoves.map((move) => move.quantity));
+      const batchValue = itemMoves.reduce((sum, move) => sum + move.batchValue, 0n);
+      const source = {
+        inventoryItemId,
+        siteId,
+        sourceType: CostSourceTypeValues.OUTBOUND_DELIVERY,
+        sourceId: deliveryId,
+      };
+      const value = leaves
+        ? await this.itemValuationService.applyIssue(source, total, batchValue)
+        : await this.itemValuationService.applyReturn(source, total, batchValue);
       await this.ledgerService.createEntry({
         inventoryItemId,
         type,
-        quantity: total.times(sign).toNumber(),
+        quantity: (leaves ? total.negated() : total).toNumber(),
+        value: leaves ? -value : value,
         referenceType: InventoryItemLedgerReferenceTypeValues.ORDER,
         referenceId: deliveryId,
       });

@@ -1,8 +1,15 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { PRIMARY_UNIT_PLACEHOLDER, quantityPlaceholder } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { type NumericFieldOptions, z, zodNumericField } from '@vritti/quantum-ui/zod';
+import { type NumericFieldOptions, z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { InventoryItemType, SiteStockDisplay, SiteStockLocationData, StockStatus } from './inventory-items';
+import {
+  type PriceControl,
+  type StartingValuation,
+  type StartingValuationPayload,
+  startingValuationFields,
+  startingValuationIssue,
+} from './item-valuation';
 
 // Whether a site may buy an item it carries; a blocked item still receives, moves and sells the stock it has
 export const SiteItemStatusValues = {
@@ -195,18 +202,33 @@ export function buildReplenishmentSchema(bounds: ReplenishmentBounds) {
   ]);
 }
 
-// Adds an item picked from those the current site does not carry
-export function buildAddToSiteSchema(bounds: ReplenishmentBounds) {
+// Adds an item picked from those the current site does not carry; a price control left out is the legal entity's
+export function buildAddToSiteSchema(bounds: ReplenishmentBounds, defaultPriceControl?: PriceControl) {
   return z
-    .object({ inventoryItemId: z.uuid('Inventory item is required'), purchasingGroupId: z.uuid().nullish() })
+    .object({
+      inventoryItemId: z.uuid('Inventory item is required'),
+      purchasingGroupId: z.uuid().nullish(),
+      ...startingValuationFields,
+    })
+    .superRefine((valuation, ctx) => refineStartingValuation(valuation, ctx, defaultPriceControl))
     .and(buildReplenishmentSchema(bounds));
 }
 
 // Adds the item to a site picked from those of the legal entity that do not carry it
 export function buildAddToLeSiteSchema(bounds: ReplenishmentBounds) {
   return z
-    .object({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish() })
+    .object({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish(), ...startingValuationFields })
+    .superRefine((valuation, ctx) => refineStartingValuation(valuation, ctx))
     .and(buildReplenishmentSchema(bounds));
+}
+
+function refineStartingValuation(
+  valuation: StartingValuation,
+  ctx: z.RefinementCtx,
+  defaultPriceControl?: PriceControl,
+) {
+  const issue = startingValuationIssue(valuation, defaultPriceControl);
+  if (issue) ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message });
 }
 
 // Why the site stops buying the item
@@ -214,9 +236,17 @@ export const blockSiteItemSchema = z.object({
   reason: z.string({ error: 'Reason is required' }).trim().min(1, 'Reason is required').max(500),
 });
 
-export const bulkAddToSiteSchema = z.object({
-  purchasingGroupId: z.uuid().nullish(),
-});
+// Adds several items at once; the items named take their starting price in the form, each one required
+export function buildBulkAddToSiteSchema(pricedItemIds: string[]) {
+  return z.object({
+    purchasingGroupId: z.uuid().nullish(),
+    prices: z.object(
+      Object.fromEntries(
+        pricedItemIds.map((id) => [id, zodCurrencyField({ required: 'A standard price is needed', positive: true })]),
+      ),
+    ),
+  });
+}
 
 export type ReplenishmentFormValues = z.input<ReturnType<typeof buildReplenishmentSchema>>;
 export type ReplenishmentFormData = z.output<ReturnType<typeof buildReplenishmentSchema>>;
@@ -225,7 +255,8 @@ export type AddToSiteFormData = z.output<ReturnType<typeof buildAddToSiteSchema>
 export type AddToLeSiteFormValues = z.input<ReturnType<typeof buildAddToLeSiteSchema>>;
 export type AddToLeSiteFormData = z.output<ReturnType<typeof buildAddToLeSiteSchema>>;
 export type BlockSiteItemFormData = z.infer<typeof blockSiteItemSchema>;
-export type BulkAddToSiteFormData = z.infer<typeof bulkAddToSiteSchema>;
+export type BulkAddToSiteFormValues = z.input<ReturnType<typeof buildBulkAddToSiteSchema>>;
+export type BulkAddToSiteFormData = z.output<ReturnType<typeof buildBulkAddToSiteSchema>>;
 
 export type ReplenishmentPayload =
   | { replenishment: typeof ReplenishmentMethodValues.MANUAL }
@@ -236,9 +267,16 @@ export type ReplenishmentPayload =
       maxStock: number;
     };
 
-export type AddToSitePayload = ReplenishmentPayload & { purchasingGroupId?: string };
+export type AddToSitePayload = ReplenishmentPayload & StartingValuationPayload & { purchasingGroupId?: string };
 
-export type BulkAddToSiteItem = { inventoryItemId: string } & ReplenishmentPayload;
+export type BulkAddToSiteItem = { inventoryItemId: string; valuationPrice?: CurrencyValue } & ReplenishmentPayload;
+
+// An item whose starting price a bulk add asks for
+export interface BulkAddPricedItem {
+  inventoryItemId: string;
+  name: string;
+  uomSymbol: string;
+}
 
 export interface BulkAddToSitePayload {
   purchasingGroupId?: string;
@@ -250,6 +288,8 @@ export interface CandidateReplenishment {
   safetyStock?: number;
   reorderPoint?: number;
   maxStock?: number;
+  // What one stock unit is worth to begin with, once typed
+  valuationPrice?: CurrencyValue;
 }
 
 export const CANDIDATE_LEVELS = ['safetyStock', 'reorderPoint', 'maxStock'] as const;

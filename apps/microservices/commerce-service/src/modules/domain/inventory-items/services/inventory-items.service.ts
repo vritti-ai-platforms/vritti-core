@@ -30,8 +30,8 @@ import {
   inventoryItemSites,
   inventoryItems,
   SiteItemStatusValues,
+  siteItemStockValue,
   siteStockStatusMatchesSql,
-  siteStockValue,
   stockStatusCondition,
   stockStatusReadsOnOrder,
 } from '@/db/schema';
@@ -278,7 +278,7 @@ export class InventoryItemsDomainService {
   ): Promise<{ result: SiteStockTableItemDto[]; count: number }> {
     const filterFields: FieldMap = {
       ...InventoryItemsDomainService.SITE_FILTER_FIELD_MAP,
-      stockValue: { moneyExpression: compareMoney(siteStockValue, leCurrencyCode), type: 'number' },
+      stockValue: { moneyExpression: compareMoney(siteItemStockValue, leCurrencyCode), type: 'number' },
     };
     const orderBy = FilterProcessor.buildOrderBy(state.sort, {
       ...InventoryItemsDomainService.SEARCH_FIELD_MAP,

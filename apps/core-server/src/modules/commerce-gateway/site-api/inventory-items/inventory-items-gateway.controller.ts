@@ -26,6 +26,7 @@ import type { ItemValuationResponseDto } from '@commerce/inventory-item-sites/dt
 import type { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import type { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
 import type { SiteStockTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
+import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
 import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
 import { MoveSourcingRuleDto } from '@commerce/supplier-items/dto/request/move-sourcing-rule.dto';
@@ -75,6 +76,7 @@ import {
   ApiFindSourcingRuleMoveDefaults,
   ApiFindSourcingRulesTable,
   ApiFindValuation,
+  ApiFindValuationDefault,
   ApiGetCandidatesTable,
   ApiGetLedgerTable,
   ApiGetLotsTable,
@@ -384,6 +386,15 @@ export class SiteInventoryItemsGatewayController {
   findValuation(@Param('id', new ParseUUIDPipe()) id: string): Promise<ItemValuationResponseDto> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/setup/valuation`);
     return this.service.findValuation(id);
+  }
+
+  // Returns the price control an inventory item added to the current site starts with
+  @Get('setup/valuation-default')
+  @RequirePermission(SITE_INVENTORY_ITEMS.setup.view)
+  @ApiFindValuationDefault()
+  findValuationDefault(): Promise<ValuationDefaultResponseDto> {
+    this.logger.log('GET /commerce-api/site/inventory-items/setup/valuation-default');
+    return this.service.findValuationDefault();
   }
 
   // Returns location-wise stock aggregates for an inventory item (sourced from inventory_item_quants)

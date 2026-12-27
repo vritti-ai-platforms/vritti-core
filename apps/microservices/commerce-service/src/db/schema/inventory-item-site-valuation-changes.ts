@@ -20,6 +20,7 @@ export const inventoryItemSiteValuationChanges = commerceSchema.table(
     value: bigint('value', { mode: 'bigint' }),
     priceBefore: bigint('price_before', { mode: 'bigint' }),
     priceAfter: bigint('price_after', { mode: 'bigint' }).notNull(),
+    valueAfter: bigint('value_after', { mode: 'bigint' }),
     priceDifference: bigint('price_difference', { mode: 'bigint' }).notNull().default(0n),
     uncoveredDifference: bigint('uncovered_difference', { mode: 'bigint' }).notNull().default(0n),
     sourceType: costSourceTypeEnum('source_type'),

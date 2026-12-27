@@ -25,6 +25,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { SiteStockTableRowDto } from './dto/entity/site-stock-table-row.dto';
+import type { SiteValuationDefaultDto } from './dto/entity/site-valuation-default.dto';
 import { SiteInventoryItemsService } from './services/inventory-items-root.service';
 
 @Controller()
@@ -40,17 +41,21 @@ export class InventoryItemsRootController {
   @MessagePattern({ cmd: 'site.inventoryItems.setup.create' })
   addToSite(
     @DiscriminatedPayload('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`site.inventoryItems.setup.create — inventoryItemId: ${dto.inventoryItemId}`);
-    return this.rootService.addToSite(dto);
+    return this.rootService.addToSite(dto, headers);
   }
 
   // Adds the picked items to the current site, each with how it is restocked here, bought by the chosen purchasing
   // group, else the organization's default; refused whole, naming each item that cannot be added
   @MessagePattern({ cmd: 'site.inventoryItems.setup.bulkCreate' })
-  bulkAddToSite(@Payload() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
+  bulkAddToSite(
+    @Payload() dto: BulkCreateSiteItemsDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`site.inventoryItems.setup.bulkCreate — ${dto.items.length} selected`);
-    return this.rootService.bulkAddToSite(dto);
+    return this.rootService.bulkAddToSite(dto, headers);
   }
 
   // Changes how the current site replenishes an item
@@ -147,6 +152,13 @@ export class InventoryItemsRootController {
   findValuation(@Payload() dto: SiteItemRefDto, @RpcNatsHeaders() headers: NatsHeaders): Promise<ItemValuationDto> {
     this.logger.log(`site.inventoryItems.setup.findValuation — inventoryItemId: ${dto.inventoryItemId}`);
     return this.itemValuationService.find(dto.inventoryItemId, headers.siteId, headers.leCurrencyCode);
+  }
+
+  // Returns the price control an item added to the current site starts with
+  @MessagePattern({ cmd: 'site.inventoryItems.setup.findValuationDefault' })
+  findValuationDefault(@RpcNatsHeaders() headers: NatsHeaders): Promise<SiteValuationDefaultDto> {
+    this.logger.log('site.inventoryItems.setup.findValuationDefault');
+    return this.rootService.findValuationDefault(headers);
   }
 
   // Removes an item from the current site

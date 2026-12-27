@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
+import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -20,6 +21,15 @@ export class BulkSiteItemDto {
   @ApiProperty({ description: 'The inventory item to add', format: 'uuid' })
   @IsUUID('7')
   inventoryItemId: string;
+
+  @ApiPropertyOptional({
+    type: CurrencyAmountDto,
+    description:
+      "What one stock unit is worth to begin with, in the legal entity's currency; needed where the legal entity keeps standard prices",
+  })
+  @IsOptional()
+  @IsCurrency()
+  valuationPrice?: CurrencyAmountDto;
 }
 
 // A row whose replenishment names neither method, which fails on it

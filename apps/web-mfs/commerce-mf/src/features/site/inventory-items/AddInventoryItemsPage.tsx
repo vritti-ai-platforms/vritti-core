@@ -22,13 +22,15 @@ import {
   replenishmentOf,
   useCandidateReplenishments,
   useCandidateReplenishmentsStore,
+  useCandidateValuationDefault,
 } from '@/providers/site-items/CandidateReplenishmentsProvider';
 import { inventoryItemTypeConfig, inventoryItemTypeOptions } from '@/schemas/inventory-items';
 import type { BulkAddToSiteItem, SiteItemCandidateRow } from '@/schemas/site-items';
 import { CategoryFilter } from '@/selectors/category';
 import { inventoryItemsPath } from '@/utils/featurePaths';
+import { CandidatePriceCell } from './add-items/CandidatePriceCell';
 import { CandidateReplenishmentCell, CandidateReplenishmentHeader } from './add-items/CandidateReplenishmentCell';
-import { BulkAddToSiteForm } from './forms/BulkAddToSiteForm';
+import { BulkAddToSiteForm, NO_PRICED_ITEMS } from './forms/BulkAddToSiteForm';
 
 type FieldError = { field: string; message: string };
 
@@ -86,6 +88,14 @@ const COLUMNS: ColumnDef<SiteItemCandidateRow>[] = [
     enableSorting: false,
     cell: ({ row }) => <CandidateReplenishmentCell row={row} />,
   },
+  {
+    id: 'valuationPrice',
+    header: 'Starting Price',
+    size: 200,
+    meta: { label: 'Starting Price' },
+    enableSorting: false,
+    cell: ({ row }) => <CandidatePriceCell row={row} />,
+  },
 ];
 
 // The server's reason for each row it refused, keyed by item, from a refused bulk add's field errors
@@ -104,12 +114,14 @@ interface AddSelectedItemsButtonProps {
   onAdd: () => void;
 }
 
-// Adds the selected items; besides the edited row, the only part of the page that re-renders on every typed level, to
-// say whether each selected item can be added as entered
+// Adds the selected items; besides the edited row, the only part of the page that re-renders on every typed level or
+// price, to say whether each selected item can be added as entered. It waits for the price control the site's legal
+// entity gives new items, which decides whether a row needs its price
 const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ selected, onAdd }) => {
   const entered = useCandidateReplenishments((state) => state.entered);
   const refused = useCandidateReplenishments((state) => state.refused);
-  const invalid = selected.filter((row) => isCandidateBlocked({ entered, refused }, row)).length;
+  const { defaultPriceControl, loading } = useCandidateValuationDefault();
+  const invalid = selected.filter((row) => isCandidateBlocked({ entered, refused }, row, defaultPriceControl)).length;
   const addTip =
     selected.length === 0
       ? 'Select the items to add'
@@ -123,6 +135,7 @@ const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ selecte
       startAdornment={<ListPlus className="size-4" />}
       disabled={addTip !== ''}
       disabledTip={addTip}
+      isLoading={loading}
       onClick={onAdd}
     >
       {addTip === '' ? `Add ${pluralize('Item', selected.length, true)}` : 'Add Items'}
@@ -138,6 +151,7 @@ const AddInventoryItemsContent = () => {
   const query = useInventoryItemCandidatesTable();
   const replenishments = useCandidateReplenishmentsStore();
   const addDialog = useDataDialog<BulkAddToSiteItem[]>();
+  const { defaultPriceControl } = useCandidateValuationDefault();
 
   const candidatesTable = useDataTable({
     columns: COLUMNS,
@@ -151,13 +165,13 @@ const AddInventoryItemsContent = () => {
   });
   const { selection } = candidatesTable;
 
-  // Opens the dialog choosing the purchasing group, with every selected item (from whichever page it was picked on) and
-  // its replenishment — the button is enabled only when each can be added as entered
+  // Opens the dialog choosing the purchasing group, with every selected item (from whichever page it was picked on), its
+  // replenishment and its starting price — the button is enabled only when each can be added as entered
   function handleAdd() {
     const state = replenishments.getState();
     addDialog.open(
       selection.rows.flatMap((row) => {
-        const check = checkCandidate(row, replenishmentOf(state, row));
+        const check = checkCandidate(row, replenishmentOf(state, row), defaultPriceControl);
         return check.valid ? [check.item] : [];
       }),
     );
@@ -167,7 +181,7 @@ const AddInventoryItemsContent = () => {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Add Items"
-        description="The organization's items this site does not carry yet — pick them and how the site restocks each, then add them in one go"
+        description="The organization's items this site does not carry yet — pick them, how the site restocks each and what each is worth to begin with, then add them in one go"
         actions={
           <Button variant="outline" size="sm" onClick={() => itemsPath && navigate(itemsPath)}>
             Cancel
@@ -212,11 +226,12 @@ const AddInventoryItemsContent = () => {
         icon={ListPlus}
         title="Add Items"
         description={(items) =>
-          `Add ${pluralize('item', items.length, true)} to this site, restocked as set on each row.`
+          `Add ${pluralize('item', items.length, true)} to this site, restocked and priced as set on each row.`
         }
         render={(close, items) => (
           <BulkAddToSiteForm
             items={items}
+            pricedItems={NO_PRICED_ITEMS}
             onSuccess={() => {
               close();
               selection.clear();

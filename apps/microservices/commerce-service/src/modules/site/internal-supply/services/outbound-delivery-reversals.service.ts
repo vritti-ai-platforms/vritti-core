@@ -10,6 +10,8 @@ import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/se
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
+import { valueAt } from '@domain/inventory-item-sites/services/valuation-math';
 import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -69,6 +71,7 @@ export class OutboundDeliveryReversalsService {
     private readonly supplierBillingHoldsService: SupplierBillingHoldsDomainService,
     private readonly supplierBillingPaymentsService: SupplierBillingPaymentsDomainService,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
+    private readonly itemValuationService: ItemValuationDomainService,
   ) {}
 
   // Takes the delivery back in one transaction, at the supplying site the request is in
@@ -246,10 +249,22 @@ export class OutboundDeliveryReversalsService {
       });
     }
     for (const [inventoryItemId, rows] of Object.entries(_.groupBy(stock, 'inventoryItemId'))) {
+      const quantity = Decimal.sum(0, ...rows.map((row) => row.quantity));
+      const value = await this.itemValuationService.applyReturn(
+        {
+          inventoryItemId,
+          siteId: delivery.siteId,
+          sourceType: CostSourceTypeValues.OUTBOUND_DELIVERY,
+          sourceId: delivery.id,
+        },
+        quantity,
+        rows.reduce((sum, row) => sum + valueAt(row.quantity, row.unitCost), 0n),
+      );
       await this.ledgerService.createEntry({
         inventoryItemId,
         type: InventoryItemLedgerTypeValues.ORDER_CANCEL,
-        quantity: rows.reduce((sum, row) => sum.plus(row.quantity), new Decimal(0)).toNumber(),
+        quantity: quantity.toNumber(),
+        value,
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: delivery.id,
         notes: `Delivery ${delivery.deliveryNumber} taken back`,
