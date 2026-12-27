@@ -5,6 +5,7 @@ import {
   date,
   decimal,
   index,
+  jsonb,
   QueryBuilder,
   timestamp,
   uniqueIndex,
@@ -23,6 +24,13 @@ import { inventoryItemMrps, mrpStratum } from './inventory-item-mrps';
 import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
 
+// One quantity break of a supplier's price: ordering at least this much of the supplier item's unit brings the unit
+// price to this, in minor units of the price's currency written as text; a price keeps them lowest quantity first
+export interface SupplierPriceScale {
+  fromQty: number;
+  unitPrice: string;
+}
+
 export const supplierItemPrices = commerceSchema.table(
   'supplier_item_prices',
   {
@@ -40,6 +48,7 @@ export const supplierItemPrices = commerceSchema.table(
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
+    scales: jsonb('scales').$type<SupplierPriceScale[]>().notNull().default([]),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     source: supplierPriceSourceEnum('source').notNull().default('MANUAL'),

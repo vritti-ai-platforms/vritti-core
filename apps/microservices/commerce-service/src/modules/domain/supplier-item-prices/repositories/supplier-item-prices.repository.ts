@@ -24,7 +24,11 @@ import {
   type PurchaseType,
   parties,
   preferredInForce,
+  purchaseOrderItems,
+  purchaseOrders,
   type SupplierItemPrice,
+  type SupplierPriceScale,
+  supplierItemLastOrders,
   supplierItemPrices,
   supplierItems,
   supplierPoEnrollments,
@@ -36,13 +40,16 @@ export type SupplierItemPriceRow = SupplierItemPrice & { mrpAmount: bigint | nul
 
 export type PriceInForceRow = Pick<
   SupplierItemPrice,
-  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
+  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'scales' | 'validFrom'
 > & {
   supplierId: string;
   uomId: string;
   uomSymbol: string;
   mrpRank: number;
 };
+
+// What a site last ordered a supplier item at, with the order it was on
+export type LastOrderPriceRow = PriceInForceRow & { purchaseOrderId: string; poNumber: string; orderDate: string };
 
 export type RankedPrice = SupplierItemPrice & { mrpRank: number };
 
@@ -98,6 +105,13 @@ function inForceOn(onDate?: string): SQL {
     or(isNull(supplierItemPrices.validTo), gte(supplierItemPrices.validTo, day)),
   ) as SQL;
 }
+
+// A last order's MRP as the price MRP ranking reads it: an MRP is in the currency its order line is priced in
+const lastOrderMrp = {
+  supplierItemId: supplierItemLastOrders.supplierItemId,
+  currencyCode: purchaseOrderItems.currencyCode,
+  mrpId: supplierItemLastOrders.mrpId,
+};
 
 export type PriceStartingOnRow = { supplierItemId: string; siteId: string | null; mrpId: string | null };
 
@@ -216,6 +230,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         currencyCode: supplierItemPrices.currencyCode,
         schemeBuyQty: supplierItemPrices.schemeBuyQty,
         schemeFreeQty: supplierItemPrices.schemeFreeQty,
+        scales: supplierItemPrices.scales,
         validFrom: supplierItemPrices.validFrom,
         supplierId: supplierItems.supplierId,
         uomId: supplierItems.uomId,
@@ -233,6 +248,66 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
           inForceOn(onDate),
         ),
       );
+  }
+
+  // Names the line a site last ordered a supplier item on in a purchasing organization, at one MRP or at none
+  async setLastOrder(order: {
+    supplierItemId: string;
+    purchasingOrganizationId: string;
+    siteId: string;
+    mrpId: string | null;
+    purchaseOrderItemId: string;
+  }): Promise<void> {
+    const { purchaseOrderItemId, ...key } = order;
+    const [existing] = await this.db
+      .select({ id: supplierItemLastOrders.id })
+      .from(supplierItemLastOrders)
+      .where(
+        and(
+          eq(supplierItemLastOrders.supplierItemId, key.supplierItemId),
+          eq(supplierItemLastOrders.purchasingOrganizationId, key.purchasingOrganizationId),
+          eq(supplierItemLastOrders.siteId, key.siteId),
+          key.mrpId ? eq(supplierItemLastOrders.mrpId, key.mrpId) : isNull(supplierItemLastOrders.mrpId),
+        ),
+      )
+      .limit(1);
+    if (existing) {
+      await this.db
+        .update(supplierItemLastOrders)
+        .set({ purchaseOrderItemId })
+        .where(eq(supplierItemLastOrders.id, existing.id));
+      return;
+    }
+    await this.db.insert(supplierItemLastOrders).values(order);
+  }
+
+  // What the site last ordered each of the suppliers' items of an inventory item in one unit at, in its purchasing
+  // organization, for the MRP asked (the item's current when none is) or at no MRP: the line named there, at the price
+  // the supplier quoted it in, with no quantity breaks
+  findLastOrderPricesAtSite(
+    inventoryItemId: string,
+    uomId: string,
+    supplierIds: string[],
+    at: PriceAtSite,
+  ): Promise<LastOrderPriceRow[]> {
+    return this.lastOrderPrices(at).where(
+      and(
+        eq(supplierItems.inventoryItemId, inventoryItemId),
+        eq(supplierItems.uomId, uomId),
+        inArray(supplierItems.supplierId, supplierIds),
+        this.lastOrderedAt(at),
+      ),
+    );
+  }
+
+  // What the site last ordered one supplier item at in its purchasing organization for the MRP asked (the item's
+  // current when none is), before one ordered at no MRP, if it has ordered it so
+  async findLastOrderPrice(supplierItemId: string, at: PriceAtSite): Promise<LastOrderPriceRow | undefined> {
+    const [row] = await this.lastOrderPrices(at)
+      .where(and(eq(supplierItems.id, supplierItemId), this.lastOrderedAt(at)))
+      .orderBy(mrpRank(lastOrderMrp, at.mrpId))
+      .limit(1);
+    return row;
   }
 
   // Returns true when the stratum has a row starting on or after the date
@@ -474,5 +549,44 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       )
       .where(eq(supplierItems.id, supplierItemId));
     return rows.map((row) => row.siteId);
+  }
+
+  // The last orders a site reads: its own in the purchasing organization, for the MRP asked or at no MRP
+  private lastOrderedAt(at: PriceAtSite): SQL {
+    return and(
+      eq(supplierItemLastOrders.purchasingOrganizationId, at.purchasingOrgId),
+      eq(supplierItemLastOrders.siteId, at.siteId),
+      sql`${mrpRank(lastOrderMrp, at.mrpId)} < 2`,
+    ) as SQL;
+  }
+
+  // The lines sites last ordered supplier items on, shaped as the prices in force are — the price in the currency the
+  // supplier quoted the line in, its scheme, and no quantity breaks — with the order each is on
+  private lastOrderPrices(at: PriceAtSite) {
+    return this.db
+      .select({
+        siteId: sql<string | null>`${supplierItemLastOrders.siteId}`,
+        mrpId: supplierItemLastOrders.mrpId,
+        mrpRank: mrpRank(lastOrderMrp, at.mrpId),
+        unitPrice:
+          sql<bigint>`coalesce(${purchaseOrderItems.sourceUnitPrice}, ${purchaseOrderItems.unitPrice})`.mapWith(BigInt),
+        currencyCode: sql<string>`coalesce(${purchaseOrderItems.sourceCurrencyCode}, ${purchaseOrderItems.currencyCode})`,
+        schemeBuyQty: purchaseOrderItems.schemeBuyQty,
+        schemeFreeQty: purchaseOrderItems.schemeFreeQty,
+        scales: sql<SupplierPriceScale[]>`'[]'::jsonb`,
+        validFrom: purchaseOrders.orderDate,
+        supplierId: supplierItems.supplierId,
+        uomId: supplierItems.uomId,
+        uomSymbol: uom.symbol,
+        purchaseOrderId: purchaseOrders.id,
+        poNumber: purchaseOrders.poNumber,
+        orderDate: purchaseOrders.orderDate,
+      })
+      .from(supplierItemLastOrders)
+      .innerJoin(supplierItems, eq(supplierItems.id, supplierItemLastOrders.supplierItemId))
+      .innerJoin(uom, eq(uom.id, supplierItems.uomId))
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierItemLastOrders.purchaseOrderItemId))
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+      .$dynamic();
   }
 }

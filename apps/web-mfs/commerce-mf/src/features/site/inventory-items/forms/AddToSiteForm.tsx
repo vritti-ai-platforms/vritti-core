@@ -34,8 +34,10 @@ interface AddToSiteFormProps {
 
 // Adds an item the current site does not carry, with how the site replenishes it, which lets the site buy and stock it
 export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, onCancel }) => {
-  // The item's primary unit: the row's, or the picked option's once one is picked
-  const [unit, setUnit] = useState(item && { uomSymbol: item.uomSymbol, allowDecimal: item.uomAllowDecimal });
+  // The item's primary unit and tracking: the row's, or the picked option's once one is picked
+  const [unit, setUnit] = useState(
+    item && { uomSymbol: item.uomSymbol, allowDecimal: item.uomAllowDecimal, tracking: item.tracking },
+  );
   const defaultPriceControl = useSiteValuationDefault().data?.defaultPriceControl;
   const form = useForm<AddToSiteFormValues, unknown, AddToSiteFormData>({
     resolver: (values, context, options) =>
@@ -91,7 +93,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             <InventoryItemSelector
               name="inventoryItemId"
               notAtSiteId={siteId}
-              fieldKeys={{ descriptionKey: 'sku' }}
+              fieldKeys={{ descriptionKey: 'sku', additionalKeys: 'uomSymbol,allowDecimal,tracking' }}
               renderOption={({ option, selected, onSelect }) => (
                 <SingleSelectRow
                   name={option.label}
@@ -131,6 +133,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
           valuationSection({
             uomSymbol: unit.uomSymbol,
             currencyCode: workspaceCurrency,
+            tracking: unit.tracking,
             priceControl,
             defaultPriceControl,
           })}

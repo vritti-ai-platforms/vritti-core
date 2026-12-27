@@ -214,11 +214,12 @@ export function buildAddToSiteSchema(bounds: ReplenishmentBounds, defaultPriceCo
     .and(buildReplenishmentSchema(bounds));
 }
 
-// Adds the item to a site picked from those of the legal entity that do not carry it
-export function buildAddToLeSiteSchema(bounds: ReplenishmentBounds) {
+// Adds the item to a site picked from those of the legal entity that do not carry it; a price control left out is the
+// legal entity's
+export function buildAddToLeSiteSchema(bounds: ReplenishmentBounds, defaultPriceControl?: PriceControl) {
   return z
     .object({ siteId: z.uuid('Site is required'), purchasingGroupId: z.uuid().nullish(), ...startingValuationFields })
-    .superRefine((valuation, ctx) => refineStartingValuation(valuation, ctx))
+    .superRefine((valuation, ctx) => refineStartingValuation(valuation, ctx, defaultPriceControl))
     .and(buildReplenishmentSchema(bounds));
 }
 

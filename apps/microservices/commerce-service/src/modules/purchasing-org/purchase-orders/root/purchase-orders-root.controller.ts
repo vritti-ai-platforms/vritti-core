@@ -1,6 +1,7 @@
 import type { PurchaseOrderDto } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
 import type { PurchaseOrderCountsDto } from '@domain/purchase-orders/dto/entity/purchase-order-counts.dto';
 import type { PurchaseOrderDetailDto } from '@domain/purchase-orders/dto/entity/purchase-order-detail.dto';
+import type { PurchaseOrderSupplySitesDto } from '@domain/purchase-orders/dto/entity/purchase-order-supply-sites.dto';
 import { ChangePurchaseOrderExchangeRateDto } from '@domain/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@domain/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { SetPurchaseOrderConversionRateDto } from '@domain/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
@@ -109,6 +110,14 @@ export class PoPurchaseOrdersRootController {
   findById(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<PurchaseOrderDetailDto> {
     this.logger.log(`po.purchaseOrders.findById — id: ${data.id}`);
     return this.service.findById(data.id, headers.userId || null);
+  }
+
+  // Returns the site a purchase order is for and, when its supplier is one of our sites, the site that supplies it
+  @MessagePattern({ cmd: 'po.purchaseOrders.findSupplySites' })
+  async findSupplySites(@Payload() data: { id: string }): Promise<PurchaseOrderSupplySitesDto> {
+    this.logger.log(`po.purchaseOrders.findSupplySites — id: ${data.id}`);
+    const po = await this.purchaseOrdersService.findDetailOrThrow(data.id);
+    return { siteId: po.siteId, supplyingSiteId: po.supplyingSiteId, currencyCode: po.currencyCode };
   }
 
   // Returns one page of the purchase orders of the purchasing organization's sites the caller's purchasing groups reach

@@ -29,6 +29,7 @@ export type SupplierPickerProps<TClearable extends boolean = false> =
       pricedItemId: string;
       pricedUomId?: string;
       pricedUomSymbol?: string;
+      pricedQuantity?: number;
       pricedOnDate?: string;
     });
 

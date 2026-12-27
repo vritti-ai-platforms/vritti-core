@@ -17,6 +17,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import {
   buildUpdatePurchaseOrderItemSchema,
+  OWN_SITE_PRICE_TIP,
   type PurchaseOrderDetail,
   type PurchaseOrderItemData,
   type UpdatePurchaseOrderItemFormData,
@@ -43,9 +44,15 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
   onSuccess,
   onCancel,
 }) => {
+  const toOwnSite = purchaseOrder.supplyingSiteId !== null;
   const schema = useMemo(
-    () => buildUpdatePurchaseOrderItemSchema({ orderDate: purchaseOrder.orderDate, minQty: item.receivedQty }),
-    [purchaseOrder.orderDate, item.receivedQty],
+    () =>
+      buildUpdatePurchaseOrderItemSchema({
+        orderDate: purchaseOrder.orderDate,
+        minQty: item.receivedQty,
+        toOwnSite,
+      }),
+    [purchaseOrder.orderDate, item.receivedQty, toOwnSite],
   );
   const form = useForm<UpdatePurchaseOrderItemFormData>({
     resolver: zodResolver(schema),
@@ -107,7 +114,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         id: purchaseOrder.id,
         itemId: item.id,
         uomQty: data.uomQty,
-        unitPrice: data.unitPrice as CurrencyValue | undefined,
+        ...(toOwnSite ? {} : { unitPrice: data.unitPrice as CurrencyValue | undefined }),
         isEstimatedPrice: data.isEstimatedPrice,
         ...(purchaseOrder.canAddItemMrps
           ? data.mrp?.value === item.mrp?.value
@@ -163,11 +170,15 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
           label={sourceCurrency ? `Unit Price (${sourceCurrency})` : 'Unit Price'}
           currencyCode={priceCurrency}
           placeholder="Enter unit price"
+          disabled={toOwnSite}
+          disabledTip={OWN_SITE_PRICE_TIP}
         />
         <Switch
           name="isEstimatedPrice"
           label="Estimated price"
           description="The supplier's invoice brings the actual price."
+          disabled={toOwnSite}
+          disabledTip={OWN_SITE_PRICE_TIP}
         />
         {sourceCurrency && (
           <ConversionPreview
@@ -213,7 +224,13 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
 
       <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3">
-          <Switch name="hasScheme" label="Free goods scheme" description="Supplier ships bonus units on this item." />
+          <Switch
+            name="hasScheme"
+            label="Free goods scheme"
+            description="Supplier ships bonus units on this item."
+            disabled={toOwnSite}
+            disabledTip={OWN_SITE_PRICE_TIP}
+          />
         </div>
         {hasScheme && (
           <>

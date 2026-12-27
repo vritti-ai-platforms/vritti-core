@@ -1,6 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
+export class PurchaseOrderItemPriceStepResponseDto {
+  @ApiProperty() stepNumber: number;
+  @ApiProperty({ description: 'ELEMENT for a price element, SUBTOTAL for a running total' }) kind: string;
+  @ApiProperty() name: string;
+  @ApiPropertyOptional({ nullable: true, description: 'What the step was taken of, in minor units' })
+  basis: string | null;
+  @ApiPropertyOptional({ nullable: true }) percent: number | null;
+  @ApiPropertyOptional({ nullable: true, description: 'The amount per unit, in minor units' }) rate: string | null;
+  @ApiProperty({ description: 'What the step came to, in minor units' }) value: string;
+  @ApiProperty() isReplaced: boolean;
+  @ApiProperty() isStatistical: boolean;
+  @ApiProperty() isExcluded: boolean;
+  @ApiProperty() isTax: boolean;
+}
+
 export class PurchaseOrderItemResponseDto {
   @ApiProperty({ description: 'Purchase order item ID' })
   id: string;
@@ -131,6 +146,22 @@ export class PurchaseOrderItemResponseDto {
 
   @ApiProperty({ description: 'Whether the unit price is an estimate the invoice replaces' })
   isEstimatedPrice: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: () => [PurchaseOrderItemPriceStepResponseDto],
+    description:
+      "The steps of the supplying company's pricing scheme that priced the line, for everything the order takes of its item; null when no catalog priced it",
+  })
+  priceSteps: PurchaseOrderItemPriceStepResponseDto[] | null;
+
+  @ApiPropertyOptional({
+    enum: ['PRICE_LIST', 'LAST_ORDER', 'QUOTATION', 'MANUAL', 'CATALOG'],
+    nullable: true,
+    description:
+      "Where the unit price came from: the supplier's price in force, what the site last ordered the item at, a quotation line, entered by hand, or the supplying company's catalog; null when the line carries no price or it was not recorded",
+  })
+  priceSource: string | null;
 
   @ApiProperty({ type: CurrencyAmountDto, description: "Line total spread over the item's primary unit" })
   primaryUomUnitPrice: CurrencyAmountDto;

@@ -9,18 +9,20 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useSetItemValuation } from '@/hooks/site/inventory-items';
+import type { InventoryTracking } from '@/schemas/inventory-items';
 import {
   type ItemValuationData,
-  PriceControlValues,
   priceControlOptions,
   type SetItemValuationFormData,
   type SetItemValuationFormInput,
   setItemValuationSchema,
+  valuedPerBatchBlock,
 } from '@/schemas/item-valuation';
 
 interface ItemValuationDialogProps {
   valuation: ItemValuationData;
   uomSymbol: string;
+  tracking: InventoryTracking;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -28,6 +30,7 @@ interface ItemValuationDialogProps {
 export const ItemValuationDialog: React.FC<ItemValuationDialogProps> = ({
   valuation,
   uomSymbol,
+  tracking,
   onSuccess,
   onCancel,
 }) => {
@@ -41,6 +44,7 @@ export const ItemValuationDialog: React.FC<ItemValuationDialogProps> = ({
     },
   });
   const priceControl = useWatch({ control: form.control, name: 'priceControl' });
+  const perBatchBlock = valuedPerBatchBlock(tracking, priceControl);
   const setMutation = useSetItemValuation({ onSuccess });
 
   return (
@@ -57,8 +61,8 @@ export const ItemValuationDialog: React.FC<ItemValuationDialogProps> = ({
           name="valuedPerBatch"
           label="Valued Per Batch"
           description="Stock leaves at the cost of the batch it is taken from"
-          disabled={priceControl === PriceControlValues.STANDARD}
-          disabledTip="A standard price is one price for every batch"
+          disabled={perBatchBlock !== undefined}
+          disabledTip={perBatchBlock}
         />
       </div>
       <DialogActions>

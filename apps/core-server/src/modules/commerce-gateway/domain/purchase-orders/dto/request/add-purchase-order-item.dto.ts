@@ -38,13 +38,14 @@ export class AddPurchaseOrderItemDto {
   @IsCurrency()
   mrp?: CurrencyAmountDto;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     type: CurrencyAmountDto,
     description:
-      "Unit price in the PO currency, or in another of the supplier's currencies to be converted at the PO's rate for it",
+      "Unit price in the PO currency, or in another of the supplier's currencies to be converted at the PO's rate for it. Required, except on an order to one of our own sites, whose lines the supplying company's catalog prices",
   })
+  @IsOptional()
   @IsCurrency()
-  unitPrice: CurrencyAmountDto;
+  unitPrice?: CurrencyAmountDto;
 
   @ApiPropertyOptional({
     description:

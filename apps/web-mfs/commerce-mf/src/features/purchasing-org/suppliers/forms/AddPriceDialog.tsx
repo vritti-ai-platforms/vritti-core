@@ -10,12 +10,14 @@ import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { priceScalesSection } from '@/components/suppliers/forms/priceScalesSection';
 import { useAddSupplierItemPrice } from '@/hooks/purchasing-org/suppliers';
 import {
   type AddSupplierItemPriceFormData,
   type AddSupplierItemPricePayload,
   addSupplierItemPriceSchema,
+  priceScalesPayload,
 } from '@/schemas/suppliers';
 import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { SiteSelector } from '@/selectors/site';
@@ -52,6 +54,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     resolver: zodResolver(addSupplierItemPriceSchema),
     defaultValues: {
       note: '',
+      scales: [],
       ...(prefill?.supplierItemId ? { supplierItemId: prefill.supplierItemId } : {}),
       ...(prefill?.siteId ? { siteId: prefill.siteId } : {}),
       ...(prefill?.validFrom ? { validFrom: prefill.validFrom } : {}),
@@ -59,6 +62,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     },
   });
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
+  const scales = useFieldArray({ control: form.control, name: 'scales', keyName: '_key' });
   // The supplier item picked, whose item and unit its MRP is for
   const itemPicker = useContextState<PlainSupplierItemOption>({});
   const item = itemPicker.selectedOption?.additionals;
@@ -66,11 +70,16 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   // A price is in one of the supplier's currencies, and its MRP is one printed in that currency
   const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? currencyCode;
   const mrpPicker = useContextState<InventoryItemMrpOption>({});
-  // switching the price's currency drops an MRP printed in another
-  const dropMrpInOtherCurrency = (price: CurrencyValue) => {
+  // switching the price's currency drops an MRP printed in another, and moves its quantity breaks to the new one
+  const followPriceCurrency = (price: CurrencyValue) => {
     if (mrpPicker.selectedOption && mrpPicker.selectedOption.additionals.currencyCode !== price.currency) {
       form.resetField('mrpId');
     }
+    form.getValues('scales').forEach((scale, index) => {
+      if (scale.unitPrice && scale.unitPrice.currency !== price.currency) {
+        form.setValue(`scales.${index}.unitPrice`, { ...scale.unitPrice, currency: price.currency });
+      }
+    });
   };
 
   const addMutation = useAddSupplierItemPrice(supplierId, { onSuccess });
@@ -89,6 +98,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
           mrpId: data.mrpId,
           schemeBuyQty: data.schemeBuyQty ?? undefined,
           schemeFreeQty: data.schemeFreeQty ?? undefined,
+          scales: priceScalesPayload(data.scales, currency),
           validFrom: data.validFrom,
           validTo: data.validTo,
           note: data.note || undefined,
@@ -110,7 +120,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             label="Unit Price"
             currencies={currencyCodes}
             defaultCurrencyCode={currencyCode}
-            onChange={dropMrpInOtherCurrency}
+            onChange={followPriceCurrency}
           />
           {item && (
             <InventoryItemMrpSelector
@@ -138,6 +148,12 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             <TextField name="schemeBuyQty" label="Buy Qty" type="number" integer positive placeholder="e.g. 9" />
             <TextField name="schemeFreeQty" label="Free Qty" type="number" integer positive placeholder="e.g. 1" />
           </FormSection>
+          {priceScalesSection({
+            rows: scales.fields,
+            onAdd: () => scales.append({ fromQty: null, unitPrice: undefined }),
+            onRemove: scales.remove,
+            currencyCode: currency,
+          })}
           <FormSection title="Note" contentClassName="block">
             <TextArea name="note" label="Note" placeholder="e.g. Quotation ref, negotiated terms" />
           </FormSection>

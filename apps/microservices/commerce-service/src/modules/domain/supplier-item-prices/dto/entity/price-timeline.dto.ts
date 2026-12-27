@@ -1,6 +1,7 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
 import type { PriceSpan } from '../../price-timeline';
+import { PriceScaleViewDto } from './supplier-item-price.dto';
 
 // A stretch of days one price is the one a line pays: the most specific in force then
 export class PriceTimelineSpanDto {
@@ -10,6 +11,8 @@ export class PriceTimelineSpanDto {
   unitPrice: CurrencyAmountDto;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The price's quantity breaks, lowest quantity first
+  scales: PriceScaleViewDto[];
   // Whether the price is the site's own (else the one for all its sites) and the MRP's own (else the one for any MRP)
   isSiteOwn: boolean;
   isMrpOwn: boolean;
@@ -30,6 +33,7 @@ export class PriceTimelineSpanDto {
     dto.unitPrice = CurrencyAmountDto.from(price.unitPrice, price.currencyCode);
     dto.schemeBuyQty = price.schemeBuyQty;
     dto.schemeFreeQty = price.schemeFreeQty;
+    dto.scales = price.scales.map((scale) => PriceScaleViewDto.from(scale, price.currencyCode));
     dto.isSiteOwn = price.siteId !== null;
     dto.isMrpOwn = price.mrpId !== null;
     dto.source = price.source;

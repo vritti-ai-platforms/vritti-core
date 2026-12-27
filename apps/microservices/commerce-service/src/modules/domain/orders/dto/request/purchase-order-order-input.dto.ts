@@ -4,10 +4,12 @@ import type { FrozenPriceStep } from '@/db/schema';
 export interface PurchaseOrderOrderLineInput {
   purchaseOrderItemId: string;
   inventoryItemId: string;
-  // In the item's stock unit
+  // In the sales unit of the product the line is of
   quantity: number;
-  // Per stock unit, in minor units of the order's currency; 0 between sites of one legal entity
+  // Per sales unit, in minor units of the order's currency
   unitPrice: bigint;
+  // How much of the item's stock one sales unit holds
+  stockUnitsPerSalesUnit: number;
   // The product the supplying company's catalog sells the item as, which the line is of and named for
   offeringId: string;
   offeringVariantId: string;

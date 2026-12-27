@@ -1,6 +1,4 @@
 import type { PurchaseOrderItemDto } from '@domain/purchase-order-items/dto/entity/purchase-order-item.dto';
-import { AddPurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/add-purchase-order-item.dto';
-import { UpdatePurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/update-purchase-order-item.dto';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrderScheduleLineRefDto } from '@domain/purchase-orders/dto/request/purchase-order-schedule-line-ref.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -10,6 +8,11 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import type { PurchaseOrderItemDefaultsDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-with-display.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-item-defaults-query.dto';
+import {
+  AddPurchaseOrderLineDto,
+  RemovePurchaseOrderLineDto,
+  UpdatePurchaseOrderLineDto,
+} from '@/modules/site/purchase-orders/items/dto/request/purchase-order-line-writes.dto';
 import { PurchaseOrdersItemsService } from '@/modules/site/purchase-orders/items/services/purchase-orders-items.service';
 import type { PurchaseOrderScheduleLineDto } from '@/modules/site/purchase-orders/schedule-lines/dto/entity/purchase-order-schedule-line.dto';
 import { PurchaseOrdersScheduleLinesService } from '@/modules/site/purchase-orders/schedule-lines/services/purchase-orders-schedule-lines.service';
@@ -26,14 +29,14 @@ export class PoPurchaseOrdersItemsController {
 
   // Adds a line to a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.addItem' })
-  addItem(@Payload() dto: AddPurchaseOrderItemDto): Promise<CreateResponseDto<{ id: string }>> {
+  addItem(@Payload() dto: AddPurchaseOrderLineDto): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(`po.purchaseOrders.addItem — id: ${dto.purchaseOrderId}, item: ${dto.inventoryItemId}`);
     return this.service.addItem(dto);
   }
 
   // Updates a line of a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.updateItem' })
-  updateItem(@Payload() dto: UpdatePurchaseOrderItemDto): Promise<SuccessResponseDto> {
+  updateItem(@Payload() dto: UpdatePurchaseOrderLineDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.updateItem — id: ${dto.purchaseOrderId}, item: ${dto.itemId}`);
     return this.service.updateItem(dto);
   }
@@ -85,9 +88,9 @@ export class PoPurchaseOrdersItemsController {
 
   // Removes a line from a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.removeItem' })
-  removeItem(@Payload() data: { id: string; itemId: string }): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchaseOrders.removeItem — id: ${data.id}, item: ${data.itemId}`);
-    return this.service.removeItem(data.id, data.itemId);
+  removeItem(@Payload() dto: RemovePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.removeItem — id: ${dto.id}, item: ${dto.itemId}`);
+    return this.service.removeItem(dto);
   }
 
   // Takes a schedule line off a draft PO

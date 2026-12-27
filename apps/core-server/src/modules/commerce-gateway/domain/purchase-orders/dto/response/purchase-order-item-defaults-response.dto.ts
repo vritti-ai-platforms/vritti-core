@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
+export class LastOrderRefResponseDto {
+  @ApiProperty({ format: 'uuid' }) purchaseOrderId: string;
+  @ApiProperty({ example: 'PO-202611-0007' }) poNumber: string;
+  @ApiProperty({ description: 'The order date (YYYY-MM-DD)' }) orderDate: string;
+}
+
 export class PurchaseOrderItemDefaultsResponseDto {
   @ApiPropertyOptional({
     description:
@@ -36,11 +42,20 @@ export class PurchaseOrderItemDefaultsResponseDto {
   minOrderQuantity: number | null;
 
   @ApiPropertyOptional({
-    description: "The price in force at the site for the supplier's item in that unit and MRP",
+    description:
+      "The price in force at the site for the supplier's item in that unit and MRP; with none, what the site last ordered it at for that MRP",
     type: () => CurrencyAmountDto,
     nullable: true,
   })
   unitPrice: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    description:
+      'The purchase order unitPrice is read from when it is what the site last ordered the item at; null for a price in force, or no price',
+    type: () => LastOrderRefResponseDto,
+    nullable: true,
+  })
+  unitPriceLastOrder: LastOrderRefResponseDto | null;
 
   @ApiPropertyOptional({ type: Number, nullable: true })
   schemeBuyQty: number | null;

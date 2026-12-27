@@ -5,6 +5,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import type { PurchaseDetail, PurchaseItemTableRow, PurchaseSourcingAllocation } from '@/schemas/purchases';
+import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { EditAllocationDialog } from '../../forms/EditAllocationDialog';
 import { allocationState, releasedAllocationTip } from '../../purchaseState';
@@ -62,6 +63,9 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                 ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
                 : 'Priced on the supplier invoice'}
             </span>
+            {allocation.priceSource && (
+              <Badge variant="outline">{LINE_PRICE_SOURCE_LABEL[allocation.priceSource]}</Badge>
+            )}
             {allocation.orderDate && (
               <span className="text-sm text-muted-foreground">{`Order date ${fmt.date(allocation.orderDate).primary}`}</span>
             )}

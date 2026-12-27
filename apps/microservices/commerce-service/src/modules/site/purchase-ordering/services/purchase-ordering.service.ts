@@ -231,6 +231,8 @@ export class PurchaseOrderingService {
           uomId: line.allocation.uomId,
           mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(line.allocation)) ?? null,
           unitPrice: line.unitPrice,
+          // What was received or invoiced without an order names no source for its price
+          priceSource: null,
           scheme: this.schemeOf(line.allocation),
           scheduleLines: [
             {
@@ -398,6 +400,7 @@ export class PurchaseOrderingService {
           uomId: line.uomId,
           mrpId: line.mrpId,
           unitPrice: line.unitPrice,
+          priceSource: line.priceSource,
           scheme: { buyQty: line.schemeBuyQty, freeQty: line.schemeFreeQty, hasScheme: line.hasScheme },
           scheduleLines: (scheduleLines[line.id] ?? []).flatMap((scheduleLine) =>
             scheduleLine.purchaseItemAllocationId
@@ -594,6 +597,7 @@ export class PurchaseOrderingService {
           allocation.unitPrice === null && allocation.purchaseType !== null && transfersStock(allocation.purchaseType)
             ? 0n
             : this.allocationsRepository.requireUnitPrice(allocation),
+        priceSource: allocation.priceSource,
         scheme: this.schemeOf(allocation),
         scheduleLines: [
           {

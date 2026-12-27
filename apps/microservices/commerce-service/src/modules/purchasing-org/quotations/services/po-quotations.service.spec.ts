@@ -39,6 +39,7 @@ const line = (inventoryItemId: string, inventoryItemName: string, overrides: Rec
   matchingMrpId: null,
   schemeBuyQty: null,
   schemeFreeQty: null,
+  scales: [],
   ...overrides,
 });
 
@@ -458,16 +459,34 @@ describe('PoQuotationsService.addItem MRP', () => {
   };
   const quotedMrp = { currency: 'INR' as const, value: '35.72' };
 
+  it("stores the quoted price's quantity breaks lowest quantity first, and refuses ones in another currency", async () => {
+    const { service, addItem } = setup({ canAddMrps: true });
+    await service.addItem({
+      ...lineFields,
+      scales: [
+        { fromQty: 500, unitPrice: { currency: 'INR', value: '8.50' } },
+        { fromQty: 100, unitPrice: { currency: 'INR', value: '9.00' } },
+      ],
+    });
+    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', null, [
+      { fromQty: 100, unitPrice: '900' },
+      { fromQty: 500, unitPrice: '850' },
+    ]);
+    await expect(
+      service.addItem({ ...lineFields, scales: [{ fromQty: 100, unitPrice: { currency: 'USD', value: '9.00' } }] }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Quantity Breaks Not Valid' }) });
+  });
+
   it('keeps a quoted MRP on the line in minor units, recording nothing on the item', async () => {
     const { service, addItem } = setup({ canAddMrps: true });
     await service.addItem({ ...lineFields, mrp: quotedMrp });
-    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', 3572n);
+    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', 3572n, []);
   });
 
   it("takes one of the item's MRPs while the organization does not let the purchasing org record MRPs", async () => {
     const { service, addItem } = setup({ canAddMrps: false, recordedMrps: [3572n] });
     await service.addItem({ ...lineFields, mrp: quotedMrp });
-    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', 3572n);
+    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', 3572n, []);
   });
 
   it('refuses an MRP the item lacks while the organization does not let the purchasing org record MRPs', async () => {
@@ -492,6 +511,6 @@ describe('PoQuotationsService.addItem MRP', () => {
   it('adds a line without a code or MRP while the purchasing org may add neither', async () => {
     const { service, addItem } = setup({ canAddSupplierItems: false, canAddMrps: false });
     await service.addItem(lineFields);
-    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', null);
+    expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', null, []);
   });
 });

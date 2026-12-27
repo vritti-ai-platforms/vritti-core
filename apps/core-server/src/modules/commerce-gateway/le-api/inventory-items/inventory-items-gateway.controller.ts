@@ -8,6 +8,7 @@ import {
   type ReplenishmentDto,
 } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
+import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
@@ -44,6 +45,7 @@ import {
   ApiBlockSiteItem,
   ApiFindInventoryItemCounts,
   ApiFindSiteItemsTable,
+  ApiFindValuationDefault,
   ApiRemoveFromSite,
   ApiUnblockSiteItem,
   ApiUpdateReplenishment,
@@ -163,6 +165,15 @@ export class LeInventoryItemsGatewayController {
   ): Promise<SiteItemTableResponseDto> {
     this.logger.log(`GET /commerce-api/le/inventory-items/${id}/sites/table`);
     return this.service.findSiteItemsTable(id, userId, orgId, legalEntityId);
+  }
+
+  // Returns the price control an item added to one of the legal entity's sites starts with
+  @Get('sites/valuation-default')
+  @RequirePermission(LE_INVENTORY_ITEMS.sites.view)
+  @ApiFindValuationDefault()
+  findValuationDefault(): Promise<ValuationDefaultResponseDto> {
+    this.logger.log('GET /commerce-api/le/inventory-items/sites/valuation-default');
+    return this.service.findValuationDefault();
   }
 
   // Counts the item's suppliers, the legal entity's sites and the item's MRPs, one per tab of its detail page

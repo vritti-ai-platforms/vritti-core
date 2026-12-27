@@ -17,6 +17,7 @@ import {
   useSiteItemsTable,
   useUnblockLeSiteItem,
 } from '@/hooks/legal-entity/inventory-items';
+import type { InventoryTracking } from '@/schemas/inventory-items';
 import { stockStatusFilterOptions } from '@/schemas/inventory-items';
 import { type SiteItemRowData, SiteItemStatusValues } from '@/schemas/site-items';
 import { AddToLeSiteForm } from './forms/AddToLeSiteForm';
@@ -29,11 +30,18 @@ interface SitesTabProps {
   uomSymbol: string;
   // Whether the item's primary unit can be split; levels are whole numbers when it cannot
   uomAllowDecimal: boolean;
+  tracking: InventoryTracking;
 }
 
 // The legal entity's sites with how each carries the item: the stock each holds by location, what it is worth, and where
 // it sits against the site's levels; a site that does not carry it can have it added from its row
-export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, uomSymbol, uomAllowDecimal }) => {
+export const SitesTab: React.FC<SitesTabProps> = ({
+  inventoryItemId,
+  itemName,
+  uomSymbol,
+  uomAllowDecimal,
+  tracking,
+}) => {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const siteItemsTableQuery = useSiteItemsTable(inventoryItemId);
@@ -147,6 +155,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
                       siteId={row.original.siteId}
                       uomSymbol={uomSymbol}
                       allowDecimal={uomAllowDecimal}
+                      tracking={tracking}
                       onSuccess={close}
                       onCancel={close}
                     />
@@ -199,6 +208,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
       handleBlockedChange,
       inventoryItemId,
       itemName,
+      tracking,
       uomSymbol,
       uomAllowDecimal,
       unblockMutation,
@@ -273,6 +283,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, u
             inventoryItemId={inventoryItemId}
             uomSymbol={uomSymbol}
             allowDecimal={uomAllowDecimal}
+            tracking={tracking}
             onSuccess={close}
             onCancel={close}
           />

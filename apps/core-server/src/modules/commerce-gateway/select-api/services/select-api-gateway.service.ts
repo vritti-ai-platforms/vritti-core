@@ -21,8 +21,14 @@ import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import type { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
 import type { PurchaseTypesSelectQueryDto } from '@commerce/supplier-po-enrollments/dto/request/purchase-types-select-query.dto';
-import type { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
-import type { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
+import {
+  type SITE_SUPPLIER_SELECT_MODES,
+  SiteSupplierSelectModeValues,
+} from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
+import {
+  type SUPPLIER_SELECT_MODES,
+  SupplierSelectModeValues,
+} from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import type { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import type { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
@@ -40,6 +46,7 @@ import {
 } from '@vritti/api-sdk/select';
 import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
+import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 import type { INVENTORY_ITEM_MRP_SELECT_MODES } from '../dto/inventory-item-mrps-select-query.dto';
 import type { OfferingVariantsSelectQueryDto } from '../dto/offering-variants-select-query.dto';
 import type { OfferingsSelectQueryDto } from '../dto/offerings-select-query.dto';
@@ -60,6 +67,7 @@ export class SelectApiGatewayService {
     private readonly siteService: SiteDomainService,
     private readonly purchasingOrgContext: PurchasingOrgContextResolverService,
     private readonly ownerNames: OwnerNameService,
+    private readonly siteTaxContexts: SiteTaxContextService,
   ) {}
 
   // Returns category options for select dropdowns
@@ -215,10 +223,20 @@ export class SelectApiGatewayService {
   async selectSiteSuppliers(
     query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
     orgId: string,
+    siteId: string,
   ): Promise<SelectQueryResult> {
     this.logger.log(`site.suppliers.select — ${query.mode}`);
     const result = await this.nats.send<SelectQueryResult>('commerce', 'site.suppliers.select', query);
-    return this.withSupplyingSites(orgId, query, result);
+    const priced =
+      query.mode === SiteSupplierSelectModeValues.PRICED
+        ? await this.withCatalogPrices(orgId, query, result, {
+            receivingSiteId: siteId,
+            inventoryItemId: query.pricedItemId,
+            uomId: query.pricedUomId,
+            quantity: query.pricedQuantity,
+          })
+        : result;
+    return this.withSupplyingSites(orgId, query, priced);
   }
 
   // Returns payment term options for select dropdowns
@@ -362,7 +380,17 @@ export class SelectApiGatewayService {
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.suppliers — ${query.mode}`);
     const result = await this.nats.send<SelectQueryResult>('commerce', 'select.suppliers', query);
-    return this.withSupplyingSites(orgId, query, result);
+    const priced =
+      query.mode === SupplierSelectModeValues.PRICED
+        ? await this.withCatalogPrices(orgId, query, result, {
+            receivingSiteId: query.enrolledAtSiteId,
+            inventoryItemId: query.pricedItemId,
+            uomId: query.pricedUomId,
+            quantity: query.pricedQuantity,
+            onDate: query.onDate,
+          })
+        : result;
+    return this.withSupplyingSites(orgId, query, priced);
   }
 
   // Returns location options, narrowed to one of the legal entity's sites when one is named
@@ -415,6 +443,51 @@ export class SelectApiGatewayService {
         errors: [{ field, message: 'Not one of your sites' }],
       });
     }
+  }
+
+  // Fills the price of each supplier option that is one of our own sites, when the caller asked for prices: such a
+  // supplier keeps no price of its own, so commerce-service prices the item from the catalog its company sells to
+  // our other sites from, given both sites. One more call, made only when the page lists such a supplier
+  private async withCatalogPrices(
+    orgId: string,
+    query: { additionalKeys?: string | string[] },
+    result: SelectQueryResult,
+    priced: { receivingSiteId: string; inventoryItemId: string; uomId: string; quantity?: number; onDate?: string },
+  ): Promise<SelectQueryResult> {
+    if (!requestsAdditional(query, 'itemPrice')) return result;
+    const supplyingSiteIds = [
+      ...new Set(
+        result.options.flatMap((option) => {
+          const supplyingSiteId = option.additionals?.supplyingSiteId;
+          return typeof supplyingSiteId === 'string' ? [supplyingSiteId] : [];
+        }),
+      ),
+    ];
+    if (supplyingSiteIds.length === 0) return result;
+    const contexts = await this.siteTaxContexts.require(orgId, [priced.receivingSiteId, ...supplyingSiteIds]);
+    const prices = await this.nats.send<{ supplyingSiteId: string; price: object | null; note: string | null }[]>(
+      'commerce',
+      'internalSupply.findCatalogPrices',
+      {
+        inventoryItemId: priced.inventoryItemId,
+        uomId: priced.uomId,
+        ...(priced.onDate ? { onDate: priced.onDate } : {}),
+        ...(priced.quantity === undefined ? {} : { quantity: priced.quantity }),
+        receivingSite: contexts.get(priced.receivingSiteId),
+        supplyingSites: supplyingSiteIds.map((siteId) => contexts.get(siteId)),
+      },
+    );
+    const bySite = new Map(prices.map((price) => [price.supplyingSiteId, price]));
+    return {
+      ...result,
+      options: result.options.map((option) => {
+        const supplyingSiteId = option.additionals?.supplyingSiteId;
+        const price = typeof supplyingSiteId === 'string' ? bySite.get(supplyingSiteId) : undefined;
+        return price
+          ? { ...option, additionals: { ...option.additionals, itemPrice: price.price, itemPriceNote: price.note } }
+          : option;
+      }),
+    };
   }
 
   // Fills each supplier option's supplyingSite additional — an internal supplier's site, named, or null — when the

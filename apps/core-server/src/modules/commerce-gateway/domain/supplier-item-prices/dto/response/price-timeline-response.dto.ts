@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
+import { PriceScaleResponseDto } from './supplier-item-price-response.dto';
 export class PriceTimelineSpanResponseDto {
   @ApiProperty({ description: 'The price in force over the span' })
   priceId: string;
@@ -20,6 +21,12 @@ export class PriceTimelineSpanResponseDto {
 
   @ApiPropertyOptional({ type: Number, nullable: true })
   schemeFreeQty: number | null;
+
+  @ApiProperty({
+    type: () => [PriceScaleResponseDto],
+    description: "The price's quantity breaks, lowest quantity first; empty when it has none",
+  })
+  scales: PriceScaleResponseDto[];
 
   @ApiProperty({ description: "Whether the price is the site's own, else the one for all its sites" })
   isSiteOwn: boolean;

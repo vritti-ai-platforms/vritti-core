@@ -16,10 +16,11 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
-import { Boxes, CalendarClock, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Boxes, CalendarClock, ClipboardList, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PriceSteps } from '@/components/prices/PriceSteps';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import {
   type PurchaseOrderDetail,
@@ -28,6 +29,7 @@ import {
   type PurchaseOrderStatus,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
+import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { ExpectedDeliveryCell } from '../../ExpectedDeliveryCell';
@@ -280,6 +282,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 uomQty,
                 primaryUomQty,
                 primaryUomSymbol,
+                priceSource,
               } = row.original;
               const isCrossUom = primaryUomQty !== uomQty;
               return (
@@ -300,6 +303,11 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                   {sourceUnitPrice && (
                     <span className="text-xs text-muted-foreground">
                       Quoted {fmt.currency(sourceUnitPrice).primary}
+                    </span>
+                  )}
+                  {priceSource && (
+                    <span className="font-sans text-xs text-muted-foreground">
+                      {LINE_PRICE_SOURCE_LABEL[priceSource]}
                     </span>
                   )}
                 </span>
@@ -366,6 +374,25 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                       isOnlyLine={isOnlyLine}
                     />
                   ),
+                },
+              },
+              {
+                id: 'price',
+                icon: ListTree,
+                label: 'View Price',
+                hidden: purchaseOrder.supplyingSiteId === null,
+                permission: permissions.view,
+                disabled: row.original.priceSteps === null,
+                disabledTip:
+                  'No catalog has priced this line: no invoice follows between these sites, or it is not priced yet',
+                dialog: {
+                  title: `Price of ${row.original.inventoryItemName}`,
+                  description:
+                    "How the supplying company's pricing scheme worked the price out, for everything this order takes of the item.",
+                  content: () =>
+                    row.original.priceSteps && (
+                      <PriceSteps steps={row.original.priceSteps} currencyCode={purchaseOrder.currencyCode} />
+                    ),
                 },
               },
               {

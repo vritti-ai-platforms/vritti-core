@@ -349,6 +349,25 @@ export interface PurchaseItem {
   releasedBy: string | null;
 }
 
+// Where a purchase line's unit price came from: the supplier's price in force, what the site last ordered the item at,
+// a quotation line, a price entered by hand, or — from one of our sites — the catalog its company sells from
+export const LinePriceSourceValues = {
+  PRICE_LIST: 'PRICE_LIST',
+  LAST_ORDER: 'LAST_ORDER',
+  QUOTATION: 'QUOTATION',
+  MANUAL: 'MANUAL',
+  CATALOG: 'CATALOG',
+} as const;
+export type LinePriceSource = (typeof LinePriceSourceValues)[keyof typeof LinePriceSourceValues];
+
+export const LINE_PRICE_SOURCE_LABEL: Record<LinePriceSource, string> = {
+  PRICE_LIST: 'Price list',
+  LAST_ORDER: 'Last order',
+  QUOTATION: 'Quotation',
+  MANUAL: 'Entered',
+  CATALOG: 'Catalog',
+};
+
 export interface PurchaseAllocation {
   id: string;
   purchaseItemId: string;
@@ -370,6 +389,8 @@ export interface PurchaseAllocation {
   primaryUomQty: number;
   unitPrice: CurrencyValue;
   isPriced: boolean;
+  // Where the price came from; null while unpriced
+  priceSource: LinePriceSource | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;

@@ -22,6 +22,7 @@ import { addDays, format, formatISO, parseISO, subDays } from 'date-fns';
 import {
   type NewSupplierItemPrice,
   type SupplierItemPrice,
+  type SupplierPriceScale,
   type SupplierPriceSource,
   SupplierPriceSourceValues,
   supplierItemPrices,
@@ -37,7 +38,7 @@ import {
   SitePriceLineDto,
   type SupplierItemPriceHistoryDto,
 } from '../dto/entity/supplier-item-price-history.dto';
-import { SupplierItemPriceInForceDto } from '../dto/entity/supplier-item-price-in-force.dto';
+import { type LastOrderRefDto, SupplierItemPriceInForceDto } from '../dto/entity/supplier-item-price-in-force.dto';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { UpdateSupplierItemPriceDto } from '../dto/request/update-supplier-item-price.dto';
 import { mostSpecificSpans } from '../price-timeline';
@@ -50,6 +51,7 @@ import {
 } from '../repositories/price-timeline.repository';
 import {
   type ItemPriceAtSiteRow,
+  type LastOrderPriceRow,
   type OrderCurrencies,
   type PriceAtSite,
   type PriceContext,
@@ -60,6 +62,7 @@ import {
   type RankedPrice,
   SupplierItemPricesDomainRepository,
 } from '../repositories/supplier-item-prices.repository';
+import { type ScaleInput, storedScales } from './price-scales';
 
 // One quoted line as it lands in a stratum, already resolved to the supplier's item
 export interface QuotationPriceLine {
@@ -70,6 +73,8 @@ export interface QuotationPriceLine {
   mrpId: string | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The quoted price's quantity breaks, which the posted price takes
+  scales: SupplierPriceScale[];
 }
 
 // A price a quotation's posting wrote, with the one in force before it there
@@ -82,15 +87,13 @@ export interface PostedQuotationPrice {
   replaced: { unitPrice: bigint; currencyCode: string } | null;
 }
 
-export interface OrderedPrice {
-  unitPrice: bigint;
-  currencyCode: string;
-  schemeBuyQty: number | null;
-  schemeFreeQty: number | null;
-  mrpId?: string | null;
-  orderDate: string;
-  poNumber: string;
-}
+// What a supplier item is priced at for an order line: the price in force with its quantity breaks, or — when it has
+// none — what the site last ordered it at for that MRP, as SAP falls back to an info record's last purchase order;
+// `lastOrder` then names the order
+export type OrderLinePrice = Pick<
+  SupplierItemPrice,
+  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'scales'
+> & { lastOrder: LastOrderRefDto | null };
 
 export interface AddSupplierItemPriceInput {
   unitPrice: bigint;
@@ -98,6 +101,7 @@ export interface AddSupplierItemPriceInput {
   currencyCode: string;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
+  scales?: SupplierPriceScale[];
   validFrom: string;
   validTo?: string | null;
   source?: SupplierPriceSource;
@@ -164,6 +168,7 @@ export class SupplierItemPricesDomainService {
       currencyCode: dto.unitPrice.currency,
       schemeBuyQty: dto.schemeBuyQty,
       schemeFreeQty: dto.schemeFreeQty,
+      scales: SupplierItemPricesDomainService.scalesOf(dto.scales, dto.unitPrice.currency),
       validFrom: dto.validFrom,
       validTo: dto.validTo,
       note: dto.note,
@@ -195,7 +200,10 @@ export class SupplierItemPricesDomainService {
     }
     const inForce = existing.validFrom <= SupplierItemPricesDomainService.today();
     const changesTerms =
-      dto.unitPrice !== undefined || dto.schemeBuyQty !== undefined || dto.schemeFreeQty !== undefined;
+      dto.unitPrice !== undefined ||
+      dto.schemeBuyQty !== undefined ||
+      dto.schemeFreeQty !== undefined ||
+      dto.scales !== undefined;
     if (inForce && changesTerms && !may.inForce) {
       throw new BadRequestException({
         label: 'Price In Force',
@@ -216,6 +224,19 @@ export class SupplierItemPricesDomainService {
     }
     if (update.currencyCode && existing.mrpId) {
       await this.assertMrpMatches(existing.mrpId, context, update.currencyCode);
+    }
+    // Quantity breaks are in the price's currency, so a change of currency needs them given again
+    if (dto.scales !== undefined) {
+      update.scales = SupplierItemPricesDomainService.scalesOf(
+        dto.scales,
+        update.currencyCode ? update.currencyCode : existing.currencyCode,
+      );
+    } else if (update.currencyCode && update.currencyCode !== existing.currencyCode && existing.scales.length > 0) {
+      throw new BadRequestException({
+        label: 'Quantity Breaks In Another Currency',
+        detail: `This price has quantity breaks in ${existing.currencyCode}. Give them again in ${update.currencyCode}.`,
+        errors: [{ field: 'scales', message: `Still in ${existing.currencyCode}` }],
+      });
     }
     if (dto.schemeBuyQty !== undefined) update.schemeBuyQty = dto.schemeBuyQty;
     if (dto.schemeFreeQty !== undefined) update.schemeFreeQty = dto.schemeFreeQty;
@@ -262,37 +283,6 @@ export class SupplierItemPricesDomainService {
       });
     }
     return posted;
-  }
-
-  // Records what a sent purchase order paid as the price of the supplier item from the order date, inside the caller's
-  // transaction, for the MRP its line names (else the MRP of the price in force): the site's own price when it has one in
-  // force then, else the purchasing organization's for all its sites; leaves prices alone when that stratum has one starting on or after the date (a quotation's, say) or the price
-  // in force there is the same. Returns whether it wrote one
-  async recordOrderPrice(
-    supplierItemId: string,
-    at: { purchasingOrgId: string; siteId: string },
-    order: OrderedPrice,
-  ): Promise<boolean> {
-    const current = await this.repository.resolvePrice(supplierItemId, { ...at, mrpId: order.mrpId }, order.orderDate);
-    const stratum: PriceStratum = {
-      purchasingOrgId: at.purchasingOrgId,
-      siteId: current?.siteId ?? null,
-      mrpId: order.mrpId ?? current?.mrpId ?? null,
-    };
-    if (await this.repository.hasPriceOnOrAfter(supplierItemId, stratum, order.orderDate)) return false;
-    if (current && current.mrpId === stratum.mrpId && SupplierItemPricesDomainService.isSamePrice(current, order)) {
-      return false;
-    }
-    await this.applyPriceInsert(stratum, supplierItemId, {
-      unitPrice: order.unitPrice,
-      currencyCode: order.currencyCode,
-      schemeBuyQty: order.schemeBuyQty,
-      schemeFreeQty: order.schemeFreeQty,
-      validFrom: order.orderDate,
-      source: SupplierPriceSourceValues.PURCHASE_ORDER,
-      note: `From ${order.poNumber}`,
-    });
-    return true;
   }
 
   // Returns a single price row as a DTO, or null when it does not exist
@@ -391,6 +381,7 @@ export class SupplierItemPricesDomainService {
     at: PriceAtSite,
     supplierIds: string[],
     onDate?: string,
+    quantity?: number,
   ): Promise<Map<string, SupplierItemPriceInForceDto>> {
     if (supplierIds.length === 0) return new Map();
     const rows = await this.repository.findPricesInForceAtSite(inventoryItemId, uomId, supplierIds, at, onDate);
@@ -399,17 +390,60 @@ export class SupplierItemPricesDomainService {
       const kept = bySupplier.get(row.supplierId);
       if (!kept || SupplierItemPricesDomainService.overrides(row, kept)) bySupplier.set(row.supplierId, row);
     }
-    return new Map([...bySupplier].map(([supplierId, row]) => [supplierId, SupplierItemPriceInForceDto.from(row)]));
+    return new Map(
+      [...bySupplier].map(([supplierId, row]) => [supplierId, SupplierItemPriceInForceDto.from(row, quantity)]),
+    );
   }
 
-  // Resolves the price row a purchase order line defaults its scheme from: the site's own in force on the date, else the
-  // one for all sites, or undefined when unpriced
-  resolvePriceForOrderLine(
+  // Resolves what a purchase order line of the supplier item is priced at: the price in force on the date — the site's
+  // own, else the one for all sites — else what the site last ordered it at, or undefined when it never has
+  async resolvePriceForOrderLine(
     supplierItemId: string,
     at: PriceAtSite,
     onDate: string,
-  ): Promise<SupplierItemPrice | undefined> {
-    return this.repository.resolvePrice(supplierItemId, at, onDate);
+  ): Promise<OrderLinePrice | undefined> {
+    const inForce = await this.repository.resolvePrice(supplierItemId, at, onDate);
+    if (inForce) return { ...inForce, lastOrder: null };
+    const lastOrder = await this.repository.findLastOrderPrice(supplierItemId, at);
+    return lastOrder ? { ...lastOrder, lastOrder: SupplierItemPricesDomainService.orderOf(lastOrder) } : undefined;
+  }
+
+  // Records the line a site last ordered a supplier item on in a purchasing organization, at the line's MRP or at
+  // none, in the caller's transaction; an item with no price in force is then priced from it for that MRP
+  recordLastOrder(order: {
+    supplierItemId: string;
+    purchasingOrganizationId: string;
+    siteId: string;
+    mrpId: string | null;
+    purchaseOrderItemId: string;
+  }): Promise<void> {
+    return this.repository.setLastOrder(order);
+  }
+
+  // What the site last ordered each supplier's item of an inventory item in one unit at, for the MRP asked (the item's
+  // current when none is) or at no MRP, by supplier, for the suppliers it has ordered it from so; a picker shows it
+  // for a supplier with no price in force, naming the order
+  async findLastOrderPricesBySupplier(
+    inventoryItemId: string,
+    uomId: string,
+    at: PriceAtSite,
+    supplierIds: string[],
+    quantity?: number,
+  ): Promise<Map<string, SupplierItemPriceInForceDto>> {
+    if (supplierIds.length === 0) return new Map();
+    const rows = await this.repository.findLastOrderPricesAtSite(inventoryItemId, uomId, supplierIds, at);
+    // The order at the MRP asked before one at no MRP
+    const bySupplier = new Map<string, LastOrderPriceRow>();
+    for (const row of rows) {
+      const kept = bySupplier.get(row.supplierId);
+      if (!kept || row.mrpRank < kept.mrpRank) bySupplier.set(row.supplierId, row);
+    }
+    return new Map(
+      [...bySupplier].map(([supplierId, row]) => [
+        supplierId,
+        SupplierItemPriceInForceDto.from(row, quantity, SupplierItemPricesDomainService.orderOf(row)),
+      ]),
+    );
   }
 
   // A supplier item's price history in one currency in a purchasing organization: a line per charted site with what it
@@ -659,6 +693,7 @@ export class SupplierItemPricesDomainService {
       mrpId: stratum.mrpId,
       schemeBuyQty: data.schemeBuyQty,
       schemeFreeQty: data.schemeFreeQty,
+      scales: data.scales,
       validFrom: data.validFrom,
       validTo: data.validTo,
       source: data.source,
@@ -702,6 +737,7 @@ export class SupplierItemPricesDomainService {
       mrpId: stratum.mrpId,
       schemeBuyQty: line.schemeBuyQty,
       schemeFreeQty: line.schemeFreeQty,
+      scales: line.scales,
       validFrom: validity.validFrom,
       validTo,
       source: SupplierPriceSourceValues.QUOTATION,
@@ -717,13 +753,24 @@ export class SupplierItemPricesDomainService {
   }
 
   // Whether a price row already says what the order paid: same price, currency and scheme
-  private static isSamePrice(row: SupplierItemPrice, order: OrderedPrice): boolean {
-    return (
-      row.unitPrice === order.unitPrice &&
-      row.currencyCode === order.currencyCode &&
-      row.schemeBuyQty === order.schemeBuyQty &&
-      row.schemeFreeQty === order.schemeFreeQty
-    );
+  // The purchase order a last-order price comes from
+  private static orderOf(row: LastOrderPriceRow): LastOrderRefDto {
+    return { purchaseOrderId: row.purchaseOrderId, poNumber: row.poNumber, orderDate: row.orderDate };
+  }
+
+  // The quantity breaks entered for a price as it stores them, refusing ones that are wrong
+  private static scalesOf(entered: ScaleInput[] | undefined, currencyCode: string): SupplierPriceScale[] {
+    if (!entered) return [];
+    const { scales, errors } = storedScales(entered, currencyCode);
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        label: 'Quantity Breaks Not Valid',
+        detail:
+          "Each quantity break starts at its own quantity above zero and has a price above zero in the price's currency.",
+        errors,
+      });
+    }
+    return scales;
   }
 
   // The currencies the purchasing organization orders from the supplier in, rejecting a supplier not enrolled in it

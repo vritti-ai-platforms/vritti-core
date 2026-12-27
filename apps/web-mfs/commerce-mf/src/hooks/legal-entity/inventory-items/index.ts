@@ -8,6 +8,7 @@ export {
   LE_INVENTORY_ITEMS_KEY,
   LE_INVENTORY_ITEMS_TABLE_KEY,
   LE_SITE_ITEMS_KEY,
+  LE_VALUATION_DEFAULT_KEY,
 } from './keys';
 export {
   useInventoryItem,
@@ -22,6 +23,7 @@ export { useInventoryItemsTable } from './useInventoryItemsTable';
 export {
   useAddToLeSite,
   useBlockLeSiteItem,
+  useLeValuationDefault,
   useRemoveFromLeSite,
   useSiteItemsTable,
   useUnblockLeSiteItem,

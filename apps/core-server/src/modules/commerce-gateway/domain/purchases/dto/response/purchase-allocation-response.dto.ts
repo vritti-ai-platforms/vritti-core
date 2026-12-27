@@ -62,6 +62,14 @@ export class PurchaseAllocationResponseDto {
   @ApiProperty({ description: 'Whether the allocation has a price' })
   isPriced: boolean;
 
+  @ApiPropertyOptional({
+    enum: ['PRICE_LIST', 'LAST_ORDER', 'QUOTATION', 'MANUAL', 'CATALOG'],
+    nullable: true,
+    description:
+      "Where the price came from: the supplier's price in force, what the site last ordered the item at, a quotation line, or entered by hand; null while unpriced",
+  })
+  priceSource: string | null;
+
   @ApiPropertyOptional({ description: 'Free-goods scheme buy qty', type: Number, nullable: true })
   schemeBuyQty: number | null;
 

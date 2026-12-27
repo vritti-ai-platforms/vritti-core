@@ -3,19 +3,21 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { FormSection } from '@vritti/quantum-ui/Form';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
+import type { InventoryTracking } from '@/schemas/inventory-items';
 import {
   PRICE_CONTROL_LABEL,
   type PriceControl,
-  PriceControlValues,
   priceControlOptions,
+  valuedPerBatchBlock,
 } from '@/schemas/item-valuation';
 
 interface ValuationSectionOptions {
   uomSymbol: string;
   currencyCode: CurrencyCode;
+  tracking: InventoryTracking;
   priceControl: PriceControl | null | undefined;
-  // The price control the legal entity gives an item when none is picked, where the form knows it
-  defaultPriceControl?: PriceControl;
+  // The price control the legal entity gives an item when none is picked, once known
+  defaultPriceControl: PriceControl | undefined;
 }
 
 // How a site values an item it starts to carry; a plain section rather than a component so <Form> wires each field by
@@ -23,10 +25,11 @@ interface ValuationSectionOptions {
 export function valuationSection({
   uomSymbol,
   currencyCode,
+  tracking,
   priceControl,
   defaultPriceControl,
 }: ValuationSectionOptions) {
-  const used = priceControl ? priceControl : defaultPriceControl;
+  const perBatchBlock = valuedPerBatchBlock(tracking, priceControl ? priceControl : defaultPriceControl);
   return (
     <FormSection title="Valuation" contentClassName="grid grid-cols-2 gap-4">
       <Select
@@ -44,8 +47,8 @@ export function valuationSection({
           name="valuedPerBatch"
           label="Valued Per Batch"
           description="Stock leaves at the cost of the batch it is taken from"
-          disabled={used === PriceControlValues.STANDARD}
-          disabledTip="A standard price is one price for every batch"
+          disabled={perBatchBlock !== undefined}
+          disabledTip={perBatchBlock}
         />
       </div>
     </FormSection>

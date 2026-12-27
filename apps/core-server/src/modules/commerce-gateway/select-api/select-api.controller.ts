@@ -316,9 +316,10 @@ export class SelectApiController {
   selectSiteSuppliers(
     @SelectModeQuery(SITE_SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,
     @OrgId() orgId: string,
+    @SiteId() siteId: string,
   ): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/site-suppliers');
-    return this.service.selectSiteSuppliers(query, orgId);
+    return this.service.selectSiteSuppliers(query, orgId, siteId);
   }
 
   // Returns payment term options for select dropdowns

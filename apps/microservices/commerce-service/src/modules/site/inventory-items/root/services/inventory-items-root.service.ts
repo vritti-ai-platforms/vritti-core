@@ -1,4 +1,5 @@
 import { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
+import type { ValuationDefaultDto } from '@domain/inventory-item-sites/dto/entity/valuation-default.dto';
 import type { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import type { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
 import type { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
@@ -23,7 +24,6 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { toSiteStockDisplay } from '../dto/entity/site-stock-display.dto';
 import type { SiteStockTableRowDto } from '../dto/entity/site-stock-table-row.dto';
-import type { SiteValuationDefaultDto } from '../dto/entity/site-valuation-default.dto';
 
 @Injectable()
 export class SiteInventoryItemsService {
@@ -152,7 +152,7 @@ export class SiteInventoryItemsService {
   }
 
   // Returns the price control an item added to the current site starts with
-  async findValuationDefault(headers: NatsHeaders): Promise<SiteValuationDefaultDto> {
+  async findValuationDefault(headers: NatsHeaders): Promise<ValuationDefaultDto> {
     this.logger.log('findValuationDefault');
     const { defaultPriceControl } = await this.legalEntityValuation(headers);
     return { defaultPriceControl };

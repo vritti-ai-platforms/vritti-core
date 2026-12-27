@@ -1,5 +1,6 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
 import type { ItemValuationDto } from '@domain/inventory-item-sites/dto/entity/item-valuation.dto';
+import type { ValuationDefaultDto } from '@domain/inventory-item-sites/dto/entity/valuation-default.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import { BulkBlockSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-block-site-items.dto';
 import { BulkCreateSiteItemsDto } from '@domain/inventory-item-sites/dto/request/bulk-create-site-items.dto';
@@ -25,7 +26,6 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { SiteStockTableRowDto } from './dto/entity/site-stock-table-row.dto';
-import type { SiteValuationDefaultDto } from './dto/entity/site-valuation-default.dto';
 import { SiteInventoryItemsService } from './services/inventory-items-root.service';
 
 @Controller()
@@ -156,7 +156,7 @@ export class InventoryItemsRootController {
 
   // Returns the price control an item added to the current site starts with
   @MessagePattern({ cmd: 'site.inventoryItems.setup.findValuationDefault' })
-  findValuationDefault(@RpcNatsHeaders() headers: NatsHeaders): Promise<SiteValuationDefaultDto> {
+  findValuationDefault(@RpcNatsHeaders() headers: NatsHeaders): Promise<ValuationDefaultDto> {
     this.logger.log('site.inventoryItems.setup.findValuationDefault');
     return this.rootService.findValuationDefault(headers);
   }

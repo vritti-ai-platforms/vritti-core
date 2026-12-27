@@ -12,9 +12,8 @@ import { ItemQuantityField } from '@/components/inventory-items/ItemQuantityFiel
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
 import { addingQuantity } from '@/components/inventory-items/stock-level-bar/addingQuantity';
 import { useInventoryItemUnits } from '@/hooks/organization/inventory-items';
-import type { SiteInventoryItemFields } from '@/schemas/inventory-items';
 import { type AddPurchaseItemFormData, buildAddPurchaseItemSchema, type PurchaseDetail } from '@/schemas/purchases';
-import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { InventoryItemSelector, type SiteInventoryItemOption } from '@/selectors/inventory-item';
 import { SiteSelector } from '@/selectors/site';
 import { isProcessing, type PurchasesBinding } from '../bindings';
 import { isBuying, ownerSite } from '../purchaseState';
@@ -38,7 +37,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
 }) => {
   // The picked item's stock at the purchase's site against its levels there, from the picker's option; with a reorder
   // point the quantity starts at what tops it up to the maximum stock once what is already on order arrives
-  const [stock, setStock] = useState<SiteInventoryItemFields | null>(null);
+  const [stock, setStock] = useState<SiteInventoryItemOption['additionals'] | null>(null);
   const owningSite = ownerSite(purchase);
   const form = useForm<AddPurchaseItemFormData>({
     resolver: (values, context, options) =>

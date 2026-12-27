@@ -46,10 +46,11 @@ import type { SupplierBillingResponseDto } from '@commerce/supplier-billing/dto/
 import type { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
+import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
-import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
+import { type SiteTaxContext, SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 
 @Injectable()
 export class LePurchaseOrdersGatewayService {
@@ -79,9 +80,25 @@ export class LePurchaseOrdersGatewayService {
   async addItem(
     id: string,
     dto: AddPurchaseOrderItemDto,
+    orgId: string,
   ): Promise<CreateResponseDto<CreatedPurchaseOrderItemResponseDto>> {
     this.logger.log(`le.purchaseOrders.addItem — id: ${id}, inventoryItemId: ${dto.inventoryItemId}`);
-    return this.nats.send('commerce', 'le.purchaseOrders.addItem', { purchaseOrderId: id, ...dto });
+    const supply = await this.internalSupplyOf(id, orgId);
+    // A line to one of our sites carries no typed price: the supplying company's catalog prices it as it is saved
+    const unitPrice = supply.internalSupply ? { currency: supply.currencyCode, value: '0' } : dto.unitPrice;
+    if (!unitPrice) {
+      throw new BadRequestException({
+        label: 'Unit Price Required',
+        detail: 'Enter what the supplier charges for one unit.',
+        errors: [{ field: 'unitPrice', message: 'Unit price is required' }],
+      });
+    }
+    return this.nats.send('commerce', 'le.purchaseOrders.addItem', {
+      purchaseOrderId: id,
+      ...dto,
+      unitPrice,
+      ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
+    });
   }
 
   // Drafts a goods receipt of a confirmed purchase order's open lines through a delivery created behind it
@@ -91,9 +108,20 @@ export class LePurchaseOrdersGatewayService {
   }
 
   // Updates a line item on a purchase order
-  async updateItem(id: string, itemId: string, dto: UpdatePurchaseOrderItemDto): Promise<SuccessResponseDto> {
+  async updateItem(
+    id: string,
+    itemId: string,
+    dto: UpdatePurchaseOrderItemDto,
+    orgId: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.updateItem — id: ${id}, itemId: ${itemId}`);
-    return this.nats.send('commerce', 'le.purchaseOrders.updateItem', { purchaseOrderId: id, itemId, ...dto });
+    const supply = await this.internalSupplyOf(id, orgId);
+    return this.nats.send('commerce', 'le.purchaseOrders.updateItem', {
+      purchaseOrderId: id,
+      itemId,
+      ...dto,
+      ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
+    });
   }
 
   // Updates purchase order notes
@@ -336,9 +364,14 @@ export class LePurchaseOrdersGatewayService {
   }
 
   // Removes a line item from a purchase order
-  async removeItem(id: string, itemId: string): Promise<SuccessResponseDto> {
+  async removeItem(id: string, itemId: string, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.removeItem — id: ${id}, itemId: ${itemId}`);
-    return this.nats.send('commerce', 'le.purchaseOrders.removeItem', { id, itemId });
+    const supply = await this.internalSupplyOf(id, orgId);
+    return this.nats.send('commerce', 'le.purchaseOrders.removeItem', {
+      id,
+      itemId,
+      ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
+    });
   }
 
   // Takes a schedule line off a draft purchase order
@@ -347,6 +380,28 @@ export class LePurchaseOrdersGatewayService {
       `le.purchaseOrders.items.scheduleLines.remove — id: ${id}, itemId: ${itemId}, scheduleLineId: ${scheduleLineId}`,
     );
     return this.nats.send('commerce', 'le.purchaseOrders.items.scheduleLines.remove', { id, itemId, scheduleLineId });
+  }
+
+  // A purchase order's currency and, when it is to one of our sites, both sites, which a change to its lines is priced
+  // with
+  private async internalSupplyOf(
+    id: string,
+    orgId: string,
+  ): Promise<{
+    currencyCode: string;
+    internalSupply?: { receivingSite: SiteTaxContext | undefined; supplyingSite: SiteTaxContext | undefined };
+  }> {
+    const po = await this.nats.send<{ siteId: string; supplyingSiteId: string | null; currencyCode: string }>(
+      'commerce',
+      'le.purchaseOrders.findSupplySites',
+      { id },
+    );
+    if (po.supplyingSiteId === null) return { currencyCode: po.currencyCode };
+    const contexts = await this.siteTaxContexts.require(orgId, [po.siteId, po.supplyingSiteId]);
+    return {
+      currencyCode: po.currencyCode,
+      internalSupply: { receivingSite: contexts.get(po.siteId), supplyingSite: contexts.get(po.supplyingSiteId) },
+    };
   }
 
   // Returns one purchase order

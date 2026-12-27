@@ -144,19 +144,23 @@ export class PurchaseOrdersService {
       po.id,
     );
 
-    return this.purchaseOrdersService.changeSupplier(
-      po,
-      {
-        id: supplier.id,
-        name: supplier.partyName,
-        currencyCode: terms.currencyCode,
-        currencyCodes: terms.currencyCodes,
-        paymentTermId: terms.paymentTermId,
-        contact: terms,
-      },
-      leCurrencyCode,
-      dto.exchangeRate,
-    );
+    // A catalog priced the lines for the supplier they leave, so its steps go with it
+    return this.database.runInTransaction(async () => {
+      await this.itemsService.clearCatalogPrices(po.id);
+      return this.purchaseOrdersService.changeSupplier(
+        po,
+        {
+          id: supplier.id,
+          name: supplier.partyName,
+          currencyCode: terms.currencyCode,
+          currencyCodes: terms.currencyCodes,
+          paymentTermId: terms.paymentTermId,
+          contact: terms,
+        },
+        leCurrencyCode,
+        dto.exchangeRate,
+      );
+    });
   }
 
   // Sets a draft PO's supplier contact from its supplier's pool — the contact person, an email, a phone and an address —

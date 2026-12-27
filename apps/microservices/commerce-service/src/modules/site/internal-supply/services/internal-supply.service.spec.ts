@@ -13,6 +13,7 @@ import type { PurchaseOrdersDomainService } from '@domain/purchase-orders/servic
 import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import type { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
+import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
 import { InternalSupplyService } from './internal-supply.service';
 
@@ -130,6 +131,11 @@ function setup(options: { listed?: boolean; priced?: boolean } = {}) {
     }),
   };
   const valuation = { findPrices: jest.fn().mockResolvedValue(new Map([['item-1', 110n]])) };
+  // A strip is 10 tablets, the item's stock unit
+  const uomConversions = {
+    toPrimaryUomQuantity: jest.fn().mockResolvedValue(10),
+    findBaseUnitSizes: jest.fn().mockResolvedValue(new Map([['uom-strip', { symbol: 'strip' }]])),
+  };
   const service = new InternalSupplyService(
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
     itemsService as unknown as PurchaseOrderItemsDomainService,
@@ -142,6 +148,7 @@ function setup(options: { listed?: boolean; priced?: boolean } = {}) {
     catalogs as unknown as CatalogsDomainService,
     pricing as unknown as CatalogPricingDomainService,
     valuation as unknown as ItemValuationDomainService,
+    uomConversions as unknown as UomConversionsDomainService,
   );
   return {
     service,
@@ -193,7 +200,18 @@ describe('InternalSupplyService.prepare', () => {
       }),
     );
     // 24.20 for 20 tablets is 1.21 a tablet
-    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 121n]]));
+    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(
+      lines,
+      new Map([
+        [
+          'po-line-1',
+          {
+            stockUnitPrice: 121n,
+            priceSteps: [expect.objectContaining({ stepNumber: 10, name: 'Cost', value: '2420' })],
+          },
+        ],
+      ]),
+    );
     // The cost the scheme reads is what the supplying site values the item at, and only there
     const { costs } = pricing.priceVariants.mock.calls[0][0];
     const costOf = await costs([{ inventoryItemId: 'item-1', siteId: 'site-medchal' }]);
@@ -202,11 +220,73 @@ describe('InternalSupplyService.prepare', () => {
     expect(costOf({ inventoryItemId: 'item-1', siteId: 'site-benz' })).toBeUndefined();
   });
 
+  it('prices a draft again from its own lines, so a line shows its price before the PO is sent', async () => {
+    const { service, itemsService } = setup();
+    await service.priceDraft(po, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() });
+    expect(itemsService.findRowsByPurchaseOrderIds).toHaveBeenCalledWith(['po-1']);
+    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(lines, expect.any(Map));
+  });
+
+  it('refuses a quantity that cannot be counted in what the catalog sells the item by', async () => {
+    const { service, itemsService } = setup();
+    const odd = [{ ...lines[0], primaryUomQty: 20.0005 }] as PurchaseOrderItemRow[];
+    await expect(
+      service.prepare(po, odd, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() }),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Not a Whole Sales Quantity' }) });
+    expect(itemsService.setCatalogPrices).not.toHaveBeenCalled();
+  });
+
+  it('quotes one unit of an item from a supplying site for the supplier picker, or says why it has no price', async () => {
+    const { service, pricing } = setup();
+    const query = { inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-26' };
+    // Another company: one strip is quoted, and the scheme here answers 24.20 for it
+    await expect(
+      service.findCatalogPrices({
+        ...query,
+        receivingSite: site({ legalEntityId: 'le-b' }),
+        supplyingSites: [warehouse()],
+      }),
+    ).resolves.toEqual([
+      {
+        supplyingSiteId: 'site-medchal',
+        price: expect.objectContaining({
+          unitPrice: expect.objectContaining({ currency: 'INR', value: '24.20' }),
+          uomSymbol: 'strip',
+        }),
+        note: null,
+      },
+    ]);
+    expect(pricing.priceVariants).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [{ code: 'dolo-650-strip', quantity: 1 }] }),
+    );
+    // The same company and registration: stock moves with no invoice
+    await expect(
+      service.findCatalogPrices({
+        ...query,
+        receivingSite: site(),
+        supplyingSites: [warehouse({ registrationId: site().registrationId })],
+      }),
+    ).resolves.toEqual([
+      { supplyingSiteId: 'site-medchal', price: null, note: 'Stock transfer with no invoice, so no price' },
+    ]);
+  });
+
   it('prices across registrations of one company the same way, without asking for an enrollment', async () => {
     const { service, itemsService, enrollments } = setup();
     await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() });
     expect(enrollments.requireIntercompanyTerms).not.toHaveBeenCalled();
-    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(lines, new Map([['po-line-1', 121n]]));
+    expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(
+      lines,
+      new Map([
+        [
+          'po-line-1',
+          {
+            stockUnitPrice: 121n,
+            priceSteps: [expect.objectContaining({ stepNumber: 10, name: 'Cost', value: '2420' })],
+          },
+        ],
+      ]),
+    );
   });
 
   it('refuses another company in another country, or a site without a registration', async () => {
@@ -285,7 +365,9 @@ describe('InternalSupplyService.placeDelivery', () => {
         lines: [
           expect.objectContaining({
             purchaseOrderItemId: 'po-line-1',
-            quantity: 20,
+            // 20 tablets are 2 strips of 10
+            quantity: 2,
+            stockUnitsPerSalesUnit: 10,
             offeringVariantId: 'variant-dolo-strip',
             name: 'Dolo 650',
             code: 'dolo-650-strip',

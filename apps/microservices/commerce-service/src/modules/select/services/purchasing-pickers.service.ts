@@ -125,13 +125,10 @@ export class PurchasingPickersService {
     });
     const at = { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId };
     const priced = requestsAdditional(query, 'itemPrice')
-      ? await this.supplierPickerPricesService.withItemPrice(
-          result,
-          query.pricedItemId,
-          query.pricedUomId,
-          at,
-          query.onDate,
-        )
+      ? await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at, {
+          onDate: query.onDate,
+          quantity: query.pricedQuantity,
+        })
       : result;
     if (!requestsAdditional(query, 'leadTimeDays')) return priced;
     return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);

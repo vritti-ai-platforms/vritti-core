@@ -1,5 +1,6 @@
 import type { CurrencyAmount } from '@vritti/quantum-ui/format';
 import { z, zodCurrencyField } from '@vritti/quantum-ui/zod';
+import { type InventoryTracking, InventoryTrackingValues } from './inventory-items';
 
 export const PriceControlValues = { STANDARD: 'STANDARD', MOVING_AVERAGE: 'MOVING_AVERAGE' } as const;
 export type PriceControl = (typeof PriceControlValues)[keyof typeof PriceControlValues];
@@ -32,6 +33,17 @@ export const setItemValuationSchema = z.object({
 // The price control an item added to a site starts with unless another is asked for
 export interface SiteValuationDefault {
   defaultPriceControl: PriceControl;
+}
+
+// Why an item cannot be valued per batch, if anything: it has no batches, or it keeps a standard price, which is one
+// price for every batch
+export function valuedPerBatchBlock(
+  tracking: InventoryTracking,
+  priceControl: PriceControl | null | undefined,
+): string | undefined {
+  if (tracking === InventoryTrackingValues.QUANTITY) return 'Only an item tracked by lot or serial number has batches';
+  if (priceControl === PriceControlValues.STANDARD) return 'A standard price is one price for every batch';
+  return undefined;
 }
 
 // How an item is to be valued at a site it is being added to; what is left out follows the legal entity, and a

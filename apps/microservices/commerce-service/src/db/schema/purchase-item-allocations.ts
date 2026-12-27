@@ -14,6 +14,7 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
+import { linePriceSourceEnum } from './enums';
 import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
 import { supplierQuotationItems } from './supplier-quotations';
@@ -42,6 +43,7 @@ export const purchaseItemAllocations = commerceSchema.table(
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }),
     isManualPrice: boolean('is_manual_price').notNull().default(false),
+    priceSource: linePriceSourceEnum('price_source'),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
     hasScheme: boolean('has_scheme').notNull().default(false),

@@ -1,4 +1,5 @@
 import type { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
+import type { ValuationDefaultDto } from '@domain/inventory-item-sites/dto/entity/valuation-default.dto';
 import { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import {
   CREATE_SITE_ITEM_DTOS,
@@ -72,6 +73,13 @@ export class LeInventoryItemSitesController {
   siteIds(@Payload() data: { inventoryItemId: string }): Promise<string[]> {
     this.logger.log(`le.inventoryItems.sites.siteIds — inventoryItemId: ${data.inventoryItemId}`);
     return this.service.findSiteIds(data.inventoryItemId);
+  }
+
+  // Returns the price control an item added to one of the legal entity's sites starts with
+  @MessagePattern({ cmd: 'le.inventoryItems.sites.findValuationDefault' })
+  findValuationDefault(@RpcNatsHeaders() headers: NatsHeaders): Promise<ValuationDefaultDto> {
+    this.logger.log('le.inventoryItems.sites.findValuationDefault');
+    return this.service.findValuationDefault(headers.legalEntityId);
   }
 
   // Removes the item from one of the legal entity's sites

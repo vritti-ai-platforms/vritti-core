@@ -116,9 +116,10 @@ export class LePurchaseOrdersGatewayController {
   addItem(
     @Param('id') id: string,
     @Body() dto: AddPurchaseOrderItemDto,
+    @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedPurchaseOrderItemResponseDto>> {
     this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/items`);
-    return this.service.addItem(id, dto);
+    return this.service.addItem(id, dto, orgId);
   }
 
   // Drafts a goods receipt of a confirmed purchase order's open lines through a delivery created behind it
@@ -142,9 +143,10 @@ export class LePurchaseOrdersGatewayController {
     @Param('id') id: string,
     @Param('itemId') itemId: string,
     @Body() dto: UpdatePurchaseOrderItemDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/purchase-orders/${id}/items/${itemId}`);
-    return this.service.updateItem(id, itemId, dto);
+    return this.service.updateItem(id, itemId, dto, orgId);
   }
 
   // Updates a purchase order's notes
@@ -449,9 +451,13 @@ export class LePurchaseOrdersGatewayController {
   @Delete(':id/items/:itemId')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
   @ApiRemoveItem()
-  removeItem(@Param('id') id: string, @Param('itemId') itemId: string): Promise<SuccessResponseDto> {
+  removeItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/le/purchase-orders/${id}/items/${itemId}`);
-    return this.service.removeItem(id, itemId);
+    return this.service.removeItem(id, itemId, orgId);
   }
 
   // Takes a schedule line off a draft purchase order

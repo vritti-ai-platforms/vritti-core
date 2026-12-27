@@ -2,6 +2,7 @@ import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { InventoryItemMrpTableResponse } from '@/schemas/inventory-item-mrp';
 import type { InventoryItemData, InventoryItemTableResponse, LeInventoryItemCounts } from '@/schemas/inventory-items';
+import type { SiteValuationDefault } from '@/schemas/item-valuation';
 import type {
   AddToSitePayload,
   BlockSiteItemFormData,
@@ -18,6 +19,13 @@ import type {
 } from '@/schemas/suppliers';
 
 const BASE = 'commerce-api/le/inventory-items';
+
+// The price control an item added to one of the legal entity's sites starts with
+export function getLeValuationDefault(): Promise<SiteValuationDefault> {
+  return axios
+    .get<SiteValuationDefault>(`${BASE}/sites/valuation-default`, { showSuccessToast: false })
+    .then((r) => r.data);
+}
 
 export function getLeInventoryItemsTable(): Promise<InventoryItemTableResponse> {
   return axios.get<InventoryItemTableResponse>(`${BASE}/table`).then((r) => r.data);

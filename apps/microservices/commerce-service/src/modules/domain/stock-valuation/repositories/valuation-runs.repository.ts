@@ -22,7 +22,8 @@ export interface HeldStockRow {
   valuationPrice: bigint | null;
 }
 
-// One receipt of an item at a site that still counts toward its stock on hand, latest first within the item
+// One arrival of an item at a site that still counts toward its stock on hand — a receipt, or stock that came back or
+// was found — latest first within the item
 export interface ReceiptLayerRow {
   inventoryItemSiteId: string;
   quantity: number;
@@ -76,8 +77,9 @@ export class ValuationRunsDomainRepository extends PrimaryBaseRepository<typeof 
       .groupBy(inventoryItemSites.id);
   }
 
-  // The receipts that cover the stock each item at a site holds, latest first: reading back from the latest, every
-  // receipt up to the one that completes the quantity on hand, so old receipts of stock long gone are not read
+  // The arrivals that cover the stock each item at a site holds, latest first: receipts, and stock that came back from
+  // a delivery or was found in a stock adjustment, at what each was worth. Reading back from the latest, every arrival
+  // up to the one that completes the quantity on hand, so old ones of stock long gone are not read
   findCoveringReceipts(siteId: string): Promise<ReceiptLayerRow[]> {
     const held = this.db
       .select({
@@ -116,6 +118,7 @@ export class ValuationRunsDomainRepository extends PrimaryBaseRepository<typeof 
           inArray(inventoryItemSiteValuationChanges.kind, [
             ValuationChangeKindValues.RECEIPT,
             ValuationChangeKindValues.MIGRATION,
+            ValuationChangeKindValues.RETURN,
           ]),
           gt(inventoryItemSiteValuationChanges.quantity, 0),
         ),

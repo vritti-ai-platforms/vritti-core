@@ -5,6 +5,7 @@ import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
 import { type FilterResult, SelectOptionRow } from '@vritti/quantum-ui/Select';
 import { Switch, SwitchFilter } from '@vritti/quantum-ui/Switch';
@@ -12,7 +13,7 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import { useItemUnits } from '@/components/inventory-items/useItemUnits';
@@ -24,6 +25,7 @@ import {
 } from '@/schemas/purchases';
 import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppliers';
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
+import { chargedUnitPrice } from '@/selectors/supplier/SupplierPriceOptionRow';
 import { UomFilter } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { ProcessingPurchasesBinding } from '../bindings';
@@ -141,6 +143,27 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     scheme: { hasScheme, schemeBuyQty, schemeFreeQty },
   });
 
+  // What the price is per, and — while it is still the picker's — the order it is read from when the supplier has no
+  // price in force
+  const pickedPrice = supplierItemPrice(supplierPicker.selectedOption);
+  const enteredUnitPrice = useWatch({ control: form.control, name: 'unitPrice' });
+  const fromLastOrder =
+    pickedPrice?.lastOrder &&
+    enteredUnitPrice &&
+    pickedPrice.uomId === uomId &&
+    String(chargedUnitPrice(pickedPrice).value) === String(enteredUnitPrice.value)
+      ? pickedPrice.lastOrder
+      : null;
+  const fmt = useFormatters();
+  const priceNote = [
+    caps.anchor ? `Per ${caps.anchor.symbol}` : null,
+    fromLastOrder
+      ? `No price in force: from last order ${fromLastOrder.poNumber} of ${fmt.date(fromLastOrder.orderDate).primary}`
+      : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
+
   // The picker prices suppliers in the unit ordered in
   const pickerUnit = units.unitById(uomId);
 
@@ -157,9 +180,13 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     form.setValue('schemeFreeQty', scheme.freeQty, DIRTY);
   };
 
-  // Takes the supplier's price, and the scheme it carries when no scheme is set
+  // What the picker last filled the price with, which a price still equal to it is taken to be
+  const lastPickerPrice = useRef<SupplierItemPrice['unitPrice'] | null>(null);
+
+  // Takes the supplier's price at the quantity ordered, and the scheme it carries when no scheme is set
   const fillFromPrice = (price: SupplierItemPrice) => {
-    form.setValue('unitPrice', price.unitPrice, DIRTY);
+    lastPickerPrice.current = chargedUnitPrice(price);
+    form.setValue('unitPrice', chargedUnitPrice(price), DIRTY);
     const scheme = priceScheme(price);
     if (scheme && !form.getValues('hasScheme')) setScheme(scheme);
   };
@@ -184,12 +211,18 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     }
   };
 
-  // The picker priced the picked supplier again under new filters: its price fills an empty price when it is per the
-  // unit ordered in
+  // The picker priced the picked supplier again under new filters — another unit, day or quantity: its price fills an
+  // empty price, and replaces one that was the picker's own before, when it is per the unit ordered in. A price typed
+  // by hand stays
   const handleSupplierRepriced = (option: PricedSupplierPickerOption | null) => {
     if (option?.additionals.supplyingSite) return;
     const price = supplierItemPrice(option);
-    if (!price || price.uomId !== form.getValues('uomId') || form.getValues('unitPrice')?.value) return;
+    if (!price || price.uomId !== form.getValues('uomId')) return;
+    const entered = form.getValues('unitPrice');
+    const last = lastPickerPrice.current;
+    const wasPickerPrice =
+      !!entered && !!last && entered.currency === last.currency && String(entered.value) === String(last.value);
+    if (entered?.value && !wasPickerPrice) return;
     fillFromPrice(price);
   };
 
@@ -203,10 +236,10 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   const enteredPrice = (data: AddPurchaseAllocationFormData) => {
     if (!data.unitPrice?.value) return undefined;
     const price = supplierItemPrice(supplierPicker.selectedOption);
+    if (!price || price.uomId !== data.uomId) return data.unitPrice;
+    const charged = chargedUnitPrice(price);
     const isPickerPrice =
-      price?.uomId === data.uomId &&
-      price.unitPrice.currency === data.unitPrice.currency &&
-      String(price.unitPrice.value) === String(data.unitPrice.value);
+      charged.currency === data.unitPrice.currency && String(charged.value) === String(data.unitPrice.value);
     return isPickerPrice ? undefined : data.unitPrice;
   };
 
@@ -268,6 +301,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           pricedItemId={item.inventoryItemId}
           pricedUomId={uomId}
           pricedUomSymbol={pickerUnit?.symbol}
+          pricedQuantity={caps.uomQty}
           pricedOnDate={orderDate ?? undefined}
           {...(item.neededBy ? { neededBy: item.neededBy } : {})}
           description={
@@ -358,7 +392,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
             label="Unit Price"
             currencies={currencies}
             defaultCurrencyCode={currencies[0]}
-            description={caps.anchor ? `Per ${caps.anchor.symbol}` : undefined}
+            description={priceNote}
           />
         )}
       </FormSection>

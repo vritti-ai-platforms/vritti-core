@@ -82,6 +82,7 @@ export * from './stock-adjustments';
 export * from './storage-types';
 export * from './structure-references';
 export * from './supplier-billing';
+export * from './supplier-item-last-orders';
 export * from './supplier-item-prices';
 export * from './supplier-item-purchasing-data';
 export * from './supplier-le-enrollments';

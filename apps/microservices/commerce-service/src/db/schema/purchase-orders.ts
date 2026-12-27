@@ -23,8 +23,10 @@ import {
   siteDocumentPolicies,
   siteStratum,
 } from '@vritti/workspace-scope';
+import type { FrozenPriceStep } from './checkouts';
 import { commerceSchema } from './commerce-schema';
 import {
+  linePriceSourceEnum,
   PurchaseOrderStatusValues,
   PurchaseTypeValues,
   purchaseOrderBillingStatusEnum,
@@ -185,6 +187,8 @@ export const purchaseOrderItems = commerceSchema.table(
     primaryUomUnitPrice: bigint('primary_uom_unit_price', { mode: 'bigint' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
+    priceSteps: jsonb('price_steps').$type<FrozenPriceStep[]>(),
+    priceSource: linePriceSourceEnum('price_source'),
     totalPrice: bigint('total_price', { mode: 'bigint' }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // The supplier item's own price when it is in another currency than the PO; unit_price is its conversion
