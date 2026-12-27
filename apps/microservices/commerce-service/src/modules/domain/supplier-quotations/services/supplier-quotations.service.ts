@@ -207,14 +207,14 @@ export class SupplierQuotationsDomainService {
         errors: [{ field: 'inventoryItemId', message: 'Already on the quotation' }],
       });
     }
-    await this.repository.insertItem({
+    const created = await this.repository.insertItem({
       quotationId: quotation.id,
       inventoryItemId: item.inventoryItemId,
       uomId: item.uomId,
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
       mrp,
-      scales,
     });
+    await this.repository.setItemScales(created, scales);
   }
 
   // Updates the header; the validity is what the posted prices carry, so it changes only while the quotation is a draft,
@@ -253,7 +253,7 @@ export class SupplierQuotationsDomainService {
     fields: SupplierQuotationItemFieldsDto,
     currencyCode: string,
     mrp: bigint | null,
-    scales: SupplierPriceScale[],
+    scales: SupplierPriceScale[] | undefined,
   ): Promise<void> {
     await this.assertDraft(quotation);
     const sameMrp = await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrp);
@@ -267,8 +267,9 @@ export class SupplierQuotationsDomainService {
     await this.repository.updateItem(item.id, {
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
       mrp,
-      scales,
     });
+    // Quantity breaks left out stay as they are
+    if (scales !== undefined) await this.repository.setItemScales(item, scales);
   }
 
   // Marks the quotation posted to its purchasing organization by the user and records what its posting wrote, created or

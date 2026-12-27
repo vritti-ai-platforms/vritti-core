@@ -10,9 +10,11 @@ import {
   type SupplierItemPrice,
   supplierItemPrices,
   supplierItems,
+  supplierPriceScalesOf,
   suppliers,
   uom,
 } from '@/db/schema';
+import type { PriceWithScales } from './supplier-item-prices.repository';
 
 // Whose price lines a timeline reads: one item's (every supplier's) or one supplier's (every item's)
 export type PriceTimelineOf = { inventoryItemId: string } | { supplierId: string };
@@ -220,10 +222,10 @@ export class PriceTimelineRepository extends PrimaryBaseRepository<typeof suppli
   }
 
   // Returns the prices the supplier items pay at the site that the timeline shows (its window and as-of day)
-  findShownPrices(supplierItemIds: string[], at: PriceTimelineAt, shown: TimelineDays): Promise<SupplierItemPrice[]> {
+  findShownPrices(supplierItemIds: string[], at: PriceTimelineAt, shown: TimelineDays): Promise<PriceWithScales[]> {
     if (supplierItemIds.length === 0) return Promise.resolve([]);
     return this.db
-      .select(getColumns(supplierItemPrices))
+      .select({ ...getColumns(supplierItemPrices), scales: supplierPriceScalesOf(supplierItemPrices.id) })
       .from(supplierItemPrices)
       .where(and(inArray(supplierItemPrices.supplierItemId, supplierItemIds), paidAt(at), shownBy(shown)))
       .orderBy(supplierItemPrices.validFrom);

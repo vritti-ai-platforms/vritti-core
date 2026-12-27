@@ -113,7 +113,7 @@ export class PoQuotationsService {
     const mrp = quoted === undefined ? item.mrp : quoted;
     // Quantity breaks the request leaves out stay as they are
     const scales =
-      fields.scales === undefined ? item.scales : PoQuotationsService.scalesOf(fields.scales, quotation.currencyCode);
+      fields.scales === undefined ? undefined : PoQuotationsService.scalesOf(fields.scales, quotation.currencyCode);
     await this.quotations.updateItem(quotation, item, fields, quotation.currencyCode, mrp, scales);
     return { success: true, message: 'Line updated.' };
   }

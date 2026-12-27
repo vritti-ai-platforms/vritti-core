@@ -7,9 +7,9 @@ import {
   date,
   decimal,
   index,
-  jsonb,
   QueryBuilder,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -97,7 +97,6 @@ export const supplierQuotationItems = commerceSchema.table(
     mrp: bigint('mrp', { mode: 'bigint' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
-    scales: jsonb('scales').$type<SupplierPriceScale[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -120,6 +119,41 @@ export const supplierQuotationItems = commerceSchema.table(
     ...scopeFromOwnerPolicies({ owner: supplierQuotations, fk: table.quotationId, ownerIs: 'purchasingOrg' }),
   ],
 );
+
+export const supplierQuotationItemScales = commerceSchema.table(
+  'supplier_quotation_item_scales',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    quotationId: uuid('quotation_id')
+      .notNull()
+      .references(() => supplierQuotations.id, { onDelete: 'cascade' }),
+    quotationItemId: uuid('quotation_item_id')
+      .notNull()
+      .references(() => supplierQuotationItems.id, { onDelete: 'cascade' }),
+    fromQty: decimal('from_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique('uq_supplier_quotation_item_scales_from').on(table.quotationItemId, table.fromQty),
+    index('idx_supplier_quotation_item_scales_quotation').on(table.quotationId),
+    check('supplier_quotation_item_scales_from_qty_chk', sql`${table.fromQty} > 0`),
+    check('supplier_quotation_item_scales_unit_price_chk', sql`${table.unitPrice} > 0`),
+    ...scopeFromOwnerPolicies({ owner: supplierQuotations, fk: table.quotationId, ownerIs: 'purchasingOrg' }),
+  ],
+);
+
+export type SupplierQuotationItemScale = typeof supplierQuotationItemScales.$inferSelect;
+export type NewSupplierQuotationItemScale = typeof supplierQuotationItemScales.$inferInsert;
+
+// A quotation line's quantity breaks, lowest quantity first, read beside the line in the same query
+export function quotationItemScalesOf(quotationItemId: AnyPgColumn): SQL<SupplierPriceScale[]> {
+  // Nested so the columns keep their table names: drizzle writes the columns a select field names directly without
+  // them when the query reads one table, which would turn the outer id into the breaks' own
+  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierQuotationItemScales.fromQty}, 'unitPrice', ${supplierQuotationItemScales.unitPrice}::text) order by ${supplierQuotationItemScales.fromQty}), '[]'::jsonb) from ${supplierQuotationItemScales} where ${supplierQuotationItemScales.quotationItemId} = ${quotationItemId}`;
+  return sql<SupplierPriceScale[]>`(${breaks})`;
+}
 
 export type SupplierQuotationItem = typeof supplierQuotationItems.$inferSelect;
 export type NewSupplierQuotationItem = typeof supplierQuotationItems.$inferInsert;

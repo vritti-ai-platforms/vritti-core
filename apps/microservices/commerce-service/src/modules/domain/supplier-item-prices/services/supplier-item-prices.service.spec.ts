@@ -178,6 +178,7 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
         ),
       hasPriceOnOrAfter: jest.fn().mockResolvedValue(false),
       closeOpenPrice: jest.fn(),
+      setScales: jest.fn(),
       findMrp: jest
         .fn()
         .mockResolvedValue({ id: 'mrp-40', inventoryItemId: 'item-1', uomId: 'strip', currencyCode: 'INR' }),
@@ -431,6 +432,7 @@ describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
   ) {
     const create = jest.fn((data: Record<string, unknown>) => Promise.resolve({ id: 'price-new', ...data }));
     const closePriceCovering = jest.fn();
+    const setScales = jest.fn();
     const repository = {
       hasPriceStartingOn: jest.fn().mockResolvedValue(options.startsSameDay ?? false),
       findNextPrice: jest.fn().mockResolvedValue(options.next),
@@ -438,17 +440,20 @@ describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
         Promise.resolve(stratum.siteId === null ? options.everySite : options.covering),
       ),
       closePriceCovering,
+      setScales,
       create,
       updatePriceRow: jest.fn(),
     };
-    return { service: serviceWith(repository), create, closePriceCovering };
+    return { service: serviceWith(repository), create, closePriceCovering, setScales };
   }
 
   it('fits a price into the gap before a later price, ending the day before it begins', async () => {
-    const { service, create, closePriceCovering } = setup({ next: { validFrom: '2027-01-01' } });
+    const { service, create, closePriceCovering, setScales } = setup({ next: { validFrom: '2027-01-01' } });
     await service.postQuotationPrices('q-1', scope, [line], { validFrom: '2026-12-01', validTo: null, note: null });
     expect(closePriceCovering).toHaveBeenCalledWith('si-cocoa', { ...scope, mrpId: null }, '2026-12-01');
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ validFrom: '2026-12-01', validTo: '2026-12-31' }));
+    // The quoted price's quantity breaks go onto the price it writes
+    expect(setScales).toHaveBeenCalledWith(expect.objectContaining({ id: 'price-new' }), line.scales);
   });
 
   it("keeps the quotation's own end when it comes before the later price", async () => {

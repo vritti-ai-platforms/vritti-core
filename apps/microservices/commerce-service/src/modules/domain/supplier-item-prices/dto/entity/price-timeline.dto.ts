@@ -1,6 +1,7 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
+import type { SupplierPriceSource } from '@/db/schema';
 import type { PriceSpan } from '../../price-timeline';
+import type { PriceWithScales } from '../../repositories/supplier-item-prices.repository';
 import { PriceScaleViewDto } from './supplier-item-price.dto';
 
 // A stretch of days one price is the one a line pays: the most specific in force then
@@ -25,7 +26,7 @@ export class PriceTimelineSpanDto {
   siteId: string | null;
   quotationId: string | null;
 
-  static from(span: PriceSpan, price: SupplierItemPrice): PriceTimelineSpanDto {
+  static from(span: PriceSpan, price: PriceWithScales): PriceTimelineSpanDto {
     const dto = new PriceTimelineSpanDto();
     dto.priceId = span.priceId;
     dto.from = span.from;
