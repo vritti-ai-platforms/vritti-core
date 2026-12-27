@@ -16,3 +16,5 @@ export const PO_SUPPLIER_ITEMS_TABLE_KEY = (supplierId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'items', 'table'] as const;
 export const PO_SUPPLIER_DELIVERY_COSTS_TABLE_KEY = (supplierId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'delivery-costs', 'table'] as const;
+export const PO_SUPPLIER_SITE_PAYMENT_TERMS_KEY = (supplierId: string) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'site-payment-terms'] as const;

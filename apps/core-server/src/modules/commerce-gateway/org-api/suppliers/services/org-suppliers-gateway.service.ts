@@ -1,4 +1,3 @@
-import { type PurchaseType, PurchaseTypeValues } from '@commerce/purchases/constants/purchase.constants';
 import type { CreateOrgSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/create-org-supplier-le-enrollment.dto';
 import type { UpdateSupplierLeEnrollmentDto } from '@commerce/supplier-le-enrollments/dto/request/update-supplier-le-enrollment.dto';
 import type { CreatedSupplierLeEnrollmentResponseDto } from '@commerce/supplier-le-enrollments/dto/response/created-supplier-le-enrollment-response.dto';
@@ -106,7 +105,7 @@ export class OrgSuppliersGatewayService {
     return this.nats.send('commerce', 'org.suppliers.poEnrollments.create', {
       ...dto,
       supplierId,
-      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+      ...(await this.supplyingCurrencyOf(supplierId, orgId)),
     });
   }
 
@@ -156,7 +155,7 @@ export class OrgSuppliersGatewayService {
       ...dto,
       supplierId,
       purchasingOrganizationId,
-      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+      ...(await this.supplyingCurrencyOf(supplierId, orgId)),
     });
   }
 
@@ -418,14 +417,9 @@ export class OrgSuppliersGatewayService {
     }
   }
 
-  // The currency an internal supplier transfers in — its site's legal entity's — for terms set to a stock transfer, so
-  // commerce-service can hold them to it; nothing for any other purchase type or an outside supplier
-  private async supplyingCurrencyOf(
-    supplierId: string,
-    purchaseType: PurchaseType,
-    orgId: string,
-  ): Promise<{ supplyingCurrencyCode?: string }> {
-    if (purchaseType !== PurchaseTypeValues.STOCK_TRANSFER) return {};
+  // The currency one of our own sites supplies in — its legal entity's — so commerce-service can hold its terms to it;
+  // nothing for an outside supplier
+  private async supplyingCurrencyOf(supplierId: string, orgId: string): Promise<{ supplyingCurrencyCode?: string }> {
     const { legalEntityId } = await this.nats.send<{ legalEntityId: string | null }>(
       'commerce',
       'org.suppliers.findSupplyingLegalEntity',

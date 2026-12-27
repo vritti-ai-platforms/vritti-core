@@ -9,13 +9,13 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment, useUpdateSupplierPoEnrollment } from '@/hooks/purchasing-org/suppliers';
-import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
   type BuyingTermsFormData,
   buyingTermsFormValues,
   buyingTermsSchema,
   type CreateSupplierPoEnrollmentFormData,
   createSupplierPoEnrollmentSchema,
+  DEFAULT_PURCHASE_CONTROLS,
   type SupplierPoEnrollment,
   toBuyingTermsPayload,
 } from '@/schemas/supplier-po-enrollments';
@@ -35,7 +35,8 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     defaultValues: {
       currencyCodes: [workspaceCurrency],
       currencyCode: workspaceCurrency,
-      purchaseType: PurchaseTypeValues.STANDARD,
+      fromOwnSite: false,
+      ...DEFAULT_PURCHASE_CONTROLS,
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,
@@ -44,7 +45,6 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       qtyTolerancePct: 0,
       amountTolerance: { currency: workspaceCurrency, value: '0' },
       incotermsPlace: '',
-      confirmationRequired: false,
       purchasingBlocked: false,
       isActive: true,
     },
@@ -63,11 +63,14 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     form.resetField('orderAddressId');
   };
 
-  // A site of ours is bought from by stock transfer, unpriced in its legal entity's currency, so its terms clear to a
-  // transfer's; any other supplier starts on the defaults
+  // A site of ours moves stock in its legal entity's currency, so of the terms it keeps only the payment term; any other
+  // supplier starts on the defaults
   const handleSupplierSelect = (option: LeSupplierOption) => {
-    const transferTerms = [
-      'purchaseType',
+    const termFields = [
+      'fromOwnSite',
+      'confirmation',
+      'invoicing',
+      'ordering',
       'currencyCodes',
       'currencyCode',
       'paymentTermId',
@@ -82,11 +85,10 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       'amountTolerance',
       'incoterms',
       'incotermsPlace',
-      'confirmationRequired',
     ] as const;
-    for (const name of transferTerms) form.resetField(name);
+    for (const name of termFields) form.resetField(name);
     if (!option.additionals.supplyingSite) return;
-    form.setValue('purchaseType', PurchaseTypeValues.STOCK_TRANSFER, { shouldDirty: true });
+    form.setValue('fromOwnSite', true, { shouldDirty: true });
     form.setValue('currencyCodes', [], { shouldDirty: true });
     form.setValue('currencyCode', undefined, { shouldDirty: true });
     form.setValue('amountTolerance', undefined, { shouldDirty: true });
@@ -149,11 +151,11 @@ export const EditBuyingTermsForm: React.FC<EditBuyingTermsFormProps> = ({ terms,
     defaultValues: buyingTermsFormValues(terms),
   });
   const updateMutation = useUpdateSupplierPoEnrollment({ onSuccess });
-  const termsSections = useBuyingTermsSections(
-    form,
-    { partyId: terms.partyId, partyType: terms.partyType, isInternal: !!terms.supplyingSite },
-    terms,
-  );
+  const termsSections = useBuyingTermsSections(form, {
+    partyId: terms.partyId,
+    partyType: terms.partyType,
+    isInternal: !!terms.supplyingSite,
+  });
 
   return (
     <Form

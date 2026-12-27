@@ -1,13 +1,17 @@
 import type { SupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment.dto';
 import type { SupplierPoEnrollmentCountsDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-po-enrollment-counts.dto';
+import type { SupplierSitePaymentTermDto } from '@domain/supplier-po-enrollments/dto/entity/supplier-site-payment-term.dto';
 import { CreateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import { SetSupplierPoEnrollmentActiveDto } from '@domain/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
 import { SetSupplierPoEnrollmentBlockedDto } from '@domain/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { SetSupplierSitePaymentTermDto } from '@domain/supplier-po-enrollments/dto/request/set-supplier-site-payment-term.dto';
 import { UpdateSupplierPoEnrollmentDto } from '@domain/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import { PoSuppliersService } from './services/po-suppliers.service';
 
 @Controller()
@@ -44,6 +48,16 @@ export class PoSuppliersController {
     return this.service.setActive(dto.supplierId, dto.isActive);
   }
 
+  // Sets the payment term one receiving site's orders carry when one of our own sites supplies it
+  @MessagePattern({ cmd: 'po.suppliers.setSitePaymentTerm' })
+  setSitePaymentTerm(
+    @Payload() dto: SetSupplierSitePaymentTermDto,
+    @RpcSiteContexts() sites: NatsSiteContext[],
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.setSitePaymentTerm — supplierId: ${dto.supplierId}, siteId: ${dto.siteId}`);
+    return this.service.setSitePaymentTerm(dto, sites);
+  }
+
   // Returns a supplier's buying terms in the caller's purchasing org
   @MessagePattern({ cmd: 'po.suppliers.findById' })
   findById(@Payload() data: { supplierId: string }): Promise<SupplierPoEnrollmentDto> {
@@ -72,10 +86,24 @@ export class PoSuppliersController {
     return this.service.findCounts(data.supplierId);
   }
 
+  // Returns the receiving sites with a payment term of their own for what one of our own sites supplies
+  @MessagePattern({ cmd: 'po.suppliers.findSitePaymentTerms' })
+  findSitePaymentTerms(@Payload() data: { supplierId: string }): Promise<SupplierSitePaymentTermDto[]> {
+    this.logger.log(`po.suppliers.findSitePaymentTerms — supplierId: ${data.supplierId}`);
+    return this.service.findSitePaymentTerms(data.supplierId);
+  }
+
   // Removes a supplier from the caller's purchasing org
   @MessagePattern({ cmd: 'po.suppliers.delete' })
   delete(@Payload() data: { supplierId: string }): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.delete — supplierId: ${data.supplierId}`);
     return this.service.delete(data.supplierId);
+  }
+
+  // Removes a receiving site's own payment term
+  @MessagePattern({ cmd: 'po.suppliers.deleteSitePaymentTerm' })
+  deleteSitePaymentTerm(@Payload() data: { supplierId: string; siteId: string }): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.deleteSitePaymentTerm — supplierId: ${data.supplierId}, siteId: ${data.siteId}`);
+    return this.service.deleteSitePaymentTerm(data.supplierId, data.siteId);
   }
 }

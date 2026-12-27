@@ -20,7 +20,6 @@ import { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders/dto/
 import { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
-import { PurchaseTypesSelectQueryDto } from '@commerce/supplier-po-enrollments/dto/request/purchase-types-select-query.dto';
 import { SITE_SUPPLIER_SELECT_MODES } from '@commerce/supplier-terms/dto/request/site-supplier-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers-select-query.dto';
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
@@ -71,7 +70,6 @@ import {
   ApiPurchaseOrderItemsSelect,
   ApiPurchaseOrdersSelect,
   ApiPurchasesSelect,
-  ApiPurchaseTypesSelect,
   ApiPurchasingGroupsSelect,
   ApiReceivableInboundDeliveriesSelect,
   ApiSiteSuppliersSelect,
@@ -264,14 +262,6 @@ export class SelectApiController {
   selectPurchaseOrders(@Query() query: PurchaseOrderSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/purchase-orders');
     return this.service.selectPurchaseOrders(query);
-  }
-
-  // Returns the purchase types a supplier may be set to, each with its flow's steps
-  @Get('purchase-types')
-  @ApiPurchaseTypesSelect()
-  selectPurchaseTypes(@Query() query: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/purchase-types');
-    return this.service.selectPurchaseTypes(query);
   }
 
   // Returns purchase options of the workspace's sites for select dropdowns

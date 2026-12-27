@@ -1,12 +1,12 @@
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type {
-  ExchangeRatio,
-  PurchaseOrderBillingStatus,
-  PurchaseOrderReceiptStatus,
-  PurchaseOrderStatus,
-  PurchaseRef,
-  PurchaseType,
+import {
+  type ExchangeRatio,
+  type PurchaseOrderBillingStatus,
+  type PurchaseOrdering,
+  type PurchaseOrderReceiptStatus,
+  type PurchaseOrderStatus,
+  type PurchaseRef,
 } from '@/db/schema';
 import type { PurchaseOrderRow } from '../../repositories/purchase-orders.repository';
 
@@ -45,7 +45,7 @@ export class PurchaseOrderDto {
   totalAmount: CurrencyAmountDto;
   hasPostedGoodsReceipt: boolean;
   isCallersGroup: boolean;
-  purchaseType: PurchaseType;
+  ordering: PurchaseOrdering;
   approvalEnabled: boolean;
   qualityCheckEnabled: boolean;
   sendRequestedBy: string | null;
@@ -91,7 +91,7 @@ export class PurchaseOrderDto {
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);
     dto.hasPostedGoodsReceipt = row.hasPostedGoodsReceipt;
     dto.isCallersGroup = row.isCallersGroup;
-    dto.purchaseType = row.purchaseType;
+    dto.ordering = row.ordering;
     dto.approvalEnabled = row.approvalEnabled;
     dto.qualityCheckEnabled = row.qualityCheckEnabled;
     dto.sendRequestedBy = row.sendRequestedBy;

@@ -49,6 +49,7 @@ const po = {
   siteId: 'site-benz',
   supplyingSiteId: 'site-medchal',
   supplierId: 'sup-wh',
+  paymentTermId: 'term-30',
   currencyCode: 'INR',
   orderDate: '2026-12-26',
 } as PurchaseOrderRow;
@@ -88,7 +89,7 @@ function setup(options: { listed?: boolean; priced?: boolean } = {}) {
   };
   const purchaseOrdersService = { syncTotalAmount: jest.fn(), findDetailOrThrow: jest.fn().mockResolvedValue(po) };
   const enrollments = {
-    requireIntercompanyTerms: jest.fn().mockResolvedValue({ paymentTermId: 'term-30' }),
+    assertSellsTo: jest.fn(),
   };
   const workspaces = {
     runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
@@ -183,7 +184,7 @@ describe('InternalSupplyService.prepare', () => {
       supplyingSite: warehouse(),
     });
     expect(readied).toEqual({ invoiceExpected: true });
-    expect(enrollments.requireIntercompanyTerms).toHaveBeenCalledWith('sup-wh', 'le-b');
+    expect(enrollments.assertSellsTo).toHaveBeenCalledWith('sup-wh', 'le-b');
     expect(workspaces.runAtSalesOrganization).toHaveBeenCalledWith(
       { salesOrganizationId: 'sanjeevani-sales', legalEntityId: 'le-a' },
       expect.any(Function),
@@ -274,7 +275,7 @@ describe('InternalSupplyService.prepare', () => {
   it('prices across registrations of one company the same way, without asking for an enrollment', async () => {
     const { service, itemsService, enrollments } = setup();
     await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() });
-    expect(enrollments.requireIntercompanyTerms).not.toHaveBeenCalled();
+    expect(enrollments.assertSellsTo).not.toHaveBeenCalled();
     expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(
       lines,
       new Map([

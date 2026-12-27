@@ -24,12 +24,14 @@ import { EnrollInLegalEntityForm } from './forms/EnrollInLegalEntityForm';
 interface LegalEntitiesTabProps {
   supplierId: string;
   partyId: string;
+  // Whether the supplier is one of our own sites
+  fromOwnSite: boolean;
 }
 
 const POSTING_BLOCKED_CENTRALLY = 'Posting is blocked in organisation level';
 
 // Shows the supplier's legal-entity enrollments, with the organization's and the legal entity's status combined
-export const LegalEntitiesTab = ({ supplierId, partyId }: LegalEntitiesTabProps) => {
+export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEntitiesTabProps) => {
   const queryClient = useQueryClient();
   const tableQuery = useSupplierLeEnrollmentsTable(supplierId);
   const addDialog = useDialog();
@@ -283,7 +285,13 @@ export const LegalEntitiesTab = ({ supplierId, partyId }: LegalEntitiesTabProps)
         description="Enroll the supplier in a legal entity with the invoice and payment data it posts with there."
         className="max-w-2xl"
         content={(close) => (
-          <EnrollInLegalEntityForm supplierId={supplierId} partyId={partyId} onSuccess={close} onCancel={close} />
+          <EnrollInLegalEntityForm
+            supplierId={supplierId}
+            partyId={partyId}
+            fromOwnSite={fromOwnSite}
+            onSuccess={close}
+            onCancel={close}
+          />
         )}
       />
     </>

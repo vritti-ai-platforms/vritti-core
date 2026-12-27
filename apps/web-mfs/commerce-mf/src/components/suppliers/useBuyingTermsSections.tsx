@@ -1,23 +1,78 @@
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import { FormSection } from '@vritti/quantum-ui/Form';
-import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
+import { RadioGroup, type RadioOption } from '@vritti/quantum-ui/RadioGroup';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { type useForm, useWatch } from 'react-hook-form';
 import { orderContactFields } from '@/components/suppliers/orderContactFields';
-import { usePurchaseTypeOptions } from '@/components/suppliers/usePurchaseTypeOptions';
+import {
+  PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICING_LABELS,
+  PURCHASE_ORDERING_LABELS,
+  PurchaseConfirmationValues,
+  PurchaseInvoicingValues,
+  PurchaseOrderingValues,
+} from '@/schemas/purchases';
 import {
   type BuyingTermsFormData,
   type CreateOrgSupplierPoEnrollmentFormData,
   type CreateSupplierPoEnrollmentFormData,
   INCOTERM_OPTIONS,
-  type SupplierPoEnrollment,
 } from '@/schemas/supplier-po-enrollments';
 import type { SupplierPartyType } from '@/schemas/suppliers';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 import { UserSelector } from '@/selectors/user';
+
+const ORDERING_OPTIONS: RadioOption[] = [
+  {
+    value: PurchaseOrderingValues.ORDER_REQUIRED,
+    label: PURCHASE_ORDERING_LABELS.ORDER_REQUIRED,
+    description: 'Every purchase goes on a purchase order before anything arrives',
+  },
+  {
+    value: PurchaseOrderingValues.RECEIPT_WITHOUT_ORDER_ALLOWED,
+    label: PURCHASE_ORDERING_LABELS.RECEIPT_WITHOUT_ORDER_ALLOWED,
+    description: 'Goods are received directly and their purchase order is made behind them',
+  },
+];
+
+const INVOICING_OPTIONS: RadioOption[] = [
+  {
+    value: PurchaseInvoicingValues.SUPPLIER_INVOICE,
+    label: PURCHASE_INVOICING_LABELS.SUPPLIER_INVOICE,
+    description: 'The invoice comes after the goods and is matched to the order and the receipt',
+  },
+  {
+    value: PurchaseInvoicingValues.INVOICE_WITH_GOODS,
+    label: PURCHASE_INVOICING_LABELS.INVOICE_WITH_GOODS,
+    description: 'The invoice comes with the goods and both are posted together',
+  },
+  {
+    value: PurchaseInvoicingValues.SELF_INVOICING,
+    label: PURCHASE_INVOICING_LABELS.SELF_INVOICING,
+    description: 'We draft the invoice from each receipt at the order prices',
+  },
+];
+
+const CONFIRMATION_OPTIONS: RadioOption[] = [
+  {
+    value: PurchaseConfirmationValues.NONE,
+    label: PURCHASE_CONFIRMATION_LABELS.NONE,
+    description: 'The goods simply arrive',
+  },
+  {
+    value: PurchaseConfirmationValues.ORDER_CONFIRMATION,
+    label: PURCHASE_CONFIRMATION_LABELS.ORDER_CONFIRMATION,
+    description: 'The supplier confirms each order',
+  },
+  {
+    value: PurchaseConfirmationValues.INBOUND_DELIVERY,
+    label: PURCHASE_CONFIRMATION_LABELS.INBOUND_DELIVERY,
+    description: 'The supplier announces each shipment before it arrives',
+  },
+];
 
 // Any form holding a supplier's buying terms: enrolling it from the purchasing org or the organization, or editing them
 export type BuyingTermsForm =
@@ -26,7 +81,7 @@ export type BuyingTermsForm =
   | ReturnType<typeof useForm<CreateOrgSupplierPoEnrollmentFormData>>;
 
 // The supplier whose people, emails, phones and addresses its orders can go to, unknown until one is picked, and
-// whether it is a site of ours, bought from by stock transfer with no payment term
+// whether it is a site of ours, which moves stock and so takes only a payment term
 export interface BuyingTermsSupplier {
   partyId: string | undefined;
   partyType?: SupplierPartyType;
@@ -35,19 +90,17 @@ export interface BuyingTermsSupplier {
 
 // The buying terms' sections, shared by enrolling a supplier — from the purchasing org or the organization — and editing
 // its terms; returned as elements so they sit directly in the form
-export function useBuyingTermsSections(
-  form: BuyingTermsForm,
-  supplier: BuyingTermsSupplier,
-  current?: SupplierPoEnrollment,
-) {
+export function useBuyingTermsSections(form: BuyingTermsForm, supplier: BuyingTermsSupplier) {
   const terms = form as ReturnType<typeof useForm<BuyingTermsFormData>>;
   const currencyCodes = useWatch({ control: terms.control, name: 'currencyCodes' });
   const currencyCode = useWatch({ control: terms.control, name: 'currencyCode' });
   const approvalEnabled = useWatch({ control: terms.control, name: 'approvalEnabled' });
   const incoterms = useWatch({ control: terms.control, name: 'incoterms' });
   const orderPersonId = useWatch({ control: terms.control, name: 'orderPersonId' });
-  const purchaseTypeOptions = usePurchaseTypeOptions(supplier.isInternal, current?.purchaseType);
-  // A site of ours transfers at cost in its legal entity's currency, so none of the terms apply to it
+  const ordering = useWatch({ control: terms.control, name: 'ordering' });
+  const withoutOrder = ordering === PurchaseOrderingValues.RECEIPT_WITHOUT_ORDER_ALLOWED;
+  // A site of ours transfers at cost in its legal entity's currency, so only its payment term applies, on the
+  // orders of our other companies
   const transfer = supplier.isInternal;
   const amountCurrencies = currencyCode ? [currencyCode] : [];
   // The default currency follows the order currencies: dropping it falls back to the first one left
@@ -92,8 +145,11 @@ export function useBuyingTermsSections(
         <PaymentTermSelector
           name="paymentTermId"
           label="Payment Term"
-          disabled={transfer}
-          description={transfer ? 'A transfer between our sites is not paid for' : 'The term its purchase orders carry'}
+          description={
+            transfer
+              ? 'Orders from our other companies carry it; sites of its own company owe nothing'
+              : 'The term its purchase orders carry'
+          }
         />
         <CurrencyField
           name="minOrderValue"
@@ -116,12 +172,6 @@ export function useBuyingTermsSections(
           placeholder={incoterms ? 'e.g. Hyderabad' : 'Pick incoterms first'}
           disabled={transfer || !incoterms}
         />
-        <Switch
-          name="confirmationRequired"
-          label="Confirmation Required"
-          disabled={transfer}
-          description="The supplier confirms each order before it is delivered"
-        />
       </FormSection>
 
       <FormSection title="Order Contact">
@@ -134,14 +184,25 @@ export function useBuyingTermsSections(
         })}
       </FormSection>
 
-      <FormSection title="Purchase Type" contentClassName="block">
+      <FormSection
+        title="How It Is Bought From"
+        description={
+          transfer ? 'A site of ours always ships against an order, so there is nothing to choose' : undefined
+        }
+        contentClassName="flex flex-col gap-6"
+      >
+        <RadioGroup name="ordering" label="Ordering" options={ORDERING_OPTIONS} disabled={transfer} />
         <RadioGroup
-          name="purchaseType"
-          label="How its purchases run"
-          options={purchaseTypeOptions}
+          name="confirmation"
+          label="Sent before the Goods"
+          options={CONFIRMATION_OPTIONS.map((option) => ({
+            ...option,
+            disabled: withoutOrder && option.value !== PurchaseConfirmationValues.NONE,
+          }))}
           disabled={transfer}
-          description={transfer ? 'A site of ours always supplies by stock transfer' : undefined}
+          description={withoutOrder ? 'Goods without an order have nothing to confirm or announce' : undefined}
         />
+        <RadioGroup name="invoicing" label="Invoicing" options={INVOICING_OPTIONS} disabled={transfer} />
       </FormSection>
 
       <FormSection title="Approval">

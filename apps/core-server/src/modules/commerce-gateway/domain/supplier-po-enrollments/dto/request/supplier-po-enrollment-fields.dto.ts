@@ -1,4 +1,11 @@
-import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
+import {
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+  type PurchaseOrdering,
+  PurchaseOrderingValues,
+} from '@commerce/purchases/constants/purchase-controls.constants';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency, IsCurrencyCode } from '@vritti/api-sdk/money';
 import {
@@ -20,7 +27,7 @@ import {
 export class SupplierPoEnrollmentFieldsDto {
   @ApiPropertyOptional({
     description:
-      "Order currency new quotations and POs start in (ISO 4217); required, except left out for a stock transfer, which is kept in the supplying site's legal entity's currency",
+      "Order currency new quotations and POs start in (ISO 4217); required, except left out for one of our own sites, which is kept in the supplying site's legal entity's currency",
     example: 'INR',
   })
   @IsOptional()
@@ -30,7 +37,7 @@ export class SupplierPoEnrollmentFieldsDto {
   @ApiPropertyOptional({
     type: [String],
     description:
-      'Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for a stock transfer',
+      'Every currency the purchasing org orders from the supplier in, the order currency included; required, except left out for one of our own sites',
     example: ['INR', 'USD'],
   })
   @IsOptional()
@@ -39,21 +46,39 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsCurrencyCode({ each: true })
   currencyCodes?: string[];
 
-  @ApiPropertyOptional({
-    description: 'Published payment term POs to the supplier carry; required, except null for STOCK_TRANSFER',
-    nullable: true,
-  })
-  @ValidateIf((_, value) => value !== null && value !== undefined)
-  @IsUUID('7')
-  paymentTermId?: string | null;
-
   @ApiProperty({
-    description: 'The documents purchases from the supplier go through; see select-api/purchase-types',
-    enum: PURCHASE_TYPES,
-    example: 'STANDARD',
+    description:
+      'Published payment term orders to the supplier carry. From one of our own sites only the orders of another company carry it, and a receiving site may have its own instead',
   })
-  @IsIn(PURCHASE_TYPES)
-  purchaseType: PurchaseType;
+  @IsUUID('7')
+  paymentTermId: string;
+
+  @ApiPropertyOptional({
+    description:
+      'What the supplier sends before the goods: nothing, a confirmation of the order, or an announcement of each shipment. Required, except left out for one of our own sites; NONE when goods may arrive with no order',
+    enum: PurchaseConfirmationValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseConfirmationValues))
+  confirmation?: PurchaseConfirmation;
+
+  @ApiPropertyOptional({
+    description:
+      'How the invoice comes: from the supplier after the goods, with the goods, or drafted by us from each receipt (evaluated receipt settlement). Required, except left out for one of our own sites',
+    enum: PurchaseInvoicingValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoicingValues))
+  invoicing?: PurchaseInvoicing;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether goods are always ordered first or may be received with no order, the order made behind them. Required, except left out for one of our own sites',
+    enum: PurchaseOrderingValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseOrderingValues))
+  ordering?: PurchaseOrdering;
 
   @ApiProperty({ description: "Whether the supplier's purchases need approval before release" })
   @IsBoolean()
@@ -105,7 +130,7 @@ export class SupplierPoEnrollmentFieldsDto {
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
     description:
-      'Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for a stock transfer',
+      'Amount an invoice line may exceed its expected amount before it is held, in the order currency; required, except left out for one of our own sites',
   })
   @IsOptional()
   @IsCurrency()
@@ -168,8 +193,4 @@ export class SupplierPoEnrollmentFieldsDto {
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsCurrency()
   minOrderValue?: CurrencyAmountDto | null;
-
-  @ApiProperty({ description: 'Whether the supplier must confirm each PO' })
-  @IsBoolean()
-  confirmationRequired: boolean;
 }

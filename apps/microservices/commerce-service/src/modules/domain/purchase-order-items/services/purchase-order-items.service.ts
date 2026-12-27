@@ -22,12 +22,16 @@ import {
   inventoryItems,
   type LinePriceSource,
   LinePriceSourceValues,
+  PurchaseConfirmationValues,
+  type PurchaseLineControls,
   type PurchaseOrder,
   type PurchaseOrderItem,
   type PurchaseOrderScheduleLine,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
+  purchaseControlsErrors,
   purchaseOrderItems,
+  receivedDirectly,
 } from '@/db/schema';
 import { PurchaseOrderItemDto, type PurchaseOrderItemWithRatiosDto } from '../dto/entity/purchase-order-item.dto';
 import type { AddPurchaseOrderItemDto } from '../dto/request/add-purchase-order-item.dto';
@@ -48,9 +52,12 @@ export type PricedPurchaseOrder = Pick<PurchaseOrder, 'currencyCode' | 'conversi
 
 export type LineTaxDateChange = { taxDate?: string; followPoTaxDate?: boolean };
 
+export type ControlledPurchaseOrder = Pick<PurchaseOrder, 'id' | 'poNumber' | 'ordering' | 'supplyingSiteId'>;
+
 export type PurchaseOrderLinesContext = LinedPurchaseOrder &
   PricedPurchaseOrder &
-  Pick<PurchaseOrder, 'id' | 'orderDate' | 'taxDate'>;
+  ControlledPurchaseOrder &
+  Pick<PurchaseOrder, 'orderDate' | 'taxDate'>;
 
 export interface FreeGoodsScheme {
   buyQty: number | null;
@@ -138,7 +145,7 @@ export class PurchaseOrderItemsDomainService {
   ) {}
 
   // Adds a line priced in the PO currency, converting another quoted currency at the PO's rate for it, keeping the
-  // supplier's code and name for the item
+  // supplier's code and name for the item; its confirmation and invoicing are the supplier's unless given
   async addItem(
     po: PurchaseOrderLinesContext,
     dto: AddPurchaseOrderItemDto,
@@ -167,11 +174,13 @@ export class PurchaseOrderItemsDomainService {
       schemeFreeQty: line.scheme.freeQty,
     });
 
+    const controls = this.chosenControls(po, await this.findDefaultControls(po), dto);
     const supplierItem = await this.repository.findSupplierItemCopy(po.id, line.inventoryItemId, line.uomId);
     const created = await this.repository.create({
       purchaseOrderId: po.id,
       inventoryItemId: line.inventoryItemId,
       ...supplierItem,
+      ...controls,
       expectedDeliveryDate: line.expectedDeliveryDate,
       taxDate: po.taxDate,
       isTaxDateOverridden: false,
@@ -197,7 +206,7 @@ export class PurchaseOrderItemsDomainService {
   }
 
   // Adds ordered lines to a PO priced in its currency (minor units, or an amount in it), each scheduled once per
-  // allocation it orders; a line on the same item, unit, price and scheme as one already on the PO merges into it, which
+  // allocation it orders and confirmed and invoiced as the supplier's buying terms say; a line on the same item, unit, price and scheme as one already on the PO merges into it, which
   // grows by its schedule lines. Returns the lines it created or grew
   async addOrMergeLines(
     po: PurchaseOrderLinesContext,
@@ -207,6 +216,7 @@ export class PurchaseOrderItemsDomainService {
     for (const line of lines) {
       for (const scheduleLine of line.scheduleLines) this.assertDeliveryNotBeforeOrder(po, scheduleLine.deliveryDate);
     }
+    const controls = await this.findDefaultControls(po);
     const existing = await this.repository.findMany({ where: { purchaseOrderId: po.id } });
     const lineByKey = new Map(existing.map((line) => [this.lineKey(line), line]));
     const touched = new Map<string, PurchaseOrderItem>();
@@ -235,6 +245,7 @@ export class PurchaseOrderItemsDomainService {
         purchaseOrderId: po.id,
         inventoryItemId: line.inventoryItemId,
         ...supplierItem,
+        ...controls,
         expectedDeliveryDate: scheduled.deliveryDate,
         taxDate: po.taxDate,
         isTaxDateOverridden: false,
@@ -258,7 +269,7 @@ export class PurchaseOrderItemsDomainService {
     return [...touched.values()];
   }
 
-  // Updates a line's item, quantity, price, scheme, expected delivery or tax date, pricing it again in the PO currency
+  // Updates a line's item, quantity, price, scheme, confirmation, invoicing, expected delivery or tax date, pricing it again in the PO currency
   // and taking the supplier's code and name for a new item;
   // a line's only schedule line follows its delivery date and quantity, and a line ordering purchases' allocations keeps
   // the quantity they schedule
@@ -280,6 +291,8 @@ export class PurchaseOrderItemsDomainService {
       await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change Item');
     }
     if (line.mrpId !== item.mrpId) await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change MRP');
+    const controls = this.chosenControls(po, item, dto);
+    if (controls.invoicing !== item.invoicing) await this.assertNotOnGoodsReceipt(item.id, 'Cannot Change Invoicing');
 
     const uomQty = dto.uomQty ?? item.uomQty;
     const quotedCurrency = dto.unitPrice?.currency ?? item.sourceCurrencyCode ?? po.currencyCode;
@@ -318,6 +331,7 @@ export class PurchaseOrderItemsDomainService {
     await this.repository.update(item.id, {
       inventoryItemId,
       ...supplierItem,
+      ...controls,
       expectedDeliveryDate,
       mrpId: line.mrpId,
       taxDate: dto.followPoTaxDate ? po.taxDate : (dto.taxDate ?? item.taxDate),
@@ -549,6 +563,20 @@ export class PurchaseOrderItemsDomainService {
     return this.repository.findInventoryItemIds(purchaseOrderId);
   }
 
+  // Returns the confirmation and invoicing a new line of the PO starts with, its supplier's; goods received with no
+  // order have nothing to confirm
+  async findDefaultControls(po: ControlledPurchaseOrder): Promise<PurchaseLineControls> {
+    const controls = await this.repository.findSupplierControls(po.id);
+    if (!controls) {
+      throw new ConflictException({
+        label: 'Supplier Not Enrolled',
+        detail: `The supplier of "${po.poNumber}" is no longer enrolled in its purchasing organization, so no lines can be added.`,
+      });
+    }
+    if (!receivedDirectly({ ordering: po.ordering, fromOwnSite: po.supplyingSiteId !== null })) return controls;
+    return { ...controls, confirmation: PurchaseConfirmationValues.NONE };
+  }
+
   // Returns every line of the given POs with its item, units and counters
   findRowsByPurchaseOrderIds(purchaseOrderIds: string[]): Promise<PurchaseOrderItemRow[]> {
     return this.repository.findByPurchaseOrderIds(purchaseOrderIds);
@@ -575,6 +603,34 @@ export class PurchaseOrderItemsDomainService {
     await this.repository.delete(item.id);
     this.logger.log(`Removed item ${item.id} from PO ${po.poNumber}`);
     return { success: true, message: `Line item removed from purchase order "${po.poNumber}".` };
+  }
+
+  // Returns a line's confirmation and invoicing with those chosen for it, refusing any on an order to one of our own
+  // sites, which follows neither, and a confirmation of goods received with no order
+  private chosenControls(
+    po: ControlledPurchaseOrder,
+    current: PurchaseLineControls,
+    { confirmation, invoicing }: Partial<PurchaseLineControls>,
+  ): PurchaseLineControls {
+    const given = Object.entries({ confirmation, invoicing }).filter(([, value]) => value !== undefined);
+    if (po.supplyingSiteId !== null && given.length > 0) {
+      throw new BadRequestException({
+        label: 'One of Our Own Sites',
+        detail: `"${po.poNumber}" is to one of our sites: its stock is ordered, shipped and received, with nothing to confirm or invoice here.`,
+        errors: given.map(([field]) => ({ field, message: 'Leave out for one of our own sites' })),
+      });
+    }
+    const controls = {
+      confirmation: confirmation ?? current.confirmation,
+      invoicing: invoicing ?? current.invoicing,
+    };
+    const errors = purchaseControlsErrors({ ...controls, ordering: po.ordering });
+    if (errors.length === 0) return controls;
+    throw new BadRequestException({
+      label: 'Nothing to Confirm',
+      detail: `The goods of "${po.poNumber}" arrive with no order, so there is nothing to confirm or announce.`,
+      errors,
+    });
   }
 
   // Returns an ordered line's unit price in minor units of the PO currency, rejecting a price quoted in another one

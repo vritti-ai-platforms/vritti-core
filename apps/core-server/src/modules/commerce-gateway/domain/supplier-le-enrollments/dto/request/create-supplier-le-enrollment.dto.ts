@@ -7,9 +7,13 @@ export class CreateSupplierLeEnrollmentDto {
   @IsUUID('7')
   supplierId: string;
 
-  @ApiProperty({ description: "Payment term for the supplier's invoices that follow no purchase order" })
+  @ApiPropertyOptional({
+    description:
+      "Payment term for the supplier's invoices that follow no purchase order; required, except left out for one of our own sites, whose invoices are never entered",
+  })
+  @IsOptional()
   @IsUUID('7')
-  defaultPaymentTermId: string;
+  defaultPaymentTermId?: string;
 
   @ApiPropertyOptional({
     description:

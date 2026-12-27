@@ -13,7 +13,6 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   buildReceiveWithInvoiceLineSchema,
   type ReceiveWithInvoiceLineFormData,
@@ -47,7 +46,6 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
   onSave,
   onCancel,
 }) => {
-  const { typeOf } = usePurchaseTypes();
   const fmt = useFormatters();
   const leCurrencyCode = useWorkspaceCurrency();
   const canSetMrp = usePermission(binding.mrpEditPermission).available;
@@ -118,7 +116,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
           searchable
           options={options}
           onOptionSelect={handleSourceSelect}
-          description="The supplier's released direct purchase allocations and confirmed order lines at this site that are received with the invoice"
+          description="The supplier's released allocations bought without an order and confirmed order lines at this site that are received with the invoice"
         />
       </FormSection>
 
@@ -129,7 +127,12 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
           ) : (
             <DetailField className="px-4 py-2" label="Purchase" type="string" mono value={picked.purchaseNumber} />
           )}
-          <DetailField className="px-4 py-2" label="Type" type="string" value={typeOf(picked.purchaseType)?.label} />
+          <DetailField
+            className="px-4 py-2"
+            label="Ordering"
+            type="string"
+            value={picked.receivedWithoutOrder ? 'Without an order' : 'Ordered first'}
+          />
           <DetailField className="px-4 py-2" label={`Ordered${unit}`} type="number" value={picked.orderedQty} />
           <DetailField className="px-4 py-2" label={`Received${unit}`} type="number" value={picked.receivedQty} />
           <DetailField className="px-4 py-2" label={`Left to Receive${unit}`} type="number" value={picked.openQty} />

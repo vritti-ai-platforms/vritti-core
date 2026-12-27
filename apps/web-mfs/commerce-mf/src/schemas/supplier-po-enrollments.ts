@@ -4,7 +4,16 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type OrderContactPayload, orderContactShape } from './order-contacts';
-import { type PurchaseType, PurchaseTypeValues } from './purchases';
+import {
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseControls,
+  type PurchaseFlowStep,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+  type PurchaseOrdering,
+  PurchaseOrderingValues,
+} from './purchases';
 import type { SupplierPartyType, SupplyingSite } from './suppliers';
 
 export const IncotermValues = {
@@ -45,7 +54,7 @@ export interface SupplierPoEnrollmentCounts {
   quotationCount: number;
 }
 
-export interface SupplierPoEnrollment {
+export interface SupplierPoEnrollment extends PurchaseControls {
   id: string;
   supplierId: string;
   purchasingOrganizationId: string;
@@ -55,16 +64,17 @@ export interface SupplierPoEnrollment {
   partyId: string;
   partyName: string;
   partyType: SupplierPartyType;
-  // The site of ours an internal supplier is; it is always bought from by stock transfer, with no payment term
+  // The site of ours an internal supplier is; it moves stock and follows none of the three settings
   supplyingSiteId: string | null;
   supplyingSite: SupplyingSite | null;
   isSupplierActive: boolean;
   supplierPurchasingBlocked: boolean;
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
-  paymentTermId: string | null;
-  paymentTermName: string | null;
-  purchaseType: PurchaseType;
+  paymentTermId: string;
+  paymentTermName: string;
+  // The documents buying from the supplier goes through, in order
+  flowSteps: PurchaseFlowStep[];
   approvalEnabled: boolean;
   approverUserIds: string[];
   approverNames: string[];
@@ -86,7 +96,6 @@ export interface SupplierPoEnrollment {
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;
-  confirmationRequired: boolean;
   purchasingBlocked: boolean;
   isActive: boolean;
   createdAt: string;
@@ -100,12 +109,14 @@ export interface CreatedSupplierPoEnrollment {
 }
 
 export interface BuyingTermsPayload extends OrderContactPayload {
-  // Left out for a stock transfer, which is kept in the supplying site's legal entity's currency
+  // Left out for one of our own sites, which is kept in the supplying site's legal entity's currency
   currencyCode?: CurrencyCode;
   currencyCodes?: CurrencyCode[];
-  // None for a stock transfer
-  paymentTermId: string | null;
-  purchaseType: PurchaseType;
+  paymentTermId: string;
+  // The three settings, left out for one of our own sites
+  confirmation?: PurchaseConfirmation;
+  invoicing?: PurchaseInvoicing;
+  ordering?: PurchaseOrdering;
   approvalEnabled: boolean;
   approverUserIds: string[];
   approvalThreshold: CurrencyValue | null;
@@ -117,7 +128,6 @@ export interface BuyingTermsPayload extends OrderContactPayload {
   incoterms: Incoterm | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyValue | null;
-  confirmationRequired: boolean;
 }
 
 export interface CreateSupplierPoEnrollmentPayload extends BuyingTermsPayload {
@@ -180,8 +190,12 @@ function tolerancePctField(label: string) {
 const buyingTermsFields = {
   currencyCodes: z.array(currencyCodeField),
   currencyCode: currencyCodeField.optional(),
-  paymentTermId: z.uuid('Payment term is required').optional(),
-  purchaseType: z.enum(PurchaseTypeValues, { error: 'Purchase type is required' }),
+  paymentTermId: z.uuid('Payment term is required'),
+  // Whether the supplier is one of our own sites, set by the form and never shown
+  fromOwnSite: z.boolean(),
+  confirmation: z.enum(PurchaseConfirmationValues),
+  invoicing: z.enum(PurchaseInvoicingValues),
+  ordering: z.enum(PurchaseOrderingValues),
   approvalEnabled: z.boolean(),
   approverUserIds: z.array(z.uuid()),
   approvalThreshold: zodCurrencyField({ optional: true }),
@@ -198,27 +212,34 @@ const buyingTermsFields = {
   incoterms: z.enum(IncotermValues).optional(),
   incotermsPlace: z.string().max(100, 'Place must be at most 100 characters'),
   minOrderValue: zodCurrencyField({ optional: true }),
-  confirmationRequired: z.boolean(),
 };
 
-// Every purchase type but a stock transfer names its currencies, the default one among them, its amount tolerance and
-// its payment term; a stock transfer names none, being kept in the supplying site's legal entity's currency. Approval
-// needs someone to approve
+// An outside supplier names its currencies, the default one among them, and its amount tolerance, and goods that arrive
+// with no order have nothing to confirm; one of our own sites names none, being kept in its legal entity's currency.
+// Approval needs someone to approve
 function refineBuyingTerms(
   data: {
     currencyCode?: CurrencyCode;
     currencyCodes: CurrencyCode[];
-    paymentTermId?: string;
-    purchaseType: PurchaseType;
+    fromOwnSite: boolean;
+    confirmation: PurchaseConfirmation;
+    ordering: PurchaseOrdering;
     approvalEnabled: boolean;
     approverUserIds: string[];
     amountTolerance?: CurrencyValue;
   },
   ctx: z.RefinementCtx,
 ) {
-  if (data.purchaseType !== PurchaseTypeValues.STOCK_TRANSFER) {
-    if (!data.paymentTermId) {
-      ctx.addIssue({ code: 'custom', path: ['paymentTermId'], message: 'Payment term is required' });
+  if (!data.fromOwnSite) {
+    if (
+      data.ordering === PurchaseOrderingValues.RECEIPT_WITHOUT_ORDER_ALLOWED &&
+      data.confirmation !== PurchaseConfirmationValues.NONE
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['confirmation'],
+        message: 'Goods without an order have nothing to confirm or announce; pick Nothing',
+      });
     }
     if (data.currencyCodes.length === 0) {
       ctx.addIssue({ code: 'custom', path: ['currencyCodes'], message: 'Select at least one currency' });
@@ -262,12 +283,35 @@ export const createOrgSupplierPoEnrollmentSchema = z
 
 export type CreateOrgSupplierPoEnrollmentFormData = z.infer<typeof createOrgSupplierPoEnrollmentSchema>;
 
+// The payment term one receiving site's orders carry when one of our own sites supplies it
+export interface SupplierSitePaymentTerm {
+  siteId: string;
+  siteName: string;
+  siteCode: string;
+  paymentTermId: string;
+  paymentTermName: string;
+}
+
+export const setSitePaymentTermSchema = z.object({
+  siteId: z.uuid('Site is required'),
+  paymentTermId: z.uuid('Payment term is required'),
+});
+
+export type SetSitePaymentTermFormData = z.infer<typeof setSitePaymentTermSchema>;
+
+// The three settings an outside supplier's terms start on
+export const DEFAULT_PURCHASE_CONTROLS: PurchaseControls = {
+  confirmation: PurchaseConfirmationValues.NONE,
+  invoicing: PurchaseInvoicingValues.SUPPLIER_INVOICE,
+  ordering: PurchaseOrderingValues.ORDER_REQUIRED,
+};
+
 // The buying terms a form holds, as the server takes them: approvers and a threshold only while approval is on, no
-// threshold as none (every purchase order), and amounts in the terms' currency; a stock transfer sends no currencies or
-// amounts, the server keeping it in the supplying site's legal entity's currency
+// threshold as none (every purchase order), and amounts in the terms' currency; one of our own sites sends no settings,
+// currencies or amounts, the server keeping it in the supplying site's legal entity's currency
 export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayload {
   const shared = {
-    purchaseType: data.purchaseType,
+    paymentTermId: data.paymentTermId,
     approvalEnabled: data.approvalEnabled,
     approverUserIds: data.approvalEnabled ? data.approverUserIds : [],
     qualityCheckEnabled: data.qualityCheckEnabled,
@@ -280,19 +324,20 @@ export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayl
     orderAddressId: data.orderAddressId ?? null,
     incoterms: data.incoterms ?? null,
     incotermsPlace: data.incoterms && data.incotermsPlace ? data.incotermsPlace : null,
-    confirmationRequired: data.confirmationRequired,
   };
   const { currencyCode, amountTolerance } = data;
-  if (data.purchaseType === PurchaseTypeValues.STOCK_TRANSFER || !currencyCode || !amountTolerance) {
-    return { ...shared, paymentTermId: null, approvalThreshold: null, minOrderValue: null };
+  if (data.fromOwnSite || !currencyCode || !amountTolerance) {
+    return { ...shared, approvalThreshold: null, minOrderValue: null };
   }
   const inCurrency = (amount: { value: string } | undefined): CurrencyValue | null =>
     amount?.value ? { currency: currencyCode, value: amount.value } : null;
   return {
     ...shared,
+    confirmation: data.confirmation,
+    invoicing: data.invoicing,
+    ordering: data.ordering,
     currencyCode,
     currencyCodes: data.currencyCodes,
-    paymentTermId: data.paymentTermId ?? null,
     approvalThreshold: data.approvalEnabled ? inCurrency(data.approvalThreshold) : null,
     amountTolerance: { currency: currencyCode, value: amountTolerance.value },
     minOrderValue: inCurrency(data.minOrderValue),
@@ -304,8 +349,11 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
   return {
     currencyCodes: terms.currencyCodes,
     currencyCode: terms.currencyCode,
-    paymentTermId: terms.paymentTermId ?? undefined,
-    purchaseType: terms.purchaseType,
+    paymentTermId: terms.paymentTermId,
+    fromOwnSite: terms.supplyingSiteId !== null,
+    confirmation: terms.confirmation,
+    invoicing: terms.invoicing,
+    ordering: terms.ordering,
     approvalEnabled: terms.approvalEnabled,
     approverUserIds: terms.approverUserIds,
     approvalThreshold: new Decimal(terms.approvalThreshold.value).isZero() ? undefined : terms.approvalThreshold,
@@ -321,7 +369,6 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
     incoterms: terms.incoterms ?? undefined,
     incotermsPlace: terms.incotermsPlace ?? '',
     minOrderValue: terms.minOrderValue ?? undefined,
-    confirmationRequired: terms.confirmationRequired,
   };
 }
 

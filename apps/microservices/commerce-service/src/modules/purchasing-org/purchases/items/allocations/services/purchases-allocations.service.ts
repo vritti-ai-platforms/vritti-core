@@ -384,7 +384,7 @@ export class PurchasesAllocationsService {
       ).legalEntityId;
       if (internal && (internal.siteId === item.siteId || internal.legalEntityId !== itemLegalEntityId)) return [];
       if (this.supplierTermsService.purchasableProblemOf(supplierTerms) !== null) return [];
-      if (!price && !allowsUnpriced(supplierTerms.purchaseType)) return [];
+      if (!price && !allowsUnpriced(supplierTerms.purchaseWay)) return [];
       const scheme = { schemeBuyQty: price?.schemeBuyQty ?? null, schemeFreeQty: price?.schemeFreeQty ?? null };
       const quantity = this.allocationsService.quotedQuantity(
         new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty).toNumber(),
@@ -397,7 +397,7 @@ export class PurchasesAllocationsService {
             purchase,
             item,
             supplierId: rule.supplierId,
-            allowsUnpriced: allowsUnpriced(supplierTerms.purchaseType),
+            allowsUnpriced: allowsUnpriced(supplierTerms.purchaseWay),
             supplierCurrencies: supplierTerms.currencyCodes,
           },
           uomId: rule.uomId,
@@ -875,7 +875,7 @@ export class PurchasesAllocationsService {
         purchase,
         item,
         supplierId: supplier.id,
-        allowsUnpriced: allowsUnpriced(terms.purchaseType),
+        allowsUnpriced: allowsUnpriced(terms.purchaseWay),
         supplierCurrencies: terms.currencyCodes,
       },
       currencyCode: terms.currencyCode,

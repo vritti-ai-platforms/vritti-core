@@ -7,24 +7,26 @@ import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  DEFAULT_PURCHASE_CONTROLS,
   type NewSupplierPoEnrollment,
-  PURCHASE_TYPE_FLOWS,
-  type PurchaseType,
+  type PurchaseControls,
   parties,
   paymentTerms,
-  purchaseTypeLabel,
+  purchaseControlsErrors,
   supplierKindIn,
   supplierPoEnrollmentActive,
   supplierPoEnrollmentPurchasingBlocked,
   supplierPoEnrollments,
   suppliers,
-  transfersStock,
 } from '@/db/schema';
 import { SupplierPoEnrollmentDto } from '../dto/entity/supplier-po-enrollment.dto';
 import { SupplierPoEnrollmentCountsDto } from '../dto/entity/supplier-po-enrollment-counts.dto';
+import { SupplierSitePaymentTermDto } from '../dto/entity/supplier-site-payment-term.dto';
 import type { CreateSupplierPoEnrollmentDto } from '../dto/request/create-supplier-po-enrollment.dto';
+import type { SetSupplierSitePaymentTermDto } from '../dto/request/set-supplier-site-payment-term.dto';
 import type { SupplierPoEnrollmentFieldsDto } from '../dto/request/supplier-po-enrollment-fields.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '../dto/request/update-supplier-po-enrollment.dto';
+import { SupplierPoEnrollmentSiteTermsDomainRepository } from '../repositories/supplier-po-enrollment-site-terms.repository';
 import {
   type SupplierPoEnrollmentOfSupplier,
   SupplierPoEnrollmentsDomainRepository,
@@ -66,7 +68,9 @@ export class SupplierPoEnrollmentsDomainService {
 
   private static readonly FILTER_FIELD_MAP: FieldMap = {
     currencyCode: { column: supplierPoEnrollments.currencyCode, type: 'string' },
-    purchaseType: { column: supplierPoEnrollments.purchaseType, type: 'string' },
+    confirmation: { column: supplierPoEnrollments.confirmation, type: 'string' },
+    invoicing: { column: supplierPoEnrollments.invoicing, type: 'string' },
+    ordering: { column: supplierPoEnrollments.ordering, type: 'string' },
     paymentTermId: { column: supplierPoEnrollments.paymentTermId, type: 'string' },
     paymentTermName: { column: paymentTerms.name, type: 'string' },
     purchasingBlocked: {
@@ -93,7 +97,9 @@ export class SupplierPoEnrollmentsDomainService {
   private static readonly SUPPLIER_FILTER_FIELD_MAP: FieldMap = {
     purchasingOrganizationId: { column: supplierPoEnrollments.purchasingOrganizationId, type: 'string' },
     currencyCode: { column: supplierPoEnrollments.currencyCode, type: 'string' },
-    purchaseType: { column: supplierPoEnrollments.purchaseType, type: 'string' },
+    confirmation: { column: supplierPoEnrollments.confirmation, type: 'string' },
+    invoicing: { column: supplierPoEnrollments.invoicing, type: 'string' },
+    ordering: { column: supplierPoEnrollments.ordering, type: 'string' },
     paymentTermId: { column: supplierPoEnrollments.paymentTermId, type: 'string' },
     paymentTermName: { column: paymentTerms.name, type: 'string' },
     approvalEnabled: { column: supplierPoEnrollments.approvalEnabled, type: 'boolean' },
@@ -104,7 +110,10 @@ export class SupplierPoEnrollmentsDomainService {
     isActive: { type: 'boolean', expression: (value) => eq(supplierPoEnrollmentActive, value === 'true') },
   };
 
-  constructor(private readonly repository: SupplierPoEnrollmentsDomainRepository) {}
+  constructor(
+    private readonly repository: SupplierPoEnrollmentsDomainRepository,
+    private readonly siteTermsRepository: SupplierPoEnrollmentSiteTermsDomainRepository,
+  ) {}
 
   // Enrolls a supplier with its buying terms, amounts in the record's currency, and the ordering picks the caller checked
   // against the supplier's pool, to the workspace's purchasing org — or, from the organization workspace, to the
@@ -128,12 +137,10 @@ export class SupplierPoEnrollmentsDomainService {
         ],
       });
     }
-    SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
-    SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, supplier.supplyingSiteId);
     const entity = await this.repository.create({
       supplierId,
       ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
-      ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
+      ...SupplierPoEnrollmentsDomainService.toTermValues(fields, supplier.supplyingSiteId !== null),
       ...ordering,
       purchasingBlocked: purchasingBlocked ?? false,
       isActive: isActive ?? true,
@@ -149,8 +156,7 @@ export class SupplierPoEnrollmentsDomainService {
   }
 
   // Replaces a supplier's buying terms and ordering picks (checked by the caller) in the workspace's purchasing org — or,
-  // from the organization workspace, in the one it names; a purchase type no longer available stays only while it is
-  // unchanged
+  // from the organization workspace, in the one it names
   async update(
     dto: UpdateSupplierPoEnrollmentDto,
     ordering: SupplierPoEnrollmentOrdering,
@@ -158,12 +164,8 @@ export class SupplierPoEnrollmentsDomainService {
   ): Promise<SuccessResponseDto> {
     const { supplierId, ...fields } = dto;
     const record = await this.findRecordOrThrow(supplierId, purchasingOrganizationId);
-    if (fields.purchaseType !== record.purchaseType) {
-      SupplierPoEnrollmentsDomainService.assertPurchaseTypeAvailable(fields.purchaseType);
-    }
-    SupplierPoEnrollmentsDomainService.assertPurchaseTypeFitsSupplier(fields.purchaseType, record.supplyingSiteId);
     await this.repository.update(record.id, {
-      ...SupplierPoEnrollmentsDomainService.toTermValues(fields),
+      ...SupplierPoEnrollmentsDomainService.toTermValues(fields, record.supplyingSiteId !== null),
       ...ordering,
     });
     this.logger.log(`Updated the terms of supplier ${supplierId} in purchasing org ${record.purchasingOrganizationId}`);
@@ -200,6 +202,47 @@ export class SupplierPoEnrollmentsDomainService {
       success: true,
       message: `Supplier "${record.supplierCode}" ${isActive ? 'activated' : 'deactivated'} in ${where}.`,
     };
+  }
+
+  // Sets the payment term the orders of one receiving site carry when one of our own sites supplies it, instead of the
+  // one on the supplier's terms. Only a site of another company owes anything, so only it takes one
+  async setSitePaymentTerm(
+    dto: SetSupplierSitePaymentTermDto,
+    site: { receivingLegalEntityId: string; supplyingLegalEntityId: string | null },
+  ): Promise<SuccessResponseDto> {
+    const record = await this.findRecordOrThrow(dto.supplierId);
+    if (record.supplyingSiteId === null) {
+      throw new BadRequestException({
+        label: 'Not One of Our Own Sites',
+        detail: 'Only what one of our own sites supplies takes a payment term per receiving site.',
+      });
+    }
+    if (site.receivingLegalEntityId === site.supplyingLegalEntityId) {
+      throw new BadRequestException({
+        label: 'Same Company',
+        detail: 'The receiving site belongs to the company that supplies it, so nothing is owed between them.',
+        errors: [{ field: 'siteId', message: 'Belongs to the supplying company' }],
+      });
+    }
+    const isPublished = await this.siteTermsRepository.findTermPublished(dto.paymentTermId);
+    if (!isPublished) {
+      throw new BadRequestException({
+        label: 'Invalid Payment Term',
+        detail:
+          isPublished === undefined
+            ? 'The selected payment term does not exist.'
+            : 'The selected payment term is a draft. Pick a published payment term.',
+        errors: [{ field: 'paymentTermId', message: 'Pick a published payment term' }],
+      });
+    }
+    await this.siteTermsRepository.upsert({
+      purchasingOrganizationId: record.purchasingOrganizationId,
+      supplierPoEnrollmentId: record.id,
+      receivingSiteId: dto.siteId,
+      paymentTermId: dto.paymentTermId,
+    });
+    this.logger.log(`Set the payment term of supplier ${dto.supplierId} for site ${dto.siteId}`);
+    return { success: true, message: 'Payment term set for the site.' };
   }
 
   // Returns the supplier's record in the workspace's purchasing org with its names
@@ -267,6 +310,13 @@ export class SupplierPoEnrollmentsDomainService {
     return SupplierPoEnrollmentCountsDto.from(await this.repository.findCountsOrThrow(supplierId));
   }
 
+  // Returns the receiving sites whose orders from one of our own sites carry a payment term of their own
+  async findSitePaymentTerms(supplierId: string): Promise<SupplierSitePaymentTermDto[]> {
+    const record = await this.findRecordOrThrow(supplierId);
+    const rows = await this.siteTermsRepository.findByEnrollment(record.id);
+    return rows.map((row) => SupplierSitePaymentTermDto.from(row));
+  }
+
   // Removes the supplier from the workspace's purchasing org while no purchase order or price of it names the supplier
   async delete(supplierId: string): Promise<SuccessResponseDto> {
     const record = await this.findRecordOrThrow(supplierId);
@@ -286,6 +336,16 @@ export class SupplierPoEnrollmentsDomainService {
     return { success: true, message: `Supplier "${record.supplierCode}" removed from this purchasing organization.` };
   }
 
+  // Removes a receiving site's own payment term; its orders carry the one on the supplier's terms again
+  async deleteSitePaymentTerm(supplierId: string, siteId: string): Promise<SuccessResponseDto> {
+    const record = await this.findRecordOrThrow(supplierId);
+    if (!(await this.siteTermsRepository.deleteForSite(record.id, siteId))) {
+      throw new NotFoundException('The site has no payment term of its own here.');
+    }
+    this.logger.log(`Removed the payment term of supplier ${supplierId} for site ${siteId}`);
+    return { success: true, message: "The site follows the supplier's payment term again." };
+  }
+
   // Loads the supplier's record in the workspace's purchasing org, or in the one named, throwing when it is not enrolled
   private async findRecordOrThrow(
     supplierId: string,
@@ -296,42 +356,50 @@ export class SupplierPoEnrollmentsDomainService {
     return record;
   }
 
-  // Rejects setting a supplier to a purchase type whose flow is not built yet
-  private static assertPurchaseTypeAvailable(purchaseType: PurchaseType): void {
-    if (PURCHASE_TYPE_FLOWS[purchaseType].available) return;
+  // The controls of the buying terms. One of our own sites moves stock instead of selling it, so it takes none and
+  // keeps the defaults; an outside supplier names all three, in a combination that can be followed
+  private static controlsOf(fields: SupplierPoEnrollmentFieldsDto, fromOwnSite: boolean): PurchaseControls {
+    const { confirmation, invoicing, ordering } = fields;
+    if (fromOwnSite) {
+      const given = Object.entries({ confirmation, invoicing, ordering }).filter(([, value]) => value !== undefined);
+      if (given.length === 0) return DEFAULT_PURCHASE_CONTROLS;
+      throw new BadRequestException({
+        label: 'One of Our Own Sites',
+        detail:
+          'This supplier is one of our sites: its stock is ordered, shipped and received, with no supplier invoice to arrange.',
+        errors: given.map(([field]) => ({ field, message: 'Leave out for one of our own sites' })),
+      });
+    }
+    if (confirmation === undefined || invoicing === undefined || ordering === undefined) {
+      throw new BadRequestException({
+        label: 'How the Supplier Is Bought From',
+        detail:
+          'Say what the supplier sends before the goods, how its invoice comes, and whether goods may arrive with no order.',
+        errors: [
+          ...(confirmation === undefined ? [{ field: 'confirmation', message: 'Confirmation is required' }] : []),
+          ...(invoicing === undefined ? [{ field: 'invoicing', message: 'Invoicing is required' }] : []),
+          ...(ordering === undefined ? [{ field: 'ordering', message: 'Ordering is required' }] : []),
+        ],
+      });
+    }
+    const controls = { confirmation, invoicing, ordering };
+    const errors = purchaseControlsErrors(controls);
+    if (errors.length === 0) return controls;
     throw new BadRequestException({
-      label: 'Purchase Type Not Available',
-      detail: `${purchaseTypeLabel(purchaseType)} purchasing is not available yet; pick another purchase type.`,
-      errors: [{ field: 'purchaseType', message: 'Not available yet' }],
+      label: 'These Do Not Go Together',
+      detail: 'Goods that arrive with no order have no order to confirm or to announce a shipment against.',
+      errors,
     });
   }
 
-  // Rejects a purchase type that does not fit the supplier: one of our sites supplies only by stock transfer, and only
-  // one of our sites does
-  private static assertPurchaseTypeFitsSupplier(purchaseType: PurchaseType, supplyingSiteId: string | null): void {
-    if (supplyingSiteId !== null && !transfersStock(purchaseType)) {
-      throw new BadRequestException({
-        label: 'Internal Supplier Transfers Stock',
-        detail: 'This supplier is one of our sites, so it supplies only by stock transfer.',
-        errors: [{ field: 'purchaseType', message: 'Must be Stock Transfer' }],
-      });
-    }
-    if (supplyingSiteId === null && transfersStock(purchaseType)) {
-      throw new BadRequestException({
-        label: 'Stock Transfer Needs an Internal Supplier',
-        detail: 'Only one of our sites supplies by stock transfer; pick another purchase type for this supplier.',
-        errors: [{ field: 'purchaseType', message: 'Only for internal suppliers' }],
-      });
-    }
-  }
-
-  // Returns the currencies and amounts of the buying terms. A stock transfer is not priced: it takes none and is kept in
+  // Returns the currencies and amounts of the buying terms. One of our own sites names none and is kept in
   // the supplying site's legal entity's currency, with no approval, tolerances or minimum order; every other purchase
   // type names its currencies and amount tolerance, amounts in its order currency
   private static moneyTermsOf(
     fields: SupplierPoEnrollmentFieldsDto,
+    fromOwnSite: boolean,
   ): Pick<TermValues, 'currencyCode' | 'currencyCodes' | 'approvalThreshold' | 'amountTolerance' | 'minOrderValue'> {
-    if (transfersStock(fields.purchaseType)) {
+    if (fromOwnSite) {
       SupplierPoEnrollmentsDomainService.assertUnpricedTransfer(fields);
       const { supplyingCurrencyCode } = fields;
       if (supplyingCurrencyCode === undefined) {
@@ -395,40 +463,20 @@ export class SupplierPoEnrollmentsDomainService {
       fields.qtyTolerancePct !== 0 && 'qtyTolerancePct',
       fields.estimatedPriceTolerancePct != null && 'estimatedPriceTolerancePct',
       fields.qualityCheckEnabled && 'qualityCheckEnabled',
-      fields.confirmationRequired && 'confirmationRequired',
       !!fields.incoterms && 'incoterms',
     ].filter((field) => field !== false);
     if (given.length === 0) return;
     throw new BadRequestException({
-      label: 'Stock Transfers Are Not Priced',
+      label: 'Our Own Sites Are Not Priced',
       detail:
-        "A stock transfer between our sites moves at cost in the supplying site's legal entity's currency, with none of a supplier's buying terms; leave these out.",
-      errors: given.map((field) => ({ field, message: 'Leave out for a stock transfer' })),
-    });
-  }
-
-  // Returns the payment term of the buying terms: none for a stock transfer, required for every other purchase type
-  private static paymentTermOf(fields: SupplierPoEnrollmentFieldsDto): string | null {
-    const paymentTermId = fields.paymentTermId ?? null;
-    if (transfersStock(fields.purchaseType)) {
-      if (paymentTermId === null) return null;
-      throw new BadRequestException({
-        label: 'No Payment Term on Stock Transfers',
-        detail: 'A stock transfer between our sites is not paid for, so it takes no payment term.',
-        errors: [{ field: 'paymentTermId', message: 'Leave empty for a stock transfer' }],
-      });
-    }
-    if (paymentTermId !== null) return paymentTermId;
-    throw new BadRequestException({
-      label: 'Payment Term Required',
-      detail: 'Pick the payment term the supplier is paid on in this purchasing organization.',
-      errors: [{ field: 'paymentTermId', message: 'Pick a payment term' }],
+        "Stock from one of our own sites is kept in the supplying site's legal entity's currency, with none of a supplier's buying terms; leave these out.",
+      errors: given.map((field) => ({ field, message: 'Leave out for one of our own sites' })),
     });
   }
 
   // Validates the buying terms and turns them into columns, amounts in minor units of the record's currency
-  private static toTermValues(fields: SupplierPoEnrollmentFieldsDto): TermValues {
-    const moneyTerms = SupplierPoEnrollmentsDomainService.moneyTermsOf(fields);
+  private static toTermValues(fields: SupplierPoEnrollmentFieldsDto, fromOwnSite: boolean): TermValues {
+    const moneyTerms = SupplierPoEnrollmentsDomainService.moneyTermsOf(fields, fromOwnSite);
     const approverUserIds = [...new Set(fields.approverUserIds)];
     if (fields.approvalEnabled && approverUserIds.length === 0) {
       throw new BadRequestException({
@@ -439,8 +487,8 @@ export class SupplierPoEnrollmentsDomainService {
     }
     return {
       ...moneyTerms,
-      paymentTermId: SupplierPoEnrollmentsDomainService.paymentTermOf(fields),
-      purchaseType: fields.purchaseType,
+      paymentTermId: fields.paymentTermId,
+      ...SupplierPoEnrollmentsDomainService.controlsOf(fields, fromOwnSite),
       approvalEnabled: fields.approvalEnabled,
       approverUserIds,
       qualityCheckEnabled: fields.qualityCheckEnabled,
@@ -449,7 +497,6 @@ export class SupplierPoEnrollmentsDomainService {
       qtyTolerancePct: fields.qtyTolerancePct,
       incoterms: fields.incoterms?.toUpperCase() ?? null,
       incotermsPlace: fields.incotermsPlace ?? null,
-      confirmationRequired: fields.confirmationRequired,
     };
   }
 

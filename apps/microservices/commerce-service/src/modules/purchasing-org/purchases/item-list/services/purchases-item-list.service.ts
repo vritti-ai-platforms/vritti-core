@@ -69,7 +69,7 @@ export class PurchasesItemListService {
     const orderings = Object.entries(_.groupBy(allocations, 'siteId')).map(([siteId, ofSite]) => {
       const site = this.purchasesRepository.requireSiteOf(context.sites, siteId, 'allocationIds');
       return {
-        allocations: ofSite.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseType)),
+        allocations: ofSite.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseWay)),
         ordering: {
           siteId,
           legalEntityId: site.legalEntityId,
@@ -166,7 +166,7 @@ export class PurchasesItemListService {
         snapshotOf.get(`${allocation.supplierId}|${allocation.siteId}`),
       );
       if (supplierProblem) problems.push(`${allocation.supplierName}: ${supplierProblem}`);
-      else if (!this.orderingService.ordersFirst(allocation.purchaseType)) {
+      else if (!this.orderingService.ordersFirst(allocation.purchaseWay)) {
         problems.push(`${allocation.supplierName} is received directly, not ordered`);
       }
       if (allocation.purchasingBlockedReason !== null) problems.push('Purchasing blocked at its site');

@@ -26,7 +26,6 @@ import {
   type SupplierPriceSource,
   SupplierPriceSourceValues,
   supplierItemPrices,
-  transfersStock,
 } from '@/db/schema';
 import { ItemSupplierPriceComparisonDto } from '../dto/entity/item-supplier-price-comparison.dto';
 import { PriceTimelineRowDto, PriceTimelineSpanDto } from '../dto/entity/price-timeline.dto';
@@ -563,7 +562,7 @@ export class SupplierItemPricesDomainService {
         detail: 'Enroll the supplier in this purchasing organization before pricing or quoting its items here.',
       });
     }
-    if (!transfersStock(currencies.purchaseType)) return currencies;
+    if (!currencies.fromOwnSite) return currencies;
     throw new BadRequestException({
       label: 'Internal Supplier',
       detail:

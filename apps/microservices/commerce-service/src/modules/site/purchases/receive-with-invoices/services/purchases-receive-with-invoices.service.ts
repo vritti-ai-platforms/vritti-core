@@ -36,12 +36,11 @@ import type { NatsHeaders } from '@vritti/platform/tenancy';
 import {
   type InventoryTracking,
   InventoryTrackingValues,
-  ORDERED_WITH_INVOICE_PURCHASE_TYPES,
+  invoicedWithGoods,
+  ordersFirst,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
-  PurchaseTypeValues,
-  purchaseTypeLabel,
-  RECEIVED_WITH_INVOICE_PURCHASE_TYPES,
+  receivedWithInvoice,
   SupplierBillingLineTypeValues,
   SupplierBillingStatusValues,
 } from '@/db/schema';
@@ -115,7 +114,7 @@ export class PurchasesReceiveWithInvoicesService {
 
   // Drafts a supplier's invoice entered with its goods: one confirmed PO in its currency at its prices for the released
   // direct purchase allocations it receives, across purchases, a delivery created behind the invoice for those and the
-  // confirmed PO lines of orders invoiced with the goods it receives, a draft receipt of it and one draft invoice on those
+  // confirmed PO lines invoiced with the goods it receives, a draft receipt of it and one draft invoice on those
   // orders' payment term whose lines name what the receipt puts away, all in one transaction
   async create(
     dto: ReceiveWithInvoiceDto,
@@ -272,7 +271,7 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Returns what an invoice of the supplier may still receive at a site: its released direct purchase allocations on
-  // open purchases with quantity not yet on a PO, and the confirmed PO lines of its orders invoiced with the goods with
+  // open purchases with quantity not yet on a PO, and the confirmed PO lines invoiced with the goods with
   // quantity not yet received nor on another draft invoice; the excluded invoice's own lines count as open
   async findOpenLines(
     query: ReceiveWithInvoiceOpenLinesQueryDto,
@@ -313,7 +312,7 @@ export class PurchasesReceiveWithInvoicesService {
 
   // Checks an invoice and plans what it drafts: the supplier is purchasable at the site, a foreign invoice has a rate,
   // every location is the site's, every line receives a released direct purchase allocation of the supplier on an open
-  // purchase or a confirmed PO line of its orders invoiced with the goods in the invoice's currency, lot-tracked items
+  // purchase or a confirmed PO line invoiced with the goods in the invoice's currency, lot-tracked items
   // carry a batch, and the allocations are ordered on one confirmed PO per purchasing group in the invoice's currency at its
   // prices
   private async planReceiveWithInvoice(
@@ -380,23 +379,21 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Loads what the supplier may receive with an invoice at a site: its released direct purchase allocations and the lines
-  // of its confirmed POs of orders invoiced with the goods
+  // of its confirmed POs invoiced with the goods
   private async findReceivable(supplierId: string, siteId: string): Promise<ReceivableSources> {
-    const [allocations, orders] = await Promise.all([
-      this.allocationsService.findForOrdering({
-        supplierId,
-        siteId,
-        released: true,
-        purchaseTypes: RECEIVED_WITH_INVOICE_PURCHASE_TYPES,
-      }),
+    const [allocations, confirmed] = await Promise.all([
+      this.allocationsService.findForOrdering({ supplierId, siteId, released: true }, receivedWithInvoice),
       this.purchaseOrdersService.findForSupplierAtSite({
         supplierId,
         siteId,
         statuses: [PurchaseOrderStatusValues.CONFIRMED],
-        purchaseTypes: ORDERED_WITH_INVOICE_PURCHASE_TYPES,
       }),
     ]);
-    const orderLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(orders.map((po) => po.id));
+    const orders = confirmed.filter(
+      (po) => po.supplyingSiteId === null && ordersFirst({ ordering: po.ordering, fromOwnSite: false }),
+    );
+    const lines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(orders.map((po) => po.id));
+    const orderLines = lines.filter((line) => invoicedWithGoods({ invoicing: line.invoicing, fromOwnSite: false }));
     return { allocations, orderLines, orders };
   }
 
@@ -469,7 +466,7 @@ export class PurchasesReceiveWithInvoicesService {
     };
   }
 
-  // Finds the confirmed PO line of an order invoiced with the goods an invoice line receives, rejecting one that is not
+  // Finds the confirmed PO line invoiced with the goods an invoice line receives, rejecting one that is not
   // the supplier's at the site or is ordered in another currency than the invoice
   private receivedOrderLine(
     dto: ReceiveWithInvoiceDto,
@@ -481,7 +478,7 @@ export class PurchasesReceiveWithInvoicesService {
     if (!orderLine || !po) {
       throw new BadRequestException({
         label: 'Order Line Not Found',
-        detail: `An invoice line names a purchase order line that is not on a confirmed order of this supplier at this site invoiced with its goods (${purchaseTypeLabel(PurchaseTypeValues.ORDER_INVOICE_WITH_GOODS)}).`,
+        detail: `An invoice line names a purchase order line that is not invoiced with its goods on a confirmed order of this supplier at this site.`,
         errors: [{ field: 'lines', message: 'Unknown order line' }],
       });
     }

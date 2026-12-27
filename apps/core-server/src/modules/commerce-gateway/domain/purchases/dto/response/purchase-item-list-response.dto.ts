@@ -6,16 +6,12 @@ import {
 } from '@commerce/inventory-item-sites/constants/stock-status.constants';
 import { SiteStockDisplayResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-display-response.dto';
 import { SiteStockLocationResponseDto } from '@commerce/inventory-item-sites/dto/response/site-stock-location-response.dto';
+import { PurchaseWayResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TableResponseDto, type TableState } from '@vritti/api-sdk/data-table';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import {
-  PURCHASE_ITEM_LIST_STATES,
-  PURCHASE_TYPES,
-  type PurchaseItemListState,
-  type PurchaseType,
-} from '../../constants/purchase.constants';
+import { PURCHASE_ITEM_LIST_STATES, type PurchaseItemListState } from '../../constants/purchase.constants';
 
 export class PurchaseItemListDisplayResponseDto {
   @ApiProperty({ type: DisplayUomQuantityResponseDto, nullable: true })
@@ -168,11 +164,11 @@ export class PurchaseItemListRowResponseDto {
   supplierName: string | null;
 
   @ApiPropertyOptional({
-    enum: PURCHASE_TYPES,
+    type: () => PurchaseWayResponseDto,
     nullable: true,
-    description: "How the supplier's enrollment at the purchase's site buys; null without a supplier or enrollment",
+    description: 'How the supplier is bought from; null without a supplier or its buying terms',
   })
-  purchaseType: PurchaseType | null;
+  purchaseWay: PurchaseWayResponseDto | null;
 
   @ApiPropertyOptional({ type: String, nullable: true, description: "The allocation's currency (ISO 4217)" })
   currencyCode: string | null;

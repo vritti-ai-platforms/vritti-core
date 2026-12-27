@@ -19,7 +19,7 @@ import {
   allocationCoveredQty,
   allocationExpectedDelivery,
   allocationProgress,
-  allocationPurchaseType,
+  allocationPurchaseWay,
   allocationScheduled,
   type InventoryTracking,
   inventoryItemSites,
@@ -29,7 +29,7 @@ import {
   type PurchaseAllocationProgress,
   type PurchaseItemAllocation,
   type PurchaseStatus,
-  type PurchaseType,
+  type PurchaseWay,
   parties,
   purchaseItemAllocations,
   purchaseItems,
@@ -71,7 +71,7 @@ export type OrderingAllocationRow = PurchaseItemAllocation & {
   purchasingOrganizationId: string;
   siteId: string;
   purchasingGroupId: string;
-  purchaseType: PurchaseType | null;
+  purchaseWay: PurchaseWay | null;
   // The site an internal supplier is and that site's legal entity; null for an outside supplier
   supplyingSiteId: string | null;
   supplyingLegalEntityId: string | null;
@@ -93,7 +93,6 @@ export type OrderingAllocationFilter = {
   purchaseId?: string;
   allocationIds?: string[];
   released?: boolean;
-  purchaseTypes?: PurchaseType[];
 };
 
 export type AllocationPurchase = Pick<
@@ -210,8 +209,8 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return row?.total ?? '0';
   }
 
-  // Returns allocations narrowed to a supplier, item site, purchase, ids, release and the purchase types their supplier's
-  // effective terms at the item's site order on when given, with their purchase, the item's site and purchasing group,
+  // Returns allocations narrowed to a supplier, item site, purchase, ids, release and whether their supplier's
+  // terms order first when given, with their purchase, the item's site and purchasing group,
   // item tracking, units, needed-by date and what their schedule lines on POs not cancelled hold, by purchase number and
   // item name
   findForOrdering(filter: OrderingAllocationFilter): Promise<OrderingAllocationRow[]> {
@@ -226,7 +225,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
         purchasingOrganizationId: purchases.purchasingOrganizationId,
         siteId: purchaseItems.siteId,
         purchasingGroupId: purchaseItems.purchasingGroupId,
-        purchaseType: allocationPurchaseType,
+        purchaseWay: allocationPurchaseWay,
         supplyingSiteId: suppliers.supplyingSiteId,
         supplyingLegalEntityId: sql<
           string | null
@@ -262,7 +261,6 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
           : filter.released
             ? isNotNull(purchaseItemAllocations.releasedAt)
             : isNull(purchaseItemAllocations.releasedAt),
-        filter.purchaseTypes ? inArray(allocationPurchaseType, filter.purchaseTypes) : undefined,
       ),
       orderBy: [asc(purchases.purchaseNumber), asc(inventoryItems.name)],
     });

@@ -20,9 +20,9 @@ import {
   InboundDeliveryStatusValues,
   OutboundDeliveryKindValues,
   PurchaseApprovalStatusValues,
+  PurchaseOrderingValues,
   PurchaseOrderStatusValues,
   PurchaseStatusValues,
-  type PurchaseType,
   SupplierBillingLineTypeValues,
 } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
@@ -31,6 +31,7 @@ import { inboundDeliveries, inboundDeliveryLines } from './inbound-deliveries';
 import type { SiteOnOrderSql } from './inventory-item-sites';
 import { OPEN_OUTBOUND_DELIVERY_STATUSES, outboundDeliveries, outboundDeliveryItems } from './outbound-deliveries';
 import { parties } from './parties';
+import type { PurchaseWay } from './purchase-controls';
 import { allocationCoveredQty, purchaseItemAllocations } from './purchase-item-allocations';
 import { purchaseItemOrderDay, purchaseItems } from './purchase-items';
 import { purchaseOrderScheduleLines } from './purchase-order-schedule-lines';
@@ -40,7 +41,6 @@ import {
   purchaseOrderItems,
   purchaseOrders,
 } from './purchase-orders';
-import { ORDERED_FIRST_PURCHASE_TYPES } from './purchase-types';
 import { purchases } from './purchases';
 import { supplierBilling, supplierBillingLines } from './supplier-billing';
 import { supplierPoEnrollments } from './supplier-po-enrollments';
@@ -364,18 +364,30 @@ const allocationsToOrder = (condition?: SQL) =>
     .from(purchaseItemAllocations)
     .where(and(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id), condition));
 
-// The purchase type the outer allocation's supplier sells on: its terms in the purchase's purchasing organization; null
-// where it has none
-export const allocationPurchaseType = sql<PurchaseType | null>`(${new QueryBuilder()
-  .select({ purchaseType: supplierPoEnrollments.purchaseType })
+const waySupplier = alias(suppliers, 'purchase_way_supplier');
+
+// How the outer allocation's supplier is bought from: its controls in the purchase's purchasing organization and
+// whether it is one of our own sites; null where it has no terms there
+export const allocationPurchaseWay = sql<PurchaseWay | null>`(${new QueryBuilder()
+  .select({
+    way: sql`jsonb_build_object(
+      'confirmation', ${supplierPoEnrollments.confirmation},
+      'invoicing', ${supplierPoEnrollments.invoicing},
+      'ordering', ${supplierPoEnrollments.ordering},
+      'fromOwnSite', ${waySupplier.supplyingSiteId} is not null)`,
+  })
   .from(supplierPoEnrollments)
   .innerJoin(purchases, eq(purchases.id, purchaseItems.purchaseId))
+  .innerJoin(waySupplier, eq(waySupplier.id, supplierPoEnrollments.supplierId))
   .where(
     and(
       eq(supplierPoEnrollments.supplierId, purchaseItemAllocations.supplierId),
       eq(supplierPoEnrollments.purchasingOrganizationId, purchases.purchasingOrganizationId),
     ),
   )})`;
+
+// Whether the outer allocation's supplier is ordered from on a purchase order before anything arrives
+const allocationOrdersFirst = sql`(${allocationPurchaseWay}->>'fromOwnSite' = 'true' or ${allocationPurchaseWay}->>'ordering' = ${PurchaseOrderingValues.ORDER_REQUIRED})`;
 
 // Whether the outer item has an allocation not yet released
 const hasUnreleased = () =>
@@ -403,7 +415,7 @@ const readyToOrder = () =>
         eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
         isNotNull(purchaseItemAllocations.releasedAt),
         isNull(purchases.receivingClosedAt),
-        inArray(allocationPurchaseType, ORDERED_FIRST_PURCHASE_TYPES),
+        allocationOrdersFirst,
         sql`${purchaseItemAllocations.primaryUomQty} > ${allocationScheduled(purchaseItemAllocations.id)}`,
       ),
     )})`;

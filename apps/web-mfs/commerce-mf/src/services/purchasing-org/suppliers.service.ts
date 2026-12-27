@@ -10,11 +10,13 @@ import type { SourcingRuleTimelineTableResponse } from '@/schemas/sourcing-rules
 import type {
   CreatedSupplierPoEnrollment,
   CreateSupplierPoEnrollmentPayload,
+  SetSitePaymentTermFormData,
   SetSupplierPoEnrollmentActiveVars,
   SetSupplierPoEnrollmentBlockedVars,
   SupplierPoEnrollment,
   SupplierPoEnrollmentCounts,
   SupplierPoEnrollmentsTableResponse,
+  SupplierSitePaymentTerm,
   UpdateSupplierPoEnrollmentVars,
 } from '@/schemas/supplier-po-enrollments';
 import type {
@@ -78,6 +80,33 @@ export function setSupplierPoEnrollmentBlocked({
   return axios
     .patch<SuccessResponse>(`${BASE}/${supplierId}/purchasing-block`, { purchasingBlocked })
     .then((r) => r.data);
+}
+
+// Sets the payment term one receiving site's orders from one of our own sites carry
+export function setSitePaymentTerm({
+  supplierId,
+  siteId,
+  paymentTermId,
+}: SetSitePaymentTermFormData & { supplierId: string }): Promise<SuccessResponse> {
+  return axios
+    .put<SuccessResponse>(`${BASE}/${supplierId}/site-payment-terms/${siteId}`, { paymentTermId })
+    .then((r) => r.data);
+}
+
+// Fetches the receiving sites with a payment term of their own for what one of our own sites supplies
+export function getSitePaymentTerms(supplierId: string): Promise<SupplierSitePaymentTerm[]> {
+  return axios.get<SupplierSitePaymentTerm[]>(`${BASE}/${supplierId}/site-payment-terms`).then((r) => r.data);
+}
+
+// Removes a receiving site's own payment term
+export function deleteSitePaymentTerm({
+  supplierId,
+  siteId,
+}: {
+  supplierId: string;
+  siteId: string;
+}): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/site-payment-terms/${siteId}`).then((r) => r.data);
 }
 
 // Removes a supplier from the session purchasing organization

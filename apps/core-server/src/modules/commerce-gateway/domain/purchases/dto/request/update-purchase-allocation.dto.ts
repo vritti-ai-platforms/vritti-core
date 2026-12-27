@@ -19,7 +19,7 @@ export class UpdatePurchaseAllocationDto {
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
-    description: 'Price per unit; null clears it for the direct purchase types',
+    description: 'Price per unit; null clears it for goods received with no order',
     nullable: true,
   })
   @IsOptional()

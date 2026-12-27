@@ -3,7 +3,10 @@ import { IsIn, IsOptional, IsUUID } from 'class-validator';
 import { SUPPLIER_PAYMENT_METHODS, type SupplierPaymentMethod } from '../../constants/supplier-le-enrollment.constants';
 
 export class UpdateSupplierLeEnrollmentDto {
-  @ApiPropertyOptional({ description: "Payment term for the supplier's invoices that follow no purchase order" })
+  @ApiPropertyOptional({
+    description:
+      "Payment term for the supplier's invoices that follow no purchase order; left out for one of our own sites",
+  })
   @IsOptional()
   @IsUUID('7')
   defaultPaymentTermId?: string;

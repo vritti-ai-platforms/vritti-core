@@ -28,11 +28,12 @@ import { commerceSchema } from './commerce-schema';
 import {
   linePriceSourceEnum,
   PurchaseOrderStatusValues,
-  PurchaseTypeValues,
+  purchaseConfirmationEnum,
+  purchaseInvoicingEnum,
   purchaseOrderBillingStatusEnum,
+  purchaseOrderingEnum,
   purchaseOrderReceiptStatusEnum,
   purchaseOrderStatusEnum,
-  purchaseTypeEnum,
 } from './enums';
 import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { inventoryItemMrps } from './inventory-item-mrps';
@@ -84,7 +85,7 @@ export const purchaseOrders = commerceSchema.table(
     orderPhone: varchar('order_phone', { length: 255 }),
     orderAddress: jsonb('order_address').$type<Address>(),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
-    purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
+    ordering: purchaseOrderingEnum('ordering').notNull().default('ORDER_REQUIRED'),
     invoiceExpected: boolean('invoice_expected').notNull().default(true),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approvalThreshold: bigint('approval_threshold', { mode: 'bigint' }),
@@ -126,7 +127,7 @@ export const purchaseOrders = commerceSchema.table(
       .where(sql`${table.status} = ${sql.raw(`'${PurchaseOrderStatusValues.DRAFT}'`)}`),
     check(
       'purchase_orders_payment_term_chk',
-      sql`${table.paymentTermId} is not null or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
+      sql`${table.paymentTermId} is not null or ${table.supplyingSiteId} is not null`,
     ),
     check(
       'purchase_orders_exchange_ratio_chk',
@@ -134,7 +135,7 @@ export const purchaseOrders = commerceSchema.table(
     ),
     check(
       'purchase_orders_invoice_expected_chk',
-      sql`${table.invoiceExpected} or ${table.purchaseType} = ${sql.raw(`'${PurchaseTypeValues.STOCK_TRANSFER}'`)}`,
+      sql`${table.invoiceExpected} or ${table.supplyingSiteId} is not null`,
     ),
     ...siteDocumentPolicies({
       purchasingOrgWrites: true,
@@ -193,6 +194,8 @@ export const purchaseOrderItems = commerceSchema.table(
     primaryUomUnitPrice: bigint('primary_uom_unit_price', { mode: 'bigint' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
+    confirmation: purchaseConfirmationEnum('confirmation').notNull().default('NONE'),
+    invoicing: purchaseInvoicingEnum('invoicing').notNull().default('SUPPLIER_INVOICE'),
     priceSteps: jsonb('price_steps').$type<FrozenPriceStep[]>(),
     priceSource: linePriceSourceEnum('price_source'),
     deliveryCostTermsCopied: boolean('delivery_cost_terms_copied').notNull().default(false),

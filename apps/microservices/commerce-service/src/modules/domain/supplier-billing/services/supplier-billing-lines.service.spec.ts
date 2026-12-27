@@ -39,7 +39,9 @@ const receipt = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): Invoiceab
   purchaseIds: ['pur-1'],
   poNumber: 'PO-1',
   poStatus: 'CONFIRMED',
-  poPurchaseType: 'STANDARD',
+  invoicing: 'SUPPLIER_INVOICE',
+  fromOwnSite: false,
+  isEstimatedPrice: false,
   poSupplierId: 'sup-1',
   poSiteId: 'site-1',
   poCurrencyCode: 'INR',
@@ -120,12 +122,17 @@ describe('SupplierBillingLinesDomainService.prepare — item lines', () => {
     }
   });
 
-  it('refuses a self-invoiced order on an entered invoice and allows it on our self-invoice', async () => {
-    const { service } = setup(receipt({ poPurchaseType: 'SELF_INVOICING' }));
+  it('refuses a self-invoiced order line on an entered invoice and allows it on our self-invoice', async () => {
+    const { service } = setup(receipt({ invoicing: 'SELF_INVOICING' }));
     await expect(service.prepare(invoice, itemLine())).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'Self-Invoiced Order' }),
+      response: expect.objectContaining({ label: 'Self-Invoiced Order Line' }),
     });
     await expect(service.prepare({ ...invoice, source: 'SELF_INVOICED' }, itemLine())).resolves.toBeDefined();
+  });
+
+  it("takes a self-invoiced line at an estimated price on the supplier's invoice", async () => {
+    const { service } = setup(receipt({ invoicing: 'SELF_INVOICING', isEstimatedPrice: true }));
+    await expect(service.prepare(invoice, itemLine())).resolves.toBeDefined();
   });
 
   it('invoices only orders in the invoice currency', async () => {

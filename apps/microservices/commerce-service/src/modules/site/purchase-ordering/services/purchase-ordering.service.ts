@@ -35,15 +35,14 @@ import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, formatISO, max, parseISO } from 'date-fns';
 import {
-  DIRECT_PURCHASE_TYPES,
   type ExchangeRatio,
   InboundDeliverySourceValues,
   type PurchaseOrder,
   type PurchaseOrderItem,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
-  ordersFirst as purchaseTypeOrdersFirst,
-  transfersStock,
+  ordersFirst as purchaseWayOrdersFirst,
+  receivedDirectly,
 } from '@/db/schema';
 import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
@@ -171,11 +170,13 @@ export class PurchaseOrderingService {
     const groups = this.groupForDrafts(allocations);
     const joined: DraftOrderRef[] = [];
     for (const group of groups) {
-      const enrollment = this.supplierTermsService.requireOrderingTerms(
-        await this.supplierTermsService.findBySupplierAndSiteOrThrow(group.key.supplierId, group.key.siteId, {
+      const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
+        group.key.supplierId,
+        group.key.siteId,
+        {
           purchasingOrganizationId: group.purchasingOrganizationId,
           legalEntityId: site.legalEntityId,
-        }),
+        },
       );
       const terms = await this.supplierItemsService.findTermsAtSite(
         group.key.supplierId,
@@ -201,11 +202,9 @@ export class PurchaseOrderingService {
   // received quantity on a line of its item, unit, price and scheme, then records what it ordered when the site updates
   // supplier items from its orders, in the caller's transaction
   async createDirectOrder(order: DirectOrder): Promise<CreatedDirectOrder> {
-    const enrollment = this.supplierTermsService.requireOrderingTerms(
-      await this.supplierTermsService.findBySupplierAndSiteOrThrow(order.supplierId, order.siteId, {
-        purchasingOrganizationId: order.purchasingOrganizationId,
-      }),
-    );
+    const enrollment = await this.supplierTermsService.findBySupplierAndSiteOrThrow(order.supplierId, order.siteId, {
+      purchasingOrganizationId: order.purchasingOrganizationId,
+    });
     const po = await this.purchaseOrdersService.createForPurchase({
       siteId: order.siteId,
       purchasingOrganizationId: order.purchasingOrganizationId,
@@ -453,9 +452,9 @@ export class PurchaseOrderingService {
     return this.allocationsService.openToOrder(allocation);
   }
 
-  // Whether a purchase type orders through draft POs rather than being received or invoiced first
-  ordersFirst(purchaseType: OrderingAllocationRow['purchaseType']): boolean {
-    return purchaseType !== null && purchaseTypeOrdersFirst(purchaseType);
+  // Whether a supplier bought this way is ordered from through draft POs rather than received or invoiced first
+  ordersFirst(purchaseWay: OrderingAllocationRow['purchaseWay']): boolean {
+    return purchaseWay !== null && purchaseWayOrdersFirst(purchaseWay);
   }
 
   // Returns the rates given into a legal entity's currency, keyed by the currency they convert from: a rate naming that
@@ -547,7 +546,8 @@ export class PurchaseOrderingService {
     for (const id of unreferenced) {
       const po = await this.purchaseOrdersService.findDetailOrThrow(id);
       const isDirect =
-        po.status === PurchaseOrderStatusValues.CONFIRMED && DIRECT_PURCHASE_TYPES.includes(po.purchaseType);
+        po.status === PurchaseOrderStatusValues.CONFIRMED &&
+        receivedDirectly({ ordering: po.ordering, fromOwnSite: po.supplyingSiteId !== null });
       if (!isDirect || po.hasPostedGoodsReceipt) continue;
       await this.purchaseOrdersService.deleteUnused(po);
     }
@@ -598,7 +598,7 @@ export class PurchaseOrderingService {
         uomId: allocation.uomId,
         mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(allocation)) ?? null,
         unitPrice:
-          allocation.unitPrice === null && allocation.purchaseType !== null && transfersStock(allocation.purchaseType)
+          allocation.unitPrice === null && allocation.purchaseWay?.fromOwnSite === true
             ? 0n
             : this.allocationsRepository.requireUnitPrice(allocation),
         priceSource: allocation.priceSource,

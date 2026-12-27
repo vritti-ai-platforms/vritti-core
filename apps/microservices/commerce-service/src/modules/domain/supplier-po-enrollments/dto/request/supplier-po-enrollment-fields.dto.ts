@@ -14,7 +14,14 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
-import { type PurchaseType, PurchaseTypeValues } from '@/db/schema';
+import {
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+  type PurchaseOrdering,
+  PurchaseOrderingValues,
+} from '@/db/schema';
 
 export class SupplierPoEnrollmentFieldsDto {
   @IsOptional()
@@ -27,12 +34,21 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsCurrencyCode({ each: true })
   currencyCodes?: string[];
 
-  @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsUUID('7')
-  paymentTermId?: string | null;
+  paymentTermId: string;
 
-  @IsIn(Object.values(PurchaseTypeValues))
-  purchaseType: PurchaseType;
+  // The three controls are given for an outside supplier and left out for one of our own sites
+  @IsOptional()
+  @IsIn(Object.values(PurchaseConfirmationValues))
+  confirmation?: PurchaseConfirmation;
+
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoicingValues))
+  invoicing?: PurchaseInvoicing;
+
+  @IsOptional()
+  @IsIn(Object.values(PurchaseOrderingValues))
+  ordering?: PurchaseOrdering;
 
   @IsBoolean()
   approvalEnabled: boolean;
@@ -97,9 +113,6 @@ export class SupplierPoEnrollmentFieldsDto {
   @ValidateIf((_, value) => value !== null && value !== undefined)
   @IsCurrency()
   minOrderValue?: CurrencyAmountDto | null;
-
-  @IsBoolean()
-  confirmationRequired: boolean;
 
   @IsOptional()
   @IsCurrencyCode()

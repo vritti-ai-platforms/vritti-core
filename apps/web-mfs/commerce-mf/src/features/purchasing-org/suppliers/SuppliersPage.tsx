@@ -12,13 +12,20 @@ import { Eye, Plus, Truck } from 'lucide-react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
-import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   PO_SUPPLIERS_TABLE_KEY,
   useSetSupplierPoEnrollmentActive,
   useSetSupplierPoEnrollmentBlocked,
   useSupplierPoEnrollmentsTable,
 } from '@/hooks/purchasing-org/suppliers';
+import {
+  PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_CONFIRMATION_OPTIONS,
+  PURCHASE_INVOICING_LABELS,
+  PURCHASE_INVOICING_OPTIONS,
+  PURCHASE_ORDERING_LABELS,
+  PURCHASE_ORDERING_OPTIONS,
+} from '@/schemas/purchases';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { SUPPLIER_KIND_OPTIONS } from '@/schemas/suppliers';
 import { PaymentTermFilter } from '@/selectors/payment-term';
@@ -26,7 +33,6 @@ import { EnrollSupplierForm } from './forms/BuyingTermsForm';
 
 export const SuppliersPage = () => {
   const navigate = useNavigate();
-  const { typeOf } = usePurchaseTypes();
   const queryClient = useQueryClient();
   const tableQuery = useSupplierPoEnrollmentsTable();
   const extendDialog = useDialog();
@@ -66,10 +72,33 @@ export const SuppliersPage = () => {
             cell: ({ row }) => <StringCell value={row.original.paymentTermName} />,
           },
           {
-            accessorKey: 'purchaseType',
-            header: 'Purchase Type',
+            accessorKey: 'ordering',
+            header: 'Ordering',
             enableSorting: false,
-            cell: ({ row }) => <StringCell value={typeOf(row.original.purchaseType)?.label} />,
+            cell: ({ row }) =>
+              row.original.supplyingSite ? '—' : <StringCell value={PURCHASE_ORDERING_LABELS[row.original.ordering]} />,
+          },
+          {
+            accessorKey: 'confirmation',
+            header: 'Sent before the Goods',
+            enableSorting: false,
+            cell: ({ row }) =>
+              row.original.supplyingSite ? (
+                '—'
+              ) : (
+                <StringCell value={PURCHASE_CONFIRMATION_LABELS[row.original.confirmation]} />
+              ),
+          },
+          {
+            accessorKey: 'invoicing',
+            header: 'Invoicing',
+            enableSorting: false,
+            cell: ({ row }) =>
+              row.original.supplyingSite ? (
+                '—'
+              ) : (
+                <StringCell value={PURCHASE_INVOICING_LABELS[row.original.invoicing]} />
+              ),
           },
         ],
       },
@@ -134,7 +163,7 @@ export const SuppliersPage = () => {
         ),
       },
     ],
-    [navigate, typeOf, setActiveMutation, setBlockedMutation],
+    [navigate, setActiveMutation, setBlockedMutation],
   );
 
   const suppliersTable = useDataTable({
@@ -187,6 +216,14 @@ export const SuppliersPage = () => {
           />,
           <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <PaymentTermFilter key="paymentTermId" name="paymentTermId" label="Payment Term" multiple />,
+          <SelectFilter key="ordering" name="ordering" label="Ordering" options={PURCHASE_ORDERING_OPTIONS} />,
+          <SelectFilter
+            key="confirmation"
+            name="confirmation"
+            label="Sent before the Goods"
+            options={PURCHASE_CONFIRMATION_OPTIONS}
+          />,
+          <SelectFilter key="invoicing" name="invoicing" label="Invoicing" options={PURCHASE_INVOICING_OPTIONS} />,
         ]}
         toolbarActions={{ actions: extendButton }}
         emptyStateConfig={{

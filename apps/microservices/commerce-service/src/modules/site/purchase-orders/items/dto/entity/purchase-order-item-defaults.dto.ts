@@ -1,5 +1,6 @@
 import type { LastOrderRefDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import type { PurchaseConfirmation, PurchaseInvoicing } from '@/db/schema';
 
 export class PurchaseOrderItemDefaultsDto {
   uomId: string | null;
@@ -13,5 +14,8 @@ export class PurchaseOrderItemDefaultsDto {
   unitPriceLastOrder: LastOrderRefDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The supplier's, which the line keeps unless changed on it
+  confirmation: PurchaseConfirmation;
+  invoicing: PurchaseInvoicing;
   expectedDeliveryDate: string;
 }

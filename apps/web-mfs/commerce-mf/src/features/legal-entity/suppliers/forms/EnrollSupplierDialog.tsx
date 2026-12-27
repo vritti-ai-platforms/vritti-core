@@ -8,8 +8,8 @@ import { useForm } from 'react-hook-form';
 import { useSupplierLeEnrollmentFields } from '@/components/suppliers/useSupplierLeEnrollmentFields';
 import { useCreateSupplierLeEnrollment } from '@/hooks/legal-entity/suppliers';
 import {
+  buildCreateSupplierLeEnrollmentSchema,
   type CreateSupplierLeEnrollmentFormData,
-  createSupplierLeEnrollmentSchema,
 } from '@/schemas/supplier-le-enrollments';
 import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import { SupplierSelector } from '@/selectors/supplier';
@@ -20,13 +20,16 @@ interface EnrollSupplierDialogProps {
 }
 
 export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSuccess, onCancel }) => {
+  const [fromOwnSite, setFromOwnSite] = useState(false);
   const form = useForm<CreateSupplierLeEnrollmentFormData>({
-    resolver: zodResolver(createSupplierLeEnrollmentSchema),
+    resolver: zodResolver(buildCreateSupplierLeEnrollmentSchema(fromOwnSite)),
     defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true },
   });
   const createMutation = useCreateSupplierLeEnrollment({ onSuccess });
   const [partyId, setPartyId] = useState<string>();
-  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, () => form.resetField('preferredPaymentMethod'));
+  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, fromOwnSite, () =>
+    form.resetField('preferredPaymentMethod'),
+  );
 
   return (
     <Form
@@ -52,6 +55,9 @@ export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSu
             mode={SupplierPickerModeValues.ENROLLABLE}
             onOptionSelect={(option) => {
               setPartyId(option.additionals.partyId);
+              const isOwnSite = option.additionals.supplyingSite !== null;
+              setFromOwnSite(isOwnSite);
+              if (isOwnSite) form.resetField('defaultPaymentTermId');
               form.resetField('preferredBankAccountId');
             }}
           />

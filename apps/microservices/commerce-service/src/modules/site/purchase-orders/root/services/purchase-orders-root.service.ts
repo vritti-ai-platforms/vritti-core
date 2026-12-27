@@ -63,9 +63,7 @@ export class PurchaseOrdersService {
     const supplier = await this.suppliersService.findByIdOrThrow(dto.supplierId);
     const scope = { purchasingOrganizationId: site.purchasingOrganizationId, legalEntityId: site.legalEntityId };
     await this.supplierTermsService.assertPurchasable(supplier.id, site.siteId, scope);
-    const terms = this.supplierTermsService.requireOrderingTerms(
-      await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId, scope),
-    );
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, site.siteId, scope);
     const currencyCode = dto.currencyCode ?? terms.currencyCode;
     this.assertTradesIn(terms.currencyCodes, currencyCode);
     const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
@@ -132,9 +130,7 @@ export class PurchaseOrdersService {
     const supplier = await this.suppliersService.findWithPartyOrThrow(dto.supplierId);
     const scope = PurchaseOrdersDomainService.termsScopeOf(po);
     await this.supplierTermsService.assertPurchasable(supplier.id, po.siteId, scope);
-    const terms = this.supplierTermsService.requireOrderingTerms(
-      await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId, scope),
-    );
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(supplier.id, po.siteId, scope);
     const currencyCode = terms.currencyCodes.includes(po.currencyCode) ? po.currencyCode : terms.currencyCode;
     this.purchaseOrdersService.assertNoOtherDraft(
       await this.purchaseOrdersRepository.findOpenDraft({

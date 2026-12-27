@@ -30,6 +30,13 @@ export class SiteSelectQueryDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   notCarrying?: string;
+
+  @ApiPropertyOptional({
+    description: "In a purchasing organization, only its sites of another legal entity than this site's",
+  })
+  @IsOptional()
+  @IsUUID('7')
+  ofOtherCompanyThan?: string;
 }
 
 export class OrganizationSiteSelectQueryDto extends SelectOptionsQueryDto {

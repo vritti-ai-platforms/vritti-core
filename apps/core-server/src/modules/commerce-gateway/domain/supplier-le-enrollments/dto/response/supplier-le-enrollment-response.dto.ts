@@ -45,11 +45,16 @@ export class SupplierLeEnrollmentResponseDto {
   @ApiProperty({ description: 'Legal entity the record belongs to' })
   legalEntityId: string;
 
-  @ApiProperty({ description: "Payment term for the supplier's invoices that follow no purchase order" })
-  defaultPaymentTermId: string;
+  @ApiProperty({
+    description:
+      "Payment term for the supplier's invoices that follow no purchase order; null for one of our own sites, whose invoices are never entered",
+    type: String,
+    nullable: true,
+  })
+  defaultPaymentTermId: string | null;
 
-  @ApiProperty({ description: 'Name of that payment term' })
-  defaultPaymentTermName: string;
+  @ApiProperty({ description: 'Name of that payment term; null when there is none', type: String, nullable: true })
+  defaultPaymentTermName: string | null;
 
   @ApiPropertyOptional({
     description:

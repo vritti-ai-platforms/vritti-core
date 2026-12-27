@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."purchase_order_items" ADD COLUMN "confirmation" "commerce"."purchase_confirmation" DEFAULT 'NONE'::"commerce"."purchase_confirmation" NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_order_items" ADD COLUMN "invoicing" "commerce"."purchase_invoicing" DEFAULT 'SUPPLIER_INVOICE'::"commerce"."purchase_invoicing" NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_le_enrollments" ALTER COLUMN "default_payment_term_id" DROP NOT NULL;

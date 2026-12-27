@@ -23,13 +23,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import {
-  allowsUnpriced,
-  PurchaseOrderStatusValues,
-  receivedDirectly,
-  SiteItemStatusValues,
-  transfersStock,
-} from '@/db/schema';
+import { allowsUnpriced, PurchaseOrderStatusValues, receivedDirectly, SiteItemStatusValues } from '@/db/schema';
 import {
   type DraftOrderRef,
   type OrderingSite,
@@ -269,7 +263,7 @@ export class PurchasesItemsReleaseService {
       return joined;
     });
     const waiting = allocations.filter(
-      (allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType),
+      (allocation) => allocation.purchaseWay !== null && receivedDirectly(allocation.purchaseWay),
     );
     const releasedCount =
       unit === 'item' ? _.sumBy(candidates, (candidate) => candidate.items.length) : allocations.length;
@@ -368,7 +362,7 @@ export class PurchasesItemsReleaseService {
       .filter((plan) => plan.needsRate)
       .map((plan) => ({ currencyCode: plan.currencyCode, toCurrencyCode: plan.leCurrencyCode }));
     const waiting = allocations.filter(
-      (allocation) => allocation.purchaseType !== null && receivedDirectly(allocation.purchaseType),
+      (allocation) => allocation.purchaseWay !== null && receivedDirectly(allocation.purchaseWay),
     );
     return {
       drafts: plans.map((plan) => ({
@@ -617,7 +611,7 @@ export class PurchasesItemsReleaseService {
       if (
         supplierTerms?.legalEntityId &&
         !supplierTerms.hasLegalEntityRecord &&
-        !transfersStock(supplierTerms.purchaseType)
+        !supplierTerms.purchaseWay.fromOwnSite
       ) {
         problem.messages.push(`${allocation.supplierName} is not enrolled in the legal entity of its site`);
         problem.missingLegalEntities.push({
@@ -633,7 +627,7 @@ export class PurchasesItemsReleaseService {
       if (unsourcedOf.get(termsKey(allocation.supplierId, item.siteId))?.has(item.inventoryItemId)) {
         problem.messages.push(`Not one of ${allocation.supplierName}'s items`);
       }
-      if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseType)) {
+      if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseWay)) {
         problem.messages.push(`Unpriced for ${allocation.supplierName}`);
       }
       if (problem.messages.length > 0) ofAllocation.set(allocation.id, problem);
@@ -682,7 +676,7 @@ export class PurchasesItemsReleaseService {
     exchangeRates: PurchaseExchangeRateDto[] | undefined,
     context: PurchaseReleaseContext,
   ): SiteOrdering[] {
-    const ordered = allocations.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseType));
+    const ordered = allocations.filter((allocation) => this.orderingService.ordersFirst(allocation.purchaseWay));
     return Object.entries(_.groupBy(ordered, 'siteId')).map(([siteId, ofSite]) => {
       const site = this.purchasesRepository.requireSiteOf(context.sites, siteId, 'itemIds');
       return {

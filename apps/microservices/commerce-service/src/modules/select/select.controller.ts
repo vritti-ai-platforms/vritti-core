@@ -35,7 +35,6 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { PurchasesDomainService } from '@domain/purchases/services/purchases.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { StorageTypesDomainService } from '@domain/storage-types/services/storage-types.service';
-import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classes.service';
 import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-components.service';
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
@@ -63,7 +62,6 @@ import { PaymentTermsSelectQueryDto } from './dto/request/payment-terms-select-q
 import { PropertyValuesSelectQueryDto } from './dto/request/property-values-select-query.dto';
 import { PurchaseOrderItemsSelectQueryDto } from './dto/request/purchase-order-items-select-query.dto';
 import { PurchaseOrdersSelectQueryDto } from './dto/request/purchase-orders-select-query.dto';
-import { PurchaseTypesSelectQueryDto } from './dto/request/purchase-types-select-query.dto';
 import { PurchasingGroupsSelectQueryDto } from './dto/request/purchasing-groups-select-query.dto';
 import { SUPPLIER_ITEM_SELECT_MODES } from './dto/request/supplier-items-select-query.dto';
 import { SUPPLIER_SELECT_MODES } from './dto/request/suppliers-select-query.dto';
@@ -96,7 +94,6 @@ export class SelectController {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchasesService: PurchasesDomainService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
-    private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly partyAddressesService: PartyAddressesDomainService,
     private readonly priceExclusionGroupsService: PriceExclusionGroupsDomainService,
@@ -358,14 +355,6 @@ export class SelectController {
     const { allowUnpublished, ...query } = data;
     this.logger.log('select.paymentTerms');
     return this.paymentTermsService.findForSelect(query, { allowUnpublished });
-  }
-
-  // Returns the purchase types a supplier may be set to, each with its flow's steps
-  @MessagePattern({ cmd: 'select.purchaseTypes' })
-  async purchaseTypes(@Payload() data: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
-    const { internalSupplier, ...query } = data;
-    this.logger.log(`select.purchaseTypes — internalSupplier: ${internalSupplier === true}`);
-    return this.supplierTermsService.findPurchaseTypesForSelect(query, internalSupplier === true);
   }
 
   // Returns paginated active property options for the select component

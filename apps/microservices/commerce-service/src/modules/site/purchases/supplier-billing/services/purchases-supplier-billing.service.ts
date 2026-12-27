@@ -9,7 +9,7 @@ import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseOrderStatusValues, SUPPLIER_INVOICE_PURCHASE_TYPES } from '@/db/schema';
+import { PurchaseOrderStatusValues, supplierInvoiced } from '@/db/schema';
 import { SupplierBillingService } from '@/modules/site/suppliers/billing/root/services/supplier-billing.service';
 
 export interface PurchaseSupplierBillingSite {
@@ -59,7 +59,7 @@ export class PurchasesSupplierBillingService {
     };
   }
 
-  // Finds the posted receipts of the supplier's live POs at the site of a type invoiced on its own, in the invoice's
+  // Finds the posted receipts of the supplier's live POs at the site on lines its own invoice bills after the goods, in the invoice's
   // currency, still to invoice, narrowed to POs scheduled for the named purchases when given, rejecting an invoice with
   // nothing to invoice
   private async findInvoiceable(
@@ -73,7 +73,7 @@ export class PurchasesSupplierBillingService {
     const receipts = invoiceable.filter(
       (row) =>
         row.poPurchasingOrganizationId === dto.purchasingOrganizationId &&
-        SUPPLIER_INVOICE_PURCHASE_TYPES.includes(row.poPurchaseType) &&
+        supplierInvoiced(row) &&
         row.poStatus !== PurchaseOrderStatusValues.CANCELLED &&
         row.poCurrencyCode === dto.currencyCode &&
         (dto.purchaseIds === undefined || row.purchaseIds.some((id) => dto.purchaseIds?.includes(id))) &&

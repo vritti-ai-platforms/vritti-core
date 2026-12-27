@@ -1,17 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  aliasedTable,
-  and,
-  asc,
-  eq,
-  inArray,
-  isNull,
-  ne,
-  notInArray,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { aliasedTable, and, asc, eq, inArray, isNull, ne, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   currentSiteId,
   type DisplayUnitRatios,
@@ -25,12 +14,13 @@ import {
   goodsReceipts,
   inventoryItems,
   orderLinePurchases,
+  type PurchaseInvoicing,
   type PurchaseOrderStatus,
-  type PurchaseType,
   purchaseOrderItems,
   purchaseOrders,
   SupplierBillingLineTypeValues,
   SupplierBillingStatusValues,
+  selfInvoicedSql,
   supplierBilling,
   supplierBillingLines,
   uom,
@@ -56,7 +46,10 @@ export type InvoiceableGoodsReceiptRow = {
   purchaseIds: string[];
   poNumber: string;
   poStatus: PurchaseOrderStatus;
-  poPurchaseType: PurchaseType;
+  // How the order line is invoiced
+  invoicing: PurchaseInvoicing;
+  fromOwnSite: boolean;
+  isEstimatedPrice: boolean;
   poSupplierId: string;
   poPurchasingOrganizationId: string | null;
   poSiteId: string;
@@ -87,7 +80,7 @@ export type InvoiceableGoodsReceiptFilter = {
   purchaseOrderId?: string;
   purchaseOrderIds?: string[];
   goodsReceiptId?: string;
-  excludePurchaseTypes?: PurchaseType[];
+  excludeSelfInvoiced?: boolean;
   excludeLineId?: string;
 };
 
@@ -98,7 +91,7 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
   }
 
   // Returns the posted receipt lots (or items without lots) of a supplier's or the given orders or receipt at a site with
-  // primary quantity left to invoice, leaving out orders of the given purchase types, oldest receipt first, with what turns each one's item into its display unit
+  // primary quantity left to invoice, leaving out self-invoiced order lines on request, oldest receipt first, with what turns each one's item into its display unit
   async findInvoiceable(filter: InvoiceableGoodsReceiptFilter): Promise<InvoiceableGoodsReceiptWithRatiosRow[]> {
     const accepted = this.acceptedPrimary();
     const invoiced = this.invoicedPrimary(filter.excludeLineId);
@@ -120,8 +113,8 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
           filter.purchaseOrderId ? eq(purchaseOrders.id, filter.purchaseOrderId) : undefined,
           filter.purchaseOrderIds ? inArray(purchaseOrders.id, filter.purchaseOrderIds) : undefined,
           filter.goodsReceiptId ? eq(goodsReceipts.id, filter.goodsReceiptId) : undefined,
-          filter.excludePurchaseTypes?.length
-            ? notInArray(purchaseOrders.purchaseType, filter.excludePurchaseTypes)
+          filter.excludeSelfInvoiced
+            ? not(selfInvoicedSql(purchaseOrderItems, sql`${purchaseOrders.supplyingSiteId} is not null`))
             : undefined,
           sql`${accepted} - ${invoiced} > 0`,
         ),
@@ -198,7 +191,9 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
       ),
       poNumber: purchaseOrders.poNumber,
       poStatus: purchaseOrders.status,
-      poPurchaseType: purchaseOrders.purchaseType,
+      invoicing: purchaseOrderItems.invoicing,
+      isEstimatedPrice: purchaseOrderItems.isEstimatedPrice,
+      fromOwnSite: sql<boolean>`${purchaseOrders.supplyingSiteId} is not null`,
       poSupplierId: purchaseOrders.supplierId,
       poPurchasingOrganizationId: purchaseOrders.purchasingOrganizationId,
       poSiteId: purchaseOrders.siteId,

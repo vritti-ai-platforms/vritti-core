@@ -17,7 +17,6 @@ import {
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
   type PurchaseRef,
-  type PurchaseType,
   parties,
   purchaseOrderItems,
   purchaseOrderNumberSeq,
@@ -75,7 +74,6 @@ export type PurchaseOrderSupplierFilter = {
   supplierId: string;
   siteId: string;
   statuses: PurchaseOrderStatus[];
-  purchaseTypes: PurchaseType[];
 };
 
 @Injectable()
@@ -133,7 +131,7 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
     return this.isOpenDraftConflict(candidate.cause, depth + 1);
   }
 
-  // Returns a supplier's POs at a site in the given statuses whose purchase type is one of the given, oldest first
+  // Returns a supplier's POs at a site in the given statuses, oldest first
   findForSupplierAtSite(filter: PurchaseOrderSupplierFilter): Promise<PurchaseOrderRow[]> {
     return this.findAllWithSelect<PurchaseOrderRow>({
       select: this.selection(),
@@ -142,7 +140,6 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
         eq(purchaseOrders.supplierId, filter.supplierId),
         eq(purchaseOrders.siteId, filter.siteId),
         inArray(purchaseOrders.status, filter.statuses),
-        inArray(purchaseOrders.purchaseType, filter.purchaseTypes),
       ),
       orderBy: [asc(purchaseOrders.createdAt)],
     });

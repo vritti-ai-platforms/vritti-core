@@ -43,7 +43,12 @@ const allocation = (id: string, overrides: Partial<OrderingAllocationRow> = {}):
     purchasingGroupId: 'pg-ph',
     supplierId: 'sup-1',
     supplierName: 'Acme',
-    purchaseType: 'STANDARD',
+    purchaseWay: {
+      confirmation: 'NONE',
+      invoicing: 'SUPPLIER_INVOICE',
+      ordering: 'ORDER_REQUIRED',
+      fromOwnSite: false,
+    },
     releasedAt: new Date(),
     currencyCode: 'INR',
     unitPrice: 100n,
@@ -59,7 +64,7 @@ const snapshot = (overrides: Record<string, unknown> = {}) => ({
   purchasingBlocked: false,
   legalEntityId: 'le-a',
   hasLegalEntityRecord: true,
-  purchaseType: 'STANDARD',
+  purchaseWay: { confirmation: 'NONE', invoicing: 'SUPPLIER_INVOICE', ordering: 'ORDER_REQUIRED', fromOwnSite: false },
   ...overrides,
 });
 
@@ -135,7 +140,18 @@ describe('PurchasesItemListService.order', () => {
     ],
     [
       'an allocation of a direct type',
-      { allocations: [allocation('alloc-1', { purchaseType: 'DIRECT_RECEIPT' })] },
+      {
+        allocations: [
+          allocation('alloc-1', {
+            purchaseWay: {
+              confirmation: 'NONE',
+              invoicing: 'SUPPLIER_INVOICE',
+              ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+              fromOwnSite: false,
+            },
+          }),
+        ],
+      },
       'Acme is received directly, not ordered',
     ],
     [
@@ -236,12 +252,25 @@ describe('PurchasesItemListService.order', () => {
     const transfer = allocation('alloc-1', {
       supplierId: 'sup-wh',
       supplierName: 'Kompally Warehouse',
-      purchaseType: 'STOCK_TRANSFER',
+      purchaseWay: {
+        confirmation: 'NONE',
+        invoicing: 'SUPPLIER_INVOICE',
+        ordering: 'ORDER_REQUIRED',
+        fromOwnSite: true,
+      },
       supplyingSiteId: 'site-9',
     });
     const { service, orderingService } = setup({
       allocations: [transfer],
-      snapshot: snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }),
+      snapshot: snapshot({
+        purchaseWay: {
+          confirmation: 'NONE',
+          invoicing: 'SUPPLIER_INVOICE',
+          ordering: 'ORDER_REQUIRED',
+          fromOwnSite: true,
+        },
+        hasLegalEntityRecord: false,
+      }),
     });
 
     await service.order({ allocationIds: ['alloc-1'] }, site);

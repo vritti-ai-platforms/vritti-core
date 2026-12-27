@@ -207,6 +207,30 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
 - The maths (`deliveryCostShares`, `deliveryCostSharesIn` across currencies, `deliveryCostRateAt`,
   `deliveryCostReceived`) and the entry checks are in `db/schema/delivery-cost-math.ts` — never re-implement them.
 
+## How a Supplier Is Bought From
+
+There is no purchase type. A supplier's buying terms in a purchasing organization (`supplier_po_enrollments`) carry three
+settings that do not depend on each other, as SAP keeps them. An order copies `ordering`; **each order line** copies
+`confirmation` and `invoicing` and may change them until a goods receipt counts it (`purchase_order_items`,
+`PurchaseOrderItemsDomainService.findDefaultControls`):
+
+- **Confirmation** (`confirmation`: NONE, ORDER_CONFIRMATION, INBOUND_DELIVERY): what the supplier sends before the goods.
+- **Invoicing** (`invoicing`: SUPPLIER_INVOICE, INVOICE_WITH_GOODS, SELF_INVOICING). A self-invoiced line at an estimated
+  price is left to the supplier's invoice (`selfInvoiced`), as SAP allows no estimated price under ERS.
+- **Ordering** (`ordering`: ORDER_REQUIRED, RECEIPT_WITHOUT_ORDER_ALLOWED). Goods received with no order still get a
+  purchase order made behind them, and have nothing to confirm (`supplier_po_enrollments_controls_chk`).
+
+**One of our own sites is not a setting**: it follows from `suppliers.supplying_site_id`, takes none of the three (the
+API refuses them) and is always ordered, shipped and received. Ask the helpers in `db/schema/purchase-controls.ts`
+(`purchaseWayOf`, `ordersFirst`, `invoicedWithGoods`, `selfInvoiced`, `purchaseFlowSteps`, …) — never compare the
+columns by hand.
+
+**Payment term**: required on every supplier's buying terms. An order to one of our own sites carries none within one
+company; from another company it carries the receiving site's own (`supplier_po_enrollment_site_terms`) or else the
+buying terms', from the moment it is made (`SupplierEffectiveTermsDto.paymentTermOf`). A legal
+entity's own default term (`supplier_le_enrollments.default_payment_term_id`, for invoices with no order) is required for
+an outside supplier and refused for one of our own sites, whose invoices are never entered.
+
 ## Exchange Rates
 
 A rate is never a decimal: it is two whole numbers, like a unit conversion — `fromUnits` of one currency are worth

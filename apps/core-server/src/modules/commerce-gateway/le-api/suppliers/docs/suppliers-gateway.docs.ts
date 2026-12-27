@@ -101,7 +101,7 @@ export function ApiFindLeSupplierPoEnrollments() {
     ApiOperation({
       summary: "List a supplier's buying terms by purchasing organization",
       description:
-        "Returns the supplier's buying terms in each purchasing organization serving the legal entity — currencies, payment term, purchase type, approval, tolerances and order contacts — read-only, each named by its purchasing organization.",
+        "Returns the supplier's buying terms in each purchasing organization serving the legal entity — currencies, payment term, confirmation, invoicing and ordering controls, approval, tolerances and order contacts — read-only, each named by its purchasing organization.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiResponse({ status: 200, type: [SupplierPoEnrollmentResponseDto] }),

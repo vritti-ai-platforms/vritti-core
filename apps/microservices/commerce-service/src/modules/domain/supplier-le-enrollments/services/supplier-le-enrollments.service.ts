@@ -111,7 +111,7 @@ export class SupplierLeEnrollmentsDomainService {
         errors: [{ field: legalEntityId ? 'legalEntityId' : 'supplierId', message: 'Already enrolled' }],
       });
     }
-    await this.assertPaymentTermUsable(dto.defaultPaymentTermId);
+    const defaultPaymentTermId = await this.defaultPaymentTermOf(supplier.supplyingSiteId, dto.defaultPaymentTermId);
     await this.assertPreferredPaymentUsable(
       dto.preferredBankAccountId ?? null,
       dto.preferredPaymentMethod ?? null,
@@ -120,7 +120,7 @@ export class SupplierLeEnrollmentsDomainService {
     const entity = await this.repository.create({
       supplierId: dto.supplierId,
       ...(legalEntityId ? { legalEntityId } : {}),
-      defaultPaymentTermId: dto.defaultPaymentTermId,
+      defaultPaymentTermId,
       preferredPaymentMethod: dto.preferredPaymentMethod ?? null,
       preferredBankAccountId: dto.preferredBankAccountId ?? null,
       paymentBlocked: dto.paymentBlocked,
@@ -142,7 +142,9 @@ export class SupplierLeEnrollmentsDomainService {
   async update(dto: UpdateSupplierLeEnrollmentDto, legalEntityId?: string): Promise<SuccessResponseDto> {
     const { supplierId, ...data } = dto;
     const record = await this.findBySupplierOrThrow(supplierId, legalEntityId);
-    if (data.defaultPaymentTermId) await this.assertPaymentTermUsable(data.defaultPaymentTermId);
+    if (data.defaultPaymentTermId !== undefined) {
+      await this.defaultPaymentTermOf(record.supplyingSiteId, data.defaultPaymentTermId);
+    }
     await this.assertPreferredPaymentUsable(
       data.preferredBankAccountId === undefined ? record.preferredBankAccountId : data.preferredBankAccountId,
       data.preferredPaymentMethod === undefined ? record.preferredPaymentMethod : data.preferredPaymentMethod,
@@ -197,15 +199,14 @@ export class SupplierLeEnrollmentsDomainService {
     };
   }
 
-  // The terms a site of ours sells to another legal entity on: the payment term of its record there;
-  // refused when it has none there, it is inactive there or posting its invoices is blocked
-  async requireIntercompanyTerms(supplierId: string, legalEntityId: string): Promise<{ paymentTermId: string }> {
+  // Refuses a site of ours selling to another legal entity it has no record in, is inactive in, or whose posting of
+  // its invoices is blocked
+  async assertSellsTo(supplierId: string, legalEntityId: string): Promise<void> {
     const row = await this.repository.findRow(supplierId, legalEntityId);
     if (!row) {
       throw new BadRequestException({
         label: 'Not Enrolled in the Legal Entity',
-        detail:
-          'The supplier is a site of another of our companies; enroll it in the receiving legal entity with a payment term first.',
+        detail: 'The supplier is a site of another of our companies; enroll it in the receiving legal entity first.',
       });
     }
     if (!row.isActive || row.postingBlocked) {
@@ -216,7 +217,6 @@ export class SupplierLeEnrollmentsDomainService {
           : `${row.supplierCode} is inactive in the receiving legal entity.`,
       });
     }
-    return { paymentTermId: row.defaultPaymentTermId };
   }
 
   // Returns the supplier's record at the request's legal entity with its supplier, party, term and account
@@ -352,6 +352,31 @@ export class SupplierLeEnrollmentsDomainService {
     const supplier = await this.repository.findSupplier(supplierId);
     if (!supplier) throw new NotFoundException('Supplier not found.');
     return supplier;
+  }
+
+  // Returns the default payment term a supplier's record keeps: a published one for an outside supplier, none for one of
+  // our own sites, whose invoices come from its own billing and are never entered
+  private async defaultPaymentTermOf(
+    supplyingSiteId: string | null,
+    paymentTermId: string | undefined,
+  ): Promise<string | null> {
+    if (supplyingSiteId === null) {
+      if (paymentTermId === undefined) {
+        throw new BadRequestException({
+          label: 'Payment Term Required',
+          detail: "Pick the payment term of the supplier's invoices that follow no purchase order.",
+          errors: [{ field: 'defaultPaymentTermId', message: 'Default payment term is required' }],
+        });
+      }
+      await this.assertPaymentTermUsable(paymentTermId);
+      return paymentTermId;
+    }
+    if (paymentTermId === undefined) return null;
+    throw new BadRequestException({
+      label: 'One of Our Own Sites',
+      detail: 'This supplier is one of our sites: no invoice of it is entered, so it takes no default payment term.',
+      errors: [{ field: 'defaultPaymentTermId', message: 'Leave out for one of our own sites' }],
+    });
   }
 
   // Rejects a default payment term that does not exist or is a draft

@@ -15,6 +15,7 @@ import type { SuppliersDomainService } from '@domain/suppliers/services/supplier
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import type { PurchaseWay } from '@/db/schema/purchase-controls';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import type { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchasesAllocationsService } from './purchases-allocations.service';
@@ -31,12 +32,25 @@ const purchase = {
   receivingClosedAt: null,
 };
 
+const standardWay: PurchaseWay = {
+  confirmation: 'NONE',
+  invoicing: 'SUPPLIER_INVOICE',
+  ordering: 'ORDER_REQUIRED',
+  fromOwnSite: false,
+};
+const directPurchaseWay: PurchaseWay = {
+  confirmation: 'NONE',
+  invoicing: 'INVOICE_WITH_GOODS',
+  ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+  fromOwnSite: false,
+};
+
 function setup(
   options: {
     purchasingBlocked?: boolean;
     itemBlocked?: boolean;
     releasedAt?: Date | null;
-    purchaseType?: string;
+    purchaseWay?: PurchaseWay;
     otherPrimaryQty?: string;
     hasLegalEntityRecord?: boolean;
     otherDesk?: boolean;
@@ -143,7 +157,7 @@ function setup(
     hasLegalEntityRecord: options.hasLegalEntityRecord ?? true,
     currencyCode: 'INR',
     currencyCodes: ['INR'],
-    purchaseType: options.purchaseType ?? 'STANDARD',
+    purchaseWay: options.purchaseWay ?? standardWay,
   });
   const allocationsRepositoryWithGuards = {
     ...allocationsRepository,
@@ -279,7 +293,10 @@ describe('PurchasesAllocationsService', () => {
 
   it('refuses a price on a stock transfer from one of our sites', async () => {
     const internal = { id: 'sup-1', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-b' };
-    const { service, allocationsRepository, suppliersService } = setup({ purchaseType: 'STOCK_TRANSFER', internal });
+    const { service, allocationsRepository, suppliersService } = setup({
+      purchaseWay: { ...standardWay, fromOwnSite: true },
+      internal,
+    });
     await expect(service.create(dto, sites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'No Price on Stock Transfers' }),
     });
@@ -289,7 +306,11 @@ describe('PurchasesAllocationsService', () => {
 
   it("checks an unpriced stock transfer against the supplying site, in the item site's legal entity", async () => {
     const internal = { id: 'sup-1', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-b' };
-    const { service, suppliersService } = setup({ purchaseType: 'STOCK_TRANSFER', internal, price: null });
+    const { service, suppliersService } = setup({
+      purchaseWay: { ...standardWay, fromOwnSite: true },
+      internal,
+      price: null,
+    });
     await service.create({ ...dto, unitPrice: undefined }, sites);
     expect(suppliersService.assertInternalSupplies).toHaveBeenCalledWith(
       internal,
@@ -299,7 +320,7 @@ describe('PurchasesAllocationsService', () => {
   });
 
   it('lets a direct purchase supplier be allocated without a price', async () => {
-    const { service, allocationsRepository } = setup({ purchaseType: 'DIRECT_PURCHASE', price: null });
+    const { service, allocationsRepository } = setup({ purchaseWay: directPurchaseWay, price: null });
     await service.create({ ...dto, unitPrice: undefined }, sites);
     expect(allocationsRepository.create).toHaveBeenCalledWith(expect.objectContaining({ unitPrice: null }));
   });
@@ -503,7 +524,7 @@ describe('PurchasesAllocationsService.createFromPreferred', () => {
     await expect(setup({ price: null }).service.createFromPreferred(fromPreferred, sites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Nothing to Allocate' }),
     });
-    const direct = setup({ price: null, purchaseType: 'DIRECT_PURCHASE' });
+    const direct = setup({ price: null, purchaseWay: directPurchaseWay });
     await direct.service.createFromPreferred(fromPreferred, sites);
     expect(direct.allocationsRepository.createMany).toHaveBeenCalledWith([
       expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }),

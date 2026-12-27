@@ -3,7 +3,7 @@ import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/reposito
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import { type InventoryTracking, InventoryTrackingValues, type PurchaseType, PurchaseTypeValues } from '@/db/schema';
+import { type InventoryTracking, InventoryTrackingValues } from '@/db/schema';
 
 export class ReceiveWithInvoiceOpenLineDto {
   allocationId: string | null;
@@ -12,7 +12,8 @@ export class ReceiveWithInvoiceOpenLineDto {
   poNumber: string | null;
   purchaseId: string | null;
   purchaseNumber: string | null;
-  purchaseType: PurchaseType;
+  // Whether the goods arrive with no order: the line comes from a released allocation, not an order line
+  receivedWithoutOrder: boolean;
   inventoryItemId: string;
   inventoryItemName: string;
   isLotTracked: boolean;
@@ -40,7 +41,7 @@ export class ReceiveWithInvoiceOpenLineDto {
     dto.poNumber = null;
     dto.purchaseId = row.purchaseId;
     dto.purchaseNumber = row.purchaseNumber;
-    dto.purchaseType = row.purchaseType ?? PurchaseTypeValues.DIRECT_PURCHASE;
+    dto.receivedWithoutOrder = true;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(row);
@@ -56,11 +57,11 @@ export class ReceiveWithInvoiceOpenLineDto {
     return dto;
   }
 
-  // Shapes a confirmed PO line of an order invoiced with the goods an invoice may receive, its quantities in the line's
+  // Shapes a confirmed PO line invoiced with the goods an invoice may receive, its quantities in the line's
   // unit: open is what it is due less what is received and what other draft invoices carry (given in primary units)
   static fromOrderLine(
     line: PurchaseOrderItemRow,
-    po: Pick<PurchaseOrderRow, 'id' | 'poNumber' | 'purchaseType'>,
+    po: Pick<PurchaseOrderRow, 'id' | 'poNumber'>,
     pendingPrimaryQty: number,
   ): ReceiveWithInvoiceOpenLineDto {
     const inUnit = (primaryQty: Decimal.Value) =>
@@ -76,7 +77,7 @@ export class ReceiveWithInvoiceOpenLineDto {
     dto.poNumber = po.poNumber;
     dto.purchaseId = null;
     dto.purchaseNumber = null;
-    dto.purchaseType = po.purchaseType;
+    dto.receivedWithoutOrder = false;
     dto.inventoryItemId = line.inventoryItemId;
     dto.inventoryItemName = line.inventoryItemName ?? '';
     dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(line);

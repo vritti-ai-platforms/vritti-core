@@ -26,7 +26,7 @@ export class CreatePurchaseAllocationDto {
   @ApiPropertyOptional({
     type: CurrencyAmountDto,
     description:
-      "Price per unit; left out, the supplier's list price on the allocation's order day is taken (unpriced when it has none, which only the direct purchase types allow)",
+      "Price per unit; left out, the supplier's list price on the allocation's order day is taken (unpriced when it has none, which only goods received with no order allow)",
   })
   @IsOptional()
   @IsCurrency()

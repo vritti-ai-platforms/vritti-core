@@ -19,7 +19,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto } from '@vritti/api-sdk/responses';
-import { PurchaseStatusValues, RECEIVED_FIRST_PURCHASE_TYPES } from '@/db/schema';
+import { PurchaseStatusValues, receivedFirst } from '@/db/schema';
 import {
   type DirectOrderLine,
   PurchaseOrderingService,
@@ -64,14 +64,16 @@ export class PurchasesDirectReceiptsService {
         purchasingOrganizationId: dto.purchasingOrganizationId,
       }),
     );
-    const allocations = await this.allocationsService.findForOrdering({
-      supplierId: dto.supplierId,
-      siteId: site.siteId,
-      purchasingOrganizationId: dto.purchasingOrganizationId,
-      allocationIds: dto.lines.map((line) => line.allocationId),
-      released: true,
-      purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
-    });
+    const allocations = await this.allocationsService.findForOrdering(
+      {
+        supplierId: dto.supplierId,
+        siteId: site.siteId,
+        purchasingOrganizationId: dto.purchasingOrganizationId,
+        allocationIds: dto.lines.map((line) => line.allocationId),
+        released: true,
+      },
+      receivedFirst,
+    );
     const lines = await Promise.all(dto.lines.map((line) => this.planLine(line, allocations)));
     await this.inventoryItemSitesRepository.canPurchaseAtSite(
       _.uniq(lines.map((line) => line.allocation.inventoryItemId)),
@@ -129,13 +131,15 @@ export class PurchasesDirectReceiptsService {
   // Returns the supplier's released allocations at a site that are received before they are invoiced and still have
   // quantity to receive, on open purchases still receiving
   async findOpenLines(query: DirectReceiptOpenLinesQueryDto, siteId: string): Promise<DirectReceiptOpenLineDto[]> {
-    const allocations = await this.allocationsService.findForOrdering({
-      supplierId: query.supplierId,
-      siteId,
-      purchasingOrganizationId: query.purchasingOrganizationId,
-      released: true,
-      purchaseTypes: RECEIVED_FIRST_PURCHASE_TYPES,
-    });
+    const allocations = await this.allocationsService.findForOrdering(
+      {
+        supplierId: query.supplierId,
+        siteId,
+        purchasingOrganizationId: query.purchasingOrganizationId,
+        released: true,
+      },
+      receivedFirst,
+    );
     return allocations.flatMap((allocation) => {
       if (!this.isReceiving(allocation)) return [];
       const open = this.allocationsService.openToOrder(allocation);

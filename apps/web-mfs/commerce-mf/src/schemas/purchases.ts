@@ -72,21 +72,78 @@ export const PurchaseApprovalStatusValues = {
 } as const;
 export type PurchaseApprovalStatus = (typeof PurchaseApprovalStatusValues)[keyof typeof PurchaseApprovalStatusValues];
 
-export const PurchaseTypeValues = {
-  DIRECT_PURCHASE: 'DIRECT_PURCHASE',
-  DIRECT_RECEIPT: 'DIRECT_RECEIPT',
-  ORDER_INVOICE_WITH_GOODS: 'ORDER_INVOICE_WITH_GOODS',
-  STANDARD: 'STANDARD',
-  ANNOUNCED: 'ANNOUNCED',
-  PREPAID: 'PREPAID',
-  SELF_INVOICING: 'SELF_INVOICING',
-  STOCK_TRANSFER: 'STOCK_TRANSFER',
+// What the supplier sends before the goods
+export const PurchaseConfirmationValues = {
+  NONE: 'NONE',
+  ORDER_CONFIRMATION: 'ORDER_CONFIRMATION',
+  INBOUND_DELIVERY: 'INBOUND_DELIVERY',
 } as const;
-export type PurchaseType = (typeof PurchaseTypeValues)[keyof typeof PurchaseTypeValues];
+export type PurchaseConfirmation = (typeof PurchaseConfirmationValues)[keyof typeof PurchaseConfirmationValues];
 
-// The documents a purchase type's flow walks through, in order
+export const PURCHASE_CONFIRMATION_LABELS: Record<PurchaseConfirmation, string> = {
+  NONE: 'Nothing',
+  ORDER_CONFIRMATION: 'Order confirmation',
+  INBOUND_DELIVERY: 'Shipment announcement',
+};
+
+// How the supplier's invoice comes
+export const PurchaseInvoicingValues = {
+  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  INVOICE_WITH_GOODS: 'INVOICE_WITH_GOODS',
+  SELF_INVOICING: 'SELF_INVOICING',
+} as const;
+export type PurchaseInvoicing = (typeof PurchaseInvoicingValues)[keyof typeof PurchaseInvoicingValues];
+
+export const PURCHASE_INVOICING_LABELS: Record<PurchaseInvoicing, string> = {
+  SUPPLIER_INVOICE: 'Supplier invoice',
+  INVOICE_WITH_GOODS: 'Invoice with the goods',
+  SELF_INVOICING: 'Self-invoicing',
+};
+
+// Whether goods may arrive with no order
+export const PurchaseOrderingValues = {
+  ORDER_REQUIRED: 'ORDER_REQUIRED',
+  RECEIPT_WITHOUT_ORDER_ALLOWED: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+} as const;
+export type PurchaseOrdering = (typeof PurchaseOrderingValues)[keyof typeof PurchaseOrderingValues];
+
+export const PURCHASE_ORDERING_LABELS: Record<PurchaseOrdering, string> = {
+  ORDER_REQUIRED: 'Order first',
+  RECEIPT_WITHOUT_ORDER_ALLOWED: 'Goods without an order',
+};
+
+// The options of a filter or a choice over one of the three settings
+function optionsOf<T extends string>(labels: Record<T, string>, values: readonly T[]): { value: T; label: string }[] {
+  return values.map((value) => ({ value, label: labels[value] }));
+}
+
+export const PURCHASE_CONFIRMATION_OPTIONS = optionsOf(
+  PURCHASE_CONFIRMATION_LABELS,
+  Object.values(PurchaseConfirmationValues),
+);
+export const PURCHASE_INVOICING_OPTIONS = optionsOf(PURCHASE_INVOICING_LABELS, Object.values(PurchaseInvoicingValues));
+export const PURCHASE_ORDERING_OPTIONS = optionsOf(PURCHASE_ORDERING_LABELS, Object.values(PurchaseOrderingValues));
+
+// The two of the settings each order line keeps for itself, started from the supplier's
+export interface PurchaseLineControls {
+  confirmation: PurchaseConfirmation;
+  invoicing: PurchaseInvoicing;
+}
+
+// How buying from a supplier runs, as three settings that do not depend on each other
+export interface PurchaseControls extends PurchaseLineControls {
+  ordering: PurchaseOrdering;
+}
+
+// The three settings with whether the supplier is one of our own sites, which moves stock and follows none of them
+export interface PurchaseWay extends PurchaseControls {
+  fromOwnSite: boolean;
+}
+
+// The documents buying from a supplier goes through, in order
 export const PurchaseFlowStepValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
+  ORDER_CONFIRMATION: 'ORDER_CONFIRMATION',
   INBOUND_DELIVERY: 'INBOUND_DELIVERY',
   GOODS_RECEIPT: 'GOODS_RECEIPT',
   RECEIVE_WITH_INVOICE: 'RECEIVE_WITH_INVOICE',
@@ -94,16 +151,6 @@ export const PurchaseFlowStepValues = {
   SELF_INVOICE: 'SELF_INVOICE',
 } as const;
 export type PurchaseFlowStep = (typeof PurchaseFlowStepValues)[keyof typeof PurchaseFlowStepValues];
-
-// One purchase type as the server describes it: its name, what it is for, the documents its flow walks through in order
-// and whether a supplier may be set to it (a type whose flow is not built yet only stays where it already is)
-export interface PurchaseTypeOption {
-  value: PurchaseType;
-  label: string;
-  description: string;
-  steps: PurchaseFlowStep[];
-  available: boolean;
-}
 
 // Where an allocation stands: the earliest stage it still has quantity in
 export const PurchaseAllocationStateValues = {
@@ -142,13 +189,6 @@ export const PurchaseActionValues = {
   REJECT: 'REJECT',
 } as const;
 export type PurchaseAction = (typeof PurchaseActionValues)[keyof typeof PurchaseActionValues];
-
-export const PurchaseFlowStepStateValues = {
-  DONE: 'DONE',
-  CURRENT: 'CURRENT',
-  UPCOMING: 'UPCOMING',
-} as const;
-export type PurchaseFlowStepState = (typeof PurchaseFlowStepStateValues)[keyof typeof PurchaseFlowStepStateValues];
 
 type BadgeVariant = BadgeProps['variant'];
 
@@ -206,6 +246,7 @@ export const purchaseApprovalStatusOptions = Object.values(PurchaseApprovalStatu
 
 export const purchaseFlowStepConfig: Record<PurchaseFlowStep, { label: string }> = {
   PURCHASE_ORDER: { label: 'Purchase Order' },
+  ORDER_CONFIRMATION: { label: 'Order Confirmation' },
   INBOUND_DELIVERY: { label: 'Inbound Delivery' },
   GOODS_RECEIPT: { label: 'Goods Receipt' },
   RECEIVE_WITH_INVOICE: { label: 'Receive with Invoice' },
@@ -535,7 +576,7 @@ export interface PurchaseItemListRow {
   supplierId: string | null;
   supplierName: string | null;
   orderDate: string | null;
-  purchaseType: PurchaseType | null;
+  purchaseWay: PurchaseWay | null;
   currencyCode: CurrencyCode | null;
   state: PurchaseAllocationState;
   poNumbers: string[];
@@ -882,11 +923,6 @@ export interface PurchaseItemComparison {
 }
 
 export type PurchaseItemComparisonTableResponse = TableResponse<PurchaseItemComparison>;
-
-export interface PurchaseFlowChip {
-  step: PurchaseFlowStep;
-  state: PurchaseFlowStepState;
-}
 
 export type PurchaseDetail = PurchaseData;
 

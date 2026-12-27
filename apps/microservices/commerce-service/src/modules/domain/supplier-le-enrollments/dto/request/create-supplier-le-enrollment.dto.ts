@@ -5,8 +5,10 @@ export class CreateSupplierLeEnrollmentDto {
   @IsUUID('7')
   supplierId: string;
 
+  // Required, except left out for one of our own sites
+  @IsOptional()
   @IsUUID('7')
-  defaultPaymentTermId: string;
+  defaultPaymentTermId?: string;
 
   @IsOptional()
   @IsIn(PAYMENT_METHOD_CODES)

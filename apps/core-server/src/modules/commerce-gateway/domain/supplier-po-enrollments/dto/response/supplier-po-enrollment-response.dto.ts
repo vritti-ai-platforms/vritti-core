@@ -1,10 +1,11 @@
-import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
+import { PURCHASE_FLOW_STEPS, type PurchaseFlowStep } from '@commerce/purchases/constants/purchase-controls.constants';
+import { PurchaseControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { SupplyingSiteResponseDto } from '@commerce/suppliers/dto/response/supplying-site-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
-export class SupplierPoEnrollmentResponseDto {
+export class SupplierPoEnrollmentResponseDto extends PurchaseControlsResponseDto {
   @ApiProperty({ description: 'Purchasing organization record ID' })
   id: string;
 
@@ -56,17 +57,18 @@ export class SupplierPoEnrollmentResponseDto {
   @ApiProperty({ type: [String], description: 'Every order currency (ISO 4217)', example: ['INR'] })
   currencyCodes: string[];
 
+  @ApiProperty({ description: 'Payment term orders carry' })
+  paymentTermId: string;
+
+  @ApiProperty({ description: 'Name of that payment term' })
+  paymentTermName: string;
+
   @ApiProperty({
-    description: 'Payment term POs carry; null for an internal supplier (stock transfer)',
-    nullable: true,
+    description: 'The documents buying from the supplier goes through, in order',
+    enum: PURCHASE_FLOW_STEPS,
+    isArray: true,
   })
-  paymentTermId: string | null;
-
-  @ApiProperty({ description: 'Name of that payment term; null when there is none', nullable: true })
-  paymentTermName: string | null;
-
-  @ApiProperty({ description: 'How purchases from the supplier run', enum: PURCHASE_TYPES })
-  purchaseType: PurchaseType;
+  flowSteps: PurchaseFlowStep[];
 
   @ApiProperty({ description: "Whether the supplier's purchases need approval" })
   approvalEnabled: boolean;
@@ -165,9 +167,6 @@ export class SupplierPoEnrollmentResponseDto {
     nullable: true,
   })
   minOrderValue: CurrencyAmountDto | null;
-
-  @ApiProperty({ description: 'Whether the supplier must confirm each PO' })
-  confirmationRequired: boolean;
 
   @ApiProperty({
     description: 'Whether buying is blocked here: by the purchasing organization or organization-wide',

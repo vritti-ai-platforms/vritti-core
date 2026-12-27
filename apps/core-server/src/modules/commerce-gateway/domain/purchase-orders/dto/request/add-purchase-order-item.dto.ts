@@ -1,10 +1,17 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
+import {
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+} from '@commerce/purchases/constants/purchase-controls.constants';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -66,6 +73,24 @@ export class AddPurchaseOrderItemDto {
   @IsOptional()
   @IsBoolean()
   isEstimatedPrice?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      "What the supplier sends before the line's goods; the supplier's when left out. Left out on an order to one of our own sites; NONE when the goods arrive with no order",
+    enum: PurchaseConfirmationValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseConfirmationValues))
+  confirmation?: PurchaseConfirmation;
+
+  @ApiPropertyOptional({
+    description:
+      "How the line's invoice comes; the supplier's when left out. Left out on an order to one of our own sites. A self-invoiced line at an estimated price waits for the supplier's invoice",
+    enum: PurchaseInvoicingValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoicingValues))
+  invoicing?: PurchaseInvoicing;
 
   @ApiPropertyOptional({
     description:

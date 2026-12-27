@@ -11,9 +11,9 @@ import { formatISO, parseISO } from 'date-fns';
 import {
   PurchaseOrderStatusValues,
   reducedExchangeRatio,
-  SELF_INVOICED_PURCHASE_TYPES,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
+  selfInvoiced,
 } from '@/db/schema';
 import { SupplierBillingService, type SupplierBillingSite } from '../../root/services/supplier-billing.service';
 
@@ -31,20 +31,21 @@ export class SelfBillingService {
     private readonly database: PrimaryDatabaseService,
   ) {}
 
-  // Drafts the self-invoices of a posted receipt's lots on self-invoiced orders still open to invoice, one per order
-  // currency and rate, in the caller's transaction; returns their ids, none when nothing on the receipt is self-invoiced
+  // Drafts the self-invoices of a posted receipt's lots on self-invoiced order lines still open to invoice, one per
+  // order currency and rate, in the caller's transaction; a line at an estimated price is left to the supplier's invoice.
+  // Returns their ids, none when nothing on the receipt is self-invoiced
   async draftForReceipt(goodsReceiptId: string, site: SupplierBillingSite): Promise<string[]> {
     const rows = await this.invoicesService.findInvoiceableGoodsReceiptRows({
       goodsReceiptId,
       siteId: site.siteId ?? undefined,
     });
-    const selfInvoiced = rows.filter(
+    const toBill = rows.filter(
       (row) =>
-        SELF_INVOICED_PURCHASE_TYPES.includes(row.poPurchaseType) &&
+        selfInvoiced(row) &&
         row.poStatus !== PurchaseOrderStatusValues.CANCELLED &&
         SupplierBillingLinesDomainService.openQtyOf(row).gt(0),
     );
-    const groups = _.groupBy(selfInvoiced, (row) => {
+    const groups = _.groupBy(toBill, (row) => {
       const rate = reducedExchangeRatio(row.receiptExchangeRate);
       return `${row.poSupplierId}|${row.poCurrencyCode}|${rate.fromUnits}:${rate.toUnits}`;
     });

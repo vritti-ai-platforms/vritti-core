@@ -226,7 +226,7 @@ export class PurchaseOrdersItemsService {
 
   // What a new line of an item starts with on the PO: the supplier's unit for it at the site unless one is given, the
   // item's current MRP in that unit unless one is given, the price in force there for the supplier's item in that unit
-  // and MRP with its scheme, and the delivery its lead time gives — each
+  // and MRP with its scheme, the delivery its lead time gives, and the supplier's confirmation and invoicing — each
   // empty where the supplier has nothing set up
   async findItemDefaults(query: PurchaseOrderItemDefaultsQueryDto): Promise<PurchaseOrderItemDefaultsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(query.id);
@@ -242,7 +242,7 @@ export class PurchaseOrdersItemsService {
           this.lineMrpId(po, { inventoryItemId: query.inventoryItemId, uomId }, { mrpId: query.mrpId }),
         ])
       : [undefined, null];
-    const [price, terms, mrp] = await Promise.all([
+    const [price, terms, mrp, controls] = await Promise.all([
       supplierItem && po.purchasingOrganizationId
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
@@ -258,6 +258,7 @@ export class PurchaseOrdersItemsService {
           )
         : new Map<string, SupplierItemTerms>(),
       mrpId ? this.mrpsService.findById(mrpId) : undefined,
+      this.itemsService.findDefaultControls(po),
     ]);
     const lineTerms = uomId
       ? terms.get(SupplierItemsDomainService.termsKey({ inventoryItemId: query.inventoryItemId, uomId }))
@@ -273,6 +274,7 @@ export class PurchaseOrdersItemsService {
       unitPriceLastOrder: price ? price.lastOrder : null,
       schemeBuyQty: price?.schemeBuyQty ?? null,
       schemeFreeQty: price?.schemeFreeQty ?? null,
+      ...controls,
       expectedDeliveryDate: formatISO(addDays(parseISO(po.orderDate), leadTimeDays), { representation: 'date' }),
     };
   }

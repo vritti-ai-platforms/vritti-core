@@ -36,7 +36,7 @@ export const PurchasingTermsTab: React.FC<PurchasingTermsTabProps> = ({ supplier
             currencyCode={terms.currencyCode}
             currencyCodes={terms.currencyCodes}
             paymentTermName={terms.paymentTermName}
-            purchaseType={terms.purchaseType}
+            controls={terms}
             purchasing={purchasingTermsOf(terms)}
             ordering={terms}
           />

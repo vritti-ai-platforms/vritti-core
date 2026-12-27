@@ -74,7 +74,12 @@ const allocation = (
     inventoryItemId: `inv-${itemId}`,
     supplierId: 'sup-1',
     supplierName: 'Acme',
-    purchaseType: 'STANDARD',
+    purchaseWay: {
+      confirmation: 'NONE',
+      invoicing: 'SUPPLIER_INVOICE',
+      ordering: 'ORDER_REQUIRED',
+      fromOwnSite: false,
+    },
     currencyCode: 'INR',
     unitPrice: 100n,
     uomId: 'uom-1',
@@ -88,7 +93,7 @@ const snapshot = (overrides: Record<string, unknown> = {}) => ({
   purchasingBlocked: false,
   legalEntityId: 'le-a',
   hasLegalEntityRecord: true,
-  purchaseType: 'STANDARD',
+  purchaseWay: { confirmation: 'NONE', invoicing: 'SUPPLIER_INVOICE', ordering: 'ORDER_REQUIRED', fromOwnSite: false },
   ...overrides,
 });
 
@@ -137,7 +142,7 @@ const internal = (id: string, itemId: string, overrides: Partial<OrderingAllocat
   allocation(id, itemId, {
     supplierId: 'sup-wh',
     supplierName: 'Kompally Warehouse',
-    purchaseType: 'STOCK_TRANSFER',
+    purchaseWay: { confirmation: 'NONE', invoicing: 'SUPPLIER_INVOICE', ordering: 'ORDER_REQUIRED', fromOwnSite: true },
     unitPrice: null,
     supplyingSiteId: 'site-9',
     supplyingLegalEntityId: 'le-a',
@@ -317,8 +322,27 @@ describe('PurchasesItemsReleaseService.release', () => {
 
   it('lets a direct purchase allocation stay unpriced', async () => {
     const { service, allocationsService } = setup({
-      allocations: [allocation('alloc-1', 'pi-1', { unitPrice: null, purchaseType: 'DIRECT_PURCHASE' })],
-      snapshots: { 'sup-1': snapshot({ purchaseType: 'DIRECT_PURCHASE' }) },
+      allocations: [
+        allocation('alloc-1', 'pi-1', {
+          unitPrice: null,
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'INVOICE_WITH_GOODS',
+            ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+            fromOwnSite: false,
+          },
+        }),
+      ],
+      snapshots: {
+        'sup-1': snapshot({
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'INVOICE_WITH_GOODS',
+            ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+            fromOwnSite: false,
+          },
+        }),
+      },
     });
 
     await service.release({ id: 'pur-1', itemIds: ['pi-1'] }, site);
@@ -335,12 +359,26 @@ describe('PurchasesItemsReleaseService.release', () => {
     const direct = allocation('alloc-2', 'pi-2', {
       supplierId: 'sup-2',
       supplierName: 'Beta',
-      purchaseType: 'DIRECT_RECEIPT',
+      purchaseWay: {
+        confirmation: 'NONE',
+        invoicing: 'SUPPLIER_INVOICE',
+        ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+        fromOwnSite: false,
+      },
     });
     const { service, allocationsService, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [standard, direct],
-      snapshots: { 'sup-2': snapshot({ purchaseType: 'DIRECT_RECEIPT' }) },
+      snapshots: {
+        'sup-2': snapshot({
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'SUPPLIER_INVOICE',
+            ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+            fromOwnSite: false,
+          },
+        }),
+      },
     });
     orderingService.addAllocations.mockResolvedValue([
       {
@@ -375,7 +413,17 @@ describe('PurchasesItemsReleaseService.release', () => {
     const { service, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [standard, transfer],
-      snapshots: { 'sup-wh': snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }) },
+      snapshots: {
+        'sup-wh': snapshot({
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'SUPPLIER_INVOICE',
+            ordering: 'ORDER_REQUIRED',
+            fromOwnSite: true,
+          },
+          hasLegalEntityRecord: false,
+        }),
+      },
     });
 
     await service.release({ id: 'pur-1', itemIds: ['pi-1', 'pi-2'] }, site);
@@ -390,7 +438,17 @@ describe('PurchasesItemsReleaseService.release', () => {
     const { service, orderingService } = setup({
       items: [item('pi-1'), item('pi-2')],
       allocations: [internal('alloc-1', 'pi-1'), internal('alloc-2', 'pi-2')],
-      snapshots: { 'sup-wh': snapshot({ purchaseType: 'STOCK_TRANSFER', hasLegalEntityRecord: false }) },
+      snapshots: {
+        'sup-wh': snapshot({
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'SUPPLIER_INVOICE',
+            ordering: 'ORDER_REQUIRED',
+            fromOwnSite: true,
+          },
+          hasLegalEntityRecord: false,
+        }),
+      },
       suppliedItems: [
         { inventoryItemId: 'inv-pi-1', siteItemStatus: null },
         { inventoryItemId: 'inv-pi-2', siteItemStatus: 'BLOCKED' },
@@ -763,7 +821,15 @@ describe('PurchasesItemsReleaseService.findReleasePreview', () => {
       items: [item('pi-1'), item('pi-2'), item('pi-3', { allocatedPrimaryQty: '2' })],
       allocations: [
         allocation('alloc-1', 'pi-1'),
-        allocation('alloc-2', 'pi-2', { supplierId: 'sup-2', purchaseType: 'DIRECT_RECEIPT' }),
+        allocation('alloc-2', 'pi-2', {
+          supplierId: 'sup-2',
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'SUPPLIER_INVOICE',
+            ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+            fromOwnSite: false,
+          },
+        }),
         allocation('alloc-3', 'pi-3', { supplierId: 'sup-3', supplierName: 'Gamma', currencyCode: 'USD' }),
       ],
       plans,

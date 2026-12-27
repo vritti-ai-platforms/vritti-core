@@ -5,7 +5,7 @@ import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
   allocationCoveredQty,
-  allocationPurchaseType,
+  allocationPurchaseWay,
   allocationRowProgress,
   allocationScheduled,
   callerWritesGroupSql,
@@ -24,7 +24,7 @@ import {
   type PurchaseItemDocumentType,
   type PurchaseItemSupplierProgress,
   PurchaseStatusValues,
-  type PurchaseType,
+  type PurchaseWay,
   parties,
   preferredSupplierIdAt,
   purchaseItemAllocations,
@@ -163,7 +163,7 @@ export type PurchaseItemListRow = {
   primaryUomSymbol: string;
   supplierId: string | null;
   supplierName: string | null;
-  purchaseType: PurchaseType | null;
+  purchaseWay: PurchaseWay | null;
   currencyCode: string | null;
   allocatedPrimaryQty: number | null;
   scheduledPrimaryQty: number;
@@ -392,8 +392,8 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Returns one page of the item list: every allocation of the items on approved Open purchases the request reaches, an item
-  // without one as a row of its own, each with its purchase, site, supplier and the purchase type the supplier's
-  // effective terms at the item's site give, how far it has got and the item's stock at that site, filtered and ordered
+  // without one as a row of its own, each with its purchase, site, supplier and how the supplier
+  // is bought from, how far it has got and the item's stock at that site, filtered and ordered
   // by already-built clauses over those joins and allocationRowProgress
   findForItemList(options: {
     where?: SQL;
@@ -425,7 +425,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         primaryUomSymbol: uom.symbol,
         supplierId: purchaseItemAllocations.supplierId,
         supplierName: parties.displayName,
-        purchaseType: allocationPurchaseType,
+        purchaseWay: allocationPurchaseWay,
         currencyCode: purchaseItemAllocations.currencyCode,
         allocatedPrimaryQty: purchaseItemAllocations.primaryUomQty,
         scheduledPrimaryQty: amount(allocationRowProgress.scheduled),
