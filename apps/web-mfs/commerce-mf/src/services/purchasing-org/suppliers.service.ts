@@ -1,5 +1,10 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type {
+  AddSupplierDeliveryCostPayload,
+  SupplierDeliveryCostsTableResponse,
+  UpdateSupplierDeliveryCostPayload,
+} from '@/schemas/delivery-costs';
 import type { QuotationsTableResponse } from '@/schemas/quotations';
 import type { SourcingRuleTimelineTableResponse } from '@/schemas/sourcing-rules';
 import type {
@@ -183,4 +188,46 @@ export function getSupplierSourcingRulesTable(supplierId: string): Promise<Sourc
 // Fetches one page of a supplier's quotations to the purchasing organization
 export function getSupplierQuotationsTable(supplierId: string): Promise<QuotationsTableResponse> {
   return axios.get<QuotationsTableResponse>(`${BASE}/${supplierId}/quotations/table`).then((r) => r.data);
+}
+
+// Fetches the freight and customs agreed with a supplier in the purchasing organization for the data table
+export function getSupplierDeliveryCostsTable(supplierId: string): Promise<SupplierDeliveryCostsTableResponse> {
+  return axios
+    .get<SupplierDeliveryCostsTableResponse>(`${BASE}/${supplierId}/delivery-costs/table`)
+    .then((r) => r.data);
+}
+
+// Adds a delivery cost agreed with a supplier
+export function addSupplierDeliveryCost({
+  supplierId,
+  data,
+}: {
+  supplierId: string;
+  data: AddSupplierDeliveryCostPayload;
+}): Promise<CreateResponse<{ id: string }>> {
+  return axios.post<CreateResponse<{ id: string }>>(`${BASE}/${supplierId}/delivery-costs`, data).then((r) => r.data);
+}
+
+// Changes how a supplier's delivery cost is charged, its breaks, who is paid and when it ends
+export function updateSupplierDeliveryCost({
+  supplierId,
+  costId,
+  data,
+}: {
+  supplierId: string;
+  costId: string;
+  data: UpdateSupplierDeliveryCostPayload;
+}): Promise<SuccessResponse> {
+  return axios.patch<SuccessResponse>(`${BASE}/${supplierId}/delivery-costs/${costId}`, data).then((r) => r.data);
+}
+
+// Deletes a supplier's delivery cost
+export function deleteSupplierDeliveryCost({
+  supplierId,
+  costId,
+}: {
+  supplierId: string;
+  costId: string;
+}): Promise<SuccessResponse> {
+  return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/delivery-costs/${costId}`).then((r) => r.data);
 }

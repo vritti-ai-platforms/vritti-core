@@ -231,7 +231,7 @@ export class SupplierBillingDocumentsService {
           ? [line.inventoryItemName ?? '-', line.lotNumber ? `Batch ${line.lotNumber}` : null]
               .filter(Boolean)
               .join(' · ')
-          : (line.description ?? line.costCategoryName ?? 'Charge');
+          : (line.description ?? 'Delivery cost');
       page.drawText(fitText(name, 280, 9), { x: columns.item, y: rowY + 7, size: 9, font, color: BLACK });
       if (line.lineType === SupplierBillingLineTypeValues.ITEM) {
         right(`${line.invoicedQty ?? 0} ${line.uomSymbol ?? ''}`.trim(), columns.qty, rowY + 7, 9);

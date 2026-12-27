@@ -14,6 +14,7 @@ export { useCompletePurchaseOrderDelivery } from './useCompletePurchaseOrderDeli
 export { useDownloadPurchaseOrderPdf } from './useDownloadPurchaseOrderPdf';
 export { usePurchaseOrder } from './usePurchaseOrder';
 export { usePurchaseOrderCounts } from './usePurchaseOrderCounts';
+export { usePurchaseOrderDeliveryCosts } from './usePurchaseOrderDeliveryCosts';
 export { usePurchaseOrderGoodsReceiptsTable } from './usePurchaseOrderGoodsReceiptsTable';
 export { usePurchaseOrderInboundDeliveriesTable } from './usePurchaseOrderInboundDeliveriesTable';
 export { usePurchaseOrderItemIds } from './usePurchaseOrderItemIds';

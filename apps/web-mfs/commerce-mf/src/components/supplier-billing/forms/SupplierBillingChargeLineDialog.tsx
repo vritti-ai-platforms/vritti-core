@@ -14,7 +14,6 @@ import {
   type SupplierBillingLine,
   supplierBillingChargeLineSchema,
 } from '@/schemas/supplier-billing';
-import { CostCategorySelector } from '@/selectors/cost-category';
 import type { SupplierBillingBinding } from '../bindings';
 
 interface SupplierBillingChargeLineDialogProps {
@@ -38,7 +37,6 @@ export const SupplierBillingChargeLineDialog: React.FC<SupplierBillingChargeLine
     resolver: zodResolver(supplierBillingChargeLineSchema),
     defaultValues: line
       ? {
-          costCategoryId: line.costCategoryId ?? undefined,
           unitPrice: line.unitPrice,
           discountAmount: line.discountAmount,
           taxAmount: line.taxAmount,
@@ -52,7 +50,6 @@ export const SupplierBillingChargeLineDialog: React.FC<SupplierBillingChargeLine
   // The schema has already required the amount by the time the form submits
   const toPayload = (data: SupplierBillingChargeLineFormData): SupplierBillingChargeLinePayload => ({
     lineType: 'CHARGE',
-    costCategoryId: data.costCategoryId,
     unitPrice: data.unitPrice as CurrencyValue,
     discountAmount: data.discountAmount?.value ? data.discountAmount : undefined,
     taxAmount: data.taxAmount?.value ? data.taxAmount : undefined,
@@ -63,11 +60,6 @@ export const SupplierBillingChargeLineDialog: React.FC<SupplierBillingChargeLine
     <>
       <div className="flex flex-col gap-6">
         <FormSection title="Charge">
-          <CostCategorySelector
-            name="costCategoryId"
-            description="Any active category except the item price one"
-            chargeOnly
-          />
           <TextField name="description" label="Description" placeholder="e.g. Inward freight, Nov lot" />
         </FormSection>
 

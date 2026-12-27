@@ -5,6 +5,11 @@ import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/a
 import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { LeCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/le-create-purchase-order.dto';
+import {
+  AddPurchaseOrderDeliveryCostDto,
+  SetDeliveryCostReceiptPayeeDto,
+  UpdatePurchaseOrderDeliveryCostDto,
+} from '@commerce/purchase-orders/dto/request/purchase-order-delivery-cost.dto';
 import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
@@ -18,6 +23,7 @@ import { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/d
 import { LePurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-detail-response.dto';
 import { LePurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-table-response.dto';
 import { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import { PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
@@ -556,5 +562,82 @@ export function ApiRemoveScheduleLine() {
     ApiResponse({ status: 200, description: 'Schedule line removed.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Schedule line not found on the purchase order line.' }),
     ApiResponse({ status: 409, description: 'The order is no longer a draft.' }),
+  );
+}
+
+export function ApiAddDeliveryCost() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Add a delivery cost to a purchase order',
+      description:
+        "Adds freight or customs to the order, for all its lines or for one: a fixed amount on each line or once for the whole order, an amount per quantity of a unit, or a percentage of the goods. Allowed while the order's lines can change. An order to one of our own sites carries no delivery costs.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiBody({ type: AddPurchaseOrderDeliveryCostDto }),
+    ApiResponse({ status: 201, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'What was entered does not fit how the cost is charged, or the order is locked.',
+    }),
+    ApiResponse({ status: 409, description: 'The order already has this cost charged this way.' }),
+  );
+}
+
+export function ApiUpdateDeliveryCost() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Change a delivery cost of a purchase order',
+      description:
+        "Changes how the cost is charged or who is paid it. A cost copied from the supplier's terms stops following them once changed.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiParam({ name: 'costId', description: 'Delivery cost ID' }),
+    ApiBody({ type: UpdatePurchaseOrderDeliveryCostDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description: 'What was entered does not fit how the cost is charged, or the order is locked.',
+    }),
+    ApiResponse({ status: 404, description: 'Delivery cost not found on the order.' }),
+  );
+}
+
+export function ApiSetDeliveryCostReceiptPayee() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Change who is paid a received delivery cost',
+      description:
+        'Names another supplier as who is paid what a goods receipt took of a delivery cost, while no invoice has settled any of it.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiParam({ name: 'receiptId', description: 'ID of what the goods receipt took of the cost' }),
+    ApiBody({ type: SetDeliveryCostReceiptPayeeDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 409, description: 'An invoice has already settled part of it.' }),
+  );
+}
+
+export function ApiFindDeliveryCosts() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a purchase order's delivery costs",
+      description:
+        "Returns the order's goods, freight and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiResponse({ status: 200, type: PurchaseOrderDeliveryCostsResponseDto }),
+  );
+}
+
+export function ApiRemoveDeliveryCost() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Remove a delivery cost from a purchase order',
+      description: "Removes the cost while the order's lines can change.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiParam({ name: 'costId', description: 'Delivery cost ID' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Delivery cost not found on the order.' }),
   );
 }

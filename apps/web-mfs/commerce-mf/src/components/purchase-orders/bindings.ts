@@ -5,6 +5,7 @@ import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
 import type { SupplierPicker } from '@/selectors/supplier';
 import type {
   PurchaseOrderPermissions,
+  UseAddPurchaseOrderDeliveryCost,
   UseAddPurchaseOrderItem,
   UseApprovePurchaseOrder,
   UseChangePurchaseOrderExchangeRate,
@@ -16,6 +17,7 @@ import type {
   UseMovePurchaseOrderBackToDraft,
   UsePurchaseOrder,
   UsePurchaseOrderCounts,
+  UsePurchaseOrderDeliveryCosts,
   UsePurchaseOrderGoodsReceiptsTable,
   UsePurchaseOrderInboundDeliveriesTable,
   UsePurchaseOrderItemDefaults,
@@ -26,10 +28,13 @@ import type {
   UsePurchaseOrderScheduleLines,
   UsePurchaseOrdersTable,
   UseRejectPurchaseOrder,
+  UseRemovePurchaseOrderDeliveryCost,
   UseRemovePurchaseOrderItem,
   UseSendPurchaseOrder,
   UseSendPurchaseOrderEmail,
+  UseSetDeliveryCostReceiptPayee,
   UseSetPurchaseOrderConversionRate,
+  UseUpdatePurchaseOrderDeliveryCost,
   UseUpdatePurchaseOrderItem,
   UseUpdatePurchaseOrderNotes,
   UseUpdatePurchaseOrderStatus,
@@ -83,6 +88,11 @@ export interface PurchaseOrdersBinding {
   useAddItem: UseAddPurchaseOrderItem;
   useUpdateItem: UseUpdatePurchaseOrderItem;
   useRemoveItem: UseRemovePurchaseOrderItem;
+  useDeliveryCosts: UsePurchaseOrderDeliveryCosts;
+  useAddDeliveryCost: UseAddPurchaseOrderDeliveryCost;
+  useUpdateDeliveryCost: UseUpdatePurchaseOrderDeliveryCost;
+  useSetDeliveryCostReceiptPayee: UseSetDeliveryCostReceiptPayee;
+  useRemoveDeliveryCost: UseRemovePurchaseOrderDeliveryCost;
   useRemoveScheduleLine: UsePurchaseOrderScheduleLineAction;
   useCancelScheduleLine: UsePurchaseOrderScheduleLineAction;
   useUpdateNotes: UseUpdatePurchaseOrderNotes;

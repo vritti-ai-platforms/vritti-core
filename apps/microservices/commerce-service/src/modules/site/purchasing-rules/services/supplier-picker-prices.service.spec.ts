@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import type { SupplierDeliveryCostsDomainService } from '@domain/supplier-delivery-costs/services/supplier-delivery-costs.service';
 import { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
 import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
@@ -31,11 +32,19 @@ function setup(
   const findPricesInForceBySupplier = jest.fn().mockResolvedValue(prices);
   const findLastOrderPricesBySupplier = jest.fn().mockResolvedValue(lastOrders);
   const findLeadTimesBySupplier = jest.fn().mockResolvedValue(leadTimes);
+  const findForPicker = jest.fn().mockResolvedValue(new Map());
   const service = new SupplierPickerPricesService(
     { findPricesInForceBySupplier, findLastOrderPricesBySupplier } as unknown as SupplierItemPricesDomainService,
     { findLeadTimesBySupplier } as unknown as SupplierItemsDomainService,
+    { findForPicker } as unknown as SupplierDeliveryCostsDomainService,
   );
-  return { service, findPricesInForceBySupplier, findLastOrderPricesBySupplier, findLeadTimesBySupplier };
+  return {
+    service,
+    findPricesInForceBySupplier,
+    findLastOrderPricesBySupplier,
+    findLeadTimesBySupplier,
+    findForPicker,
+  };
 }
 
 const page = (supplierIds: string[]): SelectQueryResult => ({
@@ -53,6 +62,7 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
       itemPrice: sitePrice,
       itemPriceSource: 'SUPPLIER_ITEM',
       itemPriceNote: null,
+      itemDeliveryCost: null,
     });
     expect(option.additionals?.itemPrice).toEqual(expect.objectContaining({ uomSymbol: 'strip' }));
   });
@@ -65,6 +75,7 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
       itemPrice: null,
       itemPriceSource: 'SUPPLIER_ITEM',
       itemPriceNote: null,
+      itemDeliveryCost: null,
     });
   });
 
@@ -113,6 +124,30 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
     const { service, findPricesInForceBySupplier } = setup(new Map([['sup-1', price(900n)]]));
     await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at, { onDate: '2026-12-01', quantity: 250 });
     expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-1'], '2026-12-01', 250);
+  });
+});
+
+describe('SupplierPickerPricesService.withItemPrice delivery costs', () => {
+  it('adds what each priced supplier charges for delivery at the quantity asked', async () => {
+    const priced = { ...price(900n), quantityUnitPrice: { currency: 'INR', value: '8.50' } };
+    const { service, findForPicker } = setup(new Map([['sup-1', priced as SupplierItemPriceInForceDto]]));
+    const cost = { lineCost: { currency: 'INR', value: '100.00' } };
+    findForPicker.mockResolvedValue(new Map([['sup-1', cost]]));
+    const { options } = await service.withItemPrice(page(['sup-1', 'sup-2']), 'item-1', 'uom-strip', at, {
+      onDate: '2026-12-01',
+      quantity: 250,
+    });
+    expect(findForPicker).toHaveBeenCalledWith(
+      { purchasingOrgId: 'po-1', inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-01', quantity: 250 },
+      new Map([['sup-1', { unitPrice: 850n, currencyCode: 'INR' }]]),
+    );
+    expect(options.map((option) => option.additionals?.itemDeliveryCost)).toEqual([cost, null]);
+  });
+
+  it('works out no delivery costs until a quantity is asked for', async () => {
+    const { service, findForPicker } = setup(new Map([['sup-1', price(900n)]]));
+    await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at);
+    expect(findForPicker).not.toHaveBeenCalled();
   });
 });
 

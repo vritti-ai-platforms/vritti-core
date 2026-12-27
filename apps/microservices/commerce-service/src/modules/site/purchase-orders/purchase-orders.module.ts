@@ -20,6 +20,8 @@ import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/pur
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { PurchaseOrdersApprovalService } from './approval/services/purchase-orders-approval.service';
 import { PurchaseOrdersBillingController } from './billing/root/purchase-orders-billing.controller';
+import { PurchaseOrdersDeliveryCostsController } from './delivery-costs/purchase-orders-delivery-costs.controller';
+import { PurchaseOrdersDeliveryCostsService } from './delivery-costs/services/purchase-orders-delivery-costs.service';
 import { PurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
 import { PurchaseOrdersInboundDeliveriesController } from './inbound-deliveries/purchase-orders-inbound-deliveries.controller';
 import { PurchaseOrdersItemsController } from './items/purchase-orders-items.controller';
@@ -61,6 +63,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     PurchaseOrdersGoodsReceiptsController,
     PurchaseOrdersInboundDeliveriesController,
     PurchaseOrdersBillingController,
+    PurchaseOrdersDeliveryCostsController,
   ],
   providers: [
     PurchaseOrdersService,
@@ -68,6 +71,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     PurchaseOrdersItemsService,
     PurchaseOrdersScheduleLinesService,
     PurchaseOrdersReceiptsService,
+    PurchaseOrdersDeliveryCostsService,
   ],
   exports: [
     PurchaseOrdersService,
@@ -75,6 +79,7 @@ import { PurchaseOrdersScheduleLinesService } from './schedule-lines/services/pu
     PurchaseOrdersItemsService,
     PurchaseOrdersScheduleLinesService,
     PurchaseOrdersReceiptsService,
+    PurchaseOrdersDeliveryCostsService,
   ],
 })
 export class SitePurchaseOrdersModule {}

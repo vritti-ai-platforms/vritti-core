@@ -44,7 +44,7 @@ const LINE_EDITABLE_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'SENT', 'CONFIRM
 const PRICING_LOCKED_TIP = 'A goods receipt of this order is posted, so its supplier, prices and rates are locked.';
 
 // Explains why the order's lines can no longer change, or nothing while they still can
-function linesLockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
+export function linesLockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
   if (!purchaseOrder.isCallersGroup) return OTHER_GROUP_ORDER_TIP;
   const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
   if (purchaseLock) return purchaseLock;

@@ -2,9 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, eq, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import {
-  CostCategoryKindValues,
   type CostSourceType,
-  costCategories,
   inventoryItemCosts,
   inventoryItemQuantCosts,
   type NewInventoryItemQuantCost,
@@ -14,17 +12,6 @@ import {
 export class InventoryItemCostsDomainRepository extends PrimaryBaseRepository<typeof inventoryItemCosts> {
   constructor(database: PrimaryDatabaseService) {
     super(database, inventoryItemCosts);
-  }
-
-  // Resolves the org's single ITEM-kind cost category id; the partial unique index guarantees at most one, so limit(1)
-  // is enough.
-  async findItemCategoryId(): Promise<string | null> {
-    const rows = await this.db
-      .select({ id: costCategories.id })
-      .from(costCategories)
-      .where(eq(costCategories.kind, CostCategoryKindValues.ITEM))
-      .limit(1);
-    return rows[0]?.id ?? null;
   }
 
   // Inserts a cost header row and returns its id.

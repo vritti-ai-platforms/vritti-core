@@ -3,6 +3,7 @@ import type { GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/
 import type { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
 import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
 import type { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import type { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import type { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
@@ -36,6 +37,7 @@ import {
   ApiCompleteDelivery,
   ApiDownloadPdf,
   ApiFindById,
+  ApiFindDeliveryCosts,
   ApiFindForTablePurchaseOrderBilling,
   ApiFindGoodsReceiptTable,
   ApiFindInboundDeliveryTable,
@@ -154,6 +156,15 @@ export class PurchaseOrdersGatewayController {
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)
       .send(buffer);
+  }
+
+  // Returns a purchase order's delivery costs
+  @Get(':id/delivery-costs')
+  @RequirePermission(SITE_PURCHASE_ORDERS.view)
+  @ApiFindDeliveryCosts()
+  findDeliveryCosts(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderDeliveryCostsResponseDto> {
+    this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/delivery-costs`);
+    return this.service.findDeliveryCosts(id);
   }
 
   // Returns the inventory items ordered on a purchase order

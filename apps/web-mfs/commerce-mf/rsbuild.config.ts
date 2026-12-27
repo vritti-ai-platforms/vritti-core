@@ -70,7 +70,6 @@ export default defineConfig({
       exposes: {
         './Org/Categories': './src/features/organization/categories/index.tsx',
         './Org/Companies': './src/features/organization/companies/index.tsx',
-        './Org/CostCategories': './src/features/organization/cost-categories/index.tsx',
         './Org/Offerings': './src/features/organization/offerings/index.tsx',
         './Org/Pricing': './src/features/organization/pricing/index.tsx',
         './Org/Properties': './src/features/organization/properties/index.tsx',

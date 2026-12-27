@@ -7,6 +7,7 @@ import { Module } from '@nestjs/common';
 import { SitePurchaseOrdersModule } from '@/modules/site/purchase-orders/purchase-orders.module';
 import { LePurchaseOrdersApprovalController } from './approval/purchase-orders-approval.controller';
 import { LePurchaseOrdersBillingController } from './billing/root/purchase-orders-billing.controller';
+import { LePurchaseOrdersDeliveryCostsController } from './delivery-costs/purchase-orders-delivery-costs.controller';
 import { LePurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
 import { LePurchaseOrdersInboundDeliveriesController } from './inbound-deliveries/purchase-orders-inbound-deliveries.controller';
 import { LePurchaseOrdersItemsController } from './items/purchase-orders-items.controller';
@@ -32,6 +33,7 @@ import { LePurchaseOrdersScheduleLinesController } from './schedule-lines/purcha
     LePurchaseOrdersGoodsReceiptsController,
     LePurchaseOrdersInboundDeliveriesController,
     LePurchaseOrdersBillingController,
+    LePurchaseOrdersDeliveryCostsController,
   ],
 })
 export class LePurchaseOrdersModule {}

@@ -3,6 +3,8 @@ import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
 import { allocateByWeight, convertMinor } from '@vritti/api-sdk/money';
 import {
+  type CostCategory,
+  CostCategoryValues,
   CostDistributionMethodValues,
   CostSourceTypeValues,
   type NewInventoryItemCost,
@@ -11,10 +13,14 @@ import {
 import {
   type ChargeLine,
   type CostingSlice,
+  type DeliveryCostLine,
   type ReceiptQuant,
   SupplierBillingCostingDomainRepository,
 } from '../repositories/supplier-billing-costing.repository';
-import { SupplierBillingLinesDomainRepository } from '../repositories/supplier-billing-lines.repository';
+import {
+  type DeliveryCostClearing,
+  SupplierBillingLinesDomainRepository,
+} from '../repositories/supplier-billing-lines.repository';
 
 export type CostingDirection = 'apply' | 'reverse';
 
@@ -67,6 +73,11 @@ export class SupplierBillingCostingDomainService {
     await this.linesRepository.clearVariance(supplierBillingId);
   }
 
+  // What each line of an invoice settling a delivery cost settles of what a goods receipt took
+  findDeliveryCostClearing(supplierBillingId: string): Promise<DeliveryCostClearing[]> {
+    return this.linesRepository.findDeliveryCostClearing(supplierBillingId);
+  }
+
   // Plans moving the stock each item line invoices from its provisional receipt cost to the line's final cost; the consumed
   // share's difference is the line's variance
   async planItemCosting(
@@ -96,8 +107,7 @@ export class SupplierBillingCostingDomainService {
     }
 
     if (direction === 'reverse' || allocations.length === 0) return plan;
-    const booking = await this.priceVarianceBooking(invoice, leCurrencyCode, allocations);
-    if (booking) plan.bookings.push(booking);
+    plan.bookings.push(this.priceVarianceBooking(invoice, leCurrencyCode, allocations));
     return plan;
   }
 
@@ -126,6 +136,42 @@ export class SupplierBillingCostingDomainService {
       );
       if (amount <= 0n || quants.length === 0) continue;
       this.planChargeLanding(plan, invoice, leCurrencyCode, charge, amount, quants, allocateByWeight(amount, weights));
+    }
+    return plan;
+  }
+
+  // Plans settling the delivery costs an invoice's lines settle: what a goods receipt added to the stock's value for
+  // the quantity a line covers is settled, and only what the line invoices above or below it moves the stock of that
+  // receipt, by quantity, as more or less freight or customs; the consumed share is the line's variance. Reversing
+  // takes back exactly what was allocated
+  async planDeliveryCostCosting(
+    invoice: CostedInvoice,
+    leCurrencyCode: string,
+    direction: CostingDirection,
+  ): Promise<CostingPlan> {
+    const lines = await this.repository.findDeliveryCostLines(invoice.id);
+    if (lines.length === 0) return this.emptyPlan();
+    if (direction === 'reverse') return this.planChargeReversal(lines.map((line) => line.id));
+
+    const plan = this.emptyPlan();
+    for (const line of lines) {
+      const difference = this.deliveryCostDifference(line, leCurrencyCode);
+      if (difference === 0n) continue;
+      const quants = await this.repository.findReceiptItemQuants(line.goodsReceiptItemId);
+      if (quants.length === 0) continue;
+      const magnitude = difference < 0n ? -difference : difference;
+      const slices = allocateByWeight(
+        magnitude,
+        quants.map((quant) => quant.receivedPrimaryQty),
+      ).map((slice) => (difference < 0n ? -slice : slice));
+      this.planLanding(plan, quants, slices, line.id, {
+        category: line.category,
+        totalAmount: difference,
+        currencyCode: leCurrencyCode,
+        distributionMethod: CostDistributionMethodValues.BY_QUANTITY,
+        vendorRef: invoice.documentNumber,
+        notes: 'Planned delivery cost difference',
+      });
     }
     return plan;
   }
@@ -193,22 +239,19 @@ export class SupplierBillingCostingDomainService {
     return { quantId, costDelta, onHandDelta: this.onHandPart(costDelta, quantQuantity, quantInflowQty) };
   }
 
-  // Books the price variance an invoice's item lines laid on its quants under the item cost category, summed per quant
-  private async priceVarianceBooking(
+  // Books the price variance an invoice's item lines laid on its quants as a cost of the items, summed per quant
+  private priceVarianceBooking(
     invoice: CostedInvoice,
     leCurrencyCode: string,
     allocations: QuantCostAllocation[],
-  ): Promise<CostBooking | null> {
-    const categoryId = await this.repository.findItemCategoryId();
-    if (!categoryId) return null;
-
+  ): CostBooking {
     const allocatedByQuant = Object.entries(_.groupBy(allocations, 'quantId')).map(([quantId, quantAllocations]) => ({
       quantId,
       allocatedAmount: quantAllocations.reduce((total, allocation) => total + allocation.allocatedAmount, 0n),
     }));
     return {
       cost: {
-        categoryId,
+        category: CostCategoryValues.ITEM,
         totalAmount: allocatedByQuant.reduce((total, allocation) => total + allocation.allocatedAmount, 0n),
         currencyCode: leCurrencyCode,
         sourceType: CostSourceTypeValues.SUPPLIER_BILLING,
@@ -222,7 +265,7 @@ export class SupplierBillingCostingDomainService {
     };
   }
 
-  // Adds one charge's landing to the plan: a revaluation per quant it reaches, its cost booking and its variance
+  // Adds one charge's landing to the plan as an unplanned delivery cost: one amount, no kind of its own
   private planChargeLanding(
     plan: CostingPlan,
     invoice: CostedInvoice,
@@ -231,6 +274,32 @@ export class SupplierBillingCostingDomainService {
     amount: bigint,
     quants: ReceiptQuant[],
     slices: bigint[],
+  ): void {
+    this.planLanding(plan, quants, slices, charge.id, {
+      category: CostCategoryValues.UNPLANNED_DELIVERY_COST,
+      totalAmount: amount,
+      currencyCode: leCurrencyCode,
+      distributionMethod: CostDistributionMethodValues.BY_VALUE,
+      vendorRef: invoice.documentNumber,
+      notes: 'Supplier invoice charge',
+    });
+  }
+
+  // Adds an invoice line's landing on quants to the plan: a revaluation per quant it reaches, its cost booking under
+  // the line and the line's variance, the share that fell on stock already gone
+  private planLanding(
+    plan: CostingPlan,
+    quants: ReceiptQuant[],
+    slices: bigint[],
+    lineId: string,
+    cost: {
+      category: CostCategory;
+      totalAmount: bigint;
+      currencyCode: string;
+      distributionMethod: NewInventoryItemCost['distributionMethod'];
+      vendorRef: string;
+      notes: string;
+    },
   ): void {
     let variance = 0n;
     const allocations: QuantCostAllocation[] = [];
@@ -244,19 +313,33 @@ export class SupplierBillingCostingDomainService {
     }
     plan.bookings.push({
       cost: {
-        categoryId: charge.costCategoryId,
-        totalAmount: amount,
-        currencyCode: leCurrencyCode,
+        ...cost,
         sourceType: CostSourceTypeValues.SUPPLIER_BILLING,
-        sourceId: charge.id,
-        distributionMethod: CostDistributionMethodValues.BY_VALUE,
+        sourceId: lineId,
         unallocatedAmount: 0n,
-        vendorRef: invoice.documentNumber,
-        notes: 'Supplier invoice charge',
       },
       allocations,
     });
-    plan.lineVariances.push({ lineId: charge.id, varianceAmount: variance });
+    plan.lineVariances.push({ lineId, varianceAmount: variance });
+  }
+
+  // What a line settling a delivery cost invoices above (or below) what the goods receipt added to the stock's value
+  // for the quantity it covers, in the legal entity's currency
+  private deliveryCostDifference(line: DeliveryCostLine, leCurrencyCode: string): bigint {
+    const invoiced = convertMinor(
+      line.unitPrice - line.discountAmount,
+      line.currencyCode,
+      leCurrencyCode,
+      line.exchangeRate,
+    );
+    const settled = BigInt(
+      new Decimal(line.receiptStockValue.toString())
+        .times(line.settledQuantity)
+        .dividedBy(line.receiptQuantity)
+        .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+        .toFixed(0),
+    );
+    return invoiced - settled;
   }
 
   // Plans taking back exactly what the charge lines allocated to each quant and removing their costs

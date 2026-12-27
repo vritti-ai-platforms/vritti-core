@@ -1,6 +1,5 @@
 import { CategoriesSelectQueryDto } from '@domain/categories/dto/request/categories-select-query.dto';
 import { CategoriesDomainService } from '@domain/categories/services/categories.service';
-import { CostCategoriesDomainService } from '@domain/cost-categories/services/cost-categories.service';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
@@ -49,7 +48,6 @@ import { type SelectModeQueryOf, SelectOptionsQueryDto, type SelectQueryResult }
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
-import { CostCategoriesSelectQueryDto } from './dto/request/cost-categories-select-query.dto';
 import { InventoryItemLotsSelectQueryDto } from './dto/request/inventory-item-lots-select-query.dto';
 import { InventoryItemSerialsSelectQueryDto } from './dto/request/inventory-item-serials-select-query.dto';
 import { InventoryItemUnitsQueryDto } from './dto/request/inventory-item-units-query.dto';
@@ -95,7 +93,6 @@ export class SelectController {
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchasesService: PurchasesDomainService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
-    private readonly costCategoriesService: CostCategoriesDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
     private readonly partyCommunicationsService: PartyCommunicationsDomainService,
     private readonly partyAddressesService: PartyAddressesDomainService,
@@ -328,14 +325,6 @@ export class SelectController {
     const { includeInactive, ...query } = data;
     this.logger.log(`select.purchasingGroups — includeInactive: ${includeInactive ?? false}`);
     return this.purchasingGroupsService.findForSelect(query, { includeInactive });
-  }
-
-  // Returns paginated cost category options for the select component, only the chargeable ones with chargeOnly
-  @MessagePattern({ cmd: 'select.costCategories' })
-  async costCategories(@Payload() data: CostCategoriesSelectQueryDto): Promise<SelectQueryResult> {
-    const { chargeOnly, ...query } = data;
-    this.logger.log(`select.costCategories — chargeOnly: ${chargeOnly ?? false}`);
-    return this.costCategoriesService.findForSelect(query, { chargeOnly });
   }
 
   // Returns paginated supplier item options in the request's mode: priced with the price in force, plain only one

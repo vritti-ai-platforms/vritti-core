@@ -4,6 +4,7 @@ import type { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/d
 import type { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
 import type { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
 import type { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import type { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import type {
@@ -114,6 +115,12 @@ export class SupplierBillingGatewayService {
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
     this.logger.log(`le.supplierBilling.invoiceableGoodsReceipts — supplierId: ${query.supplierId}, site: ${siteId}`);
     return this.nats.send('commerce', 'le.supplierBilling.invoiceableGoodsReceipts', { ...query, siteId });
+  }
+
+  // Returns what goods receipts took of freight and customs that an invoice can settle
+  findInvoiceableDeliveryCosts(id: string): Promise<InvoiceableDeliveryCostResponseDto[]> {
+    this.logger.log(`le.supplierBilling.invoiceableDeliveryCosts — id: ${id}`);
+    return this.nats.send('commerce', 'le.supplierBilling.invoiceableDeliveryCosts', { id });
   }
 
   // Counts an invoice's lines and holds, one per tab of its detail page

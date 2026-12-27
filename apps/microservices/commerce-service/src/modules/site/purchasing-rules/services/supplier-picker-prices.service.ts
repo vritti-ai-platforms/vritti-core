@@ -1,3 +1,5 @@
+import type { SupplierPickerDeliveryCostDto } from '@domain/supplier-delivery-costs/dto/entity/supplier-picker-delivery-cost.dto';
+import { SupplierDeliveryCostsDomainService } from '@domain/supplier-delivery-costs/services/supplier-delivery-costs.service';
 import type { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
 import {
   type SupplierPickerPriceSource,
@@ -9,20 +11,24 @@ import type { SiteTermsAt } from '@domain/supplier-items/repositories/supplier-i
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { Injectable } from '@nestjs/common';
 import _ from '@vritti/api-sdk/lodash';
+import { type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SelectQueryResult } from '@vritti/api-sdk/select';
+import { formatISO } from 'date-fns';
 
 @Injectable()
 export class SupplierPickerPricesService {
   constructor(
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
     private readonly supplierItemsService: SupplierItemsDomainService,
+    private readonly deliveryCostsService: SupplierDeliveryCostsDomainService,
   ) {}
 
   // Adds to each supplier option (valued by supplier id) as `itemPrice` what it charges on the day (today when none is
   // given) for the item in the unit at the site, the site's override price else the purchasing organization's, null when
   // it has none in force in that unit — with its quantity breaks, and what one unit costs at the quantity when one is
-  // asked for — and as `itemPriceSource` where that price comes from. One of our own sites has
-  // no price of its own: its source is the catalog its company sells to our other sites from, which core fills in
+  // asked for — and as `itemPriceSource` where that price comes from, and as `itemDeliveryCost` what its freight and
+  // customs add at that quantity. One of our own sites has no price of its own: its source is the catalog its company
+  // sells to our other sites from, which core fills in, and it charges no delivery costs
   async withItemPrice(
     result: SelectQueryResult,
     inventoryItemId: string,
@@ -49,6 +55,7 @@ export class SupplierPickerPricesService {
       supplierIds.filter((supplierId) => !prices.has(supplierId)),
       asked.quantity,
     );
+    const deliveryCosts = await this.deliveryCostsOf(inventoryItemId, uomId, at, asked, [prices, lastOrders]);
     return {
       ...result,
       options: result.options.map((option) => ({
@@ -57,6 +64,7 @@ export class SupplierPickerPricesService {
           ...option.additionals,
           ...this.priceOf(option, prices, lastOrders),
           itemPriceNote: null,
+          itemDeliveryCost: deliveryCosts.get(String(option.value)) ?? null,
         },
       })),
     };
@@ -83,6 +91,37 @@ export class SupplierPickerPricesService {
         additionals: { ...option.additionals, leadTimeDays: leadTimes.get(String(option.value)) ?? null },
       })),
     };
+  }
+
+  // What each priced supplier's delivery costs add to the item at the quantity asked for, on the day; none without a
+  // quantity, or where no purchasing organization is named
+  private async deliveryCostsOf(
+    inventoryItemId: string,
+    uomId: string,
+    at: PriceAtSite,
+    asked: { onDate?: string; quantity?: number },
+    pricedBy: Map<string, SupplierItemPriceInForceDto>[],
+  ): Promise<Map<string, SupplierPickerDeliveryCostDto>> {
+    if (asked.quantity === undefined || asked.quantity <= 0 || !at.purchasingOrgId) return new Map();
+    const unitPrices = new Map<string, { unitPrice: bigint; currencyCode: string }>();
+    for (const [supplierId, price] of pricedBy.flatMap((priced) => [...priced.entries()])) {
+      if (price.quantityUnitPrice === null) continue;
+      const { currency, value } = price.quantityUnitPrice;
+      unitPrices.set(supplierId, {
+        unitPrice: majorToMinor(value, currency as CurrencyCode, 'unitPrice'),
+        currencyCode: currency,
+      });
+    }
+    return this.deliveryCostsService.findForPicker(
+      {
+        purchasingOrgId: at.purchasingOrgId,
+        inventoryItemId,
+        uomId,
+        onDate: asked.onDate ?? formatISO(new Date(), { representation: 'date' }),
+        quantity: asked.quantity,
+      },
+      unitPrices,
+    );
   }
 
   // One option's price and where it comes from: one of our own sites is left to its catalog, an outside supplier

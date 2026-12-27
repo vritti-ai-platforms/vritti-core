@@ -26,7 +26,6 @@ import { OrgActivitiesModule } from './modules/organization/activities/activitie
 import { OrgCategoriesModule } from './modules/organization/categories/categories.module';
 import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.module';
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
-import { OrgCostCategoriesModule } from './modules/organization/cost-categories/cost-categories.module';
 import { OrgIntercompanyBalancesModule } from './modules/organization/intercompany-balances/intercompany-balances.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
@@ -197,7 +196,6 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgUomModule,
     OrgInventoryItemsModule,
     OrgOfferingsModule,
-    OrgCostCategoriesModule,
     LeInventoryItemsModule,
     LeEntityDetailsModule,
     LeStockValuationModule,

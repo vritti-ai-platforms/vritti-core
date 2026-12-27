@@ -1,6 +1,13 @@
 import { eq } from '@vritti/api-sdk/drizzle-orm';
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
-import { quotationItemScalesOf, supplierItemPrices, supplierPriceScalesOf, supplierQuotationItems } from '@/db/schema';
+import {
+  deliveryCostScalesOf,
+  quotationItemScalesOf,
+  supplierDeliveryCosts,
+  supplierItemPrices,
+  supplierPriceScalesOf,
+  supplierQuotationItems,
+} from '@/db/schema';
 
 // A query over one table writes a select field's own columns without their table names; the breaks are read by a
 // subquery that names the outer row, so they have to keep theirs or the outer id would read the breaks' own
@@ -21,6 +28,16 @@ describe('quantity breaks read beside their price', () => {
       .toSQL();
     expect(sql).toContain(
       '"supplier_quotation_item_scales"."quotation_item_id" = "commerce"."supplier_quotation_items"."id"',
+    );
+  });
+
+  it("joins a delivery cost's breaks to the cost, by table name, in a query over delivery costs alone", () => {
+    const { sql } = new QueryBuilder()
+      .select({ id: supplierDeliveryCosts.id, scales: deliveryCostScalesOf(supplierDeliveryCosts.id) })
+      .from(supplierDeliveryCosts)
+      .toSQL();
+    expect(sql).toContain(
+      '"supplier_delivery_cost_scales"."delivery_cost_id" = "commerce"."supplier_delivery_costs"."id"',
     );
   });
 });

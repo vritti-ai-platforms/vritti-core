@@ -10,6 +10,7 @@ import {
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from './PurchaseOrderStatusBadge';
+import { DeliveryCostsTab } from './tabs/delivery-costs/DeliveryCostsTab';
 import { GoodsReceiptsTab } from './tabs/GoodsReceiptsTab';
 import { InboundDeliveriesTab } from './tabs/InboundDeliveriesTab';
 import { LineItemsTab } from './tabs/line-items/LineItemsTab';
@@ -65,6 +66,12 @@ export const PurchaseOrderDetail: React.FC<PurchaseOrderDetailProps> = ({ bindin
             countLoading: countsLoading,
             permission: permissions.view,
             content: <LineItemsTab binding={binding} purchaseOrder={purchaseOrder} />,
+          },
+          {
+            value: 'delivery-costs',
+            label: 'Delivery Costs',
+            permission: permissions.view,
+            content: <DeliveryCostsTab binding={binding} purchaseOrder={purchaseOrder} />,
           },
           {
             value: 'deliveries',

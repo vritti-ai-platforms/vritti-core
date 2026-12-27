@@ -1,0 +1,312 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
+import { desc } from '@vritti/api-sdk/drizzle-orm';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { format, parseISO, subDays } from 'date-fns';
+import {
+  DeliveryCostCalculationValues,
+  deliveryCostRateAt,
+  deliveryCostShares,
+  type StoredDeliveryCostRule,
+  type StoredDeliveryCostScale,
+  type SupplierDeliveryCost,
+  storedDeliveryCostRule,
+  storedDeliveryCostScales,
+  supplierDeliveryCosts,
+} from '@/db/schema';
+import { SupplierDeliveryCostDto } from '../dto/entity/supplier-delivery-cost.dto';
+import { SupplierPickerDeliveryCostDto } from '../dto/entity/supplier-picker-delivery-cost.dto';
+import type { AddSupplierDeliveryCostDto } from '../dto/request/add-supplier-delivery-cost.dto';
+import type { DeliveryCostRuleDto } from '../dto/request/delivery-cost-rule.dto';
+import type { UpdateSupplierDeliveryCostDto } from '../dto/request/update-supplier-delivery-cost.dto';
+import {
+  type DeliveryCostKey,
+  type ItemDeliveryCostTerm,
+  SupplierDeliveryCostsDomainRepository,
+} from '../repositories/supplier-delivery-costs.repository';
+
+@Injectable()
+export class SupplierDeliveryCostsDomainService {
+  private readonly logger = new Logger(SupplierDeliveryCostsDomainService.name);
+
+  private static readonly FIELD_MAP: FieldMap = {
+    category: { column: supplierDeliveryCosts.category, type: 'string' },
+    calculation: { column: supplierDeliveryCosts.calculation, type: 'string' },
+    validFrom: { column: supplierDeliveryCosts.validFrom, type: 'string' },
+    validTo: { column: supplierDeliveryCosts.validTo, type: 'string' },
+  };
+
+  constructor(private readonly repository: SupplierDeliveryCostsDomainRepository) {}
+
+  // Adds a delivery cost a purchasing organization agreed with a supplier — for everything it orders from it, or for
+  // one of its items — from a day on; the same cost already running ends the day before, in the caller's transaction
+  async create(dto: AddSupplierDeliveryCostDto, purchasingOrgId: string): Promise<CreateResponseDto<{ id: string }>> {
+    const supplierItemId = dto.supplierItemId ?? null;
+    const validTo = dto.validTo ?? null;
+    await this.assertOrderCurrency(dto.supplierId, purchasingOrgId, dto.currencyCode);
+    if (supplierItemId && !(await this.repository.isItemOfSupplier(supplierItemId, dto.supplierId))) {
+      throw new BadRequestException({
+        label: "Not This Supplier's Item",
+        detail: 'Pick one of the items this supplier sells.',
+        errors: [{ field: 'supplierItemId', message: 'Not an item of this supplier' }],
+      });
+    }
+    this.assertEndsAfterStart(dto.validFrom, validTo);
+    const { rule, scales } = await this.storedRule(dto, dto.currencyCode, supplierItemId !== null);
+    const key: DeliveryCostKey = {
+      purchasingOrgId,
+      supplierId: dto.supplierId,
+      supplierItemId,
+      category: dto.category,
+      calculation: dto.calculation,
+      currencyCode: dto.currencyCode,
+    };
+    await this.makeRoom(key, dto.validFrom, validTo);
+
+    const created = await this.repository.create({
+      purchasingOrganizationId: purchasingOrgId,
+      supplierId: dto.supplierId,
+      supplierItemId,
+      category: dto.category,
+      currencyCode: dto.currencyCode,
+      ...rule,
+      payeeSupplierId: this.payeeOf(dto, dto.supplierId),
+      validFrom: dto.validFrom,
+      validTo,
+    });
+    await this.replaceScales(created, scales);
+    this.logger.log(`Added delivery cost ${created.id} for supplier ${dto.supplierId}`);
+    return { success: true, message: 'Delivery cost added.', data: { id: created.id } };
+  }
+
+  // Changes how a delivery cost is charged, who is paid, its breaks and when it ends, in the caller's transaction
+  async update(dto: UpdateSupplierDeliveryCostDto): Promise<SuccessResponseDto> {
+    const existing = await this.findByIdOrThrow(dto.id);
+    if (dto.calculation !== existing.calculation) {
+      throw new BadRequestException({
+        label: 'Cannot Change How It Is Charged',
+        detail: 'End this delivery cost and add another to charge it another way.',
+        errors: [{ field: 'calculation', message: 'Cannot be changed' }],
+      });
+    }
+    const validTo = dto.validTo === undefined ? existing.validTo : dto.validTo;
+    this.assertEndsAfterStart(existing.validFrom, validTo);
+    const { rule, scales } = await this.storedRule(dto, existing.currencyCode, existing.supplierItemId !== null);
+    await this.assertNoOverlap(
+      SupplierDeliveryCostsDomainService.keyOf(existing),
+      existing.validFrom,
+      validTo,
+      existing.id,
+    );
+
+    await this.repository.update(existing.id, {
+      ...rule,
+      payeeSupplierId: this.payeeOf(dto, existing.supplierId),
+      validTo,
+    });
+    await this.replaceScales(existing, scales);
+    this.logger.log(`Updated delivery cost ${existing.id}`);
+    return { success: true, message: 'Delivery cost updated.' };
+  }
+
+  // One page of a supplier's delivery costs in a purchasing organization, newest first
+  async findForTable(
+    supplierId: string,
+    purchasingOrgId: string,
+    state: TableState,
+    today: string,
+  ): Promise<{ result: SupplierDeliveryCostDto[]; count: number }> {
+    const fieldMap = SupplierDeliveryCostsDomainService.FIELD_MAP;
+    const { limit = 20, offset = 0 } = state.pagination;
+    const orderBy = FilterProcessor.buildOrderBy(state.sort, fieldMap);
+    const { result, count } = await this.repository.findForTable(supplierId, purchasingOrgId, today, {
+      where: FilterProcessor.buildWhere(state.filters, fieldMap),
+      orderBy:
+        orderBy.length > 0 ? orderBy : [desc(supplierDeliveryCosts.validFrom), desc(supplierDeliveryCosts.createdAt)],
+      limit,
+      offset,
+    });
+    return { result: result.map((row) => SupplierDeliveryCostDto.from(row)), count };
+  }
+
+  // What each supplier's delivery costs add to an item ordered at a price in a quantity of a unit, on a day in a
+  // purchasing organization. A cost for the item stands in for the same cost agreed for everything, and only costs in
+  // the price's currency count, as on an order
+  async findForPicker(
+    filter: { purchasingOrgId: string; inventoryItemId: string; uomId: string; onDate: string; quantity: number },
+    prices: Map<string, { unitPrice: bigint; currencyCode: string }>,
+  ): Promise<Map<string, SupplierPickerDeliveryCostDto>> {
+    const terms = await this.repository.findTermsForItem({ ...filter, supplierIds: [...prices.keys()] });
+    const costs = new Map<string, SupplierPickerDeliveryCostDto>();
+    for (const [supplierId, supplierTerms] of Object.entries(_.groupBy(terms, 'supplierId'))) {
+      const price = prices.get(supplierId);
+      if (!price) continue;
+      const applying = this.applyingTerms(supplierTerms.filter((term) => term.currencyCode === price.currencyCode));
+      if (applying.length > 0) costs.set(supplierId, this.pickerCost(applying, price, filter.quantity));
+    }
+    return costs;
+  }
+
+  // Deletes a delivery cost; orders that copied it keep their copy
+  async delete(id: string): Promise<SuccessResponseDto> {
+    const existing = await this.findByIdOrThrow(id);
+    await this.repository.delete(existing.id);
+    this.logger.log(`Deleted delivery cost ${existing.id}`);
+    return { success: true, message: 'Delivery cost deleted.' };
+  }
+
+  private static keyOf(cost: SupplierDeliveryCost): DeliveryCostKey {
+    return {
+      purchasingOrgId: cost.purchasingOrganizationId,
+      supplierId: cost.supplierId,
+      supplierItemId: cost.supplierItemId,
+      category: cost.category,
+      calculation: cost.calculation,
+      currencyCode: cost.currencyCode,
+    };
+  }
+
+  // Of the costs that could apply to an item, one per kind: the item's own where it has one, else the supplier's
+  private applyingTerms(terms: ItemDeliveryCostTerm[]): ItemDeliveryCostTerm[] {
+    return Object.values(_.groupBy(terms, (term) => `${term.category}|${term.calculation}`)).map(
+      (ofKind) => ofKind.find((term) => term.supplierItemId !== null) ?? ofKind[0],
+    );
+  }
+
+  // Works out what the applying costs add to a line of the quantity at the price
+  private pickerCost(
+    terms: ItemDeliveryCostTerm[],
+    price: { unitPrice: bigint; currencyCode: string },
+    quantity: number,
+  ): SupplierPickerDeliveryCostDto {
+    const lineValue = BigInt(
+      new Decimal(price.unitPrice.toString()).times(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
+    );
+    let lineCost = 0n;
+    let wholeOrderCost = 0n;
+    let hasUncountedCost = false;
+    for (const term of terms) {
+      if (term.wholeOrder) {
+        wholeOrderCost += BigInt(deliveryCostRateAt(term, lineValue.toString()).toFixed(0));
+        continue;
+      }
+      const stockQuantity =
+        term.stockUnitsPerLineUnit === null ? null : new Decimal(quantity).times(term.stockUnitsPerLineUnit);
+      const unitQuantity =
+        stockQuantity === null || term.stockUnitsPerCostUnit === null
+          ? null
+          : stockQuantity.dividedBy(term.stockUnitsPerCostUnit);
+      if (term.calculation === DeliveryCostCalculationValues.PER_QUANTITY && unitQuantity === null) {
+        hasUncountedCost = true;
+      }
+      const [share] = deliveryCostShares(term, [{ id: term.id, value: lineValue, quantity, unitQuantity }]);
+      lineCost += share.value;
+    }
+    const unitCost = BigInt(
+      new Decimal(lineCost.toString()).dividedBy(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
+    );
+    const dto = new SupplierPickerDeliveryCostDto();
+    dto.lineCost = CurrencyAmountDto.from(lineCost, price.currencyCode);
+    dto.unitCost = CurrencyAmountDto.from(unitCost, price.currencyCode);
+    dto.landedUnitPrice = CurrencyAmountDto.from(price.unitPrice + unitCost, price.currencyCode);
+    dto.wholeOrderCost = wholeOrderCost > 0n ? CurrencyAmountDto.from(wholeOrderCost, price.currencyCode) : null;
+    dto.hasUncountedCost = hasUncountedCost;
+    return dto;
+  }
+
+  private async findByIdOrThrow(id: string): Promise<SupplierDeliveryCost> {
+    const cost = await this.repository.findById(id);
+    if (!cost) throw new NotFoundException('Delivery cost not found.');
+    return cost;
+  }
+
+  // Checks what was entered against how the cost is charged and returns what it stores
+  private async storedRule(
+    dto: DeliveryCostRuleDto,
+    currencyCode: string,
+    forOneItem: boolean,
+  ): Promise<{ rule: StoredDeliveryCostRule; scales: StoredDeliveryCostScale[] }> {
+    const { rule, errors } = storedDeliveryCostRule(dto, currencyCode, forOneItem);
+    const stored = storedDeliveryCostScales(dto.scales ?? [], dto.calculation, currencyCode);
+    errors.push(...stored.errors);
+    if (rule.uomId && !(await this.repository.unitExists(rule.uomId))) {
+      errors.push({ field: 'uomId', message: 'Unit not found' });
+    }
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        label: 'Check the Delivery Cost',
+        detail: 'Some of what was entered does not fit how this delivery cost is charged.',
+        errors,
+      });
+    }
+    return { rule, scales: stored.scales };
+  }
+
+  private async replaceScales(
+    cost: Pick<SupplierDeliveryCost, 'id' | 'purchasingOrganizationId'>,
+    scales: StoredDeliveryCostScale[],
+  ): Promise<void> {
+    await this.repository.replaceScales(
+      cost.id,
+      scales.map((scale) => ({ ...scale, purchasingOrganizationId: cost.purchasingOrganizationId })),
+    );
+  }
+
+  // Someone else is paid only when named and not the supplier itself
+  private payeeOf(dto: Pick<DeliveryCostRuleDto, 'payeeSupplierId'>, supplierId: string): string | null {
+    return dto.payeeSupplierId && dto.payeeSupplierId !== supplierId ? dto.payeeSupplierId : null;
+  }
+
+  // Ends the same cost that started earlier and still runs the day before the new one starts; one starting on or
+  // after it is in the way
+  private async makeRoom(key: DeliveryCostKey, validFrom: string, validTo: string | null): Promise<void> {
+    for (const other of await this.repository.findOverlapping(key, validFrom, validTo)) {
+      if (other.validFrom >= validFrom) this.rejectOverlap(other);
+      await this.repository.endOn(other.id, format(subDays(parseISO(validFrom), 1), 'yyyy-MM-dd'));
+    }
+  }
+
+  private async assertNoOverlap(
+    key: DeliveryCostKey,
+    validFrom: string,
+    validTo: string | null,
+    exceptId: string,
+  ): Promise<void> {
+    const [other] = await this.repository.findOverlapping(key, validFrom, validTo, exceptId);
+    if (other) this.rejectOverlap(other);
+  }
+
+  private rejectOverlap(other: Pick<SupplierDeliveryCost, 'validFrom'>): never {
+    throw new ConflictException({
+      label: 'Dates Overlap',
+      detail: `The same delivery cost already starts on ${other.validFrom}. End this one before that day, or change that one.`,
+      errors: [{ field: 'validTo', message: `Must end before ${other.validFrom}` }],
+    });
+  }
+
+  private assertEndsAfterStart(validFrom: string, validTo: string | null): void {
+    if (validTo === null || validTo >= validFrom) return;
+    throw new BadRequestException({
+      label: 'Ends Before It Starts',
+      detail: 'The last day must be on or after the first day.',
+      errors: [{ field: 'validTo', message: 'Must be on or after the first day' }],
+    });
+  }
+
+  // A delivery cost is in one of the currencies the purchasing organization orders from the supplier in
+  private async assertOrderCurrency(supplierId: string, purchasingOrgId: string, currencyCode: string): Promise<void> {
+    const currencies = await this.repository.findOrderCurrencies(supplierId, purchasingOrgId);
+    if (!currencies) throw new NotFoundException('This purchasing organization does not order from the supplier.');
+    if (currencies.includes(currencyCode)) return;
+    throw new BadRequestException({
+      label: 'Currency Not Ordered In',
+      detail: `Orders to this supplier are in ${currencies.join(', ')}; a delivery cost applies to orders in its own currency.`,
+      errors: [{ field: 'currencyCode', message: "Not one of the supplier's order currencies" }],
+    });
+  }
+}

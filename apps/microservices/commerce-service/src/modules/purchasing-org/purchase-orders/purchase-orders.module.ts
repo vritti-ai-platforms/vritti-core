@@ -7,6 +7,7 @@ import { Module } from '@nestjs/common';
 import { SitePurchaseOrdersModule } from '@/modules/site/purchase-orders/purchase-orders.module';
 import { PoPurchaseOrdersApprovalController } from './approval/purchase-orders-approval.controller';
 import { PoPurchaseOrdersBillingController } from './billing/purchase-orders-billing.controller';
+import { PoPurchaseOrdersDeliveryCostsController } from './delivery-costs/purchase-orders-delivery-costs.controller';
 import { PoPurchaseOrdersGoodsReceiptsController } from './goods-receipts/purchase-orders-goods-receipts.controller';
 import { PoPurchaseOrdersInboundDeliveriesController } from './inbound-deliveries/purchase-orders-inbound-deliveries.controller';
 import { PoPurchaseOrdersItemsController } from './items/purchase-orders-items.controller';
@@ -29,6 +30,7 @@ import { PoPurchaseOrdersService } from './root/services/po-purchase-orders.serv
     PoPurchaseOrdersInboundDeliveriesController,
     PoPurchaseOrdersGoodsReceiptsController,
     PoPurchaseOrdersBillingController,
+    PoPurchaseOrdersDeliveryCostsController,
   ],
   providers: [PoPurchaseOrdersService],
 })

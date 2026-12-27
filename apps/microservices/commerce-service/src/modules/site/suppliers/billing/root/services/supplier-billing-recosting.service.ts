@@ -1,5 +1,6 @@
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
+import { PurchaseOrderDeliveryCostsDomainService } from '@domain/purchase-orders/services/purchase-order-delivery-costs.service';
 import {
   type CostedInvoice,
   type CostingDirection,
@@ -15,13 +16,20 @@ export class SupplierBillingRecostingService {
     private readonly costingService: SupplierBillingCostingDomainService,
     private readonly quantsService: InventoryItemQuantsDomainService,
     private readonly itemValuationService: ItemValuationDomainService,
+    private readonly deliveryCostsService: PurchaseOrderDeliveryCostsDomainService,
   ) {}
 
-  // Applies or reverses an invoice's final costing and then its landed charges, in the caller's transaction
+  // Applies or reverses an invoice's final costing, then its landed charges, then the delivery costs it settles — what
+  // goods receipts took of them is marked settled, and only the difference moves stock — in the caller's transaction
   async revalue(invoice: CostedInvoice, leCurrencyCode: string, direction: CostingDirection): Promise<void> {
     if (direction === 'reverse') await this.costingService.clearVariances(invoice.id);
     await this.apply(invoice, await this.costingService.planItemCosting(invoice, leCurrencyCode, direction));
     await this.apply(invoice, await this.costingService.planChargeCosting(invoice, leCurrencyCode, direction));
+    await this.apply(invoice, await this.costingService.planDeliveryCostCosting(invoice, leCurrencyCode, direction));
+    await this.deliveryCostsService.applyClearing(
+      await this.costingService.findDeliveryCostClearing(invoice.id),
+      direction,
+    );
   }
 
   // Runs a change to an invoice inside the caller's transaction; a posted invoice's costing is reversed before the change

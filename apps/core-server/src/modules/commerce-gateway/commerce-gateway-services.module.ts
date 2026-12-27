@@ -27,7 +27,6 @@ import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-g
 import { CategoriesGatewayService } from './org-api/categories/services/categories-gateway.service';
 import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-gateway.service';
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
-import { CostCategoriesGatewayService } from './org-api/cost-categories/services/cost-categories-gateway.service';
 import { OrgCustomerBillingGatewayService } from './org-api/customer-billing/services/org-customer-billing-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
@@ -52,6 +51,7 @@ import { UomGatewayService } from './org-api/uom/services/uom-gateway.service';
 import { PoPurchaseOrdersGatewayService } from './po-api/purchase-orders/services/po-purchase-orders-gateway.service';
 import { PoPurchasesGatewayService } from './po-api/purchases/services/po-purchases-gateway.service';
 import { PoQuotationsGatewayService } from './po-api/quotations/services/po-quotations-gateway.service';
+import { PoSupplierDeliveryCostsGatewayService } from './po-api/suppliers/delivery-costs/services/po-supplier-delivery-costs-gateway.service';
 import { PoSupplierItemsGatewayService } from './po-api/suppliers/items/services/po-supplier-items-gateway.service';
 import { PoSupplierPricesGatewayService } from './po-api/suppliers/prices/services/po-supplier-prices-gateway.service';
 import { PoSupplierQuotationsGatewayService } from './po-api/suppliers/quotations/services/po-supplier-quotations-gateway.service';
@@ -82,7 +82,6 @@ const services = [
   CategoriesGatewayService,
   CheckoutsGatewayService,
   CompaniesGatewayService,
-  CostCategoriesGatewayService,
   OrgCustomerBillingGatewayService,
   OrgInventoryItemsGatewayService,
   LegalEntityPartiesGatewayService,
@@ -126,6 +125,7 @@ const services = [
   PoQuotationsGatewayService,
   PoSupplierItemsGatewayService,
   PoSupplierPricesGatewayService,
+  PoSupplierDeliveryCostsGatewayService,
   PoSupplierQuotationsGatewayService,
   PoSuppliersGatewayService,
   PoSupplierSourcingRulesGatewayService,

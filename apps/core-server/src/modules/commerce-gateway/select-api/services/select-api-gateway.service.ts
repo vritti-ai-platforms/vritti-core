@@ -1,5 +1,4 @@
 import type { CategoriesSelectQueryDto } from '@commerce/categories/dto/request/categories-select-query.dto';
-import type { CostCategoriesSelectQueryDto } from '@commerce/cost-categories/dto/request/cost-categories-select-query.dto';
 import type { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import type { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import type { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -74,12 +73,6 @@ export class SelectApiGatewayService {
   selectCategories(query: CategoriesSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.categories');
     return this.nats.send<SelectQueryResult>('commerce', 'select.categories', query);
-  }
-
-  // Returns cost category options for select dropdowns, only the chargeable ones when `chargeOnly` is set
-  selectCostCategories(query: CostCategoriesSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('select.costCategories');
-    return this.nats.send<SelectQueryResult>('commerce', 'select.costCategories', query);
   }
 
   // Returns an inventory item's lot options for select dropdowns

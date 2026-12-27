@@ -35,6 +35,7 @@ import {
   type PurchaseOrderSupplierFilter,
   PurchaseOrdersDomainRepository,
 } from '../repositories/purchase-orders.repository';
+import { PurchaseOrderDeliveryCostsDomainService } from './purchase-order-delivery-costs.service';
 
 export type PurchaseOrderEnrollmentSnapshot = Pick<
   PurchaseOrder,
@@ -163,7 +164,10 @@ export class PurchaseOrdersDomainService {
     PurchaseOrderStatusValues.APPROVED,
   ];
 
-  constructor(private readonly repository: PurchaseOrdersDomainRepository) {}
+  constructor(
+    private readonly repository: PurchaseOrdersDomainRepository,
+    private readonly deliveryCostsService: PurchaseOrderDeliveryCostsDomainService,
+  ) {}
 
   // Creates a draft PO at the given site, else the request's, with the supplier contact of its terms, storing an exchange
   // rate only when its currency is not the legal entity's
@@ -194,6 +198,7 @@ export class PurchaseOrdersDomainService {
       ...PurchaseOrdersDomainService.enrollmentSnapshot(context.enrollment),
       ...PurchaseOrdersDomainService.contactSnapshot(context.contact),
     });
+    await this.deliveryCostsService.copySupplierTerms(created.id);
 
     this.logger.log(`Created PO ${poNumber} at site ${created.siteId}`);
     return {
@@ -217,6 +222,7 @@ export class PurchaseOrdersDomainService {
       taxDate: order.orderDate,
       notes: null,
     });
+    await this.deliveryCostsService.copySupplierTerms(created.id);
     this.logger.log(`Created PO ${poNumber} (${order.status}) at site ${created.siteId}`);
     return created;
   }
@@ -270,6 +276,7 @@ export class PurchaseOrdersDomainService {
         ? po.exchangeRate
         : this.resolveExchangeRateOrThrow(currencyCode, leCurrencyCode, exchangeRate),
     });
+    await this.deliveryCostsService.reset(po.id);
 
     this.logger.log(`Changed PO ${po.poNumber} supplier to ${supplier.id}`);
     return { success: true, message: `Supplier changed to "${supplier.name}" for purchase order "${po.poNumber}".` };
@@ -485,9 +492,11 @@ export class PurchaseOrdersDomainService {
     await this.syncProgress(await this.repository.findIdsByItemIds(purchaseOrderItemIds));
   }
 
-  // Recalculates a PO's total from the sum of its line totals, in the caller's transaction
+  // Recalculates a PO's total from the sum of its line totals, and its delivery costs on them, in the caller's
+  // transaction
   async syncTotalAmount(id: string): Promise<void> {
     await this.repository.syncTotalAmount(id);
+    await this.deliveryCostsService.sync(id);
   }
 
   // Returns one purchase order header

@@ -14,3 +14,5 @@ export const PO_SUPPLIER_ITEM_PRICE_HISTORY_KEY = (supplierId: string, itemId: s
   [...PO_SUPPLIER_KEY(supplierId), 'price-history', itemId ?? null] as const;
 export const PO_SUPPLIER_ITEMS_TABLE_KEY = (supplierId: string) =>
   [...PO_SUPPLIER_KEY(supplierId), 'items', 'table'] as const;
+export const PO_SUPPLIER_DELIVERY_COSTS_TABLE_KEY = (supplierId: string) =>
+  [...PO_SUPPLIER_KEY(supplierId), 'delivery-costs', 'table'] as const;

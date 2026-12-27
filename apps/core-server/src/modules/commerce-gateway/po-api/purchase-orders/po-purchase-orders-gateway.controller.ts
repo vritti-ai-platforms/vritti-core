@@ -4,6 +4,11 @@ import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/a
 import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { PoCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/po-create-purchase-order.dto';
+import {
+  AddPurchaseOrderDeliveryCostDto,
+  SetDeliveryCostReceiptPayeeDto,
+  UpdatePurchaseOrderDeliveryCostDto,
+} from '@commerce/purchase-orders/dto/request/purchase-order-delivery-cost.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
@@ -15,6 +20,7 @@ import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/requ
 import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { type CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import { type PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import { type PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import { type PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import { type PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
@@ -48,6 +54,7 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
+  ApiAddDeliveryCost,
   ApiAddItem,
   ApiApprove,
   ApiBackToDraft,
@@ -59,6 +66,7 @@ import {
   ApiDelete,
   ApiDownloadPdf,
   ApiFindById,
+  ApiFindDeliveryCosts,
   ApiFindForTablePurchaseOrderBilling,
   ApiFindGoodsReceiptTable,
   ApiFindInboundDeliveryTable,
@@ -71,12 +79,15 @@ import {
   ApiFindScheduleLines,
   ApiGetTable,
   ApiReject,
+  ApiRemoveDeliveryCost,
   ApiRemoveItem,
   ApiRemoveScheduleLine,
   ApiSend,
   ApiSendEmail,
   ApiSetConversionRate,
+  ApiSetDeliveryCostReceiptPayee,
   ApiSetSupplierContact,
+  ApiUpdateDeliveryCost,
   ApiUpdateItem,
   ApiUpdateNotes,
   ApiUpdateStatus,
@@ -299,6 +310,18 @@ export class PoPurchaseOrdersGatewayController {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/items`);
     return this.service.addItem(id, dto, orgId);
   }
+  // Adds a delivery cost to a purchase order
+  @Post(':id/delivery-costs')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiAddDeliveryCost()
+  addDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AddPurchaseOrderDeliveryCostDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/delivery-costs`);
+    return this.service.addDeliveryCost(id, dto);
+  }
   // Updates a line of a purchase order
   @Patch(':id/items/:itemId')
   @RequirePermission(PO_PURCHASE_ORDERS.edit)
@@ -311,6 +334,30 @@ export class PoPurchaseOrdersGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
     return this.service.updateItem(id, itemId, dto, orgId);
+  }
+  // Changes a delivery cost of a purchase order
+  @Patch(':id/delivery-costs/:costId')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiUpdateDeliveryCost()
+  updateDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('costId', new ParseUUIDPipe()) costId: string,
+    @Body() dto: UpdatePurchaseOrderDeliveryCostDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/delivery-costs/${costId}`);
+    return this.service.updateDeliveryCost(id, costId, dto);
+  }
+  // Names who is paid what a goods receipt took of a delivery cost
+  @Patch(':id/delivery-cost-receipts/:receiptId/payee')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiSetDeliveryCostReceiptPayee()
+  setDeliveryCostReceiptPayee(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('receiptId', new ParseUUIDPipe()) receiptId: string,
+    @Body() dto: SetDeliveryCostReceiptPayeeDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/delivery-cost-receipts/${receiptId}/payee`);
+    return this.service.setDeliveryCostReceiptPayee(id, receiptId, dto);
   }
   // Sets a purchase order's tax date and moves the lines that follow it
   @Patch(':id/tax-date')
@@ -387,6 +434,14 @@ export class PoPurchaseOrdersGatewayController {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/send-email`);
     return this.service.sendEmail(id, dto, orgId);
   }
+  // Returns a purchase order's delivery costs
+  @Get(':id/delivery-costs')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindDeliveryCosts()
+  findDeliveryCosts(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderDeliveryCostsResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/delivery-costs`);
+    return this.service.findDeliveryCosts(id);
+  }
   // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
   @Get(':id/items/defaults')
   @RequirePermission(PO_PURCHASE_ORDERS.edit)
@@ -409,6 +464,17 @@ export class PoPurchaseOrdersGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
     return this.service.removeItem(id, itemId, orgId);
+  }
+  // Removes a delivery cost from a purchase order
+  @Delete(':id/delivery-costs/:costId')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @ApiRemoveDeliveryCost()
+  removeDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('costId', new ParseUUIDPipe()) costId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}/delivery-costs/${costId}`);
+    return this.service.removeDeliveryCost(id, costId);
   }
   // Takes a schedule line off a draft purchase order
   @Delete(':id/items/:itemId/schedule-lines/:scheduleLineId')

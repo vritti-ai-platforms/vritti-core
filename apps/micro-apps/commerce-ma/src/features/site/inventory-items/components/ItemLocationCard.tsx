@@ -12,7 +12,7 @@ const EDIT_ICON = { sfSymbol: 'pencil', materialSymbol: 'edit' } as const;
 const TRASH_ICON = { sfSymbol: 'trash', materialSymbol: 'delete' } as const;
 
 // tsc resolves nativewind's web type for this hook (() => never); at RN runtime it's the native
-// (name) => string variant. Cast to the native signature (mirrors CostCategoryCard).
+// (name) => string variant. Cast to the native signature.
 const useThemeVar = useUnstableNativeVariable as unknown as (name: string) => string | undefined;
 
 interface ItemLocationCardProps {

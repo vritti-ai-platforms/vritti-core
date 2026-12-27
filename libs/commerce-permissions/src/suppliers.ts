@@ -77,6 +77,13 @@ export const PO_SUPPLIERS = {
     editInForce: 'purchasing-org.suppliers.prices.edit-in-force',
     deleteInForce: 'purchasing-org.suppliers.prices.delete-in-force',
   },
+  // The freight and customs agreed with the supplier, copied onto the purchase orders made to it
+  deliveryCosts: {
+    view: 'purchasing-org.suppliers.delivery-costs.view',
+    add: 'purchasing-org.suppliers.delivery-costs.add',
+    edit: 'purchasing-org.suppliers.delivery-costs.edit',
+    delete: 'purchasing-org.suppliers.delivery-costs.delete',
+  },
   // The sourcing rules: which supplier items each site of the purchasing organization buys from, preferred or blocked
   // The sites' sourcing rules naming the supplier, read-only here: each site maintains its own
   sourcingRules: {

@@ -4,7 +4,6 @@ export { SO_CARTS } from './carts';
 export { SO_CATALOGS } from './catalogs';
 export { ORG_CATEGORIES } from './categories';
 export { ORG_COMPANIES } from './companies';
-export { ORG_COST_CATEGORIES } from './cost-categories';
 export { CUSTOMER_BILLING_FEATURE, SITE_CUSTOMER_BILLING } from './customer-billing';
 export { SO_CUSTOMERS } from './customers';
 export { LE_ENTITY_DETAILS } from './entity-details';

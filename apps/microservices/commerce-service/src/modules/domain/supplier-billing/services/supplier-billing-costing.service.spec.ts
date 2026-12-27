@@ -3,6 +3,7 @@ import type {
   ChargeAllocation,
   ChargeLine,
   CostingSlice,
+  DeliveryCostLine,
   ReceiptQuant,
   SupplierBillingCostingDomainRepository,
 } from '../repositories/supplier-billing-costing.repository';
@@ -34,7 +35,6 @@ const slice: CostingSlice = {
 
 const charge: ChargeLine = {
   id: 'charge-1',
-  costCategoryId: 'cat-freight',
   unitPrice: 500n,
   discountAmount: 0n,
   currencyCode: 'INR',
@@ -53,10 +53,24 @@ const chargeAllocation: ChargeAllocation = {
   quantInflowQty: 100,
 };
 
+const deliveryCostLine: DeliveryCostLine = {
+  id: 'freight-1',
+  unitPrice: 700n,
+  discountAmount: 0n,
+  currencyCode: 'INR',
+  exchangeRate: 1,
+  settledQuantity: 50,
+  category: 'FREIGHT',
+  goodsReceiptItemId: 'gri-1',
+  receiptQuantity: 100,
+  receiptStockValue: 1000n,
+};
+
 function setup() {
   const repository = {
+    findDeliveryCostLines: jest.fn().mockResolvedValue([deliveryCostLine]),
+    findReceiptItemQuants: jest.fn().mockResolvedValue(quants),
     findCostingSlices: jest.fn().mockResolvedValue([slice]),
-    findItemCategoryId: jest.fn().mockResolvedValue('cat-item'),
     findChargeLines: jest.fn().mockResolvedValue([charge]),
     findReceiptQuants: jest.fn().mockResolvedValue(quants),
     findAllocationsBySources: jest.fn().mockResolvedValue([chargeAllocation]),
@@ -66,7 +80,7 @@ function setup() {
     repository as unknown as SupplierBillingCostingDomainRepository,
     linesRepository as unknown as SupplierBillingLinesDomainRepository,
   );
-  return { service, linesRepository };
+  return { service, repository, linesRepository };
 }
 
 describe('SupplierBillingCostingDomainService.planItemCosting', () => {
@@ -78,7 +92,7 @@ describe('SupplierBillingCostingDomainService.planItemCosting', () => {
     expect(plan.bookings).toEqual([
       {
         cost: expect.objectContaining({
-          categoryId: 'cat-item',
+          category: 'ITEM',
           totalAmount: 2000n,
           sourceType: 'SUPPLIER_BILLING',
           sourceId: 'inv-1',
@@ -107,7 +121,11 @@ describe('SupplierBillingCostingDomainService.planChargeCosting', () => {
     ]);
     expect(plan.bookings).toEqual([
       {
-        cost: expect.objectContaining({ categoryId: 'cat-freight', totalAmount: 500n, sourceId: 'charge-1' }),
+        cost: expect.objectContaining({
+          category: 'UNPLANNED_DELIVERY_COST',
+          totalAmount: 500n,
+          sourceId: 'charge-1',
+        }),
         allocations: [
           { quantId: 'quant-1', allocatedAmount: 125n },
           { quantId: 'quant-2', allocatedAmount: 375n },
@@ -131,5 +149,43 @@ describe('SupplierBillingCostingDomainService variances', () => {
     await service.clearVariances('inv-1');
     expect(linesRepository.update).toHaveBeenCalledWith('line-1', { varianceAmount: 10n });
     expect(linesRepository.clearVariance).toHaveBeenCalledWith('inv-1');
+  });
+});
+
+describe('SupplierBillingCostingDomainService.planDeliveryCostCosting', () => {
+  it('moves stock only by what the invoice charges above what the receipt took for the quantity it covers', async () => {
+    const plan = await setup().service.planDeliveryCostCosting(invoice, 'INR', 'apply');
+    expect(plan.revaluations).toEqual([
+      { quantId: 'quant-1', costDelta: 100n, onHandDelta: 100n },
+      { quantId: 'quant-2', costDelta: 100n, onHandDelta: 0n },
+    ]);
+    expect(plan.bookings).toEqual([
+      {
+        cost: expect.objectContaining({ category: 'FREIGHT', totalAmount: 200n, sourceId: 'freight-1' }),
+        allocations: [
+          { quantId: 'quant-1', allocatedAmount: 100n },
+          { quantId: 'quant-2', allocatedAmount: 100n },
+        ],
+      },
+    ]);
+    expect(plan.lineVariances).toEqual([{ lineId: 'freight-1', varianceAmount: 100n }]);
+  });
+
+  it('takes value off the stock when the invoice charges less, and nothing when it charges the same', async () => {
+    const { service, repository } = setup();
+    repository.findDeliveryCostLines.mockResolvedValue([{ ...deliveryCostLine, unitPrice: 400n }]);
+    const less = await service.planDeliveryCostCosting(invoice, 'INR', 'apply');
+    expect(less.revaluations.map((revaluation) => revaluation.costDelta)).toEqual([-50n, -50n]);
+    expect(less.bookings[0].cost.totalAmount).toBe(-100n);
+
+    repository.findDeliveryCostLines.mockResolvedValue([{ ...deliveryCostLine, unitPrice: 500n }]);
+    const same = await service.planDeliveryCostCosting(invoice, 'INR', 'apply');
+    expect(same).toEqual({ removedCostSourceIds: [], revaluations: [], bookings: [], lineVariances: [] });
+  });
+
+  it('takes back exactly what was allocated on reversal', async () => {
+    const plan = await setup().service.planDeliveryCostCosting(invoice, 'INR', 'reverse');
+    expect(plan.removedCostSourceIds).toEqual(['freight-1']);
+    expect(plan.revaluations).toEqual([{ quantId: 'quant-1', costDelta: -125n, onHandDelta: -125n }]);
   });
 });

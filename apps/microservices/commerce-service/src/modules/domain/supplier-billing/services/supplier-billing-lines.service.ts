@@ -4,8 +4,6 @@ import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptio
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
-  type CostCategory,
-  CostCategoryKindValues,
   GoodsReceiptStatusValues,
   type NewSupplierBillingLine,
   SELF_INVOICED_PURCHASE_TYPES,
@@ -116,22 +114,21 @@ export class SupplierBillingLinesDomainService {
     const taxAmount = fields.taxAmount ? majorToMinor(fields.taxAmount.value, currencyCode, 'taxAmount') : 0n;
 
     if (fields.lineType === SupplierBillingLineTypeValues.CHARGE) {
-      const category = await this.findChargeCategoryOrThrow(fields.costCategoryId as string);
       this.assertDiscountWithinGross(unitPrice, discountAmount);
       return {
-        label: fields.description ?? category.name,
+        label: fields.description ? fields.description : 'Delivery cost',
         values: {
           lineType: SupplierBillingLineTypeValues.CHARGE,
           purchaseOrderItemId: null,
           goodsReceiptItemId: null,
           goodsReceiptLotId: null,
+          deliveryCostReceiptId: null,
           inventoryItemId: null,
           uomId: null,
           invoicedQty: null,
           freeQty: null,
           invoicedPrimaryQty: null,
           freePrimaryQty: null,
-          costCategoryId: category.id,
           description: fields.description ?? null,
           unitPrice,
           discountAmount,
@@ -139,6 +136,11 @@ export class SupplierBillingLinesDomainService {
           lineTotal: unitPrice - discountAmount + taxAmount,
         },
       };
+    }
+
+    if (fields.lineType === SupplierBillingLineTypeValues.DELIVERY_COST) {
+      this.assertDiscountWithinGross(unitPrice, discountAmount);
+      return this.prepareDeliveryCost(invoice, fields, { unitPrice, discountAmount, taxAmount }, excludeLineId);
     }
 
     const goodsReceiptLotId = fields.goodsReceiptLotId ?? null;
@@ -227,13 +229,13 @@ export class SupplierBillingLinesDomainService {
         purchaseOrderItemId: receipt.purchaseOrderItemId,
         goodsReceiptItemId: receipt.goodsReceiptItemId,
         goodsReceiptLotId,
+        deliveryCostReceiptId: null,
         inventoryItemId: receipt.inventoryItemId,
         uomId: receipt.uomId,
         invoicedQty,
         freeQty,
         invoicedPrimaryQty: invoicedPrimaryQty.toNumber(),
         freePrimaryQty: freePrimaryQty.toNumber(),
-        costCategoryId: null,
         description: fields.description ?? null,
         unitPrice,
         discountAmount,
@@ -243,7 +245,7 @@ export class SupplierBillingLinesDomainService {
     };
   }
 
-  // Returns an invoice's lines with the item, units, order, receipt lot and cost category they name, in entry order
+  // Returns an invoice's lines with the item, units, order, receipt lot and delivery cost they name, in entry order
   findByInvoice(supplierBillingId: string): Promise<SupplierBillingLineRow[]> {
     return this.repository.findByInvoice(supplierBillingId);
   }
@@ -270,19 +272,62 @@ export class SupplierBillingLinesDomainService {
     this.logger.log(`Removed every line from supplier invoice ${invoice.documentNumber}`);
   }
 
-  // Loads the active cost category a charge line books its cost under; the item category is not a charge
-  private async findChargeCategoryOrThrow(costCategoryId: string): Promise<CostCategory> {
-    const category = await this.repository.findCostCategory(costCategoryId);
-    if (!category) throw new NotFoundException('Cost category not found.');
-    if (category.isActive && category.kind !== CostCategoryKindValues.ITEM) return category;
-    const detail = category.isActive
-      ? `"${category.name}" is the cost of the items themselves; pick a freight, duty, insurance, service or other category.`
-      : `"${category.name}" is inactive. Activate it or pick another category.`;
-    throw new BadRequestException({
-      label: 'Not a Charge Category',
-      detail,
-      errors: [{ field: 'costCategoryId', message: category.isActive ? 'Item cost category' : 'Inactive' }],
-    });
+  // Works out a line settling a delivery cost: the amount invoiced for a quantity of what a goods receipt took of
+  // freight or customs, owed to the invoice's supplier on an order in its currency at its site, within what the
+  // invoice's other lines and posted invoices have left to settle
+  private async prepareDeliveryCost(
+    invoice: InvoiceForLines,
+    fields: SupplierBillingLineFieldsDto,
+    amounts: { unitPrice: bigint; discountAmount: bigint; taxAmount: bigint },
+    excludeLineId: string | undefined,
+  ): Promise<PreparedSupplierBillingLine> {
+    const receipt = await this.repository.findDeliveryCostReceipt(fields.deliveryCostReceiptId as string);
+    if (!receipt) throw new NotFoundException('Delivery cost not found.');
+    if (receipt.payeeSupplierId !== invoice.supplierId || (invoice.siteId && receipt.poSiteId !== invoice.siteId)) {
+      throw new BadRequestException({
+        label: 'Owed to Another Supplier or Site',
+        detail: `This delivery cost on ${receipt.poNumber} is not owed to this invoice's supplier at its site.`,
+        errors: [{ field: 'deliveryCostReceiptId', message: 'Another supplier or site' }],
+      });
+    }
+    if (receipt.poCurrencyCode !== invoice.currencyCode) {
+      throw new BadRequestException({
+        label: 'Different Currency',
+        detail: `${receipt.poNumber} is in ${receipt.poCurrencyCode}; this invoice covers only ${invoice.currencyCode} orders.`,
+        errors: [{ field: 'deliveryCostReceiptId', message: `Order in ${receipt.poCurrencyCode}` }],
+      });
+    }
+    const quantity = new Decimal(fields.invoicedQty as number);
+    const settledHere = await this.repository.findSettledOnInvoice(invoice.id, receipt.id, excludeLineId);
+    const open = new Decimal(receipt.quantity).minus(receipt.clearedQuantity).minus(settledHere);
+    if (quantity.gt(open)) {
+      throw new BadRequestException({
+        label: 'More Than Received',
+        detail: `Only ${Decimal.max(0, open).toString()} ${receipt.primaryUomSymbol} of "${receipt.inventoryItemName}" on ${receipt.grNumber} are left to settle this delivery cost for.`,
+        errors: [{ field: 'invoicedQty', message: 'More than left to settle' }],
+      });
+    }
+    return {
+      label: fields.description ? fields.description : `Delivery cost on ${receipt.grNumber}`,
+      values: {
+        lineType: SupplierBillingLineTypeValues.DELIVERY_COST,
+        purchaseOrderItemId: null,
+        goodsReceiptItemId: null,
+        goodsReceiptLotId: null,
+        deliveryCostReceiptId: receipt.id,
+        inventoryItemId: null,
+        uomId: null,
+        invoicedQty: null,
+        freeQty: null,
+        invoicedPrimaryQty: quantity.toNumber(),
+        freePrimaryQty: null,
+        description: fields.description ?? null,
+        unitPrice: amounts.unitPrice,
+        discountAmount: amounts.discountAmount,
+        taxAmount: amounts.taxAmount,
+        lineTotal: amounts.unitPrice - amounts.discountAmount + amounts.taxAmount,
+      },
+    };
   }
 
   // Every amount on a line is in the invoice's currency

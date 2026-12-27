@@ -6,6 +6,11 @@ import { type AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/requ
 import { type ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { type ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { type PoCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/po-create-purchase-order.dto';
+import type {
+  AddPurchaseOrderDeliveryCostDto,
+  SetDeliveryCostReceiptPayeeDto,
+  UpdatePurchaseOrderDeliveryCostDto,
+} from '@commerce/purchase-orders/dto/request/purchase-order-delivery-cost.dto';
 import { type PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
 import { type RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { type SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
@@ -16,6 +21,7 @@ import { type UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/
 import { type UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { type CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import { type PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import { type PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import { type PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import { type PurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-response.dto';
@@ -250,6 +256,11 @@ export class PoPurchaseOrdersGatewayService {
       ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
     });
   }
+  // Adds a delivery cost to a purchase order
+  addDeliveryCost(id: string, dto: AddPurchaseOrderDeliveryCostDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.add — id: ${id}, category: ${dto.category}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts.add', { purchaseOrderId: id, ...dto });
+  }
   // Updates a line item on a purchase order
   async updateItem(
     id: string,
@@ -264,6 +275,28 @@ export class PoPurchaseOrdersGatewayService {
       itemId,
       ...dto,
       ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
+    });
+  }
+  // Changes a delivery cost of a purchase order
+  updateDeliveryCost(id: string, costId: string, dto: UpdatePurchaseOrderDeliveryCostDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.update — id: ${id}, costId: ${costId}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts.update', {
+      purchaseOrderId: id,
+      id: costId,
+      ...dto,
+    });
+  }
+  // Names who is paid what a goods receipt took of a delivery cost
+  setDeliveryCostReceiptPayee(
+    id: string,
+    receiptId: string,
+    dto: SetDeliveryCostReceiptPayeeDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.setReceiptPayee — id: ${id}, receiptId: ${receiptId}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts.setReceiptPayee', {
+      purchaseOrderId: id,
+      receiptId,
+      ...dto,
     });
   }
   // Sets a purchase order's tax date and moves the lines that follow it
@@ -316,6 +349,11 @@ export class PoPurchaseOrdersGatewayService {
     this.logger.log(`po.purchaseOrders.sendEmail — id: ${id}, recipient: ${recipientEmail}`);
     return { success: true, message: `Purchase order "${po.poNumber}" emailed to ${recipientEmail}.` };
   }
+  // Returns a purchase order's delivery costs
+  findDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCostsResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts', { id });
+  }
   // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
   findItemDefaults(
     id: string,
@@ -333,6 +371,11 @@ export class PoPurchaseOrdersGatewayService {
       itemId,
       ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
     });
+  }
+  // Removes a delivery cost from a purchase order
+  removeDeliveryCost(id: string, costId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.remove — id: ${id}, costId: ${costId}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts.remove', { purchaseOrderId: id, id: costId });
   }
   // Takes a schedule line off a draft purchase order
   removeScheduleLine(id: string, itemId: string, scheduleLineId: string): Promise<SuccessResponseDto> {

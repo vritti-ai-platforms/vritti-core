@@ -1,5 +1,6 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { PurchaseOrderDeliveryCosts } from '@/schemas/delivery-costs';
 import type { GoodsReceiptsTableResponse } from '@/schemas/goods-receipts';
 import type { InboundDeliveriesTableResponse } from '@/schemas/inbound-deliveries';
 import type {
@@ -78,4 +79,11 @@ export function getPurchaseOrderScheduleLines({
 // Closes a purchase order short — no further receipts expected
 export function completePurchaseOrderDelivery(id: string): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/complete-delivery`).then((r) => r.data);
+}
+
+// Fetches a purchase order's freight and customs with what each line takes, and what was received and invoiced of them
+export function getPurchaseOrderDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCosts> {
+  return axios
+    .get<PurchaseOrderDeliveryCosts>(`commerce-api/site/purchase-orders/${id}/delivery-costs`)
+    .then((r) => r.data);
 }

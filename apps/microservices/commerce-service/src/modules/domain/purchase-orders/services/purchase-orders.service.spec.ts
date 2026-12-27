@@ -5,6 +5,7 @@ import type {
   PurchaseOrderRow,
   PurchaseOrdersDomainRepository,
 } from '../repositories/purchase-orders.repository';
+import type { PurchaseOrderDeliveryCostsDomainService } from './purchase-order-delivery-costs.service';
 import { type PurchaseOrderEnrollmentSnapshot, PurchaseOrdersDomainService } from './purchase-orders.service';
 
 const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderLineCounters => ({
@@ -19,10 +20,17 @@ const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderL
 });
 
 function serviceWith(repository: Partial<Record<keyof PurchaseOrdersDomainRepository, jest.Mock>>) {
-  return new PurchaseOrdersDomainService({
-    findSupplyingSiteId: jest.fn().mockResolvedValue(null),
-    ...repository,
-  } as unknown as PurchaseOrdersDomainRepository);
+  return new PurchaseOrdersDomainService(
+    {
+      findSupplyingSiteId: jest.fn().mockResolvedValue(null),
+      ...repository,
+    } as unknown as PurchaseOrdersDomainRepository,
+    {
+      copySupplierTerms: jest.fn(),
+      reset: jest.fn(),
+      sync: jest.fn(),
+    } as unknown as PurchaseOrderDeliveryCostsDomainService,
+  );
 }
 
 beforeAll(() => Logger.overrideLogger(false));

@@ -1,0 +1,262 @@
+import Decimal from '@vritti/api-sdk/decimal';
+import { allocateByWeight, type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
+import type { DeliveryCostScale } from './delivery-costs';
+import {
+  type CostDistributionMethod,
+  CostDistributionMethodValues,
+  type DeliveryCostCalculation,
+  DeliveryCostCalculationValues,
+} from './enums';
+
+// The most breaks one delivery cost keeps
+export const MAX_DELIVERY_COST_SCALES = 20;
+
+// How a delivery cost is charged: its rate below the first break — an amount in minor units, or a percentage — and
+// each break's rate from its start up
+export interface DeliveryCostRule {
+  calculation: DeliveryCostCalculation;
+  wholeOrder: boolean;
+  distribution: CostDistributionMethod | null;
+  amount: bigint | null;
+  percent: Decimal.Value | null;
+  scales: DeliveryCostScale[];
+}
+
+// An order line a delivery cost is charged on: its goods value, what it orders in stock units with its free goods,
+// and that in the cost's unit when the cost is charged per quantity — null when the item can't be counted in it
+export interface DeliveryCostLine {
+  id: string;
+  value: bigint;
+  quantity: Decimal.Value;
+  unitQuantity: Decimal.Value | null;
+}
+
+export interface DeliveryCostShare {
+  lineId: string;
+  basisQuantity: string | null;
+  value: bigint;
+}
+
+// The rate a delivery cost charges at a basis — a quantity of its unit, or a goods value: that of the highest break
+// the basis reaches, else its own (SAP's from-scale)
+export function deliveryCostRateAt(rule: DeliveryCostRule, basis: Decimal.Value): Decimal {
+  const reached = rule.scales.filter((scale) => new Decimal(basis).greaterThanOrEqualTo(scale.from)).at(-1);
+  if (reached) return new Decimal(reached.rate);
+  const own = rule.calculation === DeliveryCostCalculationValues.PERCENT ? rule.percent : rule.amount;
+  return new Decimal(own === null ? 0 : own.toString());
+}
+
+// What a delivery cost comes to on each of the lines it is charged on. One amount for the whole order is shared over
+// them by their value, their quantity or equally; every other cost is worked out line by line
+export function deliveryCostShares(rule: DeliveryCostRule, lines: DeliveryCostLine[]): DeliveryCostShare[] {
+  if (lines.length === 0) return [];
+  if (rule.wholeOrder) {
+    const goodsValue = lines.reduce((total, line) => total + line.value, 0n);
+    const amount = wholeMinor(deliveryCostRateAt(rule, goodsValue.toString()));
+    const slices = allocateByWeight(amount, wholeOrderWeights(rule.distribution, lines));
+    return lines.map((line, index) => ({ lineId: line.id, basisQuantity: null, value: slices[index] }));
+  }
+  return lines.map((line) => lineShare(rule, line));
+}
+
+// What a goods receipt takes of a line's share of a delivery cost: the share in proportion to what the line has
+// received of what it orders, less what earlier receipts took, so the receipts of a line received in full take
+// exactly its share (SAP posts a fixed amount in proportion to the quantity received too)
+export function deliveryCostReceived(
+  shareValue: bigint,
+  ordered: Decimal.Value,
+  receivedBefore: Decimal.Value,
+  received: Decimal.Value,
+): bigint {
+  if (new Decimal(ordered).lte(0)) return 0n;
+  const takenAt = (quantity: Decimal.Value) =>
+    wholeMinor(new Decimal(shareValue.toString()).times(quantity).dividedBy(ordered));
+  return takenAt(new Decimal(receivedBefore).plus(received)) - takenAt(receivedBefore);
+}
+
+function lineShare(rule: DeliveryCostRule, line: DeliveryCostLine): DeliveryCostShare {
+  switch (rule.calculation) {
+    case DeliveryCostCalculationValues.PERCENT:
+      return {
+        lineId: line.id,
+        basisQuantity: null,
+        value: wholeMinor(
+          new Decimal(line.value.toString()).times(deliveryCostRateAt(rule, line.value.toString())).dividedBy(100),
+        ),
+      };
+    case DeliveryCostCalculationValues.PER_QUANTITY: {
+      if (line.unitQuantity === null) return { lineId: line.id, basisQuantity: null, value: 0n };
+      const quantity = new Decimal(line.unitQuantity);
+      return {
+        lineId: line.id,
+        basisQuantity: quantity.toFixed(3, Decimal.ROUND_HALF_UP),
+        value: wholeMinor(quantity.times(deliveryCostRateAt(rule, quantity))),
+      };
+    }
+    case DeliveryCostCalculationValues.FIXED:
+      return {
+        lineId: line.id,
+        basisQuantity: null,
+        value: wholeMinor(deliveryCostRateAt(rule, line.value.toString())),
+      };
+  }
+}
+
+function wholeOrderWeights(distribution: CostDistributionMethod | null, lines: DeliveryCostLine[]): number[] {
+  const weights =
+    distribution === CostDistributionMethodValues.BY_QUANTITY
+      ? lines.map((line) => new Decimal(line.quantity).toNumber())
+      : distribution === CostDistributionMethodValues.EQUAL
+        ? lines.map(() => 1)
+        : lines.map((line) => new Decimal(line.value.toString()).toNumber());
+  // Nothing to weigh by (every line worth nothing): share equally rather than lose the amount
+  return weights.some((weight) => weight > 0) ? weights : lines.map(() => 1);
+}
+
+function wholeMinor(amount: Decimal): bigint {
+  return BigInt(amount.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+}
+
+type EnteredAmount = Pick<CurrencyAmountDto, 'currency' | 'value'>;
+
+interface FieldError {
+  field: string;
+  message: string;
+}
+
+export interface DeliveryCostRuleInput {
+  calculation: DeliveryCostCalculation;
+  wholeOrder?: boolean;
+  distribution?: CostDistributionMethod;
+  amount?: EnteredAmount;
+  percent?: number;
+  uomId?: string;
+}
+
+export interface StoredDeliveryCostRule {
+  calculation: DeliveryCostCalculation;
+  wholeOrder: boolean;
+  distribution: CostDistributionMethod | null;
+  amount: bigint | null;
+  percent: number | null;
+  uomId: string | null;
+}
+
+export interface DeliveryCostScaleInput {
+  fromQuantity?: number;
+  fromValue?: EnteredAmount;
+  amount?: EnteredAmount;
+  percent?: number;
+}
+
+export interface StoredDeliveryCostScale {
+  fromQuantity: string | null;
+  fromValue: bigint | null;
+  amount: bigint | null;
+  percent: string | null;
+}
+
+// How an entered delivery cost is stored, with what is wrong with it: a percentage has a percent; an amount per
+// quantity an amount and a unit; a fixed amount an amount, charged on each line or once for the whole order and then
+// shared by value unless said otherwise; a cost for one item is never for the whole order
+export function storedDeliveryCostRule(
+  entered: DeliveryCostRuleInput,
+  currencyCode: string,
+  forOneItem: boolean,
+): { rule: StoredDeliveryCostRule; errors: FieldError[] } {
+  const errors: FieldError[] = [];
+  const isPercent = entered.calculation === DeliveryCostCalculationValues.PERCENT;
+  const isPerQuantity = entered.calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const wholeOrder = entered.wholeOrder === true;
+  if (wholeOrder && entered.calculation !== DeliveryCostCalculationValues.FIXED) {
+    errors.push({ field: 'wholeOrder', message: 'Only a fixed amount can be for the whole order' });
+  }
+  if (wholeOrder && forOneItem) {
+    errors.push({ field: 'wholeOrder', message: 'A cost for one item is charged on its line' });
+  }
+  if (isPercent && entered.percent === undefined) errors.push({ field: 'percent', message: 'Percentage is required' });
+  if (!isPercent && entered.amount === undefined) errors.push({ field: 'amount', message: 'Amount is required' });
+  if (isPerQuantity && entered.uomId === undefined) errors.push({ field: 'uomId', message: 'Unit is required' });
+  const amount =
+    isPercent || entered.amount === undefined ? null : enteredMinor(entered.amount, currencyCode, 'amount', errors);
+  return {
+    rule: {
+      calculation: entered.calculation,
+      wholeOrder,
+      distribution: wholeOrder ? (entered.distribution ?? CostDistributionMethodValues.BY_VALUE) : null,
+      amount,
+      percent: isPercent && entered.percent !== undefined ? entered.percent : null,
+      uomId: isPerQuantity && entered.uomId !== undefined ? entered.uomId : null,
+    },
+    errors,
+  };
+}
+
+// The breaks entered for a delivery cost as it stores them, lowest first, with what is wrong with them: a cost charged
+// per quantity breaks at quantities of its unit, any other at goods values; each break gives an amount, or a
+// percentage for a percentage cost, and no two start at the same point
+export function storedDeliveryCostScales(
+  entered: DeliveryCostScaleInput[],
+  calculation: DeliveryCostCalculation,
+  currencyCode: string,
+): { scales: StoredDeliveryCostScale[]; errors: FieldError[] } {
+  const errors: FieldError[] = [];
+  if (entered.length > MAX_DELIVERY_COST_SCALES) {
+    errors.push({ field: 'scales', message: `At most ${MAX_DELIVERY_COST_SCALES} breaks` });
+  }
+  const isPercent = calculation === DeliveryCostCalculationValues.PERCENT;
+  const isPerQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const seen = new Set<string>();
+  const scales = entered.flatMap((scale, index): StoredDeliveryCostScale[] => {
+    const field = `scales.${index}`;
+    const before = errors.length;
+    let fromQuantity: string | null = null;
+    let fromValue: bigint | null = null;
+    if (isPerQuantity) {
+      if (scale.fromQuantity === undefined)
+        errors.push({ field: `${field}.fromQuantity`, message: 'Quantity is required' });
+      else fromQuantity = new Decimal(scale.fromQuantity).toFixed(3);
+    } else if (scale.fromValue === undefined) {
+      errors.push({ field: `${field}.fromValue`, message: 'Goods value is required' });
+    } else {
+      fromValue = enteredMinor(scale.fromValue, currencyCode, `${field}.fromValue`, errors);
+    }
+    let amount: bigint | null = null;
+    let percent: string | null = null;
+    if (isPercent) {
+      if (scale.percent === undefined) errors.push({ field: `${field}.percent`, message: 'Percentage is required' });
+      else percent = new Decimal(scale.percent).toFixed(4);
+    } else if (scale.amount === undefined) {
+      errors.push({ field: `${field}.amount`, message: 'Amount is required' });
+    } else {
+      amount = enteredMinor(scale.amount, currencyCode, `${field}.amount`, errors);
+    }
+    if (errors.length > before) return [];
+    const start = `${fromQuantity}|${fromValue}`;
+    if (seen.has(start)) {
+      errors.push({
+        field: isPerQuantity ? `${field}.fromQuantity` : `${field}.fromValue`,
+        message: 'Another break starts here',
+      });
+      return [];
+    }
+    seen.add(start);
+    return [{ fromQuantity, fromValue, amount, percent }];
+  });
+  const startOf = (scale: StoredDeliveryCostScale) =>
+    new Decimal(scale.fromQuantity === null ? String(scale.fromValue) : scale.fromQuantity);
+  return { scales: scales.sort((a, b) => startOf(a).comparedTo(startOf(b))), errors };
+}
+
+function enteredMinor(amount: EnteredAmount, currencyCode: string, field: string, errors: FieldError[]): bigint | null {
+  if (amount.currency !== currencyCode) {
+    errors.push({ field, message: `Must be in ${currencyCode}` });
+    return null;
+  }
+  const minor = majorToMinor(amount.value, amount.currency as CurrencyCode, field);
+  if (minor <= 0n) {
+    errors.push({ field, message: 'Must be above zero' });
+    return null;
+  }
+  return minor;
+}

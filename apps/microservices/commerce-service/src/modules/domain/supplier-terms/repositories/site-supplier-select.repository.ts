@@ -68,6 +68,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
           itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
           itemPriceSource: computedAdditional<SupplierPickerPriceSource>({ needs: ['supplyingSiteId'] }),
           itemPriceNote: computedAdditional<string | null>(),
+          itemDeliveryCost: computedAdditional<object | null>(),
           leadTimeDays: computedAdditional<number | null>(),
         },
       },

@@ -12,7 +12,7 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
-import { ListPlus, Pencil, Plus, Trash2, Truck } from 'lucide-react';
+import { ListPlus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
@@ -20,9 +20,11 @@ import {
   SUPPLIER_BILLING_LINE_TYPE_LABELS,
   type SupplierBillingDetail,
   type SupplierBillingLine,
+  supplierBillingLineLabel,
 } from '@/schemas/supplier-billing';
 import type { SupplierBillingBinding } from './bindings';
 import { SupplierBillingChargeLineDialog } from './forms/SupplierBillingChargeLineDialog';
+import { SupplierBillingDeliveryCostLineDialog } from './forms/SupplierBillingDeliveryCostLineDialog';
 import { SupplierBillingItemLineDialog } from './forms/SupplierBillingItemLineDialog';
 import { invoiceLineMrp } from './lineMrp';
 import { supplierBillingLineIssues } from './SupplierBillingHoldBadges';
@@ -37,6 +39,7 @@ interface SupplierBillingLinesTableProps {
 export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps> = ({ binding, invoice }) => {
   const addItemDialog = useDialog();
   const addChargeDialog = useDialog();
+  const addDeliveryCostDialog = useDialog();
   const removeMutation = binding.useRemoveLine();
   const isPosted = invoice.status === 'POSTED';
 
@@ -53,7 +56,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         meta: { grow: true },
         cell: ({ row }) => (
           <span className="flex flex-col">
-            <span>{row.original.inventoryItemName ?? row.original.costCategoryName}</span>
+            <span>{supplierBillingLineLabel(row.original)}</span>
             {row.original.description && (
               <span className="text-xs text-muted-foreground">{row.original.description}</span>
             )}
@@ -81,11 +84,25 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
       },
       { accessorKey: 'expiryDate', header: 'Expiry', cell: ({ row }) => <DateCell value={row.original.expiryDate} /> },
       { accessorKey: 'mrp', header: 'MRP', cell: ({ row }) => <CurrencyCell value={invoiceLineMrp(row.original)} /> },
-      { accessorKey: 'uomSymbol', header: 'Unit', cell: ({ row }) => <StringCell value={row.original.uomSymbol} /> },
+      {
+        accessorKey: 'uomSymbol',
+        header: 'Unit',
+        cell: ({ row }) => (
+          <StringCell
+            value={row.original.lineType === 'DELIVERY_COST' ? row.original.primaryUomSymbol : row.original.uomSymbol}
+          />
+        ),
+      },
       {
         accessorKey: 'invoicedQty',
         header: 'Invoiced',
-        cell: ({ row }) => <NumberCell value={row.original.invoicedQty} />,
+        cell: ({ row }) => (
+          <NumberCell
+            value={
+              row.original.lineType === 'DELIVERY_COST' ? row.original.invoicedPrimaryQty : row.original.invoicedQty
+            }
+          />
+        ),
       },
       { accessorKey: 'freeQty', header: 'Free', cell: ({ row }) => <NumberCell value={row.original.freeQty} /> },
       {
@@ -125,6 +142,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         cell: ({ row }) => {
           const line = row.original;
           const isCharge = line.lineType === 'CHARGE';
+          const isDeliveryCost = line.lineType === 'DELIVERY_COST';
           return (
             <RowActions
               actions={[
@@ -136,11 +154,19 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   disabled: !invoice.canEdit,
                   disabledTip: editBlockedTip(invoice),
                   dialog: {
-                    title: isCharge ? 'Edit Charge' : 'Edit Line',
+                    title: isCharge ? 'Edit Charge' : isDeliveryCost ? 'Edit Delivery Cost' : 'Edit Line',
                     className: 'max-w-2xl',
-                    description: `Change what the invoice covers for ${line.inventoryItemName ?? line.costCategoryName}.`,
+                    description: `Change what the invoice covers for ${supplierBillingLineLabel(line)}.`,
                     content: (close) =>
-                      isCharge ? (
+                      isDeliveryCost ? (
+                        <SupplierBillingDeliveryCostLineDialog
+                          binding={binding}
+                          invoice={invoice}
+                          line={line}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ) : isCharge ? (
                         <SupplierBillingChargeLineDialog
                           binding={binding}
                           invoice={invoice}
@@ -168,7 +194,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   disabled: !invoice.canEdit,
                   disabledTip: editBlockedTip(invoice),
                   confirm: {
-                    title: `Remove "${line.inventoryItemName ?? line.costCategoryName}"?`,
+                    title: `Remove "${supplierBillingLineLabel(line)}"?`,
                     description: isPosted
                       ? 'The line is removed from the posted invoice: the stock it invoiced goes back to its provisional cost and its order is open to invoice again.'
                       : 'The line is removed from the invoice.',
@@ -207,6 +233,17 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         disabledTip={editBlockedTip(invoice)}
       >
         Add Charge
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        permission={binding.permissions.edit}
+        startAdornment={<Ship className="size-4" />}
+        onClick={addDeliveryCostDialog.open}
+        disabled={!invoice.canEdit}
+        disabledTip={editBlockedTip(invoice)}
+      >
+        Add Delivery Cost
       </Button>
       <Button
         shortcut="n"
@@ -254,6 +291,21 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         description="A landed cost on the invoice, spread over the stock its lines cover when it is posted."
         content={(close) => (
           <SupplierBillingChargeLineDialog binding={binding} invoice={invoice} onSuccess={close} onCancel={close} />
+        )}
+      />
+      <Dialog
+        handle={addDeliveryCostDialog}
+        icon={Ship}
+        title="Add Delivery Cost"
+        className="max-w-2xl"
+        description={`Freight or customs a purchase order planned, received and owed to ${invoice.supplierName}.`}
+        content={(close) => (
+          <SupplierBillingDeliveryCostLineDialog
+            binding={binding}
+            invoice={invoice}
+            onSuccess={close}
+            onCancel={close}
+          />
         )}
       />
     </>

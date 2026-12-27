@@ -29,11 +29,12 @@ export const SupplierBillingSourceValues = {
 export const SUPPLIER_BILLING_PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID'] as const;
 export type SupplierBillingPaymentStatus = (typeof SUPPLIER_BILLING_PAYMENT_STATUSES)[number];
 
-export const SUPPLIER_BILLING_LINE_TYPES = ['ITEM', 'CHARGE'] as const;
+export const SUPPLIER_BILLING_LINE_TYPES = ['ITEM', 'CHARGE', 'DELIVERY_COST'] as const;
 export type SupplierBillingLineType = (typeof SUPPLIER_BILLING_LINE_TYPES)[number];
 export const SupplierBillingLineTypeValues = {
   ITEM: 'ITEM',
   CHARGE: 'CHARGE',
+  DELIVERY_COST: 'DELIVERY_COST',
 } as const satisfies Record<SupplierBillingLineType, SupplierBillingLineType>;
 
 export const SUPPLIER_BILLING_HOLD_CODES = [
@@ -126,6 +127,20 @@ export class SupplierBillingLineResponseDto {
   @ApiPropertyOptional({ description: 'Receipt lot invoiced', type: String, nullable: true })
   goodsReceiptLotId: string | null;
 
+  @ApiPropertyOptional({
+    description: 'What a goods receipt took of a delivery cost, which a DELIVERY_COST line settles',
+    type: String,
+    nullable: true,
+  })
+  deliveryCostReceiptId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether a DELIVERY_COST line settles freight or customs',
+    enum: ['FREIGHT', 'CUSTOMS'],
+    nullable: true,
+  })
+  deliveryCostCategory: 'FREIGHT' | 'CUSTOMS' | null;
+
   @ApiPropertyOptional({ description: "Batch number, the receipt lot's", type: String, nullable: true })
   lotNumber: string | null;
 
@@ -172,12 +187,6 @@ export class SupplierBillingLineResponseDto {
     nullable: true,
   })
   freePrimaryQty: number | null;
-
-  @ApiPropertyOptional({ description: 'Cost category charged', type: String, nullable: true })
-  costCategoryId: string | null;
-
-  @ApiPropertyOptional({ description: 'Cost category name', type: String, nullable: true })
-  costCategoryName: string | null;
 
   @ApiPropertyOptional({ description: 'Line description', type: String, nullable: true })
   description: string | null;

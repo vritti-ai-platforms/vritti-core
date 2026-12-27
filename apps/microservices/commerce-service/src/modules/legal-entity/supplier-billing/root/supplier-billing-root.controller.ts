@@ -1,3 +1,4 @@
+import type { InvoiceableDeliveryCostDto } from '@domain/supplier-billing/dto/entity/invoiceable-delivery-cost.dto';
 import type {
   SupplierBillingDetailDto,
   SupplierBillingDto,
@@ -101,6 +102,13 @@ export class LeSupplierBillingRootController {
       `le.supplierBilling.invoiceableGoodsReceipts — supplierId: ${query.supplierId}, site: ${query.siteId}`,
     );
     return this.service.findInvoiceableGoodsReceipts(query, leCurrencyCode);
+  }
+
+  // Returns what goods receipts took of freight and customs that an invoice can settle, for its line picker
+  @MessagePattern({ cmd: 'le.supplierBilling.invoiceableDeliveryCosts' })
+  invoiceableDeliveryCosts(@Payload() data: { id: string }): Promise<InvoiceableDeliveryCostDto[]> {
+    this.logger.log(`le.supplierBilling.invoiceableDeliveryCosts — id: ${data.id}`);
+    return this.invoicesService.findInvoiceableDeliveryCosts(data.id);
   }
 
   // Deletes a draft invoice
