@@ -36,6 +36,7 @@ import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { LocationSelector } from '@/selectors/location';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
+import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import type { ReceivingBinding } from '../bindings';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
 import { ReceiveWithInvoiceLineDialog } from './ReceiveWithInvoiceLineDialog';
@@ -59,7 +60,7 @@ function draftFormValues(invoice: ReceiveWithInvoiceDetail): DefaultValues<Recei
     documentDate: invoice.documentDate,
     taxDate: invoice.taxDate ?? invoice.documentDate,
     currencyCode: invoice.currencyCode,
-    exchangeRate: invoice.exchangeRate ?? undefined,
+    exchangeRate: invoice.exchangeRate ? rateOfRatio(invoice.exchangeRate) : undefined,
     receivedDate: invoice.receivedDate,
     defaultLocationId: invoice.defaultLocationId,
     supplierDeliveryNoteNumber: invoice.supplierDeliveryNoteNumber ?? '',
@@ -206,7 +207,10 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     documentDate: data.documentDate,
     taxDate: data.taxDate,
     currencyCode: data.currencyCode,
-    exchangeRate: data.currencyCode === leCurrencyCode ? undefined : data.exchangeRate,
+    exchangeRate:
+      data.currencyCode === leCurrencyCode || data.exchangeRate === undefined
+        ? undefined
+        : ratioOfRate(data.exchangeRate),
     receivedDate: data.receivedDate,
     defaultLocationId: data.defaultLocationId,
     supplierDeliveryNoteNumber: data.supplierDeliveryNoteNumber || undefined,

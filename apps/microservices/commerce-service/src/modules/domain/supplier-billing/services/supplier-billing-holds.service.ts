@@ -2,12 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import { type CurrencyCode, convertMinor, minorToMajor } from '@vritti/api-sdk/money';
+import { type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 import {
   computeFreeQty,
+  convertMinorAt,
+  exchangeRatioText,
   lotMrpDiffers,
   type NewSupplierBillingHold,
   type SupplierBilling,
@@ -15,6 +17,7 @@ import {
   type SupplierBillingHoldCode,
   SupplierBillingHoldCodeValues,
   SupplierBillingHoldStatusValues,
+  sameExchangeRatio,
 } from '@/db/schema';
 import { PurchaseOrderBillingHoldDto } from '../dto/entity/purchase-order-billing-hold.dto';
 import type { ReleaseSupplierBillingHoldDto } from '../dto/request/release-supplier-billing-hold.dto';
@@ -119,7 +122,7 @@ export class SupplierBillingHoldsDomainService {
             .toFixed(0),
         );
         const exceedsAmount =
-          convertMinor(lineDifference, invoice.currencyCode, leCurrencyCode, invoice.exchangeRate) >
+          convertMinorAt(lineDifference, invoice.currencyCode, leCurrencyCode, invoice.exchangeRate) >
           invoice.amountTolerance;
         if (exceedsPercent && exceedsAmount) {
           onLine(
@@ -160,10 +163,10 @@ export class SupplierBillingHoldsDomainService {
       }
 
       // Rate: the invoice converts at another rate than the PO line's order
-      if (!new Decimal(invoice.exchangeRate).eq(line.poExchangeRate)) {
+      if (!sameExchangeRatio(invoice.exchangeRate, line.poExchangeRate)) {
         onLine(
           SupplierBillingHoldCodeValues.RATE_DIFFERS,
-          `${line.poNumber} converts at ${line.poExchangeRate}, the invoice at ${invoice.exchangeRate}.`,
+          `${line.poNumber} converts at ${exchangeRatioText(line.poExchangeRate, invoice.currencyCode, leCurrencyCode)}, the invoice at ${exchangeRatioText(invoice.exchangeRate, invoice.currencyCode, leCurrencyCode)}.`,
         );
       }
 

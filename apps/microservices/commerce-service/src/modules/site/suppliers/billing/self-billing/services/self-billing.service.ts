@@ -10,6 +10,7 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO, parseISO } from 'date-fns';
 import {
   PurchaseOrderStatusValues,
+  reducedExchangeRatio,
   SELF_INVOICED_PURCHASE_TYPES,
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
@@ -43,7 +44,10 @@ export class SelfBillingService {
         row.poStatus !== PurchaseOrderStatusValues.CANCELLED &&
         SupplierBillingLinesDomainService.openQtyOf(row).gt(0),
     );
-    const groups = _.groupBy(selfInvoiced, (row) => `${row.poSupplierId}|${row.poCurrencyCode}|${row.poExchangeRate}`);
+    const groups = _.groupBy(selfInvoiced, (row) => {
+      const rate = reducedExchangeRatio(row.poExchangeRate);
+      return `${row.poSupplierId}|${row.poCurrencyCode}|${rate.fromUnits}:${rate.toUnits}`;
+    });
     const ids: string[] = [];
     for (const receipts of Object.values(groups)) {
       ids.push(await this.draft(receipts, site));

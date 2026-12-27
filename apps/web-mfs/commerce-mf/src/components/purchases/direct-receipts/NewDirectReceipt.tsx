@@ -27,6 +27,7 @@ import {
   type DirectReceiptOpenLine,
 } from '@/schemas/direct-receipts';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from '../bindings';
 import { DirectReceiptLineDialog } from './DirectReceiptLineDialog';
@@ -187,7 +188,10 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
     receivedDate: data.receivedDate,
     supplierDeliveryNoteNumber: data.supplierDeliveryNoteNumber || undefined,
     supplierDeliveryNoteDate: data.supplierDeliveryNoteDate || undefined,
-    exchangeRates: data.exchangeRates.length > 0 ? data.exchangeRates : undefined,
+    exchangeRates:
+      data.exchangeRates.length > 0
+        ? data.exchangeRates.map((rate) => ({ ...rate, rate: ratioOfRate(rate.rate) }))
+        : undefined,
     lines: data.lines.map((line) => ({
       allocationId: line.allocationId,
       uomQty: line.uomQty,

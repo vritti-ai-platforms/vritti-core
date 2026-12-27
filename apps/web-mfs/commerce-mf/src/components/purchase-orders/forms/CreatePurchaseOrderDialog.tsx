@@ -18,6 +18,7 @@ import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface CreatePurchaseOrderDialogProps {
@@ -91,7 +92,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         supplierId: data.supplierId,
         siteId: data.siteId,
         currencyCode: data.currencyCode,
-        exchangeRate: data.exchangeRate,
+        exchangeRate: ratioOfRate(data.exchangeRate),
         orderDate: data.orderDate,
         taxDate: data.taxDate,
         notes: data.notes,

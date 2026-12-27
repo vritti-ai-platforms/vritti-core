@@ -5,6 +5,7 @@ import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type CostCategory,
   CostSourceTypeValues,
+  type ExchangeRatio,
   goodsReceiptLines,
   inventoryItemCosts,
   inventoryItemQuantCosts,
@@ -30,12 +31,12 @@ export type CostingSlice = {
   unitPrice: bigint;
   discountAmount: bigint;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   orderedPrimaryQty: number;
   orderedFreePrimaryQty: number;
   orderedTotalPrice: bigint;
   orderCurrencyCode: string;
-  orderExchangeRate: number;
+  orderExchangeRate: ExchangeRatio;
   invoicedReceiptPrimaryQty: number;
   receivedPrimaryQty: number;
   quantId: string;
@@ -48,7 +49,7 @@ export type ChargeLine = {
   unitPrice: bigint;
   discountAmount: bigint;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
 };
 
 // A line settling a delivery cost with what the goods receipt it settles took: the kind of cost, the quantity it was

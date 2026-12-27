@@ -9,6 +9,7 @@ import type {
 import type { SupplierBillingLineRow } from '@domain/supplier-billing/repositories/supplier-billing-lines.repository';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { formatISO, parseISO } from 'date-fns';
+import { type ExchangeRatio } from '@/db/schema';
 import { ReceiveWithInvoiceOpenLineDto } from './receive-with-invoice-open-line.dto';
 
 export type ReceiveWithInvoiceStatus = 'DRAFT' | 'POSTED';
@@ -93,7 +94,7 @@ export class ReceiveWithInvoiceDetailDto {
   documentDate: string;
   taxDate: string | null;
   currencyCode: string;
-  exchangeRate: number | null;
+  exchangeRate: ExchangeRatio | null;
   receivedDate: string;
   defaultLocationId: string | null;
   supplierDeliveryNoteNumber: string | null;

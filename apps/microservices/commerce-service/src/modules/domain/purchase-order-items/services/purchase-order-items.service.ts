@@ -10,12 +10,14 @@ import {
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import { type CurrencyAmountDto, type CurrencyCode, convertMinor, majorToMinor } from '@vritti/api-sdk/money';
+import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { isBefore, parseISO } from 'date-fns';
 import {
   computeFreeQty,
+  convertMinorAt,
+  type ExchangeRatio,
   type FrozenPriceStep,
   inventoryItems,
   type LinePriceSource,
@@ -150,7 +152,7 @@ export class PurchaseOrderItemsDomainService {
     const isQuotedInPoCurrency = quotedCurrency === po.currencyCode;
     const unitPrice = isQuotedInPoCurrency
       ? quotedPrice
-      : convertMinor(
+      : convertMinorAt(
           quotedPrice,
           quotedCurrency,
           po.currencyCode,
@@ -287,7 +289,7 @@ export class PurchaseOrderItemsDomainService {
     const isQuotedInPoCurrency = quotedCurrency === po.currencyCode;
     const unitPrice = isQuotedInPoCurrency
       ? quotedPrice
-      : convertMinor(
+      : convertMinorAt(
           quotedPrice,
           quotedCurrency,
           po.currencyCode,
@@ -348,7 +350,11 @@ export class PurchaseOrderItemsDomainService {
   }
 
   // Converts every line quoted in `currencyCode` again at its new rate; the caller stores the rate and syncs the total
-  async repriceSourceCurrency(po: PurchaseOrderLinesContext, currencyCode: string, rate: string): Promise<number> {
+  async repriceSourceCurrency(
+    po: PurchaseOrderLinesContext,
+    currencyCode: string,
+    rate: ExchangeRatio,
+  ): Promise<number> {
     this.assertLinesEditable(po);
     const lines = await this.repository.findByPurchaseOrderId(po.id);
     const quotedInCurrency = lines.filter(
@@ -357,7 +363,7 @@ export class PurchaseOrderItemsDomainService {
     );
 
     for (const line of quotedInCurrency) {
-      const unitPrice = convertMinor(line.sourceUnitPrice, currencyCode, po.currencyCode, rate);
+      const unitPrice = convertMinorAt(line.sourceUnitPrice, currencyCode, po.currencyCode, rate);
       const totalPrice = new Decimal(unitPrice.toString()).times(line.uomQty).toDecimalPlaces(0);
       await this.repository.update(line.id, {
         unitPrice,
@@ -787,7 +793,11 @@ export class PurchaseOrderItemsDomainService {
   }
 
   // Returns the PO's stored rate into its currency for a price quoted in another of the supplier's currencies
-  private conversionRateOrThrow(po: PricedPurchaseOrder, currencyCode: string, supplierCurrencies: string[]): string {
+  private conversionRateOrThrow(
+    po: PricedPurchaseOrder,
+    currencyCode: string,
+    supplierCurrencies: string[],
+  ): ExchangeRatio {
     if (!supplierCurrencies.includes(currencyCode)) {
       throw new ValidationException({
         label: 'Currency Not Accepted',
@@ -799,7 +809,7 @@ export class PurchaseOrderItemsDomainService {
     if (rate) return rate;
     throw new ValidationException({
       label: 'Conversion Rate Required',
-      detail: `Enter how much 1 ${currencyCode} is in ${po.currencyCode} to price this line.`,
+      detail: `Enter what ${currencyCode} is worth in ${po.currencyCode} to price this line.`,
       errors: [{ field: 'conversionRate', message: `1 ${currencyCode} in ${po.currencyCode}` }],
     });
   }

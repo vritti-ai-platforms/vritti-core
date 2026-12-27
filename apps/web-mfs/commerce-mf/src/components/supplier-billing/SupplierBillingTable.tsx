@@ -23,6 +23,7 @@ import {
   type SupplierBilling,
   supplierBillingPaymentStatusConfig,
 } from '@/schemas/supplier-billing';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { SupplierBillingListBinding } from './bindings';
 import { SupplierBillingOpenHoldCount } from './SupplierBillingHoldBadges';
 import { SupplierBillingPaymentStatusBadge } from './SupplierBillingPaymentStatusBadge';
@@ -134,7 +135,9 @@ export const SupplierBillingTable: React.FC<SupplierBillingTableProps> = ({
         accessorKey: 'totalAmount',
         header: 'Total',
         enableSorting: false,
-        cell: ({ row }) => <CurrencyCell value={row.original.totalAmount} exchangeRate={row.original.exchangeRate} />,
+        cell: ({ row }) => (
+          <CurrencyCell value={row.original.totalAmount} exchangeRate={rateOfRatio(row.original.exchangeRate)} />
+        ),
       },
       {
         accessorKey: 'openHoldCount',

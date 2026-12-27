@@ -3,6 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { aliasedTable, and, asc, desc, eq, ne, sql } from '@vritti/api-sdk/drizzle-orm';
 import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  type ExchangeRatio,
   goodsReceiptItems,
   goodsReceiptLots,
   goodsReceipts,
@@ -29,7 +30,7 @@ const otherInvoices = aliasedTable(supplierBilling, 'other_invoices');
 export type HoldInvoiceFacts = {
   id: string;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   priceTolerancePct: number;
   estimatedPriceTolerancePct: number | null;
   qtyTolerancePct: number;
@@ -47,7 +48,7 @@ export type HoldLineFacts = {
   freePrimaryQty: number;
   unitPrice: bigint;
   poNumber: string;
-  poExchangeRate: number;
+  poExchangeRate: ExchangeRatio;
   poUnitPrice: bigint;
   poIsEstimatedPrice: boolean;
   poUomQty: number;

@@ -1,5 +1,17 @@
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsBoolean, IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsUUID,
+  Matches,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { ExchangeRatioDto } from '@/db/schema';
 
 export class UpdatePurchaseOrderItemDto {
   @IsUUID('7')
@@ -36,9 +48,9 @@ export class UpdatePurchaseOrderItemDto {
   isEstimatedPrice?: boolean;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  conversionRate?: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  conversionRate?: ExchangeRatioDto;
 
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })

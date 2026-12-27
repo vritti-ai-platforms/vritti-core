@@ -1,6 +1,8 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
+import { exchangeRateField } from './exchange-rate';
 import { type PurchaseRef, type PurchaseType, requireForeignRate } from './purchases';
 import type { SupplierBillingHold } from './supplier-billing';
 
@@ -82,7 +84,7 @@ export interface ReceiveWithInvoicePayload {
   documentDate: string;
   taxDate?: string;
   currencyCode: CurrencyCode;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRatio;
   receivedDate: string;
   defaultLocationId: string;
   supplierDeliveryNoteNumber?: string;
@@ -120,7 +122,7 @@ export interface ReceiveWithInvoiceDetail {
   documentDate: string;
   taxDate: string | null;
   currencyCode: CurrencyCode;
-  exchangeRate: number | null;
+  exchangeRate: ExchangeRatio | null;
   receivedDate: string;
   defaultLocationId: string;
   supplierDeliveryNoteNumber: string | null;
@@ -224,7 +226,7 @@ export function buildReceiveWithInvoiceSchema({ leCurrencyCode }: { leCurrencyCo
       documentDate: z.string({ error: 'Invoice date is required' }).min(1, 'Invoice date is required'),
       taxDate: z.string({ error: 'Tax date is required' }).min(1, 'Tax date is required'),
       currencyCode: zodCurrencyCode('Currency is required'),
-      exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
+      exchangeRate: exchangeRateField().optional(),
       receivedDate: z.string({ error: 'Received date is required' }).min(1, 'Received date is required'),
       defaultLocationId: z.uuid('Default location is required'),
       supplierDeliveryNoteNumber: z.string().trim().max(100, 'At most 100 characters'),

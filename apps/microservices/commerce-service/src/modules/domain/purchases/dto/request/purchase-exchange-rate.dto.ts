@@ -1,5 +1,7 @@
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsPositive } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsOptional, ValidateNested } from 'class-validator';
+import { ExchangeRatioDto } from '@/db/schema';
 
 export class PurchaseExchangeRateDto {
   @IsCurrencyCode()
@@ -9,7 +11,7 @@ export class PurchaseExchangeRateDto {
   @IsCurrencyCode()
   toCurrencyCode?: string;
 
-  @IsNumber({ maxDecimalPlaces: 6 })
-  @IsPositive()
-  rate: number;
+  @ValidateNested()
+  @Type(() => ExchangeRatioDto)
+  rate: ExchangeRatioDto;
 }

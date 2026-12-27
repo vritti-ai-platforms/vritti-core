@@ -138,7 +138,7 @@ const po = (overrides: Partial<PurchaseOrderRow> = {}): PurchaseOrderRow =>
     status: 'DRAFT',
     receiptStatus: 'NOT_RECEIVED',
     currencyCode: 'INR',
-    exchangeRate: 1,
+    exchangeRate: { fromUnits: 1, toUnits: 1 },
     conversionRates: {},
     itemCount: 0,
     totalAmount: 1000n,
@@ -197,25 +197,25 @@ describe('PurchaseOrdersDomainService validations', () => {
 
   it('changes the supplier only of a draft without lines and posted receipts', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.changeSupplier(po({ status: 'SENT' }), supplier, 'INR', 80)).rejects.toMatchObject(
-      rejection('Cannot Change Supplier'),
-    );
-    await expect(service.changeSupplier(po({ itemCount: 1 }), supplier, 'INR', 80)).rejects.toMatchObject(
-      rejection('Cannot Change Supplier'),
-    );
     await expect(
-      service.changeSupplier(po({ hasPostedGoodsReceipt: true }), supplier, 'INR', 80),
+      service.changeSupplier(po({ status: 'SENT' }), supplier, 'INR', { fromUnits: 1, toUnits: 80 }),
+    ).rejects.toMatchObject(rejection('Cannot Change Supplier'));
+    await expect(
+      service.changeSupplier(po({ itemCount: 1 }), supplier, 'INR', { fromUnits: 1, toUnits: 80 }),
+    ).rejects.toMatchObject(rejection('Cannot Change Supplier'));
+    await expect(
+      service.changeSupplier(po({ hasPostedGoodsReceipt: true }), supplier, 'INR', { fromUnits: 1, toUnits: 80 }),
     ).rejects.toMatchObject(rejection('Cannot Change Supplier'));
   });
 
   it('locks rates once a receipt is posted', async () => {
     const service = serviceWith({ update: jest.fn() });
-    await expect(service.changeExchangeRate(po({ hasPostedGoodsReceipt: true }), 80, 'INR')).rejects.toMatchObject(
-      rejection('Cannot Change Exchange Rate'),
-    );
-    await expect(service.setConversionRate(po({ hasPostedGoodsReceipt: true }), 'USD', 80)).rejects.toMatchObject(
-      rejection('Cannot Change Conversion Rate'),
-    );
+    await expect(
+      service.changeExchangeRate(po({ hasPostedGoodsReceipt: true }), { fromUnits: 1, toUnits: 80 }, 'INR'),
+    ).rejects.toMatchObject(rejection('Cannot Change Exchange Rate'));
+    await expect(
+      service.setConversionRate(po({ hasPostedGoodsReceipt: true }), 'USD', { fromUnits: 1, toUnits: 80 }),
+    ).rejects.toMatchObject(rejection('Cannot Change Conversion Rate'));
   });
 
   it('locks the tax date past confirmation', async () => {
@@ -257,7 +257,7 @@ describe('PurchaseOrdersDomainService.requiresApproval', () => {
   });
 
   it("compares a total in the site's legal entity currency through the PO's rate when the threshold is in it", () => {
-    const usd = { currencyCode: 'USD', exchangeRate: 83, totalAmount: 1_000n };
+    const usd = { currencyCode: 'USD', exchangeRate: { fromUnits: 1, toUnits: 83 }, totalAmount: 1_000n };
     const amount = service.approvalAmountOf(usd, 'INR', 'INR');
     expect(amount).toEqual({ currencyCodes: ['INR'], total: 83_000n });
     expect(service.requiresApproval(enrollment(), amount)).toBe(false);
@@ -412,11 +412,15 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
   it('locks the header while the PO waits for approval or is approved', async () => {
     const service = serviceWith({ update: jest.fn() });
     await expect(
-      service.changeExchangeRate(po({ status: 'PENDING_APPROVAL', currencyCode: 'USD' }), 80, 'INR'),
+      service.changeExchangeRate(
+        po({ status: 'PENDING_APPROVAL', currencyCode: 'USD' }),
+        { fromUnits: 1, toUnits: 80 },
+        'INR',
+      ),
     ).rejects.toMatchObject(rejection('Cannot Change Exchange Rate'));
-    await expect(service.setConversionRate(po({ status: 'APPROVED' }), 'USD', 80)).rejects.toMatchObject(
-      rejection('Cannot Change Conversion Rate'),
-    );
+    await expect(
+      service.setConversionRate(po({ status: 'APPROVED' }), 'USD', { fromUnits: 1, toUnits: 80 }),
+    ).rejects.toMatchObject(rejection('Cannot Change Conversion Rate'));
   });
 });
 

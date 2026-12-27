@@ -7,6 +7,7 @@ import {
   type SupplierBillingDetail,
   SupplierBillingSourceValues,
 } from '@/schemas/supplier-billing';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { SupplierBillingPaymentStatusBadge } from './SupplierBillingPaymentStatusBadge';
 import { SupplierBillingStatusBadge } from './SupplierBillingStatusBadge';
 
@@ -72,13 +73,18 @@ export const SupplierBillingOverview = ({ invoice, showSite }: SupplierBillingOv
             <DetailField
               label={`Exchange Rate (${invoice.currencyCode} → ${workspaceCurrency})`}
               type="number"
-              value={invoice.exchangeRate}
+              value={rateOfRatio(invoice.exchangeRate)}
             />
           )}
           <DetailField label="Subtotal" type="currency" value={invoice.subtotal} />
           <DetailField label="Discount" type="currency" value={invoice.discountAmount} />
           <DetailField label="Tax" type="currency" value={invoice.taxAmount} />
-          <DetailField label="Total" type="currency" value={invoice.totalAmount} exchangeRate={invoice.exchangeRate} />
+          <DetailField
+            label="Total"
+            type="currency"
+            value={invoice.totalAmount}
+            exchangeRate={rateOfRatio(invoice.exchangeRate)}
+          />
           <DetailField label="Notes" type="string" value={invoice.notes} className="col-span-2" />
         </div>
       </CardContent>

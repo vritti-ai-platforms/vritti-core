@@ -1,6 +1,7 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -151,17 +152,17 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty({
     description: "1 unit of the PO currency in the legal entity's currency; 1 when the PO is in that currency",
-    example: 83.5,
+    type: () => ExchangeRatioDto,
   })
-  exchangeRate: number;
+  exchangeRate: ExchangeRatioDto;
 
   @ApiProperty({
-    description: "Rates from the supplier's other currencies into the PO currency, as decimal strings",
-    example: { USD: '83.250000' },
+    description: "Rates from the supplier's other currencies into the PO currency, each as whole numbers",
+    example: { USD: { fromUnits: 100, toUnits: 8325 } },
     type: 'object',
-    additionalProperties: { type: 'string' },
+    additionalProperties: { $ref: getSchemaPath(ExchangeRatioDto) },
   })
-  conversionRates: Record<string, string>;
+  conversionRates: Record<string, ExchangeRatioDto>;
 
   @ApiProperty({ description: 'Order date (YYYY-MM-DD)' })
   orderDate: string;

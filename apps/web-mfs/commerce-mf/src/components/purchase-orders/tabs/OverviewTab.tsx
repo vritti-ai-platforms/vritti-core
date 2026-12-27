@@ -5,6 +5,7 @@ import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/h
 import type React from 'react';
 import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 import {
   PurchaseOrderBillingStatusBadge,
@@ -69,13 +70,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder
               label="Total Amount"
               type="currency"
               value={purchaseOrder.totalAmount}
-              exchangeRate={purchaseOrder.exchangeRate}
+              exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)}
             />
             {isForeignCurrency && (
               <DetailField
                 label={`1 ${purchaseOrder.currencyCode} in ${leCurrencyCode}`}
                 type="number"
-                value={purchaseOrder.exchangeRate}
+                value={rateOfRatio(purchaseOrder.exchangeRate)}
               />
             )}
             {Object.entries(purchaseOrder.conversionRates).map(([currencyCode, rate]) => (
@@ -83,7 +84,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder
                 key={currencyCode}
                 label={`1 ${currencyCode} in ${purchaseOrder.currencyCode}`}
                 type="number"
-                value={rate}
+                value={rate ? rateOfRatio(rate) : undefined}
               />
             ))}
             <DetailField label="Purchase Type" type="string" value={typeOf(purchaseOrder.purchaseType)?.label} />

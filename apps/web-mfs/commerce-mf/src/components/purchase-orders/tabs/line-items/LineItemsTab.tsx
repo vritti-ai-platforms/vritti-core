@@ -30,6 +30,7 @@ import {
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
 import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { ExpectedDeliveryCell } from '../../ExpectedDeliveryCell';
@@ -319,7 +320,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
             header: 'Total',
             size: 130,
             cell: ({ row }) => (
-              <CurrencyCell value={row.original.totalPrice} exchangeRate={purchaseOrder.exchangeRate} />
+              <CurrencyCell value={row.original.totalPrice} exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)} />
             ),
           },
         ],

@@ -11,10 +11,12 @@ import {
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import { convertMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
+  convertMinorAt,
+  type ExchangeRatio,
+  exchangeRatioText,
   type PurchaseOrder,
   type PurchaseOrderBillingStatus,
   PurchaseOrderBillingStatusValues,
@@ -24,6 +26,8 @@ import {
   PurchaseOrderStatusValues,
   parties,
   purchaseOrders,
+  reducedExchangeRatio,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import { PurchaseOrderDto } from '../dto/entity/purchase-order.dto';
 import { PurchaseOrderCountsDto } from '../dto/entity/purchase-order-counts.dto';
@@ -86,7 +90,7 @@ export interface PurchaseOrderForPurchase {
   supplierId: string;
   paymentTermId: string | null;
   currencyCode: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   orderDate: string;
   orderDateFixed: boolean;
   status: typeof PurchaseOrderStatusValues.DRAFT | typeof PurchaseOrderStatusValues.CONFIRMED;
@@ -259,7 +263,7 @@ export class PurchaseOrdersDomainService {
     po: PurchaseOrderRow,
     supplier: PurchaseOrderSupplier,
     leCurrencyCode: string,
-    exchangeRate: number | undefined,
+    exchangeRate: ExchangeRatio | undefined,
   ): Promise<SuccessResponseDto> {
     this.assertSupplierChangeable(po);
 
@@ -301,7 +305,7 @@ export class PurchaseOrdersDomainService {
   // Changes the rate into the legal entity's currency of a foreign-currency PO until a receipt of it is posted
   async changeExchangeRate(
     po: PurchaseOrderRow,
-    exchangeRate: number,
+    exchangeRate: ExchangeRatio,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
     this.assertNotInApproval(po, 'Cannot Change Exchange Rate');
@@ -314,12 +318,15 @@ export class PurchaseOrdersDomainService {
     }
 
     await this.repository.update(po.id, { exchangeRate });
-    this.logger.log(`Changed PO ${po.poNumber} exchange rate to ${exchangeRate}`);
+    this.logger.log(
+      `Changed PO ${po.poNumber} exchange rate to ${exchangeRatioText(exchangeRate, po.currencyCode, leCurrencyCode)}`,
+    );
     return { success: true, message: `Exchange rate updated for purchase order "${po.poNumber}".` };
   }
 
-  // Records 1 unit of another supplier currency in the PO currency; the caller converts its lines and syncs the total
-  async setConversionRate(po: PurchaseOrderRow, currencyCode: string, rate: number): Promise<string> {
+  // Records what another supplier currency is worth in the PO currency; the caller converts its lines and syncs the
+  // total
+  async setConversionRate(po: PurchaseOrderRow, currencyCode: string, rate: ExchangeRatio): Promise<ExchangeRatio> {
     this.assertNotInApproval(po, 'Cannot Change Conversion Rate');
     this.assertPricingUnlocked(po, 'Cannot Change Conversion Rate');
     if (currencyCode === po.currencyCode) {
@@ -329,9 +336,9 @@ export class PurchaseOrdersDomainService {
         errors: [{ field: 'currencyCode', message: 'Same as the PO currency' }],
       });
     }
-    const stored = new Decimal(rate).toFixed(6);
+    const stored = reducedExchangeRatio(rate);
     await this.repository.update(po.id, { conversionRates: { ...po.conversionRates, [currencyCode]: stored } });
-    this.logger.log(`Set PO ${po.poNumber} rate 1 ${currencyCode} = ${stored} ${po.currencyCode}`);
+    this.logger.log(`Set PO ${po.poNumber} rate ${exchangeRatioText(stored, currencyCode, po.currencyCode)}`);
     return stored;
   }
 
@@ -603,7 +610,7 @@ export class PurchaseOrdersDomainService {
     if (approvalCurrencyCode && approvalCurrencyCode !== po.currencyCode && approvalCurrencyCode === leCurrencyCode) {
       return {
         currencyCodes: [approvalCurrencyCode],
-        total: convertMinor(po.totalAmount, po.currencyCode, approvalCurrencyCode, po.exchangeRate),
+        total: convertMinorAt(po.totalAmount, po.currencyCode, approvalCurrencyCode, po.exchangeRate),
       };
     }
     return { currencyCodes: [po.currencyCode], total: po.totalAmount };
@@ -689,13 +696,17 @@ export class PurchaseOrdersDomainService {
     });
   }
 
-  // Returns the rate a PO stores: 1 in the legal entity's own currency, the given one in any other
-  resolveExchangeRateOrThrow(currencyCode: string, leCurrencyCode: string, exchangeRate: number | undefined): number {
-    if (currencyCode === leCurrencyCode) return 1;
-    if (exchangeRate !== undefined) return exchangeRate;
+  // Returns the rate a PO stores: one to one in the legal entity's own currency, the given one in any other
+  resolveExchangeRateOrThrow(
+    currencyCode: string,
+    leCurrencyCode: string,
+    exchangeRate: ExchangeRatio | undefined,
+  ): ExchangeRatio {
+    if (currencyCode === leCurrencyCode) return UNIT_EXCHANGE_RATIO;
+    if (exchangeRate !== undefined) return reducedExchangeRatio(exchangeRate);
     throw new ValidationException({
       label: 'Exchange Rate Required',
-      detail: `The order is in ${currencyCode}; enter how much 1 ${currencyCode} is in ${leCurrencyCode}.`,
+      detail: `The order is in ${currencyCode}; enter what ${currencyCode} is worth in ${leCurrencyCode}.`,
       errors: [{ field: 'exchangeRate', message: `1 ${currencyCode} in ${leCurrencyCode}` }],
     });
   }

@@ -23,7 +23,7 @@ const row = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): InvoiceableGo
     poSupplierId: 'sup-1',
     poPurchasingOrganizationId: 'pog-1',
     poCurrencyCode: 'INR',
-    poExchangeRate: 1,
+    poExchangeRate: { fromUnits: 1, toUnits: 1 },
     purchaseOrderItemId: 'poi-1',
     poUomQty: 10,
     poPrimaryUomQty: 100,
@@ -78,7 +78,7 @@ describe('SelfBillingService.draftForReceipt', () => {
         documentNumber: 'SBI-202611-0001',
         documentDate: '2026-11-20',
         currencyCode: 'INR',
-        exchangeRate: 1,
+        exchangeRate: { fromUnits: 1, toUnits: 1 },
       },
       site,
       'SELF_INVOICED',
@@ -90,8 +90,8 @@ describe('SelfBillingService.draftForReceipt', () => {
   it('drafts one self-invoice per order currency and rate', async () => {
     const { service } = setup([
       row(),
-      row({ purchaseOrderId: 'po-2', poCurrencyCode: 'USD', poExchangeRate: 83 }),
-      row({ purchaseOrderId: 'po-3', poCurrencyCode: 'USD', poExchangeRate: 84 }),
+      row({ purchaseOrderId: 'po-2', poCurrencyCode: 'USD', poExchangeRate: { fromUnits: 1, toUnits: 83 } }),
+      row({ purchaseOrderId: 'po-3', poCurrencyCode: 'USD', poExchangeRate: { fromUnits: 1, toUnits: 84 } }),
     ]);
     await expect(service.draftForReceipt('gr-1', site)).resolves.toHaveLength(3);
   });

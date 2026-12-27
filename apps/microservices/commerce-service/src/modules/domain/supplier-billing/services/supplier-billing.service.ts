@@ -12,7 +12,10 @@ import {
 import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  type ExchangeRatio,
+  isUnitExchangeRatio,
   parties,
+  reducedExchangeRatio,
   SELF_INVOICED_PURCHASE_TYPES,
   type SupplierBilling,
   type SupplierBillingDocumentType,
@@ -23,6 +26,7 @@ import {
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
   supplierBilling,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import { InvoiceableDeliveryCostDto } from '../dto/entity/invoiceable-delivery-cost.dto';
 import {
@@ -158,7 +162,7 @@ export class SupplierBillingDomainService {
       documentDate: input.documentDate,
       taxDate: input.documentDate,
       currencyCode: input.currencyCode,
-      exchangeRate: 1,
+      exchangeRate: UNIT_EXCHANGE_RATIO,
       paymentTermId: input.payment ? input.payment.paymentTermId : null,
       dueDate: input.payment ? input.payment.dueDate : null,
       paymentStatus: input.payment ? SupplierBillingPaymentStatusValues.UNPAID : null,
@@ -212,7 +216,7 @@ export class SupplierBillingDomainService {
       documentDate: input.documentDate,
       taxDate: input.documentDate,
       currencyCode: invoice.currencyCode,
-      exchangeRate: 1,
+      exchangeRate: UNIT_EXCHANGE_RATIO,
       ...(invoice.paymentTermId === null
         ? { paymentTermId: null, dueDate: null, paymentStatus: null }
         : { paymentTermId: invoice.paymentTermId, dueDate: input.documentDate }),
@@ -593,20 +597,20 @@ export class SupplierBillingDomainService {
   private resolveExchangeRateOrThrow(
     currencyCode: string,
     leCurrencyCode: string,
-    exchangeRate: number | undefined,
-  ): number {
-    if (currencyCode === leCurrencyCode) return 1;
-    if (exchangeRate !== undefined) return exchangeRate;
+    exchangeRate: ExchangeRatio | undefined,
+  ): ExchangeRatio {
+    if (currencyCode === leCurrencyCode) return UNIT_EXCHANGE_RATIO;
+    if (exchangeRate !== undefined) return reducedExchangeRatio(exchangeRate);
     throw new ValidationException({
       label: 'Exchange Rate Required',
-      detail: `The invoice is in ${currencyCode}; enter how much 1 ${currencyCode} is in ${leCurrencyCode}.`,
+      detail: `The invoice is in ${currencyCode}; enter what ${currencyCode} is worth in ${leCurrencyCode}.`,
       errors: [{ field: 'exchangeRate', message: `1 ${currencyCode} in ${leCurrencyCode}` }],
     });
   }
 
   // An invoice in the legal entity's own currency converts at 1; only a foreign-currency invoice takes another rate
-  private assertExchangeRateFits(currencyCode: string, leCurrencyCode: string, exchangeRate: number): void {
-    if (currencyCode !== leCurrencyCode || exchangeRate === 1) return;
+  private assertExchangeRateFits(currencyCode: string, leCurrencyCode: string, exchangeRate: ExchangeRatio): void {
+    if (currencyCode !== leCurrencyCode || isUnitExchangeRatio(exchangeRate)) return;
     throw new BadRequestException({
       label: 'Exchange rate is 1',
       detail: `The invoice is in ${leCurrencyCode}, the legal entity's currency, so its exchange rate is always 1.`,

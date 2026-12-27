@@ -14,7 +14,7 @@ beforeAll(() => Logger.overrideLogger(false));
 const invoice = (overrides: Partial<HoldInvoiceFacts> = {}): HoldInvoiceFacts => ({
   id: 'inv-1',
   currencyCode: 'INR',
-  exchangeRate: 1,
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   priceTolerancePct: 0,
   estimatedPriceTolerancePct: null,
   qtyTolerancePct: 0,
@@ -33,7 +33,7 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   freePrimaryQty: 10,
   unitPrice: 5000n,
   poNumber: 'PO-1',
-  poExchangeRate: 1,
+  poExchangeRate: { fromUnits: 1, toUnits: 1 },
   poUnitPrice: 5000n,
   poIsEstimatedPrice: false,
   poUomQty: 10,
@@ -134,9 +134,15 @@ describe('SupplierBillingHoldsDomainService.evaluate', () => {
   });
 
   it('holds a line whose order converts at another rate than the invoice', () => {
-    expect(codes(service.evaluate(invoice({ exchangeRate: 83.5 }), [line({ poExchangeRate: 83 })], 'INR'))).toEqual([
-      'RATE_DIFFERS',
-    ]);
+    expect(
+      codes(
+        service.evaluate(
+          invoice({ exchangeRate: { fromUnits: 2, toUnits: 167 } }),
+          [line({ poExchangeRate: { fromUnits: 1, toUnits: 83 } })],
+          'INR',
+        ),
+      ),
+    ).toEqual(['RATE_DIFFERS']);
   });
 
   it('notes a short shelf life without blocking payment', () => {
@@ -162,7 +168,7 @@ describe('SupplierBillingHoldsDomainService.evaluate', () => {
   it('never raises the later-phase receipt holds', () => {
     const all = codes(
       service.evaluate(
-        invoice({ exchangeRate: 2 }),
+        invoice({ exchangeRate: { fromUnits: 1, toUnits: 2 } }),
         [
           line({
             unitPrice: 9000n,

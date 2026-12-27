@@ -17,7 +17,7 @@ const order = {
   supplierId: 'supplier-1',
   purchasingOrganizationId: 'porg-1',
   currencyCode: 'INR',
-  exchangeRate: 1,
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   orderDate: '2026-12-27',
   supplyingSiteId: null,
 };
@@ -209,7 +209,7 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       payeeSupplierId: 'carrier-1',
       value: 1_000n,
       currencyCode: 'USD',
-      exchangeRate: 80,
+      exchangeRate: { fromUnits: 1, toUnits: 80 },
       primaryUomQty: 100,
       freePrimaryQty: 0,
       receivedPrimaryQty: 0,

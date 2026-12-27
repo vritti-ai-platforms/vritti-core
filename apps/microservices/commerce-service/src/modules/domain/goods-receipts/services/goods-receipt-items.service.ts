@@ -4,9 +4,14 @@ import { type TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
-import { convertMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { GoodsReceiptStatusValues, goodsReceiptItems, InboundDeliverySourceValues, inventoryItems } from '@/db/schema';
+import {
+  convertMinorAt,
+  GoodsReceiptStatusValues,
+  goodsReceiptItems,
+  InboundDeliverySourceValues,
+  inventoryItems,
+} from '@/db/schema';
 import { GoodsReceiptItemDto } from '../dto/entity/goods-receipt-item.dto';
 import { GoodsReceiptItemsCostDto } from '../dto/entity/goods-receipt-items-cost.dto';
 import type { GoodsReceiptTreeNode } from '../dto/entity/goods-receipt-tree.dto';
@@ -146,7 +151,7 @@ export class GoodsReceiptItemsDomainService {
     const items = await this.itemsRepository.findByReceiptId(goodsReceiptId);
     return items.map((item) => {
       const lineTotal = new Decimal(
-        convertMinor(item.poTotalPrice, item.poCurrencyCode, leCurrencyCode, item.poExchangeRate).toString(),
+        convertMinorAt(item.poTotalPrice, item.poCurrencyCode, leCurrencyCode, item.poExchangeRate).toString(),
       );
       const expectedPrimaryQty = new Decimal(item.poPrimaryUomQty).plus(item.poFreePrimaryQty);
       const acceptedQty = new Decimal(item.receivedQty).minus(item.rejectedQuantity);

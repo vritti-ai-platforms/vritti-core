@@ -16,6 +16,7 @@ import {
   type PurchaseOrderDeliveryCost,
 } from '@/schemas/delivery-costs';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { linesLockedReason } from '../line-items/LineItemsTab';
 import { AddDeliveryCostDialog, ChangeReceiptPayeeDialog, EditDeliveryCostDialog } from './DeliveryCostDialogs';
@@ -82,7 +83,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
               label="Total"
               type="currency"
               value={data.totalAmount}
-              exchangeRate={purchaseOrder.exchangeRate}
+              exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)}
             />
           </CardContent>
         </Card>

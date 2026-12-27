@@ -20,12 +20,12 @@ const slice: CostingSlice = {
   unitPrice: 1200n,
   discountAmount: 0n,
   currencyCode: 'INR',
-  exchangeRate: 1,
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   orderedPrimaryQty: 100,
   orderedFreePrimaryQty: 0,
   orderedTotalPrice: 10000n,
   orderCurrencyCode: 'INR',
-  orderExchangeRate: 1,
+  orderExchangeRate: { fromUnits: 1, toUnits: 1 },
   invoicedReceiptPrimaryQty: 100,
   receivedPrimaryQty: 100,
   quantId: 'quant-1',
@@ -38,7 +38,7 @@ const charge: ChargeLine = {
   unitPrice: 500n,
   discountAmount: 0n,
   currencyCode: 'INR',
-  exchangeRate: 1,
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
 };
 
 const quants: ReceiptQuant[] = [
@@ -58,7 +58,7 @@ const deliveryCostLine: DeliveryCostLine = {
   unitPrice: 700n,
   discountAmount: 0n,
   currencyCode: 'INR',
-  exchangeRate: 1,
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   settledQuantity: 50,
   category: 'FREIGHT',
   goodsReceiptItemId: 'gri-1',

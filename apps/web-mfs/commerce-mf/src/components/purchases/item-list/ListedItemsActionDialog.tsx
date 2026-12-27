@@ -18,6 +18,7 @@ import {
   type ReleasePurchaseItemsFormData,
   releasePurchaseItemsSchema,
 } from '@/schemas/purchases';
+import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { ProcessingPurchasesBinding } from '../bindings';
 
 const RATE_REQUIRED_LABEL = 'Exchange Rate Required';
@@ -112,7 +113,9 @@ function useListedActionErrors(rows: PurchaseItemListRow[], idField: 'itemIds' |
 
 // The rates given, or none when no input is shown
 function ratesOf(data: ReleasePurchaseItemsFormData) {
-  return data.exchangeRates.length > 0 ? data.exchangeRates : undefined;
+  return data.exchangeRates.length > 0
+    ? data.exchangeRates.map((rate) => ({ ...rate, rate: ratioOfRate(rate.rate) }))
+    : undefined;
 }
 
 // Releases the picked rows' items across their purchases: each joins its suppliers' draft POs at its purchase's site,

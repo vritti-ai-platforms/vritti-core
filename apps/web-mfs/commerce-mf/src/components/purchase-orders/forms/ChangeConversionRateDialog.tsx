@@ -1,5 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
-import { isCurrencyCode } from '@vritti/quantum-ui/currency';
+import { type CurrencyCode, isCurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
@@ -12,6 +12,7 @@ import {
   type SetPurchaseOrderConversionRateFormData,
   setPurchaseOrderConversionRateSchema,
 } from '@/schemas/purchase-orders';
+import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface ChangeConversionRateDialogProps {
@@ -30,9 +31,14 @@ export const ChangeConversionRateDialog: React.FC<ChangeConversionRateDialogProp
 }) => {
   const currencies = Object.keys(purchaseOrder.conversionRates).filter(isCurrencyCode);
   const [first] = currencies;
+  // What one unit of a currency is worth on the order, as its form shows it
+  const storedRateOf = (currencyCode: CurrencyCode) => {
+    const ratio = purchaseOrder.conversionRates[currencyCode];
+    return ratio ? rateOfRatio(ratio) : undefined;
+  };
   const form = useForm<SetPurchaseOrderConversionRateFormData>({
     resolver: zodResolver(setPurchaseOrderConversionRateSchema),
-    defaultValues: { currencyCode: first, rate: Number(purchaseOrder.conversionRates[first]) },
+    defaultValues: { currencyCode: first, rate: storedRateOf(first) },
   });
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
   const mutation = binding.useSetConversionRate({ onSuccess });
@@ -42,15 +48,19 @@ export const ChangeConversionRateDialog: React.FC<ChangeConversionRateDialogProp
       form={form}
       mutation={mutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ id: purchaseOrder.id, currencyCode: data.currencyCode, rate: data.rate })}
+      transformSubmit={(data) => ({
+        id: purchaseOrder.id,
+        currencyCode: data.currencyCode,
+        rate: ratioOfRate(data.rate),
+      })}
     >
       <CurrencySelector
         name="currencyCode"
         includeCodes={currencies}
         disabled={currencies.length < 2}
         onOptionSelect={(option) => {
-          const rate = option && isCurrencyCode(option.value) ? purchaseOrder.conversionRates[option.value] : undefined;
-          if (rate) form.setValue('rate', Number(rate));
+          const rate = option && isCurrencyCode(option.value) ? storedRateOf(option.value) : undefined;
+          if (rate !== undefined) form.setValue('rate', rate);
         }}
       />
       <TextField

@@ -11,6 +11,7 @@ import {
   changePurchaseOrderExchangeRateSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
+import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 
 interface ChangeExchangeRateDialogProps {
@@ -30,7 +31,7 @@ export const ChangeExchangeRateDialog: React.FC<ChangeExchangeRateDialogProps> =
   const leCurrencyCode = useWorkspaceCurrency();
   const form = useForm<ChangePurchaseOrderExchangeRateFormData>({
     resolver: zodResolver(changePurchaseOrderExchangeRateSchema),
-    defaultValues: { exchangeRate: purchaseOrder.exchangeRate },
+    defaultValues: { exchangeRate: rateOfRatio(purchaseOrder.exchangeRate) },
   });
   const mutation = binding.useChangeExchangeRate({ onSuccess });
 
@@ -40,7 +41,7 @@ export const ChangeExchangeRateDialog: React.FC<ChangeExchangeRateDialogProps> =
       mutation={mutation}
       resetOnSuccess={false}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ id: purchaseOrder.id, exchangeRate: data.exchangeRate })}
+      transformSubmit={(data) => ({ id: purchaseOrder.id, exchangeRate: ratioOfRate(data.exchangeRate) })}
     >
       <TextField
         name="exchangeRate"

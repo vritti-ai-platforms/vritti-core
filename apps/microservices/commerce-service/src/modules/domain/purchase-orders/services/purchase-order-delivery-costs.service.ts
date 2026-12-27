@@ -2,11 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import { CurrencyAmountDto, convertMinor } from '@vritti/api-sdk/money';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type CostCategory,
   CostCategoryValues,
+  convertMinorAt,
   type DeliveryCostRule,
   type DeliveryCostShare,
   deliveryCostReceived,
@@ -196,7 +197,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
           move.acceptedPrimaryQty,
         );
         if (value <= 0n) continue;
-        const stockValue = convertMinor(value, share.currencyCode, leCurrencyCode, share.exchangeRate);
+        const stockValue = convertMinorAt(value, share.currencyCode, leCurrencyCode, share.exchangeRate);
         receipts.push({
           purchaseOrderId: share.purchaseOrderId,
           itemDeliveryCostId: share.itemDeliveryCostId,

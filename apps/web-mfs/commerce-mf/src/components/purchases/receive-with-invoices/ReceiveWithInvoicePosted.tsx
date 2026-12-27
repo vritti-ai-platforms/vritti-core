@@ -13,6 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { DocumentBadge } from '@/components/DocumentBadge';
 import type { ReceiveWithInvoiceDetail } from '@/schemas/receive-with-invoices';
 import { SupplierBillingHoldStatusValues } from '@/schemas/supplier-billing';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { ReceivingBinding } from '../bindings';
 import { PartOfPurchaseChips } from '../PartOfPurchaseChips';
@@ -93,7 +94,7 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
               <DetailField
                 label={`1 ${invoice.currencyCode} in ${leCurrencyCode}`}
                 type="number"
-                value={invoice.exchangeRate}
+                value={invoice.exchangeRate ? rateOfRatio(invoice.exchangeRate) : undefined}
               />
             )}
             <DetailField label="Received" type="dateTime" value={invoice.receivedDate} />
@@ -133,7 +134,7 @@ export const ReceiveWithInvoicePosted: React.FC<ReceiveWithInvoicePostedProps> =
 
       <ReceiveWithInvoiceTotalsCard
         totals={receiveWithInvoiceTotals(invoice.lines, invoice.currencyCode)}
-        exchangeRate={isForeign ? invoice.exchangeRate : undefined}
+        exchangeRate={isForeign && invoice.exchangeRate ? rateOfRatio(invoice.exchangeRate) : undefined}
       />
 
       <Card>

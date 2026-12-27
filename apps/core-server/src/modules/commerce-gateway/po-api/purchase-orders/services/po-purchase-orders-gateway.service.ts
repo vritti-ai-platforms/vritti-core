@@ -316,7 +316,9 @@ export class PoPurchaseOrdersGatewayService {
   }
   // Changes the exchange rate of a purchase order in another currency than the legal entity's
   async changeExchangeRate(id: string, dto: ChangePurchaseOrderExchangeRateDto): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchaseOrders.changeExchangeRate — id: ${id}, rate: ${dto.exchangeRate}`);
+    this.logger.log(
+      `po.purchaseOrders.changeExchangeRate — id: ${id}, rate: ${dto.exchangeRate.fromUnits}:${dto.exchangeRate.toUnits}`,
+    );
     return this.nats.send('commerce', 'po.purchaseOrders.changeExchangeRate', { id, ...dto });
   }
   // Sets the rate from another of the supplier's currencies into the PO currency

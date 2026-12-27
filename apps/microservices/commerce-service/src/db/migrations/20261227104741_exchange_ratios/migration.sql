@@ -1,0 +1,5 @@
+ALTER TABLE "commerce"."purchase_orders" ADD COLUMN "exchange_ratio" jsonb DEFAULT '{"fromUnits":1,"toUnits":1}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_orders" ADD COLUMN "conversion_ratios" jsonb DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing" ADD COLUMN "exchange_ratio" jsonb DEFAULT '{"fromUnits":1,"toUnits":1}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."purchase_orders" ADD CONSTRAINT "purchase_orders_exchange_ratio_chk" CHECK (("exchange_ratio"->>'fromUnits')::int > 0 and ("exchange_ratio"->>'toUnits')::int > 0);--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_billing" ADD CONSTRAINT "supplier_billing_exchange_ratio_chk" CHECK (("exchange_ratio"->>'fromUnits')::int > 0 and ("exchange_ratio"->>'toUnits')::int > 0);

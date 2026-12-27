@@ -23,6 +23,7 @@ import {
   type UpdatePurchaseOrderItemFormData,
 } from '@/schemas/purchase-orders';
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
@@ -184,7 +185,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
           <ConversionPreview
             price={unitPrice}
             poCurrencyCode={purchaseOrder.currencyCode}
-            rate={sourceRate ? Number(sourceRate) : undefined}
+            rate={sourceRate ? rateOfRatio(sourceRate) : undefined}
           />
         )}
       </FormSection>

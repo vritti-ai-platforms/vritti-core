@@ -15,6 +15,7 @@ import {
   SupplierBillingSourceValues,
   SupplierBillingStatusValues,
 } from '@/schemas/supplier-billing';
+import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import type { SupplierBillingBinding } from '../bindings';
 
 interface EditSupplierBillingDialogProps {
@@ -42,7 +43,7 @@ export const EditSupplierBillingDialog: React.FC<EditSupplierBillingDialogProps>
       documentNumber: invoice.documentNumber,
       documentDate: invoice.documentDate,
       taxDate: invoice.taxDate,
-      exchangeRate: invoice.exchangeRate,
+      exchangeRate: rateOfRatio(invoice.exchangeRate),
       notes: invoice.notes ?? '',
     },
   });
@@ -63,7 +64,7 @@ export const EditSupplierBillingDialog: React.FC<EditSupplierBillingDialogProps>
           ...data,
           notes: data.notes || null,
           ...(isDraft ? { taxDate } : {}),
-          ...(foreignCurrency ? { exchangeRate } : {}),
+          ...(foreignCurrency && exchangeRate !== undefined ? { exchangeRate: ratioOfRate(exchangeRate) } : {}),
         },
       })}
     >

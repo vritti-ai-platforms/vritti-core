@@ -10,6 +10,8 @@ import type { OrderItemPriceData } from '@/schemas/orders';
 import type { LinePriceSource, PurchaseRef, PurchaseType } from '@/schemas/purchases';
 import type { SupplierBillingHoldCode, SupplierBillingStatus } from '@/schemas/supplier-billing';
 import type { LastOrderRef } from '@/schemas/suppliers';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
+import { exchangeRateField } from './exchange-rate';
 
 export const PurchaseOrderStatusValues = {
   PENDING_APPROVAL: 'PENDING_APPROVAL',
@@ -109,8 +111,8 @@ export interface PurchaseOrderData {
   paymentTermId: string | null;
   purchases: PurchaseRef[];
   currencyCode: CurrencyCode;
-  exchangeRate: number;
-  conversionRates: Partial<Record<CurrencyCode, string>>;
+  exchangeRate: ExchangeRatio;
+  conversionRates: Partial<Record<CurrencyCode, ExchangeRatio>>;
   orderDate: string;
   taxDate: string;
   latestExpectedDeliveryDate: string | null;
@@ -213,7 +215,7 @@ export type PurchaseOrderSelectSort = 'poNumber' | 'newest';
 
 export interface PurchaseOrderSelectFields {
   currencyCode: CurrencyCode;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
 }
 
 export type PurchaseOrderItemSelectSource = 'id' | 'name' | 'tracking' | 'categoryId';
@@ -286,7 +288,7 @@ export interface CreatePurchaseOrderPayload {
   supplierId: string;
   siteId?: string;
   currencyCode: CurrencyCode;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
   orderDate: string;
   taxDate: string;
   notes?: string;
@@ -342,7 +344,7 @@ export interface AddPurchaseOrderItemPayload {
   // Left out on an order to one of our own sites, whose lines the supplying company's catalog prices
   unitPrice?: CurrencyValue;
   isEstimatedPrice: boolean;
-  conversionRate?: number;
+  conversionRate?: ExchangeRatio;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
   hasScheme: boolean;
@@ -376,18 +378,18 @@ export interface UpdatePurchaseOrderTaxDatePayload {
 export interface ChangePurchaseOrderSupplierPayload {
   id: string;
   supplierId: string;
-  exchangeRate?: number;
+  exchangeRate?: ExchangeRatio;
 }
 
 export interface ChangePurchaseOrderExchangeRatePayload {
   id: string;
-  exchangeRate: number;
+  exchangeRate: ExchangeRatio;
 }
 
 export interface SetPurchaseOrderConversionRatePayload {
   id: string;
   currencyCode: CurrencyCode;
-  rate: number;
+  rate: ExchangeRatio;
 }
 
 export interface UpdatePurchaseOrderStatusPayload {
@@ -436,7 +438,7 @@ export function buildCreatePurchaseOrderSchema({
     supplierId: z.uuid('Supplier is required'),
     siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
     currencyCode: currencyCodeField,
-    exchangeRate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
+    exchangeRate: exchangeRateField(),
     orderDate: z.string({ error: 'Order date is required' }).min(1, 'Order date is required'),
     taxDate: taxDateField,
     notes: z.string(),
@@ -487,7 +489,7 @@ export function buildAddPurchaseOrderItemSchema(orderDate: string, toOwnSite: bo
       unitPrice: unitPriceField(toOwnSite),
       isEstimatedPrice: z.boolean(),
       rateCurrency: zodCurrencyCode().optional(),
-      conversionRate: zodNumericField({ positive: true, nonZero: true }).optional(),
+      conversionRate: exchangeRateField().optional(),
       expectedDeliveryDate: z.string().nullish(),
       ...poSchemeShape,
     })
@@ -549,13 +551,13 @@ export type UpdatePurchaseOrderItemFormData = z.infer<ReturnType<typeof buildUpd
 
 export const setPurchaseOrderConversionRateSchema = z.object({
   currencyCode: currencyCodeField,
-  rate: zodNumericField({ required: 'Rate is required', positive: true, nonZero: true }),
+  rate: exchangeRateField('Rate is required'),
 });
 
 export type SetPurchaseOrderConversionRateFormData = z.infer<typeof setPurchaseOrderConversionRateSchema>;
 
 export const changePurchaseOrderExchangeRateSchema = z.object({
-  exchangeRate: zodNumericField({ required: 'Exchange rate is required', positive: true, nonZero: true }),
+  exchangeRate: exchangeRateField(),
 });
 
 export type ChangePurchaseOrderExchangeRateFormData = z.infer<typeof changePurchaseOrderExchangeRateSchema>;
@@ -599,7 +601,7 @@ export const changePurchaseOrderSupplierSchema = z
   .object({
     supplierId: z.uuid('Supplier is required'),
     rateCurrency: zodCurrencyCode().optional(),
-    exchangeRate: zodNumericField({ positive: true, nonZero: true }).optional(),
+    exchangeRate: exchangeRateField().optional(),
   })
   .superRefine((data, ctx) => {
     if (!data.rateCurrency || data.exchangeRate != null) return;
