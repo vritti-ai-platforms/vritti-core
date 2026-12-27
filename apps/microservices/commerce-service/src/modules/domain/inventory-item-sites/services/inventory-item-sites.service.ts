@@ -37,6 +37,7 @@ import {
   itemSiteStock,
   type SiteItemUsage,
 } from '../repositories/inventory-item-sites.repository';
+import { type LegalEntityValuation, startingValuationOf } from './starting-valuation';
 
 type Replenishment = Pick<InventoryItemSite, 'replenishment' | 'safetyStock' | 'reorderPoint' | 'maxStock'>;
 
@@ -77,10 +78,14 @@ export class InventoryItemSitesDomainService {
 
   constructor(private readonly repository: InventoryItemSitesDomainRepository) {}
 
-  // Adds the item to a site with how it is replenished there, which lets the site buy and stock it; the request's legal
-  // entity stamps the row. It takes the given purchasing group, else the one a reference site buys the item through,
-  // else the organization's default
-  async create(dto: CreateSiteItemDto, defaultPurchasingGroupId: string): Promise<InventoryItemSite> {
+  // Adds the item to a site with how it is replenished and valued there, which lets the site buy and stock it; the
+  // request's legal entity stamps the row. It takes the given purchasing group, else the one a reference site buys the
+  // item through, else the organization's default; and the legal entity's price control where none is given
+  async create(
+    dto: CreateSiteItemDto,
+    defaultPurchasingGroupId: string,
+    legalEntity: LegalEntityValuation,
+  ): Promise<InventoryItemSite> {
     const existing = await this.repository.findByCompositeKey(dto.inventoryItemId, dto.siteId);
     if (existing) throw new ConflictException('The site already carries this item.');
     const purchasingGroupId =
@@ -88,20 +93,38 @@ export class InventoryItemSitesDomainService {
       (dto.referenceSiteId ? await this.purchasingGroupAt(dto.inventoryItemId, dto.referenceSiteId) : null) ??
       defaultPurchasingGroupId;
     const allowsDecimal = await this.repository.findUnitAllowsDecimal(dto.inventoryItemId);
+    const { valuation, errors } = startingValuationOf(
+      dto,
+      await this.repository.findTracking(dto.inventoryItemId),
+      legalEntity,
+    );
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        label: 'Valuation Needs Attention',
+        detail: 'How the site is to value the item is not complete.',
+        errors,
+      });
+    }
     const entity = await this.repository.create({
       inventoryItemId: dto.inventoryItemId,
       siteId: dto.siteId,
       purchasingGroupId,
       ...this.replenishmentOf(dto, allowsDecimal),
+      ...valuation,
     });
     this.logger.log(`Added inventory item ${dto.inventoryItemId} to site ${entity.siteId}`);
     return entity;
   }
 
   // Adds the given items to the request's site, each with how it is restocked there under the same rules as a single
-  // add and bought by the given purchasing group; refused whole, naming each item that is missing, already carried or
-  // has invalid levels, so nothing is written unless every item can be added
-  async createMany(items: BulkCreateSiteItemDto[], purchasingGroupId: string): Promise<SuccessResponseDto> {
+  // add, bought by the given purchasing group and valued as its legal entity values new items; refused whole, naming
+  // each item that is missing, already carried, has invalid levels or lacks the price it is to be valued at, so nothing
+  // is written unless every item can be added
+  async createMany(
+    items: BulkCreateSiteItemDto[],
+    purchasingGroupId: string,
+    legalEntity: LegalEntityValuation,
+  ): Promise<SuccessResponseDto> {
     const found = new Map(
       (await this.repository.findItemsToAdd(items.map((item) => item.inventoryItemId))).map((row) => [
         row.inventoryItemId,
@@ -125,11 +148,17 @@ export class InventoryItemSitesDomainService {
         errors.push({ field, message: this.rowLevelMessage(levelErrors, target.uomSymbol) });
         return [];
       }
+      const starting = startingValuationOf(item, target.tracking, legalEntity);
+      if (starting.errors.length > 0) {
+        errors.push({ field, message: starting.errors.map((error) => error.message).join('; ') });
+        return [];
+      }
       return [
         {
           inventoryItemId: item.inventoryItemId,
           purchasingGroupId,
           ...this.replenishmentOf(item, target.uomAllowDecimal),
+          ...starting.valuation,
         },
       ];
     });

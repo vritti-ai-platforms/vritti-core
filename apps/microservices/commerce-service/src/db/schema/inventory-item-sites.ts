@@ -1,7 +1,19 @@
 import { FilterOperators } from '@vritti/api-sdk/conditions';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
 import { and, eq, inArray, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
-import { bigint, boolean, check, decimal, index, text, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  decimal,
+  index,
+  QueryBuilder,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, siteDocumentColumns, siteDocumentPolicies } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import {
@@ -39,6 +51,8 @@ export const inventoryItemSites = commerceSchema.table(
       .references(() => purchasingGroups.id, { onDelete: 'restrict' }),
     priceControl: priceControlEnum('price_control').notNull().default(PriceControlValues.MOVING_AVERAGE),
     valuationPrice: bigint('valuation_price', { mode: 'bigint' }),
+    valuedPerBatch: boolean('valued_per_batch').notNull().default(false),
+    stockValue: bigint('stock_value', { mode: 'bigint' }).notNull().default(0n),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -65,12 +79,30 @@ export const inventoryItemSites = commerceSchema.table(
       'inventory_item_sites_valuation_price_chk',
       sql`${table.valuationPrice} is null or ${table.valuationPrice} > 0`,
     ),
+    check('inventory_item_sites_stock_value_chk', sql`${table.stockValue} >= 0`),
+    check(
+      'inventory_item_sites_valued_per_batch_chk',
+      sql`not ${table.valuedPerBatch} or ${table.priceControl} = ${PriceControlValues.MOVING_AVERAGE}`,
+    ),
     ...siteDocumentPolicies({ purchasingOrgUpdates: true }),
   ],
 );
 
 export type InventoryItemSite = typeof inventoryItemSites.$inferSelect;
 export type NewInventoryItemSite = typeof inventoryItemSites.$inferInsert;
+
+// What the joined site's stock of the item is worth, in minor units of its legal entity's currency; 0 where the site
+// does not carry the item
+export const siteItemStockValue = sql<string>`coalesce(${inventoryItemSites.stockValue}, 0)`;
+
+// What one site's stock of one item is worth, read per row of a query that does not join how the site carries it
+export function itemStockValueAtSite(inventoryItemId: AnyPgColumn, siteId: AnyPgColumn) {
+  const value = new QueryBuilder()
+    .select({ value: inventoryItemSites.stockValue })
+    .from(inventoryItemSites)
+    .where(and(eq(inventoryItemSites.inventoryItemId, inventoryItemId), eq(inventoryItemSites.siteId, siteId)));
+  return sql<string>`coalesce((${value}), 0)`;
+}
 
 // Where a site's on-hand quantity of an item sits: against its levels when it is replenished to a reorder point, only
 // in or out of stock when it is bought by hand

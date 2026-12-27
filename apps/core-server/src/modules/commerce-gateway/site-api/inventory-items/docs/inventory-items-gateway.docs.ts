@@ -16,6 +16,7 @@ import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto
 import { ItemValuationResponseDto } from '@commerce/inventory-item-sites/dto/response/item-valuation-response.dto';
 import { SiteInventoryItemCountsResponseDto } from '@commerce/inventory-item-sites/dto/response/site-inventory-item-counts-response.dto';
 import { SiteItemCandidateTableResponseDto } from '@commerce/inventory-item-sites/dto/response/site-item-candidate-table-response.dto';
+import { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import { AddSourcingRulesDto } from '@commerce/supplier-items/dto/request/add-sourcing-rules.dto';
 import { DeleteSitePurchasingDataDto } from '@commerce/supplier-items/dto/request/delete-site-purchasing-data.dto';
 import { MoveSourcingRuleDto } from '@commerce/supplier-items/dto/request/move-sourcing-rule.dto';
@@ -98,6 +99,16 @@ export function ApiFindValuation() {
     ApiParam({ name: 'id', description: 'Inventory item ID' }),
     ApiResponse({ status: 200, type: ItemValuationResponseDto }),
     ApiResponse({ status: 404, description: 'The site does not carry this item.' }),
+  );
+}
+
+export function ApiFindValuationDefault() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the price control new items start with at the site',
+      description: "The site's legal entity sets it; an item added to the site keeps it unless another is asked for.",
+    }),
+    ApiResponse({ status: 200, type: ValuationDefaultResponseDto }),
   );
 }
 

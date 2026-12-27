@@ -21,6 +21,7 @@ import { LeInboundDeliveriesGatewayService } from './le-api/inbound-deliveries/s
 import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/services/inventory-item-prices-gateway.service';
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
 import { LePurchaseOrdersGatewayService } from './le-api/purchase-orders/services/purchase-orders-gateway.service';
+import { LeStockValuationGatewayService } from './le-api/stock-valuation/services/stock-valuation-gateway.service';
 import { SupplierBillingGatewayService } from './le-api/supplier-billing/services/supplier-billing-gateway.service';
 import { SuppliersGatewayService } from './le-api/suppliers/services/suppliers-gateway.service';
 import { CategoriesGatewayService } from './org-api/categories/services/categories-gateway.service';
@@ -111,6 +112,7 @@ const services = [
   LeInventoryItemPricesGatewayService,
   LeInventoryItemsGatewayService,
   LePurchaseOrdersGatewayService,
+  LeStockValuationGatewayService,
   SupplierBillingGatewayService,
   SuppliersGatewayService,
   // Sales organization (so-api/)

@@ -1,3 +1,4 @@
+import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import 'reflect-metadata';
 import type { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import type { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
@@ -81,6 +82,7 @@ function setup(components: DeliveryItemComponent[]) {
     {} as InventoryItemQuantsDomainService,
     uomConversionsService,
     {} as InventoryItemLedgerDomainService,
+    {} as ItemValuationDomainService,
     {} as LocationsDomainRepository,
   );
   return { service, createAllocations, setItemAllocatedQuantity, findItemComponents };

@@ -219,7 +219,8 @@ describe('InventoryItemSitesDomainService.delete', () => {
 });
 
 describe('InventoryItemSitesDomainService bulk actions', () => {
-  const tablet = { uomSymbol: 'tab', uomAllowDecimal: false, atSite: false };
+  const tablet = { uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT' as const, atSite: false };
+  const legalEntity = { defaultPriceControl: 'MOVING_AVERAGE', currencyCode: 'INR' } as const;
 
   // A service over a repository that finds the given items to add and blocks or unblocks the given number of rows
   function serviceWith({ found = [] as ItemToAdd[], blocked = 0, unblocked = 0 }) {
@@ -251,6 +252,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
           { inventoryItemId: 'b', replenishment: 'REORDER_POINT', safetyStock: 0, reorderPoint: 2.5, maxStock: 10 },
         ],
         'group-default',
+        legalEntity,
       ),
     ).resolves.toEqual({ success: true, message: '2 items added to the site.' });
     expect(repository.findItemsToAdd).toHaveBeenCalledWith(['a', 'b']);
@@ -262,6 +264,9 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
         safetyStock: null,
         reorderPoint: null,
         maxStock: null,
+        priceControl: 'MOVING_AVERAGE',
+        valuedPerBatch: false,
+        valuationPrice: null,
       },
       {
         inventoryItemId: 'b',
@@ -270,6 +275,9 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
         safetyStock: 0,
         reorderPoint: 2.5,
         maxStock: 10,
+        priceControl: 'MOVING_AVERAGE',
+        valuedPerBatch: false,
+        valuationPrice: null,
       },
     ]);
   });
@@ -281,7 +289,9 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
         { ...tablet, inventoryItemId: 'b' },
       ],
     });
-    await expect(service.createMany([manual('a'), manual('b'), manual('c')], 'group-default')).rejects.toMatchObject({
+    await expect(
+      service.createMany([manual('a'), manual('b'), manual('c')], 'group-default', legalEntity),
+    ).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Items Need Attention',
         detail: '2 selected items cannot be added; fix or untick them and add again.',
@@ -308,6 +318,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
           { inventoryItemId: 'b', replenishment: 'REORDER_POINT', safetyStock: 25, reorderPoint: 20, maxStock: 15 },
         ],
         'group-default',
+        legalEntity,
       ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
@@ -329,6 +340,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
       service.createMany(
         [{ inventoryItemId: 'a', replenishment: 'REORDER_POINT', safetyStock: 0, reorderPoint: 10.5, maxStock: 20 }],
         'group-default',
+        legalEntity,
       ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
@@ -354,6 +366,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
           { inventoryItemId: 'c', replenishment: 'REORDER_POINT', safetyStock: 10, reorderPoint: 10, maxStock: 10 },
         ],
         'group-default',
+        legalEntity,
       ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
@@ -398,5 +411,32 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
     await expect(service.unblockMany({ inventoryItemIds: ['a'] })).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Not Blocked' }),
     });
+  });
+});
+
+describe('InventoryItemSitesDomainService bulk add valuation', () => {
+  it('names each item that lacks the standard price its legal entity values new items at', async () => {
+    const repository = {
+      findItemsToAdd: jest.fn().mockResolvedValue([
+        { inventoryItemId: 'a', uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT', atSite: false },
+        { inventoryItemId: 'b', uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT', atSite: false },
+      ]),
+      createMany: jest.fn().mockImplementation((rows: unknown[]) => Promise.resolve(rows)),
+    };
+    const service = new InventoryItemSitesDomainService(repository as unknown as InventoryItemSitesDomainRepository);
+    const standard = { defaultPriceControl: 'STANDARD', currencyCode: 'INR' } as const;
+    await expect(
+      service.createMany(
+        [
+          { inventoryItemId: 'a', replenishment: 'MANUAL' },
+          { inventoryItemId: 'b', replenishment: 'MANUAL', valuationPrice: { currency: 'INR', value: '20.50' } },
+        ],
+        'group-default',
+        standard,
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [{ field: 'items.a', message: 'A standard price is needed' }] }),
+    });
+    expect(repository.createMany).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,7 @@
+import type {
+  IssuePrice,
+  ItemValuationDomainService,
+} from '@domain/inventory-item-sites/services/item-valuation.service';
 import 'reflect-metadata';
 import type { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
 import type { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
@@ -46,7 +50,7 @@ const terms = (overrides: Partial<OutboundDeliveryTransferTerms> = {}): Outbound
   ...overrides,
 });
 
-function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
+function setup(deliveryTerms: OutboundDeliveryTransferTerms, issuePrices = new Map<string, IssuePrice>()) {
   const deliveriesService = {
     findTransferTermsOrThrow: jest.fn().mockResolvedValue(deliveryTerms),
     findItemRows: jest
@@ -118,6 +122,7 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
     createIntercompany: jest.fn().mockResolvedValue({ id: 'sb-1' }),
     findInvoicingMoves: jest.fn().mockResolvedValue([]),
   };
+  const findIssuePrices = jest.fn().mockResolvedValue(issuePrices);
   const service = new InternalShipmentsService(
     deliveriesService as unknown as OutboundDeliveriesDomainService,
     allocationsRepository as unknown as DeliveryAllocationsDomainRepository,
@@ -137,12 +142,28 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms) {
       runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
     } as unknown as SiteWorkspacesDomainService,
     { resolve: jest.fn() } as unknown as TaxResolutionDomainService,
+    { findIssuePrices } as unknown as ItemValuationDomainService,
   );
   return { service, quantsService, inbound, inboundLines, customerBilling, supplierBilling };
 }
 
 describe('InternalShipmentsService.ship', () => {
-  it('puts each quant in transit at its cost on an inbound delivery of the PO, billing nothing on one registration', async () => {
+  it("moves stock no invoice follows at the supplying site's valuation price, whatever each batch cost", async () => {
+    const { service, quantsService } = setup(terms(), new Map([['item-1', { per: 'item', price: 110n }]]));
+    await service.ship(delivery);
+    expect(quantsService.createQuantScoped).toHaveBeenCalledTimes(2);
+    for (const [quant] of quantsService.createQuantScoped.mock.calls) {
+      expect(quant).toMatchObject({ unitCost: 110n });
+    }
+  });
+
+  it("moves an item valued per batch at each batch's own cost", async () => {
+    const { service, quantsService } = setup(terms(), new Map([['item-1', { per: 'batch' }]]));
+    await service.ship(delivery);
+    expect(quantsService.createQuantScoped).toHaveBeenCalledWith(expect.objectContaining({ unitCost: 100n }));
+  });
+
+  it('puts each quant of an item never valued in transit at its cost on an inbound delivery of the PO, billing nothing on one registration', async () => {
     const { service, quantsService, inbound, inboundLines, customerBilling } = setup(terms());
     await service.ship(delivery);
     expect(quantsService.createQuantScoped).toHaveBeenCalledWith(

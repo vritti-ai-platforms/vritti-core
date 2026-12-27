@@ -141,6 +141,10 @@
       "types": "./dist/quotations.d.ts",
       "default": "./dist/quotations.js"
     },
+    "./stock-valuation": {
+      "types": "./dist/stock-valuation.d.ts",
+      "default": "./dist/stock-valuation.js"
+    },
     "./entity-details": {
       "types": "./dist/entity-details.d.ts",
       "default": "./dist/entity-details.js"

@@ -1,3 +1,4 @@
+import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -20,6 +21,11 @@ export const BULK_ADD_TO_SITE_LIMIT = 500;
 export class BulkSiteItemDto {
   @IsUUID('7')
   inventoryItemId: string;
+
+  // What the site values a stock unit at to begin with; needed where the legal entity keeps standard prices
+  @IsOptional()
+  @IsCurrency()
+  valuationPrice?: CurrencyAmountDto;
 }
 
 // A row whose replenishment names neither method, which fails on it

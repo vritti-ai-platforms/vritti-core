@@ -99,6 +99,7 @@ export default defineConfig({
         './Le/InboundDeliveries': './src/features/legal-entity/inbound-deliveries/index.tsx',
         './Le/InventoryItems': './src/features/legal-entity/inventory-items/index.tsx',
         './Le/EntityDetails': './src/features/legal-entity/entity-details/index.tsx',
+        './Le/StockValuation': './src/features/legal-entity/stock-valuation/index.tsx',
         './Le/PurchaseOrders': './src/features/legal-entity/purchase-orders/index.tsx',
         './Le/Suppliers': './src/features/legal-entity/suppliers/index.tsx',
         './Le/CustomerBilling': './src/features/legal-entity/customer-billing/index.tsx',

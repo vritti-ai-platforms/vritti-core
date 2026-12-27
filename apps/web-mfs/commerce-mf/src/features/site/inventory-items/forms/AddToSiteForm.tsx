@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { SingleSelectRow } from '@vritti/quantum-ui/Select';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -8,9 +9,11 @@ import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { replenishmentSections } from '@/components/inventory-items/replenishmentSections';
 import { StockLevelsFormPreview } from '@/components/inventory-items/StockLevelsPreview';
-import { useAddToSite } from '@/hooks/site/inventory-items';
+import { valuationSection } from '@/components/inventory-items/valuationSection';
+import { useAddToSite, useSiteValuationDefault } from '@/hooks/site/inventory-items';
 import { useSiteId } from '@/hooks/site/useSiteId';
 import type { SiteStockTableItemData } from '@/schemas/inventory-items';
+import { startingValuationPayload } from '@/schemas/item-valuation';
 import {
   type AddToSiteFormData,
   type AddToSiteFormValues,
@@ -33,14 +36,18 @@ interface AddToSiteFormProps {
 export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, onCancel }) => {
   // The item's primary unit: the row's, or the picked option's once one is picked
   const [unit, setUnit] = useState(item && { uomSymbol: item.uomSymbol, allowDecimal: item.uomAllowDecimal });
+  const defaultPriceControl = useSiteValuationDefault().data?.defaultPriceControl;
   const form = useForm<AddToSiteFormValues, unknown, AddToSiteFormData>({
     resolver: (values, context, options) =>
       zodResolver(
-        buildAddToSiteSchema({
-          safetyStock: values.safetyStock,
-          reorderPoint: values.reorderPoint,
-          allowDecimal: unit?.allowDecimal ?? false,
-        }),
+        buildAddToSiteSchema(
+          {
+            safetyStock: values.safetyStock,
+            reorderPoint: values.reorderPoint,
+            allowDecimal: unit?.allowDecimal ?? false,
+          },
+          defaultPriceControl,
+        ),
       )(values, context, options),
     defaultValues: {
       inventoryItemId: item?.id,
@@ -48,12 +55,14 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
       safetyStock: 0,
       reorderPoint: null,
       maxStock: null,
+      valuedPerBatch: false,
     },
   });
-  const [replenishment, inventoryItemId, safetyStock, reorderPoint] = useWatch({
+  const [replenishment, inventoryItemId, safetyStock, reorderPoint, priceControl] = useWatch({
     control: form.control,
-    name: ['replenishment', 'inventoryItemId', 'safetyStock', 'reorderPoint'],
+    name: ['replenishment', 'inventoryItemId', 'safetyStock', 'reorderPoint', 'priceControl'],
   });
+  const workspaceCurrency = useWorkspaceCurrency();
 
   const siteId = useSiteId();
   const addMutation = useAddToSite({ onSuccess });
@@ -61,12 +70,19 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
   return (
     <Form
       form={form}
-      schema={buildAddToSiteSchema({ safetyStock, reorderPoint, allowDecimal: unit?.allowDecimal ?? false })}
+      schema={buildAddToSiteSchema(
+        { safetyStock, reorderPoint, allowDecimal: unit?.allowDecimal ?? false },
+        defaultPriceControl,
+      )}
       mutation={addMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({
         inventoryItemId: data.inventoryItemId,
-        data: { ...replenishmentPayload(data), purchasingGroupId: data.purchasingGroupId ?? undefined },
+        data: {
+          ...replenishmentPayload(data),
+          ...startingValuationPayload(data),
+          purchasingGroupId: data.purchasingGroupId ?? undefined,
+        },
       })}
     >
       <div className="flex flex-col gap-6">
@@ -110,6 +126,13 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
                 uomSymbol={unit.uomSymbol}
               />
             ),
+          })}
+        {unit !== undefined &&
+          valuationSection({
+            uomSymbol: unit.uomSymbol,
+            currencyCode: workspaceCurrency,
+            priceControl,
+            defaultPriceControl,
           })}
       </div>
       <DialogActions>

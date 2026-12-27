@@ -5,11 +5,13 @@ import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/
 import type { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
+import { ValuationSettingsDomainService } from '@domain/stock-valuation/services/valuation-settings.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { TableFilters } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import type { ItemStockBySiteViewDto } from '../dto/entity/item-stock-by-site-view.dto';
 
@@ -19,15 +21,20 @@ export class LeInventoryItemSitesService {
     private readonly siteItemsService: InventoryItemSitesDomainService,
     private readonly uomConversionsService: UomConversionsDomainService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
+    private readonly valuationSettingsService: ValuationSettingsDomainService,
   ) {}
 
-  // Adds the item to one of the legal entity's sites with how it is replenished there, bought by the given purchasing
-  // group, else the reference site's, else the organization's default
-  async create(dto: CreateSiteItemDto): Promise<CreateResponseDto<InventoryItemSiteDto>> {
+  // Adds the item to one of the legal entity's sites with how it is replenished and valued there, bought by the given
+  // purchasing group, else the reference site's, else the organization's default
+  async create(dto: CreateSiteItemDto, headers: NatsHeaders): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     if (dto.purchasingGroupId)
       await this.purchasingGroupsService.requireAssignable(dto.purchasingGroupId, 'purchasingGroupId');
     const defaultGroup = await this.purchasingGroupsService.findOrCreateDefault();
-    const entity = await this.siteItemsService.create(dto, defaultGroup.id);
+    const settings = await this.valuationSettingsService.find(headers.legalEntityId);
+    const entity = await this.siteItemsService.create(dto, defaultGroup.id, {
+      defaultPriceControl: settings.defaultPriceControl,
+      currencyCode: headers.leCurrencyCode,
+    });
     return { success: true, message: 'Item added to the site.', data: InventoryItemSiteDto.from(entity) };
   }
 

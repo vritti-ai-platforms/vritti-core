@@ -2,6 +2,7 @@ import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inven
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { InventoryItemsDomainModule } from '@domain/inventory-items/inventory-items.module';
 import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
+import { StockValuationDomainModule } from '@domain/stock-valuation/stock-valuation.module';
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
@@ -20,6 +21,7 @@ import { LeInventoryItemSuppliersService } from './suppliers/services/inventory-
   imports: [
     InventoryItemsDomainModule,
     InventoryItemSitesDomainModule,
+    StockValuationDomainModule,
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
     InventoryItemMrpsDomainModule,

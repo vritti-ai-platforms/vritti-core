@@ -29,6 +29,7 @@ import type {
   SiteStockTableResponseDto,
   SiteStockTableRowDto,
 } from '@commerce/inventory-item-sites/dto/response/site-stock-table-response.dto';
+import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import type { CreateInventoryItemUomConversionDto } from '@commerce/inventory-items/dto/request/create-inventory-item-uom-conversion.dto';
 import type { UpdateInventoryItemUomConversionDto } from '@commerce/inventory-items/dto/request/update-inventory-item-uom-conversion.dto';
 import type { InventoryItemSupplierResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-supplier-response.dto';
@@ -391,6 +392,12 @@ export class SiteInventoryItemsGatewayService {
   findValuation(inventoryItemId: string): Promise<ItemValuationResponseDto> {
     this.logger.log(`site.inventoryItems.setup.findValuation — inventoryItemId: ${inventoryItemId}`);
     return this.nats.send('commerce', 'site.inventoryItems.setup.findValuation', { inventoryItemId });
+  }
+
+  // Returns the price control an item added to the current site starts with
+  findValuationDefault(): Promise<ValuationDefaultResponseDto> {
+    this.logger.log('site.inventoryItems.setup.findValuationDefault');
+    return this.nats.send('commerce', 'site.inventoryItems.setup.findValuationDefault', {});
   }
 
   // What adding the item's sourcing rules at the current site would do, without adding them

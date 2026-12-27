@@ -1,4 +1,5 @@
 import { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
+import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { SetOutboundDeliveryTransportDocumentDto } from '@domain/outbound-deliveries/dto/request/set-outbound-delivery-transport-document.dto';
 import {
   OutboundDeliveriesDomainService,
@@ -29,6 +30,7 @@ export class TransportDocumentsService {
     private readonly rulesService: TransportDocumentRulesDomainService,
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
+    private readonly itemValuationService: ItemValuationDomainService,
   ) {}
 
   // Records the document the delivery travels with; refused where no rule asks for one
@@ -71,10 +73,22 @@ export class TransportDocumentsService {
   }
 
   // What a delivery to another of our sites carries is worth: each PO line's price where an invoice follows, read at
-  // the buying site, and the stock's own cost otherwise
+  // the buying site; otherwise what the supplying site values the stock at — its valuation price, or each batch's own
+  // cost for an item valued per batch or never valued
   async findWorth(delivery: OutboundDelivery, terms: OutboundDeliveryTransferTerms): Promise<bigint> {
     const stock = await this.allocationsRepository.findStockValue(delivery.id);
-    if (!terms.invoiceExpected) return worthOf(stock.map((row) => ({ quantity: row.quantity, price: row.unitCost })));
+    if (!terms.invoiceExpected) {
+      const issuePrices = await this.itemValuationService.findIssuePrices(
+        delivery.siteId,
+        stock.map((row) => row.inventoryItemId),
+      );
+      return worthOf(
+        stock.map((row) => {
+          const issuePrice = issuePrices.get(row.inventoryItemId);
+          return { quantity: row.quantity, price: issuePrice?.per === 'item' ? issuePrice.price : row.unitCost };
+        }),
+      );
+    }
     const { receivingSiteId } = delivery;
     if (receivingSiteId === null) {
       throw new InternalServerErrorException(`${delivery.deliveryNumber} is not sent to one of our sites.`);

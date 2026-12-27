@@ -7,6 +7,10 @@ import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/servi
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
 import { InventoryItemLedgerDomainService } from '@domain/inventory-item-ledger/services/inventory-item-ledger.service';
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
+import {
+  type IssuePrice,
+  ItemValuationDomainService,
+} from '@domain/inventory-item-sites/services/item-valuation.service';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
 import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
 import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
@@ -37,7 +41,8 @@ import {
 } from '@/db/schema';
 
 // What one delivery line took: its PO line, the stock it took and that stock's value at what it moves at. A line that
-// is invoiced moves at its PO line's price per stock unit; one that is not moves each quant at its own cost
+// is invoiced moves at its PO line's price per stock unit; one that is not moves at the supplying site's valuation
+// price, or each quant at its own cost (a null price) when the item is valued per batch there or was never valued
 interface ShippedLine {
   deliveryItemId: string;
   purchaseOrderItemId: string;
@@ -45,7 +50,7 @@ interface ShippedLine {
   uomId: string;
   stockQty: Decimal;
   value: bigint;
-  invoicedStockUnitPrice: bigint | null;
+  stockUnitPrice: bigint | null;
   rows: ShippedStockRow[];
 }
 
@@ -72,11 +77,12 @@ export class InternalShipmentsService {
     private readonly paymentTermRulesService: PaymentTermRulesDomainService,
     private readonly siteWorkspacesService: SiteWorkspacesDomainService,
     private readonly taxResolutionService: TaxResolutionDomainService,
+    private readonly itemValuationService: ItemValuationDomainService,
   ) {}
 
   // Moves what a delivery took to the other site, in the caller's transaction at the supplying site: each quant arrives
   // in that site's transit location keeping its lot and supplier — at its PO line's price when an invoice follows, at
-  // its own cost otherwise — on an inbound delivery of its POs numbered as this delivery; when an invoice follows, the supplying site raises its
+  // what the supplying site values it at otherwise — on an inbound delivery of its POs numbered as this delivery; when an invoice follows, the supplying site raises its
   // customer invoice and the receiving legal entity books it as its supplier invoice, its PO lines priced as billed
   async ship(delivery: OutboundDelivery): Promise<void> {
     const { receivingSiteId, goodsIssuedAt } = delivery;
@@ -97,7 +103,14 @@ export class InternalShipmentsService {
           this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(purchaseOrderIds),
         )
       : [];
-    const lines = this.shippedLinesOf(items, stock, terms, agreed);
+    // What is not invoiced moves at what the supplying site values it at
+    const issuePrices = terms.invoiceExpected
+      ? new Map<string, IssuePrice>()
+      : await this.itemValuationService.findIssuePrices(
+          delivery.siteId,
+          stock.map((row) => row.inventoryItemId),
+        );
+    const lines = this.shippedLinesOf(items, stock, terms, agreed, issuePrices);
     if (lines.length === 0) return;
 
     const { pos, poLines } = await this.siteWorkspacesService.runAtSite(buyer, () =>
@@ -131,7 +144,7 @@ export class InternalShipmentsService {
           locationId: transitLocationId,
           tracking: movedTracking(row.tracking),
           quantity: row.quantity,
-          unitCost: line.invoicedStockUnitPrice === null ? row.unitCost : line.invoicedStockUnitPrice,
+          unitCost: line.stockUnitPrice === null ? row.unitCost : line.stockUnitPrice,
           lotId: row.lotId,
           supplierId: row.supplierId,
           costCurrency: terms.currencyCode,
@@ -295,20 +308,22 @@ export class InternalShipmentsService {
     stock: ShippedStockRow[],
     terms: Pick<OutboundDeliveryTransferTerms, 'invoiceExpected'>,
     agreed: PurchaseOrderItemRow[],
+    issuePrices: Map<string, IssuePrice>,
   ): ShippedLine[] {
     return Object.entries(_.groupBy(stock, 'deliveryItemId')).flatMap(([deliveryItemId, rows]) => {
       const purchaseOrderItemId = items.find((item) => item.id === deliveryItemId)?.purchaseOrderItemId;
       if (!purchaseOrderItemId) return [];
       const [first] = rows;
-      const invoicedStockUnitPrice = terms.invoiceExpected
+      const issuePrice = issuePrices.get(first.inventoryItemId);
+      const stockUnitPrice = terms.invoiceExpected
         ? this.poLineOf(agreed, purchaseOrderItemId).primaryUomUnitPrice
-        : null;
+        : issuePrice?.per === 'item'
+          ? issuePrice.price
+          : null;
       const value = rows.reduce(
         (sum, row) =>
           sum.plus(
-            new Decimal(row.quantity).times(
-              (invoicedStockUnitPrice === null ? row.unitCost : invoicedStockUnitPrice).toString(),
-            ),
+            new Decimal(row.quantity).times((stockUnitPrice === null ? row.unitCost : stockUnitPrice).toString()),
           ),
         new Decimal(0),
       );
@@ -320,7 +335,7 @@ export class InternalShipmentsService {
           uomId: first.uomId,
           stockQty: rows.reduce((sum, row) => sum.plus(row.quantity), new Decimal(0)),
           value: BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
-          invoicedStockUnitPrice,
+          stockUnitPrice,
           rows,
         },
       ];

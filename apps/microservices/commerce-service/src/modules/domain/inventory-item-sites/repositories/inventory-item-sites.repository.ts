@@ -7,6 +7,7 @@ import {
   type DisplayUnitRatios,
   displayUnitRatios,
   type InventoryItemSite,
+  type InventoryTracking,
   inventoryItemLocations,
   inventoryItemSites,
   inventoryItems,
@@ -21,6 +22,7 @@ import {
   type SiteStockLocation,
   type SiteStockStatusSql,
   type StockStatus,
+  siteItemStockValue,
   siteItemUsageSql,
   siteOnOrder,
   siteOnOrderByItem,
@@ -31,7 +33,6 @@ import {
   siteStockLocations,
   siteStockOnHand,
   siteStockStatus,
-  siteStockValue,
   stockStatusSql,
   uom,
   usableSourcingRules,
@@ -51,6 +52,7 @@ export type ItemToAdd = {
   inventoryItemId: string;
   uomSymbol: string;
   uomAllowDecimal: boolean;
+  tracking: InventoryTracking;
   atSite: boolean;
 };
 
@@ -209,6 +211,15 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return row.allowDecimal;
   }
 
+  // Returns how an item is tracked
+  async findTracking(inventoryItemId: string): Promise<InventoryTracking> {
+    const [row] = await this.db
+      .select({ tracking: inventoryItems.tracking })
+      .from(inventoryItems)
+      .where(eq(inventoryItems.id, inventoryItemId));
+    return row.tracking;
+  }
+
   // Returns every item the site carries
   async findBySite(siteId: string): Promise<InventoryItemSite[]> {
     return this.db.select().from(inventoryItemSites).where(eq(inventoryItemSites.siteId, siteId));
@@ -228,7 +239,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         ...getColumns(inventoryItemSites),
         ...siteItemGroup,
         onHand: sql<number>`${siteStockOnHand}`.mapWith(Number),
-        stockValue: sql<bigint>`${siteStockValue}`.mapWith(BigInt),
+        stockValue: sql<bigint>`${siteItemStockValue}`.mapWith(BigInt),
         stockStatus: sql<StockStatus>`${siteStockStatus}`,
         locations: siteStockLocations,
         displayUnitRatios: displayUnitRatios(),
@@ -334,7 +345,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         ...getColumns(inventoryItemSites),
         ...siteItemGroup,
         onHand: sql<number>`${stock.onHand}`.mapWith(Number),
-        stockValue: sql<bigint>`${stock.value}`.mapWith(BigInt),
+        stockValue: sql<bigint>`${siteItemStockValue}`.mapWith(BigInt),
         stockStatus: sql<StockStatus>`${stockStatusSql(stock.onHand)}`,
         locations: stock.locations,
         displayUnitRatios: displayUnitRatios(),
@@ -369,6 +380,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         inventoryItemId: inventoryItems.id,
         uomSymbol: uom.symbol,
         uomAllowDecimal: uom.allowDecimal,
+        tracking: inventoryItems.tracking,
         atSite: sql<boolean>`${inventoryItemSites.id} is not null`,
       })
       .from(inventoryItems)

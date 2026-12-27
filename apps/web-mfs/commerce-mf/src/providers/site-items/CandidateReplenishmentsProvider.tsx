@@ -1,7 +1,10 @@
+import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { omit } from '@vritti/quantum-ui/lodash';
 import { createStore, type StoreApi, useStore } from '@vritti/quantum-ui/store';
 import type React from 'react';
 import { createContext, useContext, useMemo, useState } from 'react';
+import { useSiteValuationDefault } from '@/hooks/site/inventory-items';
+import { type PriceControl, startingPriceIssue } from '@/schemas/item-valuation';
 import {
   type BulkAddToSiteItem,
   buildReplenishmentSchema,
@@ -18,13 +21,14 @@ interface CandidateReplenishmentsState {
   refused: ReadonlyMap<string, string>;
   chooseMethod: (inventoryItemId: string, replenishment: ReplenishmentMethod) => void;
   enterLevel: (inventoryItemId: string, level: CandidateLevel, qty: number | null | undefined) => void;
+  enterPrice: (inventoryItemId: string, price: CurrencyValue) => void;
   refuse: (reasons: ReadonlyMap<string, string>) => void;
   reset: () => void;
 }
 
 type CandidateReplenishmentsStore = StoreApi<CandidateReplenishmentsState>;
 
-export type CandidateIssues = Partial<Record<CandidateLevel, string>>;
+export type CandidateIssues = Partial<Record<CandidateLevel | 'valuationPrice', string>>;
 
 export type CandidateCheck = { valid: true; item: BulkAddToSiteItem } | { valid: false; issues: CandidateIssues };
 
@@ -38,28 +42,47 @@ export function replenishmentOf(
   return state.entered.get(row.id) ?? STARTING_REPLENISHMENT;
 }
 
-// The row as the bulk add sends it, or why each of its levels can't be sent as entered; checked as the forms check it
-export function checkCandidate(row: SiteItemCandidateRow, entry: CandidateReplenishment): CandidateCheck {
+// The row as the bulk add sends it, or why each of its levels and its price can't be sent as entered; checked as the
+// forms check it, the price against the price control the site's legal entity gives new items
+export function checkCandidate(
+  row: SiteItemCandidateRow,
+  entry: CandidateReplenishment,
+  defaultPriceControl: PriceControl | undefined,
+): CandidateCheck {
   const result = buildReplenishmentSchema({
     safetyStock: entry.safetyStock,
     reorderPoint: entry.reorderPoint,
     allowDecimal: row.uomAllowDecimal,
   }).safeParse(entry);
-  if (result.success) return { valid: true, item: { inventoryItemId: row.id, ...result.data } };
+  const priceIssue = startingPriceIssue(entry.valuationPrice, defaultPriceControl);
+  if (result.success && !priceIssue) {
+    return {
+      valid: true,
+      item: {
+        inventoryItemId: row.id,
+        ...result.data,
+        ...(entry.valuationPrice?.value ? { valuationPrice: entry.valuationPrice } : {}),
+      },
+    };
+  }
   const issues: CandidateIssues = {};
-  for (const issue of result.error.issues) {
-    const level = CANDIDATE_LEVELS.find((name) => name === issue.path[0]);
-    if (level && issues[level] === undefined) issues[level] = issue.message;
+  if (priceIssue) issues.valuationPrice = priceIssue;
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      const level = CANDIDATE_LEVELS.find((name) => name === issue.path[0]);
+      if (level && issues[level] === undefined) issues[level] = issue.message;
+    }
   }
   return { valid: false, issues };
 }
 
-// Whether a selected row can't be added as it stands: the server refused it, or its levels don't pass
+// Whether a selected row can't be added as it stands: the server refused it, or its levels or price don't pass
 export function isCandidateBlocked(
   state: Pick<CandidateReplenishmentsState, 'entered' | 'refused'>,
   row: SiteItemCandidateRow,
+  defaultPriceControl: PriceControl | undefined,
 ): boolean {
-  return state.refused.has(row.id) || !checkCandidate(row, replenishmentOf(state, row)).valid;
+  return state.refused.has(row.id) || !checkCandidate(row, replenishmentOf(state, row), defaultPriceControl).valid;
 }
 
 // Writes a row's new replenishment and lets it be sent again after a refusal
@@ -88,6 +111,11 @@ function createCandidateReplenishmentsStore(): CandidateReplenishmentsStore {
         const others = omit(state.entered.get(inventoryItemId) ?? STARTING_REPLENISHMENT, level);
         return withEntry(state, inventoryItemId, typeof qty === 'number' ? { ...others, [level]: qty } : others);
       }),
+    enterPrice: (inventoryItemId, price) =>
+      set((state) => {
+        const others = omit(state.entered.get(inventoryItemId) ?? STARTING_REPLENISHMENT, 'valuationPrice');
+        return withEntry(state, inventoryItemId, price.value ? { ...others, valuationPrice: price } : others);
+      }),
     refuse: (reasons) => set({ refused: new Map(reasons) }),
     reset: () => set({ entered: new Map(), refused: new Map() }),
   }));
@@ -95,11 +123,31 @@ function createCandidateReplenishmentsStore(): CandidateReplenishmentsStore {
 
 const CandidateReplenishmentsContext = createContext<CandidateReplenishmentsStore | undefined>(undefined);
 
+// The price control the site's legal entity gives new items, which decides whether a row needs its price; `loading`
+// until it is known
+interface CandidateValuationDefault {
+  defaultPriceControl: PriceControl | undefined;
+  loading: boolean;
+}
+
+const CandidateValuationDefaultContext = createContext<CandidateValuationDefault | undefined>(undefined);
+
 // Holds the Add Items page's typed replenishments, refused rows and purchasing group in a store of its own, outside
 // React state, so a keystroke re-renders only the row's cells and whatever reads every row (the Add button)
 export const CandidateReplenishmentsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [store] = useState(createCandidateReplenishmentsStore);
-  return <CandidateReplenishmentsContext.Provider value={store}>{children}</CandidateReplenishmentsContext.Provider>;
+  const { data, isLoading } = useSiteValuationDefault();
+  const valuationDefault = useMemo(
+    () => ({ defaultPriceControl: data?.defaultPriceControl, loading: isLoading }),
+    [data?.defaultPriceControl, isLoading],
+  );
+  return (
+    <CandidateReplenishmentsContext.Provider value={store}>
+      <CandidateValuationDefaultContext.Provider value={valuationDefault}>
+        {children}
+      </CandidateValuationDefaultContext.Provider>
+    </CandidateReplenishmentsContext.Provider>
+  );
 };
 
 // The page's replenishments store, for reads outside render (adding the selected items); throws outside the provider
@@ -109,6 +157,15 @@ export function useCandidateReplenishmentsStore(): CandidateReplenishmentsStore 
     throw new Error('useCandidateReplenishmentsStore must be used within a CandidateReplenishmentsProvider');
   }
   return store;
+}
+
+// The price control new items start with at the site, read once for the page; throws outside the provider
+export function useCandidateValuationDefault(): CandidateValuationDefault {
+  const valuationDefault = useContext(CandidateValuationDefaultContext);
+  if (!valuationDefault) {
+    throw new Error('useCandidateValuationDefault must be used within a CandidateReplenishmentsProvider');
+  }
+  return valuationDefault;
 }
 
 // Reads a slice of the page's replenishments, re-rendering only when that slice changes
@@ -122,6 +179,7 @@ export function useCandidateReplenishment(row: SiteItemCandidateRow): {
   check: CandidateCheck;
 } {
   const entry = useCandidateReplenishments((state) => replenishmentOf(state, row));
-  const check = useMemo(() => checkCandidate(row, entry), [row, entry]);
+  const { defaultPriceControl } = useCandidateValuationDefault();
+  const check = useMemo(() => checkCandidate(row, entry, defaultPriceControl), [row, entry, defaultPriceControl]);
   return { entry, check };
 }

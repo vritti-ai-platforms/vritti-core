@@ -19,6 +19,7 @@ import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goo
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
+import { LeStockValuationModule } from './modules/legal-entity/stock-valuation/stock-valuation.module';
 import { LeSupplierBillingModule } from './modules/legal-entity/supplier-billing/supplier-billing.module';
 import { LeSuppliersModule } from './modules/legal-entity/suppliers/suppliers.module';
 import { OrgActivitiesModule } from './modules/organization/activities/activities.module';
@@ -199,6 +200,7 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgCostCategoriesModule,
     LeInventoryItemsModule,
     LeEntityDetailsModule,
+    LeStockValuationModule,
     LeSuppliersModule,
     LeSupplierBillingModule,
     LePurchaseOrdersModule,

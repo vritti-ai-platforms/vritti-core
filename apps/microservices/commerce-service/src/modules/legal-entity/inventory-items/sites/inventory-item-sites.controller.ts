@@ -12,7 +12,8 @@ import type { TableFilters } from '@vritti/api-sdk/data-table';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { RpcLeCurrencyCode } from '@vritti/platform/tenancy/nats';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcLeCurrencyCode, RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { ItemStockBySiteViewDto } from './dto/entity/item-stock-by-site-view.dto';
 import { LeInventoryItemSitesService } from './services/inventory-item-sites.service';
 
@@ -26,9 +27,10 @@ export class LeInventoryItemSitesController {
   @MessagePattern({ cmd: 'le.inventoryItems.sites.create' })
   create(
     @DiscriminatedPayload('replenishment', CREATE_SITE_ITEM_DTOS) dto: CreateSiteItemDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<CreateResponseDto<InventoryItemSiteDto>> {
     this.logger.log(`le.inventoryItems.sites.create — inventoryItemId: ${dto.inventoryItemId}, siteId: ${dto.siteId}`);
-    return this.service.create(dto);
+    return this.service.create(dto, headers);
   }
 
   // Changes how one of the legal entity's sites replenishes the item

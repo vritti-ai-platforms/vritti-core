@@ -4,9 +4,9 @@ import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
-import type { ItemValuationData, SetItemValuationFormData } from '@/schemas/item-valuation';
-import { getItemValuation, setItemValuation } from '@/services/site/inventory-items.service';
-import { INVENTORY_ITEM_VALUATION_KEY } from './keys';
+import type { ItemValuationData, SetItemValuationFormData, SiteValuationDefault } from '@/schemas/item-valuation';
+import { getItemValuation, getSiteValuationDefault, setItemValuation } from '@/services/site/inventory-items.service';
+import { INVENTORY_ITEM_VALUATION_KEY, SITE_VALUATION_DEFAULT_KEY } from './keys';
 
 type SetValuationVariables = { inventoryItemId: string; data: SetItemValuationFormData };
 
@@ -18,6 +18,16 @@ export function useItemValuation(inventoryItemId: string, carried: boolean) {
     queryKey: INVENTORY_ITEM_VALUATION_KEY(inventoryItemId),
     queryFn: () => getItemValuation(inventoryItemId),
     enabled: available && carried,
+  });
+}
+
+// Fetches the price control an item added to the current site starts with; self-gates on the site setup view
+export function useSiteValuationDefault() {
+  const { available } = usePermission(SITE_INVENTORY_ITEMS.setup.view);
+  return useQuery<SiteValuationDefault, AxiosError>({
+    queryKey: SITE_VALUATION_DEFAULT_KEY,
+    queryFn: getSiteValuationDefault,
+    enabled: available,
   });
 }
 

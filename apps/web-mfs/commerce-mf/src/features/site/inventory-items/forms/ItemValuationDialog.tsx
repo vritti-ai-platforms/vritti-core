@@ -4,12 +4,14 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { Select } from '@vritti/quantum-ui/Select';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useSetItemValuation } from '@/hooks/site/inventory-items';
 import {
   type ItemValuationData,
+  PriceControlValues,
   priceControlOptions,
   type SetItemValuationFormData,
   type SetItemValuationFormInput,
@@ -34,9 +36,11 @@ export const ItemValuationDialog: React.FC<ItemValuationDialogProps> = ({
     resolver: zodResolver(setItemValuationSchema),
     defaultValues: {
       priceControl: valuation.priceControl,
+      valuedPerBatch: valuation.valuedPerBatch,
       ...(valuation.valuationPrice ? { valuationPrice: valuation.valuationPrice } : {}),
     },
   });
+  const priceControl = useWatch({ control: form.control, name: 'priceControl' });
   const setMutation = useSetItemValuation({ onSuccess });
 
   return (
@@ -49,6 +53,13 @@ export const ItemValuationDialog: React.FC<ItemValuationDialogProps> = ({
       <div className="space-y-4">
         <Select name="priceControl" label="Price Control" options={priceControlOptions} clearable={false} />
         <CurrencyField name="valuationPrice" label={`Price Per ${uomSymbol}`} currencyCode={workspaceCurrency} />
+        <Switch
+          name="valuedPerBatch"
+          label="Valued Per Batch"
+          description="Stock leaves at the cost of the batch it is taken from"
+          disabled={priceControl === PriceControlValues.STANDARD}
+          disabledTip="A standard price is one price for every batch"
+        />
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

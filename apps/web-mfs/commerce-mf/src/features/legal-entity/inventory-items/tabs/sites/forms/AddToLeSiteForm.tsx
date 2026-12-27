@@ -1,12 +1,15 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { replenishmentSections } from '@/components/inventory-items/replenishmentSections';
 import { StockLevelsFormPreview } from '@/components/inventory-items/StockLevelsPreview';
+import { valuationSection } from '@/components/inventory-items/valuationSection';
 import { useAddToLeSite } from '@/hooks/legal-entity/inventory-items';
+import { startingValuationPayload } from '@/schemas/item-valuation';
 import {
   type AddToLeSiteFormData,
   type AddToLeSiteFormValues,
@@ -50,12 +53,14 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
       safetyStock: 0,
       reorderPoint: null,
       maxStock: null,
+      valuedPerBatch: false,
     },
   });
-  const [replenishment, safetyStock, reorderPoint] = useWatch({
+  const [replenishment, safetyStock, reorderPoint, priceControl] = useWatch({
     control: form.control,
-    name: ['replenishment', 'safetyStock', 'reorderPoint'],
+    name: ['replenishment', 'safetyStock', 'reorderPoint', 'priceControl'],
   });
+  const workspaceCurrency = useWorkspaceCurrency();
 
   const addMutation = useAddToLeSite(inventoryItemId, { onSuccess });
 
@@ -67,7 +72,11 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
       onCancel={onCancel}
       transformSubmit={(data) => ({
         siteId: data.siteId,
-        data: { ...replenishmentPayload(data), purchasingGroupId: data.purchasingGroupId ?? undefined },
+        data: {
+          ...replenishmentPayload(data),
+          ...startingValuationPayload(data),
+          purchasingGroupId: data.purchasingGroupId ?? undefined,
+        },
       })}
     >
       <div className="flex flex-col gap-6">
@@ -102,6 +111,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
             />
           ),
         })}
+        {valuationSection({ uomSymbol, currencyCode: workspaceCurrency, priceControl })}
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

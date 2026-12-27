@@ -7,6 +7,7 @@ import { LeInboundDeliveriesGatewayController } from './le-api/inbound-deliverie
 import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items/inventory-item-prices-gateway.controller';
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
 import { LePurchaseOrdersGatewayController } from './le-api/purchase-orders/purchase-orders-gateway.controller';
+import { LeStockValuationGatewayController } from './le-api/stock-valuation/stock-valuation-gateway.controller';
 import { SupplierBillingGatewayController } from './le-api/supplier-billing/supplier-billing-gateway.controller';
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
 import { CategoriesGatewayController } from './org-api/categories/categories-gateway.controller';
@@ -102,6 +103,7 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     LeInventoryItemPricesGatewayController,
     LeInventoryItemsGatewayController,
     LePurchaseOrdersGatewayController,
+    LeStockValuationGatewayController,
     SupplierBillingGatewayController,
     SuppliersGatewayController,
     // Sales organization (so-api/)

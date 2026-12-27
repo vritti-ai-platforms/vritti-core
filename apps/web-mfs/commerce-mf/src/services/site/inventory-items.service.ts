@@ -9,7 +9,7 @@ import type {
   SiteInventoryItemCounts,
   SiteStockTableResponse,
 } from '@/schemas/inventory-items';
-import type { ItemValuationData, SetItemValuationFormData } from '@/schemas/item-valuation';
+import type { ItemValuationData, SetItemValuationFormData, SiteValuationDefault } from '@/schemas/item-valuation';
 import type { SetPurchasingGroupPayload } from '@/schemas/purchasing-groups';
 import type {
   AddToSitePayload,
@@ -108,6 +108,13 @@ export function getItemValuation(inventoryItemId: string): Promise<ItemValuation
 // Removes an item from the current site
 export function removeFromSite(inventoryItemId: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`${BASE}/${inventoryItemId}/setup`).then((r) => r.data);
+}
+
+// The price control an item added to the current site starts with
+export function getSiteValuationDefault(): Promise<SiteValuationDefault> {
+  return axios
+    .get<SiteValuationDefault>(`${BASE}/setup/valuation-default`, { showSuccessToast: false })
+    .then((r) => r.data);
 }
 
 // Removes the selected items from the current site; refused whole while any of them is still in use here

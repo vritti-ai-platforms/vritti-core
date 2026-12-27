@@ -151,6 +151,32 @@ off while items stocked in the unit have records in a fraction of it; sizes abov
 **Drizzle pitfall:** in a subquery over a single table, drizzle writes the selected columns without their table name, so
 an outer table's column used there silently reads the inner table. Keep outer columns out of such select fields.
 
+## Stock Valuation
+
+What a site's stock of an item is worth lives on the item at the site (`inventory_item_sites`), following SAP's
+material valuation at the plant: a **price control** (Moving Average or Standard), the **valuation price** of one stock
+unit, the **stock value** of everything on hand (`stock_value`; the price is value ÷ quantity, so nothing drifts on a
+rounded price) and **valued per batch** (`valued_per_batch`, SAP's valuation per batch: stock leaves at its batch's
+own cost; only for an item tracked by lot or serial number at a moving average, switched only while the site holds
+none).
+
+- **One service moves it:** `ItemValuationDomainService` — `applyReceipt`, `applyIssue`, `applyReturn`,
+  `applyInvoiceDifference`, `setPrice` — with the maths in `valuation-math.ts`. Every write that changes stock on hand
+  calls it in the same transaction (goods receipts, deliveries and their package material, stock adjustments, supplier
+  invoice re-costing, deliveries taken back); a move between two locations of one site does not. Each call logs a row in
+  `inventory_item_site_valuation_changes`, and the stock ledger entry carries the movement's `value`.
+- **Batches keep what they cost** (`unit_cost`, `quant_cost`, `quant_value`): the record of what was paid, read for
+  valuing only when the item is valued per batch. Stock value on screens is `siteItemStockValue` /
+  `itemStockValueAtSite()` in `db/schema/inventory-item-sites.ts`, never a sum of `quant_value`.
+- **Stock to another site of the same company** arrives at the sending site's valuation price; an invoiced one at the
+  purchase order line's price.
+- **A legal entity's settings** (`legal_entity_valuation_settings`): the price control its sites' new items start with
+  and whether it reports first in, first out. Add to Site takes price control, valued per batch and a starting price;
+  a standard price has to be given.
+- **Period-end runs** (`valuation_runs`, `valuation_run_items`, `ValuationRunsDomainService`): first in, first out
+  (stock on hand valued from the latest receipts back, read from the change log) and lowest value (the lower of the
+  book value and the last receipt price). A run reports beside the book value; it changes no price and posts nothing.
+
 ## Properties (what describes an offering)
 
 One organization list (commerce-service `properties`, feature **Properties** in the Products app): Size, Brand,
