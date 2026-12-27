@@ -15,6 +15,7 @@ import {
   SUPPLIER_BILLING_HOLD_LABELS,
   type SupplierBillingDetail,
   type SupplierBillingHold,
+  supplierBillingLineLabel,
 } from '@/schemas/supplier-billing';
 import type { SupplierBillingBinding } from './bindings';
 import { ReleaseSupplierBillingHoldDialog } from './forms/ReleaseSupplierBillingHoldDialog';
@@ -29,7 +30,7 @@ interface SupplierBillingHoldsTableProps {
 // a reason
 export const SupplierBillingHoldsTable: React.FC<SupplierBillingHoldsTableProps> = ({ binding, invoice }) => {
   const lineNames = useMemo(
-    () => new Map(invoice.lines.map((line) => [line.id, line.inventoryItemName ?? line.costCategoryName])),
+    () => new Map(invoice.lines.map((line) => [line.id, supplierBillingLineLabel(line)])),
     [invoice.lines],
   );
 

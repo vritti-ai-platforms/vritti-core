@@ -19,7 +19,13 @@ export class SupplierBillingLineFieldsDto {
   @IsUUID('7')
   goodsReceiptLotId?: string | null;
 
-  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.ITEM)
+  // What a goods receipt took of a delivery cost, which a line settling it names
+  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.DELIVERY_COST)
+  @IsUUID('7')
+  deliveryCostReceiptId?: string;
+
+  // An item line's quantity in its order line's unit; a delivery cost line's in the item's stock unit
+  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType !== SupplierBillingLineTypeValues.CHARGE)
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   invoicedQty?: number;
@@ -28,10 +34,6 @@ export class SupplierBillingLineFieldsDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   freeQty?: number;
-
-  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.CHARGE)
-  @IsUUID('7')
-  costCategoryId?: string;
 
   @Trim()
   @IsOptional()

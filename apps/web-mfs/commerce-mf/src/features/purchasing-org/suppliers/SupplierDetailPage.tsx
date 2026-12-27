@@ -20,6 +20,7 @@ import {
   useSupplierPoEnrollmentCounts,
 } from '@/hooks/purchasing-org/suppliers';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
+import { DeliveryCostsTab } from './tabs/delivery-costs/DeliveryCostsTab';
 import { ItemsTab } from './tabs/items/ItemsTab';
 import { PriceHistoryTab } from './tabs/prices/PriceHistoryTab';
 import { PricesTab } from './tabs/prices/PricesTab';
@@ -133,6 +134,16 @@ export const SupplierDetailPage = () => {
             disabled: isInternal,
             lockTip: internalTip,
             content: <PriceHistoryTab supplierId={id} currencyCode={terms.currencyCode} />,
+          },
+          {
+            value: 'delivery-costs',
+            label: 'Delivery Costs',
+            permission: PO_SUPPLIERS.deliveryCosts.view,
+            disabled: isInternal,
+            lockTip: internalTip,
+            content: (
+              <DeliveryCostsTab supplierId={id} currencyCode={terms.currencyCode} currencyCodes={terms.currencyCodes} />
+            ),
           },
           {
             value: 'sourcing-rules',

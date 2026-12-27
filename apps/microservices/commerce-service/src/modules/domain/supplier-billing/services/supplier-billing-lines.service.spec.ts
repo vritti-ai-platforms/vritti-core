@@ -69,9 +69,8 @@ const itemLine = (overrides: Partial<SupplierBillingLineFieldsDto> = {}): Suppli
   ...overrides,
 });
 
-function setup(row: InvoiceableGoodsReceiptRow | undefined, category?: Record<string, unknown>) {
+function setup(row: InvoiceableGoodsReceiptRow | undefined) {
   const repository = new SupplierBillingLinesDomainRepository({} as PrimaryDatabaseService);
-  jest.spyOn(repository, 'findCostCategory').mockImplementation(async () => category as never);
   const invoiceable = {
     findForLine: jest.fn().mockResolvedValue(row),
   } as unknown as InvoiceableGoodsReceiptsRepository;
@@ -93,7 +92,6 @@ describe('SupplierBillingLinesDomainService.prepare — item lines', () => {
       freePrimaryQty: 10,
       unitPrice: 5000n,
       lineTotal: 40000n,
-      costCategoryId: null,
     });
   });
 
@@ -173,21 +171,18 @@ describe('SupplierBillingLinesDomainService.prepare — item lines', () => {
   });
 });
 
-const freight = { id: 'cat-freight', name: 'Freight', kind: 'FREIGHT', isActive: true };
-
 const chargeLine = (overrides: Partial<SupplierBillingLineFieldsDto> = {}): SupplierBillingLineFieldsDto => ({
   lineType: 'CHARGE',
-  costCategoryId: 'cat-freight',
   unitPrice: { currency: 'INR', value: '250.00' },
   ...overrides,
 });
 
 describe('SupplierBillingLinesDomainService.prepare — charge lines', () => {
-  it('books an amount under a charge category with no PO or receipt reference', async () => {
-    const { service, invoiceable } = setup(undefined, freight);
+  it('takes a charge as one amount with no PO, receipt or kind of its own', async () => {
+    const { service, invoiceable } = setup(undefined);
     const { label, values } = await service.prepare(invoice, {
       lineType: 'CHARGE',
-      costCategoryId: 'cat-freight',
+      description: 'Freight',
       unitPrice: { currency: 'INR', value: '250.00' },
       taxAmount: { currency: 'INR', value: '45.00' },
     });
@@ -200,35 +195,12 @@ describe('SupplierBillingLinesDomainService.prepare — charge lines', () => {
       goodsReceiptLotId: null,
       inventoryItemId: null,
       invoicedQty: null,
-      costCategoryId: 'cat-freight',
       lineTotal: 29500n,
     });
   });
 
-  it('reports a missing cost category', async () => {
-    const { service } = setup(undefined, undefined);
-    await expect(service.prepare(invoice, chargeLine())).rejects.toBeInstanceOf(NotFoundException);
-  });
-
-  it('refuses the item cost category and an inactive one', async () => {
-    const item = setup(undefined, { ...freight, name: 'Items', kind: 'ITEM' });
-    await expect(item.service.prepare(invoice, chargeLine())).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Not a Charge Category',
-        errors: [{ field: 'costCategoryId', message: 'Item cost category' }],
-      }),
-    });
-    const inactive = setup(undefined, { ...freight, isActive: false });
-    await expect(inactive.service.prepare(invoice, chargeLine())).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Not a Charge Category',
-        errors: [{ field: 'costCategoryId', message: 'Inactive' }],
-      }),
-    });
-  });
-
   it('refuses an amount in another currency than the invoice', async () => {
-    const { service } = setup(undefined, freight);
+    const { service } = setup(undefined);
     await expect(
       service.prepare(invoice, chargeLine({ taxAmount: { currency: 'USD', value: '1.00' } })),
     ).rejects.toMatchObject({
@@ -240,7 +212,7 @@ describe('SupplierBillingLinesDomainService.prepare — charge lines', () => {
   });
 
   it('refuses a discount larger than the charge', async () => {
-    const { service } = setup(undefined, freight);
+    const { service } = setup(undefined);
     await expect(
       service.prepare(invoice, chargeLine({ discountAmount: { currency: 'INR', value: '300.00' } })),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Discount too large' }) });

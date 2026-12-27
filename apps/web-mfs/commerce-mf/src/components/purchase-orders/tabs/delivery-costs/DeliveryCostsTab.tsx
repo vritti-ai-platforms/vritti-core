@@ -1,0 +1,258 @@
+import { Badge } from '@vritti/quantum-ui/Badge';
+import { Button } from '@vritti/quantum-ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
+import { DetailField } from '@vritti/quantum-ui/DetailField';
+import { Dialog } from '@vritti/quantum-ui/Dialog';
+import { Empty } from '@vritti/quantum-ui/Empty';
+import { useConfirm, useDataDialog, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
+import { Pencil, Plus, Trash2, Truck, UserRoundPen } from 'lucide-react';
+import type React from 'react';
+import { DeliveryCostRate } from '@/components/delivery-costs/DeliveryCostRate';
+import {
+  DELIVERY_COST_CATEGORY_LABELS,
+  DeliveryCostCalculationValues,
+  DeliveryCostCategoryValues,
+  type DeliveryCostReceipt,
+  type PurchaseOrderDeliveryCost,
+} from '@/schemas/delivery-costs';
+import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
+import type { PurchaseOrdersBinding } from '../../bindings';
+import { linesLockedReason } from '../line-items/LineItemsTab';
+import { AddDeliveryCostDialog, ChangeReceiptPayeeDialog, EditDeliveryCostDialog } from './DeliveryCostDialogs';
+
+interface DeliveryCostsTabProps {
+  binding: PurchaseOrdersBinding;
+  purchaseOrder: PurchaseOrderDetail;
+}
+
+const INTERNAL_ORDER_TIP =
+  "An order to one of our own sites is priced by that company's catalog and carries no delivery costs.";
+
+// Where a cost on the order came from, in a few words
+function sourceOf(cost: PurchaseOrderDeliveryCost): string {
+  if (!cost.fromSupplierTerms) return 'Entered on this order';
+  return cost.isChanged ? "From the supplier's terms, changed on this order" : "From the supplier's terms";
+}
+
+// The order's freight and customs apart from its goods: each cost with what every line takes of it, what goods
+// receipts have taken and who is owed it, and what invoices have settled. Costs change while the order's lines can
+export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, purchaseOrder }) => {
+  const fmt = useFormatters();
+  const confirm = useConfirm();
+  const { data, isLoading } = binding.useDeliveryCosts(purchaseOrder.id);
+  const addDialog = useDialog();
+  const editDialog = useDataDialog<PurchaseOrderDeliveryCost>();
+  const payeeDialog = useDataDialog<DeliveryCostReceipt>();
+  const removeMutation = binding.useRemoveDeliveryCost();
+  const isInternal = purchaseOrder.supplyingSiteId !== null;
+  const lockedReason = isInternal ? INTERNAL_ORDER_TIP : linesLockedReason(purchaseOrder);
+  const { edit } = binding.permissions;
+
+  const addAction = !binding.receiveOnly && (
+    <Button
+      size="sm"
+      permission={edit}
+      startAdornment={<Plus className="size-4" />}
+      disabled={!!lockedReason}
+      disabledTip={lockedReason}
+      onClick={addDialog.open}
+    >
+      Add Delivery Cost
+    </Button>
+  );
+
+  const removeCost = (cost: PurchaseOrderDeliveryCost) =>
+    confirm({
+      title: `Remove this ${DELIVERY_COST_CATEGORY_LABELS[cost.category].toLowerCase()} cost?`,
+      description: 'It is taken off the order; the supplier’s terms stay as they are.',
+      confirmLabel: 'Remove',
+      variant: 'destructive',
+      onConfirm: () => removeMutation.mutateAsync({ id: purchaseOrder.id, costId: cost.id }),
+    });
+
+  return (
+    <div className="flex flex-col gap-6">
+      {data && (
+        <Card>
+          <CardContent className="grid grid-cols-2 gap-6 pt-6 md:grid-cols-4">
+            <DetailField label="Goods" type="currency" value={data.goodsAmount} />
+            <DetailField label="Freight" type="currency" value={data.freightAmount} />
+            <DetailField label="Customs" type="currency" value={data.customsAmount} />
+            <DetailField
+              label="Total"
+              type="currency"
+              value={data.totalAmount}
+              exchangeRate={purchaseOrder.exchangeRate}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Delivery Costs</CardTitle>
+          {addAction}
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          {!isLoading && data && data.costs.length === 0 && (
+            <Empty
+              icon={<Truck />}
+              title="No delivery costs"
+              description={
+                isInternal
+                  ? INTERNAL_ORDER_TIP
+                  : 'Freight and customs agreed with the supplier are added when the order is made. Add one here when this order differs.'
+              }
+            />
+          )}
+          {data?.costs.map((cost) => (
+            <div key={cost.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={cost.category === DeliveryCostCategoryValues.FREIGHT ? 'info' : 'warning'}>
+                      {DELIVERY_COST_CATEGORY_LABELS[cost.category]}
+                    </Badge>
+                    <span className="font-medium">
+                      {cost.itemName === null ? 'Every line without its own' : cost.itemName}
+                    </span>
+                  </div>
+                  <div className="text-sm">
+                    <DeliveryCostRate rule={cost} />
+                  </div>
+                  <span className="text-xs text-muted-foreground">
+                    Paid to {cost.payeeSupplierName} · {sourceOf(cost)}
+                  </span>
+                </div>
+                <div className="flex items-start gap-6">
+                  <DetailField label="On the Order" type="currency" value={cost.value} />
+                  <DetailField label="Received" type="currency" value={cost.receivedValue} />
+                  <DetailField label="Invoiced" type="currency" value={cost.invoicedValue} />
+                  {!binding.receiveOnly && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Edit delivery cost"
+                        permission={edit}
+                        disabled={!!lockedReason}
+                        disabledTip={lockedReason}
+                        onClick={() => editDialog.open(cost)}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Remove delivery cost"
+                        permission={edit}
+                        disabled={!!lockedReason}
+                        disabledTip={lockedReason}
+                        onClick={() => removeCost(cost)}
+                      >
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {cost.lines.length > 0 && (
+                <ul className="flex flex-col divide-y divide-border text-sm">
+                  {cost.lines.map((line) => (
+                    <li key={line.purchaseOrderItemId} className="flex items-center justify-between gap-4 py-1.5">
+                      <span>{line.itemName}</span>
+                      <span className="flex items-center gap-3">
+                        {cost.calculation === DeliveryCostCalculationValues.PER_QUANTITY && (
+                          <span className="text-xs text-muted-foreground">
+                            {line.basisQuantity === null
+                              ? `Cannot be counted in ${cost.uomSymbol}`
+                              : `${fmt.number(line.basisQuantity).primary} ${cost.uomSymbol}`}
+                          </span>
+                        )}
+                        <span className="font-mono">{fmt.currency(line.value).primary}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {cost.receipts.length > 0 && (
+                <div className="flex flex-col gap-1 rounded-md bg-muted/40 p-3 text-sm">
+                  <span className="text-xs font-medium text-muted-foreground">Taken by goods receipts</span>
+                  {cost.receipts.map((receipt) => (
+                    <div key={receipt.id} className="flex flex-wrap items-center justify-between gap-3">
+                      <span>
+                        <span className="font-mono">{receipt.grNumber}</span> · {receipt.itemName} · owed to{' '}
+                        {receipt.payeeSupplierName}
+                      </span>
+                      <span className="flex items-center gap-3">
+                        <span className="font-mono">{fmt.currency(receipt.value).primary}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {fmt.currency(receipt.invoicedValue).primary} invoiced
+                        </span>
+                        {!binding.receiveOnly && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Change who is paid"
+                            permission={edit}
+                            disabled={Number(receipt.invoicedValue.value) > 0}
+                            disabledTip="An invoice has settled part of it"
+                            onClick={() => payeeDialog.open(receipt)}
+                          >
+                            <UserRoundPen className="size-4" />
+                          </Button>
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Dialog
+        handle={addDialog}
+        icon={Truck}
+        title="Add Delivery Cost"
+        description="Freight or customs for this order, apart from the price of its goods."
+        content={(close) => (
+          <AddDeliveryCostDialog binding={binding} purchaseOrder={purchaseOrder} onSuccess={close} onCancel={close} />
+        )}
+      />
+      <Dialog
+        handle={editDialog}
+        icon={Pencil}
+        title={(cost) => `Change ${DELIVERY_COST_CATEGORY_LABELS[cost.category]}`}
+        description="For this order only; the supplier’s terms stay as they are."
+        render={(close, cost) => (
+          <EditDeliveryCostDialog
+            binding={binding}
+            purchaseOrder={purchaseOrder}
+            cost={cost}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
+      <Dialog
+        handle={payeeDialog}
+        icon={UserRoundPen}
+        title="Change Who Is Paid"
+        description={(receipt) => `What ${receipt.grNumber} took for ${receipt.itemName}.`}
+        render={(close, receipt) => (
+          <ChangeReceiptPayeeDialog
+            binding={binding}
+            purchaseOrder={purchaseOrder}
+            receipt={receipt}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
+    </div>
+  );
+};

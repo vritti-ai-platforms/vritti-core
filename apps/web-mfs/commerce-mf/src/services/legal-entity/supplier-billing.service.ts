@@ -1,5 +1,6 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { InvoiceableDeliveryCost } from '@/schemas/delivery-costs';
 import type {
   AddSupplierBillingLineVars,
   CreateSupplierBillingPayload,
@@ -45,6 +46,11 @@ export function getInvoiceableGoodsReceipts(
       params: { supplierId, ...params },
     })
     .then((r) => r.data);
+}
+
+// Fetches what goods receipts took of freight and customs that an invoice can settle
+export function getInvoiceableDeliveryCosts(invoiceId: string): Promise<InvoiceableDeliveryCost[]> {
+  return axios.get<InvoiceableDeliveryCost[]>(`${BASE}/${invoiceId}/invoiceable-delivery-costs`).then((r) => r.data);
 }
 
 // Records a draft invoice from a supplier at one of the legal entity's sites

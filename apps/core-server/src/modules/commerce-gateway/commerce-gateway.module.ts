@@ -12,8 +12,6 @@ import { SupplierBillingGatewayController } from './le-api/supplier-billing/supp
 import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway.controller';
 import { CategoriesGatewayController } from './org-api/categories/categories-gateway.controller';
 import { CompaniesGatewayController } from './org-api/companies/companies-gateway.controller';
-import { CostCategoriesGatewayController } from './org-api/cost-categories/cost-categories-gateway.controller';
-import { CostCategoriesResolver } from './org-api/cost-categories/cost-categories-gateway.resolver';
 import { OrgCustomerBillingGatewayController } from './org-api/customer-billing/org-customer-billing-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
@@ -37,6 +35,7 @@ import { UomResolver } from './org-api/uom/uom-gateway.resolver';
 import { PoPurchaseOrdersGatewayController } from './po-api/purchase-orders/po-purchase-orders-gateway.controller';
 import { PoPurchasesGatewayController } from './po-api/purchases/po-purchases-gateway.controller';
 import { PoQuotationsGatewayController } from './po-api/quotations/po-quotations-gateway.controller';
+import { PoSupplierDeliveryCostsGatewayController } from './po-api/suppliers/delivery-costs/po-supplier-delivery-costs-gateway.controller';
 import { PoSupplierItemsGatewayController } from './po-api/suppliers/items/po-supplier-items-gateway.controller';
 import { PoSuppliersGatewayController } from './po-api/suppliers/po-suppliers-gateway.controller';
 import { PoSupplierPricesGatewayController } from './po-api/suppliers/prices/po-supplier-prices-gateway.controller';
@@ -75,7 +74,6 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     // Organization (org-api/)
     CategoriesGatewayController,
     CompaniesGatewayController,
-    CostCategoriesGatewayController,
     OrgCustomerBillingGatewayController,
     OrgInventoryItemsGatewayController,
     OrgOfferingsGatewayController,
@@ -117,6 +115,7 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     PoSupplierItemsGatewayController,
     PoSuppliersGatewayController,
     PoSupplierPricesGatewayController,
+    PoSupplierDeliveryCostsGatewayController,
     PoSupplierQuotationsGatewayController,
     PoSupplierSourcingRulesGatewayController,
     // Site (site-api/)
@@ -139,7 +138,6 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
   // Mobile GraphQL resolvers (MOBILE-only @Require(AuthType.Session); thin forwards to the gateway services), by scope
   providers: [
     // Organization (org-api/)
-    CostCategoriesResolver,
     UomResolver,
     // Site (site-api/)
     GoodsReceiptsResolver,

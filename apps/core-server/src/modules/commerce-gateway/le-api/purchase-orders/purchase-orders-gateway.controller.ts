@@ -5,6 +5,11 @@ import { AddPurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/a
 import { ChangePurchaseOrderExchangeRateDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-exchange-rate.dto';
 import { ChangePurchaseOrderSupplierDto } from '@commerce/purchase-orders/dto/request/change-purchase-order-supplier.dto';
 import { LeCreatePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/le-create-purchase-order.dto';
+import {
+  AddPurchaseOrderDeliveryCostDto,
+  SetDeliveryCostReceiptPayeeDto,
+  UpdatePurchaseOrderDeliveryCostDto,
+} from '@commerce/purchase-orders/dto/request/purchase-order-delivery-cost.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-item-defaults-query.dto';
 import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
@@ -19,6 +24,7 @@ import type { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-ord
 import type { LePurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-detail-response.dto';
 import type { LePurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-table-response.dto';
 import type { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import type { PurchaseOrderItemDefaultsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-defaults-response.dto';
 import type { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
@@ -51,6 +57,7 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
+  ApiAddDeliveryCost,
   ApiAddItem,
   ApiApprove,
   ApiBackToDraft,
@@ -62,6 +69,7 @@ import {
   ApiDelete,
   ApiDownloadPdf,
   ApiFindById,
+  ApiFindDeliveryCosts,
   ApiFindForTablePurchaseOrderBilling,
   ApiFindGoodsReceiptTable,
   ApiFindInboundDeliveryTable,
@@ -75,12 +83,15 @@ import {
   ApiGetTable,
   ApiReceive,
   ApiReject,
+  ApiRemoveDeliveryCost,
   ApiRemoveItem,
   ApiRemoveScheduleLine,
   ApiSend,
   ApiSendEmail,
   ApiSetConversionRate,
+  ApiSetDeliveryCostReceiptPayee,
   ApiSetSupplierContact,
+  ApiUpdateDeliveryCost,
   ApiUpdateItem,
   ApiUpdateNotes,
   ApiUpdateStatus,
@@ -135,6 +146,18 @@ export class LePurchaseOrdersGatewayController {
     return this.service.receive(id, dto);
   }
 
+  // Adds a delivery cost to a purchase order
+  @Post(':id/delivery-costs')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiAddDeliveryCost()
+  addDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AddPurchaseOrderDeliveryCostDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/le/purchase-orders/${id}/delivery-costs`);
+    return this.service.addDeliveryCost(id, dto);
+  }
   // Updates a line of a purchase order
   @Patch(':id/items/:itemId')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
@@ -158,6 +181,30 @@ export class LePurchaseOrdersGatewayController {
     return this.service.updateNotes(id, dto);
   }
 
+  // Changes a delivery cost of a purchase order
+  @Patch(':id/delivery-costs/:costId')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @ApiUpdateDeliveryCost()
+  updateDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('costId', new ParseUUIDPipe()) costId: string,
+    @Body() dto: UpdatePurchaseOrderDeliveryCostDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/le/purchase-orders/${id}/delivery-costs/${costId}`);
+    return this.service.updateDeliveryCost(id, costId, dto);
+  }
+  // Names who is paid what a goods receipt took of a delivery cost
+  @Patch(':id/delivery-cost-receipts/:receiptId/payee')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @ApiSetDeliveryCostReceiptPayee()
+  setDeliveryCostReceiptPayee(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('receiptId', new ParseUUIDPipe()) receiptId: string,
+    @Body() dto: SetDeliveryCostReceiptPayeeDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/le/purchase-orders/${id}/delivery-cost-receipts/${receiptId}/payee`);
+    return this.service.setDeliveryCostReceiptPayee(id, receiptId, dto);
+  }
   // Sets a purchase order's tax date and moves the lines that follow it
   @Patch(':id/tax-date')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
@@ -378,6 +425,14 @@ export class LePurchaseOrdersGatewayController {
       .send(buffer);
   }
 
+  // Returns a purchase order's delivery costs
+  @Get(':id/delivery-costs')
+  @RequirePermission(LE_PURCHASE_ORDERS.view)
+  @ApiFindDeliveryCosts()
+  findDeliveryCosts(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderDeliveryCostsResponseDto> {
+    this.logger.log(`GET /commerce-api/le/purchase-orders/${id}/delivery-costs`);
+    return this.service.findDeliveryCosts(id);
+  }
   // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery
   @Get(':id/items/defaults')
   @RequirePermission(LE_PURCHASE_ORDERS.edit)
@@ -458,6 +513,17 @@ export class LePurchaseOrdersGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/le/purchase-orders/${id}/items/${itemId}`);
     return this.service.removeItem(id, itemId, orgId);
+  }
+  // Removes a delivery cost from a purchase order
+  @Delete(':id/delivery-costs/:costId')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @ApiRemoveDeliveryCost()
+  removeDeliveryCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('costId', new ParseUUIDPipe()) costId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/le/purchase-orders/${id}/delivery-costs/${costId}`);
+    return this.service.removeDeliveryCost(id, costId);
   }
 
   // Takes a schedule line off a draft purchase order

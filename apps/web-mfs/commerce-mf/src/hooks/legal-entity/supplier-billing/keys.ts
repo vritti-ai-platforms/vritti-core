@@ -13,3 +13,5 @@ export const LE_INVOICEABLE_GOODS_RECEIPTS_KEY = (
 
 export const LE_PURCHASE_ORDER_BILLING_TABLE_KEY = (purchaseOrderId: string) =>
   [...LE_SUPPLIER_BILLING_KEY, 'purchase-orders', purchaseOrderId, 'table'] as const;
+export const LE_INVOICEABLE_DELIVERY_COSTS_KEY = (invoiceId: string) =>
+  [...LE_SUPPLIER_BILLING_DOCUMENT_KEY(invoiceId), 'invoiceable-delivery-costs'] as const;

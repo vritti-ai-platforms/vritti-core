@@ -133,6 +133,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
           itemPriceSource: computedAdditional<SupplierPickerPriceSource>({ needs: ['supplyingSiteId'] }),
           itemPriceNote: computedAdditional<string | null>(),
+          itemDeliveryCost: computedAdditional<object | null>(),
           leadTimeDays: computedAdditional<number | null>(),
         },
       },

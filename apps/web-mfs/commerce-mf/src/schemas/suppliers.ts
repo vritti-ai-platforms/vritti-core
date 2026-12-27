@@ -1,6 +1,7 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { SupplierPickerDeliveryCost } from './delivery-costs';
 
 // Whether a supplier is another business or a site of ours, as the supplier tables filter by it
 export const SupplierKindValues = {
@@ -723,6 +724,8 @@ export interface SupplierSelectFields {
   itemPriceSource: SupplierPickerPriceSource;
   // Why one of our sites has no catalog price for the item; null otherwise
   itemPriceNote: string | null;
+  // What its freight and customs add to the item at the quantity asked for; null when none apply or none was asked
+  itemDeliveryCost: SupplierPickerDeliveryCost | null;
   // Its lead time for the picker's item at the site; null when it has none set or does not sell the item
   leadTimeDays: number | null;
   soldUomIds: string[] | null;
@@ -782,7 +785,13 @@ export type LeSupplierSelectFields = Pick<
 export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
   Pick<
     SupplierSelectFields,
-    'isPreferred' | 'soldUomIds' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote' | 'leadTimeDays'
+    | 'isPreferred'
+    | 'soldUomIds'
+    | 'itemPrice'
+    | 'itemPriceSource'
+    | 'itemPriceNote'
+    | 'itemDeliveryCost'
+    | 'leadTimeDays'
   >;
 
 export type SiteSupplierSelectSource = 'id' | 'displayName' | 'code';
@@ -805,7 +814,13 @@ export type SiteSupplierSelectFields = Pick<
 export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
   Pick<
     SupplierSelectFields,
-    'isPreferred' | 'soldUomIds' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote' | 'leadTimeDays'
+    | 'isPreferred'
+    | 'soldUomIds'
+    | 'itemPrice'
+    | 'itemPriceSource'
+    | 'itemPriceNote'
+    | 'itemDeliveryCost'
+    | 'leadTimeDays'
   >;
 
 export const SupplierPickerModeValues = {

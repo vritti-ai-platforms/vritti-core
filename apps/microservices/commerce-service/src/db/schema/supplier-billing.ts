@@ -22,8 +22,8 @@ import {
   siteIdColumn,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { costCategories } from './cost-categories';
 import { customerBilling, customerBillingPayments } from './customer-billing';
+import { purchaseOrderDeliveryCostReceipts } from './delivery-costs';
 import {
   settlementMethodEnum,
   supplierBillingDocumentTypeEnum,
@@ -134,13 +134,15 @@ export const supplierBillingLines = commerceSchema.table(
     purchaseOrderItemId: uuid('purchase_order_item_id').references(() => purchaseOrderItems.id),
     goodsReceiptItemId: uuid('goods_receipt_item_id').references(() => goodsReceiptItems.id),
     goodsReceiptLotId: uuid('goods_receipt_lot_id').references(() => goodsReceiptLots.id),
+    deliveryCostReceiptId: uuid('delivery_cost_receipt_id').references(() => purchaseOrderDeliveryCostReceipts.id, {
+      onDelete: 'restrict',
+    }),
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id),
     uomId: uuid('uom_id').references(() => uom.id),
     invoicedQty: decimal('invoiced_qty', { precision: 12, scale: 3, mode: 'number' }),
     freeQty: decimal('free_qty', { precision: 12, scale: 3, mode: 'number' }),
     invoicedPrimaryQty: decimal('invoiced_primary_qty', { precision: 12, scale: 3, mode: 'number' }),
     freePrimaryQty: decimal('free_primary_qty', { precision: 12, scale: 3, mode: 'number' }),
-    costCategoryId: uuid('cost_category_id').references(() => costCategories.id, { onDelete: 'restrict' }),
     description: varchar('description', { length: 200 }),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
@@ -158,13 +160,18 @@ export const supplierBillingLines = commerceSchema.table(
     index('idx_supplier_billing_lines_po_item').on(table.purchaseOrderItemId),
     index('idx_supplier_billing_lines_gr_item').on(table.goodsReceiptItemId),
     index('idx_supplier_billing_lines_gr_lot').on(table.goodsReceiptLotId),
+    index('idx_supplier_billing_lines_delivery_cost_receipt').on(table.deliveryCostReceiptId),
     check(
       'supplier_billing_lines_item_chk',
-      sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL AND ${table.costCategoryId} IS NULL)`,
+      sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL)`,
     ),
     check(
       'supplier_billing_lines_charge_chk',
-      sql`${table.lineType} <> 'CHARGE' OR (${table.costCategoryId} IS NOT NULL AND ${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
+      sql`${table.lineType} <> 'CHARGE' OR (${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL)`,
+    ),
+    check(
+      'supplier_billing_lines_delivery_cost_chk',
+      sql`(${table.lineType}::text = 'DELIVERY_COST') = (${table.deliveryCostReceiptId} IS NOT NULL) AND (${table.lineType}::text <> 'DELIVERY_COST' OR (${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL AND ${table.uomId} IS NULL AND ${table.invoicedPrimaryQty} > 0))`,
     ),
     check(
       'supplier_billing_lines_receipt_chk',

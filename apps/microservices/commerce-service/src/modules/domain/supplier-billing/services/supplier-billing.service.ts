@@ -24,6 +24,7 @@ import {
   SupplierBillingStatusValues,
   supplierBilling,
 } from '@/db/schema';
+import { InvoiceableDeliveryCostDto } from '../dto/entity/invoiceable-delivery-cost.dto';
 import {
   InvoiceableGoodsReceiptDto,
   type InvoiceableGoodsReceiptWithRatiosDto,
@@ -343,6 +344,19 @@ export class SupplierBillingDomainService {
     return paymentTermIds[0];
   }
 
+  // What goods receipts took of freight and customs that an invoice can settle: owed to its supplier, on orders in its
+  // currency at its site (any site when it names none), and not settled in full or settled by the invoice itself
+  async findInvoiceableDeliveryCosts(id: string): Promise<InvoiceableDeliveryCostDto[]> {
+    const invoice = await this.findDetailOrThrow(id);
+    const rows = await this.linesRepository.findInvoiceableDeliveryCosts({
+      supplierBillingId: invoice.id,
+      supplierId: invoice.supplierId,
+      siteId: invoice.siteId,
+      currencyCode: invoice.currencyCode,
+    });
+    return rows.map((row) => InvoiceableDeliveryCostDto.from(row));
+  }
+
   // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice by hand —
   // self-invoiced orders are billed by our self-invoice instead — each with what turns its item into its display unit
   async findInvoiceableGoodsReceipts(
@@ -404,7 +418,8 @@ export class SupplierBillingDomainService {
   }
 
   // Rejects posting a draft without lines, at a rate that does not fit, with a line on an unposted receipt, with a
-  // charge but no invoiced items to land it on, or invoicing more of a receipt lot than was accepted across live invoices
+  // charge but no invoiced items to land it on, settling more of a delivery cost than is left, or invoicing more of a
+  // receipt lot than was accepted across live invoices
   async assertPostable(invoice: SupplierBillingRow, leCurrencyCode: string): Promise<void> {
     if (invoice.lineCount === 0) {
       throw new BadRequestException({
@@ -426,6 +441,13 @@ export class SupplierBillingDomainService {
       throw new BadRequestException({
         label: 'Charge Without Items',
         detail: 'A charge lands on the stock the invoice covers. Add the invoiced items before posting.',
+      });
+    }
+    const overSettled = await this.linesRepository.findOverSettledDeliveryCost(invoice.id);
+    if (overSettled) {
+      throw new ConflictException({
+        label: 'Delivery Cost Already Settled',
+        detail: `Only ${new Decimal(overSettled.quantity).minus(overSettled.clearedQuantity).toString()} ${overSettled.primaryUomSymbol} of "${overSettled.inventoryItemName}" on ${overSettled.grNumber} are left to settle a delivery cost for; this invoice's lines settle more.`,
       });
     }
     const overInvoiced = (await this.invoiceableRepository.findInvoicedByInvoice(invoice.id)).find((receipt) =>

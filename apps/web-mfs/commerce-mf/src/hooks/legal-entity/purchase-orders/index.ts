@@ -22,6 +22,13 @@ export { useDownloadPurchaseOrderPdf } from './useDownloadPurchaseOrderPdf';
 export { useMovePurchaseOrderBackToDraft } from './useMovePurchaseOrderBackToDraft';
 export { usePurchaseOrder } from './usePurchaseOrder';
 export { usePurchaseOrderCounts } from './usePurchaseOrderCounts';
+export {
+  useAddPurchaseOrderDeliveryCost,
+  usePurchaseOrderDeliveryCosts,
+  useRemovePurchaseOrderDeliveryCost,
+  useSetDeliveryCostReceiptPayee,
+  useUpdatePurchaseOrderDeliveryCost,
+} from './usePurchaseOrderDeliveryCosts';
 export { usePurchaseOrderGoodsReceiptsTable } from './usePurchaseOrderGoodsReceiptsTable';
 export { usePurchaseOrderInboundDeliveriesTable } from './usePurchaseOrderInboundDeliveriesTable';
 export { usePurchaseOrderItemDefaults } from './usePurchaseOrderItemDefaults';

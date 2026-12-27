@@ -189,6 +189,7 @@ export const purchaseOrderItems = commerceSchema.table(
     isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
     priceSteps: jsonb('price_steps').$type<FrozenPriceStep[]>(),
     priceSource: linePriceSourceEnum('price_source'),
+    deliveryCostTermsCopied: boolean('delivery_cost_terms_copied').notNull().default(false),
     totalPrice: bigint('total_price', { mode: 'bigint' }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // The supplier item's own price when it is in another currency than the PO; unit_price is its conversion

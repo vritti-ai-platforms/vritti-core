@@ -1,5 +1,12 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type {
+  AddPurchaseOrderDeliveryCostVars,
+  PurchaseOrderDeliveryCostRef,
+  PurchaseOrderDeliveryCosts,
+  SetDeliveryCostReceiptPayeeVars,
+  UpdatePurchaseOrderDeliveryCostVars,
+} from '@/schemas/delivery-costs';
 import type { GoodsReceiptsTableResponse } from '@/schemas/goods-receipts';
 import type { InboundDeliveriesTableResponse } from '@/schemas/inbound-deliveries';
 import type {
@@ -254,4 +261,50 @@ export function sendPurchaseOrderEmail({ id, email }: SendPurchaseOrderEmailPayl
 // Deletes a draft purchase order
 export function deletePurchaseOrder(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`commerce-api/le/purchase-orders/${id}`).then((r) => r.data);
+}
+
+// Fetches a purchase order's freight and customs with what each line takes, and what was received and invoiced of them
+export function getPurchaseOrderDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCosts> {
+  return axios
+    .get<PurchaseOrderDeliveryCosts>(`commerce-api/le/purchase-orders/${id}/delivery-costs`)
+    .then((r) => r.data);
+}
+
+// Adds a delivery cost to a purchase order
+export function addPurchaseOrderDeliveryCost({ id, data }: AddPurchaseOrderDeliveryCostVars): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/delivery-costs`, data).then((r) => r.data);
+}
+
+// Changes a delivery cost of a purchase order
+export function updatePurchaseOrderDeliveryCost({
+  id,
+  costId,
+  data,
+}: UpdatePurchaseOrderDeliveryCostVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/delivery-costs/${costId}`, data)
+    .then((r) => r.data);
+}
+
+// Names who is paid what a goods receipt took of a delivery cost
+export function setDeliveryCostReceiptPayee({
+  id,
+  receiptId,
+  payeeSupplierId,
+}: SetDeliveryCostReceiptPayeeVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/delivery-cost-receipts/${receiptId}/payee`, {
+      payeeSupplierId,
+    })
+    .then((r) => r.data);
+}
+
+// Removes a delivery cost from a purchase order
+export function removePurchaseOrderDeliveryCost({
+  id,
+  costId,
+}: PurchaseOrderDeliveryCostRef): Promise<SuccessResponse> {
+  return axios
+    .delete<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/delivery-costs/${costId}`)
+    .then((r) => r.data);
 }

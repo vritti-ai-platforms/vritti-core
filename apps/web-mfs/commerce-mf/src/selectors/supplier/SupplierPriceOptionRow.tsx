@@ -11,7 +11,7 @@ import {
 } from '@/schemas/suppliers';
 
 export const PRICED_SUPPLIER_ADDITIONAL_KEYS =
-  'suppliesItem,isPreferred,itemPrice,itemPriceSource,itemPriceNote,soldUomIds,leadTimeDays';
+  'suppliesItem,isPreferred,itemPrice,itemPriceSource,itemPriceNote,itemDeliveryCost,soldUomIds,leadTimeDays';
 
 // A supplier picker's keys in priced mode: its own and the priced ones
 export type PricedSupplierKeys<TKeys extends string> = `${TKeys},${typeof PRICED_SUPPLIER_ADDITIONAL_KEYS}`;
@@ -49,7 +49,10 @@ export function chargedUnitPrice(price: SupplierItemPrice): SupplierItemPrice['u
 
 type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps<
   SelectOption<
-    Pick<SupplierSelectFields, 'suppliesItem' | 'isPreferred' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote'>
+    Pick<
+      SupplierSelectFields,
+      'suppliesItem' | 'isPreferred' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote' | 'itemDeliveryCost'
+    >
   >
 > & {
   description: string;
@@ -70,7 +73,7 @@ function noPriceReason(
 
 // Renders a supplier option for an item: its name, a preferred mark, and its price — an outside supplier's own, or for
 // one of our sites what its company's catalog charges — at the quantity ordered when the picker knows it, with the
-// range its quantity breaks span underneath; or why it has none
+// range its quantity breaks span underneath and what its freight and customs bring one unit to; or why it has none
 export function SupplierPriceOptionRow({
   option,
   selected,
@@ -80,6 +83,7 @@ export function SupplierPriceOptionRow({
 }: SupplierPriceOptionRowProps) {
   const fmt = useFormatters();
   const price = option.additionals.itemPrice;
+  const deliveryCost = option.additionals.itemDeliveryCost;
   const fromCatalog = option.additionals.itemPriceSource === SupplierPickerPriceSourceValues.CATALOG;
 
   function handleKeyDown(e: React.KeyboardEvent) {
@@ -148,6 +152,24 @@ export function SupplierPriceOptionRow({
                 </>
               )}
             </span>
+            {deliveryCost && (
+              <span className="block text-xs text-muted-foreground">
+                {Number(deliveryCost.lineCost.value) > 0 && (
+                  <>
+                    <span className="font-mono">{fmt.currency(deliveryCost.landedUnitPrice).primary}</span>
+                    {' with delivery costs'}
+                  </>
+                )}
+                {deliveryCost.wholeOrderCost && (
+                  <>
+                    {' + '}
+                    <span className="font-mono">{fmt.currency(deliveryCost.wholeOrderCost).primary}</span>
+                    {' per order'}
+                  </>
+                )}
+                {deliveryCost.hasUncountedCost && ' · a cost per quantity is not counted'}
+              </span>
+            )}
           </>
         ) : (
           <span className="text-xs italic text-muted-foreground">{noPriceReason(option.additionals, uomSymbol)}</span>

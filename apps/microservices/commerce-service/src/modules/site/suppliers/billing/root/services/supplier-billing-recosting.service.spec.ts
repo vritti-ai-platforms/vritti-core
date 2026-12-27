@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import type { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
+import type { PurchaseOrderDeliveryCostsDomainService } from '@domain/purchase-orders/services/purchase-order-delivery-costs.service';
 import type {
   CostingPlan,
   SupplierBillingCostingDomainService,
@@ -21,6 +22,8 @@ function setup() {
   const costing = {
     planItemCosting: jest.fn().mockResolvedValue(itemPlan),
     planChargeCosting: jest.fn().mockResolvedValue(emptyPlan),
+    planDeliveryCostCosting: jest.fn().mockResolvedValue(emptyPlan),
+    findDeliveryCostClearing: jest.fn().mockResolvedValue([{ receiptId: 'receipt-1', quantity: 5 }]),
     recordVariances: record('recordVariances'),
     clearVariances: record('clearVariances'),
   };
@@ -33,12 +36,14 @@ function setup() {
     bookCost: record('bookCost'),
   };
   const valuation = { applyInvoiceDifference: record('applyInvoiceDifference') };
+  const deliveryCosts = { applyClearing: jest.fn() };
   const service = new SupplierBillingRecostingService(
     costing as unknown as SupplierBillingCostingDomainService,
     quants as unknown as InventoryItemQuantsDomainService,
     valuation as unknown as ItemValuationDomainService,
+    deliveryCosts as unknown as PurchaseOrderDeliveryCostsDomainService,
   );
-  return { service, costing, quants, valuation, calls };
+  return { service, costing, quants, valuation, deliveryCosts, calls };
 }
 
 describe('SupplierBillingRecostingService', () => {
@@ -68,6 +73,17 @@ describe('SupplierBillingRecostingService', () => {
     expect(calls[0]).toBe('clearVariances');
     expect(calls.indexOf('change')).toBeGreaterThan(0);
     expect(costing.planItemCosting.mock.calls.map((call) => call[2])).toEqual(['reverse', 'apply']);
+  });
+
+  it('marks what goods receipts took of delivery costs settled, and takes it back on reversal', async () => {
+    const { service, deliveryCosts } = setup();
+    const invoice = { id: 'inv-1', status: 'POSTED' as const, documentNumber: 'INV-1' };
+    await service.revalue(invoice, 'INR', 'apply');
+    await service.revalue(invoice, 'INR', 'reverse');
+    expect(deliveryCosts.applyClearing.mock.calls).toEqual([
+      [[{ receiptId: 'receipt-1', quantity: 5 }], 'apply'],
+      [[{ receiptId: 'receipt-1', quantity: 5 }], 'reverse'],
+    ]);
   });
 
   it('runs the change alone on a draft', async () => {

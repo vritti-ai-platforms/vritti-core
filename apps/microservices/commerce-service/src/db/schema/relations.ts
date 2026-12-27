@@ -632,14 +632,7 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.inventoryItemLots.id,
     }),
   },
-  costCategories: {
-    inventoryItemCosts: r.many.inventoryItemCosts(),
-  },
   inventoryItemCosts: {
-    category: r.one.costCategories({
-      from: r.inventoryItemCosts.categoryId,
-      to: r.costCategories.id,
-    }),
     inventoryItemQuantCosts: r.many.inventoryItemQuantCosts(),
   },
   inventoryItemQuantCosts: {

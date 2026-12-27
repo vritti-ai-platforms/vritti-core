@@ -19,6 +19,10 @@ import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
+import {
+  PurchaseOrderDeliveryCostsDomainService,
+  type ReceivedDeliveryCost,
+} from '@domain/purchase-orders/services/purchase-order-delivery-costs.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { Injectable, Logger } from '@nestjs/common';
@@ -29,6 +33,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { allocateByWeight, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import {
+  CostCategoryValues,
   CostDistributionMethodValues,
   CostSourceTypeValues,
   type GoodsReceiptLot,
@@ -59,6 +64,7 @@ export class GoodsReceiptsPostService {
     private readonly linesService: GoodsReceiptLinesDomainService,
     private readonly lineItemsService: GoodsReceiptLineItemsDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
+    private readonly deliveryCostsService: PurchaseOrderDeliveryCostsDomainService,
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly quantsService: InventoryItemQuantsDomainService,
     private readonly inventoryLotsService: InventoryItemLotsDomainService,
@@ -105,10 +111,29 @@ export class GoodsReceiptsPostService {
     return this.goodsReceiptsService.findById(id);
   }
 
-  // Lands a prepared draft's stock, marks it posted and moves the documents it fulfils, in the caller's transaction
+  // Lands a prepared draft's stock with its share of its order lines' delivery costs, marks it posted and moves the
+  // documents it fulfils, in the caller's transaction. Stock one of our sites shipped arrives at what it left at and
+  // takes no delivery costs
   async land(receipt: GoodsReceiptRow, landing: ReceiptLanding, leCurrencyCode: string): Promise<void> {
+    const deliveryCosts =
+      receipt.deliverySource === InboundDeliverySourceValues.SHIPPED
+        ? []
+        : await this.deliveryCostsService.accrueReceipt(
+            landing.costs.map((cost) => ({
+              goodsReceiptItemId: cost.item.id,
+              purchaseOrderItemId: cost.item.purchaseOrderItemId,
+              acceptedPrimaryQty: cost.acceptedPrimaryQty,
+            })),
+            leCurrencyCode,
+          );
     for (const cost of landing.costs) {
-      await this.landItem(receipt, cost, landing.lotsByItemId.get(cost.item.id) ?? [], leCurrencyCode);
+      await this.landItem(
+        receipt,
+        cost,
+        landing.lotsByItemId.get(cost.item.id) ?? [],
+        deliveryCosts.filter((deliveryCost) => deliveryCost.goodsReceiptItemId === cost.item.id),
+        leCurrencyCode,
+      );
     }
     await this.goodsReceiptsService.markPosted(receipt.id);
     await this.moveFulfilledDocuments(receipt, landing.costs);
@@ -186,6 +211,7 @@ export class GoodsReceiptsPostService {
     receipt: GoodsReceiptRow,
     cost: GoodsReceiptItemCost,
     lots: GoodsReceiptLot[],
+    deliveryCosts: ReceivedDeliveryCost[],
     leCurrencyCode: string,
   ): Promise<void> {
     const lines = await this.linesService.findLinesOfItem(cost.item.id);
@@ -198,7 +224,7 @@ export class GoodsReceiptsPostService {
     await this.itemValuationService.applyReceipt(
       this.valuationSource(receipt, cost),
       Decimal.sum(0, ...lines.map((line) => line.primaryUomQty)),
-      cost.value,
+      cost.value + deliveryCosts.reduce((total, deliveryCost) => total + deliveryCost.stockValue, 0n),
       { landed: false },
     );
 
@@ -209,6 +235,7 @@ export class GoodsReceiptsPostService {
     }
 
     await this.allocateItemValue(receipt, cost, quantityByQuantId, leCurrencyCode);
+    await this.allocateDeliveryCosts(receipt, deliveryCosts, quantityByQuantId, leCurrencyCode);
   }
 
   // Puts an item of a delivery one of our sites shipped away from transit: each line takes the stock in transit its
@@ -394,24 +421,57 @@ export class GoodsReceiptsPostService {
       quantities.map(([, quantity]) => quantity.toNumber()),
     );
 
-    const categoryId = await this.quantsService.findItemCategoryId();
-    if (categoryId) {
+    await this.quantsService.bookCost(
+      {
+        category: CostCategoryValues.ITEM,
+        totalAmount: cost.value,
+        currencyCode: leCurrencyCode,
+        sourceType: CostSourceTypeValues.GOODS_RECEIPT,
+        sourceId: receipt.id,
+        distributionMethod: CostDistributionMethodValues.BY_QUANTITY,
+        unallocatedAmount: 0n,
+      },
+      quantities.map(([quantId], index) => ({ quantId, allocatedAmount: slices[index] })),
+    );
+
+    for (const [index, [quantId]] of quantities.entries()) {
+      await this.quantsService.addQuantCostValue(quantId, slices[index], slices[index]);
+    }
+  }
+
+  // Splits what the item took of each delivery cost over its quants by quantity, summing exactly, as a cost of freight
+  // or customs on each
+  private async allocateDeliveryCosts(
+    receipt: GoodsReceiptRow,
+    deliveryCosts: ReceivedDeliveryCost[],
+    quantityByQuantId: Map<string, Decimal>,
+    leCurrencyCode: string,
+  ): Promise<void> {
+    const quantities = [...quantityByQuantId.entries()];
+    if (quantities.length === 0) return;
+    for (const ofCategory of Object.values(_.groupBy(deliveryCosts, 'category'))) {
+      const amount = ofCategory.reduce((total, deliveryCost) => total + deliveryCost.stockValue, 0n);
+      if (amount <= 0n) continue;
+      const slices = allocateByWeight(
+        amount,
+        quantities.map(([, quantity]) => quantity.toNumber()),
+      );
       await this.quantsService.bookCost(
         {
-          categoryId,
-          totalAmount: cost.value,
+          category: ofCategory[0].category,
+          totalAmount: amount,
           currencyCode: leCurrencyCode,
           sourceType: CostSourceTypeValues.GOODS_RECEIPT,
           sourceId: receipt.id,
           distributionMethod: CostDistributionMethodValues.BY_QUANTITY,
           unallocatedAmount: 0n,
+          notes: 'Planned delivery cost',
         },
         quantities.map(([quantId], index) => ({ quantId, allocatedAmount: slices[index] })),
       );
-    }
-
-    for (const [index, [quantId]] of quantities.entries()) {
-      await this.quantsService.addQuantCostValue(quantId, slices[index], slices[index]);
+      for (const [index, [quantId]] of quantities.entries()) {
+        await this.quantsService.addQuantCostValue(quantId, slices[index], slices[index]);
+      }
     }
   }
 

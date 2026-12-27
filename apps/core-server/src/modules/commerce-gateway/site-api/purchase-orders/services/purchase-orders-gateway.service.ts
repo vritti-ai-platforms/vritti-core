@@ -5,6 +5,7 @@ import type { InboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dt
 import type { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
 import type { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
 import type { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import type { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import type { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import type { PurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-response.dto';
 import type {
@@ -136,6 +137,12 @@ export class PurchaseOrdersGatewayService {
       count: number;
     }>('commerce', 'site.purchaseOrders.billing.table', { purchaseOrderId, ...state });
     return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+  }
+
+  // Returns a purchase order's delivery costs
+  findDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCostsResponseDto> {
+    this.logger.log(`site.purchaseOrders.deliveryCosts — id: ${id}`);
+    return this.nats.send('commerce', 'site.purchaseOrders.deliveryCosts', { id });
   }
 
   // Returns inventory item IDs for a purchase order

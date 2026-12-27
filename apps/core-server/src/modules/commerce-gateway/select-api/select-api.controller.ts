@@ -1,5 +1,4 @@
 import { CategoriesSelectQueryDto } from '@commerce/categories/dto/request/categories-select-query.dto';
-import { CostCategoriesSelectQueryDto } from '@commerce/cost-categories/dto/request/cost-categories-select-query.dto';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -40,7 +39,6 @@ import { LegalEntityId, OrgId, PurchasingOrgId, SiteId } from '@/security/decora
 import {
   ApiCatalogsSelect,
   ApiCategoriesSelect,
-  ApiCostCategoriesSelect,
   ApiDeliverablePurchaseOrderItemsSelect,
   ApiInventoryItemLotsSelect,
   ApiInventoryItemMrpsSelect,
@@ -101,14 +99,6 @@ export class SelectApiController {
   selectCategories(@Query() query: CategoriesSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/categories');
     return this.service.selectCategories(query);
-  }
-
-  // Returns cost category options for select dropdowns, only the chargeable ones when `chargeOnly` is set
-  @Get('cost-categories')
-  @ApiCostCategoriesSelect()
-  selectCostCategories(@Query() query: CostCategoriesSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/cost-categories');
-    return this.service.selectCostCategories(query);
   }
 
   // Returns an inventory item's lot options for select dropdowns

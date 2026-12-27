@@ -3,6 +3,7 @@ import { GoodsReceiptTableResponseDto } from '@commerce/goods-receipts/dto/respo
 import { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
 import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/receive-purchase-order.dto';
 import { PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
+import { PurchaseOrderDeliveryCostsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-delivery-costs-response.dto';
 import { PurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-detail-response.dto';
 import { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-item-table-response.dto';
 import { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
@@ -198,5 +199,17 @@ export function ApiFindScheduleLines() {
       type: [PurchaseOrderScheduleLineResponseDto],
     }),
     ApiResponse({ status: 404, description: 'Purchase order or line not found.' }),
+  );
+}
+
+export function ApiFindDeliveryCosts() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a purchase order's delivery costs",
+      description:
+        "Returns the order's goods, freight and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiResponse({ status: 200, type: PurchaseOrderDeliveryCostsResponseDto }),
   );
 }

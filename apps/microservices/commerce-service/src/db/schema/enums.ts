@@ -466,11 +466,16 @@ export const SupplierBillingPaymentStatusValues = {
   PAID: 'PAID',
 } as const satisfies Record<SupplierBillingPaymentStatus, SupplierBillingPaymentStatus>;
 
-export const supplierBillingLineTypeEnum = commerceSchema.enum('supplier_billing_line_type', ['ITEM', 'CHARGE']);
+export const supplierBillingLineTypeEnum = commerceSchema.enum('supplier_billing_line_type', [
+  'ITEM',
+  'CHARGE',
+  'DELIVERY_COST',
+]);
 export type SupplierBillingLineType = (typeof supplierBillingLineTypeEnum.enumValues)[number];
 export const SupplierBillingLineTypeValues = {
   ITEM: 'ITEM',
   CHARGE: 'CHARGE',
+  DELIVERY_COST: 'DELIVERY_COST',
 } as const satisfies Record<SupplierBillingLineType, SupplierBillingLineType>;
 
 export const supplierBillingHoldCodeEnum = commerceSchema.enum('supplier_billing_hold_code', [
@@ -612,23 +617,33 @@ export const OrderTypeValues = {
 };
 export type OrderType = (typeof orderTypeEnum.enumValues)[number];
 
-export const costCategoryKindEnum = commerceSchema.enum('cost_category_kind', [
+// What a cost recorded on stock is for: the goods themselves, freight or customs agreed before the order (planned
+// delivery costs), or a charge an invoice added that the order did not expect (an unplanned delivery cost)
+export const costCategoryEnum = commerceSchema.enum('cost_category', [
   'ITEM',
   'FREIGHT',
-  'DUTY',
-  'INSURANCE',
-  'SERVICE',
-  'OTHER',
+  'CUSTOMS',
+  'UNPLANNED_DELIVERY_COST',
 ]);
-export const CostCategoryKindValues = {
+export const CostCategoryValues = {
   ITEM: 'ITEM' as const,
   FREIGHT: 'FREIGHT' as const,
-  DUTY: 'DUTY' as const,
-  INSURANCE: 'INSURANCE' as const,
-  SERVICE: 'SERVICE' as const,
-  OTHER: 'OTHER' as const,
+  CUSTOMS: 'CUSTOMS' as const,
+  UNPLANNED_DELIVERY_COST: 'UNPLANNED_DELIVERY_COST' as const,
 };
-export type CostCategoryKind = (typeof costCategoryKindEnum.enumValues)[number];
+export type CostCategory = (typeof costCategoryEnum.enumValues)[number];
+
+export const deliveryCostCalculationEnum = commerceSchema.enum('delivery_cost_calculation', [
+  'FIXED',
+  'PER_QUANTITY',
+  'PERCENT',
+]);
+export type DeliveryCostCalculation = (typeof deliveryCostCalculationEnum.enumValues)[number];
+export const DeliveryCostCalculationValues = {
+  FIXED: 'FIXED',
+  PER_QUANTITY: 'PER_QUANTITY',
+  PERCENT: 'PERCENT',
+} as const satisfies Record<DeliveryCostCalculation, DeliveryCostCalculation>;
 
 export const costSourceTypeEnum = commerceSchema.enum('cost_source_type', [
   'GOODS_RECEIPT',

@@ -89,10 +89,6 @@
       "types": "./dist/transport-documents.d.ts",
       "default": "./dist/transport-documents.js"
     },
-    "./cost-categories": {
-      "types": "./dist/cost-categories.d.ts",
-      "default": "./dist/cost-categories.js"
-    },
     "./orders": {
       "types": "./dist/orders.d.ts",
       "default": "./dist/orders.js"

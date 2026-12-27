@@ -7,6 +7,7 @@ import { and, asc, desc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
+  CostCategoryValues,
   CostDistributionMethodValues,
   type CostSourceType,
   CostSourceTypeValues,
@@ -363,11 +364,6 @@ export class InventoryItemQuantsDomainService {
     return { result: result.map((row) => InventoryItemQuantDto.from(row, true)), count };
   }
 
-  // Resolves the org's single ITEM-kind cost category, which item costs are booked under
-  findItemCategoryId(): Promise<string | null> {
-    return this.costsRepository.findItemCategoryId();
-  }
-
   // Quants produced by a GR-item (after posting) with their landed cost, for the Items Cost dialog.
   async findCostsByGrItemId(grItemId: string): Promise<GoodsReceiptItemQuantsDto> {
     const rows = await this.repository.findCostsByGrItemId(grItemId);
@@ -505,8 +501,8 @@ export class InventoryItemQuantsDomainService {
     return BigInt(new Decimal(unitCost.toString()).times(qty).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
   }
 
-  // Creates a cost header + one junction row for a non-GR baseline; skips gracefully when no ITEM category is seeded or
-  // no currency is known (header.currency_code is NOT NULL).
+  // Creates a cost header + one junction row for a non-GR baseline; skips when no currency is known
+  // (header.currency_code is NOT NULL).
   private async bookBaselineCost(
     quant: InventoryItemQuant,
     baseline: bigint,
@@ -514,10 +510,8 @@ export class InventoryItemQuantsDomainService {
   ): Promise<void> {
     const currencyCode = params.costCurrency ?? quant.costCurrency;
     if (!currencyCode) return;
-    const categoryId = await this.costsRepository.findItemCategoryId();
-    if (!categoryId) return;
     const costId = await this.costsRepository.insertCost({
-      categoryId,
+      category: CostCategoryValues.ITEM,
       totalAmount: baseline,
       currencyCode,
       sourceType: params.sourceType ?? CostSourceTypeValues.MANUAL_ADJUSTMENT,

@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { SupplierBillingLineType } from '@/db/schema';
+import type { CostCategory, SupplierBillingLineType } from '@/db/schema';
 import type { SupplierBillingLineRow } from '../../repositories/supplier-billing-lines.repository';
 import type { SupplierBillingHoldDto } from './supplier-billing-hold.dto';
 
@@ -14,6 +14,9 @@ export class SupplierBillingLineDto {
   goodsReceiptId: string | null;
   grNumber: string | null;
   goodsReceiptLotId: string | null;
+  // What a line settling a delivery cost settles, and whether it is freight or customs
+  deliveryCostReceiptId: string | null;
+  deliveryCostCategory: CostCategory | null;
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: CurrencyAmountDto;
@@ -26,8 +29,6 @@ export class SupplierBillingLineDto {
   freeQty: number | null;
   invoicedPrimaryQty: number | null;
   freePrimaryQty: number | null;
-  costCategoryId: string | null;
-  costCategoryName: string | null;
   description: string | null;
   unitPrice: CurrencyAmountDto;
   discountAmount: CurrencyAmountDto;
@@ -54,6 +55,8 @@ export class SupplierBillingLineDto {
     dto.goodsReceiptId = row.goodsReceiptId;
     dto.grNumber = row.grNumber;
     dto.goodsReceiptLotId = row.goodsReceiptLotId;
+    dto.deliveryCostReceiptId = row.deliveryCostReceiptId;
+    dto.deliveryCostCategory = row.deliveryCostCategory;
     dto.lotNumber = row.lotNumber;
     dto.expiryDate = row.expiryDate;
     dto.mrp = CurrencyAmountDto.from(row.mrp ?? 0n, leCurrencyCode);
@@ -66,8 +69,6 @@ export class SupplierBillingLineDto {
     dto.freeQty = row.freeQty;
     dto.invoicedPrimaryQty = row.invoicedPrimaryQty;
     dto.freePrimaryQty = row.freePrimaryQty;
-    dto.costCategoryId = row.costCategoryId;
-    dto.costCategoryName = row.costCategoryName;
     dto.description = row.description;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, currencyCode);
     dto.discountAmount = CurrencyAmountDto.from(row.discountAmount, currencyCode);

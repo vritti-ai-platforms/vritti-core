@@ -1,6 +1,13 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
+import type {
+  AddPurchaseOrderDeliveryCostVars,
+  PurchaseOrderDeliveryCostRef,
+  PurchaseOrderDeliveryCosts,
+  SetDeliveryCostReceiptPayeeVars,
+  UpdatePurchaseOrderDeliveryCostVars,
+} from '@/schemas/delivery-costs';
 import type { GoodsReceiptsTableResponse } from '@/schemas/goods-receipts';
 import type { InboundDeliveriesTableResponse } from '@/schemas/inbound-deliveries';
 import type {
@@ -77,6 +84,14 @@ export type UseCreatePurchaseOrder = Mutation<CreateResponse<PurchaseOrderData>,
 export type UseAddPurchaseOrderItem = Mutation<CreateResponse<CreatedPurchaseOrderItem>, AddPurchaseOrderItemPayload>;
 export type UseUpdatePurchaseOrderItem = Mutation<SuccessResponse, UpdatePurchaseOrderItemPayload>;
 export type UseRemovePurchaseOrderItem = Mutation<SuccessResponse, PurchaseOrderItemRef>;
+export type UsePurchaseOrderDeliveryCosts = (id: string) => {
+  data: PurchaseOrderDeliveryCosts | undefined;
+  isLoading: boolean;
+};
+export type UseAddPurchaseOrderDeliveryCost = Mutation<SuccessResponse, AddPurchaseOrderDeliveryCostVars>;
+export type UseUpdatePurchaseOrderDeliveryCost = Mutation<SuccessResponse, UpdatePurchaseOrderDeliveryCostVars>;
+export type UseSetDeliveryCostReceiptPayee = Mutation<SuccessResponse, SetDeliveryCostReceiptPayeeVars>;
+export type UseRemovePurchaseOrderDeliveryCost = Mutation<SuccessResponse, PurchaseOrderDeliveryCostRef>;
 export type UsePurchaseOrderScheduleLineAction = Mutation<SuccessResponse, PurchaseOrderScheduleLineRef>;
 export type UseUpdatePurchaseOrderNotes = Mutation<SuccessResponse, UpdatePurchaseOrderNotesPayload>;
 export type UseUpdatePurchaseOrderSupplierContact = Mutation<

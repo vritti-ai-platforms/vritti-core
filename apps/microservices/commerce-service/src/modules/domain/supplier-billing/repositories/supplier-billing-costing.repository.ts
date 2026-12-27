@@ -3,13 +3,15 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { type AnyColumn, and, eq, exists, inArray, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
-  CostCategoryKindValues,
+  type CostCategory,
   CostSourceTypeValues,
-  costCategories,
   goodsReceiptLines,
   inventoryItemCosts,
   inventoryItemQuantCosts,
   inventoryItemQuants,
+  purchaseOrderDeliveryCostReceipts,
+  purchaseOrderDeliveryCosts,
+  purchaseOrderItemDeliveryCosts,
   purchaseOrderItems,
   purchaseOrders,
   SupplierBillingLineTypeValues,
@@ -43,11 +45,20 @@ export type CostingSlice = {
 
 export type ChargeLine = {
   id: string;
-  costCategoryId: string;
   unitPrice: bigint;
   discountAmount: bigint;
   currencyCode: string;
   exchangeRate: number;
+};
+
+// A line settling a delivery cost with what the goods receipt it settles took: the kind of cost, the quantity it was
+// taken for and what it added to the stock's value
+export type DeliveryCostLine = ChargeLine & {
+  settledQuantity: number;
+  category: CostCategory;
+  goodsReceiptItemId: string;
+  receiptQuantity: number;
+  receiptStockValue: bigint;
 };
 
 export type ReceiptQuant = {
@@ -127,7 +138,6 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
     const rows = await this.db
       .select({
         id: supplierBillingLines.id,
-        costCategoryId: supplierBillingLines.costCategoryId,
         unitPrice: supplierBillingLines.unitPrice,
         discountAmount: supplierBillingLines.discountAmount,
         currencyCode: supplierBilling.currencyCode,
@@ -142,6 +152,61 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
         ),
       );
     return rows as ChargeLine[];
+  }
+
+  // Returns the lines of an invoice settling delivery costs, each with what the goods receipt it settles took
+  async findDeliveryCostLines(supplierBillingId: string): Promise<DeliveryCostLine[]> {
+    const rows = await this.db
+      .select({
+        id: supplierBillingLines.id,
+        unitPrice: supplierBillingLines.unitPrice,
+        discountAmount: supplierBillingLines.discountAmount,
+        currencyCode: supplierBilling.currencyCode,
+        exchangeRate: supplierBilling.exchangeRate,
+        settledQuantity: supplierBillingLines.invoicedPrimaryQty,
+        category: purchaseOrderDeliveryCosts.category,
+        goodsReceiptItemId: purchaseOrderDeliveryCostReceipts.goodsReceiptItemId,
+        receiptQuantity: purchaseOrderDeliveryCostReceipts.quantity,
+        receiptStockValue: purchaseOrderDeliveryCostReceipts.stockValue,
+      })
+      .from(supplierBillingLines)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
+      .innerJoin(
+        purchaseOrderDeliveryCostReceipts,
+        eq(purchaseOrderDeliveryCostReceipts.id, supplierBillingLines.deliveryCostReceiptId),
+      )
+      .innerJoin(
+        purchaseOrderItemDeliveryCosts,
+        eq(purchaseOrderItemDeliveryCosts.id, purchaseOrderDeliveryCostReceipts.itemDeliveryCostId),
+      )
+      .innerJoin(
+        purchaseOrderDeliveryCosts,
+        eq(purchaseOrderDeliveryCosts.id, purchaseOrderItemDeliveryCosts.deliveryCostId),
+      )
+      .where(
+        and(
+          eq(supplierBillingLines.supplierBillingId, supplierBillingId),
+          eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.DELIVERY_COST),
+        ),
+      );
+    return rows as DeliveryCostLine[];
+  }
+
+  // Returns each quant a goods receipt item landed in, with the primary quantity it put into it and how much of the
+  // quant's inflow is still on hand
+  findReceiptItemQuants(goodsReceiptItemId: string): Promise<ReceiptQuant[]> {
+    return this.db
+      .select({
+        quantId: inventoryItemQuants.id,
+        receivedPrimaryQty: sql<number>`sum(${goodsReceiptLines.primaryUomQty})`.mapWith(Number),
+        unitCost: inventoryItemQuants.unitCost,
+        quantQuantity: inventoryItemQuants.quantity,
+        quantInflowQty: this.inflow(inventoryItemQuants.id),
+      })
+      .from(goodsReceiptLines)
+      .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, goodsReceiptLines.resolvedQuantId))
+      .where(eq(goodsReceiptLines.goodsReceiptItemId, goodsReceiptItemId))
+      .groupBy(inventoryItemQuants.id, inventoryItemQuants.unitCost, inventoryItemQuants.quantity);
   }
 
   // Returns each quant the receipt lots (or items without lots) of an invoice's item lines landed in, with the primary
@@ -189,16 +254,6 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
       .innerJoin(inventoryItemCosts, eq(inventoryItemCosts.id, inventoryItemQuantCosts.costId))
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, inventoryItemQuantCosts.quantId))
       .where(this.bookedBy(sourceIds));
-  }
-
-  // Resolves the org's single ITEM-kind cost category, which item costs are booked under
-  async findItemCategoryId(): Promise<string | null> {
-    const [category] = await this.db
-      .select({ id: costCategories.id })
-      .from(costCategories)
-      .where(eq(costCategories.kind, CostCategoryKindValues.ITEM))
-      .limit(1);
-    return category?.id ?? null;
   }
 
   // Matches the supplier invoice costs booked by the given sources

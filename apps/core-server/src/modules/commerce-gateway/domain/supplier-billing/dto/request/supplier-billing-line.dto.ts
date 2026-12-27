@@ -6,7 +6,8 @@ import { SUPPLIER_BILLING_LINE_TYPES, type SupplierBillingLineType } from '../re
 
 export class SupplierBillingLineDto {
   @ApiProperty({
-    description: 'ITEM invoices a received lot (or receipt item without lots); CHARGE is a landed cost',
+    description:
+      'ITEM invoices a received lot (or receipt item without lots); CHARGE is a cost the order did not plan; DELIVERY_COST settles freight or customs a goods receipt took from its order',
     enum: SUPPLIER_BILLING_LINE_TYPES,
   })
   @IsIn(SUPPLIER_BILLING_LINE_TYPES)
@@ -32,10 +33,19 @@ export class SupplierBillingLineDto {
   goodsReceiptLotId?: string | null;
 
   @ApiPropertyOptional({
-    description: "Quantity invoiced, in the order line's unit; required for an ITEM line",
+    description: 'What a goods receipt took of a delivery cost; required for a DELIVERY_COST line',
+    format: 'uuid',
+  })
+  @ValidateIf((line: SupplierBillingLineDto) => line.lineType === 'DELIVERY_COST')
+  @IsUUID('7')
+  deliveryCostReceiptId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "Quantity invoiced, in the order line's unit on an ITEM line; the quantity settled, in the item's stock unit, on a DELIVERY_COST line; required for both",
     example: 20,
   })
-  @ValidateIf((line: SupplierBillingLineDto) => line.lineType === 'ITEM')
+  @ValidateIf((line: SupplierBillingLineDto) => line.lineType !== 'CHARGE')
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   invoicedQty?: number;
@@ -49,13 +59,6 @@ export class SupplierBillingLineDto {
   @Min(0)
   freeQty?: number;
 
-  @ApiPropertyOptional({
-    description: 'Active cost category charged, not the item category; required for a CHARGE line',
-  })
-  @ValidateIf((line: SupplierBillingLineDto) => line.lineType === 'CHARGE')
-  @IsUUID('7')
-  costCategoryId?: string;
-
   @Trim()
   @ApiPropertyOptional({ description: 'Line description', nullable: true, example: 'Freight' })
   @IsOptional()
@@ -65,7 +68,8 @@ export class SupplierBillingLineDto {
 
   @ApiProperty({
     type: CurrencyAmountDto,
-    description: 'Invoiced price per unit on an ITEM line, the charge amount on a CHARGE line; in the invoice currency',
+    description:
+      'Invoiced price per unit on an ITEM line, the amount on a CHARGE or DELIVERY_COST line; in the invoice currency',
   })
   @IsCurrency()
   unitPrice: CurrencyAmountDto;

@@ -28,23 +28,6 @@ export function ApiCategoriesSelect() {
   );
 }
 
-export function ApiCostCategoriesSelect() {
-  return applyDecorators(
-    ApiOperation({
-      summary: 'Get cost category select options',
-      description: 'Returns paginated cost category options for the select component.',
-    }),
-    ...BASE_SELECT_QUERIES,
-    ApiQuery({
-      name: 'chargeOnly',
-      description: 'Only active categories that can be charged on an invoice line (not ITEM)',
-      required: false,
-    }),
-    ApiResponse({ status: 200, description: 'Cost category select options retrieved successfully.' }),
-    ApiResponse({ status: 401, description: 'Unauthorized.' }),
-  );
-}
-
 export function ApiInventoryItemMrpsSelect() {
   return applyDecorators(
     ApiOperation({

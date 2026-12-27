@@ -177,6 +177,30 @@ none).
   (stock on hand valued from the latest receipts back, read from the change log) and lowest value (the lower of the
   book value and the last receipt price). A run reports beside the book value; it changes no price and posts nothing.
 
+## Delivery Costs (freight and customs)
+
+Freight and customs agreed before an order are SAP's **planned delivery costs**; a charge an invoice adds that the order
+did not expect is an **unplanned delivery cost**. A cost on stock has one of four fixed categories (`cost_category`:
+ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization list of cost categories.
+
+- **Supplier terms** (`supplier_delivery_costs`, breaks in `supplier_delivery_cost_scales`): per purchasing organization,
+  for everything ordered from the supplier or for one supplier item (the item's wins over the supplier's for the same
+  category and way of charging); FIXED (on each line, or once for the whole order and shared by value, quantity or
+  equally), PER_QUANTITY (of a named unit) or PERCENT of the goods; in one order currency, dated, optionally paid to
+  another supplier. A new term ends the same one already running the day before.
+- **On the order** (`purchase_order_delivery_costs`, each line's share in `purchase_order_item_delivery_costs`): the
+  supplier's terms in force on the order date in the order's currency are copied when the order is made, an item's when
+  its line joins. `PurchaseOrdersDomainService.syncTotalAmount` works the shares out again after every line change; a
+  cost not changed on the order follows its term and breaks, one changed there keeps what was entered. They sit apart
+  from `total_amount` (goods only), so the approval limit never counts them. An order to one of our own sites takes none.
+- **Goods receipt**: each receipt takes its lines' shares in proportion to what the line has received
+  (`purchase_order_delivery_cost_receipts`), adds them to the stock value through `ItemValuationDomainService` and books
+  them on the batches as FREIGHT or CUSTOMS. That row is what is owed, to whom, until an invoice settles it.
+- **Invoice**: a `DELIVERY_COST` line names such a row and a quantity; posting marks it settled and only the difference
+  between the invoiced amount and what the receipt took moves stock. A `CHARGE` line stays one untyped amount.
+- The maths (`deliveryCostShares`, `deliveryCostRateAt`, `deliveryCostReceived`) and the entry checks are in
+  `db/schema/delivery-cost-math.ts` — never re-implement them.
+
 ## Properties (what describes an offering)
 
 One organization list (commerce-service `properties`, feature **Properties** in the Products app): Size, Brand,

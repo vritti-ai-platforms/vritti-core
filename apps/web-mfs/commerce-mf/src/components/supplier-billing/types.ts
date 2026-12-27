@@ -1,6 +1,7 @@
 import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
+import type { InvoiceableDeliveryCost } from '@/schemas/delivery-costs';
 import type {
   AddSupplierBillingLineVars,
   CreateSupplierBillingPayload,
@@ -46,6 +47,11 @@ export type UseInvoiceableGoodsReceipts = (
   invoice: SupplierBillingRef,
   params: InvoiceableGoodsReceiptsParams,
 ) => { data: InvoiceableGoodsReceipt[] | undefined; isLoading: boolean };
+
+export type UseInvoiceableDeliveryCosts = (invoice: SupplierBillingRef) => {
+  data: InvoiceableDeliveryCost[] | undefined;
+  isLoading: boolean;
+};
 
 export type UseSupplierBillingCounts = (invoice: SupplierBillingRef) => {
   data: SupplierBillingCounts | undefined;

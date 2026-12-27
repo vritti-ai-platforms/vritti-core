@@ -3,6 +3,7 @@ import { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/re
 import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
 import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
 import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import {
@@ -40,6 +41,19 @@ export function ApiFindSupplierBillingInvoiceableGoodsReceipts() {
     }),
     ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
+  );
+}
+
+export function ApiFindSupplierBillingInvoiceableDeliveryCosts() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List the delivery costs an invoice can settle',
+      description:
+        "Returns what goods receipts took of freight and customs (SAP's planned delivery costs) that is owed to the invoice's supplier on orders in its currency at its site, and not settled in full by posted invoices, oldest first — the picker of a delivery cost line.",
+    }),
+    ApiParam({ name: 'id', description: 'Supplier invoice ID' }),
+    ApiResponse({ status: 200, type: [InvoiceableDeliveryCostResponseDto] }),
+    ApiResponse({ status: 404, description: 'Invoice not found.' }),
   );
 }
 

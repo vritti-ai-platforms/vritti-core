@@ -1,0 +1,383 @@
+import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
+import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
+import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+
+export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', CUSTOMS: 'CUSTOMS' } as const;
+export type DeliveryCostCategory = (typeof DeliveryCostCategoryValues)[keyof typeof DeliveryCostCategoryValues];
+
+export const DELIVERY_COST_CATEGORY_LABELS: Record<DeliveryCostCategory, string> = {
+  FREIGHT: 'Freight',
+  CUSTOMS: 'Customs',
+};
+
+export const DeliveryCostCalculationValues = {
+  FIXED: 'FIXED',
+  PER_QUANTITY: 'PER_QUANTITY',
+  PERCENT: 'PERCENT',
+} as const;
+export type DeliveryCostCalculation =
+  (typeof DeliveryCostCalculationValues)[keyof typeof DeliveryCostCalculationValues];
+
+export const DELIVERY_COST_CALCULATION_LABELS: Record<DeliveryCostCalculation, string> = {
+  FIXED: 'Fixed Amount',
+  PER_QUANTITY: 'Amount per Quantity',
+  PERCENT: 'Percentage of Goods',
+};
+
+export const DeliveryCostDistributionValues = {
+  BY_VALUE: 'BY_VALUE',
+  BY_QUANTITY: 'BY_QUANTITY',
+  EQUAL: 'EQUAL',
+} as const;
+export type DeliveryCostDistribution =
+  (typeof DeliveryCostDistributionValues)[keyof typeof DeliveryCostDistributionValues];
+
+export const DELIVERY_COST_DISTRIBUTION_LABELS: Record<DeliveryCostDistribution, string> = {
+  BY_VALUE: 'By Value',
+  BY_QUANTITY: 'By Quantity',
+  EQUAL: 'Equally',
+};
+
+export const DELIVERY_COST_CATEGORY_OPTIONS = optionsOf(DELIVERY_COST_CATEGORY_LABELS);
+export const DELIVERY_COST_CALCULATION_OPTIONS = optionsOf(DELIVERY_COST_CALCULATION_LABELS);
+export const DELIVERY_COST_DISTRIBUTION_OPTIONS = optionsOf(DELIVERY_COST_DISTRIBUTION_LABELS);
+
+function optionsOf<T extends string>(labels: Record<T, string>): { value: T; label: string }[] {
+  return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+}
+
+// How a delivery cost is charged, as the supplier's terms and an order's own costs both carry it
+export interface DeliveryCostRule {
+  calculation: DeliveryCostCalculation;
+  wholeOrder: boolean;
+  distribution: DeliveryCostDistribution | null;
+  amount: CurrencyValue | null;
+  percent: number | null;
+  uomId: string | null;
+  uomSymbol: string | null;
+}
+
+// One break of a delivery cost: from a quantity of its unit or a goods value, the amount or percentage it charges
+export interface DeliveryCostScale {
+  fromQuantity: number | null;
+  fromValue: CurrencyValue | null;
+  amount: CurrencyValue | null;
+  percent: number | null;
+}
+
+export interface SupplierDeliveryCost extends DeliveryCostRule {
+  id: string;
+  supplierId: string;
+  supplierItemId: string | null;
+  itemName: string | null;
+  itemUomSymbol: string | null;
+  category: DeliveryCostCategory;
+  currencyCode: CurrencyCode;
+  payeeSupplierId: string | null;
+  payeeSupplierName: string | null;
+  validFrom: string;
+  validTo: string | null;
+  scales: DeliveryCostScale[];
+  isInForce: boolean;
+}
+
+export type SupplierDeliveryCostsTableResponse = TableResponse<SupplierDeliveryCost>;
+
+export interface DeliveryCostLineShare {
+  purchaseOrderItemId: string;
+  itemName: string;
+  basisQuantity: number | null;
+  value: CurrencyValue;
+}
+
+export interface DeliveryCostReceipt {
+  id: string;
+  grNumber: string;
+  itemName: string;
+  payeeSupplierId: string;
+  payeeSupplierName: string;
+  value: CurrencyValue;
+  invoicedValue: CurrencyValue;
+}
+
+export interface PurchaseOrderDeliveryCost extends DeliveryCostRule {
+  id: string;
+  purchaseOrderItemId: string | null;
+  itemName: string | null;
+  category: DeliveryCostCategory;
+  payeeSupplierId: string;
+  payeeSupplierName: string;
+  fromSupplierTerms: boolean;
+  isChanged: boolean;
+  value: CurrencyValue;
+  receivedValue: CurrencyValue;
+  invoicedValue: CurrencyValue;
+  lines: DeliveryCostLineShare[];
+  receipts: DeliveryCostReceipt[];
+}
+
+export interface PurchaseOrderDeliveryCosts {
+  goodsAmount: CurrencyValue;
+  freightAmount: CurrencyValue;
+  customsAmount: CurrencyValue;
+  totalAmount: CurrencyValue;
+  costs: PurchaseOrderDeliveryCost[];
+}
+
+// What goods receipts took of freight or customs that an invoice can settle
+export interface InvoiceableDeliveryCost {
+  deliveryCostReceiptId: string;
+  category: DeliveryCostCategory;
+  purchaseOrderId: string;
+  poNumber: string;
+  grNumber: string;
+  inventoryItemName: string;
+  primaryUomSymbol: string;
+  quantity: number;
+  openQuantity: number;
+  value: CurrencyValue;
+  openValue: CurrencyValue;
+}
+
+// What a supplier's freight and customs add to an item at a quantity, as the supplier picker shows it
+export interface SupplierPickerDeliveryCost {
+  lineCost: CurrencyValue;
+  unitCost: CurrencyValue;
+  landedUnitPrice: CurrencyValue;
+  wholeOrderCost: CurrencyValue | null;
+  hasUncountedCost: boolean;
+}
+
+const ruleFields = {
+  calculation: z.enum(Object.values(DeliveryCostCalculationValues), { error: 'How it is charged is required' }),
+  wholeOrder: z.boolean().optional(),
+  distribution: z.enum(Object.values(DeliveryCostDistributionValues)).optional(),
+  amount: zodCurrencyField({ optional: true, positive: true }),
+  percent: zodNumericField({ nullable: true, positive: true, max: 100, maxMessage: 'At most 100' }).optional(),
+  uomId: z.uuid().optional(),
+};
+
+type RuleFormValues = {
+  calculation: DeliveryCostCalculation;
+  amount?: { currency: CurrencyCode; value: string };
+  percent?: number | null;
+  uomId?: string;
+};
+
+// A percentage needs its percent, an amount per quantity its amount and unit, a fixed amount its amount
+function checkRule(rule: RuleFormValues, ctx: z.RefinementCtx): void {
+  if (rule.calculation === DeliveryCostCalculationValues.PERCENT) {
+    if (rule.percent === null || rule.percent === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['percent'], message: 'Percentage is required' });
+    }
+    return;
+  }
+  if (!rule.amount?.value) ctx.addIssue({ code: 'custom', path: ['amount'], message: 'Amount is required' });
+  if (rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY && !rule.uomId) {
+    ctx.addIssue({ code: 'custom', path: ['uomId'], message: 'Unit is required' });
+  }
+}
+
+// A delivery cost's breaks as its form holds them; a break just added holds nothing yet
+const scalesField = z.array(
+  z.object({
+    fromQuantity: zodNumericField({ nullable: true, positive: true }).optional(),
+    fromValue: zodCurrencyField({ optional: true, positive: true }),
+    amount: zodCurrencyField({ optional: true, positive: true }),
+    percent: zodNumericField({ nullable: true, positive: true, max: 100, maxMessage: 'At most 100' }).optional(),
+  }),
+);
+
+type ScaleFormValues = z.infer<typeof scalesField>[number];
+
+// Each break starts at a quantity (a cost charged per quantity) or a goods value (any other), gives an amount or a
+// percentage as the cost is charged, and no two start at the same point
+function checkScales(calculation: DeliveryCostCalculation, scales: ScaleFormValues[], ctx: z.RefinementCtx): void {
+  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const percent = calculation === DeliveryCostCalculationValues.PERCENT;
+  const startOf = (scale: ScaleFormValues) => (perQuantity ? scale.fromQuantity : scale.fromValue?.value);
+  scales.forEach((scale, index) => {
+    const startPath = ['scales', index, perQuantity ? 'fromQuantity' : 'fromValue'];
+    const start = startOf(scale);
+    if (start === null || start === undefined || start === '') {
+      ctx.addIssue({
+        code: 'custom',
+        path: startPath,
+        message: perQuantity ? 'Quantity is required' : 'Value is required',
+      });
+    } else if (scales.findIndex((other) => String(startOf(other)) === String(start)) !== index) {
+      ctx.addIssue({ code: 'custom', path: startPath, message: 'Another break starts here' });
+    }
+    if (percent && (scale.percent === null || scale.percent === undefined)) {
+      ctx.addIssue({ code: 'custom', path: ['scales', index, 'percent'], message: 'Percentage is required' });
+    }
+    if (!percent && !scale.amount?.value) {
+      ctx.addIssue({ code: 'custom', path: ['scales', index, 'amount'], message: 'Amount is required' });
+    }
+  });
+}
+
+export const addSupplierDeliveryCostSchema = z
+  .object({
+    category: z.enum(Object.values(DeliveryCostCategoryValues), { error: 'What it is for is required' }),
+    supplierItemId: z.uuid().optional(),
+    currencyCode: zodCurrencyCode(),
+    payeeSupplierId: z.uuid().optional(),
+    validFrom: z.string({ error: 'First day is required' }).min(1, 'First day is required'),
+    validTo: z.string().nullish(),
+    ...ruleFields,
+    scales: scalesField,
+  })
+  .superRefine((data, ctx) => {
+    checkRule(data, ctx);
+    checkScales(data.calculation, data.scales, ctx);
+    if (data.validTo && data.validTo < data.validFrom) {
+      ctx.addIssue({ code: 'custom', path: ['validTo'], message: 'Must be on or after the first day' });
+    }
+  });
+
+export const updateSupplierDeliveryCostSchema = z
+  .object({
+    payeeSupplierId: z.uuid().optional(),
+    validTo: z.string().nullish(),
+    ...ruleFields,
+    scales: scalesField,
+  })
+  .superRefine((data, ctx) => {
+    checkRule(data, ctx);
+    checkScales(data.calculation, data.scales, ctx);
+  });
+
+export const purchaseOrderDeliveryCostSchema = z
+  .object({
+    category: z.enum(Object.values(DeliveryCostCategoryValues), { error: 'What it is for is required' }),
+    purchaseOrderItemId: z.uuid().optional(),
+    payeeSupplierId: z.uuid().optional(),
+    ...ruleFields,
+  })
+  .superRefine(checkRule);
+
+export const deliveryCostPayeeSchema = z.object({ payeeSupplierId: z.uuid('Supplier is required') });
+
+export type AddSupplierDeliveryCostFormData = z.infer<typeof addSupplierDeliveryCostSchema>;
+export type UpdateSupplierDeliveryCostFormData = z.infer<typeof updateSupplierDeliveryCostSchema>;
+export type PurchaseOrderDeliveryCostFormData = z.infer<typeof purchaseOrderDeliveryCostSchema>;
+export type DeliveryCostPayeeFormData = z.infer<typeof deliveryCostPayeeSchema>;
+
+export interface DeliveryCostScalePayload {
+  fromQuantity?: number;
+  fromValue?: CurrencyValue;
+  amount?: CurrencyValue;
+  percent?: number;
+}
+
+export interface DeliveryCostRulePayload {
+  calculation: DeliveryCostCalculation;
+  wholeOrder?: boolean;
+  distribution?: DeliveryCostDistribution;
+  amount?: CurrencyValue;
+  percent?: number;
+  uomId?: string;
+}
+
+export interface AddSupplierDeliveryCostPayload extends DeliveryCostRulePayload {
+  supplierItemId?: string;
+  category: DeliveryCostCategory;
+  currencyCode: CurrencyCode;
+  payeeSupplierId?: string | null;
+  validFrom: string;
+  validTo?: string | null;
+  scales: DeliveryCostScalePayload[];
+}
+
+export interface UpdateSupplierDeliveryCostPayload extends DeliveryCostRulePayload {
+  payeeSupplierId?: string | null;
+  validTo?: string | null;
+  scales: DeliveryCostScalePayload[];
+}
+
+export interface UpdateSupplierDeliveryCostVars {
+  costId: string;
+  data: UpdateSupplierDeliveryCostPayload;
+}
+
+export interface PurchaseOrderDeliveryCostPayload extends DeliveryCostRulePayload {
+  payeeSupplierId?: string;
+}
+
+export interface AddPurchaseOrderDeliveryCostPayload extends PurchaseOrderDeliveryCostPayload {
+  purchaseOrderItemId?: string;
+  category: DeliveryCostCategory;
+}
+
+export interface AddPurchaseOrderDeliveryCostVars {
+  id: string;
+  data: AddPurchaseOrderDeliveryCostPayload;
+}
+
+export interface UpdatePurchaseOrderDeliveryCostVars {
+  id: string;
+  costId: string;
+  data: PurchaseOrderDeliveryCostPayload;
+}
+
+export interface PurchaseOrderDeliveryCostRef {
+  id: string;
+  costId: string;
+}
+
+export interface SetDeliveryCostReceiptPayeeVars {
+  id: string;
+  receiptId: string;
+  payeeSupplierId: string;
+}
+
+// The part of a delivery cost form that says how it is charged, as the API takes it: only what its way of charging
+// uses, every amount in the cost's currency
+export function deliveryCostRulePayload(
+  rule: Pick<
+    PurchaseOrderDeliveryCostFormData,
+    'calculation' | 'wholeOrder' | 'distribution' | 'amount' | 'percent' | 'uomId'
+  >,
+  currency: CurrencyCode,
+  forOneItem: boolean,
+): DeliveryCostRulePayload {
+  const fixed = rule.calculation === DeliveryCostCalculationValues.FIXED;
+  const percent = rule.calculation === DeliveryCostCalculationValues.PERCENT;
+  const wholeOrder = fixed && !forOneItem && rule.wholeOrder === true;
+  return {
+    calculation: rule.calculation,
+    ...(wholeOrder ? { wholeOrder: true, distribution: rule.distribution } : {}),
+    ...(!percent && rule.amount ? { amount: { ...rule.amount, currency } } : {}),
+    ...(percent && rule.percent !== null && rule.percent !== undefined ? { percent: rule.percent } : {}),
+    ...(rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY && rule.uomId ? { uomId: rule.uomId } : {}),
+  };
+}
+
+// The breaks a delivery cost form holds, as the API takes them for the way the cost is charged
+export function deliveryCostScalesPayload(
+  calculation: DeliveryCostCalculation,
+  scales: ScaleFormValues[],
+  currency: CurrencyCode,
+): DeliveryCostScalePayload[] {
+  const perQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const percent = calculation === DeliveryCostCalculationValues.PERCENT;
+  return scales.map((scale) => ({
+    ...(perQuantity && scale.fromQuantity !== null && scale.fromQuantity !== undefined
+      ? { fromQuantity: scale.fromQuantity }
+      : {}),
+    ...(!perQuantity && scale.fromValue ? { fromValue: { ...scale.fromValue, currency } } : {}),
+    ...(!percent && scale.amount ? { amount: { ...scale.amount, currency } } : {}),
+    ...(percent && scale.percent !== null && scale.percent !== undefined ? { percent: scale.percent } : {}),
+  }));
+}
+
+// A delivery cost's breaks as its edit form starts with them
+export function deliveryCostScaleFormValues(scales: DeliveryCostScale[]): ScaleFormValues[] {
+  return scales.map((scale) => ({
+    fromQuantity: scale.fromQuantity,
+    fromValue: scale.fromValue === null ? undefined : scale.fromValue,
+    amount: scale.amount === null ? undefined : scale.amount,
+    percent: scale.percent,
+  }));
+}

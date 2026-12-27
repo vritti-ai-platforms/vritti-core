@@ -10,7 +10,6 @@ import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/k
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
 import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
-import { COST_CATEGORIES_KEY } from '@/hooks/organization/cost-categories/keys';
 import { ORG_CUSTOMER_BILLING_KEY } from '@/hooks/organization/customer-billing/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
@@ -63,7 +62,6 @@ export const Tables = {
   deliveryPackageItems: 'deliveryPackageItems',
   deliveryPackageMaterials: 'deliveryPackageMaterials',
   deliveryPackages: 'deliveryPackages',
-  costCategories: 'costCategories',
   documentCounters: 'documentCounters',
   transportDocumentRules: 'transportDocumentRules',
   goodsReceiptItems: 'goodsReceiptItems',
@@ -116,6 +114,7 @@ export const Tables = {
   posTerminals: 'posTerminals',
   purchaseItemAllocations: 'purchaseItemAllocations',
   purchaseItems: 'purchaseItems',
+  purchaseOrderDeliveryCosts: 'purchaseOrderDeliveryCosts',
   purchaseOrderItems: 'purchaseOrderItems',
   purchaseOrders: 'purchaseOrders',
   purchaseQuotationChanges: 'purchaseQuotationChanges',
@@ -137,6 +136,7 @@ export const Tables = {
   supplierBillingHolds: 'supplierBillingHolds',
   supplierBillingLines: 'supplierBillingLines',
   supplierBilling: 'supplierBilling',
+  supplierDeliveryCosts: 'supplierDeliveryCosts',
   supplierItemPrices: 'supplierItemPrices',
   supplierLeEnrollments: 'supplierLeEnrollments',
   supplierPoEnrollments: 'supplierPoEnrollments',
@@ -185,7 +185,6 @@ const PICKERS = {
   categories: selectResolveKey('commerce-api/select-api/categories'),
   companies: selectResolveKey('commerce-api/select-api/companies'),
   people: selectResolveKey('commerce-api/select-api/people'),
-  costCategories: selectResolveKey('commerce-api/select-api/cost-categories'),
   deliverablePurchaseOrderItems: selectResolveKey('commerce-api/select-api/deliverable-purchase-order-items'),
   receivableInboundDeliveries: selectResolveKey('commerce-api/select-api/receivable-inbound-deliveries'),
   properties: selectResolveKey('commerce-api/select-api/properties'),
@@ -263,13 +262,6 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.deliveryPackageItems]: [OUTBOUND_DELIVERIES_KEY],
   [Tables.deliveryPackageMaterials]: [OUTBOUND_DELIVERIES_KEY],
   [Tables.deliveryPackages]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
-  [Tables.costCategories]: [
-    SITE_PURCHASES_KEY,
-    PO_PURCHASES_KEY,
-    LE_SUPPLIER_BILLING_KEY,
-    COST_CATEGORIES_KEY,
-    PICKERS.costCategories,
-  ],
   [Tables.documentCounters]: [],
   [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY],
   [Tables.goodsReceiptItems]: [
@@ -605,6 +597,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
   ],
+  [Tables.purchaseOrderDeliveryCosts]: [SITE_PURCHASE_ORDERS_KEY, LE_PURCHASE_ORDERS_KEY, LE_SUPPLIER_BILLING_KEY],
   [Tables.purchaseOrderItems]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -715,6 +708,14 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
+  ],
+  [Tables.supplierDeliveryCosts]: [
+    PO_SUPPLIERS_KEY,
+    SITE_PURCHASE_ORDERS_KEY,
+    LE_PURCHASE_ORDERS_KEY,
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+    PICKERS.suppliers,
   ],
   [Tables.supplierItemPrices]: [
     SITE_PURCHASE_ORDERS_KEY,

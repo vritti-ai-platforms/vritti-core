@@ -5,6 +5,7 @@ import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/requ
 import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
 import { SupplierBillingSiteParamsDto } from '@commerce/supplier-billing/dto/request/supplier-billing-site-params.dto';
 import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
+import type { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import type {
@@ -45,6 +46,7 @@ import {
   ApiFindForTableSupplierBilling,
   ApiFindSupplierBillingById,
   ApiFindSupplierBillingCounts,
+  ApiFindSupplierBillingInvoiceableDeliveryCosts,
   ApiFindSupplierBillingInvoiceableGoodsReceipts,
   ApiPostSupplierBilling,
   ApiReleaseSupplierBillingHold,
@@ -191,6 +193,17 @@ export class SupplierBillingGatewayController {
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
     this.logger.log(`GET /commerce-api/le/supplier-billing/invoiceable-goods-receipts/sites/${siteId}`);
     return this.service.findInvoiceableGoodsReceipts(siteId, query);
+  }
+
+  // Returns what goods receipts took of freight and customs that an invoice can settle, for its line picker
+  @Get(':id/invoiceable-delivery-costs')
+  @RequirePermission(LE_SUPPLIER_BILLING.view)
+  @ApiFindSupplierBillingInvoiceableDeliveryCosts()
+  findInvoiceableDeliveryCosts(
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ): Promise<InvoiceableDeliveryCostResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/supplier-billing/${id}/invoiceable-delivery-costs`);
+    return this.service.findInvoiceableDeliveryCosts(id);
   }
 
   // Counts an invoice's lines and holds, one per tab of its detail page
