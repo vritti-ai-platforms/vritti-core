@@ -23,7 +23,6 @@ import type { PurchaseOrderItemsSelectQueryDto } from '@commerce/purchase-orders
 import type { PurchaseOrderSelectQueryDto } from '@commerce/purchase-orders/dto/request/purchase-order-select-query.dto';
 import type { PurchasingGroupsSelectQueryDto } from '@commerce/purchasing-groups/dto/request/purchasing-groups-select-query.dto';
 import type { SUPPLIER_ITEM_SELECT_MODES } from '@commerce/supplier-items/dto/request/supplier-items-select-query.dto';
-import type { PurchaseTypesSelectQueryDto } from '@commerce/supplier-po-enrollments/dto/request/purchase-types-select-query.dto';
 import {
   type SITE_SUPPLIER_SELECT_MODES,
   SiteSupplierSelectModeValues,
@@ -240,12 +239,6 @@ export class SelectApiGatewayService {
   selectPaymentTerms(query: PaymentTermsSelectQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.paymentTerms');
     return this.nats.send<SelectQueryResult>('commerce', 'select.paymentTerms', query);
-  }
-
-  // Returns the purchase types a supplier may be set to, each with its flow's steps
-  selectPurchaseTypes(query: PurchaseTypesSelectQueryDto): Promise<SelectQueryResult> {
-    this.logger.log(`select.purchaseTypes — internalSupplier: ${query.internalSupplier === true}`);
-    return this.nats.send<SelectQueryResult>('commerce', 'select.purchaseTypes', query);
   }
 
   // Returns purchasing group options for select dropdowns, only the active ones unless includeInactive

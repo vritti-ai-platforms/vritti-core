@@ -1,11 +1,13 @@
 import { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
 import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { SetSupplierSitePaymentTermDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-site-payment-term.dto';
 import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
+import { SupplierSitePaymentTermResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-site-payment-term-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -17,13 +19,14 @@ export function ApiCreatePoSupplier() {
     ApiOperation({
       summary: 'Enroll a supplier in the purchasing organization',
       description:
-        "Gives one of the organization's suppliers buying terms in the session purchasing organization: order currencies, payment term, purchase type, approval, quality check, tolerances, order contacts, Incoterms, minimum order value and confirmation. Amounts are in the order currency. Every site of the purchasing organization can then buy from it on these terms.",
+        "Gives one of the organization's suppliers buying terms in the session purchasing organization: order currencies, payment term, what the supplier sends before the goods, how its invoice comes, whether goods may arrive with no order, approval, quality check, tolerances, order contacts, Incoterms, and minimum order value. Amounts are in the order currency. Every site of the purchasing organization can then buy from it on these terms.",
     }),
     ApiBody({ type: CreateSupplierPoEnrollmentDto }),
     ApiResponse({ status: 201, type: CreatedSupplierPoEnrollmentResponseDto }),
     ApiResponse({
       status: 400,
-      description: 'A pick, currency or amount is invalid, or the purchase type is not available.',
+      description:
+        'A pick, currency or amount is invalid, or the ordering, confirmation and invoicing given do not go together.',
     }),
     ApiResponse({ status: 404, description: 'Supplier not found.' }),
     ApiResponse({ status: 409, description: 'The supplier is already enrolled in the purchasing organization.' }),
@@ -113,5 +116,49 @@ export function ApiDeletePoSupplier() {
     ApiResponse({ status: 200, type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
     ApiResponse({ status: 409, description: 'Purchase orders or prices still name the supplier.' }),
+  );
+}
+
+const siteParam = ApiParam({ name: 'siteId', description: 'Receiving site ID' });
+
+export function ApiSetPoSupplierSitePaymentTerm() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Set a receiving site's own payment term for one of our own sites as supplier",
+      description:
+        "The site's orders from the supplier carry this term instead of the one on the supplier's buying terms. Only a site of another company than the supplying one owes anything, so only it takes one.",
+    }),
+    supplierParam,
+    siteParam,
+    ApiBody({ type: SetSupplierSitePaymentTermDto }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({
+      status: 400,
+      description:
+        "The supplier is not one of our own sites, the site is the supplying company's or not served here, or the term is not published.",
+    }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
+  );
+}
+
+export function ApiFindPoSupplierSitePaymentTerms() {
+  return applyDecorators(
+    ApiOperation({ summary: 'List the receiving sites with a payment term of their own for the supplier' }),
+    supplierParam,
+    ApiResponse({ status: 200, type: SupplierSitePaymentTermResponseDto, isArray: true }),
+    ApiResponse({ status: 404, description: 'The supplier is not enrolled in the purchasing organization.' }),
+  );
+}
+
+export function ApiDeletePoSupplierSitePaymentTerm() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Remove a receiving site's own payment term",
+      description: "The site's orders carry the payment term on the supplier's buying terms again.",
+    }),
+    supplierParam,
+    siteParam,
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'The site has no payment term of its own for the supplier.' }),
   );
 }

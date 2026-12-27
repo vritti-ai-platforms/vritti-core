@@ -19,7 +19,9 @@ const row = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): InvoiceableGo
     goodsReceiptLotId: 'lot-1',
     purchaseOrderId: 'po-1',
     poStatus: 'CONFIRMED',
-    poPurchaseType: 'SELF_INVOICING',
+    invoicing: 'SELF_INVOICING',
+    fromOwnSite: false,
+    isEstimatedPrice: false,
     poSupplierId: 'sup-1',
     poPurchasingOrganizationId: 'pog-1',
     poCurrencyCode: 'INR',
@@ -69,7 +71,7 @@ describe('SelfBillingService.draftForReceipt', () => {
     const lots = [row(), row({ goodsReceiptLotId: 'lot-2' })];
     const { service, supplierBillingService, linesService } = setup([
       ...lots,
-      row({ goodsReceiptLotId: 'lot-3', poPurchaseType: 'STANDARD' }),
+      row({ goodsReceiptLotId: 'lot-3', invoicing: 'SUPPLIER_INVOICE' }),
     ]);
     await expect(service.draftForReceipt('gr-1', site)).resolves.toEqual(['bill-SBI-202611-0001']);
     expect(supplierBillingService.create).toHaveBeenCalledWith(
@@ -99,9 +101,10 @@ describe('SelfBillingService.draftForReceipt', () => {
 
   it('drafts nothing for a receipt with nothing self-invoiced left to bill', async () => {
     const { service, supplierBillingService } = setup([
-      row({ poPurchaseType: 'STANDARD' }),
+      row({ invoicing: 'SUPPLIER_INVOICE' }),
       row({ goodsReceiptLotId: 'lot-2', invoicedPrimaryQty: 100 }),
       row({ goodsReceiptLotId: 'lot-3', poStatus: 'CANCELLED' }),
+      row({ goodsReceiptLotId: 'lot-4', isEstimatedPrice: true }),
     ]);
     await expect(service.draftForReceipt('gr-1', site)).resolves.toEqual([]);
     expect(supplierBillingService.create).not.toHaveBeenCalled();

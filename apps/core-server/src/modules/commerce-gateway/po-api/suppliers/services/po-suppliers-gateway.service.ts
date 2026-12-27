@@ -1,10 +1,10 @@
-import { type PurchaseType, PurchaseTypeValues } from '@commerce/purchases/constants/purchase.constants';
 import type { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import type { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
+import type { SupplierSitePaymentTermResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-site-payment-term-response.dto';
 import { LegalEntityDomainService } from '@domain/legal-entity/services/legal-entity.service';
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -37,7 +37,7 @@ export class PoSuppliersGatewayService {
     return this.nats.send('commerce', 'po.suppliers.create', {
       ...dto,
       supplierId,
-      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+      ...(await this.supplyingCurrencyOf(supplierId, orgId)),
     });
   }
 
@@ -47,7 +47,7 @@ export class PoSuppliersGatewayService {
     return this.nats.send('commerce', 'po.suppliers.update', {
       ...dto,
       supplierId,
-      ...(await this.supplyingCurrencyOf(supplierId, dto.purchaseType, orgId)),
+      ...(await this.supplyingCurrencyOf(supplierId, orgId)),
     });
   }
 
@@ -61,6 +61,12 @@ export class PoSuppliersGatewayService {
   setActive(supplierId: string, isActive: boolean): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.setActive — supplierId: ${supplierId}, isActive: ${isActive}`);
     return this.nats.send('commerce', 'po.suppliers.setActive', { supplierId, isActive });
+  }
+
+  // Sets the payment term one receiving site's orders carry when one of our own sites supplies it
+  setSitePaymentTerm(supplierId: string, siteId: string, paymentTermId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.setSitePaymentTerm — supplierId: ${supplierId}, siteId: ${siteId}`);
+    return this.nats.send('commerce', 'po.suppliers.setSitePaymentTerm', { supplierId, siteId, paymentTermId });
   }
 
   // Returns a supplier's buying terms in the purchasing organization with its approvers named
@@ -106,20 +112,32 @@ export class PoSuppliersGatewayService {
     return this.nats.send('commerce', 'po.suppliers.findCounts', { supplierId });
   }
 
+  // Returns the receiving sites with a payment term of their own for what one of our own sites supplies, named
+  async findSitePaymentTerms(supplierId: string, orgId: string): Promise<SupplierSitePaymentTermResponseDto[]> {
+    this.logger.log(`po.suppliers.findSitePaymentTerms — supplierId: ${supplierId}`);
+    const terms = await this.nats.send<Omit<SupplierSitePaymentTermResponseDto, 'siteName' | 'siteCode'>[]>(
+      'commerce',
+      'po.suppliers.findSitePaymentTerms',
+      { supplierId },
+    );
+    return this.ownerNames.withSiteNames(orgId, terms);
+  }
+
   // Removes a supplier from the purchasing organization
   delete(supplierId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.suppliers.delete — supplierId: ${supplierId}`);
     return this.nats.send('commerce', 'po.suppliers.delete', { supplierId });
   }
 
-  // The currency an internal supplier transfers in — its site's legal entity's — for terms set to a stock transfer, so
-  // commerce-service can hold them to it; nothing for any other purchase type or an outside supplier
-  private async supplyingCurrencyOf(
-    supplierId: string,
-    purchaseType: PurchaseType,
-    orgId: string,
-  ): Promise<{ supplyingCurrencyCode?: string }> {
-    if (purchaseType !== PurchaseTypeValues.STOCK_TRANSFER) return {};
+  // Removes a receiving site's own payment term
+  deleteSitePaymentTerm(supplierId: string, siteId: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.suppliers.deleteSitePaymentTerm — supplierId: ${supplierId}, siteId: ${siteId}`);
+    return this.nats.send('commerce', 'po.suppliers.deleteSitePaymentTerm', { supplierId, siteId });
+  }
+
+  // The currency one of our own sites supplies in — its legal entity's — so commerce-service can hold its terms to it;
+  // nothing for an outside supplier
+  private async supplyingCurrencyOf(supplierId: string, orgId: string): Promise<{ supplyingCurrencyCode?: string }> {
     const { legalEntityId } = await this.nats.send<{ legalEntityId: string | null }>(
       'commerce',
       'po.suppliers.findSupplyingLegalEntity',

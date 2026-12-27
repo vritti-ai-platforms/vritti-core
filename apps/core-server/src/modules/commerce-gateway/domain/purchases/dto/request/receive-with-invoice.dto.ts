@@ -43,7 +43,7 @@ export class ReceiveWithInvoiceLineDto {
   allocationId?: string;
 
   @ApiPropertyOptional({
-    description: 'A line of a confirmed PO of an order invoiced with the goods; send this or allocationId',
+    description: 'A line of a confirmed PO invoiced with the goods; send this or allocationId',
   })
   @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.allocationId === undefined)
   @IsUUID('7')

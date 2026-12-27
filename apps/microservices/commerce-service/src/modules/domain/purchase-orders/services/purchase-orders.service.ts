@@ -43,7 +43,7 @@ import { PurchaseOrderDeliveryCostsDomainService } from './purchase-order-delive
 
 export type PurchaseOrderEnrollmentSnapshot = Pick<
   PurchaseOrder,
-  'purchaseType' | 'approvalEnabled' | 'approvalThreshold' | 'approvalCurrencyCode' | 'qualityCheckEnabled'
+  'ordering' | 'approvalEnabled' | 'approvalThreshold' | 'approvalCurrencyCode' | 'qualityCheckEnabled'
 >;
 
 export type PurchaseOrderContactSnapshot = Pick<
@@ -575,7 +575,7 @@ export class PurchaseOrdersDomainService {
     return this.repository.findForPurchase(purchaseId);
   }
 
-  // Returns a supplier's POs at a site in the given statuses whose purchase type is one of the given, oldest first
+  // Returns a supplier's POs at a site in the given statuses, oldest first
   findForSupplierAtSite(filter: PurchaseOrderSupplierFilter): Promise<PurchaseOrderRow[]> {
     return this.repository.findForSupplierAtSite(filter);
   }
@@ -745,7 +745,7 @@ export class PurchaseOrdersDomainService {
   // Picks the purchasing settings a PO copies from its supplier's terms in force at the site
   private static enrollmentSnapshot(enrollment: PurchaseOrderEnrollmentSnapshot): PurchaseOrderEnrollmentSnapshot {
     return {
-      purchaseType: enrollment.purchaseType,
+      ordering: enrollment.ordering,
       approvalEnabled: enrollment.approvalEnabled,
       approvalThreshold: enrollment.approvalThreshold,
       approvalCurrencyCode: enrollment.approvalCurrencyCode,

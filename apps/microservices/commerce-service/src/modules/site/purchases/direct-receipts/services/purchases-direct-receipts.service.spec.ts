@@ -11,6 +11,7 @@ import type { UomConversionsDomainService } from '@domain/uom-conversions/servic
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { receivedFirst } from '@/db/schema';
 import {
   type DirectOrder,
   PurchaseOrderingService,
@@ -190,13 +191,15 @@ describe('PurchasesDirectReceiptsService.findOpenLines', () => {
 
     const lines = await service.findOpenLines({ supplierId: 'sup-1', purchasingOrganizationId: 'po-1' }, 'site-1');
 
-    expect(allocationsService.findForOrdering).toHaveBeenCalledWith({
-      supplierId: 'sup-1',
-      siteId: 'site-1',
-      purchasingOrganizationId: 'po-1',
-      released: true,
-      purchaseTypes: ['DIRECT_RECEIPT'],
-    });
+    expect(allocationsService.findForOrdering).toHaveBeenCalledWith(
+      {
+        supplierId: 'sup-1',
+        siteId: 'site-1',
+        purchasingOrganizationId: 'po-1',
+        released: true,
+      },
+      receivedFirst,
+    );
     expect(lines).toEqual([expect.objectContaining({ allocationId: 'open', openPrimaryQty: 60, openQty: 6 })]);
   });
 });

@@ -10,8 +10,9 @@ export class SupplierLeEnrollmentDto {
   partyName: string;
   partyType: PartyType;
   legalEntityId: string;
-  defaultPaymentTermId: string;
-  defaultPaymentTermName: string;
+  // None for one of our own sites, whose invoices are never entered
+  defaultPaymentTermId: string | null;
+  defaultPaymentTermName: string | null;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
   bankAccountName: string | null;

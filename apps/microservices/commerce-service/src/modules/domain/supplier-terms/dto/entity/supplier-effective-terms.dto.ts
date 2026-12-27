@@ -1,5 +1,11 @@
 import type { Address } from '@vritti/api-sdk/address';
-import type { PurchaseType } from '@/db/schema';
+import {
+  type PurchaseConfirmation,
+  type PurchaseInvoicing,
+  type PurchaseOrdering,
+  type PurchaseWay,
+  purchaseWayOf,
+} from '@/db/schema';
 import type {
   SupplierPurchasingOrgTerms,
   SupplierTermsContextRecord,
@@ -19,8 +25,13 @@ export class SupplierEffectiveTermsDto {
   paymentBlocked: boolean;
   currencyCode: string;
   currencyCodes: string[];
+  // Null only when a site is supplied by one of its own company's, which it owes nothing
   paymentTermId: string | null;
-  purchaseType: PurchaseType;
+  confirmation: PurchaseConfirmation;
+  invoicing: PurchaseInvoicing;
+  ordering: PurchaseOrdering;
+  // How the supplier is bought from: those three controls, and whether it is one of our own sites
+  purchaseWay: PurchaseWay;
   approvalEnabled: boolean;
   approverUserIds: string[];
   approvalThreshold: bigint | null;
@@ -44,7 +55,6 @@ export class SupplierEffectiveTermsDto {
   incoterms: string | null;
   incotermsPlace: string | null;
   minOrderValue: bigint | null;
-  confirmationRequired: boolean;
 
   // The supplier's terms in force at a site: its purchasing org record's buying terms and whom and where it orders
   // through, its legal entity record's money data, and the site's own quarantine location and the supplier's
@@ -67,8 +77,11 @@ export class SupplierEffectiveTermsDto {
     dto.paymentBlocked = context.legalEntityPaymentBlocked === true;
     dto.currencyCode = purchasingOrg.currencyCode;
     dto.currencyCodes = purchasingOrg.currencyCodes;
-    dto.paymentTermId = purchasingOrg.paymentTermId;
-    dto.purchaseType = purchasingOrg.purchaseType;
+    dto.paymentTermId = SupplierEffectiveTermsDto.paymentTermOf(context, purchasingOrg);
+    dto.confirmation = purchasingOrg.confirmation;
+    dto.invoicing = purchasingOrg.invoicing;
+    dto.ordering = purchasingOrg.ordering;
+    dto.purchaseWay = purchaseWayOf({ ...purchasingOrg, supplyingSiteId: context.supplyingSiteId });
     dto.approvalEnabled = purchasingOrg.approvalEnabled;
     dto.approverUserIds = purchasingOrg.approverUserIds;
     dto.approvalThreshold = purchasingOrg.approvalThreshold;
@@ -92,7 +105,17 @@ export class SupplierEffectiveTermsDto {
     dto.incoterms = purchasingOrg.incoterms;
     dto.incotermsPlace = purchasingOrg.incotermsPlace;
     dto.minOrderValue = purchasingOrg.minOrderValue;
-    dto.confirmationRequired = purchasingOrg.confirmationRequired;
     return dto;
+  }
+
+  // The payment term orders carry: the supplier's own; from one of our own sites the receiving site's when it has one,
+  // and none when both sites are the same company's
+  private static paymentTermOf(
+    context: SupplierTermsContextRecord,
+    purchasingOrg: SupplierPurchasingOrgTerms,
+  ): string | null {
+    if (context.supplyingSiteId === null) return purchasingOrg.paymentTermId;
+    if (context.supplyingLegalEntityId === context.legalEntityId) return null;
+    return purchasingOrg.sitePaymentTermId === null ? purchasingOrg.paymentTermId : purchasingOrg.sitePaymentTermId;
   }
 }

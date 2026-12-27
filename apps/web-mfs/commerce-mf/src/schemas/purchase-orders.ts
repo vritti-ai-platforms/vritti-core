@@ -7,7 +7,16 @@ import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/q
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
 import { type OrderContactPayload, orderContactShape } from '@/schemas/order-contacts';
 import type { OrderItemPriceData } from '@/schemas/orders';
-import type { LinePriceSource, PurchaseRef, PurchaseType } from '@/schemas/purchases';
+import {
+  type LinePriceSource,
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+  type PurchaseLineControls,
+  type PurchaseOrdering,
+  type PurchaseRef,
+} from '@/schemas/purchases';
 import type { SupplierBillingHoldCode, SupplierBillingStatus } from '@/schemas/supplier-billing';
 import type { LastOrderRef } from '@/schemas/suppliers';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
@@ -84,6 +93,7 @@ export interface CreatedPurchaseOrderItem {
 }
 
 export interface PurchaseOrderData {
+  ordering: PurchaseOrdering;
   id: string;
   legalEntityId: string;
   siteId: string;
@@ -121,7 +131,6 @@ export interface PurchaseOrderData {
   notes: string | null;
   totalAmount: CurrencyValue;
   hasPostedGoodsReceipt: boolean;
-  purchaseType: PurchaseType;
   approvalEnabled: boolean;
   qualityCheckEnabled: boolean;
   sendRequestedBy: string | null;
@@ -146,7 +155,7 @@ export interface PurchaseOrderDetail extends PurchaseOrderData {
   rejectedByName: string | null;
 }
 
-export interface PurchaseOrderItemData {
+export interface PurchaseOrderItemData extends PurchaseLineControls {
   id: string;
   purchaseOrderId: string;
   inventoryItemId: string;
@@ -322,7 +331,7 @@ export interface PurchaseOrderScheduleLineRef extends PurchaseOrderItemRef {
   scheduleLineId: string;
 }
 
-export interface PurchaseOrderItemDefaults {
+export interface PurchaseOrderItemDefaults extends PurchaseLineControls {
   uomId: string | null;
   mrpId: string | null;
   mrp: CurrencyValue | null;
@@ -346,6 +355,9 @@ export interface AddPurchaseOrderItemPayload {
   // Left out on an order to one of our own sites, whose lines the supplying company's catalog prices
   unitPrice?: CurrencyValue;
   isEstimatedPrice: boolean;
+  // Left out on an order to one of our own sites, which follows neither
+  confirmation?: PurchaseConfirmation;
+  invoicing?: PurchaseInvoicing;
   conversionRate?: ExchangeRatio;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
@@ -359,6 +371,9 @@ export interface UpdatePurchaseOrderItemPayload extends PurchaseOrderItemRef {
   mrp?: CurrencyValue;
   unitPrice?: CurrencyValue;
   isEstimatedPrice: boolean;
+  // Left out on an order to one of our own sites, which follows neither
+  confirmation?: PurchaseConfirmation;
+  invoicing?: PurchaseInvoicing;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
   hasScheme: boolean;
@@ -481,6 +496,11 @@ function unitPriceField(toOwnSite: boolean) {
   return toOwnSite ? zodCurrencyField({ optional: true }) : zodCurrencyField({ required: 'Unit price is required.' });
 }
 
+const lineControlsShape = {
+  confirmation: z.enum(PurchaseConfirmationValues).optional(),
+  invoicing: z.enum(PurchaseInvoicingValues).optional(),
+};
+
 // A line left without a delivery date is expected at the order date plus the item's lead time at the site
 export function buildAddPurchaseOrderItemSchema(orderDate: string, toOwnSite: boolean) {
   return z
@@ -495,6 +515,7 @@ export function buildAddPurchaseOrderItemSchema(orderDate: string, toOwnSite: bo
       rateCurrency: zodCurrencyCode().optional(),
       conversionRate: exchangeRateField().optional(),
       expectedDeliveryDate: z.string().nullish(),
+      ...lineControlsShape,
       ...poSchemeShape,
     })
     .superRefine((data, ctx) => {
@@ -538,6 +559,7 @@ export function buildUpdatePurchaseOrderItemSchema(options: {
       expectedDeliveryDate: expectedDeliveryField,
       followPoTaxDate: z.boolean(),
       taxDate: z.string().nullish(),
+      ...lineControlsShape,
       ...poSchemeShape,
     })
     .superRefine((data, ctx) => {

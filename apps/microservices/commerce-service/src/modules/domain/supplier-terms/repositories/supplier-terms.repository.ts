@@ -18,6 +18,7 @@ import {
   type SupplierPoEnrollment,
   sitePurchasingSettings,
   supplierLeEnrollments,
+  supplierPoEnrollmentSiteTerms,
   supplierPoEnrollments,
   suppliers,
 } from '@/db/schema';
@@ -25,6 +26,10 @@ import {
 export type SupplierTermsContextRecord = {
   supplierId: string;
   siteId: string;
+  // The site of ours the supplier is; null for an outside supplier
+  supplyingSiteId: string | null;
+  // The legal entity the supplier's party is, when it is one of ours
+  supplyingLegalEntityId: string | null;
   isActive: boolean;
   purchasingBlocked: boolean;
   postingBlocked: boolean;
@@ -40,6 +45,8 @@ export type SupplierTermsContextRecord = {
 export type SupplierTermsScope = { purchasingOrganizationId: string; legalEntityId?: string };
 
 export type SupplierPurchasingOrgTerms = SupplierPoEnrollment & {
+  // The payment term the receiving site has of its own when one of our own sites supplies it
+  sitePaymentTermId: string | null;
   orderContactName: string | null;
   orderEmail: string | null;
   orderPhone: string | null;
@@ -75,6 +82,7 @@ export type SupplierOrderingPoolIds = {
 };
 
 const orderPerson = alias(parties, 'st_order_person');
+const supplierParty = alias(parties, 'terms_supplier_party');
 const orderEmail = alias(partyCommunications, 'st_order_email');
 const orderPhone = alias(partyCommunications, 'st_order_phone');
 const orderAddress = alias(partyAddresses, 'st_order_address');
@@ -117,6 +125,8 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
       .select({
         supplierId: suppliers.id,
         siteId: site,
+        supplyingSiteId: suppliers.supplyingSiteId,
+        supplyingLegalEntityId: supplierParty.legalEntityId,
         isActive: suppliers.isActive,
         purchasingBlocked: suppliers.purchasingBlocked,
         postingBlocked: suppliers.postingBlocked,
@@ -138,26 +148,37 @@ export class SupplierTermsDomainRepository extends PrimaryBaseRepository<typeof 
         supplierLeEnrollments,
         and(eq(supplierLeEnrollments.supplierId, suppliers.id), eq(supplierLeEnrollments.legalEntityId, legalEntity)),
       )
+      .innerJoin(supplierParty, eq(supplierParty.id, suppliers.partyId))
       .leftJoin(sitePurchasingSettings, eq(sitePurchasingSettings.siteId, site))
       .where(eq(suppliers.id, supplierId))
       .limit(1);
     return row;
   }
 
-  // Loads the supplier's record in a purchasing org with the text of its order contact, email, phone and address
+  // Loads the supplier's record in a purchasing org with the text of its order contact, email, phone and address, and
+  // the payment term the site (the request's when none is named) has of its own
   async findPurchasingOrgTerms(
     supplierId: string,
     purchasingOrganizationId: string,
+    siteId: string | undefined,
   ): Promise<SupplierPurchasingOrgTerms | undefined> {
     const [row] = await this.db
       .select({
         ...getColumns(supplierPoEnrollments),
+        sitePaymentTermId: supplierPoEnrollmentSiteTerms.paymentTermId,
         orderContactName: orderPerson.displayName,
         orderEmail: orderEmail.value,
         orderPhone: orderPhone.value,
         orderAddress: orderAddress.address,
       })
       .from(supplierPoEnrollments)
+      .leftJoin(
+        supplierPoEnrollmentSiteTerms,
+        and(
+          eq(supplierPoEnrollmentSiteTerms.supplierPoEnrollmentId, supplierPoEnrollments.id),
+          sql`${supplierPoEnrollmentSiteTerms.receivingSiteId} = coalesce(${siteId ?? null}::uuid, ${currentSiteId()})`,
+        ),
+      )
       .leftJoin(orderPerson, eq(orderPerson.id, supplierPoEnrollments.orderPersonPartyId))
       .leftJoin(orderEmail, eq(orderEmail.id, supplierPoEnrollments.orderEmailCommunicationId))
       .leftJoin(orderPhone, eq(orderPhone.id, supplierPoEnrollments.orderPhoneCommunicationId))

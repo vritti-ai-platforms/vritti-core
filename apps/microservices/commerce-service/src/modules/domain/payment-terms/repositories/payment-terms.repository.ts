@@ -7,6 +7,7 @@ import {
   paymentTermRules,
   paymentTerms,
   supplierLeEnrollments,
+  supplierPoEnrollmentSiteTerms,
   supplierPoEnrollments,
 } from '@/db/schema';
 
@@ -66,9 +67,10 @@ export class PaymentTermsDomainRepository extends PrimaryBaseRepository<typeof p
       supplierCount: sql<number>`${this.db.$count(
         supplierLeEnrollments,
         eq(supplierLeEnrollments.defaultPaymentTermId, paymentTerms.id),
-      )} + ${this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.paymentTermId, paymentTerms.id))}`.mapWith(
-        Number,
-      ),
+      )} + ${this.db.$count(supplierPoEnrollments, eq(supplierPoEnrollments.paymentTermId, paymentTerms.id))} + ${this.db.$count(
+        supplierPoEnrollmentSiteTerms,
+        eq(supplierPoEnrollmentSiteTerms.paymentTermId, paymentTerms.id),
+      )}`.mapWith(Number),
     };
   }
 

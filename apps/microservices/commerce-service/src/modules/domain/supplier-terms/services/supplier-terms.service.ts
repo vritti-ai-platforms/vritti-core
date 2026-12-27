@@ -6,11 +6,6 @@ import {
   type NewSupplierPoEnrollment,
   type PartyCommunicationChannel,
   PartyCommunicationChannelValues,
-  PURCHASE_TYPE_FLOWS,
-  type PurchaseType,
-  purchaseTypeEnum,
-  purchaseTypeLabel,
-  transfersStock,
 } from '@/db/schema';
 import { SupplierEffectiveTermsDto } from '../dto/entity/supplier-effective-terms.dto';
 import {
@@ -30,9 +25,6 @@ export interface SupplierOrderingPicks {
   orderPhoneCommunicationId?: string | null;
   orderAddressId?: string | null;
 }
-
-// A site of ours orders with no payment term of its own; another of our companies bills on its legal entity record's
-export type SupplierOrderingTerms = SupplierEffectiveTermsDto;
 
 export type SupplierOrderCommunication = { communicationId: string; partyId: string; value: string };
 
@@ -93,26 +85,6 @@ export class SupplierTermsDomainService {
     return this.siteSupplierSelectRepository.findForPricedSiteSelectOptions(selectPageOptions(query), filters);
   }
 
-  // Returns the purchase types a supplier may be set to, each with its flow's steps and whether it is available: only a
-  // stock transfer for an internal supplier (one of our sites), every other type for an outside one; a type not built
-  // yet is offered only when asked for by value, so terms already set to it still read
-  findPurchaseTypesForSelect(query: SelectOptionsQueryDto, internalSupplier: boolean): SelectQueryResult {
-    const values = query.values?.split(',').filter(Boolean);
-    const search = query.search?.trim().toLowerCase();
-    const offered = (type: PurchaseType) =>
-      PURCHASE_TYPE_FLOWS[type].available && transfersStock(type) === internalSupplier;
-    const options = purchaseTypeEnum.enumValues
-      .filter((type) => (values ? values.includes(type) : offered(type)))
-      .map((type) => ({
-        value: type,
-        label: purchaseTypeLabel(type),
-        description: PURCHASE_TYPE_FLOWS[type].description,
-        additionals: { steps: [...PURCHASE_TYPE_FLOWS[type].steps], available: PURCHASE_TYPE_FLOWS[type].available },
-      }))
-      .filter((option) => !search || option.label.toLowerCase().includes(search));
-    return { options, hasMore: false, totalCount: options.length };
-  }
-
   // Returns the supplier's terms in force at a site, or undefined when the supplier is not enrolled in the site's
   // purchasing org. In a purchasing-org workspace name the site's LE
   findPurchasingSnapshot(
@@ -130,7 +102,11 @@ export class SupplierTermsDomainService {
     siteId: string | undefined,
     scope: SupplierTermsScope,
   ): Promise<SupplierEffectiveTermsDto | undefined> {
-    const purchasingOrg = await this.repository.findPurchasingOrgTerms(supplierId, scope.purchasingOrganizationId);
+    const purchasingOrg = await this.repository.findPurchasingOrgTerms(
+      supplierId,
+      scope.purchasingOrganizationId,
+      siteId,
+    );
     if (!purchasingOrg) return undefined;
     const context = await this.repository.findTermsContext(supplierId, siteId, scope.legalEntityId ?? null);
     if (!context) throw new NotFoundException('Supplier not found.');
@@ -277,17 +253,6 @@ export class SupplierTermsDomainService {
     return terms;
   }
 
-  // Returns the supplier's terms for ordering on a purchase order, refusing an outside supplier with no payment term; one
-  // of our sites orders with none
-  requireOrderingTerms(terms: SupplierEffectiveTermsDto): SupplierOrderingTerms {
-    if (terms.paymentTermId !== null || transfersStock(terms.purchaseType)) return terms;
-    throw new BadRequestException({
-      label: 'No Payment Term',
-      detail: "The supplier's terms here have no payment term; set one before ordering.",
-      errors: [{ field: 'supplierId', message: 'No payment term' }],
-    });
-  }
-
   // Rejects buying from a supplier not orderable at the site (the request's when none is named)
   async assertPurchasable(supplierId: string, siteId: string | undefined, scope: SupplierTermsScope): Promise<void> {
     this.requireActiveSnapshot(await this.findEffectiveTerms(supplierId, siteId, scope));
@@ -296,7 +261,7 @@ export class SupplierTermsDomainService {
   // Whether the terms lack the record at the site's legal entity a supplier's invoices post through; one of our sites
   // supplying by stock transfer needs none
   private static needsLegalEntityRecord(terms: SupplierEffectiveTermsDto): boolean {
-    return terms.legalEntityId !== null && !terms.hasLegalEntityRecord && !transfersStock(terms.purchaseType);
+    return terms.legalEntityId !== null && !terms.hasLegalEntityRecord && !terms.purchaseWay.fromOwnSite;
   }
 
   // Refuses a payment term that does not exist or is still a draft

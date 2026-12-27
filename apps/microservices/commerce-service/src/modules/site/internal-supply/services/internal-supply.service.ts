@@ -399,7 +399,7 @@ export class InternalSupplyService {
     const intercompany =
       receivingSite.legalEntityId === supplyingSite.legalEntityId
         ? null
-        : await this.supplierLeEnrollmentsService.requireIntercompanyTerms(po.supplierId, receivingSite.legalEntityId);
+        : { paymentTermId: await this.requireIntercompanyTerm(po, receivingSite.legalEntityId) };
     // The order of a sale to another company names what the catalog sells each item as, priced as it was readied
     const sold = intercompany ? await this.sellFromCatalog(po, lines, sites) : null;
     const delivery = await this.siteWorkspacesService.runAtSite(supplyingSite, async () => {
@@ -618,7 +618,7 @@ export class InternalSupplyService {
   // countries, or between sites without a tax registration, which its invoice has to name
   private async assertIntercompany(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<void> {
     const { receivingSite, supplyingSite } = sites;
-    await this.supplierLeEnrollmentsService.requireIntercompanyTerms(po.supplierId, receivingSite.legalEntityId);
+    await this.requireIntercompanyTerm(po, receivingSite.legalEntityId);
     if (receivingSite.countryCode !== supplyingSite.countryCode) {
       throw new BadRequestException({
         label: 'Another Country',
@@ -631,6 +631,16 @@ export class InternalSupplyService {
         detail: `A sale to another of our companies travels on a tax invoice naming both sites' registrations; register ${receivingSite.registrationId ? supplyingSite.name : receivingSite.name} first.`,
       });
     }
+  }
+
+  // The payment term a PO to another of our companies carries, once that company takes the supplier's invoices
+  private async requireIntercompanyTerm(po: PurchaseOrderRow, buyerLegalEntityId: string): Promise<string> {
+    await this.supplierLeEnrollmentsService.assertSellsTo(po.supplierId, buyerLegalEntityId);
+    if (po.paymentTermId !== null) return po.paymentTermId;
+    throw new BadRequestException({
+      label: 'No Payment Term',
+      detail: `"${po.poNumber}" goes to another of our companies but carries no payment term; make the order again.`,
+    });
   }
 
   // Opens a delivery to the same site on the same terms for the PO lines given, and sets its stock aside

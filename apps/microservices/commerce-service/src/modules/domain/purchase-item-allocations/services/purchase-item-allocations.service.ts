@@ -16,6 +16,7 @@ import {
   type PurchaseItem,
   type PurchaseItemAllocation,
   PurchaseStatusValues,
+  type PurchaseWay,
   paidQtyToCover,
   purchaseItemAllocations,
 } from '@/db/schema';
@@ -365,10 +366,16 @@ export class PurchaseItemAllocationsDomainService {
     });
   }
 
-  // Returns allocations narrowed by the filter with their purchase, the purchase type their supplier orders on at its
-  // site, item tracking, units and what their schedule lines hold
-  findForOrdering(filter: OrderingAllocationFilter): Promise<OrderingAllocationRow[]> {
-    return this.repository.findForOrdering(filter);
+  // Returns allocations narrowed by the filter with their purchase, how their supplier is bought from, item tracking,
+  // units and what their schedule lines hold; only those whose
+  // their supplier is bought from in the given way when one is asked for
+  async findForOrdering(
+    filter: OrderingAllocationFilter,
+    boughtBy?: (way: PurchaseWay) => boolean,
+  ): Promise<OrderingAllocationRow[]> {
+    const allocations = await this.repository.findForOrdering(filter);
+    if (!boughtBy) return allocations;
+    return allocations.filter((allocation) => allocation.purchaseWay !== null && boughtBy(allocation.purchaseWay));
   }
 
   // Returns what of an allocation is still to put on a PO in primary units: its quantity less what its schedule lines on

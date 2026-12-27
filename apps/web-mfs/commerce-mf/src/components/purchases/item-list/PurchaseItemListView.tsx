@@ -24,7 +24,6 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { DocumentBadge } from '@/components/DocumentBadge';
 import { SiteStockCell } from '@/components/inventory-items/SiteStockCell';
-import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import {
   type PurchaseItemBucket,
   PurchaseItemBucketValues,
@@ -38,7 +37,13 @@ import { newDirectReceiptPath, purchasePath, purchasesPath } from '@/utils/featu
 import type { ProcessingPurchasesBinding } from '../bindings';
 import { allocationState } from '../purchaseState';
 import { OrderListedItemsDialog, ReleaseListedItemsDialog } from './ListedItemsActionDialog';
-import { ineligibleTip, isDirectlyReceivable, isOrderable, isReleasable } from './purchaseItemListRows';
+import {
+  ineligibleTip,
+  isDirectlyReceivable,
+  isOrderable,
+  isReleasable,
+  purchaseWayLabel,
+} from './purchaseItemListRows';
 import { SetItemSitePurchasingGroupForm } from './SetItemSitePurchasingGroupForm';
 
 interface PurchaseItemListViewProps {
@@ -71,7 +76,6 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
   const { permissions, SupplierFilter } = binding;
   const { purchasingGroup } = binding.processing.itemList;
   const fmt = useFormatters();
-  const { typeOf } = usePurchaseTypes();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const featurePaths = useFeaturePaths();
@@ -136,9 +140,9 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
           row.original.supplierName ? (
             <div className="flex flex-col items-center gap-0.5">
               <span>{row.original.supplierName}</span>
-              {row.original.purchaseType && (
+              {row.original.purchaseWay && (
                 <Typography variant="caption" intent="muted">
-                  {typeOf(row.original.purchaseType)?.label}
+                  {purchaseWayLabel(row.original.purchaseWay)}
                 </Typography>
               )}
               {row.original.orderDate && (
@@ -251,7 +255,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
         ),
       },
     ],
-    [binding.spansSites, fmt, navigate, permissions.view, purchasingGroup, typeOf, featurePaths],
+    [binding.spansSites, fmt, navigate, permissions.view, purchasingGroup, featurePaths],
   );
 
   const itemListTable = useDataTable({

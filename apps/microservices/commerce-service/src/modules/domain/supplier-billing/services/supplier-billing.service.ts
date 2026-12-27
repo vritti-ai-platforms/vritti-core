@@ -16,7 +16,6 @@ import {
   isUnitExchangeRatio,
   parties,
   reducedExchangeRatio,
-  SELF_INVOICED_PURCHASE_TYPES,
   type SupplierBilling,
   type SupplierBillingDocumentType,
   SupplierBillingDocumentTypeValues,
@@ -369,7 +368,7 @@ export class SupplierBillingDomainService {
   ): Promise<InvoiceableGoodsReceiptWithRatiosDto[]> {
     const rows = await this.invoiceableRepository.findInvoiceable({
       ...filter,
-      excludePurchaseTypes: SELF_INVOICED_PURCHASE_TYPES,
+      excludeSelfInvoiced: true,
     });
     return rows.map((row) => ({
       ...InvoiceableGoodsReceiptDto.from(row, leCurrencyCode),

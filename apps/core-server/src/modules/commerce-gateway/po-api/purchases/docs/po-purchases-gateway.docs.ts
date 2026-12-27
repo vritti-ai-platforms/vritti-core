@@ -471,7 +471,7 @@ export function ApiReleaseItems() {
     ApiOperation({
       summary: 'Release items for ordering',
       description:
-        "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
+        "Releases the selected fully allocated items (at most 500). Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site for its purchasing group, in their currency, a new draft being made when none is open; goods received with no order wait for a direct receipt or Receive with Invoice at the site. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`. Preview with release-preview first.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: ReleasePurchaseItemsDto }),
@@ -505,7 +505,7 @@ export function ApiReleaseAllocations() {
     ApiOperation({
       summary: 'Release allocations for ordering',
       description:
-        "Releases the selected allocations on their own (at most 500), without waiting for their items to be fully allocated. Each allocation of a supplier that orders on purchase orders joins the supplier's open draft PO at its item's site for its purchasing group, in its currency, a new draft being made when none is open; direct purchase types wait for a direct receipt or Receive with Invoice at the site. A released allocation can no longer be changed or removed. Refused whole when any allocation cannot be released — each named in `errors` as `allocationIds.<allocationId>`. Preview with allocations/release-preview first.",
+        "Releases the selected allocations on their own (at most 500), without waiting for their items to be fully allocated. Each allocation of a supplier that orders on purchase orders joins the supplier's open draft PO at its item's site for its purchasing group, in its currency, a new draft being made when none is open; goods received with no order wait for a direct receipt or Receive with Invoice at the site. A released allocation can no longer be changed or removed. Refused whole when any allocation cannot be released — each named in `errors` as `allocationIds.<allocationId>`. Preview with allocations/release-preview first.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: ReleasePurchaseAllocationsDto }),
@@ -852,7 +852,7 @@ export function ApiGetItemListTable() {
     ApiOperation({
       summary: 'List purchase items across purchases',
       description:
-        "Returns one page of the items on the purchasing organization's Open purchases, one row per allocation (an item without one as its own row, supplier null), each with its purchase, site, purchasing group, supplier, purchase type, where it stands with its PO numbers, its quantities (also in the item's display unit) and the item's stock at its site — filtered by the saved table state (bucket, supplier, category, search on item name, code or purchase number).",
+        "Returns one page of the items on the purchasing organization's Open purchases, one row per allocation (an item without one as its own row, supplier null), each with its purchase, site, purchasing group, supplier, how it is bought from, where it stands with its PO numbers, its quantities (also in the item's display unit) and the item's stock at its site — filtered by the saved table state (bucket, supplier, category, search on item name, code or purchase number).",
     }),
     ApiResponse({ status: 200, description: 'Purchase items retrieved.', type: PurchaseItemListTableResponseDto }),
   );
@@ -874,7 +874,7 @@ export function ApiReleaseListedItems() {
     ApiOperation({
       summary: 'Release items across purchases',
       description:
-        "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency; direct purchase types wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
+        "Releases the selected fully allocated items (at most 500) of any Open purchases, each purchase's items as one release and all in one transaction. Allocations of suppliers that order on purchase orders join the supplier's open draft PO at each item's site in their currency; goods received with no order wait to be received. Refused whole when any item cannot be released — each named in `errors` as `itemIds.<itemId>`.",
     }),
     ApiBody({ type: ReleaseListedPurchaseItemsDto }),
     ApiResponse({ status: 200, description: 'Items released.', type: SuccessResponseDto }),

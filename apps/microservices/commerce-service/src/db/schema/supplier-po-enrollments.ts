@@ -21,7 +21,12 @@ import {
   readPurchasingOrgIds,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { partyCommunicationChannelEnum, purchaseTypeEnum } from './enums';
+import {
+  partyCommunicationChannelEnum,
+  purchaseConfirmationEnum,
+  purchaseInvoicingEnum,
+  purchaseOrderingEnum,
+} from './enums';
 import { paymentTerms } from './payment-terms';
 import { suppliers } from './suppliers';
 
@@ -40,8 +45,12 @@ export const supplierPoEnrollments = commerceSchema.table(
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     // Every currency the purchasing org orders from the supplier in, the default included
     currencyCodes: varchar('currency_codes', { length: 3 }).array().notNull(),
-    paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
-    purchaseType: purchaseTypeEnum('purchase_type').notNull().default('STANDARD'),
+    paymentTermId: uuid('payment_term_id')
+      .notNull()
+      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    confirmation: purchaseConfirmationEnum('confirmation').notNull().default('NONE'),
+    invoicing: purchaseInvoicingEnum('invoicing').notNull().default('SUPPLIER_INVOICE'),
+    ordering: purchaseOrderingEnum('ordering').notNull().default('ORDER_REQUIRED'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approverUserIds: uuid('approver_user_ids').array().notNull().default(sql`'{}'::uuid[]`),
     // In minor units of the record's currency_code
@@ -67,7 +76,6 @@ export const supplierPoEnrollments = commerceSchema.table(
     incotermsPlace: varchar('incoterms_place', { length: 100 }),
     // In the order currency
     minOrderValue: bigint('min_order_value', { mode: 'bigint' }),
-    confirmationRequired: boolean('confirmation_required').notNull().default(false),
     purchasingBlocked: boolean('purchasing_blocked').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -85,8 +93,8 @@ export const supplierPoEnrollments = commerceSchema.table(
       name: 'fk_supplier_po_enrollments_supplier_party',
     }).onDelete('cascade'),
     check(
-      'supplier_po_enrollments_payment_term_chk',
-      sql`(${table.paymentTermId} IS NULL) = (${table.purchaseType}::text = 'STOCK_TRANSFER')`,
+      'supplier_po_enrollments_controls_chk',
+      sql`${table.ordering}::text = 'ORDER_REQUIRED' or ${table.confirmation}::text = 'NONE'`,
     ),
     check('supplier_po_enrollments_default_currency_chk', sql`${table.currencyCode} = ANY(${table.currencyCodes})`),
     check(
@@ -122,6 +130,35 @@ export const supplierPoEnrollments = commerceSchema.table(
 
 export type SupplierPoEnrollment = typeof supplierPoEnrollments.$inferSelect;
 export type NewSupplierPoEnrollment = typeof supplierPoEnrollments.$inferInsert;
+
+export const supplierPoEnrollmentSiteTerms = commerceSchema.table(
+  'supplier_po_enrollment_site_terms',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
+    supplierPoEnrollmentId: uuid('supplier_po_enrollment_id')
+      .notNull()
+      .references(() => supplierPoEnrollments.id, { onDelete: 'cascade' }),
+    receivingSiteId: uuid('receiving_site_id').notNull(),
+    paymentTermId: uuid('payment_term_id')
+      .notNull()
+      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .defaultNow()
+      .notNull()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    unique('uq_supplier_po_enrollment_site_terms').on(table.supplierPoEnrollmentId, table.receivingSiteId),
+    index('idx_supplier_po_enrollment_site_terms_term').on(table.paymentTermId),
+    ...purchasingOrgOwnedPolicies(),
+  ],
+);
+
+export type SupplierPoEnrollmentSiteTerm = typeof supplierPoEnrollmentSiteTerms.$inferSelect;
+export type NewSupplierPoEnrollmentSiteTerm = typeof supplierPoEnrollmentSiteTerms.$inferInsert;
 
 // Active only while active in the organization and the purchasing org; blocked when either blocks
 export const supplierPoEnrollmentActive = sql<boolean>`(${suppliers.isActive} AND ${supplierPoEnrollments.isActive})`;

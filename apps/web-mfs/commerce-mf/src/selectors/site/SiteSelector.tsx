@@ -32,6 +32,7 @@ export type SiteSelectorProps<TKeys extends string = never, TClearable extends b
   | (BaseProps<TKeys, TClearable> & {
       mode?: typeof SitePickerModeValues.WORKSPACE;
       notCarryingItemId?: string;
+      ofOtherCompanyThanSiteId?: string;
     })
   | (BaseProps<TKeys, TClearable> & {
       mode: typeof SitePickerModeValues.ORGANIZATION;
@@ -46,7 +47,8 @@ const DEFAULTS: SelectorDefaults<SiteSelectFields, typeof ADDITIONAL_KEYS, SiteS
   rendering: { renderOption: (row) => <SiteOptionRow {...row} /> },
 };
 
-// A picker over the workspace's active sites, each with its code and type, where `notCarryingItemId` keeps the sites an item can still be added to;
+// A picker over the workspace's active sites, each with its code and type, where `notCarryingItemId` keeps the sites an item can still be added to
+// and `ofOtherCompanyThanSiteId` those of another company than that site's;
 // organization mode lists every site of the organization, narrowed in the picker by site type, `legalEntityId` to one
 // legal entity's, and `notInternalSupplier` to those not yet a supplier
 export function SiteSelector<TKeys extends string = never, TClearable extends boolean = false>(
@@ -90,7 +92,7 @@ export function SiteSelector<TKeys extends string = never, TClearable extends bo
       />
     );
   }
-  const { mode, notCarryingItemId, fieldKeys, ...rest } = props;
+  const { mode, notCarryingItemId, ofOtherCompanyThanSiteId, fieldKeys, ...rest } = props;
   return (
     <Select<SiteSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, SiteSelectSource, TClearable, SiteSelectSort>
       label="Site"
@@ -102,6 +104,7 @@ export function SiteSelector<TKeys extends string = never, TClearable extends bo
       params={{
         mode: SitePickerModeValues.WORKSPACE,
         ...(notCarryingItemId ? { notCarrying: notCarryingItemId } : {}),
+        ...(ofOtherCompanyThanSiteId ? { ofOtherCompanyThan: ofOtherCompanyThanSiteId } : {}),
       }}
     />
   );

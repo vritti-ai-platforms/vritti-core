@@ -47,16 +47,20 @@ export class SiteSelectApiService {
   }
 
   // The workspace's active sites as select options — a purchasing organization's sites, else the legal entity's — kept
-  // to the asked ids, or in a legal entity to the sites that do not carry an item yet (commerce-service resolves which do)
+  // to the asked ids or to another company's than a given site's, or in a legal entity to the sites that do not carry an item yet (commerce-service resolves which do)
   private async findForWorkspaceSelect(
     workspace: SiteSelectWorkspace,
     query: SiteSelectQueryDto,
   ): Promise<SelectQueryResult> {
-    const { ids, notCarrying, mode: _mode, ...select } = query;
+    const { ids, notCarrying, ofOtherCompanyThan, mode: _mode, ...select } = query;
     if (workspace.purchasingOrganizationId) {
-      const ownSiteIds = (await this.purchasingOrgContext.resolveSiteContexts(workspace.purchasingOrganizationId)).map(
-        (site) => site.siteId,
-      );
+      const ownSites = await this.purchasingOrgContext.resolveSiteContexts(workspace.purchasingOrganizationId);
+      const excludedLegalEntityId = ofOtherCompanyThan
+        ? (await this.siteService.findById(ofOtherCompanyThan)).legalEntityId
+        : undefined;
+      const ownSiteIds = ownSites
+        .filter((site) => site.legalEntityId !== excludedLegalEntityId)
+        .map((site) => site.siteId);
       return this.siteService.findForPurchasingOrgSelect(
         ids ? ownSiteIds.filter((id) => ids.includes(id)) : ownSiteIds,
         select,

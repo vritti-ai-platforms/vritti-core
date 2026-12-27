@@ -6,9 +6,6 @@ import {
   PurchaseAllocationStateValues,
   PurchaseApprovalStatusValues,
   type PurchaseDetail,
-  type PurchaseFlowChip,
-  type PurchaseFlowStep,
-  PurchaseFlowStepStateValues,
   type PurchaseItemProgressSummary,
   type PurchaseItemSupplierProgress,
   type PurchaseOwner,
@@ -45,11 +42,6 @@ export const PURCHASE_PROGRESS: {
 // The purchase's item count and how much of it is received
 export function purchaseProgressCaption({ itemCount, segments }: PurchaseProgress, fmt: Formatters): string {
   return `${pluralize('item', itemCount, true)} · ${fmt.percent(segments.received + segments.invoiced).primary} received`;
-}
-
-// A plain step chain with nothing started, for a purchase type's flow
-export function upcomingFlow(steps: PurchaseFlowStep[]): PurchaseFlowChip[] {
-  return steps.map((step) => ({ step, state: PurchaseFlowStepStateValues.UPCOMING }));
 }
 
 // An allocation's state chip: where it stands, naming the POs it is on once on one

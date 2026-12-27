@@ -78,6 +78,8 @@ const po = (overrides: Partial<PurchaseOrderLinesContext> = {}): PurchaseOrderLi
   conversionRates: {},
   orderDate: '2026-11-01',
   taxDate: '2026-11-01',
+  ordering: 'ORDER_REQUIRED',
+  supplyingSiteId: null,
   ...overrides,
 });
 
@@ -195,6 +197,83 @@ describe('PurchaseOrderItemsDomainService validations', () => {
   });
 });
 
+describe('PurchaseOrderItemsDomainService confirmation and invoicing', () => {
+  const line = item({
+    uomQty: 1,
+    primaryUomQty: 10,
+    unitPrice: 1000n,
+    schemeBuyQty: null,
+    schemeFreeQty: null,
+    expectedDeliveryDate: '2026-11-05',
+    confirmation: 'NONE',
+    invoicing: 'SUPPLIER_INVOICE',
+  });
+  const change = { purchaseOrderId: 'po-1', itemId: 'poi-1' };
+  const setupLine = (repository: Record<string, jest.Mock> = {}) => {
+    const update = jest.fn();
+    const service = serviceWith(
+      {
+        findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(line),
+        isOnGoodsReceipt: jest.fn().mockResolvedValue(false),
+        update,
+        ...repository,
+      },
+      { findByLineIds: jest.fn().mockResolvedValue([]) },
+    );
+    return { service, update };
+  };
+
+  it('starts a new line from the supplier, with nothing to confirm when its goods arrive with no order', async () => {
+    const findSupplierControls = jest
+      .fn()
+      .mockResolvedValue({ confirmation: 'INBOUND_DELIVERY', invoicing: 'INVOICE_WITH_GOODS' });
+    const service = serviceWith({ findSupplierControls });
+    await expect(service.findDefaultControls(po())).resolves.toEqual({
+      confirmation: 'INBOUND_DELIVERY',
+      invoicing: 'INVOICE_WITH_GOODS',
+    });
+    await expect(service.findDefaultControls(po({ ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED' }))).resolves.toEqual({
+      confirmation: 'NONE',
+      invoicing: 'INVOICE_WITH_GOODS',
+    });
+  });
+
+  it('refuses a new line once the supplier is no longer enrolled', async () => {
+    const service = serviceWith({ findSupplierControls: jest.fn().mockResolvedValue(undefined) });
+    await expect(service.findDefaultControls(po())).rejects.toMatchObject(rejection('Supplier Not Enrolled'));
+  });
+
+  it('changes one line and keeps what is left out', async () => {
+    const { service, update } = setupLine();
+    await service.updateItem(po(), { ...change, invoicing: 'SELF_INVOICING' }, newLine);
+    expect(update).toHaveBeenCalledWith(
+      'poi-1',
+      expect.objectContaining({ confirmation: 'NONE', invoicing: 'SELF_INVOICING' }),
+    );
+  });
+
+  it('refuses them on an order to one of our own sites, and a confirmation of goods with no order', async () => {
+    const { service } = setupLine();
+    await expect(
+      service.updateItem(po({ supplyingSiteId: 'site-2' }), { ...change, invoicing: 'SELF_INVOICING' }, newLine),
+    ).rejects.toMatchObject(rejection('One of Our Own Sites', 'invoicing'));
+    await expect(
+      service.updateItem(
+        po({ ordering: 'RECEIPT_WITHOUT_ORDER_ALLOWED' }),
+        { ...change, confirmation: 'ORDER_CONFIRMATION' },
+        newLine,
+      ),
+    ).rejects.toMatchObject(rejection('Nothing to Confirm', 'confirmation'));
+  });
+
+  it('refuses changing the invoicing of a line a goods receipt counts', async () => {
+    const { service } = setupLine({ isOnGoodsReceipt: jest.fn().mockResolvedValue(true) });
+    await expect(
+      service.updateItem(po(), { ...change, invoicing: 'INVOICE_WITH_GOODS' }, newLine),
+    ).rejects.toMatchObject(rejection('Cannot Change Invoicing'));
+  });
+});
+
 describe('PurchaseOrderItemsDomainService schedule lines', () => {
   const existingLine = {
     id: 'poi-1',
@@ -230,6 +309,9 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
       findSupplierItemCopy: jest
         .fn()
         .mockResolvedValue({ supplierItemCode: 'SUP-1', supplierItemName: 'Supplier Name' }),
+      findSupplierControls: jest
+        .fn()
+        .mockResolvedValue({ confirmation: 'ORDER_CONFIRMATION', invoicing: 'SELF_INVOICING' }),
       create,
       update,
     };
@@ -288,6 +370,8 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
         totalPrice: 4500n,
         supplierItemCode: 'SUP-1',
         supplierItemName: 'Supplier Name',
+        confirmation: 'ORDER_CONFIRMATION',
+        invoicing: 'SELF_INVOICING',
       }),
     );
     expect(addForAllocations).toHaveBeenCalledTimes(2);

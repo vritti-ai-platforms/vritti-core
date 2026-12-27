@@ -64,7 +64,7 @@ export function ApiCreateOrgSupplierPoEnrollment() {
     ApiOperation({
       summary: 'Enroll a supplier in a purchasing organization',
       description:
-        "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
+        "The organization adds the supplier's buying terms in a purchasing organization it names — currency, payment term, confirmation, invoicing and ordering controls, approval, tolerances and order contacts. The purchasing organization keeps them from then on.",
     }),
     supplierParam,
     ApiBody({ type: CreateOrgSupplierPoEnrollmentDto }),
@@ -130,7 +130,7 @@ export function ApiUpdateOrgSupplierPoEnrollment() {
     ApiOperation({
       summary: "Update a supplier's buying terms in a purchasing organization",
       description:
-        'The organization replaces the buying terms of a supplier enrolled in a purchasing organization it names — currency, payment term, purchase type, approval, tolerances and order contacts.',
+        'The organization replaces the buying terms of a supplier enrolled in a purchasing organization it names — currency, payment term, confirmation, invoicing and ordering controls, approval, tolerances and order contacts.',
     }),
     supplierParam,
     purchasingOrganizationParam,
@@ -319,7 +319,7 @@ export function ApiFindOrgSupplierPoEnrollmentsTable() {
     ApiOperation({
       summary: 'List the purchasing orgs a supplier is enrolled in',
       description:
-        "The supplier's buying terms in each purchasing organization of the org — currency, payment term, purchase type, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
+        "The supplier's buying terms in each purchasing organization of the org — currency, payment term, confirmation, invoicing and ordering controls, approval and blocks — with each purchasing org's name and the approvers' names. Server-stored table state.",
     }),
     supplierParam,
     ApiResponse({ status: 200, type: SupplierPoEnrollmentTableResponseDto }),

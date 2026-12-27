@@ -6,11 +6,11 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   GoodsReceiptStatusValues,
   type NewSupplierBillingLine,
-  SELF_INVOICED_PURCHASE_TYPES,
   type SupplierBilling,
   type SupplierBillingLine,
   SupplierBillingLineTypeValues,
   SupplierBillingSourceValues,
+  selfInvoiced,
 } from '@/db/schema';
 import type { SupplierBillingLineFieldsDto } from '../dto/request/supplier-billing-line-fields.dto';
 import {
@@ -157,13 +157,10 @@ export class SupplierBillingLinesDomainService {
         errors: [{ field: 'goodsReceiptItemId', message: 'Not on this order line' }],
       });
     }
-    if (
-      SELF_INVOICED_PURCHASE_TYPES.includes(receipt.poPurchaseType) &&
-      invoice.source !== SupplierBillingSourceValues.SELF_INVOICED
-    ) {
+    if (selfInvoiced(receipt) && invoice.source !== SupplierBillingSourceValues.SELF_INVOICED) {
       throw new BadRequestException({
-        label: 'Self-Invoiced Order',
-        detail: `${receipt.poNumber} is self-invoiced: its receipts are billed by our self-invoice, not the supplier's.`,
+        label: 'Self-Invoiced Order Line',
+        detail: `This line of ${receipt.poNumber} is self-invoiced: its receipts are billed by our self-invoice, not the supplier's.`,
         errors: [{ field: 'goodsReceiptItemId', message: 'Billed by our self-invoice' }],
       });
     }

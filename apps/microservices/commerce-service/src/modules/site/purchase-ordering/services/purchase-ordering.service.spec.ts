@@ -105,10 +105,14 @@ function setup() {
     findByLineIds: jest.fn().mockResolvedValue([]),
   };
   const supplierTermsService = {
-    requireOrderingTerms: SupplierTermsDomainService.prototype.requireOrderingTerms,
     findBySupplierAndSiteOrThrow: jest.fn().mockResolvedValue({
       paymentTermId: 'term-1',
-      purchaseType: 'STANDARD',
+      purchaseWay: {
+        confirmation: 'NONE',
+        invoicing: 'SUPPLIER_INVOICE',
+        ordering: 'ORDER_REQUIRED',
+        fromOwnSite: false,
+      },
       approvalEnabled: false,
       approvalThreshold: null,
       approvalCurrencyCode: 'INR',

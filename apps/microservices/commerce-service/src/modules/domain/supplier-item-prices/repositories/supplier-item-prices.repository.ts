@@ -21,7 +21,6 @@ import {
   inventoryItemSourcingRules,
   mrpRank,
   type NewSupplierItemPrice,
-  type PurchaseType,
   parties,
   preferredInForce,
   purchaseOrderItems,
@@ -76,7 +75,7 @@ export type PriceAtSite = { siteId: string; purchasingOrgId: string; mrpId?: str
 
 export type PriceContext = { supplierId: string; inventoryItemId: string; uomId: string };
 
-export type OrderCurrencies = { currencyCode: string; currencyCodes: string[]; purchaseType: PurchaseType };
+export type OrderCurrencies = { currencyCode: string; currencyCodes: string[]; fromOwnSite: boolean };
 
 // One purchasing organization's prices for all its sites or for one site, for one MRP or for any
 function inStratum({ purchasingOrgId, siteId, mrpId }: PriceStratum): SQL {
@@ -549,9 +548,10 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       .select({
         currencyCode: supplierPoEnrollments.currencyCode,
         currencyCodes: supplierPoEnrollments.currencyCodes,
-        purchaseType: supplierPoEnrollments.purchaseType,
+        fromOwnSite: sql<boolean>`${suppliers.supplyingSiteId} is not null`,
       })
       .from(supplierPoEnrollments)
+      .innerJoin(suppliers, eq(suppliers.id, supplierPoEnrollments.supplierId))
       .where(
         and(
           eq(supplierPoEnrollments.supplierId, supplierId),

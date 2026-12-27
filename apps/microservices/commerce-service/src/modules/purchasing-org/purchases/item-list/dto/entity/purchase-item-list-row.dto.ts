@@ -7,7 +7,7 @@ import type { PurchaseItemListRow } from '@domain/purchase-items/repositories/pu
 import type { DisplayUomQuantityDto } from '@domain/uom-conversions/dto/entity/display-uom-quantity.dto';
 import Decimal from '@vritti/api-sdk/decimal';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PurchaseType, ReplenishmentMethod, SiteStockLocation, StockStatus } from '@/db/schema';
+import type { PurchaseWay, ReplenishmentMethod, SiteStockLocation, StockStatus } from '@/db/schema';
 import type { SiteStockDisplayDto } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 
 export const PurchaseItemListStateValues = {
@@ -69,7 +69,7 @@ export class PurchaseItemListRowDto {
   uomSymbol: string;
   supplierId: string | null;
   supplierName: string | null;
-  purchaseType: PurchaseType | null;
+  purchaseWay: PurchaseWay | null;
   currencyCode: string | null;
   state: PurchaseItemListState;
   poNumbers: string[];
@@ -113,7 +113,7 @@ export class PurchaseItemListRowDto {
     dto.uomSymbol = row.primaryUomSymbol;
     dto.supplierId = row.supplierId;
     dto.supplierName = row.supplierName;
-    dto.purchaseType = row.purchaseType;
+    dto.purchaseWay = row.purchaseWay;
     dto.currencyCode = row.currencyCode;
     dto.state = PurchaseItemListRowDto.stateOf(row);
     dto.poNumbers = row.poNumbers;

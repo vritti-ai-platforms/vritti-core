@@ -28,19 +28,23 @@ export type SupplierLeEnrollmentRow = SupplierLeEnrollment & {
   supplierIsActive: boolean;
   supplierPurchasingBlocked: boolean;
   supplierPostingBlocked: boolean;
-  defaultPaymentTermName: string;
+  defaultPaymentTermName: string | null;
   bankAccountName: string | null;
   bankName: string | null;
   purchasingOrganizationIds: string[];
 };
 
-export type SupplierLeEnrollmentOfSupplier = SupplierLeEnrollment & { supplierCode: string; supplierPartyId: string };
+export type SupplierLeEnrollmentOfSupplier = SupplierLeEnrollment & {
+  supplierCode: string;
+  supplierPartyId: string;
+  supplyingSiteId: string | null;
+};
 
 // The supplier, its party, its default term and its pay-to account beside each LE record
 const rowJoins: RepositoryJoin[] = [
   { table: suppliers, on: eq(suppliers.id, supplierLeEnrollments.supplierId), type: 'inner' },
   { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
-  { table: paymentTerms, on: eq(paymentTerms.id, supplierLeEnrollments.defaultPaymentTermId), type: 'inner' },
+  { table: paymentTerms, on: eq(paymentTerms.id, supplierLeEnrollments.defaultPaymentTermId) },
   { table: partyBankAccounts, on: eq(partyBankAccounts.id, supplierLeEnrollments.preferredBankAccountId) },
 ];
 
@@ -130,6 +134,7 @@ export class SupplierLeEnrollmentsDomainRepository extends PrimaryBaseRepository
         ...getColumns(supplierLeEnrollments),
         supplierCode: suppliers.code,
         supplierPartyId: suppliers.partyId,
+        supplyingSiteId: suppliers.supplyingSiteId,
       })
       .from(supplierLeEnrollments)
       .innerJoin(suppliers, eq(suppliers.id, supplierLeEnrollments.supplierId))

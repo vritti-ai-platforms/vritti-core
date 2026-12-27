@@ -52,3 +52,22 @@ describe('SupplierBillingService.followOrderPaymentTerm', () => {
     expect(invoicesService.setPaymentTerm).not.toHaveBeenCalled();
   });
 });
+
+describe('SupplierBillingService.create', () => {
+  it('refuses an invoice from one of our own sites, though it sells to this company on a payment term', async () => {
+    const service = Object.create(SupplierBillingService.prototype) as SupplierBillingService;
+    const create = jest.fn();
+    Object.assign(service, {
+      supplierTermsService: {
+        findBySupplierAndSiteOrThrow: jest
+          .fn()
+          .mockResolvedValue({ paymentTermId: 'net-30', purchaseWay: { fromOwnSite: true } }),
+      },
+      invoicesService: { create },
+    });
+    await expect(
+      service.create({ supplierId: 'own-site' } as never, { siteId: 'site-1', leCurrencyCode: 'INR' } as never),
+    ).rejects.toMatchObject({ response: { label: 'Billed by Our Company' } });
+    expect(create).not.toHaveBeenCalled();
+  });
+});

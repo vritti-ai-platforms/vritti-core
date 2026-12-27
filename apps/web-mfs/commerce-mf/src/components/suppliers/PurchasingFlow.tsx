@@ -2,20 +2,24 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { ChevronRight, FileText, type LucideIcon, PackageCheck, ReceiptText, ScrollText, Truck } from 'lucide-react';
+import {
+  ChevronRight,
+  FileCheck,
+  FileText,
+  type LucideIcon,
+  PackageCheck,
+  ReceiptText,
+  ScrollText,
+  Truck,
+} from 'lucide-react';
 import type React from 'react';
 import { Fragment } from 'react';
-import {
-  type PurchaseFlowStep,
-  PurchaseFlowStepValues,
-  type PurchaseTypeOption,
-  PurchaseTypeValues,
-  purchaseFlowStepConfig,
-} from '@/schemas/purchases';
+import { type PurchaseFlowStep, PurchaseFlowStepValues, purchaseFlowStepConfig } from '@/schemas/purchases';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 
 const STEP_ICONS: Record<PurchaseFlowStep, LucideIcon> = {
   PURCHASE_ORDER: FileText,
+  ORDER_CONFIRMATION: FileCheck,
   INBOUND_DELIVERY: Truck,
   GOODS_RECEIPT: PackageCheck,
   RECEIVE_WITH_INVOICE: PackageCheck,
@@ -23,18 +27,25 @@ const STEP_ICONS: Record<PurchaseFlowStep, LucideIcon> = {
   SELF_INVOICE: ScrollText,
 };
 
-const { PURCHASE_ORDER, INBOUND_DELIVERY, GOODS_RECEIPT, RECEIVE_WITH_INVOICE, SUPPLIER_INVOICE, SELF_INVOICE } =
-  PurchaseFlowStepValues;
+const {
+  PURCHASE_ORDER,
+  ORDER_CONFIRMATION,
+  INBOUND_DELIVERY,
+  GOODS_RECEIPT,
+  RECEIVE_WITH_INVOICE,
+  SUPPLIER_INVOICE,
+  SELF_INVOICE,
+} = PurchaseFlowStepValues;
 
 interface PurchasingFlowProps {
-  type: PurchaseTypeOption;
   purchasing: SupplierPurchasingTerms;
 }
 
-// The purchase type's documents in order, each carrying the settings that act on it — approval on the purchase order,
+// The documents buying from the supplier goes through, in order, each carrying the settings that act on it — approval on the purchase order,
 // where goods land and wait on the receipt, the match tolerances on the supplier invoice — with the settings the flow
 // never reaches set apart and faded
-export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing }) => {
+export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ purchasing }) => {
+  const { flowSteps, fromOwnSite } = purchasing;
   const fmt = useFormatters();
   const percent = (value: number) => `${fmt.number(value).primary}%`;
 
@@ -58,7 +69,7 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
       <DetailField
         label="Quality Check"
         type="string"
-        value={purchasing.qualityCheckEnabled ? `Quarantine at ${purchasing.quarantineLocationName}` : 'Off'}
+        value={purchasing.qualityCheckEnabled ? "In each site's quarantine" : 'Off'}
       />
     </>
   );
@@ -80,6 +91,11 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
   );
   const settingsAt: Record<PurchaseFlowStep, React.ReactNode> = {
     [PURCHASE_ORDER]: approval,
+    [ORDER_CONFIRMATION]: (
+      <Typography variant="body2" intent="muted">
+        The supplier confirms the order.
+      </Typography>
+    ),
     [INBOUND_DELIVERY]: (
       <Typography variant="body2" intent="muted">
         Each shipment is announced before it arrives.
@@ -101,21 +117,20 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
       </Typography>
     ),
   };
-  const transfer = type.value === PurchaseTypeValues.STOCK_TRANSFER;
   const unused = [
-    !type.steps.includes(PURCHASE_ORDER) && {
+    !flowSteps.includes(PURCHASE_ORDER) && {
       key: 'approval',
       reason: 'No purchase order is sent before the goods arrive, so there is nothing to approve.',
       settings: approval,
     },
-    transfer && {
+    fromOwnSite && {
       key: 'receipt',
       reason: 'Transferred stock goes straight into stock, without a quality check.',
       settings: receipt,
     },
-    !type.steps.includes(SUPPLIER_INVOICE) && {
+    !flowSteps.includes(SUPPLIER_INVOICE) && {
       key: 'tolerances',
-      reason: transfer
+      reason: fromOwnSite
         ? 'No supplier invoice is entered; between our companies the supplying site raises it.'
         : 'No supplier invoice is matched against the order and the receipt.',
       settings: tolerances,
@@ -124,14 +139,8 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ type, purchasing
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <Typography variant="subtitle1">{type.label}</Typography>
-        <Typography variant="body2" intent="muted">
-          {type.description}
-        </Typography>
-      </div>
       <ol className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
-        {type.steps.map((step, index) => {
+        {flowSteps.map((step, index) => {
           const Icon = STEP_ICONS[step];
           return (
             <Fragment key={step}>

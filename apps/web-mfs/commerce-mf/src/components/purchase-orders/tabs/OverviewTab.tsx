@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
-import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
+import { PURCHASE_ORDERING_LABELS } from '@/schemas/purchases';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 import {
@@ -24,7 +24,6 @@ interface OverviewTabProps {
 // the legal entity's, its rate; who asked to send and approved it, and why it was last rejected while back in draft;
 // and whom and where it goes to at the supplier
 export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder, showSite }) => {
-  const { typeOf } = usePurchaseTypes();
   const leCurrencyCode = useWorkspaceCurrency();
   const timeZone = useWorkspaceTimeZone(purchaseOrder.siteId) ?? undefined;
   const isForeignCurrency = purchaseOrder.currencyCode !== leCurrencyCode;
@@ -94,7 +93,9 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder
                 value={rate ? rateOfRatio(rate) : undefined}
               />
             ))}
-            <DetailField label="Purchase Type" type="string" value={typeOf(purchaseOrder.purchaseType)?.label} />
+            {purchaseOrder.supplyingSiteId === null && (
+              <DetailField label="Ordering" type="string" value={PURCHASE_ORDERING_LABELS[purchaseOrder.ordering]} />
+            )}
             {purchaseOrder.sendRequestedAt && (
               <>
                 <DetailField label="Send Requested By" type="string" value={purchaseOrder.sendRequestedByName} />

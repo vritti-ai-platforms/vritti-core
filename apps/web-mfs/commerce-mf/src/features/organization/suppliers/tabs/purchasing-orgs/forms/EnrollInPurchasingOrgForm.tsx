@@ -8,10 +8,10 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { type BuyingTermsSupplier, useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment } from '@/hooks/organization/suppliers';
-import { PurchaseTypeValues } from '@/schemas/purchases';
 import {
   type CreateOrgSupplierPoEnrollmentFormData,
   createOrgSupplierPoEnrollmentSchema,
+  DEFAULT_PURCHASE_CONTROLS,
   PurchasingOrganizationPickerModeValues,
   toBuyingTermsPayload,
 } from '@/schemas/supplier-po-enrollments';
@@ -25,7 +25,7 @@ interface EnrollInPurchasingOrgFormProps {
 }
 
 // Enrolls the organization's supplier to one of its purchasing organizations with the buying terms it buys on there; a
-// site of ours is always bought from by stock transfer
+// site of ours keeps only a payment term
 export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps> = ({
   supplierId,
   supplier,
@@ -37,13 +37,14 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
     resolver: zodResolver(createOrgSupplierPoEnrollmentSchema),
     defaultValues: {
       ...(supplier.isInternal
-        ? { currencyCodes: [], purchaseType: PurchaseTypeValues.STOCK_TRANSFER }
+        ? { currencyCodes: [] }
         : {
             currencyCodes: [workspaceCurrency],
             currencyCode: workspaceCurrency,
             amountTolerance: { currency: workspaceCurrency, value: '0' },
-            purchaseType: PurchaseTypeValues.STANDARD,
           }),
+      fromOwnSite: supplier.isInternal,
+      ...DEFAULT_PURCHASE_CONTROLS,
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,
@@ -51,7 +52,6 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
       estimatedPriceTolerancePct: null,
       qtyTolerancePct: 0,
       incotermsPlace: '',
-      confirmationRequired: false,
       purchasingBlocked: false,
       isActive: true,
     },

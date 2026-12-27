@@ -227,7 +227,7 @@ describe('PurchaseOrdersDomainService validations', () => {
 });
 
 const enrollment = (overrides: Partial<PurchaseOrderEnrollmentSnapshot> = {}): PurchaseOrderEnrollmentSnapshot => ({
-  purchaseType: 'STANDARD',
+  ordering: 'ORDER_REQUIRED',
   approvalEnabled: true,
   approvalThreshold: 100_000n,
   approvalCurrencyCode: 'INR',
@@ -277,7 +277,7 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
     const service = serviceWith({ update });
     const reached = await service.requestSend(
       po({ totalAmount: 150_000n }),
-      enrollment({ purchaseType: 'ANNOUNCED', qualityCheckEnabled: true }),
+      enrollment({ qualityCheckEnabled: true }),
       'user-1',
       undefined,
       null,
@@ -287,7 +287,6 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
       'po-1',
       expect.objectContaining({
         status: 'PENDING_APPROVAL',
-        purchaseType: 'ANNOUNCED',
         approvalEnabled: true,
         approvalThreshold: 100_000n,
         qualityCheckEnabled: true,

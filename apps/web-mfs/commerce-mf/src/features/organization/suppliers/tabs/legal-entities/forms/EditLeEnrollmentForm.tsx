@@ -7,9 +7,10 @@ import { useForm } from 'react-hook-form';
 import { usePreferredPaymentFields } from '@/components/suppliers/usePreferredPaymentFields';
 import { useUpdateSupplierLeEnrollment } from '@/hooks/organization/suppliers';
 import {
+  buildUpdateSupplierLeEnrollmentSchema,
   type OrgSupplierLeEnrollment,
+  OWN_SITE_PAYMENT_TERM_TIP,
   type UpdateSupplierLeEnrollmentFormData,
-  updateSupplierLeEnrollmentSchema,
 } from '@/schemas/supplier-le-enrollments';
 import { PaymentTermSelector } from '@/selectors/payment-term';
 
@@ -21,10 +22,11 @@ interface EditLeEnrollmentFormProps {
 
 // Edits a supplier's default payment term and preferred payment in one of the organization's legal entities
 export const EditLeEnrollmentForm: React.FC<EditLeEnrollmentFormProps> = ({ enrollment, onSuccess, onCancel }) => {
+  const fromOwnSite = enrollment.supplyingSiteId !== null;
   const form = useForm<UpdateSupplierLeEnrollmentFormData>({
-    resolver: zodResolver(updateSupplierLeEnrollmentSchema),
+    resolver: zodResolver(buildUpdateSupplierLeEnrollmentSchema(fromOwnSite)),
     defaultValues: {
-      defaultPaymentTermId: enrollment.defaultPaymentTermId,
+      defaultPaymentTermId: enrollment.defaultPaymentTermId ?? undefined,
       preferredPaymentMethod: enrollment.preferredPaymentMethod ?? undefined,
       preferredBankAccountId: enrollment.preferredBankAccountId ?? undefined,
     },
@@ -54,6 +56,8 @@ export const EditLeEnrollmentForm: React.FC<EditLeEnrollmentFormProps> = ({ enro
           name="defaultPaymentTermId"
           label="Default Payment Term"
           description="For invoices without a purchase order; an order's invoice takes the order's term"
+          disabled={fromOwnSite}
+          disabledTip={OWN_SITE_PAYMENT_TERM_TIP}
         />
         {preferredPaymentFields}
       </div>

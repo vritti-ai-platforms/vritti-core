@@ -1,3 +1,4 @@
+import { PurchaseLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -16,7 +17,7 @@ export class PurchaseOrderItemPriceStepResponseDto {
   @ApiProperty() isTax: boolean;
 }
 
-export class PurchaseOrderItemResponseDto {
+export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDto {
   @ApiProperty({ description: 'Purchase order item ID' })
   id: string;
 

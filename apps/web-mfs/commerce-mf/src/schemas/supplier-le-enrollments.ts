@@ -12,8 +12,9 @@ export interface SupplierLeEnrollment {
   supplyingSiteId: string | null;
   supplyingSite: SupplyingSite | null;
   legalEntityId: string;
-  defaultPaymentTermId: string;
-  defaultPaymentTermName: string;
+  // None for one of our own sites, whose invoices are never entered
+  defaultPaymentTermId: string | null;
+  defaultPaymentTermName: string | null;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
   bankAccountName: string | null;
@@ -46,7 +47,8 @@ export interface CreatedSupplierLeEnrollment {
 
 export interface CreateSupplierLeEnrollmentPayload {
   supplierId: string;
-  defaultPaymentTermId: string;
+  // Left out for one of our own sites
+  defaultPaymentTermId?: string;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
   paymentBlocked: boolean;
@@ -55,7 +57,8 @@ export interface CreateSupplierLeEnrollmentPayload {
 }
 
 export interface UpdateSupplierLeEnrollmentPayload {
-  defaultPaymentTermId: string;
+  // Left out for one of our own sites
+  defaultPaymentTermId?: string;
   preferredPaymentMethod: string | null;
   preferredBankAccountId: string | null;
 }
@@ -113,34 +116,48 @@ export interface SetOrgSupplierLeEnrollmentPaymentBlockedVars {
   paymentBlocked: boolean;
 }
 
-const legalEntityFields = {
-  defaultPaymentTermId: z.uuid('Default payment term is required'),
-  preferredBankAccountId: z.uuid().optional(),
-  preferredPaymentMethod: z.string().optional(),
-};
+// Why a supplier that is one of our own sites takes no default payment term
+export const OWN_SITE_PAYMENT_TERM_TIP = 'No invoice of our own sites is ever entered, so there is no term to set';
 
-export const updateSupplierLeEnrollmentSchema = z.object(legalEntityFields);
+// A supplier's invoice and payment data; one of our own sites takes no default payment term
+function legalEntityFields(fromOwnSite: boolean) {
+  return {
+    defaultPaymentTermId: fromOwnSite ? z.uuid().optional() : z.uuid('Default payment term is required'),
+    preferredBankAccountId: z.uuid().optional(),
+    preferredPaymentMethod: z.string().optional(),
+  };
+}
 
-export const createSupplierLeEnrollmentSchema = z.object({
-  supplierId: z.uuid('Supplier is required'),
-  ...legalEntityFields,
-  paymentBlocked: z.boolean(),
-  postingBlocked: z.boolean(),
-  isActive: z.boolean(),
-});
+export function buildUpdateSupplierLeEnrollmentSchema(fromOwnSite: boolean) {
+  return z.object(legalEntityFields(fromOwnSite));
+}
 
-export type UpdateSupplierLeEnrollmentFormData = z.infer<typeof updateSupplierLeEnrollmentSchema>;
-export type CreateSupplierLeEnrollmentFormData = z.infer<typeof createSupplierLeEnrollmentSchema>;
+export function buildCreateSupplierLeEnrollmentSchema(fromOwnSite: boolean) {
+  return z.object({
+    supplierId: z.uuid('Supplier is required'),
+    ...legalEntityFields(fromOwnSite),
+    paymentBlocked: z.boolean(),
+    postingBlocked: z.boolean(),
+    isActive: z.boolean(),
+  });
+}
 
-export const createOrgSupplierLeEnrollmentSchema = z.object({
-  legalEntityId: z.uuid('Legal entity is required'),
-  ...legalEntityFields,
-  paymentBlocked: z.boolean(),
-  postingBlocked: z.boolean(),
-  isActive: z.boolean(),
-});
+export type UpdateSupplierLeEnrollmentFormData = z.infer<ReturnType<typeof buildUpdateSupplierLeEnrollmentSchema>>;
+export type CreateSupplierLeEnrollmentFormData = z.infer<ReturnType<typeof buildCreateSupplierLeEnrollmentSchema>>;
 
-export type CreateOrgSupplierLeEnrollmentFormData = z.infer<typeof createOrgSupplierLeEnrollmentSchema>;
+export function buildCreateOrgSupplierLeEnrollmentSchema(fromOwnSite: boolean) {
+  return z.object({
+    legalEntityId: z.uuid('Legal entity is required'),
+    ...legalEntityFields(fromOwnSite),
+    paymentBlocked: z.boolean(),
+    postingBlocked: z.boolean(),
+    isActive: z.boolean(),
+  });
+}
+
+export type CreateOrgSupplierLeEnrollmentFormData = z.infer<
+  ReturnType<typeof buildCreateOrgSupplierLeEnrollmentSchema>
+>;
 
 export type LegalEntitySelectSource = 'id' | 'name' | 'code';
 

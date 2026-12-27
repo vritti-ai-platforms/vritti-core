@@ -2,8 +2,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import type React from 'react';
-import { usePurchaseTypes } from '@/hooks/organization/purchase-types';
-import type { PurchaseType } from '@/schemas/purchases';
+import {
+  PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICING_LABELS,
+  PURCHASE_ORDERING_LABELS,
+  type PurchaseControls,
+} from '@/schemas/purchases';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 import { PurchasingFlow } from './PurchasingFlow';
@@ -11,27 +15,24 @@ import { PurchasingFlow } from './PurchasingFlow';
 interface SupplierTermsOverviewProps {
   currencyCode: CurrencyCode;
   currencyCodes: CurrencyCode[];
-  paymentTermName: string | null;
-  purchaseType: PurchaseType;
+  paymentTermName: string;
+  controls: PurchaseControls;
   purchasing: SupplierPurchasingTerms;
   ordering: Pick<SupplierPoEnrollment, 'orderContactName' | 'orderEmail' | 'orderPhone' | 'orderAddress'>;
   // Facts only one workspace shows (the site's tax registration and pay-to account)
   children?: React.ReactNode;
 }
 
-// A supplier's buying terms as they apply, whom and where its orders go to, and the documents its purchase type runs through with the settings on each
+// A supplier's buying terms as they apply, whom and where its orders go to, and the documents buying from it goes through with the settings on each
 export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
   currencyCode,
   currencyCodes,
   paymentTermName,
-  purchaseType,
+  controls,
   purchasing,
   ordering,
   children,
 }) => {
-  const { data: types } = usePurchaseTypes();
-  const type = types?.find((option) => option.value === purchaseType);
-
   return (
     <div className="flex flex-col gap-6">
       <Card>
@@ -43,7 +44,17 @@ export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
             <DetailField label="Default Currency" type="string" mono value={currencyCode} />
             <DetailField label="Order Currencies" type="string" mono value={currencyCodes.join(', ')} />
             <DetailField label="Payment Term" type="string" value={paymentTermName} />
-            <DetailField label="Purchase Type" type="string" value={type?.label} />
+            {!purchasing.fromOwnSite && (
+              <>
+                <DetailField label="Ordering" type="string" value={PURCHASE_ORDERING_LABELS[controls.ordering]} />
+                <DetailField
+                  label="Sent before the Goods"
+                  type="string"
+                  value={PURCHASE_CONFIRMATION_LABELS[controls.confirmation]}
+                />
+                <DetailField label="Invoicing" type="string" value={PURCHASE_INVOICING_LABELS[controls.invoicing]} />
+              </>
+            )}
             {children}
           </div>
         </CardContent>
@@ -61,16 +72,14 @@ export const SupplierTermsOverview: React.FC<SupplierTermsOverviewProps> = ({
           </div>
         </CardContent>
       </Card>
-      {type && (
-        <Card>
-          <CardHeader>
-            <CardTitle>How Purchases Run</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <PurchasingFlow type={type} purchasing={purchasing} />
-          </CardContent>
-        </Card>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>How Purchases Run</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <PurchasingFlow purchasing={purchasing} />
+        </CardContent>
+      </Card>
     </div>
   );
 };

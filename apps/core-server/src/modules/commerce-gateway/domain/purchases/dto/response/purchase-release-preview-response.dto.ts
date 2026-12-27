@@ -107,13 +107,13 @@ export class PurchaseReleasePreviewResponseDto {
 
   @ApiProperty({
     type: [String],
-    description: 'Items of direct purchase types, released without a PO to wait for a direct receipt or invoice',
+    description: 'Items received with no order, released without a PO to wait for a direct receipt or invoice',
   })
   waitingItemIds: string[];
 
   @ApiProperty({
     type: [String],
-    description: 'Allocations of direct purchase types, released without a PO to wait for a direct receipt or invoice',
+    description: 'Allocations received with no order, released without a PO to wait for a direct receipt or invoice',
   })
   waitingAllocationIds: string[];
 

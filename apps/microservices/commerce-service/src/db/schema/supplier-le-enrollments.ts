@@ -15,9 +15,7 @@ export const supplierLeEnrollments = commerceSchema.table(
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id, { onDelete: 'cascade' }),
-    defaultPaymentTermId: uuid('default_payment_term_id')
-      .notNull()
-      .references(() => paymentTerms.id, { onDelete: 'restrict' }),
+    defaultPaymentTermId: uuid('default_payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     preferredBankAccountId: uuid('preferred_bank_account_id'),
     preferredPaymentMethod: varchar('preferred_payment_method', { length: 30 }),
     paymentBlocked: boolean('payment_blocked').notNull().default(false),

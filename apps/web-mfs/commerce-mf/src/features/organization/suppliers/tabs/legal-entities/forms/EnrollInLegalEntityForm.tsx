@@ -7,8 +7,8 @@ import { useForm } from 'react-hook-form';
 import { useSupplierLeEnrollmentFields } from '@/components/suppliers/useSupplierLeEnrollmentFields';
 import { useCreateSupplierLeEnrollment } from '@/hooks/organization/suppliers';
 import {
+  buildCreateOrgSupplierLeEnrollmentSchema,
   type CreateOrgSupplierLeEnrollmentFormData,
-  createOrgSupplierLeEnrollmentSchema,
   LegalEntityPickerModeValues,
 } from '@/schemas/supplier-le-enrollments';
 import { LegalEntitySelector } from '@/selectors/legal-entity';
@@ -16,6 +16,8 @@ import { LegalEntitySelector } from '@/selectors/legal-entity';
 interface EnrollInLegalEntityFormProps {
   supplierId: string;
   partyId: string;
+  // Whether the supplier is one of our own sites
+  fromOwnSite: boolean;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -24,15 +26,18 @@ interface EnrollInLegalEntityFormProps {
 export const EnrollInLegalEntityForm: React.FC<EnrollInLegalEntityFormProps> = ({
   supplierId,
   partyId,
+  fromOwnSite,
   onSuccess,
   onCancel,
 }) => {
   const form = useForm<CreateOrgSupplierLeEnrollmentFormData>({
-    resolver: zodResolver(createOrgSupplierLeEnrollmentSchema),
+    resolver: zodResolver(buildCreateOrgSupplierLeEnrollmentSchema(fromOwnSite)),
     defaultValues: { paymentBlocked: false, postingBlocked: false, isActive: true },
   });
   const createMutation = useCreateSupplierLeEnrollment({ onSuccess });
-  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, () => form.resetField('preferredPaymentMethod'));
+  const legalEntityFields = useSupplierLeEnrollmentFields(partyId, fromOwnSite, () =>
+    form.resetField('preferredPaymentMethod'),
+  );
 
   return (
     <Form

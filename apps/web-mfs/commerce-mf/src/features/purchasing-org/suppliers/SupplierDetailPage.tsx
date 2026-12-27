@@ -19,6 +19,7 @@ import {
   useSupplierPoEnrollment,
   useSupplierPoEnrollmentCounts,
 } from '@/hooks/purchasing-org/suppliers';
+import { SitePaymentTermsCard } from './components/SitePaymentTermsCard';
 import { EditBuyingTermsForm } from './forms/BuyingTermsForm';
 import { DeliveryCostsTab } from './tabs/delivery-costs/DeliveryCostsTab';
 import { ItemsTab } from './tabs/items/ItemsTab';
@@ -81,8 +82,6 @@ export const SupplierDetailPage = () => {
             size="sm"
             permission={PO_SUPPLIERS.edit}
             startAdornment={<Pencil className="size-4" />}
-            disabled={isInternal}
-            disabledTip="A site of ours transfers at cost, with no buying terms to edit"
             onClick={editDialog.open}
           >
             Edit Terms
@@ -97,14 +96,23 @@ export const SupplierDetailPage = () => {
             label: 'Overview',
             permission: PO_SUPPLIERS.view,
             content: (
-              <SupplierTermsOverview
-                currencyCode={terms.currencyCode}
-                currencyCodes={terms.currencyCodes}
-                paymentTermName={terms.paymentTermName}
-                purchaseType={terms.purchaseType}
-                purchasing={purchasingTermsOf(terms)}
-                ordering={terms}
-              />
+              <div className="flex flex-col gap-6">
+                <SupplierTermsOverview
+                  currencyCode={terms.currencyCode}
+                  currencyCodes={terms.currencyCodes}
+                  paymentTermName={terms.paymentTermName}
+                  controls={terms}
+                  purchasing={purchasingTermsOf(terms)}
+                  ordering={terms}
+                />
+                {terms.supplyingSite && (
+                  <SitePaymentTermsCard
+                    supplierId={id}
+                    supplyingSite={terms.supplyingSite}
+                    paymentTermName={terms.paymentTermName}
+                  />
+                )}
+              </div>
             ),
           },
           {

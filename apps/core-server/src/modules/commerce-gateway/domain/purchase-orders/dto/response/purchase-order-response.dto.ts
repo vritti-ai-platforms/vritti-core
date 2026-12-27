@@ -1,5 +1,8 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
-import { PURCHASE_TYPES, type PurchaseType } from '@commerce/purchases/constants/purchase.constants';
+import {
+  type PurchaseOrdering,
+  PurchaseOrderingValues,
+} from '@commerce/purchases/constants/purchase-controls.constants';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional, getSchemaPath } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
@@ -32,6 +35,13 @@ export const PURCHASE_ORDER_BILLING_STATUSES = ['NOTHING_TO_INVOICE', 'TO_INVOIC
 export type PurchaseOrderBillingStatus = (typeof PURCHASE_ORDER_BILLING_STATUSES)[number];
 
 export class PurchaseOrderResponseDto {
+  @ApiProperty({
+    description:
+      "Whether the goods may arrive with no order, as the supplier's buying terms had it; what confirms and invoices the goods is on each line",
+    enum: PurchaseOrderingValues,
+  })
+  ordering: PurchaseOrdering;
+
   @ApiProperty({ description: 'Purchase order ID' })
   id: string;
 
@@ -192,9 +202,6 @@ export class PurchaseOrderResponseDto {
     description: 'True once a goods receipt of the PO is posted; its supplier, prices and rates are then locked',
   })
   hasPostedGoodsReceipt: boolean;
-
-  @ApiProperty({ description: "Purchase type copied from the supplier's enrollment at the site", enum: PURCHASE_TYPES })
-  purchaseType: PurchaseType;
 
   @ApiProperty({ description: "Whether the supplier's enrollment asked for approval when the order was last sent" })
   approvalEnabled: boolean;

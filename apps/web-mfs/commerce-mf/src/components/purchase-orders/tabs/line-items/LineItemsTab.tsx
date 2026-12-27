@@ -29,7 +29,12 @@ import {
   type PurchaseOrderStatus,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
-import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
+import {
+  LINE_PRICE_SOURCE_LABEL,
+  PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICING_LABELS,
+  PurchaseInvoicingValues,
+} from '@/schemas/purchases';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';
@@ -352,6 +357,38 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
           },
         ],
       },
+      ...(purchaseOrder.supplyingSiteId === null
+        ? [
+            {
+              id: 'controls',
+              header: 'How It Is Bought',
+              columns: [
+                {
+                  accessorKey: 'confirmation',
+                  header: 'Sent before the Goods',
+                  size: 160,
+                  enableSorting: false,
+                  cell: ({ row }) => <StringCell value={PURCHASE_CONFIRMATION_LABELS[row.original.confirmation]} />,
+                },
+                {
+                  accessorKey: 'invoicing',
+                  header: 'Invoicing',
+                  size: 160,
+                  enableSorting: false,
+                  cell: ({ row }) => (
+                    <span className="flex flex-col">
+                      <StringCell value={PURCHASE_INVOICING_LABELS[row.original.invoicing]} />
+                      {row.original.isEstimatedPrice &&
+                        row.original.invoicing === PurchaseInvoicingValues.SELF_INVOICING && (
+                          <span className="text-xs text-muted-foreground">Waits for the supplier's invoice</span>
+                        )}
+                    </span>
+                  ),
+                },
+              ],
+            } satisfies ColumnDef<PurchaseOrderItemData>,
+          ]
+        : []),
       {
         id: 'actions',
         header: '',

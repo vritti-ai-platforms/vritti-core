@@ -64,7 +64,12 @@ function setup(
           hasLegalEntityRecord: true,
           currencyCode: 'INR',
           currencyCodes: ['INR'],
-          purchaseType: 'STANDARD',
+          purchaseWay: {
+            confirmation: 'NONE',
+            invoicing: 'SUPPLIER_INVOICE',
+            ordering: 'ORDER_REQUIRED',
+            fromOwnSite: false,
+          },
         }),
       ),
       requireActiveSnapshot: SupplierTermsDomainService.prototype.requireActiveSnapshot,

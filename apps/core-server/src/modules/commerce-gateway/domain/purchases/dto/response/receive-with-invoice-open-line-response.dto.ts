@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import { PURCHASE_TYPES, type PurchaseType } from '../../constants/purchase.constants';
 
 export class ReceiveWithInvoiceOpenLineResponseDto {
   @ApiPropertyOptional({
@@ -11,7 +10,7 @@ export class ReceiveWithInvoiceOpenLineResponseDto {
   allocationId: string | null;
 
   @ApiPropertyOptional({
-    description: 'Confirmed PO line of an order invoiced with the goods still open; null for an allocation',
+    description: 'Confirmed PO line invoiced with the goods still open; null for an allocation',
     type: String,
     nullable: true,
   })
@@ -38,8 +37,8 @@ export class ReceiveWithInvoiceOpenLineResponseDto {
   })
   purchaseNumber: string | null;
 
-  @ApiProperty({ description: 'Purchase type of the allocation or purchase order', enum: PURCHASE_TYPES })
-  purchaseType: PurchaseType;
+  @ApiProperty({ description: 'Whether the goods arrive with no order: the line comes from a released allocation' })
+  receivedWithoutOrder: boolean;
 
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;

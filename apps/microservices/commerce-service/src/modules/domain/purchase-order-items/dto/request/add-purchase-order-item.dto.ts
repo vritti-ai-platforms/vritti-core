@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -11,7 +12,13 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { ExchangeRatioDto } from '@/db/schema';
+import {
+  ExchangeRatioDto,
+  type PurchaseConfirmation,
+  PurchaseConfirmationValues,
+  type PurchaseInvoicing,
+  PurchaseInvoicingValues,
+} from '@/db/schema';
 
 export class AddPurchaseOrderItemDto {
   @IsUUID('7')
@@ -44,6 +51,15 @@ export class AddPurchaseOrderItemDto {
   @IsOptional()
   @IsBoolean()
   isEstimatedPrice?: boolean;
+
+  // Each starts as the supplier's buying terms have it when left out
+  @IsOptional()
+  @IsIn(Object.values(PurchaseConfirmationValues))
+  confirmation?: PurchaseConfirmation;
+
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoicingValues))
+  invoicing?: PurchaseInvoicing;
 
   @IsOptional()
   @ValidateNested()

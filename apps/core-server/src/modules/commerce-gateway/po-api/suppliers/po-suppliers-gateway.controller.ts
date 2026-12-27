@@ -1,11 +1,13 @@
 import { CreateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/create-supplier-po-enrollment.dto';
 import { SetSupplierPoEnrollmentActiveDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-active.dto';
 import { SetSupplierPoEnrollmentBlockedDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-po-enrollment-blocked.dto';
+import { SetSupplierSitePaymentTermDto } from '@commerce/supplier-po-enrollments/dto/request/set-supplier-site-payment-term.dto';
 import { UpdateSupplierPoEnrollmentDto } from '@commerce/supplier-po-enrollments/dto/request/update-supplier-po-enrollment.dto';
 import type { CreatedSupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/created-supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentCountsResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-counts-response.dto';
 import type { SupplierPoEnrollmentResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-response.dto';
 import type { SupplierPoEnrollmentTableResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-po-enrollment-table-response.dto';
+import type { SupplierSitePaymentTermResponseDto } from '@commerce/supplier-po-enrollments/dto/response/supplier-site-payment-term-response.dto';
 import {
   Body,
   Controller,
@@ -18,6 +20,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -29,11 +32,14 @@ import { OrgId } from '@/security/decorators';
 import {
   ApiCreatePoSupplier,
   ApiDeletePoSupplier,
+  ApiDeletePoSupplierSitePaymentTerm,
   ApiFindForTablePoSuppliers,
   ApiFindPoSupplierById,
   ApiFindPoSupplierCounts,
+  ApiFindPoSupplierSitePaymentTerms,
   ApiSetPoSupplierActive,
   ApiSetPoSupplierPurchasingBlocked,
+  ApiSetPoSupplierSitePaymentTerm,
   ApiUpdatePoSupplier,
 } from './docs/po-suppliers-gateway.docs';
 import { PoSuppliersGatewayService } from './services/po-suppliers-gateway.service';
@@ -99,6 +105,19 @@ export class PoSuppliersGatewayController {
     return this.service.setActive(supplierId, dto.isActive);
   }
 
+  // Sets the payment term one receiving site's orders carry when one of our own sites supplies it
+  @Put(':id/site-payment-terms/:siteId')
+  @RequirePermission(PO_SUPPLIERS.edit)
+  @ApiSetPoSupplierSitePaymentTerm()
+  setSitePaymentTerm(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Param('siteId', new ParseUUIDPipe()) siteId: string,
+    @Body() dto: SetSupplierSitePaymentTermDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PUT /commerce-api/po/suppliers/${supplierId}/site-payment-terms/${siteId}`);
+    return this.service.setSitePaymentTerm(supplierId, siteId, dto.paymentTermId);
+  }
+
   // Returns a supplier's buying terms in the purchasing organization
   @Get(':id')
   @RequirePermission(PO_SUPPLIERS.view)
@@ -129,6 +148,18 @@ export class PoSuppliersGatewayController {
     return this.service.findCounts(supplierId);
   }
 
+  // Returns the receiving sites with a payment term of their own for what one of our own sites supplies
+  @Get(':id/site-payment-terms')
+  @RequirePermission(PO_SUPPLIERS.view)
+  @ApiFindPoSupplierSitePaymentTerms()
+  findSitePaymentTerms(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @OrgId() orgId: string,
+  ): Promise<SupplierSitePaymentTermResponseDto[]> {
+    this.logger.log(`GET /commerce-api/po/suppliers/${supplierId}/site-payment-terms`);
+    return this.service.findSitePaymentTerms(supplierId, orgId);
+  }
+
   // Removes a supplier from the purchasing organization
   @Delete(':id')
   @RequirePermission(PO_SUPPLIERS.delete)
@@ -136,5 +167,17 @@ export class PoSuppliersGatewayController {
   delete(@Param('id', new ParseUUIDPipe()) supplierId: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/po/suppliers/${supplierId}`);
     return this.service.delete(supplierId);
+  }
+
+  // Removes a receiving site's own payment term
+  @Delete(':id/site-payment-terms/:siteId')
+  @RequirePermission(PO_SUPPLIERS.edit)
+  @ApiDeletePoSupplierSitePaymentTerm()
+  deleteSitePaymentTerm(
+    @Param('id', new ParseUUIDPipe()) supplierId: string,
+    @Param('siteId', new ParseUUIDPipe()) siteId: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`DELETE /commerce-api/po/suppliers/${supplierId}/site-payment-terms/${siteId}`);
+    return this.service.deleteSitePaymentTerm(supplierId, siteId);
   }
 }

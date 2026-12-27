@@ -512,27 +512,39 @@ export const SupplierBillingHoldStatusValues = {
   RESOLVED: 'RESOLVED',
 } as const satisfies Record<SupplierBillingHoldStatus, SupplierBillingHoldStatus>;
 
-export const purchaseTypeEnum = commerceSchema.enum('purchase_type', [
-  'DIRECT_PURCHASE',
-  'DIRECT_RECEIPT',
-  'ORDER_INVOICE_WITH_GOODS',
-  'STANDARD',
-  'ANNOUNCED',
-  'PREPAID',
-  'SELF_INVOICING',
-  'STOCK_TRANSFER',
+export const purchaseConfirmationEnum = commerceSchema.enum('purchase_confirmation', [
+  'NONE',
+  'ORDER_CONFIRMATION',
+  'INBOUND_DELIVERY',
 ]);
-export type PurchaseType = (typeof purchaseTypeEnum.enumValues)[number];
-export const PurchaseTypeValues = {
-  DIRECT_PURCHASE: 'DIRECT_PURCHASE',
-  DIRECT_RECEIPT: 'DIRECT_RECEIPT',
-  ORDER_INVOICE_WITH_GOODS: 'ORDER_INVOICE_WITH_GOODS',
-  STANDARD: 'STANDARD',
-  ANNOUNCED: 'ANNOUNCED',
-  PREPAID: 'PREPAID',
+export type PurchaseConfirmation = (typeof purchaseConfirmationEnum.enumValues)[number];
+export const PurchaseConfirmationValues = {
+  NONE: 'NONE',
+  ORDER_CONFIRMATION: 'ORDER_CONFIRMATION',
+  INBOUND_DELIVERY: 'INBOUND_DELIVERY',
+} as const satisfies Record<PurchaseConfirmation, PurchaseConfirmation>;
+
+export const purchaseInvoicingEnum = commerceSchema.enum('purchase_invoicing', [
+  'SUPPLIER_INVOICE',
+  'INVOICE_WITH_GOODS',
+  'SELF_INVOICING',
+]);
+export type PurchaseInvoicing = (typeof purchaseInvoicingEnum.enumValues)[number];
+export const PurchaseInvoicingValues = {
+  SUPPLIER_INVOICE: 'SUPPLIER_INVOICE',
+  INVOICE_WITH_GOODS: 'INVOICE_WITH_GOODS',
   SELF_INVOICING: 'SELF_INVOICING',
-  STOCK_TRANSFER: 'STOCK_TRANSFER',
-} as const satisfies Record<PurchaseType, PurchaseType>;
+} as const satisfies Record<PurchaseInvoicing, PurchaseInvoicing>;
+
+export const purchaseOrderingEnum = commerceSchema.enum('purchase_ordering', [
+  'ORDER_REQUIRED',
+  'RECEIPT_WITHOUT_ORDER_ALLOWED',
+]);
+export type PurchaseOrdering = (typeof purchaseOrderingEnum.enumValues)[number];
+export const PurchaseOrderingValues = {
+  ORDER_REQUIRED: 'ORDER_REQUIRED',
+  RECEIPT_WITHOUT_ORDER_ALLOWED: 'RECEIPT_WITHOUT_ORDER_ALLOWED',
+} as const satisfies Record<PurchaseOrdering, PurchaseOrdering>;
 
 export const purchaseStatusEnum = commerceSchema.enum('purchase_status', ['OPEN', 'CLOSED', 'COMPLETED', 'CANCELLED']);
 export type PurchaseStatus = (typeof purchaseStatusEnum.enumValues)[number];

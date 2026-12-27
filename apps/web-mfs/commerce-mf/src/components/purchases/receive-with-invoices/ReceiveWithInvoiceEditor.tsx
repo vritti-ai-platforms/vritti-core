@@ -96,7 +96,7 @@ interface ReceiveWithInvoiceEditorProps {
 
 // `…/purchases/receive-with-invoices/new` and a draft's `…/receive-with-invoices/<number~id>` — the supplier's
 // invoice entered once with the goods it brings: its header, where the goods are put, and a line per item and batch
-// picked from the supplier's released direct purchase allocations and its confirmed order lines invoiced with the goods. Saving keeps it as a draft; posting receives the goods and posts the
+// picked from the supplier's released allocations bought without an order and its confirmed order lines invoiced with the goods. Saving keeps it as a draft; posting receives the goods and posts the
 // invoice together
 export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> = ({
   binding,

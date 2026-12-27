@@ -25,7 +25,7 @@ export class ReceiveWithInvoiceLineDto {
   @IsUUID('7')
   allocationId?: string;
 
-  // A line of a confirmed PO of an order invoiced with the goods
+  // A line of a confirmed PO invoiced with the goods
   @ValidateIf((line: ReceiveWithInvoiceLineDto) => line.allocationId === undefined)
   @IsUUID('7')
   purchaseOrderItemId?: string;

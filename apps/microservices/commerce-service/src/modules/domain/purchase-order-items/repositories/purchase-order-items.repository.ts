@@ -31,6 +31,7 @@ import {
   inventoryItemMrps,
   inventoryItemSites,
   inventoryItems,
+  type PurchaseLineControls,
   type PurchaseOrderItem,
   purchaseItemAllocations,
   purchaseItems,
@@ -42,6 +43,7 @@ import {
   supplierBilling,
   supplierBillingLines,
   supplierItems,
+  supplierPoEnrollments,
   uom,
 } from '@/db/schema';
 
@@ -190,6 +192,23 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
         ),
       );
     return row ?? { supplierItemCode: null, supplierItemName: null };
+  }
+
+  // Returns the confirmation and invoicing of the order's supplier's buying terms in its purchasing organization; none
+  // once the supplier is no longer enrolled there
+  async findSupplierControls(purchaseOrderId: string): Promise<PurchaseLineControls | undefined> {
+    const [row] = await this.db
+      .select({ confirmation: supplierPoEnrollments.confirmation, invoicing: supplierPoEnrollments.invoicing })
+      .from(purchaseOrders)
+      .innerJoin(
+        supplierPoEnrollments,
+        and(
+          eq(supplierPoEnrollments.supplierId, purchaseOrders.supplierId),
+          eq(supplierPoEnrollments.purchasingOrganizationId, purchaseOrders.purchasingOrganizationId),
+        ),
+      )
+      .where(eq(purchaseOrders.id, purchaseOrderId));
+    return row;
   }
 
   // Returns the inventory items ordered on a PO

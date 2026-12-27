@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { type PurchaseType, PurchaseTypeValues } from '@/db/schema/enums';
 import type { AddSupplierItemPriceDto } from '../dto/request/add-supplier-item-price.dto';
 import type { ItemSupplierPriceComparisonsRepository } from '../repositories/item-supplier-price-comparisons.repository';
 import type { PriceTimelineLineRow, PriceTimelineRepository } from '../repositories/price-timeline.repository';
@@ -163,7 +162,7 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
   } as AddSupplierItemPriceDto;
 
   function setup(
-    options: { currencies?: { currencyCode: string; currencyCodes: string[] }; purchaseType?: PurchaseType } = {},
+    options: { currencies?: { currencyCode: string; currencyCodes: string[] }; fromOwnSite?: boolean } = {},
   ) {
     const currencies = 'currencies' in options ? options.currencies : { currencyCode: 'INR', currencyCodes: ['INR'] };
     const create = jest.fn((row: Record<string, unknown>) =>
@@ -173,9 +172,7 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
       findPriceContext: jest.fn().mockResolvedValue({ supplierId: 'sup-1', inventoryItemId: 'item-1', uomId: 'strip' }),
       findOrderCurrencies: jest
         .fn()
-        .mockResolvedValue(
-          currencies && { ...currencies, purchaseType: options.purchaseType ?? PurchaseTypeValues.STANDARD },
-        ),
+        .mockResolvedValue(currencies && { ...currencies, fromOwnSite: options.fromOwnSite === true }),
       hasPriceOnOrAfter: jest.fn().mockResolvedValue(false),
       closeOpenPrice: jest.fn(),
       setScales: jest.fn(),
@@ -242,7 +239,7 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
   });
 
   it('rejects pricing an internal supplier, which supplies by stock transfer', async () => {
-    const { service, create } = setup({ purchaseType: PurchaseTypeValues.STOCK_TRANSFER });
+    const { service, create } = setup({ fromOwnSite: true });
     await expect(service.addPrice(dto, forAllSites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Internal Supplier' }),
     });

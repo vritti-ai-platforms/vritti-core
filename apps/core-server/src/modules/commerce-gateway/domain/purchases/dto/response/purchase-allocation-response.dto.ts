@@ -55,7 +55,7 @@ export class PurchaseAllocationResponseDto {
 
   @ApiProperty({
     type: () => CurrencyAmountDto,
-    description: 'Price per unit; zero when unpriced, which only the direct purchase types allow',
+    description: 'Price per unit; zero when unpriced, which only goods received with no order allow',
   })
   unitPrice: CurrencyAmountDto;
 

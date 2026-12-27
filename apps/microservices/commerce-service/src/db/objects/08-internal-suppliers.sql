@@ -3,7 +3,8 @@
 --   * an internal supplier's site never changes once it is created (an outside supplier never becomes one, nor the
 --     other way round);
 --   * an internal supplier's party is a legal entity's party (parties.legal_entity_id set), and stays one;
---   * an internal supplier's purchasing-org records are all STOCK_TRANSFER, and only an internal supplier's are.
+--   * an internal supplier's purchasing-org records keep the default confirmation, invoicing and ordering: its stock is
+--     always ordered, shipped and received, so it follows none of the three.
 --
 -- The site change is refused at once; the other checks run when the transaction commits, on the rows as they stand then.
 -- The services refuse each of these with a clear message first; this is the backstop for any other writer.
@@ -85,40 +86,38 @@ DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
 EXECUTE FUNCTION commerce.check_internal_supplier_party();
 
-CREATE OR REPLACE FUNCTION commerce.check_supplier_po_enrollment_transfer() RETURNS trigger
+CREATE OR REPLACE FUNCTION commerce.check_supplier_po_enrollment_own_site() RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, commerce
 AS $$
 DECLARE
-  enrollment record;
+  supplier_code text;
 BEGIN
-  SELECT e.id, e.purchase_type::text AS purchase_type, s.code, s.supplying_site_id IS NOT NULL AS is_internal
-  INTO enrollment
+  SELECT s.code INTO supplier_code
   FROM commerce.supplier_po_enrollments e
   JOIN commerce.suppliers s ON s.id = e.supplier_id
-  WHERE e.id = NEW.id;
-  IF NOT FOUND THEN
-    RETURN NULL;
-  END IF;
-  IF enrollment.is_internal AND enrollment.purchase_type <> 'STOCK_TRANSFER' THEN
-    RAISE EXCEPTION 'Internal supplier % is supplied by stock transfer in every purchasing organization', enrollment.code
-      USING ERRCODE = 'check_violation';
-  END IF;
-  IF NOT enrollment.is_internal AND enrollment.purchase_type = 'STOCK_TRANSFER' THEN
-    RAISE EXCEPTION 'Supplier % is not one of our sites, so it cannot supply by stock transfer', enrollment.code
+  WHERE e.id = NEW.id
+    AND s.supplying_site_id IS NOT NULL
+    AND (
+      e.confirmation::text <> 'NONE'
+      OR e.invoicing::text <> 'SUPPLIER_INVOICE'
+      OR e.ordering::text <> 'ORDER_REQUIRED'
+    );
+  IF FOUND THEN
+    RAISE EXCEPTION 'Internal supplier % follows no confirmation, invoicing or ordering setting', supplier_code
       USING ERRCODE = 'check_violation';
   END IF;
   RETURN NULL;
 END
 $$;
 
-DROP TRIGGER IF EXISTS trg_supplier_po_enrollments_check_transfer ON commerce.supplier_po_enrollments;
-CREATE CONSTRAINT TRIGGER trg_supplier_po_enrollments_check_transfer
-AFTER INSERT OR UPDATE OF supplier_id, purchase_type ON commerce.supplier_po_enrollments
+DROP TRIGGER IF EXISTS trg_supplier_po_enrollments_check_own_site ON commerce.supplier_po_enrollments;
+CREATE CONSTRAINT TRIGGER trg_supplier_po_enrollments_check_own_site
+AFTER INSERT OR UPDATE OF supplier_id, confirmation, invoicing, ordering ON commerce.supplier_po_enrollments
 DEFERRABLE INITIALLY DEFERRED
 FOR EACH ROW
-EXECUTE FUNCTION commerce.check_supplier_po_enrollment_transfer();
+EXECUTE FUNCTION commerce.check_supplier_po_enrollment_own_site();
 
 DROP TRIGGER IF EXISTS trg_supplier_items_check_not_internal ON commerce.supplier_items;
 DROP FUNCTION IF EXISTS commerce.check_supplier_item_not_internal();

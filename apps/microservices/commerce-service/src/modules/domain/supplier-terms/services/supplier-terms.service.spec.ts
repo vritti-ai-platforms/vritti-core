@@ -17,7 +17,9 @@ const purchasingOrg = {
   currencyCode: 'INR',
   currencyCodes: ['INR', 'USD'],
   paymentTermId: 'pt-po',
-  purchaseType: 'STANDARD',
+  confirmation: 'NONE',
+  invoicing: 'SUPPLIER_INVOICE',
+  ordering: 'ORDER_REQUIRED',
   approvalEnabled: true,
   approverUserIds: ['u-po'],
   approvalThreshold: 100000n,
@@ -37,7 +39,6 @@ const purchasingOrg = {
   incoterms: null,
   incotermsPlace: null,
   minOrderValue: null,
-  confirmationRequired: false,
   purchasingBlocked: false,
   isActive: true,
 } as unknown as SupplierPurchasingOrgTerms;
@@ -45,6 +46,8 @@ const purchasingOrg = {
 const context: SupplierTermsContextRecord = {
   supplierId: 'sup-1',
   siteId: 'site-1',
+  supplyingSiteId: null,
+  supplyingLegalEntityId: null,
   isActive: true,
   purchasingBlocked: false,
   postingBlocked: false,
@@ -169,7 +172,9 @@ describe('SupplierTermsDomainService effective terms', () => {
       priceTolerancePct: 1,
       qtyTolerancePct: 2,
       amountTolerance: 500n,
-      purchaseType: 'STANDARD',
+      confirmation: 'NONE',
+      invoicing: 'SUPPLIER_INVOICE',
+      ordering: 'ORDER_REQUIRED',
       approvalEnabled: true,
       approverUserIds: ['u-po'],
       approvalThreshold: 100000n,
@@ -193,13 +198,13 @@ describe('SupplierTermsDomainService effective terms', () => {
   it('reads the purchasing org named, and the workspace legal entity unless the caller names one', async () => {
     const { service, findPurchasingOrgTerms, findTermsContext } = setup();
     await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE);
-    expect(findPurchasingOrgTerms).toHaveBeenCalledWith('sup-1', 'po-1');
+    expect(findPurchasingOrgTerms).toHaveBeenCalledWith('sup-1', 'po-1', 'site-1');
     expect(findTermsContext).toHaveBeenCalledWith('sup-1', 'site-1', null);
     await service.findPurchasingSnapshot('sup-1', 'site-1', {
       purchasingOrganizationId: 'po-2',
       legalEntityId: 'le-2',
     });
-    expect(findPurchasingOrgTerms).toHaveBeenLastCalledWith('sup-1', 'po-2');
+    expect(findPurchasingOrgTerms).toHaveBeenLastCalledWith('sup-1', 'po-2', 'site-1');
     expect(findTermsContext).toHaveBeenLastCalledWith('sup-1', 'site-1', 'le-2');
   });
 
@@ -331,44 +336,28 @@ describe('SupplierTermsDomainService ordering picks', () => {
   });
 });
 
-describe('SupplierTermsDomainService purchase types', () => {
-  it('offers the available types with their flow steps', () => {
-    const { service } = setup();
-    const { options, hasMore } = service.findPurchaseTypesForSelect({}, false);
-    expect(hasMore).toBe(false);
-    expect(options.map((option) => option.value)).toEqual([
-      'DIRECT_PURCHASE',
-      'DIRECT_RECEIPT',
-      'ORDER_INVOICE_WITH_GOODS',
-      'STANDARD',
-      'ANNOUNCED',
-      'SELF_INVOICING',
-    ]);
-    expect(options.find((option) => option.value === 'STANDARD')).toMatchObject({
-      label: 'Standard',
-      additionals: { steps: ['PURCHASE_ORDER', 'GOODS_RECEIPT', 'SUPPLIER_INVOICE'], available: true },
+describe('SupplierTermsDomainService payment term of an order', () => {
+  const termOf = async (
+    supplier: Partial<SupplierTermsContextRecord>,
+    terms: Partial<SupplierPurchasingOrgTerms> = {},
+  ) => {
+    const { service } = setup({
+      context: { legalEntityId: 'le-sheshu', ...supplier },
+      purchasingOrg: { paymentTermId: 'net-30', sitePaymentTermId: null, ...terms },
     });
+    return (await service.findPurchasingSnapshot('sup-1', 'site-1', SCOPE))?.paymentTermId;
+  };
+  const ownSite = { supplyingSiteId: 'site-medchal', supplyingLegalEntityId: 'le-healthcare' };
+
+  it("carries the supplier's term, and another company's site its own when it has one", async () => {
+    await expect(termOf({})).resolves.toBe('net-30');
+    await expect(termOf(ownSite)).resolves.toBe('net-30');
+    await expect(termOf(ownSite, { sitePaymentTermId: 'net-15' })).resolves.toBe('net-15');
   });
 
-  it('offers an internal supplier only a stock transfer', () => {
-    const { service } = setup();
-    expect(service.findPurchaseTypesForSelect({}, true).options.map((option) => option.value)).toEqual([
-      'STOCK_TRANSFER',
-    ]);
-  });
-
-  it('resolves a type not available yet when asked for by value', () => {
-    const { service } = setup();
-    const { options } = service.findPurchaseTypesForSelect({ values: 'PREPAID' }, false);
-    expect(options).toEqual([
-      expect.objectContaining({ value: 'PREPAID', additionals: expect.objectContaining({ available: false }) }),
-    ]);
-  });
-
-  it('filters by label', () => {
-    const { service } = setup();
-    expect(
-      service.findPurchaseTypesForSelect({ search: 'direct' }, false).options.map((option) => option.value),
-    ).toEqual(['DIRECT_PURCHASE', 'DIRECT_RECEIPT']);
+  it('carries none between two sites of one company, which owe each other nothing', async () => {
+    await expect(
+      termOf({ ...ownSite, supplyingLegalEntityId: 'le-sheshu' }, { sitePaymentTermId: 'net-15' }),
+    ).resolves.toBeNull();
   });
 });

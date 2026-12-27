@@ -27,6 +27,7 @@ import { rateOfRatio } from '@/utils/exchangeRatio';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
+import { lineControlsSection } from './lineControlsSection';
 
 interface UpdatePurchaseOrderItemDialogProps {
   binding: PurchaseOrdersBinding;
@@ -36,7 +37,7 @@ interface UpdatePurchaseOrderItemDialogProps {
   onCancel: () => void;
 }
 
-// Changes a line's quantity, price, scheme, delivery date or tax date; a line quoted in another of the supplier's
+// Changes a line's quantity, price, scheme, confirmation, invoicing, delivery date or tax date; a line quoted in another of the supplier's
 // currencies is edited as quoted
 export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDialogProps> = ({
   binding,
@@ -61,6 +62,8 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
       uomQty: item.uomQty,
       unitPrice: item.sourceUnitPrice ?? item.unitPrice,
       isEstimatedPrice: item.isEstimatedPrice,
+      confirmation: item.confirmation,
+      invoicing: item.invoicing,
       mrpId: item.mrpId,
       mrp: item.mrp ?? undefined,
       schemeBuyQty: item.schemeBuyQty ?? undefined,
@@ -80,7 +83,10 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
   const sourceCurrency = item.sourceUnitPrice?.currency;
   const sourceRate = sourceCurrency ? purchaseOrder.conversionRates[sourceCurrency] : undefined;
   const priceCurrency = sourceCurrency ?? purchaseOrder.currencyCode;
-  const mrpId = useWatch({ control: form.control, name: 'mrpId' });
+  const [mrpId, isEstimatedPrice, invoicing] = useWatch({
+    control: form.control,
+    name: ['mrpId', 'isEstimatedPrice', 'invoicing'],
+  });
   const mrpChanged = mrpId !== undefined && mrpId !== item.mrpId;
   const { data: defaults } = binding.useItemDefaults(
     purchaseOrder.id,
@@ -115,7 +121,13 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         id: purchaseOrder.id,
         itemId: item.id,
         uomQty: data.uomQty,
-        ...(toOwnSite ? {} : { unitPrice: data.unitPrice as CurrencyValue | undefined }),
+        ...(toOwnSite
+          ? {}
+          : {
+              unitPrice: data.unitPrice as CurrencyValue | undefined,
+              confirmation: data.confirmation,
+              invoicing: data.invoicing,
+            }),
         isEstimatedPrice: data.isEstimatedPrice,
         ...(purchaseOrder.canAddItemMrps
           ? data.mrp?.value === item.mrp?.value
@@ -189,6 +201,8 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
           />
         )}
       </FormSection>
+
+      {lineControlsSection({ toOwnSite, ordering: purchaseOrder.ordering, invoicing, isEstimatedPrice })}
 
       <FormSection
         title="Delivery"

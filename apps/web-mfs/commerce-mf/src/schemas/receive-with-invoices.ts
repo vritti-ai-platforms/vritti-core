@@ -3,7 +3,7 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import { exchangeRateField } from './exchange-rate';
-import { type PurchaseRef, type PurchaseType, requireForeignRate } from './purchases';
+import { type PurchaseRef, requireForeignRate } from './purchases';
 import type { SupplierBillingHold } from './supplier-billing';
 
 export const ReceiveWithInvoiceStatusValues = {
@@ -14,7 +14,8 @@ export type ReceiveWithInvoiceStatus =
   (typeof ReceiveWithInvoiceStatusValues)[keyof typeof ReceiveWithInvoiceStatusValues];
 
 interface ReceiveWithInvoiceOpenLineBase {
-  purchaseType: PurchaseType;
+  // Whether the goods arrive with no order: the line is a released allocation
+  receivedWithoutOrder: boolean;
   inventoryItemId: string;
   inventoryItemName: string;
   isLotTracked: boolean;
@@ -29,7 +30,7 @@ interface ReceiveWithInvoiceOpenLineBase {
   orderBlockedReason: string | null;
 }
 
-// What an invoice may receive: a released direct purchase allocation, ordered behind the invoice, or a line of a
+// What an invoice may receive: a released allocation bought without an order, ordered behind the invoice, or a line of a
 // confirmed PO invoiced with the goods
 export type ReceiveWithInvoiceOpenLine = ReceiveWithInvoiceOpenLineBase &
   (

@@ -58,12 +58,15 @@ export class SupplierBillingService {
     site: SupplierBillingSite,
     source: SupplierBillingSource = SupplierBillingSourceValues.ENTERED,
   ): Promise<CreateResponseDto<SupplierBillingDto>> {
-    const terms = this.supplierTermsService.requireOrderingTerms(
-      await this.supplierTermsService.findBySupplierAndSiteOrThrow(dto.supplierId, site.siteId ?? undefined, {
+    const terms = await this.supplierTermsService.findBySupplierAndSiteOrThrow(
+      dto.supplierId,
+      site.siteId ?? undefined,
+      {
         purchasingOrganizationId: dto.purchasingOrganizationId,
-      }),
+      },
     );
-    if (terms.paymentTermId === null) {
+    // The term alone does not say so: one of our own sites selling to another of our companies has one
+    if (terms.purchaseWay.fromOwnSite || terms.paymentTermId === null) {
       throw new BadRequestException({
         label: 'Billed by Our Company',
         detail:

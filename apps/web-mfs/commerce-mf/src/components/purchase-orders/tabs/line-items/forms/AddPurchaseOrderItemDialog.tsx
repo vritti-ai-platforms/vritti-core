@@ -28,6 +28,7 @@ import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
+import { lineControlsSection } from './lineControlsSection';
 
 interface AddPurchaseOrderItemDialogProps {
   binding: PurchaseOrdersBinding;
@@ -73,21 +74,34 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     form.setValue('conversionRate', proposedRate);
   }, [proposedRate, form]);
 
-  const [inventoryItemId, uomId, mrpId, hasScheme, unitPrice, uomQty, enteredRate, schemeBuyQty, schemeFreeQty] =
-    useWatch({
-      control: form.control,
-      name: [
-        'inventoryItemId',
-        'uomId',
-        'mrpId',
-        'hasScheme',
-        'unitPrice',
-        'uomQty',
-        'conversionRate',
-        'schemeBuyQty',
-        'schemeFreeQty',
-      ],
-    });
+  const [
+    inventoryItemId,
+    uomId,
+    mrpId,
+    hasScheme,
+    unitPrice,
+    uomQty,
+    enteredRate,
+    schemeBuyQty,
+    schemeFreeQty,
+    isEstimatedPrice,
+    invoicing,
+  ] = useWatch({
+    control: form.control,
+    name: [
+      'inventoryItemId',
+      'uomId',
+      'mrpId',
+      'hasScheme',
+      'unitPrice',
+      'uomQty',
+      'conversionRate',
+      'schemeBuyQty',
+      'schemeFreeQty',
+      'isEstimatedPrice',
+      'invoicing',
+    ],
+  });
   const { data: defaults } = binding.useItemDefaults(purchaseOrder.id, inventoryItemId, uomId, mrpId);
   const minOrder = defaults?.minOrderQuantity ?? undefined;
   // The order the defaulted price is read from when the supplier's item has no price in force
@@ -97,12 +111,14 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
   const freeQtyPreview = computeFreeQty(uomQty, schemeBuyQty, schemeFreeQty, hasScheme);
 
   // Fills the supplier's unit when none is picked and the item's current MRP until one is picked or cleared, then the
-  // price and scheme for that unit and MRP; a currency without a PO rate asks for one
+  // price and scheme for that unit and MRP, and the supplier's confirmation and invoicing until picked; a currency without a PO rate asks for one
   useEffect(() => {
     if (!defaults) return;
     if (!form.getValues('uomId') && defaults.uomId) form.setValue('uomId', defaults.uomId);
     if (form.getValues('mrpId') === undefined && defaults.mrpId) form.setValue('mrpId', defaults.mrpId);
     if (form.getValues('mrp') === undefined && defaults.mrp) form.setValue('mrp', defaults.mrp);
+    if (form.getValues('confirmation') === undefined) form.setValue('confirmation', defaults.confirmation);
+    if (form.getValues('invoicing') === undefined) form.setValue('invoicing', defaults.invoicing);
     const currency = defaults.unitPrice?.currency ?? purchaseOrder.currencyCode;
     setItemCurrency(currency);
     const needsRate = currency !== purchaseOrder.currencyCode && !purchaseOrder.conversionRates[currency];
@@ -148,7 +164,13 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
             : { mrpId: null }
           : { mrpId: data.mrpId ?? null }),
         uomQty: data.uomQty,
-        ...(toOwnSite ? {} : { unitPrice: data.unitPrice as CurrencyValue }),
+        ...(toOwnSite
+          ? {}
+          : {
+              unitPrice: data.unitPrice as CurrencyValue,
+              confirmation: data.confirmation,
+              invoicing: data.invoicing,
+            }),
         isEstimatedPrice: data.isEstimatedPrice,
         conversionRate:
           data.rateCurrency && data.conversionRate !== undefined ? ratioOfRate(data.conversionRate) : undefined,
@@ -277,6 +299,8 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           />
         )}
       </FormSection>
+
+      {lineControlsSection({ toOwnSite, ordering: purchaseOrder.ordering, invoicing, isEstimatedPrice })}
 
       <FormSection
         title="Delivery"

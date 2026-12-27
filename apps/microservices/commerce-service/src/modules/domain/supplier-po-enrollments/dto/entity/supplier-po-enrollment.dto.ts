@@ -1,6 +1,14 @@
 import type { Address } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PartyType, PurchaseType } from '@/db/schema';
+import {
+  type PartyType,
+  type PurchaseConfirmation,
+  type PurchaseFlowStep,
+  type PurchaseInvoicing,
+  type PurchaseOrdering,
+  purchaseFlowSteps,
+  purchaseWayOf,
+} from '@/db/schema';
 import type { SupplierPoEnrollmentRecord } from '../../repositories/supplier-po-enrollments.repository';
 
 export class SupplierPoEnrollmentDto {
@@ -18,7 +26,11 @@ export class SupplierPoEnrollmentDto {
   currencyCodes: string[];
   paymentTermId: string | null;
   paymentTermName: string | null;
-  purchaseType: PurchaseType;
+  confirmation: PurchaseConfirmation;
+  invoicing: PurchaseInvoicing;
+  ordering: PurchaseOrdering;
+  // The documents buying from the supplier goes through, in order
+  flowSteps: PurchaseFlowStep[];
   approvalEnabled: boolean;
   approverUserIds: string[];
   approvalThreshold: CurrencyAmountDto;
@@ -39,7 +51,6 @@ export class SupplierPoEnrollmentDto {
   incoterms: string | null;
   incotermsPlace: string | null;
   minOrderValue: CurrencyAmountDto | null;
-  confirmationRequired: boolean;
   purchasingBlocked: boolean;
   isActive: boolean;
   createdAt: string;
@@ -63,7 +74,10 @@ export class SupplierPoEnrollmentDto {
     dto.currencyCodes = row.currencyCodes;
     dto.paymentTermId = row.paymentTermId;
     dto.paymentTermName = row.paymentTermName;
-    dto.purchaseType = row.purchaseType;
+    dto.confirmation = row.confirmation;
+    dto.invoicing = row.invoicing;
+    dto.ordering = row.ordering;
+    dto.flowSteps = purchaseFlowSteps(purchaseWayOf(row));
     dto.approvalEnabled = row.approvalEnabled;
     dto.approverUserIds = row.approverUserIds;
     dto.approvalThreshold = CurrencyAmountDto.from(row.approvalThreshold ?? 0n, row.currencyCode);
@@ -84,7 +98,6 @@ export class SupplierPoEnrollmentDto {
     dto.incoterms = row.incoterms;
     dto.incotermsPlace = row.incotermsPlace;
     dto.minOrderValue = row.minOrderValue === null ? null : CurrencyAmountDto.from(row.minOrderValue, row.currencyCode);
-    dto.confirmationRequired = row.confirmationRequired;
     dto.purchasingBlocked = row.purchasingBlocked;
     dto.isActive = row.isActive;
     dto.createdAt = row.createdAt.toISOString();
