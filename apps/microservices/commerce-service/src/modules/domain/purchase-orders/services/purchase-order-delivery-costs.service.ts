@@ -10,16 +10,20 @@ import {
   convertMinorAt,
   type DeliveryCostRule,
   type DeliveryCostShare,
+  deliveryCostNeedsRate,
   deliveryCostReceived,
-  deliveryCostShares,
+  deliveryCostSharesIn,
+  type ExchangeRatio,
   type NewPurchaseOrderDeliveryCost,
   type NewPurchaseOrderDeliveryCostReceipt,
   type NewPurchaseOrderItemDeliveryCost,
   type PurchaseOrder,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
+  resolveExchangeRatio,
   type StoredDeliveryCostRule,
   storedDeliveryCostRule,
+  UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import {
   PurchaseOrderDeliveryCostDto,
@@ -75,14 +79,16 @@ export class PurchaseOrderDeliveryCostsDomainService {
 
   constructor(private readonly repository: PurchaseOrderDeliveryCostsDomainRepository) {}
 
-  // Copies onto a new order the delivery costs agreed with its supplier for everything ordered from it, in the
-  // caller's transaction. An order to one of our own sites is priced by that company's catalog and takes none
+  // Copies onto a new order the delivery costs agreed with its supplier for everything ordered from it, one of a kind,
+  // and works them out, in the caller's transaction. An order to one of our own sites is priced by that company's
+  // catalog and takes none
   async copySupplierTerms(purchaseOrderId: string): Promise<void> {
     const order = await this.findTermedOrder(purchaseOrderId);
     if (!order) return;
-    const terms = await this.repository.findSupplierTerms(order);
+    const terms = this.termsOfOrder(await this.repository.findSupplierTerms(order), order);
     await this.repository.createMany(terms.map((term) => this.costFromTerm(order, term, null)));
     if (terms.length > 0) this.logger.log(`Copied ${terms.length} delivery costs onto PO ${order.poNumber}`);
+    await this.sync(purchaseOrderId);
   }
 
   // Adds a delivery cost entered on an order, for all its lines or for one of them, in the caller's transaction
@@ -122,7 +128,12 @@ export class PurchaseOrderDeliveryCostsDomainService {
       costs.filter((other) => other.id !== cost.id),
       { purchaseOrderItemId: cost.purchaseOrderItemId, category: cost.category, calculation: rule.calculation },
     );
-    await this.repository.update(cost.id, { ...rule, payeeSupplierId: await this.payeeOf(dto, po), isChanged: true });
+    await this.repository.update(cost.id, {
+      ...rule,
+      payeeSupplierId: await this.payeeOf(dto, po),
+      isChanged: true,
+      amountCurrencyCode: null,
+    });
     await this.sync(po.id);
     this.logger.log(`Changed delivery cost ${cost.id} on PO ${po.poNumber}`);
     return { success: true, message: `Delivery cost updated on purchase order "${po.poNumber}".` };
@@ -130,7 +141,8 @@ export class PurchaseOrderDeliveryCostsDomainService {
 
   // Works out an order's delivery costs again after its lines changed, in the caller's transaction: lines new to the
   // order take the costs agreed for their items, a cost not changed on the order follows the supplier's term and its
-  // breaks, and every line gets its share
+  // breaks, one agreed in another currency is converted at the order's rate from it, and every line gets its share.
+  // A cost with no rate to convert at charges nothing and waits for one
   async sync(purchaseOrderId: string): Promise<void> {
     const order = await this.findTermedOrder(purchaseOrderId);
     if (!order) return;
@@ -143,14 +155,27 @@ export class PurchaseOrderDeliveryCostsDomainService {
       order.id,
       _.uniq(costs.flatMap((cost) => rules.get(cost.id)?.uomId ?? [])),
     );
+    const currencyOf = (cost: OrderDeliveryCost) =>
+      cost.amountCurrencyCode === null ? order.currencyCode : cost.amountCurrencyCode;
+    const ratios = await this.ratiosInto(
+      order,
+      costs.flatMap((cost) =>
+        deliveryCostNeedsRate(this.ruleOf(cost), currencyOf(cost), order.currencyCode) ? currencyOf(cost) : [],
+      ),
+    );
 
     const shares: NewPurchaseOrderItemDeliveryCost[] = [];
     for (const cost of costs) {
       const rule = rules.get(cost.id) as StoredDeliveryCostRule & DeliveryCostRule;
+      const currencyCode = currencyOf(cost);
+      const ratio = ratios.get(currencyCode);
       const charged = this.linesChargedBy(cost, costs, lines);
-      const lineShares = deliveryCostShares(
+      const lineShares = deliveryCostSharesIn(
         rule,
         charged.map((line) => this.costLine(line, rule.uomId, unitSizes)),
+        currencyCode,
+        order.currencyCode,
+        ratio === undefined ? null : ratio,
       );
       shares.push(...lineShares.map((share) => this.shareRow(order.id, cost.id, share)));
       await this.repository.update(cost.id, {
@@ -159,6 +184,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
         amount: rule.amount,
         percent: rule.percent === null ? null : new Decimal(rule.percent).toNumber(),
         uomId: rule.uomId,
+        isRatePending: ratio === undefined && deliveryCostNeedsRate(rule, currencyCode, order.currencyCode),
         value: lineShares.reduce((total, share) => total + share.value, 0n),
       });
     }
@@ -170,7 +196,6 @@ export class PurchaseOrderDeliveryCostsDomainService {
   async reset(purchaseOrderId: string): Promise<void> {
     await this.repository.clear(purchaseOrderId);
     await this.copySupplierTerms(purchaseOrderId);
-    await this.sync(purchaseOrderId);
   }
 
   // Records what a goods receipt takes of its order lines' delivery costs — each share in proportion to what the line
@@ -276,6 +301,11 @@ export class PurchaseOrderDeliveryCostsDomainService {
     return dto;
   }
 
+  // The currencies an order's delivery costs wait for a rate from
+  findPendingRateCurrencies(purchaseOrderId: string): Promise<string[]> {
+    return this.repository.findPendingRateCurrencies(purchaseOrderId);
+  }
+
   // Removes a delivery cost from an order, in the caller's transaction
   async remove(po: DeliveryCostEditableOrder, id: string): Promise<SuccessResponseDto> {
     this.assertEditable(po);
@@ -299,8 +329,12 @@ export class PurchaseOrderDeliveryCostsDomainService {
   private async copyItemTerms(order: DeliveryCostOrder & { purchasingOrganizationId: string }): Promise<void> {
     const newLineIds = await this.repository.findLineIdsWithoutTerms(order.id);
     if (newLineIds.length === 0) return;
-    const itemTerms = await this.repository.findItemTerms(order);
-    await this.repository.createMany(itemTerms.map(({ lineId, term }) => this.costFromTerm(order, term, lineId)));
+    const itemTerms = _.groupBy(await this.repository.findItemTerms(order), 'lineId');
+    await this.repository.createMany(
+      Object.entries(itemTerms).flatMap(([lineId, ofLine]) =>
+        this.termsOfOrder(_.map(ofLine, 'term'), order).map((term) => this.costFromTerm(order, term, lineId)),
+      ),
+    );
     await this.repository.markTermsCopied(newLineIds);
   }
 
@@ -322,7 +356,42 @@ export class PurchaseOrderDeliveryCostsDomainService {
       uomId: term.uomId,
       payeeSupplierId: term.payeeSupplierId === null ? order.supplierId : term.payeeSupplierId,
       isChanged: false,
+      amountCurrencyCode: term.currencyCode === order.currencyCode ? null : term.currencyCode,
     };
+  }
+
+  // Of the terms in force, the one an order takes of each kind — freight or customs charged one way: the one agreed in
+  // the order's currency, else in the currency the supplier is usually ordered from in, else the first by currency
+  private termsOfOrder(terms: SupplierTerm[], order: DeliveryCostOrder): SupplierTerm[] {
+    const preference = (term: SupplierTerm) =>
+      term.currencyCode === order.currencyCode ? 0 : term.currencyCode === order.supplierCurrencyCode ? 1 : 2;
+    return Object.values(_.groupBy(terms, (term) => `${term.category}|${term.calculation}`)).map(
+      (ofKind) => _.sortBy(ofKind, [preference, 'currencyCode'])[0],
+    );
+  }
+
+  // What each of the currencies is worth in the order's: the rate the order already keeps from it, else the
+  // organization's purchasing rate on the order's date, which the order keeps from then on; none where neither says
+  private async ratiosInto(order: DeliveryCostOrder, currencyCodes: string[]): Promise<Map<string, ExchangeRatio>> {
+    const ratios = new Map<string, ExchangeRatio>([[order.currencyCode, UNIT_EXCHANGE_RATIO]]);
+    const unknown: string[] = [];
+    for (const currencyCode of _.uniq(currencyCodes)) {
+      const kept = order.conversionRates[currencyCode];
+      if (kept) ratios.set(currencyCode, kept);
+      else unknown.push(currencyCode);
+    }
+    if (unknown.length === 0) return ratios;
+    const rates = await this.repository.findPurchasingRates([...unknown, order.currencyCode], order.orderDate);
+    if (!rates) return ratios;
+    const found: Record<string, ExchangeRatio> = {};
+    for (const currencyCode of unknown) {
+      const ratio = resolveExchangeRatio(rates.rule, currencyCode, order.currencyCode, rates.entries);
+      if (ratio) found[currencyCode] = ratio;
+    }
+    if (_.isEmpty(found)) return ratios;
+    await this.repository.setConversionRates(order.id, { ...order.conversionRates, ...found });
+    for (const [currencyCode, ratio] of Object.entries(found)) ratios.set(currencyCode, ratio);
+    return ratios;
   }
 
   // How a cost on an order is charged: as the supplier's term says, with its breaks, until it is changed on the order

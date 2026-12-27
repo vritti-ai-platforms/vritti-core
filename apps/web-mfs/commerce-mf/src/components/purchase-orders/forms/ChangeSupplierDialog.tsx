@@ -5,7 +5,9 @@ import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
+import { useEffect } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import {
   type ChangePurchaseOrderSupplierFormData,
   changePurchaseOrderSupplierSchema,
@@ -36,6 +38,16 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
     defaultValues: { supplierId: purchaseOrder.supplierId },
   });
   const rateCurrency = useWatch({ control: form.control, name: 'rateCurrency' });
+  // The rate starts from the organization's rate in force on the document's date, until another is typed
+  const proposedRate = useProposedExchangeRate(
+    ExchangeRateUsageValues.PURCHASING,
+    { from: rateCurrency, to: leCurrencyCode },
+    purchaseOrder.orderDate,
+  );
+  useEffect(() => {
+    if (proposedRate === undefined || form.getFieldState('exchangeRate').isDirty) return;
+    form.setValue('exchangeRate', proposedRate);
+  }, [proposedRate, form]);
   const changeSupplierMutation = binding.useChangeSupplier({ onSuccess });
 
   // The order keeps its currency when the new supplier trades in it, else takes the supplier's default

@@ -1,6 +1,11 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
-import { CostCategoryValues, CostDistributionMethodValues, DeliveryCostCalculationValues } from '@/db/schema';
+import {
+  CostCategoryValues,
+  CostDistributionMethodValues,
+  type DeliveryCostCalculation,
+  DeliveryCostCalculationValues,
+} from '@/db/schema';
 import type {
   OrderDeliveryCost,
   PurchaseOrderDeliveryCostsDomainRepository,
@@ -18,8 +23,10 @@ const order = {
   purchasingOrganizationId: 'porg-1',
   currencyCode: 'INR',
   exchangeRate: { fromUnits: 1, toUnits: 1 },
+  conversionRates: {},
   orderDate: '2026-12-27',
   supplyingSiteId: null,
+  supplierCurrencyCode: 'INR',
 };
 
 const lines = [
@@ -42,6 +49,8 @@ function cost(overrides: Partial<OrderDeliveryCost>): OrderDeliveryCost {
     uomId: null,
     payeeSupplierId: 'supplier-1',
     isChanged: true,
+    amountCurrencyCode: null,
+    isRatePending: false,
     value: 0n,
     term: null,
     ...overrides,
@@ -62,6 +71,8 @@ function repositoryWith(overrides: Partial<Record<keyof PurchaseOrderDeliveryCos
     update: jest.fn(),
     replaceShares: jest.fn(),
     createReceipts: jest.fn(),
+    findPurchasingRates: jest.fn().mockResolvedValue(undefined),
+    setConversionRates: jest.fn(),
     ...overrides,
   };
 }
@@ -86,6 +97,7 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       percent: 2,
       uomId: null,
       payeeSupplierId: 'carrier-1',
+      currencyCode: 'INR',
       scales: [],
     } as unknown as SupplierTerm;
     const repository = repositoryWith({ findSupplierTerms: jest.fn().mockResolvedValue([term]) });
@@ -147,6 +159,7 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       amount: 500n,
       percent: null,
       uomId: 'kg',
+      currencyCode: 'INR',
       scales: [{ from: '100', rate: '400' }],
     } as unknown as SupplierTerm;
     const followed = cost({
@@ -176,6 +189,142 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
     expect(repository.replaceShares.mock.calls[1][1][0]).toEqual(expect.objectContaining({ value: 45_000n }));
   });
 
+  it('converts a cost agreed in another currency at the rate the order keeps, else the purchasing rate, which it keeps', async () => {
+    const customs = {
+      id: 'term-usd',
+      category: CostCategoryValues.CUSTOMS,
+      calculation: DeliveryCostCalculationValues.FIXED,
+      wholeOrder: true,
+      distribution: CostDistributionMethodValues.BY_VALUE,
+      amount: 1_000n,
+      percent: null,
+      uomId: null,
+      currencyCode: 'USD',
+      scales: [{ from: '2000', rate: '500' }],
+    } as unknown as SupplierTerm;
+    const followed = cost({
+      category: CostCategoryValues.CUSTOMS,
+      wholeOrder: true,
+      distribution: CostDistributionMethodValues.BY_VALUE,
+      amount: 1_000n,
+      isChanged: false,
+      amountCurrencyCode: 'USD',
+      term: customs,
+    });
+    const repository = repositoryWith({
+      findCosts: jest.fn().mockResolvedValue([followed]),
+      findPurchasingRates: jest.fn().mockResolvedValue({
+        rule: { twoWay: true, referenceCurrencyCode: null },
+        entries: [{ fromCurrencyCode: 'INR', toCurrencyCode: 'USD', fromUnits: 333, toUnits: 4 }],
+      }),
+    });
+    await serviceWith(repository).sync('po-1');
+    expect(repository.findPurchasingRates).toHaveBeenCalledWith(['USD', 'INR'], '2026-12-27');
+    expect(repository.setConversionRates).toHaveBeenCalledWith('po-1', { USD: { fromUnits: 4, toUnits: 333 } });
+    // The goods come to 1,000.00 INR, below the break at 20.00 USD = 1,665.00 INR, so the order pays 10.00 USD
+    expect(repository.update).toHaveBeenCalledWith(
+      'cost-1',
+      expect.objectContaining({ amount: 1_000n, isRatePending: false, value: 83_250n }),
+    );
+
+    repository.findOrder.mockResolvedValue({ ...order, conversionRates: { USD: { fromUnits: 1, toUnits: 50 } } });
+    repository.findPurchasingRates.mockClear();
+    await serviceWith(repository).sync('po-1');
+    expect(repository.findPurchasingRates).not.toHaveBeenCalled();
+    // At 50 INR the break starts at 1,000.00 INR, which the goods reach: 5.00 USD
+    expect(repository.update).toHaveBeenLastCalledWith('cost-1', expect.objectContaining({ value: 25_000n }));
+  });
+
+  it('charges nothing for a cost with no rate to convert at and says which currency it waits for', async () => {
+    const term = {
+      wholeOrder: false,
+      distribution: null,
+      amount: 700n,
+      percent: null,
+      uomId: null,
+      currencyCode: 'EUR',
+      scales: [],
+    } as unknown as SupplierTerm;
+    const waiting = cost({ amount: 700n, isChanged: false, amountCurrencyCode: 'EUR', term });
+    const repository = repositoryWith({ findCosts: jest.fn().mockResolvedValue([waiting]) });
+    await serviceWith(repository).sync('po-1');
+    expect(repository.update).toHaveBeenCalledWith(
+      'cost-1',
+      expect.objectContaining({ amount: 700n, isRatePending: true, value: 0n }),
+    );
+    expect(repository.replaceShares).toHaveBeenCalledWith('po-1', []);
+    expect(repository.setConversionRates).not.toHaveBeenCalled();
+  });
+
+  it('works an amount per quantity out in its own currency before converting, and needs no rate for a plain percentage', async () => {
+    // 50 kg at 2.00 INR on an order in USD kept at 83.25: 100.00 INR is 1.20 USD, where 2 cents a kg would give 1.00
+    const perKg = cost({
+      id: 'per-kg',
+      calculation: DeliveryCostCalculationValues.PER_QUANTITY,
+      purchaseOrderItemId: 'line-a',
+      amount: 200n,
+      uomId: 'kg',
+      amountCurrencyCode: 'INR',
+    });
+    const percent = cost({
+      id: 'percent',
+      calculation: DeliveryCostCalculationValues.PERCENT,
+      percent: 5,
+      amountCurrencyCode: 'EUR',
+    });
+    const repository = repositoryWith({
+      findOrder: jest
+        .fn()
+        .mockResolvedValue({ ...order, currencyCode: 'USD', conversionRates: { INR: { fromUnits: 333, toUnits: 4 } } }),
+      findCosts: jest.fn().mockResolvedValue([
+        { ...perKg, isChanged: false },
+        { ...percent, isChanged: false },
+      ]),
+      findUnitSizes: jest.fn().mockResolvedValue([{ lineId: 'line-a', uomId: 'kg', stockUnitsPerUnit: '2' }]),
+    });
+    await serviceWith(repository).sync('po-1');
+    expect(repository.findPurchasingRates).not.toHaveBeenCalled();
+    expect(repository.update).toHaveBeenCalledWith('per-kg', expect.objectContaining({ amount: 200n, value: 120n }));
+    expect(repository.update).toHaveBeenCalledWith(
+      'percent',
+      expect.objectContaining({ isRatePending: false, value: 5_000n }),
+    );
+  });
+
+  it("takes one term of a kind: the order's currency before the supplier's usual one", async () => {
+    const termIn = (
+      id: string,
+      currencyCode: string,
+      calculation: DeliveryCostCalculation = DeliveryCostCalculationValues.PERCENT,
+    ) =>
+      ({
+        id,
+        category: CostCategoryValues.FREIGHT,
+        calculation,
+        percent: 2,
+        payeeSupplierId: null,
+        currencyCode,
+        scales: [],
+      }) as unknown as SupplierTerm;
+    const repository = repositoryWith({
+      findOrder: jest.fn().mockResolvedValue({ ...order, supplierCurrencyCode: 'USD' }),
+      findSupplierTerms: jest
+        .fn()
+        .mockResolvedValue([
+          termIn('eur', 'EUR'),
+          termIn('inr', 'INR'),
+          termIn('usd', 'USD'),
+          termIn('fixed-eur', 'EUR', DeliveryCostCalculationValues.FIXED),
+          termIn('fixed-usd', 'USD', DeliveryCostCalculationValues.FIXED),
+        ]),
+    });
+    await serviceWith(repository).copySupplierTerms('po-1');
+    expect(repository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ supplierDeliveryCostId: 'inr', amountCurrencyCode: null }),
+      expect.objectContaining({ supplierDeliveryCostId: 'fixed-usd', amountCurrencyCode: 'USD' }),
+    ]);
+  });
+
   it('gives lines new to the order the costs agreed for their items, once', async () => {
     const term = {
       id: 'term-item',
@@ -187,6 +336,7 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       percent: 7.5,
       uomId: null,
       payeeSupplierId: null,
+      currencyCode: 'INR',
       scales: [],
     } as unknown as SupplierTerm;
     const repository = repositoryWith({

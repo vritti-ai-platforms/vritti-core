@@ -28,6 +28,7 @@ import { CategoriesGatewayService } from './org-api/categories/services/categori
 import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-gateway.service';
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { OrgCustomerBillingGatewayService } from './org-api/customer-billing/services/org-customer-billing-gateway.service';
+import { ExchangeRatesGatewayService } from './org-api/exchange-rates/services/exchange-rates-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
@@ -86,6 +87,7 @@ const services = [
   OrgInventoryItemsGatewayService,
   LegalEntityPartiesGatewayService,
   OrgOfferingsGatewayService,
+  ExchangeRatesGatewayService,
   PackagingTypesGatewayService,
   PaymentTermsGatewayService,
   PeopleGatewayService,

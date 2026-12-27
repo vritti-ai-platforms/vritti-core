@@ -20,9 +20,10 @@ import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { Plus, ReceiptText, Save, Send, Trash2 } from 'lucide-react';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { type DefaultValues, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
+import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import {
   buildReceiveWithInvoiceSchema,
   type ReceiveWithInvoiceDetail,
@@ -147,6 +148,17 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
     ? currenciesDefaultFirst(supplierPicker.selectedOption.additionals)
     : [];
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
+  // The rate starts from the organization's rate in force on the document's date, until another is typed
+  const documentDate = useWatch({ control: form.control, name: 'documentDate' });
+  const proposedRate = useProposedExchangeRate(
+    ExchangeRateUsageValues.INVOICE,
+    { from: currencyCode, to: leCurrencyCode },
+    documentDate,
+  );
+  useEffect(() => {
+    if (proposedRate === undefined || form.getFieldState('exchangeRate').isDirty) return;
+    form.setValue('exchangeRate', proposedRate);
+  }, [proposedRate, form]);
 
   const openLinesQuery = receiveWithInvoices.useOpenLines({
     supplierId: pickedSupplierId,

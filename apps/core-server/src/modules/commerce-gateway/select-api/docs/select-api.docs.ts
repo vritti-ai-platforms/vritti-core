@@ -1,3 +1,4 @@
+import { ExchangeRatioLookupResponseDto } from '@commerce/exchange-rates/dto/request/exchange-ratio-query.dto';
 import { InventoryItemUnitsResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-units-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiQuery, ApiResponse } from '@nestjs/swagger';
@@ -488,6 +489,38 @@ export function ApiStorageTypesSelect() {
     }),
     ...BASE_SELECT_QUERIES,
     ApiResponse({ status: 200, description: 'Storage type select options retrieved successfully.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiExchangeRatioLookup() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Look up an exchange rate',
+      description:
+        "Returns what one currency is worth in another on a day for a kind of document — purchasing, sales or an invoice — as two whole numbers, from the organization's exchange rates: the latest rate that has started, of the rate type that kind of document converts at. The ratio is null when it keeps no rate for them. New orders and invoices start from it.",
+    }),
+    ApiResponse({ status: 200, type: ExchangeRatioLookupResponseDto }),
+    ApiResponse({ status: 400, description: 'Unknown usage or currency, or a bad date.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiExchangeRateTypesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get exchange rate type select options',
+      description:
+        "Returns paginated options of the organization's exchange rate types for the select component: value id, label name, description code, ordered by name. Additionals, only when requested: twoWay (boolean) and referenceCurrencyCode (string or null).",
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({
+      name: 'additionalKeys',
+      description: 'Comma-separated additionals to return: twoWay, referenceCurrencyCode',
+      required: false,
+    }),
+    ApiResponse({ status: 200, description: 'Exchange rate type select options retrieved successfully.' }),
+    ApiResponse({ status: 400, description: 'Unknown additional key.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }

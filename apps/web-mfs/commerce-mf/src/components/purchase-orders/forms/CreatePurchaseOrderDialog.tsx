@@ -11,8 +11,9 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate, workspaceTimeZone } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import { buildCreatePurchaseOrderSchema, type CreatePurchaseOrderFormData } from '@/schemas/purchase-orders';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
@@ -59,6 +60,17 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
   const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
+  // The rate starts from the organization's rate in force on the document's date, until another is typed
+  const orderDate = useWatch({ control: form.control, name: 'orderDate' });
+  const proposedRate = useProposedExchangeRate(
+    ExchangeRateUsageValues.PURCHASING,
+    { from: currencyCode, to: leCurrencyCode },
+    orderDate,
+  );
+  useEffect(() => {
+    if (proposedRate === undefined || form.getFieldState('exchangeRate').isDirty) return;
+    form.setValue('exchangeRate', proposedRate);
+  }, [proposedRate, form]);
 
   // Today is the site's day: the dates follow it until edited
   const followSiteToday = (siteId: string | null | undefined) => {

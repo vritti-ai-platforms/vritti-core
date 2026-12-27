@@ -1,3 +1,4 @@
+import { Alert } from '@vritti/quantum-ui/Alert';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
@@ -5,7 +6,7 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { useConfirm, useDataDialog, useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
-import { Pencil, Plus, Trash2, Truck, UserRoundPen } from 'lucide-react';
+import { Pencil, Plus, Trash2, Truck, UserRoundPen, Wallet } from 'lucide-react';
 import type React from 'react';
 import { DeliveryCostRate } from '@/components/delivery-costs/DeliveryCostRate';
 import {
@@ -18,6 +19,7 @@ import {
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../../bindings';
+import { ChangeConversionRateDialog } from '../../forms/ChangeConversionRateDialog';
 import { linesLockedReason } from '../line-items/LineItemsTab';
 import { AddDeliveryCostDialog, ChangeReceiptPayeeDialog, EditDeliveryCostDialog } from './DeliveryCostDialogs';
 
@@ -44,6 +46,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
   const addDialog = useDialog();
   const editDialog = useDataDialog<PurchaseOrderDeliveryCost>();
   const payeeDialog = useDataDialog<DeliveryCostReceipt>();
+  const rateDialog = useDataDialog<PurchaseOrderDeliveryCost>();
   const removeMutation = binding.useRemoveDeliveryCost();
   const isInternal = purchaseOrder.supplyingSiteId !== null;
   const lockedReason = isInternal ? INTERNAL_ORDER_TIP : linesLockedReason(purchaseOrder);
@@ -158,6 +161,28 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                 </div>
               </div>
 
+              {cost.pendingRateCurrencyCode !== null && (
+                <Alert
+                  variant="warning"
+                  title={`No exchange rate from ${cost.pendingRateCurrencyCode} to ${purchaseOrder.currencyCode}`}
+                  description="This cost adds nothing to the order until a rate is set."
+                  action={
+                    !binding.receiveOnly && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        permission={edit}
+                        disabled={!!lockedReason}
+                        disabledTip={lockedReason}
+                        onClick={() => rateDialog.open(cost)}
+                      >
+                        Set Exchange Rate
+                      </Button>
+                    )
+                  }
+                />
+              )}
+
               {cost.lines.length > 0 && (
                 <ul className="flex flex-col divide-y divide-border text-sm">
                   {cost.lines.map((line) => (
@@ -234,6 +259,21 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
             binding={binding}
             purchaseOrder={purchaseOrder}
             cost={cost}
+            onSuccess={close}
+            onCancel={close}
+          />
+        )}
+      />
+      <Dialog
+        handle={rateDialog}
+        icon={Wallet}
+        title="Set Exchange Rate"
+        description="What the currency a delivery cost was agreed in is worth in this order's currency."
+        render={(close, cost) => (
+          <ChangeConversionRateDialog
+            binding={binding}
+            purchaseOrder={purchaseOrder}
+            currencyCode={cost.pendingRateCurrencyCode === null ? undefined : cost.pendingRateCurrencyCode}
             onSuccess={close}
             onCancel={close}
           />

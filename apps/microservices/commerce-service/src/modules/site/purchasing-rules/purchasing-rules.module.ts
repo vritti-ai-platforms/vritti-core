@@ -1,3 +1,4 @@
+import { ExchangeRatesDomainModule } from '@domain/exchange-rates/exchange-rates.module';
 import { InventoryItemSitesDomainModule } from '@domain/inventory-item-sites/inventory-item-sites.module';
 import { PurchaseItemsDomainModule } from '@domain/purchase-items/purchase-items.module';
 import { PurchasingOrgSupplierSettingsDomainModule } from '@domain/purchasing-org-supplier-settings/purchasing-org-supplier-settings.module';
@@ -15,6 +16,7 @@ import { SupplierPickerPricesService } from './services/supplier-picker-prices.s
     InventoryItemSitesDomainModule,
     SupplierItemsDomainModule,
     SupplierItemPricesDomainModule,
+    ExchangeRatesDomainModule,
     SupplierDeliveryCostsDomainModule,
     PurchaseItemsDomainModule,
     PurchasingOrgSupplierSettingsDomainModule,

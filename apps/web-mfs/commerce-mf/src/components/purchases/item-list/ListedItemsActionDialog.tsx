@@ -3,16 +3,18 @@ import { Button } from '@vritti/quantum-ui/Button';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
+import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { uniq } from '@vritti/quantum-ui/lodash';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Typography } from '@vritti/quantum-ui/Typography';
+import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type { AxiosError } from 'axios';
 import type React from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { ExchangeRateUsageValues, useProposedExchangeRates } from '@/hooks/shared/useProposedExchangeRate';
 import {
   type PurchaseItemListRow,
   type ReleasePurchaseItemsFormData,
@@ -41,6 +43,20 @@ function useListedActionErrors(rows: PurchaseItemListRow[], idField: 'itemIds' |
     defaultValues: { exchangeRates: [] },
   });
   const [rateCurrencies, setRateCurrencies] = useState<CurrencyCode[]>([]);
+  const today = isoTodayDate(useWorkspaceTimeZone());
+  // Each rate starts from the organization's rate in force, until another is typed
+  const proposedRates = useProposedExchangeRates(
+    ExchangeRateUsageValues.PURCHASING,
+    rateCurrencies.map((currencyCode) => ({ from: currencyCode, to: leCurrencyCode })),
+    today,
+  );
+  useEffect(() => {
+    proposedRates.forEach((rate, index) => {
+      const name = `exchangeRates.${index}.rate` as const;
+      if (rate === undefined || form.getValues(name) !== undefined || form.getFieldState(name).isDirty) return;
+      form.setValue(name, rate);
+    });
+  }, [proposedRates, form]);
   const [refusals, setRefusals] = useState<FieldError[]>([]);
   const rowKey = (row: PurchaseItemListRow) => (idField === 'itemIds' ? row.purchaseItemId : row.allocationId);
 

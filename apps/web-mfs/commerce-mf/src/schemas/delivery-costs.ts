@@ -107,6 +107,8 @@ export interface PurchaseOrderDeliveryCost extends DeliveryCostRule {
   category: DeliveryCostCategory;
   payeeSupplierId: string;
   payeeSupplierName: string;
+  // The currency it was agreed in while the order has no rate from it; it adds nothing until one is set
+  pendingRateCurrencyCode: CurrencyCode | null;
   fromSupplierTerms: boolean;
   isChanged: boolean;
   value: CurrencyValue;
@@ -146,6 +148,8 @@ export interface SupplierPickerDeliveryCost {
   landedUnitPrice: CurrencyValue;
   wholeOrderCost: CurrencyValue | null;
   hasUncountedCost: boolean;
+  // The currencies of costs left out because the organization keeps no exchange rate from them
+  unratedCurrencyCodes: string[];
 }
 
 const ruleFields = {

@@ -10,9 +10,10 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierBillingLink } from '@/components/supplier-billing/types';
+import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
 import { currenciesDefaultFirst } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
@@ -58,6 +59,17 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
   const purchasingOrganizationId = useWatch({ control: form.control, name: 'purchasingOrganizationId' });
   const currencyCode = useWatch({ control: form.control, name: 'currencyCode' });
   const needsExchangeRate = !!currencyCode && currencyCode !== leCurrencyCode;
+  // The rate starts from the organization's rate in force on the document's date, until another is typed
+  const documentDate = useWatch({ control: form.control, name: 'documentDate' });
+  const proposedRate = useProposedExchangeRate(
+    ExchangeRateUsageValues.INVOICE,
+    { from: currencyCode, to: leCurrencyCode },
+    documentDate,
+  );
+  useEffect(() => {
+    if (proposedRate === undefined || form.getFieldState('exchangeRate').isDirty) return;
+    form.setValue('exchangeRate', proposedRate);
+  }, [proposedRate, form]);
   const createMutation = binding.useCreateSupplierBilling({
     onSuccess: (response, variables) =>
       onSuccess({

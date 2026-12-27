@@ -81,6 +81,7 @@ export default defineConfig({
         './Org/StorageTypes': './src/features/organization/storage-types/index.tsx',
         './Org/CustomerBilling': './src/features/organization/customer-billing/index.tsx',
         './Org/TransportDocuments': './src/features/organization/transport-documents/index.tsx',
+        './Org/ExchangeRates': './src/features/organization/exchange-rates/index.tsx',
         './Org/PackagingTypes': './src/features/organization/packaging-types/index.tsx',
         './Org/TaxClasses': './src/features/organization/tax-classes/index.tsx',
         './Org/TaxComponents': './src/features/organization/tax-components/index.tsx',

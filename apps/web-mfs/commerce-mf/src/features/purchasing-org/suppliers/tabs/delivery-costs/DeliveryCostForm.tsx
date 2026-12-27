@@ -30,9 +30,8 @@ import { SupplierItemSelector } from '@/selectors/supplier-item';
 
 interface AddDeliveryCostFormProps {
   supplierId: string;
-  // The supplier's default order currency and every currency it is ordered in
+  // The supplier's default order currency, which a new cost starts in
   currencyCode: CurrencyCode;
-  currencyCodes: CurrencyCode[];
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -41,7 +40,6 @@ interface AddDeliveryCostFormProps {
 export const AddDeliveryCostForm: React.FC<AddDeliveryCostFormProps> = ({
   supplierId,
   currencyCode,
-  currencyCodes,
   onSuccess,
   onCancel,
 }) => {
@@ -98,14 +96,7 @@ export const AddDeliveryCostForm: React.FC<AddDeliveryCostFormProps> = ({
             clearable
             onChange={() => form.setValue('wholeOrder', false)}
           />
-          <CurrencySelector
-            name="currencyCode"
-            label="Order Currency"
-            includeCodes={currencyCodes}
-            disabled={currencyCodes.length < 2}
-            disabledTip={`You order from this supplier only in ${currencyCode}`}
-            onChange={() => scales.replace([])}
-          />
+          <CurrencySelector name="currencyCode" label="Currency" onChange={() => scales.replace([])} />
           {deliveryCostRuleFields({
             calculation,
             wholeOrder,

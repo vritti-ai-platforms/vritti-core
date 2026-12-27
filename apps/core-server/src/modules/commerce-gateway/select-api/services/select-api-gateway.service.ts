@@ -1,4 +1,8 @@
 import type { CategoriesSelectQueryDto } from '@commerce/categories/dto/request/categories-select-query.dto';
+import type {
+  ExchangeRatioLookupResponseDto,
+  ExchangeRatioQueryDto,
+} from '@commerce/exchange-rates/dto/request/exchange-ratio-query.dto';
 import type { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import type { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import type { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -254,6 +258,18 @@ export class SelectApiGatewayService {
   selectStorageTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.storageTypes');
     return this.nats.send<SelectQueryResult>('commerce', 'select.storageTypes', query);
+  }
+
+  // Returns what one currency is worth in another on a day for a kind of document
+  findExchangeRatio(query: ExchangeRatioQueryDto): Promise<ExchangeRatioLookupResponseDto> {
+    this.logger.log(`select.exchangeRatio — ${query.fromCurrencyCode}/${query.toCurrencyCode} on ${query.onDate}`);
+    return this.nats.send<ExchangeRatioLookupResponseDto>('commerce', 'select.exchangeRatio', query);
+  }
+
+  // Returns exchange rate type options for select dropdowns
+  selectExchangeRateTypes(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.exchangeRateTypes');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.exchangeRateTypes', query);
   }
 
   // Returns active packaging type options for select dropdowns

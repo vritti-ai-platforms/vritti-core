@@ -187,6 +187,8 @@ export const purchaseOrderDeliveryCosts = commerceSchema.table(
       .notNull()
       .references(() => suppliers.id, { onDelete: 'restrict' }),
     isChanged: boolean('is_changed').notNull().default(false),
+    amountCurrencyCode: varchar('amount_currency_code', { length: 3 }),
+    isRatePending: boolean('is_rate_pending').notNull().default(false),
     value: bigint('value', { mode: 'bigint' }).notNull().default(0n),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })

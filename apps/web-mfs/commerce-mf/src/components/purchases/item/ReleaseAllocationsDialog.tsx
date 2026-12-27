@@ -1,13 +1,16 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
-import { type Formatters, useFormatters } from '@vritti/quantum-ui/hooks';
+import { type Formatters, useFormatters, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { TextField } from '@vritti/quantum-ui/TextField';
+import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { ExchangeRateUsageValues, useProposedExchangeRates } from '@/hooks/shared/useProposedExchangeRate';
 import {
   type PurchaseDetail,
   type PurchaseItemAllocationRow,
@@ -83,6 +86,20 @@ const ReleaseAllocationsForm: React.FC<ReleaseAllocationsFormProps> = ({
       exchangeRates: preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }) => ({ currencyCode, toCurrencyCode })),
     },
   });
+  const today = isoTodayDate(useWorkspaceTimeZone());
+  // Each rate starts from the organization's rate in force, until another is typed
+  const proposedRates = useProposedExchangeRates(
+    ExchangeRateUsageValues.PURCHASING,
+    preview.ratesNeeded.map(({ currencyCode, toCurrencyCode }) => ({ from: currencyCode, to: toCurrencyCode })),
+    today,
+  );
+  useEffect(() => {
+    proposedRates.forEach((rate, index) => {
+      const name = `exchangeRates.${index}.rate` as const;
+      if (rate === undefined || form.getValues(name) !== undefined || form.getFieldState(name).isDirty) return;
+      form.setValue(name, rate);
+    });
+  }, [proposedRates, form]);
   const releaseMutation = binding.processing.useReleaseAllocations({ onSuccess });
 
   return (

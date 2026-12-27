@@ -11,6 +11,7 @@ import type { SetPurchaseOrderSupplierContactDto } from '@domain/purchase-orders
 import type { UpdatePurchaseOrderStatusDto } from '@domain/purchase-orders/dto/request/update-purchase-order-status.dto';
 import type { UpdatePurchaseOrderTaxDateDto } from '@domain/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { PurchaseOrdersDomainRepository } from '@domain/purchase-orders/repositories/purchase-orders.repository';
+import { PurchaseOrderDeliveryCostsDomainService } from '@domain/purchase-orders/services/purchase-order-delivery-costs.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
@@ -22,7 +23,7 @@ import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { exchangeRatioText } from '@/db/schema';
+import { exchangeRatioText, type PurchaseOrder } from '@/db/schema';
 import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchaseOrderProblemsDto } from '../dto/entity/purchase-order-problems.dto';
@@ -52,6 +53,7 @@ export class PurchaseOrdersService {
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
     private readonly internalSupplyService: InternalSupplyService,
+    private readonly deliveryCostsService: PurchaseOrderDeliveryCostsDomainService,
   ) {}
 
   // Creates a draft PO, for the organization's default purchasing group, at a site the supplier may be purchased from, in
@@ -186,7 +188,7 @@ export class PurchaseOrdersService {
       po.siteId,
       PurchaseOrdersDomainService.termsScopeOf(po),
     );
-    this.assertTradesIn(terms.currencyCodes, dto.currencyCode);
+    await this.assertRateCurrency(po, terms.currencyCodes, dto.currencyCode);
 
     const repricedCount = await this.database.runInTransaction(async () => {
       const rate = await this.purchaseOrdersService.setConversionRate(po, dto.currencyCode, dto.rate);
@@ -278,6 +280,23 @@ export class PurchaseOrdersService {
       label: 'Currency Not Accepted',
       detail: `This supplier is ordered from in ${currencyCodes.join(', ')}, not ${currencyCode}.`,
       errors: [{ field: 'currencyCode', message: "Not one of the supplier's currencies" }],
+    });
+  }
+
+  // An order takes a rate from a currency its supplier is ordered in, one it already keeps a rate from, or one a
+  // delivery cost on it waits for
+  private async assertRateCurrency(
+    po: Pick<PurchaseOrder, 'id' | 'poNumber' | 'conversionRates'>,
+    supplierCurrencies: string[],
+    currencyCode: string,
+  ): Promise<void> {
+    if (supplierCurrencies.includes(currencyCode) || po.conversionRates[currencyCode]) return;
+    const awaited = await this.deliveryCostsService.findPendingRateCurrencies(po.id);
+    if (awaited.includes(currencyCode)) return;
+    throw new BadRequestException({
+      label: 'Currency Not on the Order',
+      detail: `Nothing on "${po.poNumber}" is in ${currencyCode}.`,
+      errors: [{ field: 'currencyCode', message: 'Nothing on this order is in this currency' }],
     });
   }
 }

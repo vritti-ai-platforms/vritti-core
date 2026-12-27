@@ -13,6 +13,7 @@ import { SuppliersGatewayController } from './le-api/suppliers/suppliers-gateway
 import { CategoriesGatewayController } from './org-api/categories/categories-gateway.controller';
 import { CompaniesGatewayController } from './org-api/companies/companies-gateway.controller';
 import { OrgCustomerBillingGatewayController } from './org-api/customer-billing/org-customer-billing-gateway.controller';
+import { ExchangeRatesGatewayController } from './org-api/exchange-rates/exchange-rates-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
 import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
@@ -77,6 +78,7 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     OrgCustomerBillingGatewayController,
     OrgInventoryItemsGatewayController,
     OrgOfferingsGatewayController,
+    ExchangeRatesGatewayController,
     PackagingTypesGatewayController,
     PaymentTermsGatewayController,
     PeopleGatewayController,

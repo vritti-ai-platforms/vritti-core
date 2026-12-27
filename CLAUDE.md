@@ -186,20 +186,46 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
 - **Supplier terms** (`supplier_delivery_costs`, breaks in `supplier_delivery_cost_scales`): per purchasing organization,
   for everything ordered from the supplier or for one supplier item (the item's wins over the supplier's for the same
   category and way of charging); FIXED (on each line, or once for the whole order and shared by value, quantity or
-  equally), PER_QUANTITY (of a named unit) or PERCENT of the goods; in one order currency, dated, optionally paid to
+  equally), PER_QUANTITY (of a named unit) or PERCENT of the goods; in any one currency, dated, optionally paid to
   another supplier. A new term ends the same one already running the day before.
 - **On the order** (`purchase_order_delivery_costs`, each line's share in `purchase_order_item_delivery_costs`): the
-  supplier's terms in force on the order date in the order's currency are copied when the order is made, an item's when
-  its line joins. `PurchaseOrdersDomainService.syncTotalAmount` works the shares out again after every line change; a
-  cost not changed on the order follows its term and breaks, one changed there keeps what was entered. They sit apart
-  from `total_amount` (goods only), so the approval limit never counts them. An order to one of our own sites takes none.
+  supplier's terms in force on the order date are copied when the order is made, an item's when its line joins — one
+  of a kind, the order's currency first. A cost agreed in another currency keeps its amount in that currency
+  (`amount_currency_code`) and is converted at the rate the order keeps from it (`conversion_ratios`), else the
+  organization's purchasing rate on the order date, which the order then keeps; with neither it charges nothing
+  (`is_rate_pending`) until a rate is set on the order. `PurchaseOrdersDomainService.syncTotalAmount` works the
+  shares out again after every line change; a cost not changed on the order follows its term and breaks, one changed
+  there keeps what was entered. They sit apart from `total_amount` (goods only), so the approval limit never counts
+  them. An order to one of our own sites takes none.
 - **Goods receipt**: each receipt takes its lines' shares in proportion to what the line has received
   (`purchase_order_delivery_cost_receipts`), adds them to the stock value through `ItemValuationDomainService` and books
   them on the batches as FREIGHT or CUSTOMS. That row is what is owed, to whom, until an invoice settles it.
 - **Invoice**: a `DELIVERY_COST` line names such a row and a quantity; posting marks it settled and only the difference
   between the invoiced amount and what the receipt took moves stock. A `CHARGE` line stays one untyped amount.
-- The maths (`deliveryCostShares`, `deliveryCostRateAt`, `deliveryCostReceived`) and the entry checks are in
-  `db/schema/delivery-cost-math.ts` — never re-implement them.
+- The maths (`deliveryCostShares`, `deliveryCostSharesIn` across currencies, `deliveryCostRateAt`,
+  `deliveryCostReceived`) and the entry checks are in `db/schema/delivery-cost-math.ts` — never re-implement them.
+
+## Exchange Rates
+
+A rate is never a decimal: it is two whole numbers, like a unit conversion — `fromUnits` of one currency are worth
+`toUnits` of another (`ExchangeRatio`, 4 USD = 333 INR for 83.25). Screens take and show what one unit is worth and
+turn it into the ratio (`ratioOfRate` / `rateOfRatio` in commerce-mf `utils/exchangeRatio.ts`).
+
+- **On documents**: a purchase order keeps its rate into its legal entity's currency and its rates from the supplier's
+  other currencies (`purchase_orders.exchange_ratio`, `conversion_ratios`); a supplier invoice keeps its own
+  (`supplier_billing.exchange_ratio`). Amounts convert with `convertMinorAt` (amount × toUnits ÷ fromUnits, rounded
+  once); rates compare with `sameExchangeRatio`. Never multiply by a rate.
+- **Organization rates** (feature **Exchange Rates**): `exchange_rate_types` (two-way or as entered only; an optional
+  reference currency every rate is kept against), `exchange_rates` (type, pair, ratio, `valid_from` — it holds until a
+  later one starts, there is no end date) and `exchange_rate_settings` (the rate type purchasing, sales and invoices
+  each convert at; the organization's first type fills all three). There are no spreads, per-pair ratios or quotation
+  settings: each type's rates are entered directly and a ratio reads both ways exactly.
+- **Forms start from it**: every rate field on a purchasing or invoice form starts from the rate in force on the
+  document's date (`useProposedExchangeRate(s)` → `GET commerce-api/select-api/exchange-ratio`) until another is typed;
+  the document still keeps its own rate.
+- **Looking a rate up**: `ExchangeRatesDomainService.findRatio(usage, from, to, onDate)` → the latest rates that have
+  started, read by `resolveExchangeRatio` (as entered, the other way round for a two-way type, or through the
+  reference currency). All of it is in `db/schema/exchange-ratio.ts` — never re-implement it.
 
 ## Properties (what describes an offering)
 

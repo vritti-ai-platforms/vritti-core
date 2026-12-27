@@ -13,6 +13,7 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import {
   type AddPurchaseOrderItemFormData,
   buildAddPurchaseOrderItemSchema,
@@ -61,6 +62,16 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     resolver: zodResolver(schema),
     defaultValues: { uomQty: 0, isEstimatedPrice: false, hasScheme: false },
   });
+  // The rate starts from the organization's rate in force on the document's date, until another is typed
+  const proposedRate = useProposedExchangeRate(
+    ExchangeRateUsageValues.PURCHASING,
+    { from: storedRate ? undefined : itemCurrency, to: purchaseOrder.currencyCode },
+    purchaseOrder.orderDate,
+  );
+  useEffect(() => {
+    if (proposedRate === undefined || form.getFieldState('conversionRate').isDirty) return;
+    form.setValue('conversionRate', proposedRate);
+  }, [proposedRate, form]);
 
   const [inventoryItemId, uomId, mrpId, hasScheme, unitPrice, uomQty, enteredRate, schemeBuyQty, schemeFreeQty] =
     useWatch({
