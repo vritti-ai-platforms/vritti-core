@@ -2,6 +2,7 @@ import { sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
+  check,
   index,
   integer,
   jsonb,
@@ -13,6 +14,7 @@ import {
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { checkoutStatusEnum, type PricingSchemeStepKind } from './enums';
+import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { offeringVariants } from './offering-variants';
 import { offerings } from './offerings';
 import { parties, partyAddresses } from './parties';
@@ -107,6 +109,7 @@ export const checkoutLines = commerceSchema.table(
     // The store the line was added at and the legal entity paid for it — both live in core, so no foreign keys
     siteId: uuid('site_id').notNull(),
     legalEntityId: uuid('legal_entity_id').notNull(),
+    exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     offeringId: uuid('offering_id').references(() => offerings.id, { onDelete: 'set null' }),
     offeringVariantId: uuid('offering_variant_id').references(() => offeringVariants.id, { onDelete: 'set null' }),
     name: varchar('name', { length: 500 }).notNull(),
@@ -123,6 +126,10 @@ export const checkoutLines = commerceSchema.table(
     index('idx_checkout_lines_checkout_site').on(table.checkoutId, table.siteId),
     index('idx_checkout_lines_variant').on(table.offeringVariantId),
     index('idx_checkout_lines_offering').on(table.offeringId),
+    check(
+      'checkout_lines_exchange_ratio_chk',
+      sql`(${table.exchangeRate}->>'fromUnits')::int > 0 and (${table.exchangeRate}->>'toUnits')::int > 0`,
+    ),
     orgIsolationPolicy(),
   ],
 );

@@ -366,6 +366,7 @@ export class CustomerBillingDomainService {
     | 'invoiceNumber'
     | 'invoiceDate'
     | 'currencyCode'
+    | 'exchangeRate'
     | 'sellerAddress'
     | 'buyerAddress'
     | 'createdBy'
@@ -379,6 +380,7 @@ export class CustomerBillingDomainService {
       invoiceNumber,
       invoiceDate: input.invoiceDate,
       currencyCode: input.currencyCode,
+      exchangeRate: input.exchangeRate,
       sellerAddress: input.sellerAddress,
       buyerAddress: input.buyerAddress,
       createdBy: input.createdBy,

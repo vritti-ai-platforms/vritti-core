@@ -559,6 +559,7 @@ export class OrdersDomainService {
         salesOrganizationId: input.salesOrganizationId,
         distributionChannelId: input.distributionChannelId,
         currencyCode: input.currencyCode,
+        exchangeRate: input.exchangeRate,
         subtotal,
         taxAmount,
         serviceCharge: 0n,

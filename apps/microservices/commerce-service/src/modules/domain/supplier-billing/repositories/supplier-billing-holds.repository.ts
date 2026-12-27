@@ -49,6 +49,7 @@ export type HoldLineFacts = {
   unitPrice: bigint;
   poNumber: string;
   poExchangeRate: ExchangeRatio;
+  poExchangeRateFixed: boolean;
   poUnitPrice: bigint;
   poIsEstimatedPrice: boolean;
   poUomQty: number;
@@ -156,6 +157,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         unitPrice: supplierBillingLines.unitPrice,
         poNumber: purchaseOrders.poNumber,
         poExchangeRate: purchaseOrders.exchangeRate,
+        poExchangeRateFixed: purchaseOrders.exchangeRateFixed,
         poUnitPrice: purchaseOrderItems.unitPrice,
         poIsEstimatedPrice: purchaseOrderItems.isEstimatedPrice,
         poUomQty: purchaseOrderItems.uomQty,

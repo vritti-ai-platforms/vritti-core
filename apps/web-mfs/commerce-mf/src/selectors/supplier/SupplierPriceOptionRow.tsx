@@ -167,7 +167,7 @@ export function SupplierPriceOptionRow({
                     {' per order'}
                   </>
                 )}
-                {deliveryCost.hasUncountedCost && ' · a cost per quantity is not counted'}
+                {deliveryCost.hasUncountedCost && ' · a cost per quantity, weight or volume is not counted'}
                 {deliveryCost.unratedCurrencyCodes.length > 0 &&
                   ` · costs in ${deliveryCost.unratedCurrencyCodes.join(', ')} are not counted, no exchange rate`}
               </span>

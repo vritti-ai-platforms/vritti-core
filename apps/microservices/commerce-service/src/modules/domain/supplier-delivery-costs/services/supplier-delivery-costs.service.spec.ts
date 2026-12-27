@@ -12,7 +12,7 @@ function setup(overrides: Partial<Record<keyof SupplierDeliveryCostsDomainReposi
   const repository = {
     ordersFrom: jest.fn().mockResolvedValue(true),
     isItemOfSupplier: jest.fn().mockResolvedValue(true),
-    unitExists: jest.fn().mockResolvedValue(true),
+    findUnitMeasure: jest.fn().mockResolvedValue({ measure: null }),
     findOverlapping: jest.fn().mockResolvedValue([]),
     endOn: jest.fn(),
     create: jest.fn().mockResolvedValue({ id: 'cost-1', purchasingOrganizationId: 'porg-1' }),
@@ -55,7 +55,15 @@ function term(overrides: Partial<ItemDeliveryCostTerm>): ItemDeliveryCostTerm {
     currencyCode: 'INR',
     scales: [],
     stockUnitsPerLineUnit: '10',
-    stockUnitsPerCostUnit: null,
+    costUnit: null,
+    figures: {
+      weight: null,
+      netWeight: null,
+      volume: null,
+      packWeight: null,
+      packVolume: null,
+      stockUnitsPerPack: '10',
+    },
     supplierCurrencyCode: 'INR',
     ...overrides,
   } as ItemDeliveryCostTerm;
@@ -92,7 +100,7 @@ describe('SupplierDeliveryCostsDomainService.create', () => {
     await expect(service.create(freight, 'porg-1')).rejects.toMatchObject({ status: 409 });
   });
 
-  it('refuses a currency the supplier is not ordered in, and a percentage without a percent', async () => {
+  it("refuses an amount in another currency than the cost's, and a percentage without a percent", async () => {
     await expect(setup().service.create({ ...freight, currencyCode: 'USD' }, 'porg-1')).rejects.toMatchObject({
       status: 400,
     });
@@ -140,7 +148,7 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
           calculation: DeliveryCostCalculationValues.PER_QUANTITY,
           amount: 200n,
           uomId: 'kg',
-          stockUnitsPerCostUnit: '100',
+          costUnit: { stockUnitsPerUnit: '100', measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 },
         }),
         term({ id: 'order', calculation: DeliveryCostCalculationValues.FIXED, wholeOrder: true, amount: 50_000n }),
       ]),
@@ -174,7 +182,7 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
           calculation: DeliveryCostCalculationValues.PER_QUANTITY,
           amount: 200n,
           uomId: 'litre',
-          stockUnitsPerCostUnit: null,
+          costUnit: { stockUnitsPerUnit: null, measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 },
         }),
       ]),
     });

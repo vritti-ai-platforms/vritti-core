@@ -62,6 +62,8 @@ export type InvoiceableGoodsReceiptRow = {
   poSiteId: string;
   poCurrencyCode: string;
   poExchangeRate: ExchangeRatio;
+  // What the order's currency is worth in the legal entity's as the posted receipt valued the item
+  receiptExchangeRate: ExchangeRatio;
   purchaseOrderItemId: string;
   poUomQty: number;
   poPrimaryUomQty: number;
@@ -202,6 +204,7 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
       poSiteId: purchaseOrders.siteId,
       poCurrencyCode: purchaseOrders.currencyCode,
       poExchangeRate: purchaseOrders.exchangeRate,
+      receiptExchangeRate: sql<ExchangeRatio>`${goodsReceiptItems.exchangeRate}`,
       purchaseOrderItemId: purchaseOrderItems.id,
       poUomQty: purchaseOrderItems.uomQty,
       poPrimaryUomQty: purchaseOrderItems.primaryUomQty,

@@ -112,6 +112,8 @@ export interface PurchaseOrderData {
   purchases: PurchaseRef[];
   currencyCode: CurrencyCode;
   exchangeRate: ExchangeRatio;
+  // Whether its goods receipts take that rate; else each takes the rate on the day it arrives
+  exchangeRateFixed: boolean;
   conversionRates: Partial<Record<CurrencyCode, ExchangeRatio>>;
   orderDate: string;
   taxDate: string;
@@ -384,6 +386,7 @@ export interface ChangePurchaseOrderSupplierPayload {
 export interface ChangePurchaseOrderExchangeRatePayload {
   id: string;
   exchangeRate: ExchangeRatio;
+  exchangeRateFixed: boolean;
 }
 
 export interface SetPurchaseOrderConversionRatePayload {
@@ -439,6 +442,7 @@ export function buildCreatePurchaseOrderSchema({
     siteId: requiresSite ? z.uuid('Site is required') : z.uuid().optional(),
     currencyCode: currencyCodeField,
     exchangeRate: exchangeRateField(),
+    exchangeRateFixed: z.boolean(),
     orderDate: z.string({ error: 'Order date is required' }).min(1, 'Order date is required'),
     taxDate: taxDateField,
     notes: z.string(),
@@ -558,6 +562,7 @@ export type SetPurchaseOrderConversionRateFormData = z.infer<typeof setPurchaseO
 
 export const changePurchaseOrderExchangeRateSchema = z.object({
   exchangeRate: exchangeRateField(),
+  exchangeRateFixed: z.boolean(),
 });
 
 export type ChangePurchaseOrderExchangeRateFormData = z.infer<typeof changePurchaseOrderExchangeRateSchema>;

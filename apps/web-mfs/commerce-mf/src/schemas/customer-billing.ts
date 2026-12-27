@@ -3,6 +3,7 @@ import type { BadgeProps } from '@vritti/quantum-ui/Badge';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField } from '@vritti/quantum-ui/zod';
+import type { ExchangeRatio } from '@/utils/exchangeRatio';
 
 type BadgeVariant = BadgeProps['variant'];
 
@@ -220,6 +221,8 @@ export interface CustomerBillingDetail {
   buyerAddress: Address | null;
   placeOfSupply: CustomerBillingPlaceOfSupply | null;
   currencyCode: string;
+  // What the invoice's currency is worth in the currency of the seller's legal entity
+  exchangeRate: ExchangeRatio;
   subtotal: CurrencyValue;
   taxAmount: CurrencyValue;
   totalAmount: CurrencyValue;

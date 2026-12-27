@@ -58,7 +58,7 @@ export class SupplierDeliveryCostResponseDto {
   @ApiPropertyOptional({ nullable: true })
   percent: number | null;
 
-  @ApiPropertyOptional({ description: 'Unit an amount per quantity is charged per', nullable: true })
+  @ApiPropertyOptional({ description: 'Unit an amount per quantity, weight or volume is charged per', nullable: true })
   uomId: string | null;
 
   @ApiPropertyOptional({ nullable: true })

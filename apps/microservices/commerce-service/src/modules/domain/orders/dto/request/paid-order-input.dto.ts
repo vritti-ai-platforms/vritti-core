@@ -1,5 +1,5 @@
 import type { Address } from '@vritti/api-sdk/address';
-import type { FrozenPriceStep, OrderType } from '@/db/schema';
+import type { ExchangeRatio, FrozenPriceStep, OrderType } from '@/db/schema';
 
 // One line of a paid order, priced as the checkout froze it: what is charged for its whole quantity with the tax in
 // it, the price per unit before tax, and the steps of the pricing scheme that led there
@@ -18,6 +18,8 @@ export interface PaidOrderLine {
 export interface CheckoutOrderInput {
   partyId: string;
   currencyCode: string;
+  // What the order's currency is worth in the currency of its site's legal entity
+  exchangeRate: ExchangeRatio;
   type: OrderType;
   customerName: string | null;
   customerPhone: string | null;

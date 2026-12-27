@@ -6,6 +6,8 @@ import {
   CostDistributionMethodValues,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
+  type UomMeasure,
+  UomMeasureValues,
 } from './enums';
 import { convertMinorAt, type ExchangeRatio } from './exchange-ratio';
 
@@ -23,8 +25,91 @@ export interface DeliveryCostRule {
   scales: DeliveryCostScale[];
 }
 
+// Whether a delivery cost is an amount for each one of a unit: of the quantity ordered, or of what it weighs with or
+// without its packaging, or fills (SAP's quantity, gross weight, net weight and volume calculation types)
+export function isPerUnitDeliveryCost(calculation: DeliveryCostCalculation): boolean {
+  return calculation !== DeliveryCostCalculationValues.FIXED && calculation !== DeliveryCostCalculationValues.PERCENT;
+}
+
+// What the unit of a delivery cost charged by weight or volume has to measure; nothing for any other cost
+export function deliveryCostMeasure(calculation: DeliveryCostCalculation): UomMeasure | null {
+  switch (calculation) {
+    case DeliveryCostCalculationValues.PER_GROSS_WEIGHT:
+    case DeliveryCostCalculationValues.PER_NET_WEIGHT:
+      return UomMeasureValues.WEIGHT;
+    case DeliveryCostCalculationValues.PER_VOLUME:
+      return UomMeasureValues.VOLUME;
+    default:
+      return null;
+  }
+}
+
+// What is wrong with the unit picked for a delivery cost, if anything: it has to exist, and weigh or fill when the
+// cost is charged by weight or volume
+export function deliveryCostUnitError(
+  calculation: DeliveryCostCalculation,
+  unit: { measure: UomMeasure | null } | undefined,
+): string | null {
+  if (!unit) return 'Unit not found';
+  const measure = deliveryCostMeasure(calculation);
+  if (measure === null || unit.measure === measure) return null;
+  return measure === UomMeasureValues.WEIGHT ? 'Pick a unit of weight' : 'Pick a unit of volume';
+}
+
+// What an item's line weighs and fills: one stock unit of the item in grams and millilitres, and one of the line's
+// unit where that pack keeps figures of its own, with how many stock units the pack holds
+export interface LineMeasureFigures {
+  weight: Decimal.Value | null;
+  netWeight: Decimal.Value | null;
+  volume: Decimal.Value | null;
+  packWeight: Decimal.Value | null;
+  packVolume: Decimal.Value | null;
+  stockUnitsPerPack: Decimal.Value | null;
+}
+
+// A delivery cost's unit as an item meets it: how many stock units of the item one of it comes to — null when the
+// item can't be counted in it — and, for a unit of weight or volume, what it measures and its size in grams or
+// millilitres
+export interface DeliveryCostUnit {
+  stockUnitsPerUnit: Decimal.Value | null;
+  measure: UomMeasure | null;
+  measureBaseSize: Decimal.Value | null;
+  baseUomQty: number;
+  uomQty: number;
+}
+
+// How many of a delivery cost's unit a quantity of stock comes to for the way the cost is charged: counted in the
+// unit, or weighed or measured in it from the item's figures (the pack's own weight with packaging and volume first).
+// Null when the item can't be counted in the unit or does not keep the figure
+export function deliveryCostUnitQuantity(
+  calculation: DeliveryCostCalculation,
+  stockQuantity: Decimal.Value,
+  unit: DeliveryCostUnit,
+  figures: LineMeasureFigures,
+): Decimal | null {
+  if (calculation === DeliveryCostCalculationValues.PER_QUANTITY) {
+    return unit.stockUnitsPerUnit === null ? null : new Decimal(stockQuantity).dividedBy(unit.stockUnitsPerUnit);
+  }
+  if (unit.measure === null || unit.measureBaseSize === null || unit.measure !== deliveryCostMeasure(calculation)) {
+    return null;
+  }
+  const ofPack = (figure: Decimal.Value | null) =>
+    figure === null || figures.stockUnitsPerPack === null
+      ? null
+      : new Decimal(figure).dividedBy(figures.stockUnitsPerPack);
+  const perStockUnit =
+    calculation === DeliveryCostCalculationValues.PER_GROSS_WEIGHT
+      ? (ofPack(figures.packWeight) ?? figures.weight)
+      : calculation === DeliveryCostCalculationValues.PER_NET_WEIGHT
+        ? figures.netWeight
+        : (ofPack(figures.packVolume) ?? figures.volume);
+  if (perStockUnit === null) return null;
+  const unitSize = new Decimal(unit.measureBaseSize).times(unit.baseUomQty).dividedBy(unit.uomQty);
+  return new Decimal(stockQuantity).times(perStockUnit).dividedBy(unitSize);
+}
+
 // An order line a delivery cost is charged on: its goods value, what it orders in stock units with its free goods,
-// and that in the cost's unit when the cost is charged per quantity — null when the item can't be counted in it
+// and that in the cost's unit when the cost is charged per unit — null when the item can't be counted or measured in it
 export interface DeliveryCostLine {
   id: string;
   value: bigint;
@@ -58,7 +143,7 @@ export function deliveryCostRuleIn<TRule extends DeliveryCostRule>(
   if (from === to) return rule;
   const converted = (minor: string) => convertMinorAt(BigInt(minor), from, to, ratio).toString();
   const isPercent = rule.calculation === DeliveryCostCalculationValues.PERCENT;
-  const startsAtQuantity = rule.calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const startsAtQuantity = isPerUnitDeliveryCost(rule.calculation);
   return {
     ...rule,
     amount: rule.amount === null ? null : convertMinorAt(rule.amount, from, to, ratio),
@@ -88,7 +173,7 @@ export function deliveryCostSharesIn(
 ): DeliveryCostShare[] {
   if (!deliveryCostNeedsRate(rule, from, to)) return deliveryCostShares(rule, lines);
   if (ratio === null) return [];
-  if (rule.calculation !== DeliveryCostCalculationValues.PER_QUANTITY) {
+  if (!isPerUnitDeliveryCost(rule.calculation)) {
     return deliveryCostShares(deliveryCostRuleIn(rule, from, to, ratio), lines);
   }
   return deliveryCostShares(rule, lines).map((share) => ({
@@ -135,7 +220,13 @@ function lineShare(rule: DeliveryCostRule, line: DeliveryCostLine): DeliveryCost
           new Decimal(line.value.toString()).times(deliveryCostRateAt(rule, line.value.toString())).dividedBy(100),
         ),
       };
-    case DeliveryCostCalculationValues.PER_QUANTITY: {
+    case DeliveryCostCalculationValues.FIXED:
+      return {
+        lineId: line.id,
+        basisQuantity: null,
+        value: wholeMinor(deliveryCostRateAt(rule, line.value.toString())),
+      };
+    default: {
       if (line.unitQuantity === null) return { lineId: line.id, basisQuantity: null, value: 0n };
       const quantity = new Decimal(line.unitQuantity);
       return {
@@ -144,12 +235,6 @@ function lineShare(rule: DeliveryCostRule, line: DeliveryCostLine): DeliveryCost
         value: wholeMinor(quantity.times(deliveryCostRateAt(rule, quantity))),
       };
     }
-    case DeliveryCostCalculationValues.FIXED:
-      return {
-        lineId: line.id,
-        basisQuantity: null,
-        value: wholeMinor(deliveryCostRateAt(rule, line.value.toString())),
-      };
   }
 }
 
@@ -217,7 +302,7 @@ export function storedDeliveryCostRule(
 ): { rule: StoredDeliveryCostRule; errors: FieldError[] } {
   const errors: FieldError[] = [];
   const isPercent = entered.calculation === DeliveryCostCalculationValues.PERCENT;
-  const isPerQuantity = entered.calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const isPerQuantity = isPerUnitDeliveryCost(entered.calculation);
   const wholeOrder = entered.wholeOrder === true;
   if (wholeOrder && entered.calculation !== DeliveryCostCalculationValues.FIXED) {
     errors.push({ field: 'wholeOrder', message: 'Only a fixed amount can be for the whole order' });
@@ -256,7 +341,7 @@ export function storedDeliveryCostScales(
     errors.push({ field: 'scales', message: `At most ${MAX_DELIVERY_COST_SCALES} breaks` });
   }
   const isPercent = calculation === DeliveryCostCalculationValues.PERCENT;
-  const isPerQuantity = calculation === DeliveryCostCalculationValues.PER_QUANTITY;
+  const isPerQuantity = isPerUnitDeliveryCost(calculation);
   const seen = new Set<string>();
   const scales = entered.flatMap((scale, index): StoredDeliveryCostScale[] => {
     const field = `scales.${index}`;

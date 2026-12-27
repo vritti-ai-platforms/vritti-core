@@ -70,6 +70,7 @@ export const purchaseOrders = commerceSchema.table(
     paymentTermId: uuid('payment_term_id').references(() => paymentTerms.id, { onDelete: 'restrict' }),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
+    exchangeRateFixed: boolean('exchange_rate_fixed').notNull().default(false),
     // Rates from the currencies of lines priced in another of the supplier's currencies into the PO currency,
     // as decimal strings: { "USD": "83.250000" } reads 1 USD = 83.25 in the PO currency
     conversionRates: jsonb('conversion_ratios').$type<Record<string, ExchangeRatio>>().notNull().default({}),

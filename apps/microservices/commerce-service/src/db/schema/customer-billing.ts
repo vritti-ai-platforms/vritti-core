@@ -30,6 +30,7 @@ import {
   customerBillingPaymentStatusEnum,
   settlementMethodEnum,
 } from './enums';
+import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { inventoryItems } from './inventory-items';
 import { outboundDeliveries, outboundDeliveryItems } from './outbound-deliveries';
 import { parties, partyTaxRegistrations } from './parties';
@@ -76,6 +77,7 @@ export const customerBilling = commerceSchema.table(
     buyerLegalName: varchar('buyer_legal_name', { length: 255 }).notNull(),
     buyerAddress: jsonb('buyer_address').$type<Address>(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
+    exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     subtotal: bigint('subtotal', { mode: 'bigint' }).notNull(),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull(),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull(),
@@ -118,6 +120,10 @@ export const customerBilling = commerceSchema.table(
     check(
       'customer_billing_e_invoice_chk',
       sql`(${table.eInvoiceReference} is null) = (${table.eInvoiceAckNumber} is null) and (${table.eInvoiceReference} is null) = (${table.eInvoiceAckDate} is null)`,
+    ),
+    check(
+      'customer_billing_exchange_ratio_chk',
+      sql`(${table.exchangeRate}->>'fromUnits')::int > 0 and (${table.exchangeRate}->>'toUnits')::int > 0`,
     ),
     check('customer_billing_total_chk', sql`${table.totalAmount} = ${table.subtotal} + ${table.taxAmount}`),
     check(

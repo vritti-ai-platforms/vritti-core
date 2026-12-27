@@ -9,6 +9,7 @@ import type {
   CustomerBillingLineType,
   CustomerBillingPayment,
   CustomerBillingPaymentStatus,
+  ExchangeRatio,
   SettlementMethod,
 } from '@/db/schema';
 import type { CreditNoteRow } from '../../repositories/customer-billing.repository';
@@ -189,6 +190,8 @@ export class CustomerBillingDetailDto {
   buyerAddress: Address | null;
   placeOfSupply: CustomerBillingPlaceOfSupply | null;
   currencyCode: string;
+  // What the invoice's currency is worth in the currency of the seller's legal entity
+  exchangeRate: ExchangeRatio;
   subtotal: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   totalAmount: CurrencyAmountDto;
@@ -234,6 +237,7 @@ export class CustomerBillingDetailDto {
     dto.buyerAddress = row.buyerAddress;
     dto.placeOfSupply = row.placeOfSupply;
     dto.currencyCode = row.currencyCode;
+    dto.exchangeRate = row.exchangeRate;
     dto.subtotal = CurrencyAmountDto.from(row.subtotal, row.currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, row.currencyCode);
     dto.totalAmount = CurrencyAmountDto.from(row.totalAmount, row.currencyCode);

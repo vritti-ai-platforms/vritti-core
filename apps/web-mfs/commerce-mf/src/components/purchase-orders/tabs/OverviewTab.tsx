@@ -79,6 +79,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder
                 value={rateOfRatio(purchaseOrder.exchangeRate)}
               />
             )}
+            {isForeignCurrency && (
+              <DetailField
+                label="Goods Receipts Convert At"
+                type="string"
+                value={purchaseOrder.exchangeRateFixed ? "This order's rate" : 'The rate on the day they arrive'}
+              />
+            )}
             {Object.entries(purchaseOrder.conversionRates).map(([currencyCode, rate]) => (
               <DetailField
                 key={currencyCode}

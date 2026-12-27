@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { CatalogPricingDomainService } from '@domain/catalogs/services/catalog-pricing.service';
 import type { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import type { CustomersDomainService } from '@domain/customers/services/customers.service';
+import type { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
 import type { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import type { PartiesDomainService } from '@domain/parties/services/parties.service';
 import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
@@ -85,9 +86,18 @@ function setup(
   const customers = { findForChannel: jest.fn().mockResolvedValue(options.customer) };
   const valuation = {
     findPrices: jest.fn((siteId: string) =>
-      Promise.resolve(siteId === 'site-medchal' ? new Map([['paracetamol-tablet', 2000n]]) : new Map()),
+      Promise.resolve(
+        new Map(
+          siteId === 'site-medchal'
+            ? [['paracetamol-tablet', 2000n]]
+            : siteId === 'site-muscat'
+              ? [['paracetamol-tablet', 100n]]
+              : [],
+        ),
+      ),
     ),
   };
+  const exchangeRates = { findRatio: jest.fn().mockResolvedValue(null) };
   const service = new StorefrontPricingService(
     {} as CatalogsDomainService,
     {} as CatalogPricingDomainService,
@@ -98,8 +108,9 @@ function setup(
     {
       runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
     } as unknown as SiteWorkspacesDomainService,
+    exchangeRates as unknown as ExchangeRatesDomainService,
   );
-  return { service, parties, taxResolution, customers, valuation };
+  return { service, parties, taxResolution, customers, valuation, exchangeRates };
 }
 
 describe('StorefrontPricingService.taxesFor', () => {
@@ -195,7 +206,7 @@ describe('StorefrontPricingService.taxesFor', () => {
 describe('StorefrontPricingService.costsFor', () => {
   const sites = [site('site-medchal', 'reg-ts'), { ...site('site-muscat', null), currencyCode: 'OMR' }];
 
-  it('reads what each site values its own stock at, and nothing from a site in another currency', async () => {
+  it('reads what each site values its own stock at, and nothing from a site in a currency with no rate', async () => {
     const { service, valuation } = setup();
     const costOf = await service.costsFor(
       CATALOG,
@@ -208,5 +219,17 @@ describe('StorefrontPricingService.costsFor', () => {
     expect(costOf({ inventoryItemId: 'paracetamol-tablet', siteId: 'site-muscat' })).toBeUndefined();
     expect(valuation.findPrices).toHaveBeenCalledTimes(1);
     expect(valuation.findPrices).toHaveBeenCalledWith('site-medchal', ['paracetamol-tablet']);
+  });
+
+  it("converts a site's cost in another currency at the sales rate on the day", async () => {
+    const { service, exchangeRates } = setup();
+    // 0.100 OMR at 1 OMR = 216.50 INR is 21.65 INR
+    exchangeRates.findRatio.mockResolvedValue({ fromUnits: 2, toUnits: 433 });
+    const costOf = await service.costsFor(
+      CATALOG,
+      sites,
+    )([{ inventoryItemId: 'paracetamol-tablet', siteId: 'site-muscat' }]);
+    expect(exchangeRates.findRatio).toHaveBeenCalledWith('SALES', 'OMR', 'INR', expect.any(String));
+    expect(costOf({ inventoryItemId: 'paracetamol-tablet', siteId: 'site-muscat' })).toBe(2165n);
   });
 });

@@ -1,3 +1,4 @@
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -334,6 +335,13 @@ export class CustomerBillingDetailResponseDto {
 
   @ApiProperty({ description: 'Invoice currency', example: 'INR' })
   currencyCode: string;
+
+  @ApiProperty({
+    description:
+      "What the document's currency is worth in the currency of its legal entity, as two whole numbers; 1 to 1 when they are the same",
+    type: () => ExchangeRatioDto,
+  })
+  exchangeRate: ExchangeRatioDto;
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Taxable value of all lines' })
   subtotal: CurrencyAmountDto;

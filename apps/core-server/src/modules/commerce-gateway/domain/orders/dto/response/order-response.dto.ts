@@ -3,6 +3,7 @@ import {
   OUTBOUND_DELIVERY_STATUSES,
   OUTBOUND_DELIVERY_STEPS,
 } from '@commerce/outbound-deliveries/outbound-delivery-statuses';
+import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { AddressDto } from '@vritti/api-sdk/address';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -202,6 +203,13 @@ export class OrderResponseDto {
 
   @ApiProperty({ description: 'Currency of the amounts', example: 'INR' })
   currencyCode: string;
+
+  @ApiProperty({
+    description:
+      "What the document's currency is worth in the currency of its legal entity, as two whole numbers; 1 to 1 when they are the same",
+    type: () => ExchangeRatioDto,
+  })
+  exchangeRate: ExchangeRatioDto;
 
   @ApiProperty({
     description: 'True when a payment landed after the order or its checkout was cancelled — for staff to review',

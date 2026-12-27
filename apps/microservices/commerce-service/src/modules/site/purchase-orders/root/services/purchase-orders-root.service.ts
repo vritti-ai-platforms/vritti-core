@@ -209,7 +209,7 @@ export class PurchaseOrdersService {
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
-    return this.purchaseOrdersService.changeExchangeRate(po, dto.exchangeRate, leCurrencyCode);
+    return this.purchaseOrdersService.changeExchangeRate(po, dto.exchangeRate, dto.exchangeRateFixed, leCurrencyCode);
   }
 
   // Marks a confirmed PO delivery completed: its lines and schedule lines cancel what they still had to receive, its

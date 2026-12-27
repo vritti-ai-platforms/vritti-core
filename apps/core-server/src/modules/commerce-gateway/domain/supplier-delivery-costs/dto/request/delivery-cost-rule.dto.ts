@@ -25,7 +25,7 @@ import { DeliveryCostScaleDto } from './delivery-cost-scale.dto';
 export class DeliveryCostRuleDto {
   @ApiProperty({
     description:
-      'How the cost is charged: a fixed amount, an amount per quantity of a unit, or a percentage of the goods',
+      'How the cost is charged: a fixed amount, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods',
     enum: Object.values(DeliveryCostCalculationValues),
   })
   @IsIn(Object.values(DeliveryCostCalculationValues))
@@ -58,7 +58,11 @@ export class DeliveryCostRuleDto {
   @Max(100)
   percent?: number;
 
-  @ApiPropertyOptional({ description: 'The unit an amount per quantity is charged per, e.g. kilogram', format: 'uuid' })
+  @ApiPropertyOptional({
+    description:
+      'The unit an amount per quantity, weight or volume is charged per, e.g. kilogram; a unit of weight or volume for those',
+    format: 'uuid',
+  })
   @IsOptional()
   @IsUUID('7')
   uomId?: string;

@@ -91,6 +91,7 @@ export interface PurchaseOrderForPurchase {
   paymentTermId: string | null;
   currencyCode: string;
   exchangeRate: ExchangeRatio;
+  exchangeRateFixed: boolean;
   orderDate: string;
   orderDateFixed: boolean;
   status: typeof PurchaseOrderStatusValues.DRAFT | typeof PurchaseOrderStatusValues.CONFIRMED;
@@ -196,6 +197,7 @@ export class PurchaseOrdersDomainService {
       paymentTermId: context.paymentTermId,
       currencyCode: context.currencyCode,
       exchangeRate,
+      exchangeRateFixed: dto.exchangeRateFixed === true && context.currencyCode !== context.leCurrencyCode,
       orderDate: dto.orderDate,
       taxDate: dto.taxDate,
       notes: dto.notes,
@@ -279,6 +281,7 @@ export class PurchaseOrdersDomainService {
       exchangeRate: keepsCurrency
         ? po.exchangeRate
         : this.resolveExchangeRateOrThrow(currencyCode, leCurrencyCode, exchangeRate),
+      exchangeRateFixed: keepsCurrency && po.exchangeRateFixed,
     });
     await this.deliveryCostsService.reset(po.id);
 
@@ -302,10 +305,12 @@ export class PurchaseOrdersDomainService {
     return { success: true, message: `Supplier contact updated for purchase order "${po.poNumber}".` };
   }
 
-  // Changes the rate into the legal entity's currency of a foreign-currency PO until a receipt of it is posted
+  // Changes the rate into the legal entity's currency of a foreign-currency PO, and whether that rate is fixed — its
+  // goods receipts then take it instead of the rate on the day they arrive — until a receipt of it is posted
   async changeExchangeRate(
     po: PurchaseOrderRow,
     exchangeRate: ExchangeRatio,
+    exchangeRateFixed: boolean | undefined,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
     this.assertNotInApproval(po, 'Cannot Change Exchange Rate');
@@ -317,7 +322,10 @@ export class PurchaseOrdersDomainService {
       });
     }
 
-    await this.repository.update(po.id, { exchangeRate });
+    await this.repository.update(po.id, {
+      exchangeRate,
+      ...(exchangeRateFixed === undefined ? {} : { exchangeRateFixed }),
+    });
     this.logger.log(
       `Changed PO ${po.poNumber} exchange rate to ${exchangeRatioText(exchangeRate, po.currencyCode, leCurrencyCode)}`,
     );

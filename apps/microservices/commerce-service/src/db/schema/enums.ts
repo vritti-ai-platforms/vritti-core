@@ -637,12 +637,18 @@ export const deliveryCostCalculationEnum = commerceSchema.enum('delivery_cost_ca
   'FIXED',
   'PER_QUANTITY',
   'PERCENT',
+  'PER_GROSS_WEIGHT',
+  'PER_NET_WEIGHT',
+  'PER_VOLUME',
 ]);
 export type DeliveryCostCalculation = (typeof deliveryCostCalculationEnum.enumValues)[number];
 export const DeliveryCostCalculationValues = {
   FIXED: 'FIXED',
   PER_QUANTITY: 'PER_QUANTITY',
   PERCENT: 'PERCENT',
+  PER_GROSS_WEIGHT: 'PER_GROSS_WEIGHT',
+  PER_NET_WEIGHT: 'PER_NET_WEIGHT',
+  PER_VOLUME: 'PER_VOLUME',
 } as const satisfies Record<DeliveryCostCalculation, DeliveryCostCalculation>;
 
 export const costSourceTypeEnum = commerceSchema.enum('cost_source_type', [

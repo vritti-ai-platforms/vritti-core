@@ -20,6 +20,7 @@ import {
   type Checkout,
   type CheckoutLine,
   CheckoutStatusValues,
+  type ExchangeRatio,
   type Order,
   OrderTypeValues,
   PartyCommunicationChannelValues,
@@ -46,6 +47,7 @@ const CUSTOMER_PHONE_MAX = 20;
 interface StoreShare {
   siteId: string;
   legalEntityId: string;
+  exchangeRate: ExchangeRatio;
   lines: CheckoutLine[];
 }
 
@@ -338,6 +340,7 @@ export class CheckoutsDomainService {
       const order = await createOrder({
         partyId: checkout.partyId,
         currencyCode: checkout.currencyCode,
+        exchangeRate: share.exchangeRate,
         type: shipmentAddress ? OrderTypeValues.DELIVERY : OrderTypeValues.TAKEAWAY,
         customerName: checkout.customerName,
         customerPhone: checkout.customerPhone,
@@ -518,14 +521,21 @@ export class CheckoutsDomainService {
 export interface CheckoutCartLine {
   siteId: string;
   legalEntityId: string;
+  // What the cart's currency is worth in the currency of the site's legal entity
+  exchangeRate: ExchangeRatio;
   row: CartItemRow;
 }
 
 // A cart line frozen for the checkout, with the site it ships from
-function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: CartItemRow, amounts: CartLineAmounts) {
+function toFrozenLine(
+  store: { siteId: string; legalEntityId: string; exchangeRate: ExchangeRatio },
+  row: CartItemRow,
+  amounts: CartLineAmounts,
+) {
   return {
     siteId: store.siteId,
     legalEntityId: store.legalEntityId,
+    exchangeRate: store.exchangeRate,
     offeringId: row.offeringId,
     offeringVariantId: row.offeringVariantId,
     name: variantLabel(row.offeringName, row.properties),
@@ -542,7 +552,12 @@ function toFrozenLine(store: { siteId: string; legalEntityId: string }, row: Car
 function groupByStore(lines: CheckoutLine[]): StoreShare[] {
   const shares = new Map<string, StoreShare>();
   for (const line of lines) {
-    const share = shares.get(line.siteId) ?? { siteId: line.siteId, legalEntityId: line.legalEntityId, lines: [] };
+    const share = shares.get(line.siteId) ?? {
+      siteId: line.siteId,
+      legalEntityId: line.legalEntityId,
+      exchangeRate: line.exchangeRate,
+      lines: [],
+    };
     share.lines.push(line);
     shares.set(line.siteId, share);
   }

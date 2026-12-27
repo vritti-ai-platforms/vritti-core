@@ -33,6 +33,7 @@ import {
   type SalesCreditNoteSummary,
   settlementMethodConfig,
 } from '@/schemas/customer-billing';
+import { rateOfRatio } from '@/utils/exchangeRatio';
 import { openPdf } from '@/utils/openPdf';
 import type { CustomerBillingBinding } from './bindings';
 import { CustomerBillingPaymentStatusBadge } from './CustomerBillingPaymentStatusBadge';
@@ -386,6 +387,13 @@ export const CustomerBillingDetail: React.FC<CustomerBillingDetailProps> = ({ bi
               <DetailField label="Taxable Value" type="currency" value={invoice.subtotal} />
               <DetailField label="Tax" type="currency" value={invoice.taxAmount} />
               <DetailField label="Total" type="currency" value={invoice.totalAmount} />
+              {invoice.exchangeRate.fromUnits !== invoice.exchangeRate.toUnits && (
+                <DetailField
+                  label={`Exchange Rate of 1 ${invoice.currencyCode}`}
+                  type="number"
+                  value={rateOfRatio(invoice.exchangeRate)}
+                />
+              )}
             </div>
           </CardContent>
         </Card>

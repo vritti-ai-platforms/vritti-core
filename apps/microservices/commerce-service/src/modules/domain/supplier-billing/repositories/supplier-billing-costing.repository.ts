@@ -6,6 +6,7 @@ import {
   type CostCategory,
   CostSourceTypeValues,
   type ExchangeRatio,
+  goodsReceiptItems,
   goodsReceiptLines,
   inventoryItemCosts,
   inventoryItemQuantCosts,
@@ -36,7 +37,7 @@ export type CostingSlice = {
   orderedFreePrimaryQty: number;
   orderedTotalPrice: bigint;
   orderCurrencyCode: string;
-  orderExchangeRate: ExchangeRatio;
+  receiptExchangeRate: ExchangeRatio;
   invoicedReceiptPrimaryQty: number;
   receivedPrimaryQty: number;
   quantId: string;
@@ -109,7 +110,7 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
         orderedFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
         orderedTotalPrice: purchaseOrderItems.totalPrice,
         orderCurrencyCode: purchaseOrderItems.currencyCode,
-        orderExchangeRate: purchaseOrders.exchangeRate,
+        receiptExchangeRate: sql<ExchangeRatio>`${goodsReceiptItems.exchangeRate}`,
         invoicedReceiptPrimaryQty: sql<number>`(${this.db
           .select({ total: sql`coalesce(sum(${lotLines.primaryUomQty}), 0)` })
           .from(lotLines)
@@ -124,6 +125,7 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, supplierBillingLines.purchaseOrderItemId))
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
       .innerJoin(goodsReceiptLines, invoicedReceipt(goodsReceiptLines))
+      .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.id, goodsReceiptLines.goodsReceiptItemId))
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, goodsReceiptLines.resolvedQuantId))
       .where(
         and(

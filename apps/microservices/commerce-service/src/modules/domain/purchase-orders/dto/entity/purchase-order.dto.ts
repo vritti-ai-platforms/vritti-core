@@ -31,6 +31,8 @@ export class PurchaseOrderDto {
   purchases: PurchaseRef[];
   currencyCode: string;
   exchangeRate: ExchangeRatio;
+  // Whether its goods receipts take that rate; else each takes the rate on the day it arrives
+  exchangeRateFixed: boolean;
   conversionRates: Record<string, ExchangeRatio>;
   orderDate: string;
   taxDate: string;
@@ -76,6 +78,7 @@ export class PurchaseOrderDto {
     dto.purchases = row.purchases;
     dto.currencyCode = row.currencyCode;
     dto.exchangeRate = row.exchangeRate;
+    dto.exchangeRateFixed = row.exchangeRateFixed;
     dto.conversionRates = row.conversionRates;
     dto.orderDate = row.orderDate;
     dto.taxDate = row.taxDate;

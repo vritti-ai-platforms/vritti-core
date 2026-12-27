@@ -157,6 +157,12 @@ export class PurchaseOrderResponseDto {
   exchangeRate: ExchangeRatioDto;
 
   @ApiProperty({
+    description:
+      "Whether goods receipts of the order take its rate; when not, each takes the organization's rate on the day it arrives",
+  })
+  exchangeRateFixed: boolean;
+
+  @ApiProperty({
     description: "Rates from the supplier's other currencies into the PO currency, each as whole numbers",
     example: { USD: { fromUnits: 100, toUnits: 8325 } },
     type: 'object',

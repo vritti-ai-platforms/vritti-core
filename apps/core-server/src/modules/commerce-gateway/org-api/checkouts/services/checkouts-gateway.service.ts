@@ -27,6 +27,8 @@ import { notifyUrlBaseFor } from '@/modules/payments-gateway/webhooks/payment-we
 interface CheckoutSitePayload {
   siteId: string;
   legalEntityId: string;
+  // The currency the store's legal entity keeps its books in
+  currencyCode: string;
   timezone: string;
   registrationId: string | null;
   name: string;
@@ -198,6 +200,7 @@ function toCheckoutSite(site: AppSiteRow): CheckoutSitePayload {
   return {
     siteId: site.id,
     legalEntityId: site.legalEntityId,
+    currencyCode: site.currencyCode,
     timezone: site.timezone,
     registrationId: site.registrationId,
     name: site.name,

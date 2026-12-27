@@ -214,6 +214,8 @@ export class PurchaseOrderingService {
       paymentTermId: enrollment.paymentTermId,
       currencyCode: order.currencyCode,
       exchangeRate: order.exchangeRate,
+      // Received as it is ordered, so the rate given is the one its receipt takes
+      exchangeRateFixed: true,
       orderDate: order.orderDate,
       orderDateFixed: false,
       status: PurchaseOrderStatusValues.CONFIRMED,
@@ -578,6 +580,7 @@ export class PurchaseOrderingService {
           site.exchangeRates?.get(group.key.currencyCode),
         ),
         orderDate: group.key.fixedOrderDate ?? this.todayAt(site.siteTimezone),
+        exchangeRateFixed: false,
         orderDateFixed: group.key.fixedOrderDate !== null,
         status: PurchaseOrderStatusValues.DRAFT,
         enrollment,

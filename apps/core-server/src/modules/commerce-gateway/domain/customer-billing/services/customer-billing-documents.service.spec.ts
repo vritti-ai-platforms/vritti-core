@@ -43,6 +43,7 @@ const invoice = (lineCount: number): CustomerBillingDetailResponseDto => ({
   buyerAddress: null,
   placeOfSupply: { id: 'juris-ka', name: 'Karnataka', regionCode: '29' },
   currencyCode: 'INR',
+  exchangeRate: { fromUnits: 1, toUnits: 1 },
   subtotal: inr('100.00'),
   taxAmount: inr('5.00'),
   totalAmount: inr('105.00'),

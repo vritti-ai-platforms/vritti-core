@@ -1,7 +1,7 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
-import { IsDateString, IsOptional, IsString, IsUUID, Matches, ValidateNested } from 'class-validator';
+import { IsBoolean, IsDateString, IsOptional, IsString, IsUUID, Matches, ValidateNested } from 'class-validator';
 import { ExchangeRatioDto } from '@/db/schema';
 
 export class CreatePurchaseOrderDto {
@@ -28,4 +28,8 @@ export class CreatePurchaseOrderDto {
   @ValidateNested()
   @Type(() => ExchangeRatioDto)
   exchangeRate: ExchangeRatioDto;
+
+  @IsOptional()
+  @IsBoolean()
+  exchangeRateFixed?: boolean;
 }

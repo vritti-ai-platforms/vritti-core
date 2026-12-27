@@ -126,6 +126,7 @@ export class SalesCreditNotesDomainService {
         buyerLegalName: invoice.buyerLegalName,
         buyerAddress: invoice.buyerAddress,
         currencyCode: invoice.currencyCode,
+        exchangeRate: invoice.exchangeRate,
         subtotal,
         taxAmount,
         totalAmount,

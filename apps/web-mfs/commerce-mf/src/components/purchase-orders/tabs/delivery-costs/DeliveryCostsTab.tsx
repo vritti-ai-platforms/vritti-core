@@ -14,6 +14,7 @@ import {
   DeliveryCostCalculationValues,
   DeliveryCostCategoryValues,
   type DeliveryCostReceipt,
+  isPerUnitDeliveryCost,
   type PurchaseOrderDeliveryCost,
 } from '@/schemas/delivery-costs';
 import type { PurchaseOrderDetail } from '@/schemas/purchase-orders';
@@ -30,6 +31,14 @@ interface DeliveryCostsTabProps {
 
 const INTERNAL_ORDER_TIP =
   "An order to one of our own sites is priced by that company's catalog and carries no delivery costs.";
+
+// Why a line takes nothing of a cost charged per unit
+function notCountedText(cost: PurchaseOrderDeliveryCost): string {
+  if (cost.calculation === DeliveryCostCalculationValues.PER_QUANTITY) return `Cannot be counted in ${cost.uomSymbol}`;
+  return cost.calculation === DeliveryCostCalculationValues.PER_VOLUME
+    ? 'The item has no volume'
+    : 'The item has no weight';
+}
 
 // Where a cost on the order came from, in a few words
 function sourceOf(cost: PurchaseOrderDeliveryCost): string {
@@ -189,10 +198,10 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                     <li key={line.purchaseOrderItemId} className="flex items-center justify-between gap-4 py-1.5">
                       <span>{line.itemName}</span>
                       <span className="flex items-center gap-3">
-                        {cost.calculation === DeliveryCostCalculationValues.PER_QUANTITY && (
+                        {isPerUnitDeliveryCost(cost.calculation) && (
                           <span className="text-xs text-muted-foreground">
                             {line.basisQuantity === null
-                              ? `Cannot be counted in ${cost.uomSymbol}`
+                              ? notCountedText(cost)
                               : `${fmt.number(line.basisQuantity).primary} ${cost.uomSymbol}`}
                           </span>
                         )}

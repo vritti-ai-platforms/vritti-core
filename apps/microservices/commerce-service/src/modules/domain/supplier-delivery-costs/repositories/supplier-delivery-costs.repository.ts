@@ -6,8 +6,11 @@ import {
   type CostCategory,
   type DeliveryCostCalculation,
   type DeliveryCostScale,
+  type DeliveryCostUnit,
   deliveryCostScalesOf,
   inventoryItems,
+  inventoryItemUomConversions,
+  type LineMeasureFigures,
   type NewSupplierDeliveryCostScale,
   parties,
   type SupplierDeliveryCost,
@@ -17,7 +20,9 @@ import {
   supplierItems,
   supplierPoEnrollments,
   suppliers,
+  type UomMeasure,
   uom,
+  uomDimensions,
 } from '@/db/schema';
 import type { SupplierDeliveryCostView } from '../dto/entity/supplier-delivery-cost.dto';
 
@@ -37,7 +42,10 @@ export type DeliveryCostKey = {
 export type ItemDeliveryCostTerm = SupplierDeliveryCost & {
   scales: DeliveryCostScale[];
   stockUnitsPerLineUnit: string | null;
-  stockUnitsPerCostUnit: string | null;
+  // The term's own unit as the item meets it; null for a term with no unit
+  costUnit: DeliveryCostUnit | null;
+  // What the item weighs and fills, a stock unit of it and one of the unit asked for
+  figures: LineMeasureFigures;
   supplierCurrencyCode: string | null;
 };
 
@@ -111,29 +119,46 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
 
   // The delivery costs in force on a day that the given suppliers charge in a purchasing organization on an item
   // ordered in a unit: those for everything ordered from them and those for that item in that unit
-  findTermsForItem(filter: {
+  async findTermsForItem(filter: {
     supplierIds: string[];
     purchasingOrgId: string;
     inventoryItemId: string;
     uomId: string;
     onDate: string;
   }): Promise<ItemDeliveryCostTerm[]> {
-    if (filter.supplierIds.length === 0) return Promise.resolve([]);
+    if (filter.supplierIds.length === 0) return [];
     const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
-    return this.db
+    const rows = await this.db
       .select({
-        ...getColumns(supplierDeliveryCosts),
+        term: getColumns(supplierDeliveryCosts),
         scales: deliveryCostScalesOf(supplierDeliveryCosts.id),
         stockUnitsPerLineUnit: stockUnitsPerUnit(item, lineUnit),
         stockUnitsPerCostUnit: sql<
           string | null
         >`case when ${supplierDeliveryCosts.uomId} is null then null else ${stockUnitsPerUnit(item, uom)} end`,
+        costUnitMeasure: uomDimensions.measure,
+        costUnitMeasureBaseSize: uomDimensions.measureBaseSize,
+        costUnitBaseUomQty: uom.baseUomQty,
+        costUnitUomQty: uom.uomQty,
+        weight: inventoryItems.weight,
+        netWeight: inventoryItems.netWeight,
+        volume: inventoryItems.volume,
+        packWeight: inventoryItemUomConversions.weight,
+        packVolume: inventoryItemUomConversions.volume,
         supplierCurrencyCode: supplierPoEnrollments.currencyCode,
       })
       .from(supplierDeliveryCosts)
       .innerJoin(inventoryItems, eq(inventoryItems.id, filter.inventoryItemId))
       .innerJoin(lineUnit, eq(lineUnit.id, filter.uomId))
+      .leftJoin(
+        inventoryItemUomConversions,
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, filter.inventoryItemId),
+          eq(inventoryItemUomConversions.uomId, filter.uomId),
+        ),
+      )
       .leftJoin(uom, eq(uom.id, supplierDeliveryCosts.uomId))
+      .leftJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
       .leftJoin(supplierItems, eq(supplierItems.id, supplierDeliveryCosts.supplierItemId))
       .leftJoin(
         supplierPoEnrollments,
@@ -154,6 +179,30 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
           ),
         ),
       );
+    return rows.map((row) => ({
+      ...row.term,
+      scales: row.scales,
+      stockUnitsPerLineUnit: row.stockUnitsPerLineUnit,
+      costUnit:
+        row.costUnitBaseUomQty === null || row.costUnitUomQty === null
+          ? null
+          : {
+              stockUnitsPerUnit: row.stockUnitsPerCostUnit,
+              measure: row.costUnitMeasure,
+              measureBaseSize: row.costUnitMeasureBaseSize,
+              baseUomQty: row.costUnitBaseUomQty,
+              uomQty: row.costUnitUomQty,
+            },
+      figures: {
+        weight: row.weight,
+        netWeight: row.netWeight,
+        volume: row.volume,
+        packWeight: row.packWeight,
+        packVolume: row.packVolume,
+        stockUnitsPerPack: row.stockUnitsPerLineUnit,
+      },
+      supplierCurrencyCode: row.supplierCurrencyCode,
+    }));
   }
 
   // Whether a purchasing organization orders from a supplier
@@ -177,9 +226,15 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
     return count > 0;
   }
 
-  // Whether a unit exists in the organization
-  async unitExists(uomId: string): Promise<boolean> {
-    return (await this.db.$count(uom, eq(uom.id, uomId))) > 0;
+  // What a unit measures, weight or volume or neither; nothing when the organization has no such unit
+  async findUnitMeasure(uomId: string): Promise<{ measure: UomMeasure | null } | undefined> {
+    const [unit] = await this.db
+      .select({ measure: uomDimensions.measure })
+      .from(uom)
+      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .where(eq(uom.id, uomId))
+      .limit(1);
+    return unit;
   }
 
   private selection(today: string) {
