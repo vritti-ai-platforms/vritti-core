@@ -29,19 +29,25 @@ import {
   type SupplierItemPrice,
   type SupplierPriceScale,
   supplierItemLastOrders,
+  supplierItemPriceScales,
   supplierItemPrices,
   supplierItems,
   supplierPoEnrollments,
+  supplierPriceScalesOf,
   suppliers,
   uom,
 } from '@/db/schema';
+
+// A price with its quantity breaks, lowest quantity first
+export type PriceWithScales = SupplierItemPrice & { scales: SupplierPriceScale[] };
 
 export type SupplierItemPriceRow = SupplierItemPrice & { mrpAmount: bigint | null };
 
 export type PriceInForceRow = Pick<
   SupplierItemPrice,
-  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'scales' | 'validFrom'
+  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
 > & {
+  scales: SupplierPriceScale[];
   supplierId: string;
   uomId: string;
   uomSymbol: string;
@@ -194,10 +200,10 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
 
   // Resolves the price a site pays in a purchasing organization on a date: the named MRP's (the item's current when none
   // is named) before the one for any MRP, then its own before the one for all its sites
-  async resolvePrice(supplierItemId: string, at: PriceAtSite, onDate?: string): Promise<SupplierItemPrice | undefined> {
+  async resolvePrice(supplierItemId: string, at: PriceAtSite, onDate?: string): Promise<PriceWithScales | undefined> {
     const dateExpr = onDate ? sql`${onDate}::date` : sql`CURRENT_DATE`;
     const [row] = await this.db
-      .select()
+      .select(this.withScales())
       .from(supplierItemPrices)
       .where(
         and(
@@ -209,7 +215,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
       )
       .orderBy(mrpRank(supplierItemPrices, at.mrpId), sitePreference(), desc(supplierItemPrices.validFrom))
       .limit(1);
-    return row as SupplierItemPrice | undefined;
+    return row;
   }
 
   // Every price in force on the day (today when none is given) that the site reads for the suppliers' items of an
@@ -230,7 +236,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         currencyCode: supplierItemPrices.currencyCode,
         schemeBuyQty: supplierItemPrices.schemeBuyQty,
         schemeFreeQty: supplierItemPrices.schemeFreeQty,
-        scales: supplierItemPrices.scales,
+        scales: supplierPriceScalesOf(supplierItemPrices.id),
         validFrom: supplierItemPrices.validFrom,
         supplierId: supplierItems.supplierId,
         uomId: supplierItems.uomId,
@@ -384,9 +390,13 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Loads a single price row by id
-  async findPriceById(id: string): Promise<SupplierItemPrice | undefined> {
-    const [row] = await this.db.select().from(supplierItemPrices).where(eq(supplierItemPrices.id, id)).limit(1);
-    return row as SupplierItemPrice | undefined;
+  async findPriceById(id: string): Promise<PriceWithScales | undefined> {
+    const [row] = await this.db
+      .select(this.withScales())
+      .from(supplierItemPrices)
+      .where(eq(supplierItemPrices.id, id))
+      .limit(1);
+    return row;
   }
 
   // Returns the stratum's row that was delimited to exactly the day before the given validity start
@@ -414,9 +424,32 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
     await this.db.update(supplierItemPrices).set(data).where(eq(supplierItemPrices.id, id));
   }
 
+  // Replaces a price's quantity breaks with the ones given, none when empty
+  async setScales(
+    price: Pick<SupplierItemPrice, 'id' | 'purchasingOrganizationId' | 'siteId'>,
+    scales: SupplierPriceScale[],
+  ): Promise<void> {
+    await this.db.delete(supplierItemPriceScales).where(eq(supplierItemPriceScales.priceId, price.id));
+    if (scales.length === 0) return;
+    await this.db.insert(supplierItemPriceScales).values(
+      scales.map((scale) => ({
+        purchasingOrganizationId: price.purchasingOrganizationId,
+        siteId: price.siteId,
+        priceId: price.id,
+        fromQty: scale.fromQty,
+        unitPrice: BigInt(scale.unitPrice),
+      })),
+    );
+  }
+
   // Deletes a price row by id
   async deletePriceRow(id: string): Promise<void> {
     await this.db.delete(supplierItemPrices).where(eq(supplierItemPrices.id, id));
+  }
+
+  // A price's columns with its quantity breaks beside them
+  private withScales() {
+    return { ...getColumns(supplierItemPrices), scales: supplierPriceScalesOf(supplierItemPrices.id) };
   }
 
   // Returns true when a price row exists matching the condition

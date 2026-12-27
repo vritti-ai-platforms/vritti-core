@@ -45,7 +45,9 @@ export class SupplierItemPriceDto {
   createdAt: string;
 
   // Maps a SupplierItemPrice entity to a SupplierItemPriceDto using the parent item's currency
-  static from(entity: SupplierItemPrice & { mrpAmount?: bigint | null }): SupplierItemPriceDto {
+  static from(
+    entity: SupplierItemPrice & { mrpAmount?: bigint | null; scales: SupplierPriceScale[] },
+  ): SupplierItemPriceDto {
     const dto = new SupplierItemPriceDto();
     dto.id = entity.id;
     dto.supplierItemId = entity.supplierItemId;

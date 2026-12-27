@@ -2,12 +2,13 @@ import { and, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
+  check,
   date,
   decimal,
   index,
-  jsonb,
   QueryBuilder,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
   varchar,
@@ -24,8 +25,8 @@ import { inventoryItemMrps, mrpStratum } from './inventory-item-mrps';
 import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
 
-// One quantity break of a supplier's price: ordering at least this much of the supplier item's unit brings the unit
-// price to this, in minor units of the price's currency written as text; a price keeps them lowest quantity first
+// One quantity break of a price as code reads it beside its price: ordering at least this much of the unit brings the
+// unit price to this, in minor units of the price's currency written as text; lowest quantity first
 export interface SupplierPriceScale {
   fromQty: number;
   unitPrice: string;
@@ -48,7 +49,6 @@ export const supplierItemPrices = commerceSchema.table(
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
-    scales: jsonb('scales').$type<SupplierPriceScale[]>().notNull().default([]),
     validFrom: date('valid_from', { mode: 'string' }).notNull(),
     validTo: date('valid_to', { mode: 'string' }),
     source: supplierPriceSourceEnum('source').notNull().default('MANUAL'),
@@ -79,6 +79,41 @@ export const supplierItemPrices = commerceSchema.table(
     ...purchasingOrgOwnedPolicies({ siteRows: true }),
   ],
 );
+
+export const supplierItemPriceScales = commerceSchema.table(
+  'supplier_item_price_scales',
+  {
+    id: uuid('id').primaryKey().default(sql`uuidv7()`),
+    organizationId: organizationIdColumn(),
+    purchasingOrganizationId: purchasingOrganizationIdColumn().notNull(),
+    siteId: uuid('site_id'),
+    priceId: uuid('price_id')
+      .notNull()
+      .references(() => supplierItemPrices.id, { onDelete: 'cascade' }),
+    fromQty: decimal('from_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    unique('uq_supplier_item_price_scales_from').on(table.priceId, table.fromQty),
+    index('idx_supplier_item_price_scales_purchasing_org').on(table.purchasingOrganizationId),
+    index('idx_supplier_item_price_scales_site').on(table.siteId),
+    check('supplier_item_price_scales_from_qty_chk', sql`${table.fromQty} > 0`),
+    check('supplier_item_price_scales_unit_price_chk', sql`${table.unitPrice} > 0`),
+    ...purchasingOrgOwnedPolicies({ siteRows: true }),
+  ],
+);
+
+export type SupplierItemPriceScale = typeof supplierItemPriceScales.$inferSelect;
+export type NewSupplierItemPriceScale = typeof supplierItemPriceScales.$inferInsert;
+
+// A price's quantity breaks, lowest quantity first, read beside the price in the same query
+export function supplierPriceScalesOf(priceId: AnyPgColumn): SQL<SupplierPriceScale[]> {
+  // Nested so the columns keep their table names: drizzle writes the columns a select field names directly without
+  // them when the query reads one table, which would turn the outer id into the breaks' own
+  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierItemPriceScales.fromQty}, 'unitPrice', ${supplierItemPriceScales.unitPrice}::text) order by ${supplierItemPriceScales.fromQty}), '[]'::jsonb) from ${supplierItemPriceScales} where ${supplierItemPriceScales.priceId} = ${priceId}`;
+  return sql<SupplierPriceScale[]>`(${breaks})`;
+}
 
 export type SupplierItemPrice = typeof supplierItemPrices.$inferSelect;
 export type NewSupplierItemPrice = typeof supplierItemPrices.$inferInsert;

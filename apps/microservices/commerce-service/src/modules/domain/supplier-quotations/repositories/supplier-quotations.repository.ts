@@ -22,9 +22,11 @@ import {
   type NewSupplierQuotationItem,
   parties,
   purchases,
+  quotationItemScalesOf,
   type SupplierPriceScale,
   type SupplierQuotation,
   type SupplierQuotationItem,
+  supplierQuotationItemScales,
   supplierQuotationItems,
   supplierQuotationPostingChanges,
   supplierQuotations,
@@ -40,6 +42,7 @@ export type SupplierQuotationCounts = {
 };
 
 export type SupplierQuotationItemRow = SupplierQuotationItem & {
+  scales: SupplierPriceScale[];
   inventoryItemName: string;
   uomSymbol: string;
   currencyCode: string;
@@ -286,7 +289,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         unitPrice: supplierQuotationItems.unitPrice,
         schemeBuyQty: supplierQuotationItems.schemeBuyQty,
         schemeFreeQty: supplierQuotationItems.schemeFreeQty,
-        scales: supplierQuotationItems.scales,
+        scales: quotationItemScalesOf(supplierQuotationItems.id),
       },
       joins: [
         {
@@ -405,6 +408,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     const rows = await this.db
       .select({
         ...getColumns(supplierQuotationItems),
+        scales: quotationItemScalesOf(supplierQuotationItems.id),
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
         currencyCode: supplierQuotations.currencyCode,
@@ -465,6 +469,23 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
 
   async updateItem(id: string, data: Partial<NewSupplierQuotationItem>): Promise<void> {
     await this.db.update(supplierQuotationItems).set(data).where(eq(supplierQuotationItems.id, id));
+  }
+
+  // Replaces a quotation line's quantity breaks with the ones given, none when empty
+  async setItemScales(
+    item: Pick<SupplierQuotationItem, 'id' | 'quotationId'>,
+    scales: SupplierPriceScale[],
+  ): Promise<void> {
+    await this.db.delete(supplierQuotationItemScales).where(eq(supplierQuotationItemScales.quotationItemId, item.id));
+    if (scales.length === 0) return;
+    await this.db.insert(supplierQuotationItemScales).values(
+      scales.map((scale) => ({
+        quotationId: item.quotationId,
+        quotationItemId: item.id,
+        fromQty: scale.fromQty,
+        unitPrice: BigInt(scale.unitPrice),
+      })),
+    );
   }
 
   async deleteItem(id: string): Promise<void> {

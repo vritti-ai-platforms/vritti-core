@@ -59,6 +59,7 @@ import {
   type PriceScope,
   type PriceStartingOnRow,
   type PriceStratum,
+  type PriceWithScales,
   type RankedPrice,
   SupplierItemPricesDomainRepository,
 } from '../repositories/supplier-item-prices.repository';
@@ -92,8 +93,11 @@ export interface PostedQuotationPrice {
 // `lastOrder` then names the order
 export type OrderLinePrice = Pick<
   SupplierItemPrice,
-  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'scales'
-> & { lastOrder: LastOrderRefDto | null };
+  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty'
+> & {
+  scales: SupplierPriceScale[];
+  lastOrder: LastOrderRefDto | null;
+};
 
 export interface AddSupplierItemPriceInput {
   unitPrice: bigint;
@@ -226,15 +230,13 @@ export class SupplierItemPricesDomainService {
       await this.assertMrpMatches(existing.mrpId, context, update.currencyCode);
     }
     // Quantity breaks are in the price's currency, so a change of currency needs them given again
-    if (dto.scales !== undefined) {
-      update.scales = SupplierItemPricesDomainService.scalesOf(
-        dto.scales,
-        update.currencyCode ? update.currencyCode : existing.currencyCode,
-      );
-    } else if (update.currencyCode && update.currencyCode !== existing.currencyCode && existing.scales.length > 0) {
+    const priceCurrency = update.currencyCode ? update.currencyCode : existing.currencyCode;
+    const scales =
+      dto.scales === undefined ? undefined : SupplierItemPricesDomainService.scalesOf(dto.scales, priceCurrency);
+    if (scales === undefined && priceCurrency !== existing.currencyCode && existing.scales.length > 0) {
       throw new BadRequestException({
         label: 'Quantity Breaks In Another Currency',
-        detail: `This price has quantity breaks in ${existing.currencyCode}. Give them again in ${update.currencyCode}.`,
+        detail: `This price has quantity breaks in ${existing.currencyCode}. Give them again in ${priceCurrency}.`,
         errors: [{ field: 'scales', message: `Still in ${existing.currencyCode}` }],
       });
     }
@@ -251,11 +253,12 @@ export class SupplierItemPricesDomainService {
       update.validTo = dto.validTo;
     }
 
-    if (Object.keys(update).length === 0) {
+    if (Object.keys(update).length === 0 && scales === undefined) {
       return { success: true, message: 'No changes to apply.' };
     }
 
-    await this.repository.updatePriceRow(dto.id, update);
+    if (Object.keys(update).length > 0) await this.repository.updatePriceRow(dto.id, update);
+    if (scales !== undefined) await this.repository.setScales(existing, scales);
     return { success: true, message: 'Price updated successfully.' };
   }
 
@@ -674,7 +677,7 @@ export class SupplierItemPricesDomainService {
     stratum: PriceStratum,
     supplierItemId: string,
     data: AddSupplierItemPriceInput,
-  ): Promise<SupplierItemPrice> {
+  ): Promise<PriceWithScales> {
     const conflict = await this.repository.hasPriceOnOrAfter(supplierItemId, stratum, data.validFrom);
     if (conflict) {
       throw new BadRequestException({
@@ -684,7 +687,8 @@ export class SupplierItemPricesDomainService {
       });
     }
     await this.repository.closeOpenPrice(supplierItemId, stratum, data.validFrom);
-    return this.repository.create({
+    const scales = data.scales ? data.scales : [];
+    const row = await this.repository.create({
       purchasingOrganizationId: stratum.purchasingOrgId,
       siteId: stratum.siteId,
       supplierItemId,
@@ -693,12 +697,13 @@ export class SupplierItemPricesDomainService {
       mrpId: stratum.mrpId,
       schemeBuyQty: data.schemeBuyQty,
       schemeFreeQty: data.schemeFreeQty,
-      scales: data.scales,
       validFrom: data.validFrom,
       validTo: data.validTo,
       source: data.source,
       note: data.note,
     });
+    await this.repository.setScales(row, scales);
+    return { ...row, scales };
   }
 
   // The price the stratum paid on the day a new price takes over: its own, else, for a site, the price for every site
@@ -728,7 +733,7 @@ export class SupplierItemPricesDomainService {
     const endBeforeNext = next ? SupplierItemPricesDomainService.dayBefore(next.validFrom) : null;
     const validTo = SupplierItemPricesDomainService.earlierEnd(validity.validTo, endBeforeNext);
     await this.repository.closePriceCovering(line.supplierItemId, stratum, validity.validFrom);
-    return this.repository.create({
+    const row = await this.repository.create({
       purchasingOrganizationId: stratum.purchasingOrgId,
       siteId: stratum.siteId,
       supplierItemId: line.supplierItemId,
@@ -737,12 +742,13 @@ export class SupplierItemPricesDomainService {
       mrpId: stratum.mrpId,
       schemeBuyQty: line.schemeBuyQty,
       schemeFreeQty: line.schemeFreeQty,
-      scales: line.scales,
       validFrom: validity.validFrom,
       validTo,
       source: SupplierPriceSourceValues.QUOTATION,
       note: validity.note,
     });
+    await this.repository.setScales(row, line.scales);
+    return row;
   }
 
   // Returns the earlier of two end dates, an open end being the latest
@@ -868,7 +874,7 @@ export class SupplierItemPricesDomainService {
   // One price line: its prices placed by how specific each is, and the one it pays on the as-of day
   private static timelineRow(
     line: PriceTimelineLineRow,
-    prices: SupplierItemPrice[],
+    prices: PriceWithScales[],
     rank: (price: SupplierItemPrice) => number,
     asOf: string,
   ): PriceTimelineRowDto {
