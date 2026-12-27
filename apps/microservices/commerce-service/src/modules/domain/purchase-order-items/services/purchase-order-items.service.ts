@@ -16,7 +16,10 @@ import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions }
 import { isBefore, parseISO } from 'date-fns';
 import {
   computeFreeQty,
+  type FrozenPriceStep,
   inventoryItems,
+  type LinePriceSource,
+  LinePriceSourceValues,
   type PurchaseOrder,
   type PurchaseOrderItem,
   type PurchaseOrderScheduleLine,
@@ -61,6 +64,8 @@ export interface NewPurchaseOrderLine {
   primaryUomQty: number;
   scheme: FreeGoodsScheme;
   supplierCurrencies: string[];
+  // Where the entered price came from
+  priceSource: LinePriceSource;
 }
 
 export interface OrderedPurchaseOrderLine {
@@ -68,6 +73,8 @@ export interface OrderedPurchaseOrderLine {
   uomId: string;
   mrpId: string | null;
   unitPrice: bigint | CurrencyAmountDto;
+  // Where the price came from; null when the line carries none, or it is not known
+  priceSource: LinePriceSource | null;
   scheme: FreeGoodsScheme;
   scheduleLines: AllocationScheduledQuantity[];
 }
@@ -91,6 +98,12 @@ export interface PurchaseOrderItemInvoicingMove {
 }
 
 export type CounterDirection = 'apply' | 'reverse';
+
+// What the supplying company's catalog charges for a PO line: the price of a stock unit and the steps that came to it
+export interface CatalogLinePrice {
+  stockUnitPrice: bigint;
+  priceSteps: FrozenPriceStep[];
+}
 
 @Injectable()
 export class PurchaseOrderItemsDomainService {
@@ -166,6 +179,7 @@ export class PurchaseOrderItemsDomainService {
       primaryUomQty: line.primaryUomQty,
       ...this.lineAmounts(unitPrice, dto.uomQty, line.primaryUomQty),
       isEstimatedPrice: dto.isEstimatedPrice ?? false,
+      priceSource: line.priceSource,
       currencyCode: po.currencyCode,
       sourceCurrencyCode: isQuotedInPoCurrency ? null : quotedCurrency,
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
@@ -227,6 +241,7 @@ export class PurchaseOrderItemsDomainService {
         uomQty: scheduled.uomQty,
         primaryUomQty: scheduled.primaryUomQty,
         ...this.lineAmounts(unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
+        priceSource: line.priceSource,
         currencyCode: po.currencyCode,
         sourceCurrencyCode: null,
         sourceUnitPrice: null,
@@ -309,6 +324,8 @@ export class PurchaseOrderItemsDomainService {
       primaryUomQty: line.primaryUomQty,
       ...this.lineAmounts(unitPrice, uomQty, line.primaryUomQty),
       isEstimatedPrice: dto.isEstimatedPrice ?? item.isEstimatedPrice,
+      // A price changed here is one entered by hand
+      priceSource: unitPrice === item.unitPrice ? item.priceSource : LinePriceSourceValues.MANUAL,
       sourceCurrencyCode: isQuotedInPoCurrency ? null : quotedCurrency,
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
       ...this.schemeColumns(line.scheme, uomQty, line.primaryUomQty),
@@ -361,12 +378,27 @@ export class PurchaseOrderItemsDomainService {
   }
 
   // Prices a PO's lines to one of our sites at what the supplying company's catalog charges per stock unit, which is
-  // what its billing will charge, in the caller's transaction
-  setCatalogPrices(
+  // what its billing will charge, and keeps the steps of the pricing scheme that priced each, in the caller's
+  // transaction
+  async setCatalogPrices(
     lines: Pick<PurchaseOrderItem, 'id' | 'uomQty' | 'primaryUomQty'>[],
-    stockUnitPrices: Map<string, bigint>,
+    sales: Map<string, CatalogLinePrice>,
   ): Promise<void> {
-    return this.setStockUnitPrices(lines, stockUnitPrices, false);
+    for (const line of lines) {
+      const sale = sales.get(line.id);
+      if (!sale) continue;
+      await this.repository.update(line.id, {
+        ...this.stockUnitAmounts(line, sale.stockUnitPrice),
+        isEstimatedPrice: false,
+        priceSteps: sale.priceSteps,
+        priceSource: LinePriceSourceValues.CATALOG,
+      });
+    }
+  }
+
+  // Forgets the catalog steps on a PO's lines once the catalog no longer prices them, in the caller's transaction
+  clearCatalogPrices(purchaseOrderId: string): Promise<void> {
+    return this.repository.clearPriceSteps(purchaseOrderId);
   }
 
   // Prices a PO's lines to one of our sites at what their latest billing charged per stock unit, no longer an estimate,
@@ -561,18 +593,23 @@ export class PurchaseOrderItemsDomainService {
     for (const line of lines) {
       const stockUnitPrice = stockUnitPrices.get(line.id);
       if (stockUnitPrice === undefined) continue;
-      const unitPrice = BigInt(
-        new Decimal(stockUnitPrice.toString())
-          .times(line.primaryUomQty)
-          .dividedBy(line.uomQty)
-          .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-          .toFixed(0),
-      );
-      await this.repository.update(line.id, {
-        ...this.lineAmounts(unitPrice, line.uomQty, line.primaryUomQty),
-        isEstimatedPrice,
-      });
+      await this.repository.update(line.id, { ...this.stockUnitAmounts(line, stockUnitPrice), isEstimatedPrice });
     }
+  }
+
+  // A line's amounts at a price per stock unit, in its own unit
+  private stockUnitAmounts(
+    line: Pick<PurchaseOrderItem, 'uomQty' | 'primaryUomQty'>,
+    stockUnitPrice: bigint,
+  ): Pick<PurchaseOrderItem, 'unitPrice' | 'totalPrice' | 'primaryUomUnitPrice'> {
+    const unitPrice = BigInt(
+      new Decimal(stockUnitPrice.toString())
+        .times(line.primaryUomQty)
+        .dividedBy(line.uomQty)
+        .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+        .toFixed(0),
+    );
+    return this.lineAmounts(unitPrice, line.uomQty, line.primaryUomQty);
   }
 
   // Prices a line in the PO currency: its total and its price per primary unit

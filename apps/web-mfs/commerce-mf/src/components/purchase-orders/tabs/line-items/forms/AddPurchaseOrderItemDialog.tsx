@@ -5,6 +5,7 @@ import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parse } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -15,6 +16,7 @@ import { FreeQtyPreview } from '@/components/FreeQtyPreview';
 import {
   type AddPurchaseOrderItemFormData,
   buildAddPurchaseOrderItemSchema,
+  OWN_SITE_PRICE_TIP,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
 import { UomPickerModeValues } from '@/schemas/uom';
@@ -49,7 +51,11 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
   const isForeign = itemCurrency !== purchaseOrder.currencyCode;
   const storedRate = purchaseOrder.conversionRates[itemCurrency];
 
-  const schema = useMemo(() => buildAddPurchaseOrderItemSchema(purchaseOrder.orderDate), [purchaseOrder.orderDate]);
+  const toOwnSite = purchaseOrder.supplyingSiteId !== null;
+  const schema = useMemo(
+    () => buildAddPurchaseOrderItemSchema(purchaseOrder.orderDate, toOwnSite),
+    [purchaseOrder.orderDate, toOwnSite],
+  );
   const form = useForm<AddPurchaseOrderItemFormData>({
     resolver: zodResolver(schema),
     defaultValues: { uomQty: 0, isEstimatedPrice: false, hasScheme: false },
@@ -72,6 +78,9 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     });
   const { data: defaults } = binding.useItemDefaults(purchaseOrder.id, inventoryItemId, uomId, mrpId);
   const minOrder = defaults?.minOrderQuantity ?? undefined;
+  // The order the defaulted price is read from when the supplier's item has no price in force
+  const lastOrder = defaults ? defaults.unitPriceLastOrder : null;
+  const fmt = useFormatters();
   const belowMinOrder = minOrder != null && Number(uomQty) > 0 && Number(uomQty) < minOrder;
   const freeQtyPreview = computeFreeQty(uomQty, schemeBuyQty, schemeFreeQty, hasScheme);
 
@@ -127,7 +136,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
             : { mrpId: null }
           : { mrpId: data.mrpId ?? null }),
         uomQty: data.uomQty,
-        unitPrice: data.unitPrice as CurrencyValue,
+        ...(toOwnSite ? {} : { unitPrice: data.unitPrice as CurrencyValue }),
         isEstimatedPrice: data.isEstimatedPrice,
         conversionRate: data.rateCurrency ? data.conversionRate : undefined,
         schemeBuyQty: data.schemeBuyQty,
@@ -221,11 +230,20 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           label={isForeign ? `Unit Price (${itemCurrency})` : 'Unit Price'}
           currencyCode={itemCurrency}
           placeholder="Enter unit price"
+          description={
+            lastOrder && unitPrice?.value === defaults?.unitPrice?.value
+              ? `No price in force: from last order ${lastOrder.poNumber} of ${fmt.date(lastOrder.orderDate).primary}`
+              : undefined
+          }
+          disabled={toOwnSite}
+          disabledTip={OWN_SITE_PRICE_TIP}
         />
         <Switch
           name="isEstimatedPrice"
           label="Estimated price"
           description="The supplier's invoice brings the actual price."
+          disabled={toOwnSite}
+          disabledTip={OWN_SITE_PRICE_TIP}
         />
         {isForeign && !storedRate && (
           <TextField
@@ -261,7 +279,13 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 
       <FormSection title="Free Goods Scheme" contentClassName="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="sm:col-span-3">
-          <Switch name="hasScheme" label="Free goods scheme" description="Supplier ships bonus units on this item." />
+          <Switch
+            name="hasScheme"
+            label="Free goods scheme"
+            description="Supplier ships bonus units on this item."
+            disabled={toOwnSite}
+            disabledTip={OWN_SITE_PRICE_TIP}
+          />
         </div>
         {hasScheme && (
           <>

@@ -18,7 +18,9 @@ import { SupplierBillingDomainModule } from '@domain/supplier-billing/supplier-b
 import { SupplierLeEnrollmentsDomainModule } from '@domain/supplier-le-enrollments/supplier-le-enrollments.module';
 import { TaxGroupsDomainModule } from '@domain/tax-groups/tax-groups.module';
 import { TransportDocumentRulesDomainModule } from '@domain/transport-document-rules/transport-document-rules.module';
+import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
+import { InternalSupplyController } from './internal-supply.controller';
 import { InternalShipmentsService } from './services/internal-shipments.service';
 import { InternalSupplyService } from './services/internal-supply.service';
 import { OutboundDeliveryReversalsService } from './services/outbound-delivery-reversals.service';
@@ -47,7 +49,9 @@ import { TransportDocumentsService } from './services/transport-documents.servic
     TaxGroupsDomainModule,
     CatalogsDomainModule,
     InventoryItemSitesDomainModule,
+    UomConversionsDomainModule,
   ],
+  controllers: [InternalSupplyController],
   providers: [
     InternalSupplyService,
     InternalShipmentsService,

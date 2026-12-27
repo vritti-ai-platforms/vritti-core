@@ -8,7 +8,8 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { priceScalesSection } from '@/components/suppliers/forms/priceScalesSection';
 import { useAddQuotationItem, useUpdateQuotationItem } from '@/hooks/purchasing-org/quotations';
 import { InventoryItemMrpPickerModeValues } from '@/schemas/inventory-item-mrp';
 import { InventoryItemPickerModeValues } from '@/schemas/inventory-items';
@@ -18,7 +19,7 @@ import {
   type QuotationItemFormData,
   type QuotationItemPayload,
 } from '@/schemas/quotations';
-import { SupplierItemPickerModeValues } from '@/schemas/suppliers';
+import { priceScalesPayload, SupplierItemPickerModeValues } from '@/schemas/suppliers';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
@@ -60,9 +61,11 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
           mrpId: item.mrpId ?? undefined,
           schemeBuyQty: item.schemeBuyQty,
           schemeFreeQty: item.schemeFreeQty,
+          scales: item.scales,
         }
-      : { supplierItemCode: '' },
+      : { supplierItemCode: '', scales: [] },
   });
+  const scales = useFieldArray({ control: form.control, name: 'scales', keyName: '_key' });
   // The item scopes the unit choices; the unit names what the price and MRP are per
   const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
   const uomId = useWatch({ control: form.control, name: 'uomId' });
@@ -84,6 +87,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
     mrp: data.mrp?.value ? (data.mrp as QuotationItemPayload['unitPrice']) : null,
     schemeBuyQty: data.schemeBuyQty ?? null,
     schemeFreeQty: data.schemeFreeQty ?? null,
+    scales: priceScalesPayload(data.scales, currencyCode),
   });
 
   // A new item or unit starts without an MRP
@@ -218,6 +222,13 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
             />
           )}
         </FormSection>
+
+        {priceScalesSection({
+          rows: scales.fields,
+          onAdd: () => scales.append({ fromQty: null, unitPrice: undefined }),
+          onRemove: scales.remove,
+          currencyCode,
+        })}
 
         <FormSection title="Free Goods Scheme">
           <TextField name="schemeBuyQty" label="Buy Qty" type="number" integer positive placeholder="e.g. 10" />

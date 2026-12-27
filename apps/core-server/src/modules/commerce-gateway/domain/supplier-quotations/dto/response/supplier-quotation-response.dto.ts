@@ -8,6 +8,7 @@ import {
 export const SUPPLIER_QUOTATION_STATUSES = ['DRAFT', 'POSTED'] as const;
 export type SupplierQuotationStatus = (typeof SUPPLIER_QUOTATION_STATUSES)[number];
 
+import { PriceScaleResponseDto } from '../../../supplier-item-prices/dto/response/supplier-item-price-response.dto';
 export class SupplierQuotationResponseDto {
   @ApiProperty({ description: 'Quotation ID' })
   id: string;
@@ -135,6 +136,12 @@ export class SupplierQuotationItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Scheme free quantity', type: Number, nullable: true })
   schemeFreeQty: number | null;
+
+  @ApiProperty({
+    type: () => [PriceScaleResponseDto],
+    description: "The quoted price's quantity breaks, lowest quantity first; empty when it has none",
+  })
+  scales: PriceScaleResponseDto[];
 
   @ApiProperty({
     description: "What stops the line being posted; empty when nothing does or it's posted",

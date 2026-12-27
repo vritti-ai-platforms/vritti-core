@@ -322,6 +322,13 @@ export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
   PURCHASE_ORDER: 'Purchase Order',
 };
 
+// One quantity break of a supplier's price: ordering at least this much of the supplier item's unit brings the unit
+// price to this
+export interface PriceScale {
+  fromQty: number;
+  unitPrice: CurrencyValue;
+}
+
 export interface SupplierItemPriceRow {
   id: string;
   supplierItemId: string;
@@ -334,6 +341,7 @@ export interface SupplierItemPriceRow {
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  scales: PriceScale[];
   validFrom: string;
   validTo: string | null;
   source: SupplierPriceSource;
@@ -351,6 +359,7 @@ export interface PriceTimelineSpan {
   unitPrice: CurrencyValue;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  scales: PriceScale[];
   // Whether the price is the site's own (else the one for all its sites) and the MRP's own (else the one for any MRP)
   isSiteOwn: boolean;
   isMrpOwn: boolean;
@@ -452,8 +461,39 @@ const validToAfterValidFrom = {
   params: { message: 'Valid to must be on or after valid from', path: ['validTo'] },
 };
 
+// A price's quantity breaks as its form holds them: each from its own quantity, at a price above zero; a break just
+// added holds no quantity yet
+export const priceScalesField = z
+  .array(
+    z.object({
+      fromQty: zodNumericField({ nullable: true, positive: true }),
+      unitPrice: zodCurrencyField({ required: 'Price is required', positive: true }),
+    }),
+  )
+  .superRefine((scales, ctx) => {
+    scales.forEach((scale, index) => {
+      if (scale.fromQty === null) {
+        ctx.addIssue({ code: 'custom', path: [index, 'fromQty'], message: 'Quantity is required' });
+      } else if (scales.findIndex((other) => other.fromQty === scale.fromQty) !== index) {
+        ctx.addIssue({ code: 'custom', path: [index, 'fromQty'], message: 'Another break starts at this quantity' });
+      }
+    });
+  });
+
+// The breaks a price form holds, as the API takes them
+export function priceScalesPayload(
+  scales: { fromQty: number | null; unitPrice?: CurrencyValue }[],
+  currency: CurrencyCode,
+): PriceScale[] {
+  return scales.flatMap((scale) =>
+    scale.fromQty !== null && scale.unitPrice
+      ? [{ fromQty: scale.fromQty, unitPrice: { ...scale.unitPrice, currency } }]
+      : [],
+  );
+}
+
 export const addSupplierItemPriceSchema = z
-  .object({ supplierItemId: z.uuid('Item is required'), ...supplierItemPriceFields })
+  .object({ supplierItemId: z.uuid('Item is required'), ...supplierItemPriceFields, scales: priceScalesField })
   .refine(validToAfterValidFrom.check, validToAfterValidFrom.params);
 
 export const updateSupplierItemPriceSchema = z.object({
@@ -461,6 +501,7 @@ export const updateSupplierItemPriceSchema = z.object({
   mrpId: z.uuid().optional(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
+  scales: priceScalesField,
   validTo: z.string().nullish(),
 });
 
@@ -596,6 +637,7 @@ export interface AddSupplierItemPricePayload {
   mrpId?: string;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
+  scales?: PriceScale[];
   validFrom: string;
   validTo?: string | null;
   note?: string;
@@ -606,6 +648,7 @@ export interface UpdateSupplierItemPricePayload {
   mrpId?: string | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
+  scales?: PriceScale[];
   validTo?: string | null;
 }
 
@@ -629,14 +672,37 @@ export interface InventoryItemPriceHistory {
   lines: PriceHistoryLine[];
 }
 
+const pickerAmount = z.object({ currency: zodCurrencyCode(), value: z.string() });
+
+// A supplier's price for an item in a picker: the unit price below its first quantity break, the breaks with the lowest
+// and highest price across them, and what one unit costs at the quantity asked for (null when none was)
 export const supplierItemPriceSchema = z.object({
-  unitPrice: z.object({ currency: zodCurrencyCode(), value: z.string() }),
+  unitPrice: pickerAmount,
   uomId: z.string(),
   uomSymbol: z.string(),
   schemeBuyQty: z.number().nullable(),
   schemeFreeQty: z.number().nullable(),
+  scales: z.array(z.object({ fromQty: z.number(), unitPrice: pickerAmount })),
+  lowestUnitPrice: pickerAmount,
+  highestUnitPrice: pickerAmount,
+  quantityUnitPrice: pickerAmount.nullable(),
+  // The purchase order the price is read from when the supplier has no price in force and this is what the site
+  // last ordered the item at; null for a price in force
+  lastOrder: z.object({ purchaseOrderId: z.string(), poNumber: z.string(), orderDate: z.string() }).nullable(),
 });
+
+export type LastOrderRef = NonNullable<SupplierItemPrice['lastOrder']>;
 export type SupplierItemPrice = z.infer<typeof supplierItemPriceSchema>;
+
+// Where a supplier picker's price for an item comes from: the supplier's own price for it, or — for one of our sites —
+// the catalog its company sells to our other sites from
+export const SupplierPickerPriceSourceValues = {
+  SUPPLIER_ITEM: 'SUPPLIER_ITEM',
+  LAST_ORDER: 'LAST_ORDER',
+  CATALOG: 'CATALOG',
+} as const;
+export type SupplierPickerPriceSource =
+  (typeof SupplierPickerPriceSourceValues)[keyof typeof SupplierPickerPriceSourceValues];
 
 // What a supplier picker's options carry, as select-api/suppliers and select-api/site-suppliers return them: the terms
 // in force, and in priced mode whether it supplies the picker's item, its price today in the picker's
@@ -654,6 +720,9 @@ export interface SupplierSelectFields {
   suppliesItem: boolean;
   isPreferred: boolean;
   itemPrice: SupplierItemPrice | null;
+  itemPriceSource: SupplierPickerPriceSource;
+  // Why one of our sites has no catalog price for the item; null otherwise
+  itemPriceNote: string | null;
   // Its lead time for the picker's item at the site; null when it has none set or does not sell the item
   leadTimeDays: number | null;
   soldUomIds: string[] | null;
@@ -711,7 +780,10 @@ export type LeSupplierSelectFields = Pick<
 >;
 
 export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
-  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice' | 'leadTimeDays'>;
+  Pick<
+    SupplierSelectFields,
+    'isPreferred' | 'soldUomIds' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote' | 'leadTimeDays'
+  >;
 
 export type SiteSupplierSelectSource = 'id' | 'displayName' | 'code';
 
@@ -731,7 +803,10 @@ export type SiteSupplierSelectFields = Pick<
 >;
 
 export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
-  Pick<SupplierSelectFields, 'isPreferred' | 'soldUomIds' | 'itemPrice' | 'leadTimeDays'>;
+  Pick<
+    SupplierSelectFields,
+    'isPreferred' | 'soldUomIds' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote' | 'leadTimeDays'
+  >;
 
 export const SupplierPickerModeValues = {
   PLAIN: 'plain',

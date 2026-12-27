@@ -14,6 +14,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
 
 export interface OrderedLine {
+  id: string;
   inventoryItemId: string;
   uomId: string;
   mrpId: string | null;
@@ -64,10 +65,10 @@ export class PurchasingRulesService {
 
   // Records what a sent purchase order bought when the site's Info Update rule is on: each line's supplier item —
   // created with the order's lead time when the supplier has none in that unit, unless the organization doesn't let the
-  // sending purchasing organization add supplier items, which skips that line — and, when the
-  // order is sent from its purchasing organization's workspace (the only one that writes prices), what it paid as that
-  // purchasing organization's override price at the site from the order date, for the line's MRP when it is priced in
-  // the order's currency. Runs inside the caller's transaction
+  // sending purchasing organization add supplier items, which skips that line — and, when the order is sent from its
+  // purchasing organization's workspace, the line as the last the site ordered that supplier item on at its MRP. An order writes
+  // no price: an item with no price in force is priced from its last order instead (SAP's info update). Runs inside
+  // the caller's transaction
   async recordSentOrder(order: SentOrder, lines: OrderedLine[]): Promise<void> {
     const settings = await this.settingsService.findForSite(order.siteId);
     if (!settings.updateSupplierItemsFromOrders) return;
@@ -75,7 +76,7 @@ export class PurchasingRulesService {
       !order.purchasingOrgId ||
       (await this.purchasingOrgSupplierSettings.purchaseOrdersAddSupplierItems(order.purchasingOrgId));
     const unique = _.uniqBy(lines, (line) => `${line.inventoryItemId}:${line.uomId}:${line.mrpId}`);
-    let priced = 0;
+    let recorded = 0;
     for (const line of unique) {
       if (
         !mayAddSupplierItems &&
@@ -91,22 +92,19 @@ export class PurchasingRulesService {
         defaultLeadTimeDays: PurchasingRulesService.leadTimeOf(order.orderDate, line.expectedDeliveryDate),
       });
       if (!order.purchasingOrgId) continue;
-      const recorded = await this.supplierItemPricesService.recordOrderPrice(
+      await this.supplierItemPricesService.recordLastOrder({
         supplierItemId,
-        { purchasingOrgId: order.purchasingOrgId, siteId: order.siteId },
-        {
-          unitPrice: line.sourceUnitPrice ?? line.unitPrice,
-          currencyCode: line.sourceCurrencyCode ?? line.currencyCode,
-          schemeBuyQty: line.schemeBuyQty,
-          schemeFreeQty: line.schemeFreeQty,
-          mrpId: line.sourceCurrencyCode ? undefined : line.mrpId,
-          orderDate: order.orderDate,
-          poNumber: order.poNumber,
-        },
-      );
-      if (recorded) priced += 1;
+        purchasingOrganizationId: order.purchasingOrgId,
+        siteId: order.siteId,
+        // An MRP is in the order's currency, so a line quoted in another names none
+        mrpId: line.sourceCurrencyCode ? null : line.mrpId,
+        purchaseOrderItemId: line.id,
+      });
+      recorded += 1;
     }
-    this.logger.log(`Info Update from ${order.poNumber}: ${unique.length} supplier items, ${priced} prices recorded`);
+    this.logger.log(
+      `Info Update from ${order.poNumber}: ${unique.length} supplier items, ${recorded} last orders recorded`,
+    );
   }
 
   // Whether the site buys every item only from suppliers that have it set up there

@@ -22,6 +22,7 @@ import {
   type NewSupplierQuotationItem,
   parties,
   purchases,
+  type SupplierPriceScale,
   type SupplierQuotation,
   type SupplierQuotationItem,
   supplierQuotationItems,
@@ -93,6 +94,7 @@ export type PurchaseQuotationItemTermsRow = {
   unitPrice: bigint;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  scales: SupplierPriceScale[];
 };
 
 @Injectable()
@@ -284,6 +286,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         unitPrice: supplierQuotationItems.unitPrice,
         schemeBuyQty: supplierQuotationItems.schemeBuyQty,
         schemeFreeQty: supplierQuotationItems.schemeFreeQty,
+        scales: supplierQuotationItems.scales,
       },
       joins: [
         {

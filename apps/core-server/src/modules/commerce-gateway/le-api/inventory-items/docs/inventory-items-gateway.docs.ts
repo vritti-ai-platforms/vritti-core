@@ -2,6 +2,7 @@ import { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/request/blo
 import { CREATE_SITE_ITEM_DTOS } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import { REPLENISHMENT_DTOS } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
+import { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { LegalEntityInventoryItemCountsResponseDto } from '@commerce/inventory-items/dto/response/legal-entity-inventory-item-counts-response.dto';
 import { SiteItemTableResponseDto } from '@commerce/inventory-items/dto/response/site-item-row-response.dto';
@@ -27,6 +28,16 @@ export function ApiFindSiteItemsTable() {
     ApiResponse({ status: 200, description: 'Site items retrieved.', type: SiteItemTableResponseDto }),
     ApiResponse({ status: 400, description: 'The request was made outside a legal entity workspace.' }),
     ApiResponse({ status: 404, description: 'Inventory item not found.' }),
+  );
+}
+
+export function ApiFindValuationDefault() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get the price control new items start with at the legal entity's sites",
+      description: 'An item added to one of its sites keeps it unless another is asked for.',
+    }),
+    ApiResponse({ status: 200, type: ValuationDefaultResponseDto }),
   );
 }
 

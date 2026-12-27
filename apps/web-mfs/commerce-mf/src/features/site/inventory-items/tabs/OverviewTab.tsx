@@ -90,6 +90,7 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
                 <ItemValuationDialog
                   valuation={valuation}
                   uomSymbol={item.uomSymbol}
+                  tracking={item.tracking}
                   onSuccess={close}
                   onCancel={close}
                 />

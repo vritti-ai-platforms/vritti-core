@@ -59,6 +59,8 @@ export type SiteSupplierSelectorProps<TKeys extends string = never, TClearable e
         pricedItemId: string;
         pricedUomId?: string;
         pricedUomSymbol?: string;
+        // How much of the unit is ordered: each price is then the one that quantity gets
+        pricedQuantity?: number;
       });
 
 // The site of ours it is, then currencies, then whether it supplies the picker's item there, then a purchasing block
@@ -145,6 +147,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
+      pricedQuantity,
       fieldKeys,
       ...rest
     } = props;
@@ -165,7 +168,7 @@ export function SiteSupplierSelector<TKeys extends string = never, TClearable ex
         params={{
           mode,
           ...siteParams({ activeOnly, forPurchaseId, purchasingOrganizationId }),
-          ...pricedSupplierParams(pricedItemId, pricedUomId),
+          ...pricedSupplierParams(pricedItemId, pricedUomId, pricedQuantity),
         }}
       />
     );

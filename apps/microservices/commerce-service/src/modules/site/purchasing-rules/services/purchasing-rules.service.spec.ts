@@ -1,10 +1,10 @@
+import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import 'reflect-metadata';
 import type { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SitePurchasingSettingsDto } from '@domain/site-purchasing-settings/dto/entity/site-purchasing-settings.dto';
 import type { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-settings/services/site-purchasing-settings.service';
-import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { Logger } from '@nestjs/common';
 import { type OrderedLine, PurchasingRulesService } from './purchasing-rules.service';
@@ -30,7 +30,7 @@ function setup(
   const findSourcing = jest.fn((_supplierId: string, _siteId: string, lines: { inventoryItemId: string }[]) =>
     Promise.resolve(lines.map((line) => options.sourcing?.[line.inventoryItemId] ?? 'NOT_LISTED')),
   );
-  const recordOrderPrice = jest.fn().mockResolvedValue(true);
+  const recordLastOrder = jest.fn();
   const service = new PurchasingRulesService(
     { findForSite: jest.fn().mockResolvedValue(settings) } as unknown as SitePurchasingSettingsDomainService,
     {
@@ -45,7 +45,7 @@ function setup(
         ),
       ),
     } as unknown as SupplierItemsDomainService,
-    { recordOrderPrice } as unknown as SupplierItemPricesDomainService,
+    { recordLastOrder } as unknown as SupplierItemPricesDomainService,
     {
       findUnallocatedItemIds: jest.fn().mockResolvedValue(options.unallocatedItemIds ?? []),
     } as unknown as PurchaseItemsDomainService,
@@ -53,7 +53,7 @@ function setup(
       purchaseOrdersAddSupplierItems: jest.fn().mockResolvedValue(options.canAddSupplierItems ?? true),
     } as unknown as PurchasingOrgSupplierSettingsDomainService,
   );
-  return { service, findOrCreateItem, findSourcing, recordOrderPrice };
+  return { service, findOrCreateItem, findSourcing, recordLastOrder };
 }
 
 const order = {
@@ -65,6 +65,7 @@ const order = {
 };
 
 const line = (overrides: Partial<OrderedLine> = {}): OrderedLine => ({
+  id: 'po-line-1',
   inventoryItemId: 'item-1',
   uomId: 'uom-strip',
   mrpId: 'mrp-50',
@@ -177,15 +178,15 @@ describe('PurchasingRulesService.assertSourced', () => {
 
 describe('PurchasingRulesService.recordSentOrder', () => {
   it('records nothing while the site does not update supplier items from its orders', async () => {
-    const { service, findOrCreateItem, recordOrderPrice } = setup();
+    const { service, findOrCreateItem, recordLastOrder } = setup();
     await service.recordSentOrder(order, [line()]);
     expect(findOrCreateItem).not.toHaveBeenCalled();
-    expect(recordOrderPrice).not.toHaveBeenCalled();
+    expect(recordLastOrder).not.toHaveBeenCalled();
   });
 
-  it("sets up each item and unit once with the order's lead time and records what it paid", async () => {
-    const { service, findOrCreateItem, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
-    await service.recordSentOrder(order, [line(), line({ expectedDeliveryDate: '2026-12-01' })]);
+  it("sets up each item and unit once with the order's lead time and names the line as the last ordered", async () => {
+    const { service, findOrCreateItem, recordLastOrder } = setup({ updateSupplierItemsFromOrders: true });
+    await service.recordSentOrder(order, [line(), line({ id: 'po-line-2', expectedDeliveryDate: '2026-12-01' })]);
     expect(findOrCreateItem).toHaveBeenCalledTimes(1);
     expect(findOrCreateItem).toHaveBeenCalledWith({
       supplierId: 'sup-1',
@@ -194,19 +195,15 @@ describe('PurchasingRulesService.recordSentOrder', () => {
       supplierItemCode: null,
       defaultLeadTimeDays: 4,
     });
-    expect(recordOrderPrice).toHaveBeenCalledWith(
-      'si-1',
-      { purchasingOrgId: 'po-1', siteId: 'site-1' },
-      {
-        unitPrice: 2850n,
-        currencyCode: 'INR',
-        schemeBuyQty: 10,
-        schemeFreeQty: 1,
-        mrpId: 'mrp-50',
-        orderDate: '2026-11-17',
-        poNumber: 'PO-202611-0001',
-      },
-    );
+    // The order writes no price: only which line the site last ordered the supplier item on
+    expect(recordLastOrder).toHaveBeenCalledTimes(1);
+    expect(recordLastOrder).toHaveBeenCalledWith({
+      supplierItemId: 'si-1',
+      purchasingOrganizationId: 'po-1',
+      siteId: 'site-1',
+      mrpId: 'mrp-50',
+      purchaseOrderItemId: 'po-line-1',
+    });
   });
 
   it('learns no lead time from a line due on the order date', async () => {
@@ -215,25 +212,21 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     expect(findOrCreateItem).toHaveBeenCalledWith(expect.objectContaining({ defaultLeadTimeDays: null }));
   });
 
-  it('records the price in the currency the supplier quoted when the order converted it', async () => {
-    const { service, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
+  it('names the last order at no MRP for a line the supplier quoted in another currency', async () => {
+    const { service, recordLastOrder } = setup({ updateSupplierItemsFromOrders: true });
     await service.recordSentOrder(order, [line({ sourceUnitPrice: 3400n, sourceCurrencyCode: 'USD' })]);
-    expect(recordOrderPrice).toHaveBeenCalledWith(
-      'si-1',
-      { purchasingOrgId: 'po-1', siteId: 'site-1' },
-      expect.objectContaining({ unitPrice: 3400n, currencyCode: 'USD', mrpId: undefined }),
-    );
+    expect(recordLastOrder).toHaveBeenCalledWith(expect.objectContaining({ mrpId: null }));
   });
 
-  it('sets the items up but records no price for an order sent outside its purchasing organization', async () => {
-    const { service, findOrCreateItem, recordOrderPrice } = setup({ updateSupplierItemsFromOrders: true });
+  it('sets the items up but names no last order for an order sent outside its purchasing organization', async () => {
+    const { service, findOrCreateItem, recordLastOrder } = setup({ updateSupplierItemsFromOrders: true });
     await service.recordSentOrder({ ...order, purchasingOrgId: undefined }, [line()]);
     expect(findOrCreateItem).toHaveBeenCalledTimes(1);
-    expect(recordOrderPrice).not.toHaveBeenCalled();
+    expect(recordLastOrder).not.toHaveBeenCalled();
   });
 
   it('skips the items the supplier has none for when the organization does not let the purchasing org add them', async () => {
-    const { service, findOrCreateItem, recordOrderPrice } = setup({
+    const { service, findOrCreateItem, recordLastOrder } = setup({
       updateSupplierItemsFromOrders: true,
       canAddSupplierItems: false,
       existingSupplierItemIds: ['item-2'],
@@ -241,6 +234,6 @@ describe('PurchasingRulesService.recordSentOrder', () => {
     await service.recordSentOrder(order, [line(), line({ inventoryItemId: 'item-2' })]);
     expect(findOrCreateItem).toHaveBeenCalledTimes(1);
     expect(findOrCreateItem).toHaveBeenCalledWith(expect.objectContaining({ inventoryItemId: 'item-2' }));
-    expect(recordOrderPrice).toHaveBeenCalledTimes(1);
+    expect(recordLastOrder).toHaveBeenCalledTimes(1);
   });
 });

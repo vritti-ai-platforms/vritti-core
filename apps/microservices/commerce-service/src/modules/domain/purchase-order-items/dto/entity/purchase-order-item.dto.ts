@@ -1,6 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { DisplayUnitRatios } from '@/db/schema';
+import type { DisplayUnitRatios, FrozenPriceStep, LinePriceSource } from '@/db/schema';
 import type { PurchaseOrderItemRow } from '../../repositories/purchase-order-items.repository';
 
 export class PurchaseOrderItemDto {
@@ -43,6 +43,11 @@ export class PurchaseOrderItemDto {
   currencyCode: string;
   unitPrice: CurrencyAmountDto;
   isEstimatedPrice: boolean;
+  // The steps of the supplying company's pricing scheme that priced the line, for everything the PO orders of its
+  // item; null when no catalog priced it
+  priceSteps: FrozenPriceStep[] | null;
+  // Where the unit price came from; null when the line carries none, or it was not recorded
+  priceSource: LinePriceSource | null;
   primaryUomUnitPrice: CurrencyAmountDto;
   totalPrice: CurrencyAmountDto;
   sourceUnitPrice: CurrencyAmountDto | null;
@@ -100,6 +105,8 @@ export class PurchaseOrderItemDto {
     dto.currencyCode = row.currencyCode;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, row.currencyCode);
     dto.isEstimatedPrice = row.isEstimatedPrice;
+    dto.priceSteps = row.priceSteps;
+    dto.priceSource = row.priceSource;
     dto.primaryUomUnitPrice = CurrencyAmountDto.from(row.primaryUomUnitPrice, row.currencyCode);
     dto.totalPrice = CurrencyAmountDto.from(row.totalPrice, row.currencyCode);
     dto.sourceUnitPrice =

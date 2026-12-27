@@ -294,9 +294,10 @@ export class PoPurchaseOrdersGatewayController {
   addItem(
     @Param('id') id: string,
     @Body() dto: AddPurchaseOrderItemDto,
+    @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedPurchaseOrderItemResponseDto>> {
     this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/items`);
-    return this.service.addItem(id, dto);
+    return this.service.addItem(id, dto, orgId);
   }
   // Updates a line of a purchase order
   @Patch(':id/items/:itemId')
@@ -306,9 +307,10 @@ export class PoPurchaseOrdersGatewayController {
     @Param('id') id: string,
     @Param('itemId') itemId: string,
     @Body() dto: UpdatePurchaseOrderItemDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
-    return this.service.updateItem(id, itemId, dto);
+    return this.service.updateItem(id, itemId, dto, orgId);
   }
   // Sets a purchase order's tax date and moves the lines that follow it
   @Patch(':id/tax-date')
@@ -400,9 +402,13 @@ export class PoPurchaseOrdersGatewayController {
   @Delete(':id/items/:itemId')
   @RequirePermission(PO_PURCHASE_ORDERS.edit)
   @ApiRemoveItem()
-  removeItem(@Param('id') id: string, @Param('itemId') itemId: string): Promise<SuccessResponseDto> {
+  removeItem(
+    @Param('id') id: string,
+    @Param('itemId') itemId: string,
+    @OrgId() orgId: string,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/po/purchase-orders/${id}/items/${itemId}`);
-    return this.service.removeItem(id, itemId);
+    return this.service.removeItem(id, itemId, orgId);
   }
   // Takes a schedule line off a draft purchase order
   @Delete(':id/items/:itemId/schedule-lines/:scheduleLineId')

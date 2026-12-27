@@ -1,6 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsDateString, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsUUID,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import { PriceScaleDto } from './price-scale.dto';
 
 export class UpdateSupplierItemPriceDto {
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
@@ -19,6 +30,18 @@ export class UpdateSupplierItemPriceDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
+
+  @ApiPropertyOptional({
+    type: [PriceScaleDto],
+    description:
+      "The price's quantity breaks, replacing those it has: below the first the unit price applies, and each break's price from its quantity up. At most 20, each at its own quantity",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PriceScaleDto)
+  scales?: PriceScaleDto[];
 
   @ApiPropertyOptional({ description: 'Date the price expires (ISO date); null re-opens the window', nullable: true })
   @IsOptional()

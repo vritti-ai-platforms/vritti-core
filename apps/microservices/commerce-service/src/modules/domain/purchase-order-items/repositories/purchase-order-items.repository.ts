@@ -8,6 +8,7 @@ import {
   exists,
   getColumns,
   inArray,
+  isNotNull,
   isNull,
   ne,
   notExists,
@@ -224,6 +225,14 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Moves a line's counters by the given primary quantities in one statement; negative amounts move them back
+  // Forgets the catalog steps on every line of a PO
+  async clearPriceSteps(purchaseOrderId: string): Promise<void> {
+    await this.db
+      .update(purchaseOrderItems)
+      .set({ priceSteps: null, priceSource: null })
+      .where(and(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId), isNotNull(purchaseOrderItems.priceSteps)));
+  }
+
   async addToCounters(id: string, deltas: Partial<PurchaseOrderItemCounters>): Promise<void> {
     const moved = Object.fromEntries(
       Object.entries(deltas).map(([key, delta]) => {

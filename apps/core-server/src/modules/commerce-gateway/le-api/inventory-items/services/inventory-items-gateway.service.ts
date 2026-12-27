@@ -2,6 +2,7 @@ import type { BlockSiteItemDto } from '@commerce/inventory-item-sites/dto/reques
 import type { CreateSiteItemDto } from '@commerce/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/request/replenishment.dto';
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
+import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import type { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import type { InventoryItemMrpResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-response.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
@@ -123,6 +124,12 @@ export class LeInventoryItemsGatewayService {
       { inventoryItemId, ...state },
     );
     return { result, count, state, activeViewId };
+  }
+
+  // Returns the price control an item added to one of the legal entity's sites starts with
+  findValuationDefault(): Promise<ValuationDefaultResponseDto> {
+    this.logger.log('le.inventoryItems.sites.findValuationDefault');
+    return this.nats.send('commerce', 'le.inventoryItems.sites.findValuationDefault', {});
   }
 
   // The legal entity's sites, each with how it carries the item and its stock there; the user's saved view pages the

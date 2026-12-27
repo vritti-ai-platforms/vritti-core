@@ -1,6 +1,16 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsDateString, IsOptional, IsUUID, Matches } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  Equals,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsUUID,
+  Matches,
+} from 'class-validator';
 
 export const SupplierSelectModeValues = {
   PLAIN: 'plain',
@@ -64,6 +74,13 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @IsUUID('7')
   pricedUomId: string;
+
+  // How much is to be ordered, in pricedUomId: each price also says what one unit costs at this quantity
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  pricedQuantity?: number;
 
   // The day the prices are read on (YYYY-MM-DD, not after today at the site); today when left out
   @IsOptional()

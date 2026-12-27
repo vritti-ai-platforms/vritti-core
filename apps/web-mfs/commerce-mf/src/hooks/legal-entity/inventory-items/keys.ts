@@ -10,3 +10,4 @@ export const LE_INVENTORY_ITEM_PRICES_TABLE_KEY = (id: string) =>
   [...LE_INVENTORY_ITEM_KEY(id), 'prices', 'table'] as const;
 export const LE_INVENTORY_ITEM_MRP_KEY = (id: string) => [...LE_INVENTORY_ITEM_KEY(id), 'mrp'] as const;
 export const LE_SITE_ITEMS_KEY = (id: string) => [...LE_INVENTORY_ITEM_KEY(id), 'sites'] as const;
+export const LE_VALUATION_DEFAULT_KEY = [...LE_INVENTORY_ITEMS_KEY, 'valuation-default'] as const;

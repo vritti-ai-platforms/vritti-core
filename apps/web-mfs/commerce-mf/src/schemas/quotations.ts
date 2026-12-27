@@ -1,6 +1,7 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { type PriceScale, priceScalesField } from '@/schemas/suppliers';
 
 export const QuotationStatusValues = {
   DRAFT: 'DRAFT',
@@ -66,6 +67,7 @@ const quotationItemFields = {
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
+  scales: priceScalesField,
 };
 
 const schemeComplete = {
@@ -126,6 +128,8 @@ export interface QuotationItemData {
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The quoted price's quantity breaks, lowest quantity first
+  scales: PriceScale[];
   problems: QuotationLineProblem[];
 }
 
@@ -269,6 +273,7 @@ export interface QuotationItemPayload {
   mrp?: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  scales: PriceScale[];
 }
 
 export interface AddQuotationItemVars extends QuotationItemPayload {

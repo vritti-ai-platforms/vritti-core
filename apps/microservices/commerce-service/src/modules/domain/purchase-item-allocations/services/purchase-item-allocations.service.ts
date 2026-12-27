@@ -10,6 +10,8 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import { formatISO, parseISO, subDays } from 'date-fns';
 import {
   computeFreeQty,
+  type LinePriceSource,
+  LinePriceSourceValues,
   PurchaseApprovalStatusValues,
   type PurchaseItem,
   type PurchaseItemAllocation,
@@ -76,14 +78,20 @@ export interface PreferredAllocation {
   quantity: AllocationQuantity;
   currencyCode: string;
   unitPrice: bigint | null;
+  // Where the price came from; null when the line is unpriced
+  priceSource: ListPriceSource | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   orderDate: string | null;
 }
 
+// Where a list price comes from: the supplier's price in force, or what the site last ordered the item at
+export type ListPriceSource = typeof LinePriceSourceValues.PRICE_LIST | typeof LinePriceSourceValues.LAST_ORDER;
+
 export interface ListPrice {
   currencyCode: string;
   unitPrice: bigint;
+  priceSource: ListPriceSource;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
 }
@@ -91,6 +99,8 @@ export interface ListPrice {
 export interface AllocationPricing {
   currencyCode: string;
   unitPrice: bigint | null;
+  // Where the price came from; null when the list has none in force
+  priceSource: ListPriceSource | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
 }
@@ -151,6 +161,7 @@ export class PurchaseItemAllocationsDomainService {
       currencyCode,
       unitPrice,
       isManualPrice,
+      priceSource: this.priceSourceOf(unitPrice, isManualPrice ? LinePriceSourceValues.MANUAL : listPrice?.priceSource),
       ...scheme,
       freePrimaryQty: this.freePrimaryQty(quantity, scheme),
       orderDate: placement.orderDate,
@@ -188,6 +199,7 @@ export class PurchaseItemAllocationsDomainService {
           ...quantity,
           currencyCode: terms.currencyCode,
           unitPrice: terms.unitPrice,
+          priceSource: LinePriceSourceValues.QUOTATION,
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
           orderDate,
@@ -206,7 +218,8 @@ export class PurchaseItemAllocationsDomainService {
       this.assertPriced(line.context, line.unitPrice);
     }
     await this.repository.createMany(
-      lines.map(({ context, uomId, quantity, currencyCode, unitPrice, schemeBuyQty, schemeFreeQty, orderDate }) => {
+      lines.map((line) => {
+        const { context, uomId, quantity, currencyCode, unitPrice, schemeBuyQty, schemeFreeQty, orderDate } = line;
         const scheme = this.schemeOf(schemeBuyQty, schemeFreeQty);
         return {
           purchaseItemId: context.item.id,
@@ -215,6 +228,7 @@ export class PurchaseItemAllocationsDomainService {
           ...quantity,
           currencyCode,
           unitPrice,
+          priceSource: this.priceSourceOf(unitPrice, line.priceSource),
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
           orderDate,
@@ -273,6 +287,15 @@ export class PurchaseItemAllocationsDomainService {
       currencyCode,
       unitPrice,
       isManualPrice: dto.unitPrice !== undefined || allocation.isManualPrice,
+      // A price entered now is by hand; a re-pricing takes the list's source; otherwise the price is as it was
+      priceSource: this.priceSourceOf(
+        unitPrice,
+        dto.unitPrice !== undefined
+          ? LinePriceSourceValues.MANUAL
+          : repriced
+            ? repriced.priceSource
+            : allocation.priceSource,
+      ),
       ...scheme,
       freePrimaryQty: this.freePrimaryQty(quantity, scheme),
       orderDate: dto.orderDate === undefined ? allocation.orderDate : dto.orderDate,
@@ -293,6 +316,7 @@ export class PurchaseItemAllocationsDomainService {
         orderDate,
         currencyCode: repriced.currencyCode,
         unitPrice: repriced.unitPrice,
+        priceSource: this.priceSourceOf(repriced.unitPrice, repriced.priceSource),
         ...scheme,
         freePrimaryQty: this.freePrimaryQty(
           { uomQty: allocation.uomQty, primaryUomQty: allocation.primaryUomQty },
@@ -617,5 +641,10 @@ export class PurchaseItemAllocationsDomainService {
       detail: 'Enter a unit price; only direct purchases may leave it to the supplier invoice.',
       errors: [{ field: 'unitPrice', message: 'Required for this supplier' }],
     });
+  }
+
+  // A line's price source: none while it is unpriced
+  private priceSourceOf(unitPrice: bigint | null, source: LinePriceSource | null | undefined): LinePriceSource | null {
+    return unitPrice === null || !source ? null : source;
   }
 }

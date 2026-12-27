@@ -4,9 +4,14 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { SelectedOption, SelectOption, SingleSelectOptionRenderProps } from '@vritti/quantum-ui/Select';
 import { Check, Star } from 'lucide-react';
 import type React from 'react';
-import type { SupplierSelectFields } from '@/schemas/suppliers';
+import {
+  type SupplierItemPrice,
+  SupplierPickerPriceSourceValues,
+  type SupplierSelectFields,
+} from '@/schemas/suppliers';
 
-export const PRICED_SUPPLIER_ADDITIONAL_KEYS = 'suppliesItem,isPreferred,itemPrice,soldUomIds,leadTimeDays';
+export const PRICED_SUPPLIER_ADDITIONAL_KEYS =
+  'suppliesItem,isPreferred,itemPrice,itemPriceSource,itemPriceNote,soldUomIds,leadTimeDays';
 
 // A supplier picker's keys in priced mode: its own and the priced ones
 export type PricedSupplierKeys<TKeys extends string> = `${TKeys},${typeof PRICED_SUPPLIER_ADDITIONAL_KEYS}`;
@@ -21,19 +26,51 @@ export type PricedSupplierOption<TKeys extends string> = SelectedOption<
 >;
 
 // The query params a priced picker lists its suppliers for an item with — the item they may supply and price it for,
-// and the unit when given; a header filter named pricedUomId sends the unit otherwise
-export function pricedSupplierParams(pricedItemId: string, pricedUomId: string | undefined) {
-  return { pricedItemId, supplyingInventoryItemIds: pricedItemId, ...(pricedUomId ? { pricedUomId } : {}) };
+// the unit when given (a header filter named pricedUomId sends it otherwise) and how much of that unit is ordered,
+// which each price is then also worked out for
+export function pricedSupplierParams(
+  pricedItemId: string,
+  pricedUomId: string | undefined,
+  pricedQuantity: number | undefined,
+) {
+  return {
+    pricedItemId,
+    supplyingInventoryItemIds: pricedItemId,
+    ...(pricedUomId ? { pricedUomId } : {}),
+    ...(pricedQuantity ? { pricedQuantity } : {}),
+  };
+}
+
+// What a supplier's price charges for one unit: at the quantity the picker asked for when it gave one, else below
+// its first quantity break
+export function chargedUnitPrice(price: SupplierItemPrice): SupplierItemPrice['unitPrice'] {
+  return price.quantityUnitPrice ? price.quantityUnitPrice : price.unitPrice;
 }
 
 type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps<
-  SelectOption<Pick<SupplierSelectFields, 'suppliesItem' | 'isPreferred' | 'itemPrice'>>
+  SelectOption<
+    Pick<SupplierSelectFields, 'suppliesItem' | 'isPreferred' | 'itemPrice' | 'itemPriceSource' | 'itemPriceNote'>
+  >
 > & {
   description: string;
   uomSymbol: string;
 };
 
-// Renders a supplier option for an item: its name, a preferred mark, and its price today or why it has none
+// Why an option shows no price: one of our sites says why its catalog gives none, an outside supplier does not sell the
+// item or has no price in the unit
+function noPriceReason(
+  additionals: Pick<SupplierSelectFields, 'suppliesItem' | 'itemPriceSource' | 'itemPriceNote'>,
+  uomSymbol: string,
+): string {
+  if (additionals.itemPriceSource === SupplierPickerPriceSourceValues.CATALOG) {
+    return additionals.itemPriceNote ? additionals.itemPriceNote : 'No catalog price';
+  }
+  return additionals.suppliesItem ? `No price per ${uomSymbol}` : "Doesn't supply this item";
+}
+
+// Renders a supplier option for an item: its name, a preferred mark, and its price — an outside supplier's own, or for
+// one of our sites what its company's catalog charges — at the quantity ordered when the picker knows it, with the
+// range its quantity breaks span underneath; or why it has none
 export function SupplierPriceOptionRow({
   option,
   selected,
@@ -43,6 +80,7 @@ export function SupplierPriceOptionRow({
 }: SupplierPriceOptionRowProps) {
   const fmt = useFormatters();
   const price = option.additionals.itemPrice;
+  const fromCatalog = option.additionals.itemPriceSource === SupplierPickerPriceSourceValues.CATALOG;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (option.disabled) return;
@@ -84,12 +122,26 @@ export function SupplierPriceOptionRow({
         {price ? (
           <>
             <span className="block font-mono text-sm tabular-nums">
-              {fmt.currency(price.unitPrice).primary} / {price.uomSymbol}
+              {fmt.currency(chargedUnitPrice(price)).primary} / {price.uomSymbol}
             </span>
             <span className="block text-xs text-muted-foreground">
+              {price.lowestUnitPrice.value !== price.highestUnitPrice.value && (
+                <span className="font-mono">
+                  {fmt.currency(price.lowestUnitPrice).primary} – {fmt.currency(price.highestUnitPrice).primary}
+                  {' by quantity'}
+                </span>
+              )}
+              {fromCatalog && ' Catalog price'}
+              {price.lastOrder && (
+                <>
+                  {' Last order '}
+                  <span className="font-mono">{price.lastOrder.poNumber}</span>
+                  {` · ${fmt.date(price.lastOrder.orderDate).primary}`}
+                </>
+              )}
               {price.schemeBuyQty !== null && price.schemeFreeQty !== null && (
                 <>
-                  {'Scheme '}
+                  {' Scheme '}
                   <span className="font-mono">
                     {price.schemeBuyQty}+{price.schemeFreeQty}
                   </span>
@@ -98,9 +150,7 @@ export function SupplierPriceOptionRow({
             </span>
           </>
         ) : (
-          <span className="text-xs italic text-muted-foreground">
-            {!option.additionals.suppliesItem ? "Doesn't supply this item" : `No price per ${uomSymbol}`}
-          </span>
+          <span className="text-xs italic text-muted-foreground">{noPriceReason(option.additionals, uomSymbol)}</span>
         )}
       </span>
       <span className="absolute right-2 flex size-4 items-center justify-center">

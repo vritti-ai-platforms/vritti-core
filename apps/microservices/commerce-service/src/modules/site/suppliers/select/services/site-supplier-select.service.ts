@@ -53,7 +53,9 @@ export class SiteSupplierSelectService {
       pricedItemId: query.pricedItemId,
     });
     const priced = requestsAdditional(query, 'itemPrice')
-      ? await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at)
+      ? await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at, {
+          quantity: query.pricedQuantity,
+        })
       : result;
     if (!requestsAdditional(query, 'leadTimeDays')) return priced;
     return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);

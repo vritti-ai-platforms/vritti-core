@@ -46,6 +46,7 @@ function setup(
       currencyCode: string;
       schemeBuyQty: number | null;
       schemeFreeQty: number | null;
+      scales: { fromQty: number; unitPrice: string }[];
     } | null;
     allocatedToPreferred?: boolean;
     defaultOrderDate?: string | null;
@@ -130,7 +131,7 @@ function setup(
     .fn()
     .mockResolvedValue(
       options.price === undefined
-        ? { unitPrice: 250n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null }
+        ? { unitPrice: 250n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] }
         : options.price,
     );
   const findPurchasingSnapshot = jest.fn().mockResolvedValue({
@@ -348,6 +349,23 @@ describe('PurchasesAllocationsService', () => {
     );
   });
 
+  it('prices it at the quantity break its quantity reaches', async () => {
+    // 2.50 a strip, 0.01 from the first strip up: any quantity allocated reaches the break
+    const { service, allocationsRepository } = setup({
+      price: {
+        unitPrice: 250n,
+        currencyCode: 'INR',
+        schemeBuyQty: null,
+        schemeFreeQty: null,
+        scales: [{ fromQty: 0.001, unitPrice: '1' }],
+      },
+    });
+    await service.create({ ...dto, unitPrice: undefined }, sites);
+    expect(allocationsRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ unitPrice: 1n, isManualPrice: false }),
+    );
+  });
+
   it("takes the item's default order date when none is sent, keeping an entered price", async () => {
     const { service, allocationsRepository, assertSourced, resolvePriceForOrderLine } = setup({
       defaultOrderDate: '2026-12-03',
@@ -408,7 +426,7 @@ describe('PurchasesAllocationsService.update', () => {
 
   it('re-prices a list-priced allocation on its new order date, checking the rule on that day', async () => {
     const { service, assertSourced, allocationsRepository, resolvePriceForOrderLine } = setup({
-      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null },
+      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] },
     });
     await service.update({ id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-02' }, sites);
     expect(assertSourced).toHaveBeenCalledWith(
@@ -517,7 +535,7 @@ describe('PurchasesAllocationsService.followDefaultOrderDate', () => {
 
   it('moves only the unreleased allocations that kept the old default, re-pricing the list-priced ones', async () => {
     const { service, item, allocationsRepository, resolvePriceForOrderLine } = setup({
-      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null },
+      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] },
     });
     allocationsRepository.findByItemIds.mockResolvedValue([
       stored({ id: 'a-listed' }),

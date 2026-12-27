@@ -1,5 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import type { LinePriceSource } from '@/db/schema';
 import type { PurchaseAllocationRow } from '../../repositories/purchase-item-allocations.repository';
 
 export const PurchaseAllocationStateValues = {
@@ -31,6 +32,8 @@ export class PurchaseAllocationDto {
   primaryUomQty: number;
   unitPrice: CurrencyAmountDto;
   isPriced: boolean;
+  // Where the price came from; null while unpriced
+  priceSource: LinePriceSource | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
@@ -64,6 +67,7 @@ export class PurchaseAllocationDto {
     dto.primaryUomQty = row.primaryUomQty;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice ?? 0n, row.currencyCode);
     dto.isPriced = row.unitPrice !== null;
+    dto.priceSource = row.priceSource;
     dto.schemeBuyQty = row.schemeBuyQty;
     dto.schemeFreeQty = row.schemeFreeQty;
     dto.hasScheme = row.hasScheme;

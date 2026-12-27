@@ -1,7 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { PriceScaleDto } from '../../../supplier-item-prices/dto/request/price-scale.dto';
 
 export class SupplierQuotationItemFieldsDto {
   @Trim()
@@ -40,4 +42,16 @@ export class SupplierQuotationItemFieldsDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
+
+  @ApiPropertyOptional({
+    type: [PriceScaleDto],
+    description:
+      "The quoted price's quantity breaks, replacing those the line has: below the first the unit price applies, and each break's price from its quantity up, in the line's unit. Posting the quotation gives them to the price it writes",
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => PriceScaleDto)
+  scales?: PriceScaleDto[];
 }

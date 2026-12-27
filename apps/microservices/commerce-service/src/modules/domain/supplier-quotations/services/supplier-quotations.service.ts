@@ -25,6 +25,7 @@ import {
   inventoryItems,
   type NewSupplierQuotationPostingChange,
   parties,
+  type SupplierPriceScale,
   type SupplierQuotation,
   type SupplierQuotationItem,
   type SupplierQuotationPostingChange,
@@ -196,6 +197,7 @@ export class SupplierQuotationsDomainService {
     fields: SupplierQuotationItemFieldsDto,
     currencyCode: string,
     mrp: bigint | null,
+    scales: SupplierPriceScale[],
   ): Promise<void> {
     await this.assertDraft(quotation);
     if (await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrp)) {
@@ -211,6 +213,7 @@ export class SupplierQuotationsDomainService {
       uomId: item.uomId,
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
       mrp,
+      scales,
     });
   }
 
@@ -250,6 +253,7 @@ export class SupplierQuotationsDomainService {
     fields: SupplierQuotationItemFieldsDto,
     currencyCode: string,
     mrp: bigint | null,
+    scales: SupplierPriceScale[],
   ): Promise<void> {
     await this.assertDraft(quotation);
     const sameMrp = await this.repository.findItemByInventoryItem(quotation.id, item.inventoryItemId, item.uomId, mrp);
@@ -263,6 +267,7 @@ export class SupplierQuotationsDomainService {
     await this.repository.updateItem(item.id, {
       ...SupplierQuotationsDomainService.toItemColumns(fields, currencyCode),
       mrp,
+      scales,
     });
   }
 

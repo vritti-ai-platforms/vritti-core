@@ -279,7 +279,13 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
 
 describe('PurchaseItemAllocationsDomainService order dates', () => {
   const quantity = { uomQty: 18, primaryUomQty: 180 };
-  const listPrice = { currencyCode: 'USD', unitPrice: 900n, schemeBuyQty: 9, schemeFreeQty: 1 };
+  const listPrice = {
+    currencyCode: 'USD',
+    unitPrice: 900n,
+    priceSource: 'PRICE_LIST' as const,
+    schemeBuyQty: 9,
+    schemeFreeQty: 1,
+  };
 
   it('takes the list price on the order day when no price is entered, marking it system-priced', async () => {
     const { service, repository } = setup();
@@ -317,7 +323,13 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
   it('re-prices on a new order date unless a price is entered, and clears the date with null', async () => {
     const { service, repository } = setup();
     const listed = allocation({ supplierQuotationItemId: null, isManualPrice: false, orderDate: '2026-12-01' });
-    const repriced = { currencyCode: 'INR', unitPrice: 4_000n, schemeBuyQty: null, schemeFreeQty: null };
+    const repriced = {
+      currencyCode: 'INR',
+      unitPrice: 4_000n,
+      priceSource: 'LAST_ORDER' as const,
+      schemeBuyQty: null,
+      schemeFreeQty: null,
+    };
     await service.update(
       context(),
       listed,
@@ -359,6 +371,7 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
       orderDate: '2026-12-05',
       currencyCode: 'USD',
       unitPrice: 900n,
+      priceSource: 'PRICE_LIST',
       schemeBuyQty: 9,
       schemeFreeQty: 1,
       hasScheme: true,

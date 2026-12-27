@@ -7,6 +7,7 @@ import {
   date,
   decimal,
   index,
+  jsonb,
   QueryBuilder,
   timestamp,
   uniqueIndex,
@@ -26,6 +27,7 @@ import { inventoryItems } from './inventory-items';
 import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
 import { purchasingOrgSupplierSettings } from './purchasing-org-supplier-settings';
+import type { SupplierPriceScale } from './supplier-item-prices';
 import { suppliers } from './suppliers';
 import { uom } from './uom';
 
@@ -95,6 +97,7 @@ export const supplierQuotationItems = commerceSchema.table(
     mrp: bigint('mrp', { mode: 'bigint' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
+    scales: jsonb('scales').$type<SupplierPriceScale[]>().notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

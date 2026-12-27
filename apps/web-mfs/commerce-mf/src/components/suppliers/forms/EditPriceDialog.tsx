@@ -12,8 +12,9 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { isoTodayDate } from '@vritti/quantum-ui/timezone';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import {
+  priceScalesPayload,
   type SupplierItemPriceRow,
   type UpdateSupplierItemPriceFormData,
   updateSupplierItemPriceSchema,
@@ -21,6 +22,7 @@ import {
 import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { isPriceInForce } from '@/utils/supplierPrice';
 import type { UseUpdatePrice } from '../types';
+import { priceScalesSection } from './priceScalesSection';
 
 interface EditPriceDialogProps {
   // The workspace's price update, and the permission that shows the MRP
@@ -44,7 +46,7 @@ interface EditPriceDialogProps {
 // What editing a price reads: a price row's, or a timeline bar's price
 export type EditablePrice = Pick<
   SupplierItemPriceRow,
-  'id' | 'unitPrice' | 'mrpId' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom' | 'validTo'
+  'id' | 'unitPrice' | 'mrpId' | 'schemeBuyQty' | 'schemeFreeQty' | 'scales' | 'validFrom' | 'validTo'
 >;
 
 export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
@@ -72,9 +74,13 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
       mrpId: price.mrpId ?? undefined,
       schemeBuyQty: price.schemeBuyQty ?? undefined,
       schemeFreeQty: price.schemeFreeQty ?? undefined,
+      scales: price.scales,
       validTo: price.validTo ?? '',
     },
   });
+  const scales = useFieldArray({ control: form.control, name: 'scales', keyName: '_key' });
+  const unitPrice = useWatch({ control: form.control, name: 'unitPrice' });
+  const currency = unitPrice ? unitPrice.currency : price.unitPrice.currency;
 
   const updateMutation = useUpdatePrice(supplierId, itemId, { onSuccess });
 
@@ -91,6 +97,7 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
               unitPrice: data.unitPrice,
               schemeBuyQty: data.schemeBuyQty ?? null,
               schemeFreeQty: data.schemeFreeQty ?? null,
+              scales: priceScalesPayload(data.scales, currency),
               validTo: data.validTo || null,
             },
       })}
@@ -155,6 +162,13 @@ export const EditPriceDialog: React.FC<EditPriceDialogProps> = ({
           />
         </div>
       </FormSection>
+      {priceScalesSection({
+        rows: scales.fields,
+        onAdd: () => scales.append({ fromQty: null, unitPrice: undefined }),
+        onRemove: scales.remove,
+        currencyCode: currency,
+        disabled: endOnly,
+      })}
       <DialogActions>
         {deleteAction && <div className="me-auto">{deleteAction}</div>}
         <Button type="button" variant="outline" data-cancel>

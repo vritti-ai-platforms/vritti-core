@@ -2,6 +2,7 @@ import { InventoryItemMrpsDomainService } from '@domain/inventory-item-mrps/serv
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { assertSitesOfPurchasingOrg, type PurchasingOrgWorkspace } from '@domain/supplier-item-prices/price-workspace';
+import { type ScaleInput, storedScales } from '@domain/supplier-item-prices/services/price-scales';
 import {
   type PostedQuotationPrice,
   type QuotationPriceLine,
@@ -30,7 +31,7 @@ import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { format, parseISO } from 'date-fns';
-import { type SupplierQuotation, SupplierQuotationPostingChangeKindValues } from '@/db/schema';
+import { type SupplierPriceScale, type SupplierQuotation, SupplierQuotationPostingChangeKindValues } from '@/db/schema';
 import { PoQuotationDetailDto } from '../dto/entity/po-quotation-detail.dto';
 import { PoQuotationItemDto } from '../dto/entity/po-quotation-item.dto';
 import {
@@ -77,7 +78,14 @@ export class PoQuotationsService {
     await this.assertUomAllowed(inventoryItemId, uomId);
     await this.assertMayChangeSupplierCode(quotation, fields.supplierItemCode);
     const mrp = (await this.quotedMrp(quotation, { inventoryItemId, uomId }, fields.mrp)) ?? null;
-    await this.quotations.addItem(quotation, { inventoryItemId, uomId }, fields, quotation.currencyCode, mrp);
+    await this.quotations.addItem(
+      quotation,
+      { inventoryItemId, uomId },
+      fields,
+      quotation.currencyCode,
+      mrp,
+      PoQuotationsService.scalesOf(fields.scales, quotation.currencyCode),
+    );
     return { success: true, message: 'Line added.' };
   }
 
@@ -103,7 +111,10 @@ export class PoQuotationsService {
     // An MRP the request leaves out stays as it is; null clears it
     const quoted = await this.quotedMrp(quotation, item, fields.mrp);
     const mrp = quoted === undefined ? item.mrp : quoted;
-    await this.quotations.updateItem(quotation, item, fields, quotation.currencyCode, mrp);
+    // Quantity breaks the request leaves out stay as they are
+    const scales =
+      fields.scales === undefined ? item.scales : PoQuotationsService.scalesOf(fields.scales, quotation.currencyCode);
+    await this.quotations.updateItem(quotation, item, fields, quotation.currencyCode, mrp, scales);
     return { success: true, message: 'Line updated.' };
   }
 
@@ -170,6 +181,7 @@ export class PoQuotationsService {
           mrpId,
           schemeBuyQty: item.schemeBuyQty ?? null,
           schemeFreeQty: item.schemeFreeQty ?? null,
+          scales: item.scales,
         });
       }
       const sites = siteIds.length > 0 ? siteIds : [null];
@@ -367,6 +379,21 @@ export class PoQuotationsService {
         return [line.id, problems];
       }),
     );
+  }
+
+  // The quantity breaks entered on a quotation line as it stores them, refusing ones that are wrong
+  private static scalesOf(entered: ScaleInput[] | undefined, currencyCode: string): SupplierPriceScale[] {
+    if (!entered) return [];
+    const { scales, errors } = storedScales(entered, currencyCode);
+    if (errors.length > 0) {
+      throw new BadRequestException({
+        label: 'Quantity Breaks Not Valid',
+        detail:
+          "Each quantity break starts at its own quantity above zero and has a price above zero in the quotation's currency.",
+        errors,
+      });
+    }
+    return scales;
   }
 
   // Refuses posting while a line has a problem blocking it at the chosen sites, or at every site when none is chosen

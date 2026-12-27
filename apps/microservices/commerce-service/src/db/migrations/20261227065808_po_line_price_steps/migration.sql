@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."purchase_order_items" ADD COLUMN "price_steps" jsonb;

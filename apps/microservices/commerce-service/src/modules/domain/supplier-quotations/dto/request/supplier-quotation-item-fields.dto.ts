@@ -1,6 +1,27 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+
+// One quantity break of a quoted price: ordering at least this much of the line's unit brings the unit price to this
+export class SupplierQuotationItemScaleDto {
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  fromQty: number;
+
+  @IsCurrency()
+  unitPrice: CurrencyAmountDto;
+}
 
 export class SupplierQuotationItemFieldsDto {
   @Trim()
@@ -25,4 +46,12 @@ export class SupplierQuotationItemFieldsDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   schemeFreeQty?: number | null;
+
+  // The quoted price's quantity breaks, replacing those the line has; none when left out
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => SupplierQuotationItemScaleDto)
+  scales?: SupplierQuotationItemScaleDto[];
 }

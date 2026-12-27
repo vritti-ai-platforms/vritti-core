@@ -9,6 +9,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -187,19 +188,19 @@ export class OrdersDomainService {
         ...amounts,
       })),
     );
-    const itemByPoItem = new Map(lines.map(({ line, item }) => [line.purchaseOrderItemId, item]));
+    const itemByPoItem = new Map(lines.map(({ line, item }) => [line.purchaseOrderItemId, { item, line }]));
     await this.repository.createComponents(
       created.flatMap((row) => {
-        const item = row.purchaseOrderItemId ? itemByPoItem.get(row.purchaseOrderItemId) : undefined;
-        return item
+        const made = row.purchaseOrderItemId ? itemByPoItem.get(row.purchaseOrderItemId) : undefined;
+        return made
           ? [
               {
                 orderItemId: row.id,
-                inventoryItemId: item.id,
-                uomId: item.uomId,
-                quantity: 1,
-                inventoryItemName: item.name,
-                inventoryItemSku: item.sku,
+                inventoryItemId: made.item.id,
+                uomId: made.item.uomId,
+                quantity: made.line.stockUnitsPerSalesUnit,
+                inventoryItemName: made.item.name,
+                inventoryItemSku: made.item.sku,
               },
             ]
           : [];
@@ -415,14 +416,24 @@ export class OrdersDomainService {
     if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
   }
 
-  // Brings an intercompany order's lines to what its PO still orders of each, in the caller's transaction — never below
-  // what its deliveries took. An order with nothing left to go is done: fulfilled once something went, cancelled
-  // otherwise
+  // Brings an intercompany order's lines to what its PO still orders of each — given in the item's stock unit and
+  // counted here in each line's sales unit — in the caller's transaction, never below what its deliveries took. An
+  // order with nothing left to go is done: fulfilled once something went, cancelled otherwise
   async followPurchaseOrder(order: Order, dues: Map<string, number>): Promise<void> {
     const items = await this.repository.findItemsByOrderId(order.id);
+    const stockDues = new Map(
+      items.map((item) => {
+        const due = item.purchaseOrderItemId === null ? undefined : dues.get(item.purchaseOrderItemId);
+        if (due === undefined) {
+          throw new InternalServerErrorException(`${order.orderNumber} has a line its PO doesn't.`);
+        }
+        return [item.id, due] as const;
+      }),
+    );
+    const salesDues = await this.salesQuantitiesOf(order.id, stockDues);
     const dueOf = (item: OrderItem): number => {
-      const due = item.purchaseOrderItemId === null ? undefined : dues.get(item.purchaseOrderItemId);
-      if (due === undefined) throw new InternalServerErrorException(`${order.orderNumber} has a line its PO doesn't.`);
+      const due = salesDues.get(item.id);
+      if (due === undefined) throw new InternalServerErrorException(`${order.orderNumber} has a line made of nothing.`);
       return due;
     };
     const below = items.filter((item) => new Decimal(dueOf(item)).lt(item.deliveredQuantity));
@@ -441,6 +452,20 @@ export class OrdersDomainService {
     const patch = await this.settledPatch(order);
     if (patch.status === OrderStatusValues.CANCELLED_BEFORE_FULFILLMENT) patch.cancelledAt = new Date();
     if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
+  }
+
+  // Counts stock of the one item each given line of an order is made of in the line's sales unit, by line; a line made
+  // of several items, or of none, is left out
+  async salesQuantitiesOf(orderId: string, stockByItem: Map<string, number>): Promise<Map<string, number>> {
+    const components = _.groupBy(await this.repository.findItemComponentsByOrderId(orderId), 'orderItemId');
+    return new Map(
+      [...stockByItem].flatMap(([orderItemId, stock]) => {
+        const made = components[orderItemId];
+        return made && made.length === 1
+          ? [[orderItemId, new Decimal(stock).dividedBy(made[0].quantity).toDecimalPlaces(3).toNumber()] as const]
+          : [];
+      }),
+    );
   }
 
   // Pauses an order that still waits to go; its delivery pauses with it, which the caller sees to, and nothing moves

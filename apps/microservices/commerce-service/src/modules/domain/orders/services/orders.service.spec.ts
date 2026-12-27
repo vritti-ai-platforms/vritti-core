@@ -109,6 +109,9 @@ const SUGAR: SiteInventoryItem = {
 function setup(order: OrderWithState = staffOrder(), lines: OrderItem[] = []) {
   const repository = {
     generateOrderNumber: jest.fn().mockResolvedValue('ORD-00001'),
+    findItemComponentsByOrderId: jest
+      .fn()
+      .mockResolvedValue(lines.map((item) => ({ orderItemId: item.id, inventoryItemId: 'item-1', quantity: 1 }))),
     create: jest.fn().mockResolvedValue(order),
     update: jest.fn().mockResolvedValue(order),
     findById: jest.fn().mockResolvedValue(order),
@@ -550,6 +553,7 @@ describe('OrdersDomainService B2B orders', () => {
             inventoryItemId: 'item-1',
             quantity: 2.5,
             unitPrice: 1000n,
+            stockUnitsPerSalesUnit: 1,
             offeringId: 'offering-tea',
             offeringVariantId: 'variant-tea-500',
             name: 'Tea',
@@ -628,6 +632,7 @@ describe('OrdersDomainService B2B orders', () => {
               inventoryItemId: 'item-1',
               quantity: 1,
               unitPrice: 0n,
+              stockUnitsPerSalesUnit: 1,
               offeringId: 'offering-tea',
               offeringVariantId: 'variant-tea-500',
               name: 'Tea',

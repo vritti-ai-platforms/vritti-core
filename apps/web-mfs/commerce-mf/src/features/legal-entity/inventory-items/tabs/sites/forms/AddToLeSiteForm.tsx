@@ -8,7 +8,8 @@ import { useForm, useWatch } from 'react-hook-form';
 import { replenishmentSections } from '@/components/inventory-items/replenishmentSections';
 import { StockLevelsFormPreview } from '@/components/inventory-items/StockLevelsPreview';
 import { valuationSection } from '@/components/inventory-items/valuationSection';
-import { useAddToLeSite } from '@/hooks/legal-entity/inventory-items';
+import { useAddToLeSite, useLeValuationDefault } from '@/hooks/legal-entity/inventory-items';
+import type { InventoryTracking } from '@/schemas/inventory-items';
 import { startingValuationPayload } from '@/schemas/item-valuation';
 import {
   type AddToLeSiteFormData,
@@ -28,6 +29,7 @@ interface AddToLeSiteFormProps {
   uomSymbol: string;
   // Whether the item's primary unit can be split; levels are whole numbers when it cannot
   allowDecimal: boolean;
+  tracking: InventoryTracking;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -39,13 +41,18 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
   siteId,
   uomSymbol,
   allowDecimal,
+  tracking,
   onSuccess,
   onCancel,
 }) => {
+  const defaultPriceControl = useLeValuationDefault().data?.defaultPriceControl;
   const form = useForm<AddToLeSiteFormValues, unknown, AddToLeSiteFormData>({
     resolver: (values, context, options) =>
       zodResolver(
-        buildAddToLeSiteSchema({ safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal }),
+        buildAddToLeSiteSchema(
+          { safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal },
+          defaultPriceControl,
+        ),
       )(values, context, options),
     defaultValues: {
       siteId,
@@ -111,7 +118,13 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
             />
           ),
         })}
-        {valuationSection({ uomSymbol, currencyCode: workspaceCurrency, priceControl })}
+        {valuationSection({
+          uomSymbol,
+          currencyCode: workspaceCurrency,
+          tracking,
+          priceControl,
+          defaultPriceControl,
+        })}
       </div>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

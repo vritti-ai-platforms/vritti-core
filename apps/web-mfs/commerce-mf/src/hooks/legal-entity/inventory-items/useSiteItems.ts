@@ -4,6 +4,7 @@ import { usePermission } from '@vritti/quantum-ui/PermissionGate';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
+import type { SiteValuationDefault } from '@/schemas/item-valuation';
 import type {
   AddToSitePayload,
   BlockSiteItemFormData,
@@ -15,15 +16,26 @@ import {
   addToLeSite,
   blockLeSiteItem,
   getLeSiteItemsTable,
+  getLeValuationDefault,
   removeFromLeSite,
   unblockLeSiteItem,
   updateLeSiteReplenishment,
 } from '@/services/legal-entity/inventory-items.service';
-import { LE_SITE_ITEMS_KEY } from './keys';
+import { LE_SITE_ITEMS_KEY, LE_VALUATION_DEFAULT_KEY } from './keys';
 
 type AddToSiteVariables = { siteId: string; data: AddToSitePayload };
 type ReplenishmentVariables = { siteId: string; data: ReplenishmentPayload };
 type BlockVariables = { siteId: string; data: BlockSiteItemFormData };
+
+// Fetches the price control an item added to one of the legal entity's sites starts with; self-gates on the sites view
+export function useLeValuationDefault() {
+  const { available } = usePermission(LE_INVENTORY_ITEMS.sites.view);
+  return useQuery<SiteValuationDefault, AxiosError>({
+    queryKey: LE_VALUATION_DEFAULT_KEY,
+    queryFn: getLeValuationDefault,
+    enabled: available,
+  });
+}
 
 // Adds the item to one of the legal entity's sites and invalidates the sites table
 export function useAddToLeSite(

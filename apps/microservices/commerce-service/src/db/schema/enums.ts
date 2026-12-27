@@ -820,6 +820,24 @@ export const PartyLicenseTypeValues = {
 };
 export type PartyLicenseType = (typeof partyLicenseTypeEnum.enumValues)[number];
 
+// Where a purchase line's unit price came from: the supplier's price in force, what the site last ordered the item at,
+// a quotation line, a price entered by hand, or — from one of our sites — the catalog its company sells from
+export const linePriceSourceEnum = commerceSchema.enum('line_price_source', [
+  'PRICE_LIST',
+  'LAST_ORDER',
+  'QUOTATION',
+  'MANUAL',
+  'CATALOG',
+]);
+export const LinePriceSourceValues = {
+  PRICE_LIST: 'PRICE_LIST' as const,
+  LAST_ORDER: 'LAST_ORDER' as const,
+  QUOTATION: 'QUOTATION' as const,
+  MANUAL: 'MANUAL' as const,
+  CATALOG: 'CATALOG' as const,
+};
+export type LinePriceSource = (typeof linePriceSourceEnum.enumValues)[number];
+
 export const supplierPriceSourceEnum = commerceSchema.enum('supplier_price_source', [
   'QUOTATION',
   'MANUAL',

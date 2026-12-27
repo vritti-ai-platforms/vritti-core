@@ -72,6 +72,8 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
         pricedItemId: string;
         pricedUomId?: string;
         pricedUomSymbol?: string;
+        // How much of the unit is ordered: each price is then the one that quantity gets
+        pricedQuantity?: number;
         pricedOnDate?: string;
         // When the item is needed: each option also says the day it must be ordered by, by its lead time
         neededBy?: string;
@@ -171,6 +173,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       pricedItemId,
       pricedUomId,
       pricedUomSymbol,
+      pricedQuantity,
       pricedOnDate,
       fieldKeys,
       ...rest
@@ -202,7 +205,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
           mode,
           ...(purchasingOrganizationId ? { purchasingOrganizationId } : {}),
           ...leParams({ activeOnly, forPurchaseId, siteId }),
-          ...pricedSupplierParams(pricedItemId, pricedUomId),
+          ...pricedSupplierParams(pricedItemId, pricedUomId, pricedQuantity),
           ...(pricedOnDate ? { onDate: pricedOnDate } : {}),
         }}
       />

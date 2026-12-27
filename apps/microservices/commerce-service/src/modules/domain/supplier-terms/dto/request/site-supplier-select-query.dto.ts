@@ -1,6 +1,6 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { Equals, IsArray, IsBoolean, IsNumber, IsOptional, IsPositive, IsUUID } from 'class-validator';
 
 export const SiteSupplierSelectModeValues = {
   PLAIN: 'plain',
@@ -53,6 +53,13 @@ export class PricedSiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersD
 
   @IsUUID('7')
   pricedUomId: string;
+
+  // How much is to be ordered, in pricedUomId: each price also says what one unit costs at this quantity
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  pricedQuantity?: number;
 }
 
 export const SITE_SUPPLIER_SELECT_MODES = {

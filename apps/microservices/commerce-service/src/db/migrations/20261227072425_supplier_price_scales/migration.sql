@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."supplier_item_prices" ADD COLUMN "scales" jsonb DEFAULT '[]' NOT NULL;

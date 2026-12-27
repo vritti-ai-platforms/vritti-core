@@ -1,4 +1,5 @@
 import { InventoryItemSiteDto } from '@domain/inventory-item-sites/dto/entity/inventory-item-site.dto';
+import type { ValuationDefaultDto } from '@domain/inventory-item-sites/dto/entity/valuation-default.dto';
 import type { BlockSiteItemDto } from '@domain/inventory-item-sites/dto/request/block-site-item.dto';
 import type { CreateSiteItemDto } from '@domain/inventory-item-sites/dto/request/create-site-item.dto';
 import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/replenishment.dto';
@@ -79,6 +80,12 @@ export class LeInventoryItemSitesService {
   // The legal entity's sites that already carry the item
   findSiteIds(inventoryItemId: string): Promise<string[]> {
     return this.siteItemsService.findSiteIdsForItem(inventoryItemId);
+  }
+
+  // Returns the price control an item added to one of the legal entity's sites starts with
+  async findValuationDefault(legalEntityId: string): Promise<ValuationDefaultDto> {
+    const { defaultPriceControl } = await this.valuationSettingsService.find(legalEntityId);
+    return { defaultPriceControl };
   }
 
   // Removes the item from one of the legal entity's sites

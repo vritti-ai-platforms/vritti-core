@@ -3,8 +3,6 @@ import {
   type MrpLine,
 } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
-import type { AddPurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/add-purchase-order-item.dto';
-import type { UpdatePurchaseOrderItemDto } from '@domain/purchase-order-items/dto/request/update-purchase-order-item.dto';
 import {
   PurchaseOrderItemsDomainService,
   type PurchaseOrderLinesContext,
@@ -12,7 +10,10 @@ import {
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
-import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
+import {
+  type OrderLinePrice,
+  SupplierItemPricesDomainService,
+} from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -21,14 +22,24 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, formatISO, parseISO } from 'date-fns';
+import { type LinePriceSource, LinePriceSourceValues, PurchaseOrderStatusValues } from '@/db/schema';
+import {
+  InternalSupplyService,
+  type InternalSupplySites,
+} from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import type { PurchaseOrderItemDefaultsDto } from '../dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '../dto/entity/purchase-order-item-with-display.dto';
 import type { PurchaseOrderItemDefaultsQueryDto } from '../dto/request/purchase-order-item-defaults-query.dto';
+import type {
+  AddPurchaseOrderLineDto,
+  RemovePurchaseOrderLineDto,
+  UpdatePurchaseOrderLineDto,
+} from '../dto/request/purchase-order-line-writes.dto';
 
 @Injectable()
 export class PurchaseOrdersItemsService {
@@ -46,12 +57,14 @@ export class PurchaseOrdersItemsService {
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly mrpsService: InventoryItemMrpsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Orders an item the PO's site carries, in one of its units, defaulting the scheme from the price in force for the
   // supplier's item in that unit and the delivery from its lead time at the site, when the supplier has one; a site whose
-  // rules buy the item only from suppliers set up for it needs this supplier set up there
-  async addItem(dto: AddPurchaseOrderItemDto): Promise<CreateResponseDto<{ id: string }>> {
+  // rules buy the item only from suppliers set up for it needs this supplier set up there. A draft to one of our sites
+  // is priced again by the supplying company's catalog in the same transaction
+  async addItem({ internalSupply, ...dto }: AddPurchaseOrderLineDto): Promise<CreateResponseDto<{ id: string }>> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', po.siteId);
     await this.purchasingRulesService.assertSourced(
@@ -66,6 +79,7 @@ export class PurchaseOrdersItemsService {
       dto.uomId,
     );
     const mrpId = await this.lineMrpId(po, dto, dto);
+    if (po.supplyingSiteId !== null) await this.assertOnceOnInternal(po, { ...dto, mrpId });
     const [primaryUomQty, price, terms, supplier] = await Promise.all([
       this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
       supplierItem && po.purchasingOrganizationId
@@ -100,8 +114,10 @@ export class PurchaseOrdersItemsService {
           hasScheme: dto.hasScheme ?? (price?.schemeBuyQty != null && price?.schemeFreeQty != null),
         },
         supplierCurrencies: supplier.currencyCodes,
+        priceSource: PurchaseOrdersItemsService.priceSourceOf(dto.unitPrice, price),
       });
       await this.purchaseOrdersService.syncTotalAmount(po.id);
+      await this.priceInternalDraft(po, internalSupply);
       return created;
     });
 
@@ -114,8 +130,9 @@ export class PurchaseOrdersItemsService {
   }
 
   // Changes a line's item, quantity, price, scheme or expected delivery and syncs the PO total; a line of an item the site
-  // has blocked buying may be lowered, repriced or rescheduled, but not raised
-  async updateItem(dto: UpdatePurchaseOrderItemDto): Promise<SuccessResponseDto> {
+  // has blocked buying may be lowered, repriced or rescheduled, but not raised. A draft to one of our sites is priced
+  // again by the supplying company's catalog in the same transaction
+  async updateItem({ internalSupply, ...dto }: UpdatePurchaseOrderLineDto): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     const item = await this.itemsService.findOnPurchaseOrderOrThrow(po.id, dto.itemId);
     const inventoryItemId = dto.inventoryItemId ?? item.inventoryItemId;
@@ -150,6 +167,7 @@ export class PurchaseOrdersItemsService {
         supplierCurrencies: supplier.currencyCodes,
       });
       await this.purchaseOrdersService.syncTotalAmount(po.id);
+      await this.priceInternalDraft(po, internalSupply);
       return result;
     });
   }
@@ -247,20 +265,67 @@ export class PurchaseOrdersItemsService {
       supplierItemCode: supplierItem?.supplierItemCode ?? null,
       minOrderQuantity: lineTerms?.minOrderQuantity ?? null,
       unitPrice: price ? CurrencyAmountDto.from(price.unitPrice, price.currencyCode) : null,
+      unitPriceLastOrder: price ? price.lastOrder : null,
       schemeBuyQty: price?.schemeBuyQty ?? null,
       schemeFreeQty: price?.schemeFreeQty ?? null,
       expectedDeliveryDate: formatISO(addDays(parseISO(po.orderDate), leadTimeDays), { representation: 'date' }),
     };
   }
 
-  // Removes a line and syncs the PO total
-  async removeItem(purchaseOrderId: string, itemId: string): Promise<SuccessResponseDto> {
-    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(purchaseOrderId);
+  // Removes a line and syncs the PO total; what a draft to one of our sites still orders is priced again, as a price
+  // scaled by quantity follows everything the PO orders of an item
+  async removeItem({ id, itemId, internalSupply }: RemovePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     return this.database.runInTransaction(async () => {
       const result = await this.itemsService.removeItem(po, itemId);
       await this.purchaseOrdersService.syncTotalAmount(po.id);
+      await this.priceInternalDraft(po, internalSupply);
       return result;
     });
+  }
+
+  // Where a new line's entered price came from: still what the supplier's item is priced at — its price in force, at
+  // any of its quantity breaks, or the site's last order of it — else entered by hand
+  private static priceSourceOf(entered: CurrencyAmountDto, price: OrderLinePrice | undefined): LinePriceSource {
+    if (!price || entered.currency !== price.currencyCode) return LinePriceSourceValues.MANUAL;
+    const amount = majorToMinor(entered.value, entered.currency as CurrencyCode, 'unitPrice');
+    const listed = [price.unitPrice, ...price.scales.map((scale) => BigInt(scale.unitPrice))];
+    if (!listed.includes(amount)) return LinePriceSourceValues.MANUAL;
+    return price.lastOrder ? LinePriceSourceValues.LAST_ORDER : LinePriceSourceValues.PRICE_LIST;
+  }
+
+  // Refuses a second line of an item in the same unit and MRP on a PO to one of our sites: the supplying company's
+  // catalog gives both the same price, so they are one line
+  private async assertOnceOnInternal(
+    po: PurchaseOrderRow,
+    line: { inventoryItemId: string; uomId: string; mrpId: string | null },
+  ): Promise<void> {
+    const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
+    const same = lines.some(
+      (existing) =>
+        existing.inventoryItemId === line.inventoryItemId &&
+        existing.uomId === line.uomId &&
+        existing.mrpId === line.mrpId,
+    );
+    if (!same) return;
+    throw new ConflictException({
+      label: 'Already Ordered',
+      detail: `This item is already on "${po.poNumber}" in the same unit and MRP. Change that line's quantity instead.`,
+      errors: [{ field: 'inventoryItemId', message: 'Already on this order' }],
+    });
+  }
+
+  // Prices a draft PO to one of our sites again from the supplying company's catalog, in the caller's transaction; a PO
+  // to an outside supplier, or one past its draft whose prices are agreed, is left alone
+  private async priceInternalDraft(po: PurchaseOrderRow, sites: InternalSupplySites | undefined): Promise<void> {
+    if (po.supplyingSiteId === null || po.status !== PurchaseOrderStatusValues.DRAFT) return;
+    if (!sites) {
+      throw new BadRequestException({
+        label: 'Sites Needed',
+        detail: `"${po.poNumber}" is to one of our sites; both sites have to come with its lines.`,
+      });
+    }
+    await this.internalSupplyService.priceDraft(po, sites);
   }
 
   // Stores a rate sent with a line for its quoted currency, converting the PO's other lines in it, and returns the PO

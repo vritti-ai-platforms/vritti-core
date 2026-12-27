@@ -1,5 +1,9 @@
 import { freezeStep, type PricedStep } from '@domain/catalogs/pricing/price-engine';
-import { CatalogPricingDomainService, type ListedItemVariant } from '@domain/catalogs/services/catalog-pricing.service';
+import {
+  CatalogPricingDomainService,
+  type ListedItemVariant,
+  type PricedListing,
+} from '@domain/catalogs/services/catalog-pricing.service';
 import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.service';
 import { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
@@ -17,10 +21,13 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { SiteWorkspacesDomainService } from '@domain/site-workspaces/services/site-workspaces.service';
 import { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
+import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { formatISO } from 'date-fns';
 import {
   type OutboundDelivery,
   type OutboundDeliveryItem,
@@ -28,9 +35,30 @@ import {
   PurchaseOrderStatusValues,
 } from '@/db/schema';
 
+import type { InternalCatalogPriceDto } from '../dto/entity/internal-catalog-price.dto';
+import type { InternalCatalogPricesQueryDto } from '../dto/request/internal-catalog-prices-query.dto';
+
 // What a PO line still orders, in its item's stock unit
 function openQuantityOf(line: PurchaseOrderItemRow): number {
   return new Decimal(line.primaryUomQty).minus(line.cancelledPrimaryQty).toNumber();
+}
+
+// A quantity of stock counted in the sales unit of the product the catalog sells it as
+function salesQuantityOf(stockQuantity: Decimal.Value, variant: ListedItemVariant): Decimal {
+  return new Decimal(stockQuantity).dividedBy(variant.stockUnitsPerSalesUnit);
+}
+
+// Whether a quantity of stock comes to a sales quantity an order line can hold, which keeps three decimals
+function countableIn(stockQuantity: Decimal.Value, variant: ListedItemVariant): boolean {
+  return salesQuantityOf(stockQuantity, variant).decimalPlaces() <= 3;
+}
+
+// Whether stock between two of our sites is invoiced: to another company, or another tax registration of the same one
+function invoiceFollows({ receivingSite, supplyingSite }: InternalSupplySites): boolean {
+  return (
+    receivingSite.legalEntityId !== supplyingSite.legalEntityId ||
+    receivingSite.registrationId !== supplyingSite.registrationId
+  );
 }
 
 // A stock item of a PO as the supplying company sells it: the product its catalog has on sale for it, the steps of the
@@ -63,6 +91,7 @@ export class InternalSupplyService {
     private readonly catalogsService: CatalogsDomainService,
     private readonly pricingService: CatalogPricingDomainService,
     private readonly valuationService: ItemValuationDomainService,
+    private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
   // Readies a PO to one of our sites for confirming, in the caller's transaction: the sites given are the PO's, a sale to
@@ -75,19 +104,32 @@ export class InternalSupplyService {
     lines: PurchaseOrderItemRow[],
     sites: InternalSupplySites,
   ): Promise<{ invoiceExpected: boolean }> {
-    const { receivingSite, supplyingSite } = sites;
-    if (receivingSite.siteId !== po.siteId || supplyingSite.siteId !== po.supplyingSiteId) {
-      throw new BadRequestException({
-        label: 'Wrong Sites',
-        detail: `The sites given aren't those of "${po.poNumber}".`,
-      });
-    }
+    this.assertSitesOf(po, sites);
     if (lines.length === 0) {
       throw new BadRequestException({ label: 'Nothing Ordered', detail: `Add items to "${po.poNumber}" first.` });
     }
-    const otherCompany = receivingSite.legalEntityId !== supplyingSite.legalEntityId;
-    if (otherCompany) await this.assertIntercompany(po, sites);
-    const invoiceExpected = otherCompany || receivingSite.registrationId !== supplyingSite.registrationId;
+    return this.price(po, lines, sites);
+  }
+
+  // Prices a draft PO to one of our sites again after its lines changed, in the caller's transaction, so each line
+  // shows what the supplying company charges for it before the PO is sent; a PO with no lines has nothing to price
+  async priceDraft(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<void> {
+    this.assertSitesOf(po, sites);
+    const lines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
+    if (lines.length > 0) await this.price(po, lines, sites);
+  }
+
+  // Prices a PO's lines where an invoice follows — another company, or another tax registration of the same one — by
+  // the catalog of the sales area the supplying site supplies our other sites under, keeping on each line the steps
+  // that priced it. Returns whether an invoice follows
+  private async price(
+    po: PurchaseOrderRow,
+    lines: PurchaseOrderItemRow[],
+    sites: InternalSupplySites,
+  ): Promise<{ invoiceExpected: boolean }> {
+    const { receivingSite, supplyingSite } = sites;
+    if (receivingSite.legalEntityId !== supplyingSite.legalEntityId) await this.assertIntercompany(po, sites);
+    const invoiceExpected = invoiceFollows(sites);
     if (!invoiceExpected) return { invoiceExpected };
 
     if (po.currencyCode !== supplyingSite.currencyCode) {
@@ -102,7 +144,9 @@ export class InternalSupplyService {
       new Map(
         lines.flatMap((line) => {
           const item = sold.get(line.inventoryItemId);
-          return item ? [[line.id, item.stockUnitPrice] as const] : [];
+          return item
+            ? [[line.id, { stockUnitPrice: item.stockUnitPrice, priceSteps: item.steps.map(freezeStep) }] as const]
+            : [];
         }),
       ),
     );
@@ -110,17 +154,178 @@ export class InternalSupplyService {
     return { invoiceExpected };
   }
 
+  // What the supplying company's catalog charges our other sites for one unit of an item, from each supplying site
+  // given, on a day: the price of one of the catalog's sales units spread over the stock it holds, in the unit asked
+  // for, before tax — and, when a quantity is asked for, what one unit costs at that quantity by the catalog's
+  // quantity scales. A site whose stock moves with no invoice, has no internal supply
+  // sales area or catalog, or whose catalog does not sell or price the item answers with why instead
+  async findCatalogPrices(query: InternalCatalogPricesQueryDto): Promise<InternalCatalogPriceDto[]> {
+    const { receivingSite, inventoryItemId, uomId } = query;
+    const onDate = query.onDate ? query.onDate : formatISO(new Date(), { representation: 'date' });
+    const [stockPerUnit, units] = await Promise.all([
+      this.uomConversionsService.toPrimaryUomQuantity(inventoryItemId, uomId, 1),
+      this.uomConversionsService.findBaseUnitSizes([uomId]),
+    ]);
+    const unit = units.get(uomId);
+    const orderedStock = query.quantity === undefined ? undefined : new Decimal(stockPerUnit).times(query.quantity);
+    if (!unit)
+      throw new BadRequestException({ label: 'Unit Not Found', detail: 'The unit to price in was not found.' });
+    const prices: InternalCatalogPriceDto[] = [];
+    for (const supplyingSite of query.supplyingSites) {
+      const sites = { receivingSite, supplyingSite };
+      const none = (note: string): InternalCatalogPriceDto => ({
+        supplyingSiteId: supplyingSite.siteId,
+        price: null,
+        note,
+      });
+      if (!invoiceFollows(sites)) {
+        prices.push(none('Stock transfer with no invoice, so no price'));
+        continue;
+      }
+      if (!supplyingSite.internalSupply) {
+        prices.push(none(`${supplyingSite.name} has no internal supply sales area`));
+        continue;
+      }
+      // One sales unit of whatever the catalog sells the item as
+      const quote = await this.quoteFromCatalog(
+        sites,
+        onDate,
+        [inventoryItemId],
+        (_item, variant) => new Decimal(variant.stockUnitsPerSalesUnit),
+      ).catch((error: unknown) => {
+        if (error instanceof NotFoundException) return null;
+        throw error;
+      });
+      const sold = quote?.quotes.get(inventoryItemId);
+      if (!quote || !sold) {
+        prices.push(
+          none(quote ? `Not on sale in "${quote.catalogName}"` : `${supplyingSite.name} has no catalog to sell from`),
+        );
+        continue;
+      }
+      if (!sold.price.priced) {
+        prices.push(none(sold.price.reason));
+        continue;
+      }
+      // One unit at the catalog's price for a single sales unit, and — when a quantity is asked for — at the price its
+      // quantity scales give that much
+      const perUnit = (netValue: bigint, stock: Decimal): bigint =>
+        BigInt(new Decimal(netValue.toString()).dividedBy(stock).times(stockPerUnit).toFixed(0, Decimal.ROUND_HALF_UP));
+      const unitPrice = perUnit(sold.price.netValue, sold.stock);
+      const atQuantity =
+        orderedStock === undefined
+          ? undefined
+          : (await this.quoteFromCatalog(sites, onDate, [inventoryItemId], () => orderedStock)).quotes.get(
+              inventoryItemId,
+            );
+      const quantityUnitPrice =
+        atQuantity?.price.priced === true ? perUnit(atQuantity.price.netValue, atQuantity.stock) : null;
+      const charged = quantityUnitPrice === null ? [unitPrice] : [unitPrice, quantityUnitPrice];
+      const amount = (minor: bigint) => CurrencyAmountDto.from(minor, supplyingSite.currencyCode);
+      prices.push({
+        supplyingSiteId: supplyingSite.siteId,
+        price: {
+          unitPrice: amount(unitPrice),
+          uomId,
+          uomSymbol: unit.symbol,
+          schemeBuyQty: null,
+          schemeFreeQty: null,
+          scales: [],
+          lowestUnitPrice: amount(charged.reduce((least, next) => (next < least ? next : least))),
+          highestUnitPrice: amount(charged.reduce((most, next) => (next > most ? next : most))),
+          quantityUnitPrice: quantityUnitPrice === null ? null : amount(quantityUnitPrice),
+          lastOrder: null,
+        },
+        note: null,
+      });
+    }
+    return prices;
+  }
+
   // Prices what a PO orders from the supplying site as that site's company sells it to our other sites: each stock
   // item as the product its sales area's catalog has on sale that is made of that item alone, for the stock the PO
   // still orders of it, by the catalog's pricing scheme with the buying company as the customer and the supplying
   // site's valuation as the cost. Tax is not part of the price; it comes on the invoice. Refuses a supplying site
-  // with no internal supply sales area, an item the catalog has no such product on sale for, and a line the scheme
-  // gives no price
+  // with no internal supply sales area, an item the catalog has no such product on sale for, a quantity that cannot
+  // be counted in what the catalog sells it by, and a line the scheme gives no price
   private async sellFromCatalog(
     po: PurchaseOrderRow,
     lines: PurchaseOrderItemRow[],
     sites: InternalSupplySites,
   ): Promise<Map<string, InternalSale>> {
+    const stockOf = new Map<string, Decimal>();
+    for (const line of lines) {
+      const ordered = stockOf.get(line.inventoryItemId);
+      stockOf.set(line.inventoryItemId, new Decimal(openQuantityOf(line)).plus(ordered ? ordered : 0));
+    }
+    const nameOf = new Map(lines.map((line) => [line.inventoryItemId, line.inventoryItemName]));
+    const { catalogName, listed, quotes } = await this.quoteFromCatalog(
+      sites,
+      po.orderDate,
+      [...stockOf.keys()],
+      (inventoryItemId) => stockOf.get(inventoryItemId),
+    );
+    const unlisted = [...stockOf.keys()].filter((inventoryItemId) => !listed.has(inventoryItemId));
+    if (unlisted.length > 0) {
+      throw new BadRequestException({
+        label: 'Not On Sale',
+        detail: `"${catalogName}" has no product on sale made of ${unlisted.map((id) => nameOf.get(id)).join(', ')} alone, so "${po.poNumber}" can't be priced. List one in the catalog first.`,
+      });
+    }
+    const uncountable = lines.filter((line) => {
+      const variant = listed.get(line.inventoryItemId);
+      return variant !== undefined && !countableIn(openQuantityOf(line), variant);
+    });
+    if (uncountable.length > 0) {
+      throw new BadRequestException({
+        label: 'Not a Whole Sales Quantity',
+        detail: `"${catalogName}" sells ${uncountable.map((line) => `${line.inventoryItemName} by ${listed.get(line.inventoryItemId)?.stockUnitsPerSalesUnit} at a time`).join(', ')}; order a quantity that can be counted in that.`,
+      });
+    }
+    const sold = new Map<string, InternalSale>();
+    const unpriced: string[] = [];
+    for (const [inventoryItemId, variant] of listed) {
+      const quote = quotes.get(inventoryItemId);
+      if (!quote) continue;
+      if (!quote.price.priced) {
+        unpriced.push(`${nameOf.get(inventoryItemId)} (${quote.price.reason})`);
+        continue;
+      }
+      sold.set(inventoryItemId, {
+        variant,
+        steps: quote.price.steps,
+        stockUnitPrice: BigInt(
+          new Decimal(quote.price.netValue.toString())
+            .dividedBy(quote.stock)
+            .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
+            .toFixed(0),
+        ),
+      });
+    }
+    if (unpriced.length > 0) {
+      throw new BadRequestException({
+        label: 'No Price',
+        detail: `"${catalogName}" gives no price for ${unpriced.join(', ')}, so "${po.poNumber}" can't be priced.`,
+      });
+    }
+    return sold;
+  }
+
+  // Asks the catalog of the sales area the supplying site supplies our other sites under what it charges the buying
+  // company on a day for the stock given of each item — none for an item left out — each as the product on sale made
+  // of that item alone, with the supplying site's valuation as the cost. Answers with the catalog's name, the product
+  // each item is sold as, and each priced item's stock and price or why it has none; an item listed with stock above
+  // zero that the scheme could not read is absent. Refuses a supplying site with no internal supply sales area
+  private async quoteFromCatalog(
+    sites: InternalSupplySites,
+    onDate: string,
+    inventoryItemIds: string[],
+    stockFor: (inventoryItemId: string, variant: ListedItemVariant) => Decimal | undefined,
+  ): Promise<{
+    catalogName: string;
+    listed: Map<string, ListedItemVariant>;
+    quotes: Map<string, { stock: Decimal; price: PricedListing['price'] }>;
+  }> {
     const { receivingSite, supplyingSite } = sites;
     const area = supplyingSite.internalSupply;
     if (!area) {
@@ -130,13 +335,6 @@ export class InternalSupplyService {
       });
     }
     const partyId = await this.partiesService.requireLegalEntityPartyId(receivingSite.legalEntityId);
-    const stockOf = new Map<string, Decimal>();
-    for (const line of lines) {
-      const ordered = stockOf.get(line.inventoryItemId);
-      stockOf.set(line.inventoryItemId, new Decimal(openQuantityOf(line)).plus(ordered ? ordered : 0));
-    }
-    const nameOf = new Map(lines.map((line) => [line.inventoryItemId, line.inventoryItemName]));
-
     return this.siteWorkspacesService.runAtSalesOrganization(
       { salesOrganizationId: area.salesOrganizationId, legalEntityId: supplyingSite.legalEntityId },
       async () => {
@@ -144,22 +342,21 @@ export class InternalSupplyService {
           area.salesOrganizationId,
           area.distributionChannelId,
         );
-        const listed = await this.pricingService.findListedForItems(catalog.id, [...stockOf.keys()]);
-        const unlisted = [...stockOf.keys()].filter((inventoryItemId) => !listed.has(inventoryItemId));
-        if (unlisted.length > 0) {
-          throw new BadRequestException({
-            label: 'Not On Sale',
-            detail: `"${catalog.name}" has no product on sale made of ${unlisted.map((id) => nameOf.get(id)).join(', ')} alone, so "${po.poNumber}" can't be priced. List one in the catalog first.`,
-          });
-        }
+        const listed = await this.pricingService.findListedForItems(catalog.id, inventoryItemIds);
+        const stocks = new Map(
+          [...listed].flatMap(([inventoryItemId, variant]) => {
+            const stock = stockFor(inventoryItemId, variant);
+            return stock?.gt(0) ? [[inventoryItemId, stock] as const] : [];
+          }),
+        );
         const prices = await this.pricingService.priceVariants({
           catalogId: catalog.id,
           partyId,
           siteId: supplyingSite.siteId,
-          onDate: po.orderDate,
-          lines: [...listed].flatMap(([inventoryItemId, variant]) => {
-            const stock = stockOf.get(inventoryItemId);
-            return stock
+          onDate,
+          lines: [...stocks].flatMap(([inventoryItemId, stock]) => {
+            const variant = listed.get(inventoryItemId);
+            return variant
               ? [{ code: variant.code, quantity: stock.dividedBy(variant.stockUnitsPerSalesUnit).toNumber() }]
               : [];
           }),
@@ -175,37 +372,17 @@ export class InternalSupplyService {
               siteId === supplyingSite.siteId ? values.get(inventoryItemId) : undefined;
           },
         });
-
-        const sold = new Map<string, InternalSale>();
-        const unpriced: string[] = [];
-        for (const [inventoryItemId, variant] of listed) {
-          const stock = stockOf.get(inventoryItemId);
-          const listing = prices.listings.get(variant.code);
-          if (!stock || stock.lte(0)) continue;
-          if (!listing || !listing.price.priced) {
-            unpriced.push(
-              `${nameOf.get(inventoryItemId)} (${listing && !listing.price.priced ? listing.price.reason : 'not listed'})`,
-            );
-            continue;
-          }
-          sold.set(inventoryItemId, {
-            variant,
-            steps: listing.price.steps,
-            stockUnitPrice: BigInt(
-              new Decimal(listing.price.netValue.toString())
-                .dividedBy(stock)
-                .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-                .toFixed(0),
-            ),
-          });
-        }
-        if (unpriced.length > 0) {
-          throw new BadRequestException({
-            label: 'No Price',
-            detail: `"${catalog.name}" gives no price for ${unpriced.join(', ')}, so "${po.poNumber}" can't be priced.`,
-          });
-        }
-        return sold;
+        const quotes = new Map(
+          [...stocks].flatMap(([inventoryItemId, stock]) => {
+            const variant = listed.get(inventoryItemId);
+            const listing = variant ? prices.listings.get(variant.code) : undefined;
+            const price: PricedListing['price'] = listing
+              ? listing.price
+              : { priced: false, reason: 'not listed', steps: [] };
+            return [[inventoryItemId, { stock, price }] as const];
+          }),
+        );
+        return { catalogName: catalog.name, listed, quotes };
       },
     );
   }
@@ -250,8 +427,13 @@ export class InternalSupplyService {
                     {
                       purchaseOrderItemId: line.id,
                       inventoryItemId: line.inventoryItemId,
-                      quantity: openQuantityOf(line),
-                      unitPrice: line.primaryUomUnitPrice,
+                      quantity: salesQuantityOf(openQuantityOf(line), sale.variant).toNumber(),
+                      unitPrice: BigInt(
+                        new Decimal(line.primaryUomUnitPrice.toString())
+                          .times(sale.variant.stockUnitsPerSalesUnit)
+                          .toFixed(0, Decimal.ROUND_HALF_UP),
+                      ),
+                      stockUnitsPerSalesUnit: new Decimal(sale.variant.stockUnitsPerSalesUnit).toNumber(),
                       offeringId: sale.variant.offeringId,
                       offeringVariantId: sale.variant.offeringVariantId,
                       name: sale.variant.offeringName,
@@ -373,7 +555,14 @@ export class InternalSupplyService {
           return line ? [[line.id, quantity] as const] : [];
         }),
       );
-      await this.ordersService.applyGoodsIssue(order.id, shipped, { cancelRest: false, handedToCustomer: false });
+      await this.ordersService.applyGoodsIssue(
+        order.id,
+        await this.ordersService.salesQuantitiesOf(order.id, shipped),
+        {
+          cancelRest: false,
+          handedToCustomer: false,
+        },
+      );
     }
   }
 
@@ -399,17 +588,30 @@ export class InternalSupplyService {
         const orderItems = await this.ordersService.findItemRows(order.id);
         await this.ordersService.applyTakeBack(
           order.id,
-          new Map(
-            items.flatMap((item) => {
-              const line = orderItems.find((orderLine) => orderLine.purchaseOrderItemId === item.purchaseOrderItemId);
-              return line ? [[line.id, item.quantity] as const] : [];
-            }),
+          await this.ordersService.salesQuantitiesOf(
+            order.id,
+            new Map(
+              items.flatMap((item) => {
+                const line = orderItems.find((orderLine) => orderLine.purchaseOrderItemId === item.purchaseOrderItemId);
+                return line ? [[line.id, item.quantity] as const] : [];
+              }),
+            ),
           ),
         );
       }
     }
     const next = await this.reopen(delivery, items);
     this.logger.log(`Delivery ${delivery.deliveryNumber} taken back; ${next.deliveryNumber} carries it again`);
+  }
+
+  // Refuses sites that are not the PO's own
+  private assertSitesOf(po: PurchaseOrderRow, sites: InternalSupplySites): void {
+    if (sites.receivingSite.siteId !== po.siteId || sites.supplyingSite.siteId !== po.supplyingSiteId) {
+      throw new BadRequestException({
+        label: 'Wrong Sites',
+        detail: `The sites given aren't those of "${po.poNumber}".`,
+      });
+    }
   }
 
   // Refuses a sale to another of our companies the supplier is not enrolled in the buying legal entity for, across

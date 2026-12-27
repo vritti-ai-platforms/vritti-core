@@ -69,6 +69,8 @@ export class SupplierQuotationItemDto {
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The quoted price's quantity breaks, lowest quantity first
+  scales: { fromQty: number; unitPrice: CurrencyAmountDto }[];
 
   static from(row: SupplierQuotationItemRow): SupplierQuotationItemDto {
     const dto = new SupplierQuotationItemDto();
@@ -83,6 +85,10 @@ export class SupplierQuotationItemDto {
     dto.mrp = row.mrp !== null ? CurrencyAmountDto.from(row.mrp, row.currencyCode) : null;
     dto.schemeBuyQty = row.schemeBuyQty ?? null;
     dto.schemeFreeQty = row.schemeFreeQty ?? null;
+    dto.scales = row.scales.map((scale) => ({
+      fromQty: scale.fromQty,
+      unitPrice: CurrencyAmountDto.from(BigInt(scale.unitPrice), row.currencyCode),
+    }));
     return dto;
   }
 }

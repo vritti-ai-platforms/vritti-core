@@ -10,6 +10,7 @@ import {
   type AllocationPricing,
   type AllocationQuantity,
   type ListPrice,
+  type ListPriceSource,
   type OrderDateMove,
   type PreferredAllocation,
   PurchaseItemAllocationsDomainService,
@@ -23,6 +24,8 @@ import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositori
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import { unitPriceAt } from '@domain/supplier-item-prices/services/price-scales';
+import type { OrderLinePrice } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { PurchaseQuotationItemTermsDto } from '@domain/supplier-quotations/dto/entity/purchase-quotation-item-terms.dto';
@@ -40,7 +43,13 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { allowsUnpriced, type PurchaseItem, type PurchaseItemAllocation, type Supplier } from '@/db/schema';
+import {
+  allowsUnpriced,
+  LinePriceSourceValues,
+  type PurchaseItem,
+  type PurchaseItemAllocation,
+  type Supplier,
+} from '@/db/schema';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
@@ -126,7 +135,7 @@ export class PurchasesAllocationsService {
     const [{ context, currencyCode }, listPrice] = await Promise.all([
       this.contextOf(purchase, item, supplier, sites),
       dto.unitPrice === undefined
-        ? this.listPriceOn(purchase, item, supplier.id, dto.uomId, orderDay)
+        ? this.listPriceOn(purchase, item, supplier.id, dto.uomId, orderDay, quantity.uomQty)
         : Promise.resolve(null),
     ]);
 
@@ -268,7 +277,8 @@ export class PurchasesAllocationsService {
       this.allocationsService.createFromQuotation(
         lines.map(({ term, item, quantity }, index) => ({
           context: contexts[index].context,
-          terms: term,
+          // The quoted price of the quantity break this much reaches
+          terms: { ...term, unitPrice: unitPriceAt(term, quantity.uomQty) },
           quantity,
           orderDate: item.defaultOrderDate,
         })),
@@ -376,6 +386,11 @@ export class PurchasesAllocationsService {
       if (this.supplierTermsService.purchasableProblemOf(supplierTerms) !== null) return [];
       if (!price && !allowsUnpriced(supplierTerms.purchaseType)) return [];
       const scheme = { schemeBuyQty: price?.schemeBuyQty ?? null, schemeFreeQty: price?.schemeFreeQty ?? null };
+      const quantity = this.allocationsService.quotedQuantity(
+        new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty).toNumber(),
+        factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
+        scheme,
+      );
       return [
         {
           context: {
@@ -386,13 +401,10 @@ export class PurchasesAllocationsService {
             supplierCurrencies: supplierTerms.currencyCodes,
           },
           uomId: rule.uomId,
-          quantity: this.allocationsService.quotedQuantity(
-            new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty).toNumber(),
-            factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
-            scheme,
-          ),
+          quantity,
           currencyCode: price?.currencyCode ?? supplierTerms.currencyCode,
-          unitPrice: price?.unitPrice ?? null,
+          unitPrice: price ? unitPriceAt(price, quantity.uomQty) : null,
+          priceSource: price ? PurchasesAllocationsService.sourceOf(price) : null,
           ...scheme,
           orderDate: item.defaultOrderDate,
         },
@@ -461,9 +473,17 @@ export class PurchasesAllocationsService {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'primaryQty', item.siteId);
     }
 
+    // A list-priced allocation follows the list: on another day, or at another quantity, which may reach another of the
+    // price's quantity breaks
+    const isQuantityChange = quantity.uomQty !== allocation.uomQty;
     const repriced =
-      isDateChange && dto.unitPrice === undefined && this.allocationsService.isListPriced(allocation)
-        ? this.pricingOf(await this.listPriceOn(purchase, item, supplier.id, uomId, orderDay), allocation.currencyCode)
+      (isDateChange || isQuantityChange) &&
+      dto.unitPrice === undefined &&
+      this.allocationsService.isListPriced(allocation)
+        ? this.pricingOf(
+            await this.listPriceOn(purchase, item, supplier.id, uomId, orderDay, quantity.uomQty),
+            allocation.currencyCode,
+          )
         : null;
 
     await this.allocationsService.update(
@@ -504,7 +524,14 @@ export class PurchasesAllocationsService {
               orderDate: defaultOrderDate,
               repriced: this.allocationsService.isListPriced(allocation)
                 ? this.pricingOf(
-                    await this.listPriceOn(purchase, item, allocation.supplierId, allocation.uomId, orderDay),
+                    await this.listPriceOn(
+                      purchase,
+                      item,
+                      allocation.supplierId,
+                      allocation.uomId,
+                      orderDay,
+                      allocation.uomQty,
+                    ),
                     allocation.currencyCode,
                   )
                 : null,
@@ -688,13 +715,15 @@ export class PurchasesAllocationsService {
   }
 
   // The supplier's list price for the item in the unit at the item's site in the purchase's purchasing organization on
-  // the day, or null when it has no such item or no price in force
+  // the day, for that much of the unit — the price of the quantity break it reaches — or null when it has no such item
+  // or no price in force
   private async listPriceOn(
     purchase: PurchaseRow,
     item: Pick<PurchaseItem, 'inventoryItemId' | 'siteId'>,
     supplierId: string,
     uomId: string,
     onDate: string,
+    uomQty: number,
   ): Promise<ListPrice | null> {
     const supplierItem = await this.supplierItemsService.findByItemAndUnit(supplierId, item.inventoryItemId, uomId);
     if (!supplierItem) return null;
@@ -706,7 +735,8 @@ export class PurchasesAllocationsService {
     if (!price) return null;
     return {
       currencyCode: price.currencyCode,
-      unitPrice: price.unitPrice,
+      unitPrice: unitPriceAt(price, uomQty),
+      priceSource: PurchasesAllocationsService.sourceOf(price),
       schemeBuyQty: price.schemeBuyQty,
       schemeFreeQty: price.schemeFreeQty,
     };
@@ -715,7 +745,7 @@ export class PurchasesAllocationsService {
   // What a list-priced allocation is priced at again: the list price with its scheme, or unpriced in its currency when
   // the list has none in force
   private pricingOf(listPrice: ListPrice | null, currencyCode: string): AllocationPricing {
-    return listPrice ?? { currencyCode, unitPrice: null, schemeBuyQty: null, schemeFreeQty: null };
+    return listPrice ?? { currencyCode, unitPrice: null, priceSource: null, schemeBuyQty: null, schemeFreeQty: null };
   }
 
   // The day an item's allocation is priced and sourced on: the given default order date, else today at its site
@@ -850,5 +880,10 @@ export class PurchasesAllocationsService {
       },
       currencyCode: terms.currencyCode,
     };
+  }
+
+  // Where a resolved list price comes from: the price in force, or the site's last order of the item
+  private static sourceOf(price: OrderLinePrice): ListPriceSource {
+    return price.lastOrder ? LinePriceSourceValues.LAST_ORDER : LinePriceSourceValues.PRICE_LIST;
   }
 }

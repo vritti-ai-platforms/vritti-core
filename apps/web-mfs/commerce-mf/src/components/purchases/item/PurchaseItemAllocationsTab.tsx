@@ -20,6 +20,7 @@ import { Pencil, Plus, Send, Trash2, Truck, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
+  LINE_PRICE_SOURCE_LABEL,
   PurchaseActionValues,
   PurchaseAllocationStateValues,
   type PurchaseDetail,
@@ -413,7 +414,14 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
             size: 120,
             cell: ({ row }) =>
               row.original.isPriced ? (
-                <CurrencyCell value={row.original.unitPrice} />
+                <span className="flex flex-col">
+                  <CurrencyCell value={row.original.unitPrice} />
+                  {row.original.priceSource && (
+                    <Typography variant="caption" intent="muted">
+                      {LINE_PRICE_SOURCE_LABEL[row.original.priceSource]}
+                    </Typography>
+                  )}
+                </span>
               ) : (
                 <Typography variant="caption" intent="muted">
                   On the invoice

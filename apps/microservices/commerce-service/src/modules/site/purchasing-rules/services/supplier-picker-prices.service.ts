@@ -1,3 +1,8 @@
+import type { SupplierItemPriceInForceDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
+import {
+  type SupplierPickerPriceSource,
+  SupplierPickerPriceSourceValues,
+} from '@domain/supplier-item-prices/dto/entity/supplier-picker-price-source';
 import type { PriceAtSite } from '@domain/supplier-item-prices/repositories/supplier-item-prices.repository';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import type { SiteTermsAt } from '@domain/supplier-items/repositories/supplier-items.repository';
@@ -15,26 +20,44 @@ export class SupplierPickerPricesService {
 
   // Adds to each supplier option (valued by supplier id) as `itemPrice` what it charges on the day (today when none is
   // given) for the item in the unit at the site, the site's override price else the purchasing organization's, null when
-  // it has none in force in that unit
+  // it has none in force in that unit — with its quantity breaks, and what one unit costs at the quantity when one is
+  // asked for — and as `itemPriceSource` where that price comes from. One of our own sites has
+  // no price of its own: its source is the catalog its company sells to our other sites from, which core fills in
   async withItemPrice(
     result: SelectQueryResult,
     inventoryItemId: string,
     uomId: string,
     at: PriceAtSite,
-    onDate?: string,
+    asked: { onDate?: string; quantity?: number } = {},
   ): Promise<SelectQueryResult> {
+    const supplierIds = _.uniq(
+      result.options.flatMap((option) => (option.additionals?.supplyingSiteId ? [] : [String(option.value)])),
+    );
     const prices = await this.supplierItemPricesService.findPricesInForceBySupplier(
       inventoryItemId,
       uomId,
       at,
-      _.uniq(result.options.map((option) => String(option.value))),
-      onDate,
+      supplierIds,
+      asked.onDate,
+      asked.quantity,
+    );
+    // A supplier with no price in force shows what the site last ordered the item from it at
+    const lastOrders = await this.supplierItemPricesService.findLastOrderPricesBySupplier(
+      inventoryItemId,
+      uomId,
+      at,
+      supplierIds.filter((supplierId) => !prices.has(supplierId)),
+      asked.quantity,
     );
     return {
       ...result,
       options: result.options.map((option) => ({
         ...option,
-        additionals: { ...option.additionals, itemPrice: prices.get(String(option.value)) ?? null },
+        additionals: {
+          ...option.additionals,
+          ...this.priceOf(option, prices, lastOrders),
+          itemPriceNote: null,
+        },
       })),
     };
   }
@@ -60,5 +83,24 @@ export class SupplierPickerPricesService {
         additionals: { ...option.additionals, leadTimeDays: leadTimes.get(String(option.value)) ?? null },
       })),
     };
+  }
+
+  // One option's price and where it comes from: one of our own sites is left to its catalog, an outside supplier
+  // takes its price in force, else what the site last ordered the item from it at
+  private priceOf(
+    option: SelectQueryResult['options'][number],
+    prices: Map<string, SupplierItemPriceInForceDto>,
+    lastOrders: Map<string, SupplierItemPriceInForceDto>,
+  ): { itemPrice: SupplierItemPriceInForceDto | null; itemPriceSource: SupplierPickerPriceSource } {
+    if (option.additionals?.supplyingSiteId) {
+      return { itemPrice: null, itemPriceSource: SupplierPickerPriceSourceValues.CATALOG };
+    }
+    const supplierId = String(option.value);
+    const inForce = prices.get(supplierId);
+    if (inForce) return { itemPrice: inForce, itemPriceSource: SupplierPickerPriceSourceValues.SUPPLIER_ITEM };
+    const lastOrder = lastOrders.get(supplierId);
+    return lastOrder
+      ? { itemPrice: lastOrder, itemPriceSource: SupplierPickerPriceSourceValues.LAST_ORDER }
+      : { itemPrice: null, itemPriceSource: SupplierPickerPriceSourceValues.SUPPLIER_ITEM };
   }
 }

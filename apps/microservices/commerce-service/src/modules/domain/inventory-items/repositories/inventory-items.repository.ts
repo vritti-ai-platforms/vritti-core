@@ -897,9 +897,9 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
     return { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' as const };
   }
 
-  // The primary unit every inventory item picker may return
+  // The primary unit and the tracking every inventory item picker may return
   private unitFields() {
-    return { uomSymbol: uom.symbol, allowDecimal: uom.allowDecimal };
+    return { uomSymbol: uom.symbol, allowDecimal: uom.allowDecimal, tracking: inventoryItems.tracking };
   }
 
   // excludeOnSupplierId leaves out the items the supplier has in every unit they allow, notAtSiteId those the site

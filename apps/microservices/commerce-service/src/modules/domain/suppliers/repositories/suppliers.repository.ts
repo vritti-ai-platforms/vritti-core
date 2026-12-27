@@ -1,3 +1,4 @@
+import type { SupplierPickerPriceSource } from '@domain/supplier-item-prices/dto/entity/supplier-picker-price-source';
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import {
@@ -129,7 +130,9 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           ...this.supplierFields(filters),
           isPreferred,
           soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
-          itemPrice: computedAdditional<object | null>(),
+          itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
+          itemPriceSource: computedAdditional<SupplierPickerPriceSource>({ needs: ['supplyingSiteId'] }),
+          itemPriceNote: computedAdditional<string | null>(),
           leadTimeDays: computedAdditional<number | null>(),
         },
       },

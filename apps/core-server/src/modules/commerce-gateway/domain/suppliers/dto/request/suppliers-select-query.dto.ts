@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
-import { Transform } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsDateString, IsOptional, IsUUID, Matches, ValidateIf } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  Equals,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsUUID,
+  Matches,
+  ValidateIf,
+} from 'class-validator';
 import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 export const SupplierSelectModeValues = {
@@ -105,6 +116,17 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   @ApiProperty({ description: 'The unit pricedItemId is priced in' })
   @IsUUID('7')
   pricedUomId: string;
+
+  @ApiPropertyOptional({
+    description:
+      "How much is to be ordered, in pricedUomId: itemPrice.quantityUnitPrice is then what one unit costs at this quantity, by the price's quantity breaks",
+    example: 250,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  pricedQuantity?: number;
 
   @ApiPropertyOptional({
     description:

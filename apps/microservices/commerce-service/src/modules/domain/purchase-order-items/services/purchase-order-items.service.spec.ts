@@ -89,6 +89,7 @@ const newLine = {
   primaryUomQty: 10,
   scheme: { buyQty: null, freeQty: null, hasScheme: false },
   supplierCurrencies: ['INR', 'USD'],
+  priceSource: 'MANUAL' as const,
 };
 
 const addDto: AddPurchaseOrderItemDto = {
@@ -214,6 +215,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     uomId: 'uom-1',
     mrpId: null,
     unitPrice: 1000n,
+    priceSource: 'PRICE_LIST',
     scheme: { buyQty: null, freeQty: null, hasScheme: false },
     scheduleLines: [{ allocationId: 'alloc-2', deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50 }],
     ...overrides,

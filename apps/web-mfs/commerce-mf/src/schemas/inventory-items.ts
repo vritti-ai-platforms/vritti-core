@@ -293,6 +293,7 @@ export type InventoryItemSelectSort = 'name' | 'sku';
 export interface InventoryItemUnitFields {
   uomSymbol: string;
   allowDecimal: boolean;
+  tracking: InventoryTracking;
 }
 
 export interface InventoryItemFreeStockFields extends InventoryItemUnitFields {

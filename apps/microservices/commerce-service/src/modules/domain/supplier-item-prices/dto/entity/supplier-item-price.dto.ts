@@ -1,5 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { SupplierItemPrice, SupplierPriceSource } from '@/db/schema';
+import type { SupplierItemPrice, SupplierPriceScale, SupplierPriceSource } from '@/db/schema';
 
 export const PriceValidityValues = {
   IN_FORCE: 'IN_FORCE',
@@ -12,6 +12,19 @@ export const PriceAppliesToValues = {
   ONE_SITE: 'ONE_SITE',
 } as const;
 
+// One quantity break of a price as it is shown: the unit price from this much of the supplier item's unit up
+export class PriceScaleViewDto {
+  fromQty: number;
+  unitPrice: CurrencyAmountDto;
+
+  static from(scale: SupplierPriceScale, currencyCode: string): PriceScaleViewDto {
+    const dto = new PriceScaleViewDto();
+    dto.fromQty = scale.fromQty;
+    dto.unitPrice = CurrencyAmountDto.from(BigInt(scale.unitPrice), currencyCode);
+    return dto;
+  }
+}
+
 export class SupplierItemPriceDto {
   id: string;
   supplierItemId: string;
@@ -22,6 +35,8 @@ export class SupplierItemPriceDto {
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
+  // The price's quantity breaks, lowest quantity first
+  scales: PriceScaleViewDto[];
   validFrom: string;
   validTo: string | null;
   source: SupplierPriceSource;
@@ -41,6 +56,7 @@ export class SupplierItemPriceDto {
     dto.mrp = entity.mrpAmount != null ? CurrencyAmountDto.from(entity.mrpAmount, entity.currencyCode) : null;
     dto.schemeBuyQty = entity.schemeBuyQty ?? null;
     dto.schemeFreeQty = entity.schemeFreeQty ?? null;
+    dto.scales = entity.scales.map((scale) => PriceScaleViewDto.from(scale, entity.currencyCode));
     dto.validFrom = entity.validFrom;
     dto.validTo = entity.validTo ?? null;
     dto.source = entity.source;

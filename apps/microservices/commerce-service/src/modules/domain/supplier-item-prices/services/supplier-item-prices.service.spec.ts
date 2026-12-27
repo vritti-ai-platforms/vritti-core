@@ -22,12 +22,49 @@ function serviceWith(repository: Record<string, unknown>, timeline: Record<strin
 }
 
 describe('SupplierItemPricesDomainService.resolvePriceForOrderLine', () => {
-  it('returns the price row the repository resolves for the site in its purchasing organization on the date', async () => {
-    const price = { id: 'price-1', schemeBuyQty: 10, schemeFreeQty: 1 };
-    const repository = { resolvePrice: jest.fn().mockResolvedValue(price) };
+  it('returns the price in force for the site in its purchasing organization on the date', async () => {
+    const price = { id: 'price-1', unitPrice: 1000n, schemeBuyQty: 10, schemeFreeQty: 1, scales: [] };
+    const repository = { resolvePrice: jest.fn().mockResolvedValue(price), findLastOrderPrice: jest.fn() };
     const service = serviceWith(repository);
-    await expect(service.resolvePriceForOrderLine('si-1', atSite, '2026-11-01')).resolves.toBe(price);
+    await expect(service.resolvePriceForOrderLine('si-1', atSite, '2026-11-01')).resolves.toEqual({
+      ...price,
+      lastOrder: null,
+    });
     expect(repository.resolvePrice).toHaveBeenCalledWith('si-1', atSite, '2026-11-01');
+    expect(repository.findLastOrderPrice).not.toHaveBeenCalled();
+  });
+
+  it('falls back to what the site last ordered the item at for the MRP when no price is in force, naming the order', async () => {
+    const lastOrder = {
+      unitPrice: 2850n,
+      currencyCode: 'INR',
+      schemeBuyQty: null,
+      schemeFreeQty: null,
+      scales: [],
+      purchaseOrderId: 'po-7',
+      poNumber: 'PO-202611-0007',
+      orderDate: '2026-11-17',
+    };
+    const repository = {
+      resolvePrice: jest.fn().mockResolvedValue(undefined),
+      findLastOrderPrice: jest.fn().mockResolvedValue(lastOrder),
+    };
+    const service = serviceWith(repository);
+    await expect(service.resolvePriceForOrderLine('si-1', atSite, '2026-11-01')).resolves.toEqual({
+      ...lastOrder,
+      lastOrder: { purchaseOrderId: 'po-7', poNumber: 'PO-202611-0007', orderDate: '2026-11-17' },
+    });
+    expect(repository.findLastOrderPrice).toHaveBeenCalledWith('si-1', atSite);
+  });
+
+  it('gives no price for an item with none in force that the site never ordered', async () => {
+    const repository = {
+      resolvePrice: jest.fn().mockResolvedValue(undefined),
+      findLastOrderPrice: jest.fn().mockResolvedValue(undefined),
+    };
+    await expect(
+      serviceWith(repository).resolvePriceForOrderLine('si-1', atSite, '2026-11-01'),
+    ).resolves.toBeUndefined();
   });
 });
 
@@ -44,6 +81,7 @@ describe('SupplierItemPricesDomainService.findPricesInForceBySupplier', () => {
           currencyCode: 'INR',
           schemeBuyQty: null,
           schemeFreeQty: null,
+          scales: [],
           validFrom: '2026-01-01',
           uomId: 'uom-strip',
           uomSymbol: 'strip',
@@ -208,98 +246,6 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
       response: expect.objectContaining({ label: 'Internal Supplier' }),
     });
     expect(create).not.toHaveBeenCalled();
-  });
-});
-
-describe('SupplierItemPricesDomainService.recordOrderPrice', () => {
-  const order = {
-    unitPrice: 2850n,
-    currencyCode: 'INR',
-    schemeBuyQty: null,
-    schemeFreeQty: null,
-    orderDate: '2026-11-17',
-    poNumber: 'PO-1',
-  };
-  const at = { purchasingOrgId: 'po-1', siteId: 'site-1' };
-
-  function setup(current: Record<string, unknown> | undefined) {
-    const repository = {
-      hasPriceOnOrAfter: jest.fn().mockResolvedValue(false),
-      resolvePrice: jest.fn().mockResolvedValue(current),
-      closeOpenPrice: jest.fn(),
-      create: jest.fn().mockResolvedValue({ id: 'price-new' }),
-    };
-    return { service: serviceWith(repository), repository };
-  }
-
-  it("records what the order paid as the order's purchasing organization's price for all sites", async () => {
-    const { service, repository } = setup({
-      siteId: null,
-      unitPrice: 3000n,
-      currencyCode: 'INR',
-      schemeBuyQty: null,
-      schemeFreeQty: null,
-    });
-    await expect(service.recordOrderPrice('si-1', at, order)).resolves.toBe(true);
-    expect(repository.resolvePrice).toHaveBeenCalledWith('si-1', at, '2026-11-17');
-    expect(repository.hasPriceOnOrAfter).toHaveBeenCalledWith(
-      'si-1',
-      { purchasingOrgId: 'po-1', siteId: null, mrpId: null },
-      '2026-11-17',
-    );
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ purchasingOrganizationId: 'po-1', siteId: null, unitPrice: 2850n }),
-    );
-  });
-
-  it("records it as the site's own price when the site pays its own there", async () => {
-    const { service, repository } = setup({
-      siteId: 'site-1',
-      unitPrice: 3000n,
-      currencyCode: 'INR',
-      schemeBuyQty: null,
-      schemeFreeQty: null,
-    });
-    await expect(service.recordOrderPrice('si-1', at, order)).resolves.toBe(true);
-    expect(repository.closeOpenPrice).toHaveBeenCalledWith(
-      'si-1',
-      { purchasingOrgId: 'po-1', siteId: 'site-1', mrpId: null },
-      '2026-11-17',
-    );
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({ purchasingOrganizationId: 'po-1', siteId: 'site-1', unitPrice: 2850n }),
-    );
-  });
-
-  it("records the price for the MRP the order line names, delimiting only that MRP's", async () => {
-    const { service, repository } = setup({
-      siteId: null,
-      mrpId: null,
-      unitPrice: 3000n,
-      currencyCode: 'INR',
-      schemeBuyQty: null,
-      schemeFreeQty: null,
-    });
-    await expect(service.recordOrderPrice('si-1', at, { ...order, mrpId: 'mrp-40' })).resolves.toBe(true);
-    expect(repository.resolvePrice).toHaveBeenCalledWith('si-1', { ...at, mrpId: 'mrp-40' }, '2026-11-17');
-    expect(repository.closeOpenPrice).toHaveBeenCalledWith(
-      'si-1',
-      { purchasingOrgId: 'po-1', siteId: null, mrpId: 'mrp-40' },
-      '2026-11-17',
-    );
-    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ mrpId: 'mrp-40', unitPrice: 2850n }));
-  });
-
-  it('leaves prices alone when the price in force there already says the same', async () => {
-    const { service, repository } = setup({
-      mrpId: null,
-      unitPrice: 2850n,
-      currencyCode: 'INR',
-      schemeBuyQty: null,
-      schemeFreeQty: null,
-    });
-    await expect(service.recordOrderPrice('si-1', at, order)).resolves.toBe(false);
-    expect(repository.create).not.toHaveBeenCalled();
   });
 });
 
@@ -471,6 +417,7 @@ describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
     mrpId: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
+    scales: [{ fromQty: 100, unitPrice: '15000' }],
   };
   const scope = { purchasingOrgId: 'po-1', siteId: 'site-1' };
 
@@ -612,6 +559,7 @@ describe('SupplierItemPricesDomainService.findPriceTimelineForTable', () => {
     currencyCode: 'INR',
     schemeBuyQty: null,
     schemeFreeQty: null,
+    scales: [],
     source: 'MANUAL',
     quotationId: null,
   });

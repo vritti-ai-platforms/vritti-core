@@ -15,6 +15,7 @@ const price = (value: bigint): SupplierItemPriceInForceDto =>
     currencyCode: 'INR',
     schemeBuyQty: null,
     schemeFreeQty: null,
+    scales: [],
     validFrom: '2026-01-01',
     uomId: 'uom-strip',
     uomSymbol: 'strip',
@@ -22,14 +23,19 @@ const price = (value: bigint): SupplierItemPriceInForceDto =>
 
 const at = { siteId: 'site-1', purchasingOrgId: 'po-1' };
 
-function setup(prices: Map<string, SupplierItemPriceInForceDto>, leadTimes = new Map<string, number | null>()) {
+function setup(
+  prices: Map<string, SupplierItemPriceInForceDto>,
+  leadTimes = new Map<string, number | null>(),
+  lastOrders = new Map<string, SupplierItemPriceInForceDto>(),
+) {
   const findPricesInForceBySupplier = jest.fn().mockResolvedValue(prices);
+  const findLastOrderPricesBySupplier = jest.fn().mockResolvedValue(lastOrders);
   const findLeadTimesBySupplier = jest.fn().mockResolvedValue(leadTimes);
   const service = new SupplierPickerPricesService(
-    { findPricesInForceBySupplier } as unknown as SupplierItemPricesDomainService,
+    { findPricesInForceBySupplier, findLastOrderPricesBySupplier } as unknown as SupplierItemPricesDomainService,
     { findLeadTimesBySupplier } as unknown as SupplierItemsDomainService,
   );
-  return { service, findPricesInForceBySupplier, findLeadTimesBySupplier };
+  return { service, findPricesInForceBySupplier, findLastOrderPricesBySupplier, findLeadTimesBySupplier };
 }
 
 const page = (supplierIds: string[]): SelectQueryResult => ({
@@ -42,14 +48,49 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
     const sitePrice = price(900n);
     const { service } = setup(new Map([['sup-1', sitePrice]]));
     const [option] = (await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at)).options;
-    expect(option.additionals).toEqual({ currencyCode: 'INR', itemPrice: sitePrice });
+    expect(option.additionals).toEqual({
+      currencyCode: 'INR',
+      itemPrice: sitePrice,
+      itemPriceSource: 'SUPPLIER_ITEM',
+      itemPriceNote: null,
+    });
     expect(option.additionals?.itemPrice).toEqual(expect.objectContaining({ uomSymbol: 'strip' }));
   });
 
   it('gives a supplier with no price in force in the unit a null itemPrice', async () => {
     const { service } = setup(new Map([['sup-1', price(1000n)]]));
     const { options } = await service.withItemPrice(page(['sup-1', 'sup-2']), 'item-1', 'uom-strip', at);
-    expect(options[1].additionals).toEqual({ currencyCode: 'INR', itemPrice: null });
+    expect(options[1].additionals).toEqual({
+      currencyCode: 'INR',
+      itemPrice: null,
+      itemPriceSource: 'SUPPLIER_ITEM',
+      itemPriceNote: null,
+    });
+  });
+
+  it('shows what the site last ordered the item at for a supplier with no price in force', async () => {
+    const { service, findLastOrderPricesBySupplier } = setup(
+      new Map([['sup-1', price(1000n)]]),
+      undefined,
+      new Map([['sup-2', price(2850n)]]),
+    );
+    const { options } = await service.withItemPrice(page(['sup-1', 'sup-2']), 'item-1', 'uom-strip', at);
+    // Only the supplier without a price in force is looked up
+    expect(findLastOrderPricesBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-2'], undefined);
+    expect(options[0].additionals?.itemPriceSource).toBe('SUPPLIER_ITEM');
+    expect(options[1].additionals).toEqual(
+      expect.objectContaining({ itemPrice: price(2850n), itemPriceSource: 'LAST_ORDER' }),
+    );
+  });
+
+  it('leaves one of our own sites to its catalog, whatever supplier price it might have', async () => {
+    const { service } = setup(new Map([['sup-1', price(1000n)]]));
+    const own = page(['sup-1']);
+    own.options[0].additionals = { ...own.options[0].additionals, supplyingSiteId: 'site-medchal' };
+    const [option] = (await service.withItemPrice(own, 'item-1', 'uom-strip', at)).options;
+    expect(option.additionals).toEqual(
+      expect.objectContaining({ itemPrice: null, itemPriceSource: 'CATALOG', itemPriceNote: null }),
+    );
   });
 
   it('prices a whole page of suppliers with one read for the item in the unit', async () => {
@@ -57,14 +98,21 @@ describe('SupplierPickerPricesService.withItemPrice', () => {
     const { service, findPricesInForceBySupplier } = setup(new Map(supplierIds.map((id) => [id, price(100n)])));
     const { options } = await service.withItemPrice(page(supplierIds), 'item-1', 'uom-strip', at);
     expect(findPricesInForceBySupplier).toHaveBeenCalledTimes(1);
-    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, supplierIds, undefined);
+    expect(findPricesInForceBySupplier).toHaveBeenCalledWith(
+      'item-1',
+      'uom-strip',
+      at,
+      supplierIds,
+      undefined,
+      undefined,
+    );
     expect(options.every((option) => option.additionals?.itemPrice !== null)).toBe(true);
   });
 
-  it('reads the prices on the day asked, e.g. an allocation order date', async () => {
+  it('reads the prices on the day and for the quantity asked, e.g. an allocation order date and quantity', async () => {
     const { service, findPricesInForceBySupplier } = setup(new Map([['sup-1', price(900n)]]));
-    await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at, '2026-12-01');
-    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-1'], '2026-12-01');
+    await service.withItemPrice(page(['sup-1']), 'item-1', 'uom-strip', at, { onDate: '2026-12-01', quantity: 250 });
+    expect(findPricesInForceBySupplier).toHaveBeenCalledWith('item-1', 'uom-strip', at, ['sup-1'], '2026-12-01', 250);
   });
 });
 

@@ -1,6 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
+export class PriceScaleResponseDto {
+  @ApiProperty({ description: "The quantity the break starts at, in the supplier item's unit" })
+  fromQty: number;
+
+  @ApiProperty({ type: CurrencyAmountDto, description: 'The unit price from that quantity up' })
+  unitPrice: CurrencyAmountDto;
+}
+
 export class SupplierItemPriceResponseDto {
   @ApiProperty({ description: 'Price record ID' })
   id: string;
@@ -26,6 +34,12 @@ export class SupplierItemPriceResponseDto {
 
   @ApiPropertyOptional({ description: 'Free-goods scheme free qty', nullable: true })
   schemeFreeQty: number | null;
+
+  @ApiProperty({
+    type: () => [PriceScaleResponseDto],
+    description: "The price's quantity breaks, lowest quantity first; empty when it has none",
+  })
+  scales: PriceScaleResponseDto[];
 
   @ApiProperty({ description: 'Date the price becomes valid (ISO date)' })
   validFrom: string;
