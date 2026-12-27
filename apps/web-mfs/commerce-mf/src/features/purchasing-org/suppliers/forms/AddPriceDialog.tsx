@@ -6,6 +6,7 @@ import { DatePicker } from '@vritti/quantum-ui/Date';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { parseISO } from '@vritti/quantum-ui/date-fns';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -17,6 +18,8 @@ import {
   type AddSupplierItemPriceFormData,
   type AddSupplierItemPricePayload,
   addSupplierItemPriceSchema,
+  PRICE_APPLIES_TO_OPTIONS,
+  PriceAppliesToValues,
   priceScalesPayload,
 } from '@/schemas/suppliers';
 import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
@@ -55,6 +58,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     defaultValues: {
       note: '',
       scales: [],
+      appliesTo: prefill?.siteId ? PriceAppliesToValues.ONE_SITE : PriceAppliesToValues.EVERY_SITE,
       ...(prefill?.supplierItemId ? { supplierItemId: prefill.supplierItemId } : {}),
       ...(prefill?.siteId ? { siteId: prefill.siteId } : {}),
       ...(prefill?.validFrom ? { validFrom: prefill.validFrom } : {}),
@@ -62,6 +66,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     },
   });
   const validFrom = useWatch({ control: form.control, name: 'validFrom' });
+  const forOneSite = useWatch({ control: form.control, name: 'appliesTo' }) === PriceAppliesToValues.ONE_SITE;
   const scales = useFieldArray({ control: form.control, name: 'scales', keyName: '_key' });
   // The supplier item picked, whose item and unit its MRP is for
   const itemPicker = useContextState<PlainSupplierItemOption>({});
@@ -93,7 +98,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
       transformSubmit={(data) => ({
         itemId: data.supplierItemId,
         data: {
-          siteId: data.siteId,
+          siteId: data.appliesTo === PriceAppliesToValues.ONE_SITE ? data.siteId : undefined,
           unitPrice: data.unitPrice as AddSupplierItemPricePayload['unitPrice'],
           mrpId: data.mrpId,
           schemeBuyQty: data.schemeBuyQty ?? undefined,
@@ -137,8 +142,14 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
         </FormSection>
 
         <div className="flex flex-col gap-6">
-          <FormSection title="Site">
-            <SiteSelector name="siteId" label="Site" placeholder="Every site" clearable />
+          <FormSection title="Applies To" contentClassName="flex flex-col gap-4">
+            <RadioGroup
+              name="appliesTo"
+              label="Applies to"
+              orientation="horizontal"
+              options={PRICE_APPLIES_TO_OPTIONS}
+            />
+            {forOneSite && <SiteSelector name="siteId" label="Site" placeholder="Select site" />}
           </FormSection>
           <FormSection title="Validity">
             <DatePicker name="validFrom" label="Valid From" />

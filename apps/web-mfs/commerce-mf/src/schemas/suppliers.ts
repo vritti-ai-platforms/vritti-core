@@ -493,9 +493,27 @@ export function priceScalesPayload(
   );
 }
 
+// Where a price applies: at every site of the purchasing organization, or at one of them
+export const PriceAppliesToValues = { EVERY_SITE: 'EVERY_SITE', ONE_SITE: 'ONE_SITE' } as const;
+export type PriceAppliesTo = (typeof PriceAppliesToValues)[keyof typeof PriceAppliesToValues];
+
+export const PRICE_APPLIES_TO_OPTIONS: { value: PriceAppliesTo; label: string }[] = [
+  { value: PriceAppliesToValues.EVERY_SITE, label: 'Every site' },
+  { value: PriceAppliesToValues.ONE_SITE, label: 'One site' },
+];
+
 export const addSupplierItemPriceSchema = z
-  .object({ supplierItemId: z.uuid('Item is required'), ...supplierItemPriceFields, scales: priceScalesField })
-  .refine(validToAfterValidFrom.check, validToAfterValidFrom.params);
+  .object({
+    supplierItemId: z.uuid('Item is required'),
+    appliesTo: z.enum(PriceAppliesToValues),
+    ...supplierItemPriceFields,
+    scales: priceScalesField,
+  })
+  .refine(validToAfterValidFrom.check, validToAfterValidFrom.params)
+  .refine((data) => data.appliesTo === PriceAppliesToValues.EVERY_SITE || !!data.siteId, {
+    message: 'Site is required',
+    path: ['siteId'],
+  });
 
 export const updateSupplierItemPriceSchema = z.object({
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
@@ -827,6 +845,7 @@ export const SupplierPickerModeValues = {
   PLAIN: 'plain',
   PRICED: 'priced',
   ITEM: 'item',
+  ENROLLABLE: 'enrollable',
 } as const;
 
 export interface PurchasingOrgSupplierSettingsRow {

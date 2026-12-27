@@ -11,6 +11,7 @@ import {
   type CreateSupplierLeEnrollmentFormData,
   createSupplierLeEnrollmentSchema,
 } from '@/schemas/supplier-le-enrollments';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import { SupplierSelector } from '@/selectors/supplier';
 
 interface EnrollSupplierDialogProps {
@@ -48,6 +49,7 @@ export const EnrollSupplierDialog: React.FC<EnrollSupplierDialogProps> = ({ onSu
           <SupplierSelector
             name="supplierId"
             label="Supplier"
+            mode={SupplierPickerModeValues.ENROLLABLE}
             onOptionSelect={(option) => {
               setPartyId(option.additionals.partyId);
               form.resetField('preferredBankAccountId');

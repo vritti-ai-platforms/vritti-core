@@ -19,6 +19,7 @@ import {
   type SupplierPoEnrollment,
   toBuyingTermsPayload,
 } from '@/schemas/supplier-po-enrollments';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import { type LeSupplierOption, SupplierSelector } from '@/selectors/supplier';
 
 interface ExtendSupplierFormProps {
@@ -108,6 +109,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
         <SupplierSelector
           name="supplierId"
           label="Supplier"
+          mode={SupplierPickerModeValues.ENROLLABLE}
           context={supplierPicker}
           onChange={resetOrderContact}
           onOptionSelect={handleSupplierSelect}

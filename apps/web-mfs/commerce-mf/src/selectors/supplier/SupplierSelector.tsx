@@ -59,6 +59,17 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
       activeOnly?: boolean;
     })
   | (SelectorProps<
+      LeSupplierSelectFields,
+      TKeys,
+      SupplierSelectSource,
+      typeof ADDITIONAL_KEYS,
+      TClearable,
+      SupplierSelectSort
+    > & {
+      // The active suppliers this purchasing organization or legal entity has not enrolled yet
+      mode: typeof SupplierPickerModeValues.ENROLLABLE;
+    })
+  | (SelectorProps<
       PricedLeSupplierSelectFields,
       TKeys,
       SupplierSelectSource,
@@ -208,6 +219,26 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
           ...pricedSupplierParams(pricedItemId, pricedUomId, pricedQuantity),
           ...(pricedOnDate ? { onDate: pricedOnDate } : {}),
         }}
+      />
+    );
+  }
+  if (props.mode === SupplierPickerModeValues.ENROLLABLE) {
+    const { mode, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        LeSupplierSelectFields,
+        SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
+        SupplierSelectSource,
+        TClearable,
+        SupplierSelectSort
+      >
+        label="Supplier"
+        placeholder="Select supplier"
+        searchable
+        {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint="commerce-api/select-api/suppliers"
+        params={{ mode }}
       />
     );
   }

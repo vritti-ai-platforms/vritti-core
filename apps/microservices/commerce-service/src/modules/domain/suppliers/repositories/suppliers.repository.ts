@@ -61,6 +61,9 @@ const partyTaxIdField = <T>(column: AnyPgColumn) =>
   )`;
 
 export type SupplierSelectFilters = {
+  // The legal entity of the site the picker buys for, which decides what one of our own sites offers; the request's own
+  // when left out
+  buyerLegalEntityId?: string;
   // The purchasing org whose terms (currencies, payment term) the options carry; a purchasing-org workspace's own when
   // none is named, else none
   purchasingOrganizationId?: string;
@@ -70,6 +73,8 @@ export type SupplierSelectFilters = {
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
   onlySourced?: boolean;
+  // Leaves out the suppliers the purchasing organization or legal entity has enrolled, active or not
+  notEnrolledIn?: { purchasingOrganizationId: string } | { legalEntityId: string };
 };
 
 export type SupplierWithParty = Supplier & { partyName: string };
@@ -129,7 +134,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         allowed: {
           ...this.supplierFields(filters),
           isPreferred,
-          soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
+          soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId, filters.buyerLegalEntityId),
           itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
           itemPriceSource: computedAdditional<SupplierPickerPriceSource>({ needs: ['supplyingSiteId'] }),
           itemPriceNote: computedAdditional<string | null>(),
@@ -199,6 +204,29 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
+    if (filters.notEnrolledIn) {
+      const enrolled =
+        'purchasingOrganizationId' in filters.notEnrolledIn
+          ? this.db
+              .select({ one: sql`1` })
+              .from(supplierPoEnrollments)
+              .where(
+                and(
+                  eq(supplierPoEnrollments.supplierId, suppliers.id),
+                  eq(supplierPoEnrollments.purchasingOrganizationId, filters.notEnrolledIn.purchasingOrganizationId),
+                ),
+              )
+          : this.db
+              .select({ one: sql`1` })
+              .from(supplierLeEnrollments)
+              .where(
+                and(
+                  eq(supplierLeEnrollments.supplierId, suppliers.id),
+                  eq(supplierLeEnrollments.legalEntityId, filters.notEnrolledIn.legalEntityId),
+                ),
+              );
+      conditions.push(not(exists(enrolled)));
+    }
     if (filters.enrolledAtSiteId) {
       conditions.push(otherThanSite(filters.enrolledAtSiteId));
       conditions.push(
@@ -216,7 +244,9 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         ),
       );
     }
-    if (filters.inventoryItemId) conditions.push(suppliesItem(suppliers.id, filters.inventoryItemId));
+    if (filters.inventoryItemId) {
+      conditions.push(suppliesItem(suppliers.id, filters.inventoryItemId, filters.buyerLegalEntityId));
+    }
     const supplies = this.suppliesAnyItem(filters);
     if (supplies && filters.onlySupplying) conditions.push(supplies);
     const itemIds = filters.supplyingInventoryItemIds ?? [];
@@ -230,7 +260,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   // Whether the supplier offers any of the picker's items, at a site only
   private suppliesAnyItem(filters: SupplierSelectFilters): SQL | undefined {
     return filters.supplyingInventoryItemIds?.length && filters.enrolledAtSiteId
-      ? suppliesItem(suppliers.id, filters.supplyingInventoryItemIds)
+      ? suppliesItem(suppliers.id, filters.supplyingInventoryItemIds, filters.buyerLegalEntityId)
       : undefined;
   }
 

@@ -31,9 +31,11 @@ import { UpdateSupplierItemDialog } from './forms/UpdateSupplierItemDialog';
 
 interface ItemsTabProps {
   supplierId: string;
+  // One of our own sites: its items keep our own code and name, so the supplier's are not asked for or shown
+  isInternal: boolean;
 }
 
-export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
+export const ItemsTab = ({ supplierId, isInternal }: ItemsTabProps) => {
   const queryClient = useQueryClient();
   const addItemDialog = useDialog();
   // each bulk dialog opens for the supplier items ticked then
@@ -49,16 +51,20 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         header: 'Inventory Item',
         cell: ({ row }) => <StringCell value={row.original.inventoryItemName} />,
       },
-      {
-        accessorKey: 'supplierItemCode',
-        header: 'Item Code',
-        cell: ({ row }) => <StringCell value={row.original.supplierItemCode} />,
-      },
-      {
-        accessorKey: 'supplierItemName',
-        header: 'Supplier Item Name',
-        cell: ({ row }) => <StringCell value={row.original.supplierItemName} />,
-      },
+      ...(isInternal
+        ? []
+        : [
+            {
+              accessorKey: 'supplierItemCode',
+              header: 'Item Code',
+              cell: ({ row }) => <StringCell value={row.original.supplierItemCode} />,
+            } satisfies ColumnDef<SupplierItemTableRow>,
+            {
+              accessorKey: 'supplierItemName',
+              header: 'Supplier Item Name',
+              cell: ({ row }) => <StringCell value={row.original.supplierItemName} />,
+            } satisfies ColumnDef<SupplierItemTableRow>,
+          ]),
       {
         accessorKey: 'uomSymbol',
         header: 'UOM',
@@ -89,12 +95,12 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
       {
         id: 'actions',
         header: '',
-        cell: ({ row }) => <ItemRowActions supplierId={supplierId} item={row.original} />,
+        cell: ({ row }) => <ItemRowActions supplierId={supplierId} isInternal={isInternal} item={row.original} />,
         enableSorting: false,
         enableHiding: false,
       },
     ],
-    [supplierId],
+    [supplierId, isInternal],
   );
 
   const supplierItemsTable = useDataTable({
@@ -116,8 +122,12 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         searchConfig={{
           columns: [
             { id: 'inventoryItemName', label: 'Item name' },
-            { id: 'supplierItemCode', label: 'Supplier item code' },
-            { id: 'supplierItemName', label: 'Supplier item name' },
+            ...(isInternal
+              ? []
+              : [
+                  { id: 'supplierItemCode', label: 'Supplier item code' },
+                  { id: 'supplierItemName', label: 'Supplier item name' },
+                ]),
             { id: 'uomSymbol', label: 'UOM' },
           ],
           searchAll: true,
@@ -184,7 +194,9 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
         icon={Truck}
         title="Add Supplier Item"
         description="Link an inventory item this supplier sells."
-        content={(close) => <AddSupplierItemDialog supplierId={supplierId} onSuccess={close} onCancel={close} />}
+        content={(close) => (
+          <AddSupplierItemDialog supplierId={supplierId} isInternal={isInternal} onSuccess={close} onCancel={close} />
+        )}
       />
 
       <Dialog
@@ -232,11 +244,12 @@ export const ItemsTab = ({ supplierId }: ItemsTabProps) => {
 
 interface ItemRowActionsProps {
   supplierId: string;
+  isInternal: boolean;
   item: SupplierItemTableRow;
 }
 
 // Edit the supplier item, its unit fixed once it is priced, or delete it while it has never been priced
-const ItemRowActions = ({ supplierId, item }: ItemRowActionsProps) => {
+const ItemRowActions = ({ supplierId, isInternal, item }: ItemRowActionsProps) => {
   const deleteMutation = useUnlinkSupplierItem(supplierId);
   return (
     <RowActions
@@ -252,6 +265,7 @@ const ItemRowActions = ({ supplierId, item }: ItemRowActionsProps) => {
             content: (close) => (
               <UpdateSupplierItemDialog
                 supplierId={supplierId}
+                isInternal={isInternal}
                 item={item}
                 unitLocked={item.priceCount > 0}
                 onSuccess={close}

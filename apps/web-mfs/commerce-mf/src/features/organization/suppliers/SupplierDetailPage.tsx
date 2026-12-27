@@ -120,7 +120,7 @@ export const SupplierDetailPage = () => {
             count: counts?.itemCount,
             countLoading: countsLoading,
             permission: ORG_SUPPLIERS.items.view,
-            content: <ItemsTab supplierId={supplier.id} />,
+            content: <ItemsTab supplierId={supplier.id} isInternal={supplier.supplyingSite !== null} />,
           },
           {
             value: 'purchasing-orgs',
