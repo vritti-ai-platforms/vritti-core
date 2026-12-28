@@ -56,6 +56,26 @@ export class PurchaseOrderTransferCostResponseDto {
   totalCost: CurrencyAmountDto | null;
 }
 
+export class PurchaseOrderTransferTotalResponseDto {
+  @ApiProperty({
+    description: 'COST when no invoice follows, so the goods move at what the supplying site values them at',
+    enum: ['COST'],
+  })
+  kind: 'COST';
+
+  @ApiProperty({
+    type: () => CurrencyAmountDto,
+    description: 'What the order costs in all at that value today; null while any line has no cost',
+    nullable: true,
+  })
+  totalCost: CurrencyAmountDto | null;
+}
+
+export type PurchaseOrderSupplyTotalResponseDto =
+  | PurchaseOrderOwnPricesResponseDto
+  | PurchaseOrderCostNotShownResponseDto
+  | PurchaseOrderTransferTotalResponseDto;
+
 export type PurchaseOrderSupplyCostResponseDto =
   | PurchaseOrderOwnPricesResponseDto
   | PurchaseOrderCostNotShownResponseDto

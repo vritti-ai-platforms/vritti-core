@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
-  CurrencyCell,
   DataTable,
   DateCell,
   RowActions,
@@ -18,14 +17,13 @@ import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  type PurchaseOrderData,
+  type PurchaseOrderRow,
   purchaseOrderBillingStatusConfig,
   purchaseOrderReceiptStatusConfig,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
 import { PurchasingGroupFilter } from '@/selectors/purchasing-group';
 import { SiteFilter } from '@/selectors/site';
-import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from './bindings';
 import { CreatePurchaseOrderDialog } from './forms/CreatePurchaseOrderDialog';
 import {
@@ -33,6 +31,7 @@ import {
   PurchaseOrderReceiptStatusBadge,
   PurchaseOrderStatusBadge,
 } from './PurchaseOrderStatusBadge';
+import { PurchaseOrderTotalCell } from './PurchaseOrderTotalCell';
 
 interface PurchaseOrdersTableProps {
   binding: PurchaseOrdersBinding;
@@ -57,11 +56,11 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
   const purchaseOrdersTableQuery = binding.useTable();
 
   const openPurchaseOrder = useCallback(
-    (purchaseOrder: PurchaseOrderData) => navigate(buildSlug(purchaseOrder.poNumber, purchaseOrder.id)),
+    (purchaseOrder: PurchaseOrderRow) => navigate(buildSlug(purchaseOrder.poNumber, purchaseOrder.id)),
     [navigate],
   );
 
-  const columns = useMemo<ColumnDef<PurchaseOrderData>[]>(
+  const columns = useMemo<ColumnDef<PurchaseOrderRow>[]>(
     () => [
       {
         accessorKey: 'poNumber',
@@ -76,7 +75,7 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
               header: 'Site',
               cell: ({ row }) => <StringCell value={row.original.siteName} />,
               enableSorting: false,
-            } satisfies ColumnDef<PurchaseOrderData>,
+            } satisfies ColumnDef<PurchaseOrderRow>,
           ]
         : []),
       {
@@ -108,9 +107,7 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
       {
         accessorKey: 'totalAmount',
         header: 'Total',
-        cell: ({ row }) => (
-          <CurrencyCell value={row.original.totalAmount} exchangeRate={rateOfRatio(row.original.exchangeRate)} />
-        ),
+        cell: ({ row }) => <PurchaseOrderTotalCell purchaseOrder={row.original} />,
         enableSorting: false,
       },
       {

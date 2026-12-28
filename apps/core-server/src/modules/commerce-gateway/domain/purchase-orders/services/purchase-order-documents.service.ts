@@ -16,6 +16,7 @@ import {
   buildPurchaseOrderEmailText,
   ESTIMATED_PRICE_NOTE,
   itemLabel,
+  NO_INVOICE_TOTAL,
   type PurchaseOrderEmailData,
   type SupplierEmailData,
   supplierContactLines,
@@ -66,7 +67,7 @@ export class PurchaseOrderDocumentsService {
   async email(
     po: PurchaseOrderResponseDto,
     items: PurchaseOrderItemResponseDto[],
-    recipientOverride: string | null | undefined,
+    { recipient, withoutInvoice }: { recipient: string | null | undefined; withoutInvoice: boolean },
   ): Promise<string> {
     const totalAmount = majorToMinor(po.totalAmount.value, po.totalAmount.currency as CurrencyCode, 'totalAmount');
     if (po.status === PurchaseOrderStatusValues.DRAFT && totalAmount <= 0n) {
@@ -76,7 +77,7 @@ export class PurchaseOrderDocumentsService {
       });
     }
     const supplier = await this.findSupplier(po);
-    const recipientEmail = recipientOverride?.trim() || supplier.email;
+    const recipientEmail = recipient?.trim() || supplier.email;
     if (!recipientEmail) {
       throw new BadRequestException({
         label: 'Missing Recipient Email',
@@ -85,7 +86,7 @@ export class PurchaseOrderDocumentsService {
       });
     }
 
-    const emailData = this.toEmailData(po, items);
+    const emailData = this.toEmailData(po, items, withoutInvoice);
     const pdf = await this.buildPdf(emailData, supplier, await this.findSiteName(po));
     try {
       await this.brevoClient.transactionalEmails.sendTransacEmail({
@@ -110,10 +111,18 @@ export class PurchaseOrderDocumentsService {
     return recipientEmail;
   }
 
-  // Renders the purchase order as an A4 PDF headed with its site's name
-  async renderPdf(po: PurchaseOrderResponseDto, items: PurchaseOrderItemResponseDto[]): Promise<PurchaseOrderPdf> {
+  // Renders the purchase order as an A4 PDF headed with its site's name; one no invoice follows prints no prices
+  async renderPdf(
+    po: PurchaseOrderResponseDto,
+    items: PurchaseOrderItemResponseDto[],
+    withoutInvoice: boolean,
+  ): Promise<PurchaseOrderPdf> {
     const supplier = await this.findSupplier(po);
-    const buffer = await this.buildPdf(this.toEmailData(po, items), supplier, await this.findSiteName(po));
+    const buffer = await this.buildPdf(
+      this.toEmailData(po, items, withoutInvoice),
+      supplier,
+      await this.findSiteName(po),
+    );
     return { buffer, filename: this.fileName(po) };
   }
 
@@ -135,16 +144,23 @@ export class PurchaseOrderDocumentsService {
     return site.name;
   }
 
-  // Shapes the purchase order and its lines for the email and PDF templates
-  private toEmailData(po: PurchaseOrderResponseDto, items: PurchaseOrderItemResponseDto[]): PurchaseOrderEmailData {
+  // Shapes the purchase order and its lines for the email and PDF templates, without prices when no invoice follows
+  private toEmailData(
+    po: PurchaseOrderResponseDto,
+    items: PurchaseOrderItemResponseDto[],
+    withoutInvoice: boolean,
+  ): PurchaseOrderEmailData {
     return {
       poNumber: po.poNumber,
       status: po.status,
       orderDate: po.orderDate,
       latestExpectedDeliveryDate: po.latestExpectedDeliveryDate,
       notes: po.notes,
-      totalAmount: po.totalAmount,
-      items,
+      withoutInvoice,
+      totalAmount: withoutInvoice ? null : po.totalAmount,
+      items: withoutInvoice
+        ? items.map((item) => ({ ...item, unitPrice: null, totalPrice: null, isEstimatedPrice: false }))
+        : items,
     };
   }
 
@@ -321,7 +337,7 @@ export class PurchaseOrderDocumentsService {
     }
 
     // Data rows
-    const totalAmountDisplay = formatAmount(po.totalAmount);
+    const totalAmountDisplay = po.withoutInvoice ? NO_INVOICE_TOTAL : formatAmount(po.totalAmount);
     let currentY = tableTopY - rowHeight;
 
     for (const [index, item] of po.items.entries()) {
@@ -388,27 +404,29 @@ export class PurchaseOrderDocumentsService {
     const totalsWidth = 200;
     let totalsY = currentY - 12;
 
-    // Subtotal row
-    const subtotalLabel = 'Subtotal';
-    const subtotalValue = totalAmountDisplay;
-    page.drawText(subtotalLabel, { x: totalsX + 10, y: totalsY, size: 9, font, color: GRAY });
-    const subtotalValueWidth = font.widthOfTextAtSize(subtotalValue, 9);
-    page.drawText(subtotalValue, {
-      x: totalsX + totalsWidth - 10 - subtotalValueWidth,
-      y: totalsY,
-      size: 9,
-      font,
-      color: BLACK,
-    });
+    // Subtotal row, only where there are prices to add up
+    if (!po.withoutInvoice) {
+      const subtotalLabel = 'Subtotal';
+      const subtotalValue = totalAmountDisplay;
+      page.drawText(subtotalLabel, { x: totalsX + 10, y: totalsY, size: 9, font, color: GRAY });
+      const subtotalValueWidth = font.widthOfTextAtSize(subtotalValue, 9);
+      page.drawText(subtotalValue, {
+        x: totalsX + totalsWidth - 10 - subtotalValueWidth,
+        y: totalsY,
+        size: 9,
+        font,
+        color: BLACK,
+      });
 
-    // Thin divider
-    totalsY -= 14;
-    page.drawLine({
-      start: { x: totalsX, y: totalsY },
-      end: { x: totalsX + totalsWidth, y: totalsY },
-      thickness: 0.5,
-      color: BORDER,
-    });
+      // Thin divider
+      totalsY -= 14;
+      page.drawLine({
+        start: { x: totalsX, y: totalsY },
+        end: { x: totalsX + totalsWidth, y: totalsY },
+        thickness: 0.5,
+        color: BORDER,
+      });
+    }
     totalsY -= 4;
 
     // Total row with dark background

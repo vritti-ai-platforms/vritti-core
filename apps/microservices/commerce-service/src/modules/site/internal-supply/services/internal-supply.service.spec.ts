@@ -605,3 +605,51 @@ describe('InternalSupplyService.findPurchaseOrderCost', () => {
     expect(valuation.findPrices).not.toHaveBeenCalled();
   });
 });
+
+describe('InternalSupplyService.findPurchaseOrderTotals', () => {
+  const contexts = [
+    site({ siteId: 'site-near', registrationId: 'reg-ts' }),
+    site({ siteId: 'site-far', legalEntityId: 'le-b' }),
+    warehouse(),
+  ];
+  const order = (id: string, siteId: string) => ({ id, siteId, supplyingSiteId: 'site-medchal' });
+  const line = (purchaseOrderId: string, inventoryItemId: string) => ({
+    ...lines[0],
+    purchaseOrderId,
+    inventoryItemId,
+  });
+
+  it('totals the orders no invoice follows at cost, reading them together, and leaves the others at their prices', async () => {
+    const { service, itemsService, valuation } = setup();
+    itemsService.findRowsByPurchaseOrderIds.mockResolvedValue([
+      line('po-a', 'item-1'),
+      line('po-a', 'item-1'),
+      line('po-b', 'item-new'),
+    ]);
+    await expect(
+      service.findPurchaseOrderTotals(
+        [order('po-a', 'site-near'), order('po-far', 'site-far'), order('po-b', 'site-near')],
+        contexts,
+        true,
+      ),
+    ).resolves.toEqual([
+      { purchaseOrderId: 'po-a', total: { kind: 'COST', totalCost: { currency: 'INR', value: '44.00' } } },
+      { purchaseOrderId: 'po-far', total: { kind: 'PRICED' } },
+      { purchaseOrderId: 'po-b', total: { kind: 'COST', totalCost: null } },
+    ]);
+    expect(itemsService.findRowsByPurchaseOrderIds).toHaveBeenCalledWith(['po-a', 'po-b']);
+    expect(valuation.findPrices).toHaveBeenCalledTimes(1);
+  });
+
+  it('tells a site only that no invoice follows, reading no cost', async () => {
+    const { service, itemsService, valuation } = setup();
+    await expect(
+      service.findPurchaseOrderTotals([order('po-a', 'site-near'), order('po-far', 'site-far')], contexts, false),
+    ).resolves.toEqual([
+      { purchaseOrderId: 'po-a', total: { kind: 'NOT_SHOWN' } },
+      { purchaseOrderId: 'po-far', total: { kind: 'PRICED' } },
+    ]);
+    expect(itemsService.findRowsByPurchaseOrderIds).not.toHaveBeenCalled();
+    expect(valuation.findPrices).not.toHaveBeenCalled();
+  });
+});

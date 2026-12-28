@@ -14,6 +14,9 @@ export interface PurchaseOrderEmailItem {
   totalPrice: CurrencyAmountDto | null;
 }
 
+// What stands for the total of an order no invoice follows
+export const NO_INVOICE_TOTAL = 'No invoice';
+
 export const ESTIMATED_PRICE_NOTE = '* Estimated price — invoice at the actual price.';
 
 // Names a line as the supplier knows it: its name for the item (else the item's), then its code
@@ -33,6 +36,8 @@ export interface PurchaseOrderEmailData {
   orderDate: string;
   latestExpectedDeliveryDate: string | null;
   notes: string | null;
+  // Whether it is between two sites of ours with no invoice, and so has no prices
+  withoutInvoice: boolean;
   totalAmount: CurrencyAmountDto | null;
   items: PurchaseOrderEmailItem[];
 }
@@ -77,6 +82,7 @@ function formatAmount(value: CurrencyAmountDto | null): string {
 
 // Returns numeric total from totalAmount or sums item totalPrices (same currency assumed)
 function resolveTotalAmountDisplay(po: PurchaseOrderEmailData): string {
+  if (po.withoutInvoice) return NO_INVOICE_TOTAL;
   if (po.totalAmount != null) return formatAmount(po.totalAmount);
   const currency = po.items.find((i) => i.totalPrice != null)?.totalPrice?.currency ?? '';
   const sum = po.items.reduce((acc, item) => acc + Number(item.totalPrice?.value ?? 0), 0);

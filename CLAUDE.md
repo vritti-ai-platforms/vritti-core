@@ -240,7 +240,8 @@ at the prices its lines hold and can't change its items.
 **What screens show for one of our own sites**: nothing is stored on an allocation to it, and an order no invoice follows
 keeps no price. `InternalSupplyService.findSupplyPrices` works out what an allocation shows (the catalog's price on its
 order day, or the supplying site's valuation price where no invoice follows) and `findPurchaseOrderCost` what an order's
-lines and total cost (`GET …/purchase-orders/:id/supply-cost`). Both only show: the goods move at the supplying site's
+lines and total cost (`GET …/purchase-orders/:id/supply-cost`); the order lists get it for a whole page at once
+(`findPurchaseOrderTotals`, each row's `supplyTotal`) and the printed and emailed order names no price. All only show: the goods move at the supplying site's
 cost on the day they ship. A purchasing organization or legal entity reads that cost; the receiving site is told there is
 no invoice, never given wider access.
 

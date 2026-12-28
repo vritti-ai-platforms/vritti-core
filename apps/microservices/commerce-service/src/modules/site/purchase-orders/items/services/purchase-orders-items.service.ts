@@ -32,7 +32,10 @@ import {
   LinePriceSourceValues,
   PurchaseOrderStatusValues,
 } from '@/db/schema';
-import type { PurchaseOrderSupplyCostDto } from '@/modules/site/internal-supply/dto/entity/purchase-order-supply-cost.dto';
+import type {
+  PurchaseOrderSupplyCostDto,
+  PurchaseOrderSupplyTotalDto,
+} from '@/modules/site/internal-supply/dto/entity/purchase-order-supply-cost.dto';
 import {
   type BuyingWorkspace,
   InternalSupplyService,
@@ -49,6 +52,7 @@ import type {
   UpdatePurchaseOrderLineDto,
 } from '../dto/request/purchase-order-line-writes.dto';
 import type { PurchaseOrderSupplyCostQueryDto } from '../dto/request/purchase-order-supply-cost-query.dto';
+import type { PurchaseOrderSupplyTotalsQueryDto } from '../dto/request/purchase-order-supply-totals-query.dto';
 
 @Injectable()
 export class PurchaseOrdersItemsService {
@@ -240,6 +244,14 @@ export class PurchaseOrdersItemsService {
     { readsCost }: { readsCost: boolean },
   ): Promise<PurchaseOrderSupplyCostDto> {
     return this.internalSupplyService.findPurchaseOrderCost(id, internalSupply, readsCost);
+  }
+
+  // What each PO to one of our sites comes to, for a list of them
+  findSupplyTotals(
+    { orders, siteTaxContexts }: PurchaseOrderSupplyTotalsQueryDto,
+    { readsCost }: { readsCost: boolean },
+  ): Promise<PurchaseOrderSupplyTotalDto[]> {
+    return this.internalSupplyService.findPurchaseOrderTotals(orders, siteTaxContexts, readsCost);
   }
 
   // What a new line of an item starts with on the PO: the supplier's unit for it at the site unless one is given, the

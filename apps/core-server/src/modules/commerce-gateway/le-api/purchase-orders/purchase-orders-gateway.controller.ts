@@ -418,9 +418,9 @@ export class LePurchaseOrdersGatewayController {
   @Get(':id/pdf')
   @RequirePermission(LE_PURCHASE_ORDERS.view)
   @ApiDownloadPdf()
-  async downloadPdf(@Param('id') id: string, @Res() reply: FastifyReply): Promise<void> {
+  async downloadPdf(@Param('id') id: string, @OrgId() orgId: string, @Res() reply: FastifyReply): Promise<void> {
     this.logger.log(`GET /commerce-api/le/purchase-orders/${id}/pdf`);
-    const { buffer, filename } = await this.service.downloadPdf(id);
+    const { buffer, filename } = await this.service.downloadPdf(id, orgId);
     void reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)

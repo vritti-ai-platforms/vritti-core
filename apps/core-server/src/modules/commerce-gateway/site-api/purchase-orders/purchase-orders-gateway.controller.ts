@@ -99,9 +99,9 @@ export class PurchaseOrdersGatewayController {
   @Get('table')
   @RequirePermission(SITE_PURCHASE_ORDERS.view)
   @ApiGetTable()
-  getTable(@UserId() userId: string): Promise<PurchaseOrderTableResponseDto> {
+  getTable(@UserId() userId: string, @OrgId() orgId: string): Promise<PurchaseOrderTableResponseDto> {
     this.logger.log('GET /commerce-api/site/purchase-orders/table');
-    return this.service.findForTable(userId);
+    return this.service.findForTable(userId, orgId);
   }
 
   // Returns a purchase order's lines for the data table
@@ -151,9 +151,9 @@ export class PurchaseOrdersGatewayController {
   @Get(':id/pdf')
   @RequirePermission(SITE_PURCHASE_ORDERS.view)
   @ApiDownloadPdf()
-  async downloadPdf(@Param('id') id: string, @Res() reply: FastifyReply): Promise<void> {
+  async downloadPdf(@Param('id') id: string, @OrgId() orgId: string, @Res() reply: FastifyReply): Promise<void> {
     this.logger.log(`GET /commerce-api/site/purchase-orders/${id}/pdf`);
-    const { buffer, filename } = await this.service.downloadPdf(id);
+    const { buffer, filename } = await this.service.downloadPdf(id, orgId);
     void reply
       .header('Content-Type', 'application/pdf')
       .header('Content-Disposition', `inline; filename="${filename}"`)

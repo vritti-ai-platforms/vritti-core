@@ -21,6 +21,7 @@ import {
   PurchaseOrderDocumentsService,
   type PurchaseOrderPdf,
 } from '@commerce/purchase-orders/services/purchase-order-documents.service';
+import { PurchaseOrderSupplyTotalsService } from '@commerce/purchase-orders/services/purchase-order-supply-totals.service';
 import {
   PurchaseNamesService,
   type UnnamedPurchaseOrderDetail,
@@ -44,6 +45,7 @@ export class PurchaseOrdersGatewayService {
     private readonly siteTaxContexts: SiteTaxContextService,
     private readonly tableStateService: TableStateService,
     private readonly documents: PurchaseOrderDocumentsService,
+    private readonly supplyTotals: PurchaseOrderSupplyTotalsService,
     private readonly ownerNames: OwnerNameService,
     private readonly purchaseNames: PurchaseNamesService,
   ) {}
@@ -66,7 +68,7 @@ export class PurchaseOrdersGatewayService {
   }
 
   // Returns paginated purchase orders for the data table
-  async findForTable(userId: string): Promise<PurchaseOrderTableResponseDto> {
+  async findForTable(userId: string, orgId: string): Promise<PurchaseOrderTableResponseDto> {
     this.logger.log('site.purchaseOrders.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-site-purchase-orders');
 
@@ -76,7 +78,12 @@ export class PurchaseOrdersGatewayService {
       state,
     );
 
-    return { result, count, state, activeViewId };
+    return {
+      result: await this.supplyTotals.withSupplyTotals(orgId, 'site.purchaseOrders.supplyTotals', result),
+      count,
+      state,
+      activeViewId,
+    };
   }
 
   // Returns line items table for a purchase order using persisted table state
@@ -196,10 +203,14 @@ export class PurchaseOrdersGatewayService {
   }
 
   // Renders the purchase order as a PDF for download
-  async downloadPdf(id: string): Promise<PurchaseOrderPdf> {
+  async downloadPdf(id: string, orgId: string): Promise<PurchaseOrderPdf> {
     this.logger.log(`site.purchaseOrders.downloadPdf — id: ${id}`);
     const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
-    return this.documents.renderPdf(po, items);
+    return this.documents.renderPdf(
+      po,
+      items,
+      await this.supplyTotals.isWithoutInvoice(orgId, 'site.purchaseOrders.supplyTotals', po),
+    );
   }
 
   // Returns one purchase order as the service answers it, without names

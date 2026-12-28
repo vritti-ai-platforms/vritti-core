@@ -42,6 +42,7 @@ import {
   PurchaseOrderDocumentsService,
   type PurchaseOrderPdf,
 } from '@commerce/purchase-orders/services/purchase-order-documents.service';
+import { PurchaseOrderSupplyTotalsService } from '@commerce/purchase-orders/services/purchase-order-supply-totals.service';
 import {
   PurchaseNamesService,
   type UnnamedPurchaseOrderDetail,
@@ -72,6 +73,7 @@ export class PoPurchaseOrdersGatewayService {
     private readonly ownerNames: OwnerNameService,
     private readonly purchaseNames: PurchaseNamesService,
     private readonly documents: PurchaseOrderDocumentsService,
+    private readonly supplyTotals: PurchaseOrderSupplyTotalsService,
   ) {}
 
   // Updates the notes of a purchase order of one of the purchasing organization's sites
@@ -125,7 +127,7 @@ export class PoPurchaseOrdersGatewayService {
   }
 
   // Returns the purchasing organization's purchase orders for the data table
-  async findForTable(userId: string): Promise<PurchaseOrderTableResponseDto> {
+  async findForTable(userId: string, orgId: string): Promise<PurchaseOrderTableResponseDto> {
     this.logger.log('po.purchaseOrders.table');
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, 'commerce-po-purchase-orders');
     const { result, count } = await this.nats.send<{ result: PurchaseOrderResponseDto[]; count: number }>(
@@ -133,7 +135,12 @@ export class PoPurchaseOrdersGatewayService {
       'po.purchaseOrders.table',
       state,
     );
-    return { result, count, state, activeViewId };
+    return {
+      result: await this.supplyTotals.withSupplyTotals(orgId, 'po.purchaseOrders.supplyTotals', result),
+      count,
+      state,
+      activeViewId,
+    };
   }
 
   // Returns a purchase order's lines for the data table using persisted table state
@@ -358,7 +365,10 @@ export class PoPurchaseOrdersGatewayService {
         message: `Purchase order "${po.poNumber}" is waiting for approval; email it once it is approved and sent.`,
       };
     }
-    const recipientEmail = await this.documents.email(po, items, dto.email);
+    const recipientEmail = await this.documents.email(po, items, {
+      recipient: dto.email,
+      withoutInvoice: await this.supplyTotals.isWithoutInvoice(orgId, 'po.purchaseOrders.supplyTotals', po),
+    });
 
     this.logger.log(`po.purchaseOrders.sendEmail — id: ${id}, recipient: ${recipientEmail}`);
     return { success: true, message: `Purchase order "${po.poNumber}" emailed to ${recipientEmail}.` };
@@ -404,10 +414,14 @@ export class PoPurchaseOrdersGatewayService {
     return this.nats.send('commerce', 'po.purchaseOrders.completeDelivery', { id });
   }
   // Renders the purchase order as a PDF for download
-  async downloadPdf(id: string): Promise<PurchaseOrderPdf> {
+  async downloadPdf(id: string, orgId: string): Promise<PurchaseOrderPdf> {
     this.logger.log(`po.purchaseOrders.downloadPdf — id: ${id}`);
     const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
-    return this.documents.renderPdf(po, items);
+    return this.documents.renderPdf(
+      po,
+      items,
+      await this.supplyTotals.isWithoutInvoice(orgId, 'po.purchaseOrders.supplyTotals', po),
+    );
   }
   // Returns inventory item IDs for a purchase order
   async findItemIds(id: string): Promise<string[]> {

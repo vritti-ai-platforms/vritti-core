@@ -44,6 +44,7 @@ import {
   type PurchaseOrderLineCostDto,
   type PurchaseOrderSupplyCostDto,
   PurchaseOrderSupplyCostKindValues,
+  type PurchaseOrderSupplyTotalDto,
 } from '../dto/entity/purchase-order-supply-cost.dto';
 import type { InternalCatalogPricesQueryDto } from '../dto/request/internal-catalog-prices-query.dto';
 
@@ -467,6 +468,54 @@ export class InternalSupplyService {
       lines,
       totalCost: total === null ? null : amount(total),
     };
+  }
+
+  // What each PO to one of our sites comes to, for a list of them: as findPurchaseOrderCost says it for one, reading every
+  // PO's lines together and each supplying site's costs once
+  async findPurchaseOrderTotals(
+    orders: { id: string; siteId: string; supplyingSiteId: string }[],
+    contexts: SiteTaxContextDto[],
+    readsCost: boolean,
+  ): Promise<PurchaseOrderSupplyTotalDto[]> {
+    const sited = orders.map((order) => ({
+      id: order.id,
+      sites: this.sitesOf({ receivingSiteId: order.siteId, supplyingSiteId: order.supplyingSiteId }, contexts),
+    }));
+    const uninvoiced = readsCost ? sited.filter(({ sites }) => !invoiceFollows(sites)) : [];
+    const rows =
+      uninvoiced.length > 0
+        ? await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(uninvoiced.map(({ id }) => id))
+        : [];
+    const linesOf = _.groupBy(rows, (row) => row.purchaseOrderId);
+    const totals = new Map<string, CurrencyAmountDto | null>();
+    for (const ofSite of Object.values(_.groupBy(uninvoiced, ({ sites }) => sites.supplyingSite.siteId))) {
+      const { supplyingSite } = ofSite[0].sites;
+      const lines = ofSite.flatMap(({ id }) => linesOf[id] ?? []);
+      const costs = await this.valuationService.findPrices(
+        supplyingSite.siteId,
+        lines.map((line) => line.inventoryItemId),
+      );
+      for (const { id } of ofSite) {
+        const lineTotals = (linesOf[id] ?? []).map((line) => {
+          const cost = costs.get(line.inventoryItemId);
+          return cost === undefined ? null : stockValueAt(cost, line.primaryUomQty);
+        });
+        const total = lineTotals.reduce((sum, value) => (sum === null || value === null ? null : sum + value), 0n);
+        totals.set(id, total === null ? null : CurrencyAmountDto.from(total, supplyingSite.currencyCode));
+      }
+    }
+    return sited.map(({ id, sites }): PurchaseOrderSupplyTotalDto => {
+      if (invoiceFollows(sites))
+        return { purchaseOrderId: id, total: { kind: PurchaseOrderSupplyCostKindValues.PRICED } };
+      const totalCost = totals.get(id);
+      return {
+        purchaseOrderId: id,
+        total:
+          totalCost === undefined
+            ? { kind: PurchaseOrderSupplyCostKindValues.NOT_SHOWN }
+            : { kind: PurchaseOrderSupplyCostKindValues.COST, totalCost },
+      };
+    });
   }
 
   // Prices orders to our sites by the supplying companies' catalogs, in the order asked, one pricing per pair of sites

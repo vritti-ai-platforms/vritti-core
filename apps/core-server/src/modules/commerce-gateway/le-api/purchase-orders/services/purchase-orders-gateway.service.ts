@@ -44,6 +44,7 @@ import {
   PurchaseOrderDocumentsService,
   type PurchaseOrderPdf,
 } from '@commerce/purchase-orders/services/purchase-order-documents.service';
+import { PurchaseOrderSupplyTotalsService } from '@commerce/purchase-orders/services/purchase-order-supply-totals.service';
 import {
   PurchaseNamesService,
   type UnnamedPurchaseOrderDetail,
@@ -73,6 +74,7 @@ export class LePurchaseOrdersGatewayService {
     private readonly siteTaxContexts: SiteTaxContextService,
     private readonly tableStateService: TableStateService,
     private readonly documents: PurchaseOrderDocumentsService,
+    private readonly supplyTotals: PurchaseOrderSupplyTotalsService,
     private readonly ownerNames: OwnerNameService,
     private readonly purchaseNames: PurchaseNamesService,
   ) {}
@@ -260,7 +262,10 @@ export class LePurchaseOrdersGatewayService {
         message: `Purchase order "${po.poNumber}" is waiting for approval; email it once it is approved and sent.`,
       };
     }
-    const recipientEmail = await this.documents.email(po, items, dto.email);
+    const recipientEmail = await this.documents.email(po, items, {
+      recipient: dto.email,
+      withoutInvoice: await this.supplyTotals.isWithoutInvoice(orgId, 'le.purchaseOrders.supplyTotals', po),
+    });
 
     this.logger.log(`le.purchaseOrders.sendEmail — id: ${id}, recipient: ${recipientEmail}`);
     return { success: true, message: `Purchase order "${po.poNumber}" emailed to ${recipientEmail}.` };
@@ -281,7 +286,8 @@ export class LePurchaseOrdersGatewayService {
       'le.purchaseOrders.table',
       state,
     );
-    return { result: await this.ownerNames.withSiteNames(orgId, result), count, state, activeViewId };
+    const totalled = await this.supplyTotals.withSupplyTotals(orgId, 'le.purchaseOrders.supplyTotals', result);
+    return { result: await this.ownerNames.withSiteNames(orgId, totalled), count, state, activeViewId };
   }
 
   // Returns line items table for a purchase order using persisted table state
@@ -403,10 +409,14 @@ export class LePurchaseOrdersGatewayService {
   }
 
   // Renders the purchase order as a PDF for download
-  async downloadPdf(id: string): Promise<PurchaseOrderPdf> {
+  async downloadPdf(id: string, orgId: string): Promise<PurchaseOrderPdf> {
     this.logger.log(`le.purchaseOrders.downloadPdf — id: ${id}`);
     const [po, items] = await Promise.all([this.findPurchaseOrder(id), this.findItems(id)]);
-    return this.documents.renderPdf(po, items);
+    return this.documents.renderPdf(
+      po,
+      items,
+      await this.supplyTotals.isWithoutInvoice(orgId, 'le.purchaseOrders.supplyTotals', po),
+    );
   }
 
   // Deletes a purchase order by ID

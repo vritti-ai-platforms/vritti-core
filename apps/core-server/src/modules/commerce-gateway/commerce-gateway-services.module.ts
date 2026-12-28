@@ -12,6 +12,7 @@ import { UserActivityGatewayService } from './domain/activities/services/user-ac
 import { CustomerBillingDocumentsService } from './domain/customer-billing/services/customer-billing-documents.service';
 import { CustomerBillingNamesService } from './domain/customer-billing/services/customer-billing-names.service';
 import { PurchaseOrderDocumentsService } from './domain/purchase-orders/services/purchase-order-documents.service';
+import { PurchaseOrderSupplyTotalsService } from './domain/purchase-orders/services/purchase-order-supply-totals.service';
 import { PurchaseNamesService } from './domain/purchases/services/purchase-names.service';
 import { SupplierBillingDocumentsService } from './domain/supplier-billing/services/supplier-billing-documents.service';
 import { LeCustomerBillingGatewayService } from './le-api/customer-billing/services/le-customer-billing-gateway.service';
@@ -154,6 +155,7 @@ const services = [
   CustomerBillingDocumentsService,
   CustomerBillingNamesService,
   PurchaseOrderDocumentsService,
+  PurchaseOrderSupplyTotalsService,
   PurchaseNamesService,
   SupplierBillingDocumentsService,
 ];

@@ -248,7 +248,7 @@ export interface PurchaseOrderItemSelectFields {
   allowDecimal: boolean;
 }
 
-export type PurchaseOrdersTableResponse = TableResponse<PurchaseOrderData>;
+export type PurchaseOrdersTableResponse = TableResponse<PurchaseOrderRow>;
 export type PurchaseOrderItemsTableResponse = TableResponse<PurchaseOrderItemData>;
 
 interface PurchaseOrderProblemBase {
@@ -311,6 +311,18 @@ export type PurchaseOrderSupplyCost =
       // Null while any line has no cost
       totalCost: CurrencyValue | null;
     };
+
+// What a listed order comes to: its own total, or where no invoice follows the supplying site's cost, or that it is not
+// shown to the workspace
+export type PurchaseOrderSupplyTotal =
+  | { kind: typeof PurchaseOrderSupplyCostKindValues.PRICED }
+  | { kind: typeof PurchaseOrderSupplyCostKindValues.NOT_SHOWN }
+  // Null while any line has no cost
+  | { kind: typeof PurchaseOrderSupplyCostKindValues.COST; totalCost: CurrencyValue | null };
+
+export interface PurchaseOrderRow extends PurchaseOrderData {
+  supplyTotal: PurchaseOrderSupplyTotal;
+}
 
 export interface CreatePurchaseOrderPayload {
   // A legal entity names the purchasing org the order is raised in; a purchasing org raises its own
