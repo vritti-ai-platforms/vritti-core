@@ -14,7 +14,7 @@ import {
   PurchaseConfirmationValues,
   PurchaseInvoicingValues,
   PurchaseOrderingValues,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
 import {
   type BuyingTermsFormData,
   type CreateOrgSupplierPoEnrollmentFormData,

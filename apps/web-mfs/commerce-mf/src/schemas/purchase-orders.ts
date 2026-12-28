@@ -8,15 +8,14 @@ import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goo
 import { type OrderContactPayload, orderContactShape } from '@/schemas/order-contacts';
 import type { OrderItemPriceData } from '@/schemas/orders';
 import {
-  type LinePriceSource,
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseLineControls,
   type PurchaseOrdering,
-  type PurchaseRef,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
+import type { LinePriceSource, PurchaseRef } from '@/schemas/purchases';
 import type { SupplierBillingHoldCode, SupplierBillingStatus } from '@/schemas/supplier-billing';
 import type { LastOrderRef } from '@/schemas/suppliers';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';

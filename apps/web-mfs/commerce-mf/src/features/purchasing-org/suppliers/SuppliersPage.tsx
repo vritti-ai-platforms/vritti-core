@@ -25,7 +25,7 @@ import {
   PURCHASE_INVOICING_OPTIONS,
   PURCHASE_ORDERING_LABELS,
   PURCHASE_ORDERING_OPTIONS,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { SUPPLIER_KIND_OPTIONS } from '@/schemas/suppliers';
 import { PaymentTermFilter } from '@/selectors/payment-term';

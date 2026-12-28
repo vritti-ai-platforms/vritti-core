@@ -23,18 +23,18 @@ import { useNavigate } from 'react-router-dom';
 import { PriceSteps } from '@/components/prices/PriceSteps';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import {
+  PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICING_LABELS,
+  PurchaseInvoicingValues,
+} from '@/schemas/purchase-controls';
+import {
   type PurchaseOrderDetail,
   type PurchaseOrderItemData,
   type PurchaseOrderProblem,
   type PurchaseOrderStatus,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
-import {
-  LINE_PRICE_SOURCE_LABEL,
-  PURCHASE_CONFIRMATION_LABELS,
-  PURCHASE_INVOICING_LABELS,
-  PurchaseInvoicingValues,
-} from '@/schemas/purchases';
+import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
 import type { PurchaseOrdersBinding } from '../../bindings';

@@ -3,8 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Car
 import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
+import { PURCHASE_ORDERING_LABELS } from '@/schemas/purchase-controls';
 import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
-import { PURCHASE_ORDERING_LABELS } from '@/schemas/purchases';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 import {
