@@ -106,9 +106,14 @@ export class CatalogsDomainService {
     });
   }
 
+  // The catalog a sales organization sells from through one channel, or nothing when the channel has none
+  findForChannel(salesOrganizationId: string, distributionChannelId: string): Promise<Catalog | undefined> {
+    return this.repository.findBySalesOrgChannel(salesOrganizationId, distributionChannelId);
+  }
+
   // The catalog a sales organization sells from through one channel, throwing when the channel has none
   async requireForChannel(salesOrganizationId: string, distributionChannelId: string): Promise<Catalog> {
-    const catalog = await this.repository.findBySalesOrgChannel(salesOrganizationId, distributionChannelId);
+    const catalog = await this.findForChannel(salesOrganizationId, distributionChannelId);
     if (!catalog) {
       throw new NotFoundException({
         label: 'No Catalog',

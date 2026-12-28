@@ -25,6 +25,7 @@ import {
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasingGroupsDomainService } from '@domain/purchasing-groups/services/purchasing-groups.service';
+import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import type { UnitRatioDto } from '@domain/uom-conversions/dto/entity/unit-ratio.dto';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -61,6 +62,8 @@ import {
   PurchaseItemViewDto,
 } from '../dto/entity/purchase-item-view.dto';
 import { PurchaseSourcingAllocationDto } from '../dto/entity/purchase-sourcing-allocation.dto';
+import type { PurchaseSupplySitesDto } from '../dto/entity/purchase-supply-sites.dto';
+import type { PurchaseSupplySitesQueryDto } from '../dto/request/purchase-supply-sites-query.dto';
 
 @Injectable()
 export class PurchasesItemsService {
@@ -81,6 +84,7 @@ export class PurchasesItemsService {
     private readonly purchasesAllocationsService: PurchasesAllocationsService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
     private readonly activitiesService: ActivitiesDomainService,
+    private readonly suppliersService: SuppliersDomainService,
   ) {}
 
   // Adds an item enabled at one of the purchasing organization's sites to the purchase's items for that site, refusing
@@ -583,6 +587,16 @@ export class PurchasesItemsService {
         params: { items: PurchasesItemsService.refsOf(items), neededBy },
       });
     });
+  }
+
+  // Returns the sites the purchase's items, or the items or allocations named, are for and our own sites that are
+  // suppliers, whose tax and sales details the request that allocates or releases them has to bring
+  async findSupplySites(query: PurchaseSupplySitesQueryDto): Promise<PurchaseSupplySitesDto> {
+    const [receivingSiteIds, supplyingSiteIds] = await Promise.all([
+      this.purchaseItemsRepository.findSiteIds(query),
+      this.suppliersService.findSupplyingSiteIds(),
+    ]);
+    return { receivingSiteIds, supplyingSiteIds };
   }
 
   // Removes an item from a purchase's items

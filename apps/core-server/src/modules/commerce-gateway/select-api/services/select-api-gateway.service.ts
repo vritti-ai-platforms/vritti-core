@@ -48,7 +48,7 @@ import {
 } from '@vritti/api-sdk/select';
 import { PurchasingOrgContextResolverService } from '@/context/purchasing-org-context/purchasing-org-context-resolver.service';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
-import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
+import { type SiteTaxContext, SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 import type { INVENTORY_ITEM_MRP_SELECT_MODES } from '../dto/inventory-item-mrps-select-query.dto';
 import type { OfferingVariantsSelectQueryDto } from '../dto/offering-variants-select-query.dto';
 import type { OfferingsSelectQueryDto } from '../dto/offerings-select-query.dto';
@@ -381,18 +381,14 @@ export class SelectApiGatewayService {
     orgId: string,
   ): Promise<SelectQueryResult> {
     this.logger.log(`select.suppliers — ${query.mode}`);
-    const result = await this.nats.send<SelectQueryResult>('commerce', 'select.suppliers', query);
-    const priced =
+    const result = await this.nats.send<SelectQueryResult>(
+      'commerce',
+      'select.suppliers',
       query.mode === SupplierSelectModeValues.PRICED
-        ? await this.withCatalogPrices(orgId, query, result, {
-            receivingSiteId: query.enrolledAtSiteId,
-            inventoryItemId: query.pricedItemId,
-            uomId: query.pricedUomId,
-            quantity: query.pricedQuantity,
-            onDate: query.onDate,
-          })
-        : result;
-    return this.withSupplyingSites(orgId, query, priced);
+        ? { ...query, siteTaxContexts: await this.supplyContextsOf(orgId, query.enrolledAtSiteId) }
+        : query,
+    );
+    return this.withSupplyingSites(orgId, query, result);
   }
 
   // Returns location options, narrowed to one of the legal entity's sites when one is named
@@ -447,6 +443,13 @@ export class SelectApiGatewayService {
     }
   }
 
+  // What the site a supplier is picked for and our own sites that are suppliers buy and sell under, which commerce-service
+  // lists and prices our own sites by
+  private async supplyContextsOf(orgId: string, receivingSiteId: string): Promise<SiteTaxContext[]> {
+    const supplyingSiteIds = await this.nats.send<string[]>('commerce', 'org.suppliers.findSupplyingSiteIds', {});
+    return [...(await this.siteTaxContexts.require(orgId, [receivingSiteId, ...supplyingSiteIds])).values()];
+  }
+
   // Fills the price of each supplier option that is one of our own sites, when the caller asked for prices: such a
   // supplier keeps no price of its own, so commerce-service prices the item from the catalog its company sells to
   // our other sites from, given both sites. One more call, made only when the page lists such a supplier
@@ -454,7 +457,7 @@ export class SelectApiGatewayService {
     orgId: string,
     query: { additionalKeys?: string | string[] },
     result: SelectQueryResult,
-    priced: { receivingSiteId: string; inventoryItemId: string; uomId: string; quantity?: number; onDate?: string },
+    priced: { receivingSiteId: string; inventoryItemId: string; uomId: string; quantity?: number },
   ): Promise<SelectQueryResult> {
     if (!requestsAdditional(query, 'itemPrice')) return result;
     const supplyingSiteIds = [
@@ -473,7 +476,6 @@ export class SelectApiGatewayService {
       {
         inventoryItemId: priced.inventoryItemId,
         uomId: priced.uomId,
-        ...(priced.onDate ? { onDate: priced.onDate } : {}),
         ...(priced.quantity === undefined ? {} : { quantity: priced.quantity }),
         receivingSite: contexts.get(priced.receivingSiteId),
         supplyingSites: supplyingSiteIds.map((siteId) => contexts.get(siteId)),

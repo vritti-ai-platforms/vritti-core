@@ -424,7 +424,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                 </span>
               ) : (
                 <Typography variant="caption" intent="muted">
-                  On the invoice
+                  {row.original.supplyingSite ? 'Catalog price, if invoiced' : 'On the invoice'}
                 </Typography>
               ),
           },

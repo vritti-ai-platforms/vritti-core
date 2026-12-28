@@ -27,6 +27,7 @@ const site = {
     { siteId: 'site-1', legalEntityId: 'le-a', currencyCode: 'INR', timezone: 'Asia/Kolkata', registrationId: null },
     { siteId: 'site-3', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat', registrationId: null },
   ],
+  siteTaxContexts: [],
   userId: 'user-1',
 };
 
@@ -55,6 +56,7 @@ const allocation = (id: string, overrides: Partial<OrderingAllocationRow> = {}):
     primaryUomQty: 10,
     scheduledPrimaryQty: 0,
     purchasingBlockedReason: null,
+    supplyingSiteId: null,
     ...overrides,
   }) as OrderingAllocationRow;
 
@@ -73,6 +75,7 @@ interface SetupOptions {
   snapshot?: ReturnType<typeof snapshot> | undefined;
   plans?: DraftOrderPlan[];
   items?: PurchaseItemRow[];
+  saleRefusals?: Map<string, string>;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -108,6 +111,7 @@ function setup(options: SetupOptions = {}) {
   const releaseService = {
     releaseAcrossPurchases: jest.fn().mockResolvedValue({ success: true, message: 'ok' }),
     isCallerGroup: PurchasesItemsReleaseService.prototype.isCallerGroup,
+    findSaleRefusals: jest.fn().mockResolvedValue(options.saleRefusals ? options.saleRefusals : new Map()),
   };
   const service = new PurchasesItemListService(
     database as unknown as PrimaryDatabaseService,

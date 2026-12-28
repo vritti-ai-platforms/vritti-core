@@ -9,11 +9,14 @@ import type {
 import type { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { OrderedScheduleLine } from '@domain/purchase-order-items/repositories/purchase-order-schedule-lines.repository';
 import type { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
+import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import Decimal from '@vritti/api-sdk/decimal';
+import type { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import {
   type DraftOrderPlan,
   PurchaseOrderingService,
@@ -30,7 +33,7 @@ const sites = [
   { siteId: 'site-3', legalEntityId: 'le-b', currencyCode: 'OMR', timezone: 'Asia/Muscat', registrationId: null },
 ];
 
-const site = { sites, userId: 'user-1' };
+const site = { sites, siteTaxContexts: [], userId: 'user-1' };
 
 const purchase = (overrides: Partial<PurchaseRow> = {}): PurchaseRow =>
   ({
@@ -84,6 +87,9 @@ const allocation = (
     unitPrice: 100n,
     uomId: 'uom-1',
     releasedAt: null,
+    supplyingSiteId: null,
+    primaryUomQty: 10,
+    scheduledPrimaryQty: 0,
     ...overrides,
   }) as OrderingAllocationRow;
 
@@ -134,6 +140,8 @@ interface SetupOptions {
   quoting?: Map<string, number>;
   plans?: DraftOrderPlan[];
   scheduleLines?: OrderedScheduleLine[];
+  // Why the selling company's catalog can't price what our own sites supply; it can when left out
+  saleRefusal?: string;
   suppliedItems?: { inventoryItemId: string; siteItemStatus: 'ACTIVE' | 'BLOCKED' | null }[];
 }
 
@@ -206,11 +214,17 @@ function setup(options: SetupOptions = {}) {
   const orderingService = {
     ordersFirst: PurchaseOrderingService.prototype.ordersFirst,
     todayAt: PurchaseOrderingService.prototype.todayAt,
+    openToOrder: (row: OrderingAllocationRow) => new Decimal(row.primaryUomQty).minus(row.scheduledPrimaryQty),
     assertRatesGiven: jest.fn(PurchaseOrderingService.prototype.assertRatesGiven),
     ratesInto: PurchaseOrderingService.prototype.ratesInto,
     planDrafts: jest.fn().mockResolvedValue(options.plans ?? []),
     addAllocations: jest.fn().mockResolvedValue([]),
     removeScheduleLines: jest.fn().mockResolvedValue({ purchaseOrderItemIds: [], deletedOrderNumbers: [] }),
+  };
+  const internalSupplyService = {
+    findPriceRefusals: jest.fn((orders: unknown[]) =>
+      Promise.resolve(orders.map(() => (options.saleRefusal ? options.saleRefusal : null))),
+    ),
   };
   const service = new PurchasesItemsReleaseService(
     { runInTransaction: jest.fn((fn: () => unknown) => fn()) } as unknown as PrimaryDatabaseService,
@@ -224,6 +238,7 @@ function setup(options: SetupOptions = {}) {
     inventoryItemSitesRepository as unknown as InventoryItemSitesDomainRepository,
     purchasingRulesService as unknown as PurchasingRulesService,
     orderingService as unknown as PurchaseOrderingService,
+    internalSupplyService as unknown as InternalSupplyService,
   );
   return {
     service,
@@ -235,6 +250,7 @@ function setup(options: SetupOptions = {}) {
     purchasesRepository,
     purchaseItemsRepository,
     allocationsService,
+    internalSupplyService,
   };
 }
 
@@ -243,6 +259,42 @@ const refused = (field: string, message: string) => ({
     label: 'Items Need Attention',
     errors: [expect.objectContaining({ field, message: expect.stringContaining(message) })],
   }),
+});
+
+describe('PurchasesItemsReleaseService, from one of our own sites', () => {
+  const options = {
+    allocations: [internal('alloc-1', 'pi-1', { orderDate: '2026-12-23' })],
+    snapshots: { 'sup-wh': snapshot({ purchaseWay: internal('alloc-1', 'pi-1').purchaseWay }) },
+    saleRefusal: 'No price in "Intercompany": No Cost found for this item.',
+  };
+
+  it("refuses what the selling company's catalog can't price, asking for the order day and what is open", async () => {
+    const { service, internalSupplyService, allocationsService } = setup(options);
+    await expect(
+      service.release({ id: 'pur-1', itemIds: ['pi-1'], siteTaxContexts: [] } as ReleasePurchaseItemsDto, site),
+    ).rejects.toMatchObject(refused('itemIds.pi-1', `Kompally Warehouse: ${options.saleRefusal}`));
+    expect(internalSupplyService.findPriceRefusals).toHaveBeenCalledWith(
+      [
+        {
+          receivingSiteId: 'site-1',
+          supplyingSiteId: 'site-9',
+          inventoryItemId: 'inv-pi-1',
+          stockQuantity: new Decimal(10),
+          currencyCode: 'INR',
+          onDate: '2026-12-23',
+        },
+      ],
+      [],
+    );
+    expect(allocationsService.release).not.toHaveBeenCalled();
+  });
+
+  it('names it in the preview', async () => {
+    const preview = await setup(options).service.findReleasePreview({ id: 'pur-1', itemIds: ['pi-1'] }, site);
+    expect(preview.blockers).toEqual([
+      expect.objectContaining({ itemId: 'pi-1', problems: [`Kompally Warehouse: ${options.saleRefusal}`] }),
+    ]);
+  });
 });
 
 describe('PurchasesItemsReleaseService.release', () => {

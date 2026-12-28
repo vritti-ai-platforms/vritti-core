@@ -16,6 +16,7 @@ import type { UomConversionsDomainService } from '@domain/uom-conversions/servic
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { PurchaseWay } from '@/db/schema/purchase-controls';
+import type { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import type { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchasesAllocationsService } from './purchases-allocations.service';
@@ -67,10 +68,14 @@ function setup(
     allocationOrderDate?: string | null;
     isManualPrice?: boolean;
     internal?: InternalSupplier;
+    // Why the catalog of one of our own sites does not sell the item; it does when left out
+    notSold?: string;
   } = {},
 ) {
   const suppliersService = {
-    findByIdOrThrow: jest.fn().mockResolvedValue({ id: 'sup-1' }),
+    findByIdOrThrow: jest
+      .fn()
+      .mockResolvedValue({ id: 'sup-1', supplyingSiteId: options.internal ? options.internal.siteId : null }),
     findInternal: jest.fn().mockResolvedValue(options.internal),
     assertInternalSupplies: jest.fn(),
   };
@@ -164,6 +169,9 @@ function setup(
     findOnPurchaseOrThrow: PurchaseItemAllocationsDomainRepository.prototype.findOnPurchaseOrThrow,
     assertEnteredAllowed: PurchaseItemAllocationsDomainRepository.prototype.assertEnteredAllowed,
   } as unknown as PurchaseItemAllocationsDomainRepository;
+  const findSaleRefusals = jest.fn((requests: unknown[]) =>
+    Promise.resolve(requests.map(() => (options.notSold ? options.notSold : null))),
+  );
   const service = new PurchasesAllocationsService(
     { runInTransaction: (fn: () => Promise<unknown>) => fn() } as unknown as PrimaryDatabaseService,
     {
@@ -206,6 +214,7 @@ function setup(
       todayAt: () => '2026-12-15',
       assertOrderDateNotAhead: PurchaseOrderingService.prototype.assertOrderDateNotAhead,
     } as unknown as PurchaseOrderingService,
+    { findSaleRefusals } as unknown as InternalSupplyService,
   );
   return {
     service,
@@ -216,6 +225,7 @@ function setup(
     findPreferredAtSite,
     resolvePriceForOrderLine,
     suppliersService,
+    findSaleRefusals,
   };
 }
 
@@ -230,6 +240,7 @@ const dto = {
   uomId: 'uom-strip',
   primaryQty: 100,
   unitPrice: { currency: 'INR' as const, value: '1.00' },
+  siteTaxContexts: [],
 };
 
 describe('PurchasesAllocationsService', () => {
@@ -298,9 +309,29 @@ describe('PurchasesAllocationsService', () => {
       internal,
     });
     await expect(service.create(dto, sites)).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'No Price on Stock Transfers' }),
+      response: expect.objectContaining({ label: 'No Price From Our Own Sites' }),
     });
     expect(suppliersService.assertInternalSupplies).not.toHaveBeenCalled();
+    expect(allocationsRepository.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses one of our sites whose catalog does not sell the item', async () => {
+    const { service, allocationsRepository, findSaleRefusals } = setup({
+      purchaseWay: { ...standardWay, fromOwnSite: true },
+      internal: { id: 'sup-1', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-a' },
+      price: null,
+      notSold: 'Not on sale in "Intercompany"',
+    });
+    await expect(service.create({ ...dto, unitPrice: undefined }, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Not On Sale',
+        errors: [{ field: 'supplierId', message: 'Not on sale in "Intercompany"' }],
+      }),
+    });
+    expect(findSaleRefusals).toHaveBeenCalledWith(
+      [{ receivingSiteId: 'site-3', supplyingSiteId: 'site-1', inventoryItemId: 'item-1' }],
+      [],
+    );
     expect(allocationsRepository.create).not.toHaveBeenCalled();
   });
 
@@ -485,7 +516,7 @@ describe('PurchasesAllocationsService.update', () => {
 });
 
 describe('PurchasesAllocationsService.createFromPreferred', () => {
-  const fromPreferred = { id: 'pur-1', purchaseItemIds: ['pi-1', 'pi-2'] };
+  const fromPreferred = { id: 'pur-1', purchaseItemIds: ['pi-1', 'pi-2'], siteTaxContexts: [] };
 
   it('allocates what each item still needs to its preferred supplier as of today, at the price there', async () => {
     const { service, allocationsRepository, findPreferredAtSite, resolvePriceForOrderLine } = setup();
@@ -529,6 +560,20 @@ describe('PurchasesAllocationsService.createFromPreferred', () => {
     expect(direct.allocationsRepository.createMany).toHaveBeenCalledWith([
       expect.objectContaining({ unitPrice: null, currencyCode: 'INR' }),
     ]);
+  });
+
+  it('skips an item the catalog of its preferred supplier, one of our sites, does not sell', async () => {
+    const options = {
+      price: null,
+      purchaseWay: { ...standardWay, fromOwnSite: true },
+      internal: { id: 'sup-pref', code: 'site-1', siteId: 'site-1', legalEntityId: 'le-b' },
+    };
+    await expect(
+      setup({ ...options, notSold: 'Not on sale in "Intercompany"' }).service.createFromPreferred(fromPreferred, sites),
+    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Nothing to Allocate' }) });
+    const sold = setup(options);
+    await sold.service.createFromPreferred(fromPreferred, sites);
+    expect(sold.allocationsRepository.createMany).toHaveBeenCalledTimes(1);
   });
 
   it('skips an item its site has blocked buying', async () => {

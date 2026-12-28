@@ -29,6 +29,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { formatISO } from 'date-fns';
 import {
+  type Catalog,
   type OutboundDelivery,
   type OutboundDeliveryItem,
   OutboundDeliveryKindValues,
@@ -53,6 +54,11 @@ function countableIn(stockQuantity: Decimal.Value, variant: ListedItemVariant): 
   return salesQuantityOf(stockQuantity, variant).decimalPlaces() <= 3;
 }
 
+// Why a supplying site sells our other sites nothing, or not an item
+const noSalesArea = (site: SiteTaxContextDto) => `${site.name} has no internal supply sales area`;
+const noCatalog = (site: SiteTaxContextDto) => `${site.name} has no catalog to sell from`;
+const notOnSale = (catalogName: string) => `Not on sale in "${catalogName}"`;
+
 // Whether stock between two of our sites is invoiced: to another company, or another tax registration of the same one
 function invoiceFollows({ receivingSite, supplyingSite }: InternalSupplySites): boolean {
   return (
@@ -74,6 +80,34 @@ export interface InternalSupplySites {
   receivingSite: SiteTaxContextDto;
   supplyingSite: SiteTaxContextDto;
 }
+
+// An item one of our sites would supply another
+export interface InternalSupplyRequest {
+  receivingSiteId: string;
+  supplyingSiteId: string;
+  inventoryItemId: string;
+}
+
+// An item one of our sites would supply another, as it is to be ordered: how much of it in its stock unit, in which
+// currency and on what day
+export interface InternalOrderRequest extends InternalSupplyRequest {
+  stockQuantity: Decimal;
+  currencyCode: string;
+  onDate: string;
+}
+
+// What a catalog charges for the items asked for: the product each is sold as, and its price for the stock asked for or
+// why it has none
+interface InternalQuote {
+  catalogName: string;
+  listed: Map<string, ListedItemVariant>;
+  quotes: Map<string, { stock: Decimal; price: PricedListing['price'] }>;
+}
+
+// What the catalog of a site's internal supply sales area sells of the items asked for, or why it sells nothing
+type InternalListing =
+  | { refusal: string }
+  | { refusal: null; catalog: Catalog; listed: Map<string, ListedItemVariant> };
 
 @Injectable()
 export class InternalSupplyService {
@@ -183,7 +217,7 @@ export class InternalSupplyService {
         continue;
       }
       if (!supplyingSite.internalSupply) {
-        prices.push(none(`${supplyingSite.name} has no internal supply sales area`));
+        prices.push(none(noSalesArea(supplyingSite)));
         continue;
       }
       // One sales unit of whatever the catalog sells the item as
@@ -192,19 +226,14 @@ export class InternalSupplyService {
         onDate,
         [inventoryItemId],
         (_item, variant) => new Decimal(variant.stockUnitsPerSalesUnit),
-      ).catch((error: unknown) => {
-        if (error instanceof NotFoundException) return null;
-        throw error;
-      });
+      );
       const sold = quote?.quotes.get(inventoryItemId);
       if (!quote || !sold) {
-        prices.push(
-          none(quote ? `Not on sale in "${quote.catalogName}"` : `${supplyingSite.name} has no catalog to sell from`),
-        );
+        prices.push(none(quote ? notOnSale(quote.catalogName) : noCatalog(supplyingSite)));
         continue;
       }
       if (!sold.price.priced) {
-        prices.push(none(sold.price.reason));
+        prices.push(none(`Not priced yet: ${sold.price.reason}`));
         continue;
       }
       // One unit at the catalog's price for a single sales unit, and — when a quantity is asked for — at the price its
@@ -215,7 +244,7 @@ export class InternalSupplyService {
       const atQuantity =
         orderedStock === undefined
           ? undefined
-          : (await this.quoteFromCatalog(sites, onDate, [inventoryItemId], () => orderedStock)).quotes.get(
+          : (await this.quoteFromCatalog(sites, onDate, [inventoryItemId], () => orderedStock))?.quotes.get(
               inventoryItemId,
             );
       const quantityUnitPrice =
@@ -242,6 +271,78 @@ export class InternalSupplyService {
     return prices;
   }
 
+  // Why each item can't be supplied to its site by one of our sites, in the order asked, or null where it can: when an
+  // invoice follows, the catalog of the sales area the supplying site sells to our other sites under has to have the
+  // item on sale. Stock that moves with no invoice needs no catalog. One catalog read per supplying site
+  async findSaleRefusals(requests: InternalSupplyRequest[], contexts: SiteTaxContextDto[]): Promise<(string | null)[]> {
+    const refusals = requests.map((): string | null => null);
+    const invoiced = requests.flatMap((request, index) => {
+      const sites = this.sitesOf(request, contexts);
+      return invoiceFollows(sites) ? [{ index, request, supplyingSite: sites.supplyingSite }] : [];
+    });
+    for (const ofSite of Object.values(_.groupBy(invoiced, 'supplyingSite.siteId'))) {
+      const [{ supplyingSite }] = ofSite;
+      const listing = await this.findListing(
+        supplyingSite,
+        ofSite.map(({ request }) => request.inventoryItemId),
+      );
+      for (const { index, request } of ofSite) {
+        if (listing.refusal !== null) refusals[index] = listing.refusal;
+        else if (!listing.listed.has(request.inventoryItemId)) refusals[index] = notOnSale(listing.catalog.name);
+      }
+    }
+    return refusals;
+  }
+
+  // Why each item can't be ordered from one of our sites as asked, in the order asked, or null where it can: when an
+  // invoice follows, both sites have to be able to trade and the supplying company's catalog has to sell the item, in
+  // that quantity, at a price on the day. One pricing per pair of sites and day
+  async findPriceRefusals(orders: InternalOrderRequest[], contexts: SiteTaxContextDto[]): Promise<(string | null)[]> {
+    const refusals = orders.map((): string | null => null);
+    const indexed = orders.map((order, index) => ({ index, order }));
+    const groups = _.groupBy(
+      indexed,
+      ({ order }) => `${order.receivingSiteId}|${order.supplyingSiteId}|${order.onDate}`,
+    );
+    for (const group of Object.values(groups)) {
+      const [{ order: first }] = group;
+      const sites = this.sitesOf(first, contexts);
+      if (!invoiceFollows(sites)) continue;
+      const stockOf = new Map<string, Decimal>();
+      for (const { order } of group) {
+        const asked = stockOf.get(order.inventoryItemId);
+        stockOf.set(order.inventoryItemId, asked ? asked.plus(order.stockQuantity) : order.stockQuantity);
+      }
+      const { supplyingSite } = sites;
+      const untradable = this.intercompanyRefusal(sites);
+      const quote =
+        untradable === null && supplyingSite.internalSupply
+          ? await this.quoteFromCatalog(sites, first.onDate, [...stockOf.keys()], (id) => stockOf.get(id))
+          : null;
+      for (const { index, order } of group) {
+        if (untradable !== null) refusals[index] = untradable.detail;
+        else if (!supplyingSite.internalSupply) refusals[index] = noSalesArea(supplyingSite);
+        else if (!quote) refusals[index] = noCatalog(supplyingSite);
+        else refusals[index] = this.orderRefusal(order, supplyingSite, quote);
+      }
+    }
+    return refusals;
+  }
+
+  // The two sites of a supply among the site contexts sent with the request, refusing one that was not sent
+  sitesOf(
+    supply: Pick<InternalSupplyRequest, 'receivingSiteId' | 'supplyingSiteId'>,
+    contexts: SiteTaxContextDto[],
+  ): InternalSupplySites {
+    const receivingSite = contexts.find((site) => site.siteId === supply.receivingSiteId);
+    const supplyingSite = contexts.find((site) => site.siteId === supply.supplyingSiteId);
+    if (receivingSite && supplyingSite) return { receivingSite, supplyingSite };
+    throw new BadRequestException({
+      label: 'Site Details Missing',
+      detail: 'What the receiving or the supplying site buys and sells under was not sent with the request.',
+    });
+  }
+
   // Prices what a PO orders from the supplying site as that site's company sells it to our other sites: each stock
   // item as the product its sales area's catalog has on sale that is made of that item alone, for the stock the PO
   // still orders of it, by the catalog's pricing scheme with the buying company as the customer and the supplying
@@ -259,12 +360,16 @@ export class InternalSupplyService {
       stockOf.set(line.inventoryItemId, new Decimal(openQuantityOf(line)).plus(ordered ? ordered : 0));
     }
     const nameOf = new Map(lines.map((line) => [line.inventoryItemId, line.inventoryItemName]));
-    const { catalogName, listed, quotes } = await this.quoteFromCatalog(
-      sites,
-      po.orderDate,
-      [...stockOf.keys()],
-      (inventoryItemId) => stockOf.get(inventoryItemId),
+    const quote = await this.quoteFromCatalog(sites, po.orderDate, [...stockOf.keys()], (inventoryItemId) =>
+      stockOf.get(inventoryItemId),
     );
+    if (!quote) {
+      throw new NotFoundException({
+        label: 'No Catalog',
+        detail: `${noCatalog(sites.supplyingSite)}, so "${po.poNumber}" can't be priced.`,
+      });
+    }
+    const { catalogName, listed, quotes } = quote;
     const unlisted = [...stockOf.keys()].filter((inventoryItemId) => !listed.has(inventoryItemId));
     if (unlisted.length > 0) {
       throw new BadRequestException({
@@ -285,18 +390,18 @@ export class InternalSupplyService {
     const sold = new Map<string, InternalSale>();
     const unpriced: string[] = [];
     for (const [inventoryItemId, variant] of listed) {
-      const quote = quotes.get(inventoryItemId);
-      if (!quote) continue;
-      if (!quote.price.priced) {
-        unpriced.push(`${nameOf.get(inventoryItemId)} (${quote.price.reason})`);
+      const quoted = quotes.get(inventoryItemId);
+      if (!quoted) continue;
+      if (!quoted.price.priced) {
+        unpriced.push(`${nameOf.get(inventoryItemId)} (${quoted.price.reason})`);
         continue;
       }
       sold.set(inventoryItemId, {
         variant,
-        steps: quote.price.steps,
+        steps: quoted.price.steps,
         stockUnitPrice: BigInt(
-          new Decimal(quote.price.netValue.toString())
-            .dividedBy(quote.stock)
+          new Decimal(quoted.price.netValue.toString())
+            .dividedBy(quoted.stock)
             .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
             .toFixed(0),
         ),
@@ -315,17 +420,14 @@ export class InternalSupplyService {
   // company on a day for the stock given of each item — none for an item left out — each as the product on sale made
   // of that item alone, with the supplying site's valuation as the cost. Answers with the catalog's name, the product
   // each item is sold as, and each priced item's stock and price or why it has none; an item listed with stock above
-  // zero that the scheme could not read is absent. Refuses a supplying site with no internal supply sales area
+  // zero that the scheme could not read is absent. Null when the area has no catalog; refuses a supplying site with no
+  // internal supply sales area
   private async quoteFromCatalog(
     sites: InternalSupplySites,
     onDate: string,
     inventoryItemIds: string[],
     stockFor: (inventoryItemId: string, variant: ListedItemVariant) => Decimal | undefined,
-  ): Promise<{
-    catalogName: string;
-    listed: Map<string, ListedItemVariant>;
-    quotes: Map<string, { stock: Decimal; price: PricedListing['price'] }>;
-  }> {
+  ): Promise<InternalQuote | null> {
     const { receivingSite, supplyingSite } = sites;
     const area = supplyingSite.internalSupply;
     if (!area) {
@@ -338,10 +440,8 @@ export class InternalSupplyService {
     return this.siteWorkspacesService.runAtSalesOrganization(
       { salesOrganizationId: area.salesOrganizationId, legalEntityId: supplyingSite.legalEntityId },
       async () => {
-        const catalog = await this.catalogsService.requireForChannel(
-          area.salesOrganizationId,
-          area.distributionChannelId,
-        );
+        const catalog = await this.catalogsService.findForChannel(area.salesOrganizationId, area.distributionChannelId);
+        if (!catalog) return null;
         const listed = await this.pricingService.findListedForItems(catalog.id, inventoryItemIds);
         const stocks = new Map(
           [...listed].flatMap(([inventoryItemId, variant]) => {
@@ -385,6 +485,44 @@ export class InternalSupplyService {
         return { catalogName: catalog.name, listed, quotes };
       },
     );
+  }
+
+  // What the catalog of the sales area a site supplies our other sites under has on sale of the items given, or why the
+  // site sells nothing
+  private async findListing(supplyingSite: SiteTaxContextDto, inventoryItemIds: string[]): Promise<InternalListing> {
+    const area = supplyingSite.internalSupply;
+    if (!area) return { refusal: noSalesArea(supplyingSite) };
+    return this.siteWorkspacesService.runAtSalesOrganization(
+      { salesOrganizationId: area.salesOrganizationId, legalEntityId: supplyingSite.legalEntityId },
+      async (): Promise<InternalListing> => {
+        const catalog = await this.catalogsService.findForChannel(area.salesOrganizationId, area.distributionChannelId);
+        if (!catalog) return { refusal: noCatalog(supplyingSite) };
+        return {
+          refusal: null,
+          catalog,
+          listed: await this.pricingService.findListedForItems(catalog.id, inventoryItemIds),
+        };
+      },
+    );
+  }
+
+  // Why a quote does not price an item as it is to be ordered, or null when it does
+  private orderRefusal(
+    order: InternalOrderRequest,
+    supplyingSite: SiteTaxContextDto,
+    { catalogName, listed, quotes }: InternalQuote,
+  ): string | null {
+    if (order.currencyCode !== supplyingSite.currencyCode) {
+      return `Ordered in ${order.currencyCode}, but ${supplyingSite.name} sells in ${supplyingSite.currencyCode}`;
+    }
+    const variant = listed.get(order.inventoryItemId);
+    if (!variant) return notOnSale(catalogName);
+    if (!countableIn(order.stockQuantity, variant)) {
+      return `"${catalogName}" sells it by ${variant.stockUnitsPerSalesUnit} at a time`;
+    }
+    const quoted = quotes.get(order.inventoryItemId);
+    if (!quoted) return `No price in "${catalogName}"`;
+    return quoted.price.priced ? null : `No price in "${catalogName}": ${quoted.price.reason}`;
   }
 
   // Opens the delivery the supplying site sends a confirmed PO to it on, and sets its stock aside, in the caller's
@@ -617,20 +755,29 @@ export class InternalSupplyService {
   // Refuses a sale to another of our companies the supplier is not enrolled in the buying legal entity for, across
   // countries, or between sites without a tax registration, which its invoice has to name
   private async assertIntercompany(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<void> {
+    await this.requireIntercompanyTerm(po, sites.receivingSite.legalEntityId);
+    const refusal = this.intercompanyRefusal(sites);
+    if (refusal) throw new BadRequestException(refusal);
+  }
+
+  // Why two sites can't trade when they are of different companies — across countries, or a site without the tax
+  // registration its invoice has to name — or null when they can
+  private intercompanyRefusal(sites: InternalSupplySites): { label: string; detail: string } | null {
     const { receivingSite, supplyingSite } = sites;
-    await this.requireIntercompanyTerm(po, receivingSite.legalEntityId);
+    if (receivingSite.legalEntityId === supplyingSite.legalEntityId) return null;
     if (receivingSite.countryCode !== supplyingSite.countryCode) {
-      throw new BadRequestException({
+      return {
         label: 'Another Country',
         detail: 'Stock moves between our companies within one country only; across borders it is an export.',
-      });
+      };
     }
     if (!receivingSite.registrationId || !supplyingSite.registrationId) {
-      throw new BadRequestException({
+      return {
         label: 'Tax Registration Needed',
         detail: `A sale to another of our companies travels on a tax invoice naming both sites' registrations; register ${receivingSite.registrationId ? supplyingSite.name : receivingSite.name} first.`,
-      });
+      };
     }
+    return null;
   }
 
   // The payment term a PO to another of our companies carries, once that company takes the supplier's invoices

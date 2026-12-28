@@ -23,6 +23,7 @@ import {
   type PurchaseOrderEnrollmentSnapshot,
   PurchaseOrdersDomainService,
 } from '@domain/purchase-orders/services/purchase-orders.service';
+import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
@@ -65,6 +66,8 @@ export interface OrderingSite {
   leCurrencyCode: string;
   siteTimezone?: string;
   exchangeRates?: Map<string, ExchangeRatio>;
+  // The site and those of ours that may supply it, as they buy and sell to each other
+  siteTaxContexts: SiteTaxContextDto[];
 }
 
 export interface DraftOrderRef {
@@ -555,7 +558,8 @@ export class PurchaseOrderingService {
 
   // Joins one site, supplier, purchasing group, currency and fixed order date's allocations onto its open draft PO under a
   // lock, creating the draft in the site's legal entity and the purchases' purchasing organization when there is none —
-  // fixed to that order date when the group has one, else dated today at the site — and returns it
+  // fixed to that order date when the group has one, else dated today at the site — and returns it. A draft to one of
+  // our own sites is priced by the supplying company's catalog as it is made, when an invoice follows
   private async joinDraft(
     group: DraftGroup,
     enrollment: PurchaseOrderEnrollmentSnapshot &
@@ -591,6 +595,19 @@ export class PurchaseOrderingService {
       group.allocations.map(({ allocation }) => allocation),
       po.currencyCode,
     );
+    const [{ allocation: first }] = group.allocations;
+    const { supplyingSiteId } = first;
+    const catalogPriced =
+      supplyingSiteId !== null && existing
+        ? await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([existing.id])
+        : [];
+    // What an item already costs on the draft, so more of it from one of our sites joins its line and is priced with it
+    const draftPriceOf = (allocation: OrderingAllocationRow): bigint => {
+      const line = catalogPriced.find(
+        (one) => one.inventoryItemId === allocation.inventoryItemId && one.uomId === allocation.uomId,
+      );
+      return line ? line.unitPrice : 0n;
+    };
     await this.purchaseOrderItemsService.addOrMergeLines(
       { ...po, hasPostedGoodsReceipt: false },
       group.allocations.map(({ allocation, primaryUomQty }) => ({
@@ -599,7 +616,7 @@ export class PurchaseOrderingService {
         mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(allocation)) ?? null,
         unitPrice:
           allocation.unitPrice === null && allocation.purchaseWay?.fromOwnSite === true
-            ? 0n
+            ? draftPriceOf(allocation)
             : this.allocationsRepository.requireUnitPrice(allocation),
         priceSource: allocation.priceSource,
         scheme: this.schemeOf(allocation),
@@ -621,6 +638,15 @@ export class PurchaseOrderingService {
       })),
     );
     await this.purchaseOrdersService.syncTotalAmount(po.id);
+    if (supplyingSiteId !== null) {
+      await this.internalSupplyService.priceDraft(
+        await this.purchaseOrdersService.findDetailOrThrow(po.id),
+        this.internalSupplyService.sitesOf(
+          { receivingSiteId: group.key.siteId, supplyingSiteId },
+          site.siteTaxContexts,
+        ),
+      );
+    }
     this.logger.log(
       `${existing ? 'Joined' : 'Created'} draft PO ${po.poNumber} with ${group.allocations.length} allocations`,
     );

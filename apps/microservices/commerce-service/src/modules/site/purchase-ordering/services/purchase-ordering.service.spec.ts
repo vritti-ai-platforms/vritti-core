@@ -45,6 +45,7 @@ const allocation = (overrides: Partial<OrderingAllocationRow> = {}): OrderingAll
     hasScheme: false,
     neededBy: null,
     orderDate: null,
+    supplyingSiteId: null,
     ...overrides,
   }) as OrderingAllocationRow;
 
@@ -63,7 +64,7 @@ const scheduleLine = (overrides: Partial<OrderedScheduleLine> = {}): OrderedSche
     ...overrides,
   }) as OrderedScheduleLine;
 
-const site = { siteId: 'site-1', legalEntityId: 'le-a', leCurrencyCode: 'INR' };
+const site = { siteId: 'site-1', legalEntityId: 'le-a', leCurrencyCode: 'INR', siteTaxContexts: [] };
 
 function setup() {
   const database = { runInTransaction: jest.fn((fn: () => Promise<unknown>) => fn()) };
@@ -121,6 +122,11 @@ function setup() {
   };
   const supplierItemsService = { findTermsAtSite: jest.fn().mockResolvedValue(new Map()) };
   const mrpsService = { findCurrentIds: jest.fn().mockResolvedValue(new Map([['item-1|uom-strip', 'mrp-50']])) };
+  const internalSupplyService = {
+    followPurchaseOrder: jest.fn(),
+    priceDraft: jest.fn(),
+    sitesOf: jest.fn((supply: unknown) => supply),
+  };
   const service = new PurchaseOrderingService(
     database as unknown as PrimaryDatabaseService,
     purchaseOrdersService as unknown as PurchaseOrdersDomainService,
@@ -138,7 +144,7 @@ function setup() {
     {} as InboundDeliveryLinesDomainService,
     {} as GoodsReceiptsDomainService,
     mrpsService as unknown as InventoryItemMrpsDomainService,
-    { followPurchaseOrder: jest.fn() } as unknown as InternalSupplyService,
+    internalSupplyService as unknown as InternalSupplyService,
   );
   return {
     service,
@@ -150,8 +156,56 @@ function setup() {
     supplierItemsService,
     supplierTermsService,
     mrpsService,
+    internalSupplyService,
   };
 }
+
+describe('PurchaseOrderingService.addAllocations, to one of our own sites', () => {
+  const fromMedchal = allocation({
+    supplyingSiteId: 'site-medchal',
+    unitPrice: null,
+    purchaseWay: {
+      confirmation: 'NONE',
+      invoicing: 'SUPPLIER_INVOICE',
+      ordering: 'ORDER_REQUIRED',
+      fromOwnSite: true,
+    },
+  });
+
+  it('prices the draft by the selling catalog as it is made', async () => {
+    const { service, purchaseOrdersService, internalSupplyService } = setup();
+    purchaseOrdersService.findDetailOrThrow.mockResolvedValue({ id: 'po-new-site-1' });
+    await service.addAllocations([fromMedchal], site);
+    expect(internalSupplyService.priceDraft).toHaveBeenCalledWith(
+      { id: 'po-new-site-1' },
+      { receivingSiteId: 'site-1', supplyingSiteId: 'site-medchal' },
+    );
+  });
+
+  it('joins the line an item already has on the draft, whatever the catalog priced it at', async () => {
+    const { service, purchaseOrdersRepository, purchaseOrderItemsService } = setup();
+    purchaseOrdersRepository.findOpenDraftForUpdate.mockResolvedValue({
+      id: 'po-1',
+      poNumber: 'PO-1',
+      siteId: 'site-1',
+      currencyCode: 'INR',
+      orderDate: '2026-11-20',
+    });
+    purchaseOrderItemsService.findRowsByPurchaseOrderIds.mockResolvedValue([
+      { inventoryItemId: 'item-1', uomId: 'uom-strip', unitPrice: 2750n },
+    ]);
+    await service.addAllocations([fromMedchal], site);
+    expect(purchaseOrderItemsService.addOrMergeLines).toHaveBeenCalledWith(expect.anything(), [
+      expect.objectContaining({ unitPrice: 2750n }),
+    ]);
+  });
+
+  it('asks no catalog for an outside supplier', async () => {
+    const { service, internalSupplyService } = setup();
+    await service.addAllocations([allocation()], site);
+    expect(internalSupplyService.priceDraft).not.toHaveBeenCalled();
+  });
+});
 
 describe('PurchaseOrderingService.addAllocations', () => {
   it('joins the open draft of the supplier and currency, copying its enrollment again', async () => {

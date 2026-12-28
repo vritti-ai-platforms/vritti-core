@@ -130,6 +130,7 @@ function setup(
     purchasesAllocationsService as never,
     none,
     activitiesService as never,
+    none,
   );
   return {
     service,

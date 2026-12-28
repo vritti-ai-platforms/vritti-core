@@ -75,6 +75,7 @@ export class PurchasesItemListService {
           legalEntityId: site.legalEntityId,
           leCurrencyCode: site.currencyCode,
           siteTimezone: site.timezone || undefined,
+          siteTaxContexts: context.siteTaxContexts,
           exchangeRates: this.orderingService.ratesInto(dto.exchangeRates, site.currencyCode),
         } satisfies OrderingSite,
       };
@@ -150,6 +151,7 @@ export class PurchasesItemListService {
         }),
       ),
     );
+    const saleRefusals = await this.releaseService.findSaleRefusals(allocations, context);
     const snapshotOf = new Map(
       enrollments.map((allocation, index) => [`${allocation.supplierId}|${allocation.siteId}`, snapshots[index]]),
     );
@@ -170,7 +172,9 @@ export class PurchasesItemListService {
         problems.push(`${allocation.supplierName} is received directly, not ordered`);
       }
       if (allocation.purchasingBlockedReason !== null) problems.push('Purchasing blocked at its site');
+      const refusal = saleRefusals.get(allocation.id);
       if (this.orderingService.openToOrder(allocation).lte(0)) problems.push('Nothing left to order');
+      else if (refusal) problems.push(`${allocation.supplierName}: ${refusal}`);
       return problems.length > 0 ? [{ field: `allocationIds.${allocation.id}`, message: problems.join('; ') }] : [];
     });
   }

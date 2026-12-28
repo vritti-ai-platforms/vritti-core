@@ -86,6 +86,7 @@ import { NatsClientService } from '@vritti/api-sdk/nats';
 import { type CreateResponseDto, type SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { purchaseActivitySubject } from '@vritti/commerce-activities';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
+import { type SiteTaxContext, SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 
 type UnnamedPurchase = Omit<PurchaseResponseDto, 'owner'>;
 
@@ -115,6 +116,7 @@ export class PoPurchasesGatewayService {
     private readonly tableStateService: TableStateService,
     private readonly ownerNames: OwnerNameService,
     private readonly activities: ActivitiesGatewayService,
+    private readonly siteTaxContexts: SiteTaxContextService,
   ) {}
 
   // Creates a purchase in the purchasing organization
@@ -150,25 +152,35 @@ export class PoPurchasesGatewayService {
   }
 
   // Allocates part of an unreleased item to a supplier
-  createAllocation(
+  async createAllocation(
     id: string,
     dto: CreatePurchaseAllocationDto,
+    orgId: string,
   ): Promise<CreateResponseDto<CreatedPurchaseAllocationResponseDto>> {
     this.logger.log(
       `po.purchases.items.allocations.create — id: ${id}, purchaseItemId: ${dto.purchaseItemId}, supplierId: ${dto.supplierId}`,
     );
-    return this.nats.send('commerce', 'po.purchases.items.allocations.create', { id, ...dto });
+    return this.nats.send('commerce', 'po.purchases.items.allocations.create', {
+      id,
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: [dto.purchaseItemId] }),
+    });
   }
 
   // Allocates items to their sites' preferred suppliers
-  createAllocationsFromPreferred(
+  async createAllocationsFromPreferred(
     id: string,
     dto: CreatePurchaseAllocationsFromPreferredDto,
+    orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(
       `po.purchases.items.allocations.createFromPreferred — id: ${id}, items: ${dto.purchaseItemIds.length}`,
     );
-    return this.nats.send('commerce', 'po.purchases.items.allocations.createFromPreferred', { ...dto, id });
+    return this.nats.send('commerce', 'po.purchases.items.allocations.createFromPreferred', {
+      ...dto,
+      id,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: dto.purchaseItemIds }),
+    });
   }
 
   // Allocates items from posted quotation lines
@@ -267,9 +279,13 @@ export class PoPurchasesGatewayService {
   }
 
   // Releases fully allocated items for ordering, joining their suppliers' open draft POs
-  releaseItems(id: string, dto: ReleasePurchaseItemsDto): Promise<SuccessResponseDto> {
+  async releaseItems(id: string, dto: ReleasePurchaseItemsDto, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.release — id: ${id}, ${dto.itemIds.length} items`);
-    return this.nats.send('commerce', 'po.purchases.items.release', { id, ...dto });
+    return this.nats.send('commerce', 'po.purchases.items.release', {
+      id,
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: dto.itemIds }),
+    });
   }
 
   // Takes released items back to allocating while nothing of them is past a draft PO
@@ -279,9 +295,13 @@ export class PoPurchasesGatewayService {
   }
 
   // Releases allocations on their own for ordering, each joining its supplier's open draft PO at its item's site
-  releaseAllocations(id: string, dto: ReleasePurchaseAllocationsDto): Promise<SuccessResponseDto> {
+  async releaseAllocations(id: string, dto: ReleasePurchaseAllocationsDto, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.allocations.release — id: ${id}, ${dto.allocationIds.length} allocations`);
-    return this.nats.send('commerce', 'po.purchases.allocations.release', { id, ...dto });
+    return this.nats.send('commerce', 'po.purchases.allocations.release', {
+      id,
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { allocationIds: dto.allocationIds }),
+    });
   }
 
   // Takes released allocations back to allocating while nothing of them is past a draft PO
@@ -291,15 +311,21 @@ export class PoPurchasesGatewayService {
   }
 
   // Releases items across the purchasing organization's Open purchases from the item list, each purchase's as one release
-  releaseListedItems(dto: ReleaseListedPurchaseItemsDto): Promise<SuccessResponseDto> {
+  async releaseListedItems(dto: ReleaseListedPurchaseItemsDto, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.itemList.release — ${dto.purchaseItemIds.length} items`);
-    return this.nats.send('commerce', 'po.purchases.itemList.release', dto);
+    return this.nats.send('commerce', 'po.purchases.itemList.release', {
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: dto.purchaseItemIds }),
+    });
   }
 
   // Puts released allocations picked on the item list onto their suppliers' open draft POs
-  orderListedItems(dto: OrderPurchaseAllocationsDto): Promise<SuccessResponseDto> {
+  async orderListedItems(dto: OrderPurchaseAllocationsDto, orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.itemList.order — ${dto.allocationIds.length} allocations`);
-    return this.nats.send('commerce', 'po.purchases.itemList.order', dto);
+    return this.nats.send('commerce', 'po.purchases.itemList.order', {
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { allocationIds: dto.allocationIds }),
+    });
   }
 
   // Sets the purchasing rules of one of the purchasing organization's sites
@@ -598,15 +624,31 @@ export class PoPurchasesGatewayService {
   }
 
   // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back
-  findReleasePreview(id: string, dto: PurchaseItemIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
+  async findReleasePreview(
+    id: string,
+    dto: PurchaseItemIdsDto,
+    orgId: string,
+  ): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(`po.purchases.items.releasePreview — id: ${id}, ${dto.itemIds.length} items`);
-    return this.nats.send('commerce', 'po.purchases.items.releasePreview', { id, ...dto });
+    return this.nats.send('commerce', 'po.purchases.items.releasePreview', {
+      id,
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: dto.itemIds }),
+    });
   }
 
   // Previews releasing allocations: the draft POs it joins or opens, the rates it needs and what keeps each allocation back
-  findAllocationReleasePreview(id: string, dto: PurchaseAllocationIdsDto): Promise<PurchaseReleasePreviewResponseDto> {
+  async findAllocationReleasePreview(
+    id: string,
+    dto: PurchaseAllocationIdsDto,
+    orgId: string,
+  ): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(`po.purchases.allocations.releasePreview — id: ${id}, ${dto.allocationIds.length} allocations`);
-    return this.nats.send('commerce', 'po.purchases.allocations.releasePreview', { id, ...dto });
+    return this.nats.send('commerce', 'po.purchases.allocations.releasePreview', {
+      id,
+      ...dto,
+      siteTaxContexts: await this.siteTaxContextsOf(orgId, { allocationIds: dto.allocationIds }),
+    });
   }
 
   // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs
@@ -654,5 +696,19 @@ export class PoPurchasesGatewayService {
   deleteAllocation(id: string, allocationId: string): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchases.items.allocations.delete — id: ${id}, allocationId: ${allocationId}`);
     return this.nats.send('commerce', 'po.purchases.items.allocations.delete', { id, allocationId });
+  }
+
+  // What the sites the items or allocations are for, and our own sites that may supply them, buy and sell under, which
+  // commerce-service checks and prices what our own sites supply by; none while no site of ours is a supplier
+  private async siteTaxContextsOf(
+    orgId: string,
+    of: { purchaseItemIds: string[] } | { allocationIds: string[] },
+  ): Promise<SiteTaxContext[]> {
+    const { receivingSiteIds, supplyingSiteIds } = await this.nats.send<{
+      receivingSiteIds: string[];
+      supplyingSiteIds: string[];
+    }>('commerce', 'po.purchases.items.findSupplySites', of);
+    if (supplyingSiteIds.length === 0) return [];
+    return [...(await this.siteTaxContexts.require(orgId, [...receivingSiteIds, ...supplyingSiteIds])).values()];
   }
 }

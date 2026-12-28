@@ -11,6 +11,7 @@ import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
+import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
@@ -49,6 +50,7 @@ export class PurchasingPickersService {
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
@@ -122,7 +124,8 @@ export class PurchasingPickersService {
   }
 
   // Lists the suppliers enrolled at the site for an item, adding each one's price on the day asked (not after today at
-  // the site), else today, and its lead time for the item, each only when the picker asks for it
+  // the site), else today, and its lead time for the item, each only when the picker asks for it. One of our own sites
+  // that would invoice the site is listed only when its catalog sells the item, and is priced from that catalog
   private async findPricedSuppliers(
     query: PricedSuppliersSelectQueryDto,
     sites: NatsSiteContext[],
@@ -135,16 +138,64 @@ export class PurchasingPickersService {
     const result = await this.suppliersService.findForPricedSelect(query, {
       ...filters,
       pricedItemId: query.pricedItemId,
+      supplyingSiteIds: await this.findSellingSiteIds(query),
     });
     const at = { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId };
     const priced = requestsAdditional(query, 'itemPrice')
-      ? await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at, {
-          onDate: query.onDate,
-          quantity: query.pricedQuantity,
-        })
+      ? await this.withCatalogPrices(
+          await this.supplierPickerPricesService.withItemPrice(result, query.pricedItemId, query.pricedUomId, at, {
+            onDate: query.onDate,
+            quantity: query.pricedQuantity,
+          }),
+          query,
+        )
       : result;
     if (!requestsAdditional(query, 'leadTimeDays')) return priced;
     return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);
+  }
+
+  // Our own sites that can supply the item to the site asked for: without an invoice, or from a catalog that sells it
+  private async findSellingSiteIds(query: PricedSuppliersSelectQueryDto): Promise<string[]> {
+    const supplying = query.siteTaxContexts.filter((site) => site.siteId !== query.enrolledAtSiteId);
+    const refusals = await this.internalSupplyService.findSaleRefusals(
+      supplying.map((site) => ({
+        receivingSiteId: query.enrolledAtSiteId,
+        supplyingSiteId: site.siteId,
+        inventoryItemId: query.pricedItemId,
+      })),
+      query.siteTaxContexts,
+    );
+    return supplying.filter((_site, index) => refusals[index] === null).map((site) => site.siteId);
+  }
+
+  // Fills the price of each option that is one of our own sites: it keeps none of its own, so its company's catalog
+  // prices the item, or says why it does not
+  private async withCatalogPrices(
+    result: SelectQueryResult,
+    query: PricedSuppliersSelectQueryDto,
+  ): Promise<SelectQueryResult> {
+    const listed = new Set(result.options.map((option) => option.additionals?.supplyingSiteId));
+    const supplyingSites = query.siteTaxContexts.filter((site) => listed.has(site.siteId));
+    const receivingSite = query.siteTaxContexts.find((site) => site.siteId === query.enrolledAtSiteId);
+    if (!receivingSite || supplyingSites.length === 0) return result;
+    const prices = await this.internalSupplyService.findCatalogPrices({
+      inventoryItemId: query.pricedItemId,
+      uomId: query.pricedUomId,
+      quantity: query.pricedQuantity,
+      onDate: query.onDate,
+      receivingSite,
+      supplyingSites,
+    });
+    const bySite = new Map(prices.map((price) => [price.supplyingSiteId, price]));
+    return {
+      ...result,
+      options: result.options.map((option) => {
+        const price = bySite.get(String(option.additionals?.supplyingSiteId));
+        return price
+          ? { ...option, additionals: { ...option.additionals, itemPrice: price.price, itemPriceNote: price.note } }
+          : option;
+      }),
+    };
   }
 
   // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether

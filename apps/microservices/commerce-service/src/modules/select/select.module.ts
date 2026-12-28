@@ -38,6 +38,7 @@ import { UomDomainModule } from '@domain/uom/uom.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { UomDimensionsDomainModule } from '@domain/uom-dimensions/uom-dimensions.module';
 import { Module } from '@nestjs/common';
+import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { SelectController } from './select.controller';
@@ -49,6 +50,7 @@ import { UnitPickersService } from './services/unit-pickers.service';
   imports: [
     SitePurchasingRulesModule,
     SitePurchaseOrderingModule,
+    SiteInternalSupplyModule,
     CategoriesDomainModule,
     InventoryItemsDomainModule,
     OfferingsDomainModule,

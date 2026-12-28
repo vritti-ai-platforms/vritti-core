@@ -38,7 +38,7 @@ export const SupplierDetailPage = () => {
   const setBlockedMutation = useSetSupplierPoEnrollmentBlocked();
   const deleteMutation = useDeleteSupplierPoEnrollment({ onSuccess: () => navigate('..', { relative: 'path' }) });
   const internalTip = terms.supplyingSite
-    ? `${terms.supplyingSite.name} is a site of ours: it supplies by stock transfer, unpriced`
+    ? `${terms.supplyingSite.name} is a site of ours: its catalog prices what it invoices, and a stock transfer has no price`
     : undefined;
   const isInternal = !!terms.supplyingSite;
 

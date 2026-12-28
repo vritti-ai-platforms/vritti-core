@@ -225,6 +225,14 @@ API refuses them) and is always ordered, shipped and received. Ask the helpers i
 (`purchaseWayOf`, `ordersFirst`, `invoicedWithGoods`, `selfInvoiced`, `purchaseFlowSteps`, …) — never compare the
 columns by hand.
 
+**What one of our own sites may supply, and at what price**: where an invoice follows between the two sites (another
+company, or another tax registration of the same one) the item has to be on sale in the catalog of the supplying site's
+internal supply sales area. Otherwise the site is not listed as a supplier for the item, and allocating to it is refused.
+Releasing takes the price from that catalog, so the draft order has it from the start; an item the catalog gives no price
+for is not released, with why, and sending prices the order again. Stock that moves with no invoice needs no catalog and
+has no price. Ask `InternalSupplyService.findSaleRefusals` / `findPriceRefusals`; core-server sends the sites'
+`siteTaxContexts` with every request that lists, allocates or releases.
+
 **Payment term**: required on every supplier's buying terms. An order to one of our own sites carries none within one
 company; from another company it carries the receiving site's own (`supplier_po_enrollment_site_terms`) or else the
 buying terms', from the moment it is made (`SupplierEffectiveTermsDto.paymentTermOf`). A legal

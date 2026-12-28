@@ -61,7 +61,9 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
             <span className="font-mono text-sm text-muted-foreground">
               {allocation.isPriced
                 ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
-                : 'Priced on the supplier invoice'}
+                : allocation.supplyingSite
+                  ? 'Catalog price, if invoiced'
+                  : 'Priced on the supplier invoice'}
             </span>
             {allocation.priceSource && (
               <Badge variant="outline">{LINE_PRICE_SOURCE_LABEL[allocation.priceSource]}</Badge>

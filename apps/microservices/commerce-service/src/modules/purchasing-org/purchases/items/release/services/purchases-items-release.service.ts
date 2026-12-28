@@ -13,6 +13,7 @@ import type { PurchaseItemIdsDto } from '@domain/purchases/dto/request/purchase-
 import type { ReleasePurchaseAllocationsDto } from '@domain/purchases/dto/request/release-purchase-allocations.dto';
 import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -24,6 +25,7 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import { allowsUnpriced, PurchaseOrderStatusValues, receivedDirectly, SiteItemStatusValues } from '@/db/schema';
+import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import {
   type DraftOrderRef,
   type OrderingSite,
@@ -37,6 +39,8 @@ import type {
 
 export interface PurchaseReleaseContext {
   sites: NatsSiteContext[];
+  // The sites the items are for and those of ours that may supply them, as they buy and sell to each other
+  siteTaxContexts: SiteTaxContextDto[];
   userId: string | null;
   purchasingGroupIds?: string;
 }
@@ -90,12 +94,14 @@ export class PurchasesItemsReleaseService {
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly purchasingRulesService: PurchasingRulesService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Releases fully allocated items of an open purchase for ordering: each item's allocations still to release, refused
   // whole naming each item that cannot be released and why — its suppliers are orderable at the item's site on their
   // purchasing-org terms and enrolled in the site's legal entity, the site carries and buys the item from them, it has the
-  // quotations the purchase requires and every allocation is priced unless its supplier's invoice prices it. In one
+  // quotations the purchase requires and every allocation is priced unless its supplier's invoice prices it, or the
+  // catalog of the company of one of our own sites does, which then has to give it a price. In one
   // transaction the allocations are stamped released and those of suppliers that order on purchase orders (our own sites
   // included) join the open draft PO of their item's site, supplier, purchasing group and currency in the site's legal
   // entity; direct purchases and receipts wait to be received
@@ -201,6 +207,39 @@ export class PurchasesItemsReleaseService {
     context: PurchaseReleaseContext,
   ): Promise<PurchaseReleasePreviewDto> {
     return this.previewOf(await this.findAllocationCandidates(dto, context), 'allocation', context);
+  }
+
+  // Why the allocations to our own sites can't be priced by the selling company's catalog on their order day for what
+  // they still have to order, by allocation; one that can, or that moves with no invoice, is absent
+  async findSaleRefusals(
+    allocations: OrderingAllocationRow[],
+    context: PurchaseReleaseContext,
+  ): Promise<Map<string, string>> {
+    const fromOwnSites = allocations.flatMap((allocation) =>
+      allocation.supplyingSiteId === null ? [] : [{ allocation, supplyingSiteId: allocation.supplyingSiteId }],
+    );
+    const refusals = await this.internalSupplyService.findPriceRefusals(
+      fromOwnSites.map(({ allocation, supplyingSiteId }) => ({
+        receivingSiteId: allocation.siteId,
+        supplyingSiteId,
+        inventoryItemId: allocation.inventoryItemId,
+        stockQuantity: this.orderingService.openToOrder(allocation),
+        currencyCode: allocation.currencyCode,
+        onDate: this.allocationsService.orderDayOf(
+          allocation.orderDate,
+          this.orderingService.todayAt(
+            this.purchasesRepository.requireSiteOf(context.sites, allocation.siteId, 'itemIds').timezone || undefined,
+          ),
+        ),
+      })),
+      context.siteTaxContexts,
+    );
+    return new Map(
+      fromOwnSites.flatMap(({ allocation }, index) => {
+        const refusal = refusals[index];
+        return refusal === null ? [] : [[allocation.id, refusal] as const];
+      }),
+    );
   }
 
   // Whether the caller may order for a purchasing group: the row has none, or the caller is limited to no groups or to it
@@ -498,7 +537,7 @@ export class PurchasesItemsReleaseService {
   // its site's block and the quotations posted for it; each allocation its supplier's terms in force there, the site's
   // sourcing rules, that the supplier is enrolled in the site's legal entity, which bills what it orders (a stock transfer
   // from one of our sites needs no enrollment there but the supplying site must still carry the item unblocked), and its
-  // price
+  // price, which for one of our sites that invoices comes from the selling company's catalog
   private async findProblems(
     purchase: PurchaseRow,
     items: PurchaseItemRow[],
@@ -581,6 +620,8 @@ export class PurchasesItemsReleaseService {
     const blockedAtSite = new Set(
       siteIds.flatMap((siteId, index) => blocked[index].map((inventoryItemId) => `${siteId}|${inventoryItemId}`)),
     );
+    // Read after the rest: it works as the selling company's sales organization, on the same connection
+    const saleRefusals = await this.findSaleRefusals(allocations, context);
     const quotingOf = new Map(quoting.flatMap((counts) => [...counts.entries()]));
 
     const ofItem = new Map<string, string[]>();
@@ -630,6 +671,8 @@ export class PurchasesItemsReleaseService {
       if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseWay)) {
         problem.messages.push(`Unpriced for ${allocation.supplierName}`);
       }
+      const refusal = saleRefusals.get(allocation.id);
+      if (refusal) problem.messages.push(`${allocation.supplierName}: ${refusal}`);
       if (problem.messages.length > 0) ofAllocation.set(allocation.id, problem);
     }
     return { ofItem, ofAllocation };
@@ -686,6 +729,7 @@ export class PurchasesItemsReleaseService {
           legalEntityId: site.legalEntityId,
           leCurrencyCode: site.currencyCode,
           siteTimezone: site.timezone || undefined,
+          siteTaxContexts: context.siteTaxContexts,
           exchangeRates: this.orderingService.ratesInto(exchangeRates, site.currencyCode),
         },
       };

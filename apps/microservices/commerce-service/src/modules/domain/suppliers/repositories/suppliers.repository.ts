@@ -11,6 +11,7 @@ import {
   isNull,
   ne,
   not,
+  or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
@@ -73,6 +74,8 @@ export type SupplierSelectFilters = {
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
   onlySourced?: boolean;
+  // The only sites of ours that may be listed, among the outside suppliers; every one when left out
+  supplyingSiteIds?: string[];
   // Leaves out the suppliers the purchasing organization or legal entity has enrolled, active or not
   notEnrolledIn?: { purchasingOrganizationId: string } | { legalEntityId: string };
 };
@@ -204,6 +207,11 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   private supplierConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.activeOnly) conditions.push(eq(suppliers.isActive, true));
+    if (filters.supplyingSiteIds) {
+      conditions.push(
+        or(isNull(suppliers.supplyingSiteId), inArray(suppliers.supplyingSiteId, filters.supplyingSiteIds)) as SQL,
+      );
+    }
     if (filters.notEnrolledIn) {
       const enrolled =
         'purchasingOrganizationId' in filters.notEnrolledIn

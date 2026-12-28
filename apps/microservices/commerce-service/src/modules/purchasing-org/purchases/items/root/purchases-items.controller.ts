@@ -21,6 +21,8 @@ import type {
   PurchaseItemProgressDto,
   PurchaseItemViewDto,
 } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-view.dto';
+import type { PurchaseSupplySitesDto } from './dto/entity/purchase-supply-sites.dto';
+import { PurchaseSupplySitesQueryDto } from './dto/request/purchase-supply-sites-query.dto';
 import { PurchasesItemsService } from './services/purchases-items.service';
 
 @Controller()
@@ -165,6 +167,13 @@ export class PurchasesItemsController {
   ): Promise<PurchaseItemSiteStockDto | null> {
     this.logger.log(`po.purchases.items.findSiteStock — id: ${data.id}, item: ${data.itemId}`);
     return this.service.findSiteStock(data.id, data.itemId, sites);
+  }
+
+  // Returns the sites a purchase's items, or the items or allocations named, are for and our own sites that may supply them
+  @MessagePattern({ cmd: 'po.purchases.items.findSupplySites' })
+  findSupplySites(@Payload() query: PurchaseSupplySitesQueryDto): Promise<PurchaseSupplySitesDto> {
+    this.logger.log('po.purchases.items.findSupplySites');
+    return this.service.findSupplySites(query);
   }
 
   // Removes a purchase item

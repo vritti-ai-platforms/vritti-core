@@ -1,5 +1,3 @@
-import { CreatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocation.dto';
-import { CreatePurchaseAllocationsFromPreferredDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-preferred.dto';
 import { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -9,6 +7,8 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { type NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseItemAllocationRowDto } from '@/modules/purchasing-org/purchases/items/allocations/dto/entity/purchase-item-allocation-row.dto';
+import { AllocatePurchaseItemDto } from './dto/request/allocate-purchase-item.dto';
+import { AllocateToPreferredDto } from './dto/request/allocate-to-preferred.dto';
 import { PurchasesAllocationsService } from './services/purchases-allocations.service';
 
 @Controller()
@@ -20,7 +20,7 @@ export class PurchasesItemsAllocationsController {
   // Allocates part of an unreleased purchase item to a supplier
   @MessagePattern({ cmd: 'po.purchases.items.allocations.create' })
   create(
-    @Payload() dto: CreatePurchaseAllocationDto,
+    @Payload() dto: AllocatePurchaseItemDto,
     @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(
@@ -44,7 +44,7 @@ export class PurchasesItemsAllocationsController {
   // Allocates purchase items to their sites' preferred suppliers
   @MessagePattern({ cmd: 'po.purchases.items.allocations.createFromPreferred' })
   createFromPreferred(
-    @Payload() dto: CreatePurchaseAllocationsFromPreferredDto,
+    @Payload() dto: AllocateToPreferredDto,
     @RpcSiteContexts() sites: NatsSiteContext[],
   ): Promise<SuccessResponseDto> {
     this.logger.log(

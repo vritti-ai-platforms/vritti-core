@@ -1,3 +1,4 @@
+import { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform, Type } from 'class-transformer';
 import {
@@ -10,6 +11,7 @@ import {
   IsPositive,
   IsUUID,
   Matches,
+  ValidateNested,
 } from 'class-validator';
 
 export const SupplierSelectModeValues = {
@@ -88,6 +90,13 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'onDate must be YYYY-MM-DD' })
   onDate?: string;
+
+  // The site and those of ours that may supply it: one that would invoice it is left out when its catalog does not sell
+  // the item
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SiteTaxContextDto)
+  siteTaxContexts: SiteTaxContextDto[];
 }
 
 // The suppliers that sell an inventory item: those with a supplier item for it, in any unit

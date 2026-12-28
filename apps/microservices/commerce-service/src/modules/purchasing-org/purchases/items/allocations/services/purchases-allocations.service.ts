@@ -1,6 +1,4 @@
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
-import type { CreatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocation.dto';
-import type { CreatePurchaseAllocationsFromPreferredDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-preferred.dto';
 import type { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import type { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
@@ -24,6 +22,7 @@ import { PurchaseItemsDomainRepository } from '@domain/purchase-items/repositori
 import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { unitPriceAt } from '@domain/supplier-item-prices/services/price-scales';
 import type { OrderLinePrice } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
@@ -50,9 +49,12 @@ import {
   type PurchaseItemAllocation,
   type Supplier,
 } from '@/db/schema';
+import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
+import type { AllocatePurchaseItemDto } from '../dto/request/allocate-purchase-item.dto';
+import type { AllocateToPreferredDto } from '../dto/request/allocate-to-preferred.dto';
 
 interface QuotedAllocationLine {
   term: PurchaseQuotationItemTermsDto & { purchaseItemId: string };
@@ -97,13 +99,15 @@ export class PurchasesAllocationsService {
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly internalSupplyService: InternalSupplyService,
   ) {}
 
   // Allocates part of an unreleased purchase item to a supplier orderable and supplying it at the item's site, no more
   // than the item still needs save rounding up to a whole unit, on the order date sent (not after today at the site)
   // or else the item's default order date; without an entered price it takes the supplier's list price on the
-  // allocation's order day. Not on a purchase that requires quotations, nor for an item its site has blocked buying
-  async create(dto: CreatePurchaseAllocationDto, sites: NatsSiteContext[]): Promise<CreateResponseDto<{ id: string }>> {
+  // allocation's order day. Not on a purchase that requires quotations, nor for an item its site has blocked buying,
+  // nor to one of our own sites that would invoice it but whose catalog does not sell it
+  async create(dto: AllocatePurchaseItemDto, sites: NatsSiteContext[]): Promise<CreateResponseDto<{ id: string }>> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
     const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, dto.purchaseItemId);
@@ -124,6 +128,7 @@ export class PurchasesAllocationsService {
       sites,
       'supplierId',
     );
+    await this.assertOnSale(supplier, item, dto.siteTaxContexts);
     await this.purchasingRulesService.assertSourced(
       supplier.id,
       item.siteId,
@@ -298,10 +303,7 @@ export class PurchasesAllocationsService {
   // Allocates what each picked item still needs to its site's preferred supplier on the item's order day (its default
   // order date, else its needed-by date, else today at its site), at the price in force there that day, the allocations
   // taking the item's default order date
-  async createFromPreferred(
-    dto: CreatePurchaseAllocationsFromPreferredDto,
-    sites: NatsSiteContext[],
-  ): Promise<SuccessResponseDto> {
+  async createFromPreferred(dto: AllocateToPreferredDto, sites: NatsSiteContext[]): Promise<SuccessResponseDto> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(dto.id);
     this.allocationsRepository.assertEnteredAllowed(purchase);
     const items = await this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
@@ -366,6 +368,24 @@ export class PurchasesAllocationsService {
       ),
       this.internalSuppliersOf(_.uniq(candidates.map(({ rule }) => rule.supplierId))),
     ]);
+    // What our own sites among the preferred suppliers have no catalog selling
+    const fromOwnSites = candidates.flatMap(({ item, rule }) => {
+      const internal = internals.get(rule.supplierId);
+      return internal && internal.siteId !== item.siteId ? [{ item, internal }] : [];
+    });
+    const refusals = await this.internalSupplyService.findSaleRefusals(
+      fromOwnSites.map(({ item, internal }) => ({
+        receivingSiteId: item.siteId,
+        supplyingSiteId: internal.siteId,
+        inventoryItemId: item.inventoryItemId,
+      })),
+      dto.siteTaxContexts,
+    );
+    const notSold = new Set(
+      fromOwnSites.flatMap(({ item, internal }, index) =>
+        refusals[index] === null ? [] : [`${item.id}:${internal.id}`],
+      ),
+    );
     const taken = new Set(allocated.map((allocation) => `${allocation.purchaseItemId}:${allocation.supplierId}`));
     const termsOf = new Map(
       supplierSites.map(({ item, rule }, index) => [`${rule.supplierId}|${item.siteId}`, terms[index]]),
@@ -383,6 +403,7 @@ export class PurchasesAllocationsService {
         'purchaseItemIds',
       ).legalEntityId;
       if (internal && (internal.siteId === item.siteId || internal.legalEntityId !== itemLegalEntityId)) return [];
+      if (notSold.has(`${item.id}:${rule.supplierId}`)) return [];
       if (this.supplierTermsService.purchasableProblemOf(supplierTerms) !== null) return [];
       if (!price && !allowsUnpriced(supplierTerms.purchaseWay)) return [];
       const scheme = { schemeBuyQty: price?.schemeBuyQty ?? null, schemeFreeQty: price?.schemeFreeQty ?? null };
@@ -690,9 +711,10 @@ export class PurchasesAllocationsService {
     if (!internal) return;
     if (change.priced) {
       throw new BadRequestException({
-        label: 'No Price on Stock Transfers',
-        detail: 'This supplier is one of our sites; a stock transfer from it carries no price or scheme.',
-        errors: [{ field: 'unitPrice', message: 'Leave empty for a stock transfer' }],
+        label: 'No Price From Our Own Sites',
+        detail:
+          "This supplier is one of our sites: its company's catalog prices what it invoices, and a stock transfer has no price.",
+        errors: [{ field: 'unitPrice', message: 'Leave empty for one of our sites' }],
       });
     }
     if (change.uomId === undefined) return;
@@ -706,6 +728,31 @@ export class PurchasesAllocationsService {
       },
       field,
     );
+  }
+
+  // Refuses one of our own sites that would invoice the item's site for the item but whose catalog does not sell it
+  private async assertOnSale(
+    supplier: Supplier,
+    item: Pick<PurchaseItemRow, 'siteId' | 'inventoryItemId' | 'inventoryItemName'>,
+    siteTaxContexts: SiteTaxContextDto[],
+  ): Promise<void> {
+    if (supplier.supplyingSiteId === null) return;
+    const [refusal] = await this.internalSupplyService.findSaleRefusals(
+      [
+        {
+          receivingSiteId: item.siteId,
+          supplyingSiteId: supplier.supplyingSiteId,
+          inventoryItemId: item.inventoryItemId,
+        },
+      ],
+      siteTaxContexts,
+    );
+    if (refusal === null) return;
+    throw new BadRequestException({
+      label: 'Not On Sale',
+      detail: `"${item.inventoryItemName}" can't be allocated to this site of ours: ${refusal}.`,
+      errors: [{ field: 'supplierId', message: refusal }],
+    });
   }
 
   // The internal suppliers among the suppliers, keyed by supplier

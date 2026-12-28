@@ -219,9 +219,10 @@ export class PoPurchasesGatewayController {
   createAllocation(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreatePurchaseAllocationDto,
+    @OrgId() orgId: string,
   ): Promise<CreateResponseDto<CreatedPurchaseAllocationResponseDto>> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/allocations`);
-    return this.service.createAllocation(id, dto);
+    return this.service.createAllocation(id, dto, orgId);
   }
 
   // Allocates items from posted quotation lines
@@ -245,11 +246,12 @@ export class PoPurchasesGatewayController {
   createAllocationsFromPreferred(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreatePurchaseAllocationsFromPreferredDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(
       `POST /commerce-api/po/purchases/${id}/allocations/preferred — ${dto.purchaseItemIds.length} selected`,
     );
-    return this.service.createAllocationsFromPreferred(id, dto);
+    return this.service.createAllocationsFromPreferred(id, dto, orgId);
   }
 
   // Changes an item of a purchase
@@ -422,9 +424,10 @@ export class PoPurchasesGatewayController {
   releaseItems(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ReleasePurchaseItemsDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/items/release — ${dto.itemIds.length} selected`);
-    return this.service.releaseItems(id, dto);
+    return this.service.releaseItems(id, dto, orgId);
   }
 
   // Takes released items back to allocating while nothing of them is past a draft PO
@@ -448,9 +451,10 @@ export class PoPurchasesGatewayController {
   releaseAllocations(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: ReleasePurchaseAllocationsDto,
+    @OrgId() orgId: string,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/allocations/release — ${dto.allocationIds.length} selected`);
-    return this.service.releaseAllocations(id, dto);
+    return this.service.releaseAllocations(id, dto, orgId);
   }
 
   // Takes released allocations back to allocating while nothing of them is past a draft PO
@@ -473,9 +477,9 @@ export class PoPurchasesGatewayController {
   @RequirePermission(PO_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
   @ApiReleaseListedItems()
-  releaseListedItems(@Body() dto: ReleaseListedPurchaseItemsDto): Promise<SuccessResponseDto> {
+  releaseListedItems(@Body() dto: ReleaseListedPurchaseItemsDto, @OrgId() orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/items/release — ${dto.purchaseItemIds.length} selected`);
-    return this.service.releaseListedItems(dto);
+    return this.service.releaseListedItems(dto, orgId);
   }
 
   // Puts released allocations picked on the item list onto their suppliers' open draft POs
@@ -483,9 +487,9 @@ export class PoPurchasesGatewayController {
   @RequirePermission(PO_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
   @ApiOrderListedItems()
-  orderListedItems(@Body() dto: OrderPurchaseAllocationsDto): Promise<SuccessResponseDto> {
+  orderListedItems(@Body() dto: OrderPurchaseAllocationsDto, @OrgId() orgId: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/items/order — ${dto.allocationIds.length} selected`);
-    return this.service.orderListedItems(dto);
+    return this.service.orderListedItems(dto, orgId);
   }
 
   // Sets the purchasing rules of one of the purchasing organization's sites
@@ -784,9 +788,10 @@ export class PoPurchasesGatewayController {
   findReleasePreview(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: PurchaseItemIdsDto,
+    @OrgId() orgId: string,
   ): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(`POST /commerce-api/po/purchases/${id}/items/release-preview — ${dto.itemIds.length} selected`);
-    return this.service.findReleasePreview(id, dto);
+    return this.service.findReleasePreview(id, dto, orgId);
   }
 
   // Previews releasing allocations: the draft POs it joins or opens, the rates it needs and what keeps each allocation back
@@ -797,11 +802,12 @@ export class PoPurchasesGatewayController {
   findAllocationReleasePreview(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: PurchaseAllocationIdsDto,
+    @OrgId() orgId: string,
   ): Promise<PurchaseReleasePreviewResponseDto> {
     this.logger.log(
       `POST /commerce-api/po/purchases/${id}/allocations/release-preview — ${dto.allocationIds.length} selected`,
     );
-    return this.service.findAllocationReleasePreview(id, dto);
+    return this.service.findAllocationReleasePreview(id, dto, orgId);
   }
 
   // Returns one row per supplier a purchase's items are allocated to, with how far its allocations got and its POs

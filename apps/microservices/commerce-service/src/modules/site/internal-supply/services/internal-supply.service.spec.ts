@@ -15,6 +15,7 @@ import type { SiteWorkspacesDomainService } from '@domain/site-workspaces/servic
 import type { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
+import Decimal from '@vritti/api-sdk/decimal';
 import { InternalSupplyService } from './internal-supply.service';
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -75,7 +76,7 @@ const STRIP = {
   stockUnitsPerSalesUnit: '10',
 };
 
-function setup(options: { listed?: boolean; priced?: boolean } = {}) {
+function setup(options: { listed?: boolean; priced?: boolean; catalog?: boolean } = {}) {
   const deliveriesService = {
     assertTransferable: jest.fn().mockResolvedValue(new Map([['item-1', { name: 'Dolo 650', sku: 'dolo-650' }]])),
     create: jest.fn().mockResolvedValue({ id: 'delivery-1', deliveryNumber: 'DLV-00001' }),
@@ -95,7 +96,11 @@ function setup(options: { listed?: boolean; priced?: boolean } = {}) {
     runAtSite: jest.fn((_site: unknown, work: () => Promise<unknown>) => work()),
     runAtSalesOrganization: jest.fn((_salesOrganization: unknown, work: () => Promise<unknown>) => work()),
   };
-  const catalogs = { requireForChannel: jest.fn().mockResolvedValue({ id: 'catalog-ic', name: 'Intercompany' }) };
+  const catalogs = {
+    findForChannel: jest
+      .fn()
+      .mockResolvedValue(options.catalog === false ? undefined : { id: 'catalog-ic', name: 'Intercompany' }),
+  };
   const step = {
     stepNumber: 10,
     kind: 'ELEMENT',
@@ -189,7 +194,7 @@ describe('InternalSupplyService.prepare', () => {
       { salesOrganizationId: 'sanjeevani-sales', legalEntityId: 'le-a' },
       expect.any(Function),
     );
-    expect(catalogs.requireForChannel).toHaveBeenCalledWith('sanjeevani-sales', 'channel-intercompany');
+    expect(catalogs.findForChannel).toHaveBeenCalledWith('sanjeevani-sales', 'channel-intercompany');
     // 20 tablets are 2 strips of 10, priced for the buying company on the PO's order date, before tax
     expect(pricing.priceVariants).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -384,5 +389,66 @@ describe('InternalSupplyService.placeDelivery', () => {
         transferTerms: expect.objectContaining({ paymentTermId: 'term-30' }),
       }),
     );
+  });
+});
+
+describe('InternalSupplyService, what one of our sites may supply', () => {
+  const buyer = site({ siteId: 'site-kondapur', legalEntityId: 'le-b' });
+  const neighbour = site({ siteId: 'site-ameerpet', registrationId: 'reg-ts' });
+  const request = (receivingSiteId: string, inventoryItemId = 'item-1') => ({
+    receivingSiteId,
+    supplyingSiteId: 'site-medchal',
+    inventoryItemId,
+  });
+  const order = (receivingSiteId: string, stockQuantity = 20) => ({
+    ...request(receivingSiteId),
+    stockQuantity: new Decimal(stockQuantity),
+    currencyCode: 'INR',
+    onDate: '2026-12-23',
+  });
+
+  it('refuses only the items the catalog does not sell, reading it once', async () => {
+    const { service, pricing } = setup();
+    await expect(
+      service.findSaleRefusals([request(buyer.siteId), request(buyer.siteId, 'item-2')], [buyer, warehouse()]),
+    ).resolves.toEqual([null, 'Not on sale in "Intercompany"']);
+    expect(pricing.findListedForItems).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a supplying site with no catalog or no internal supply sales area', async () => {
+    await expect(
+      setup({ catalog: false }).service.findSaleRefusals([request(buyer.siteId)], [buyer, warehouse()]),
+    ).resolves.toEqual(['Medchal Warehouse has no catalog to sell from']);
+    await expect(
+      setup().service.findSaleRefusals([request(buyer.siteId)], [buyer, warehouse({ internalSupply: null })]),
+    ).resolves.toEqual(['Medchal Warehouse has no internal supply sales area']);
+  });
+
+  it('asks no catalog for stock that moves with no invoice', async () => {
+    const { service, catalogs } = setup({ catalog: false });
+    const contexts = [neighbour, warehouse()];
+    await expect(service.findSaleRefusals([request(neighbour.siteId)], contexts)).resolves.toEqual([null]);
+    await expect(service.findPriceRefusals([order(neighbour.siteId)], contexts)).resolves.toEqual([null]);
+    expect(catalogs.findForChannel).not.toHaveBeenCalled();
+  });
+
+  it('refuses an order the catalog gives no price for, or cannot count', async () => {
+    const contexts = [buyer, warehouse()];
+    await expect(setup().service.findPriceRefusals([order(buyer.siteId)], contexts)).resolves.toEqual([null]);
+    await expect(setup({ priced: false }).service.findPriceRefusals([order(buyer.siteId)], contexts)).resolves.toEqual([
+      'No price in "Intercompany": No Cost found for this item.',
+    ]);
+    await expect(setup().service.findPriceRefusals([order(buyer.siteId, 20.0005)], contexts)).resolves.toEqual([
+      '"Intercompany" sells it by 10 at a time',
+    ]);
+    await expect(setup({ catalog: false }).service.findPriceRefusals([order(buyer.siteId)], contexts)).resolves.toEqual(
+      ['Medchal Warehouse has no catalog to sell from'],
+    );
+  });
+
+  it('refuses a site whose details were not sent', async () => {
+    await expect(setup().service.findSaleRefusals([request(buyer.siteId)], [warehouse()])).rejects.toMatchObject({
+      response: { label: 'Site Details Missing' },
+    });
   });
 });

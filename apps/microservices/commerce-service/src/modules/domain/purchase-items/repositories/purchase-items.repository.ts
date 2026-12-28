@@ -474,6 +474,32 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
+  // Returns the sites a purchase's items, the given items or the given allocations' items are for
+  async findSiteIds(of: {
+    purchaseId?: string;
+    purchaseItemIds?: string[];
+    allocationIds?: string[];
+  }): Promise<string[]> {
+    const conditions = [
+      of.purchaseId ? eq(purchaseItems.purchaseId, of.purchaseId) : undefined,
+      of.purchaseItemIds ? inArray(purchaseItems.id, of.purchaseItemIds) : undefined,
+      of.allocationIds
+        ? inArray(
+            purchaseItems.id,
+            this.db
+              .select({ id: purchaseItemAllocations.purchaseItemId })
+              .from(purchaseItemAllocations)
+              .where(inArray(purchaseItemAllocations.id, of.allocationIds)),
+          )
+        : undefined,
+    ];
+    const rows = await this.db
+      .selectDistinct({ siteId: purchaseItems.siteId })
+      .from(purchaseItems)
+      .where(and(...conditions));
+    return rows.map((row) => row.siteId);
+  }
+
   // Loads the given purchase items wherever they are, throwing when the request cannot reach any of them
   async findByIdsOrThrow(itemIds: string[]): Promise<PurchaseItemRow[]> {
     const ids = [...new Set(itemIds)];
