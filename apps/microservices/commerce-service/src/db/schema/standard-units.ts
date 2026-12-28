@@ -1,4 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
+import { sql } from '@vritti/api-sdk/drizzle-orm';
+import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import list from './standard-unit-list.json';
 
 // One unit of the standard list. `uomQty` of it are worth `baseUomQty` of its measure's main unit, the first listed;
@@ -90,6 +92,31 @@ export function standardUnitsOf(measureCode: string | null): StandardUnit[] {
   if (measureCode === null) return STANDARD_PACKING_UNITS;
   const measure = MEASURES_BY_CODE.get(measureCode);
   return measure ? measure.units : [];
+}
+
+// Listed units as rows a query can join, in the order given; `baseSymbol` is the unit each is sized in
+export function standardUnitRows(units: StandardUnit[]) {
+  const listed = units.map((unit, position) => {
+    const main = mainStandardUnitOf(unit);
+    return { ...unit, position, baseSymbol: main ? main.symbol : null };
+  });
+  return new QueryBuilder()
+    .select({
+      position: sql<number>`listed."position"`.as('listed_position'),
+      unCode: sql<string>`listed."unCode"`.as('listed_un_code'),
+      name: sql<string>`listed."name"`.as('listed_name'),
+      symbol: sql<string>`listed."symbol"`.as('listed_symbol'),
+      isMain: sql<boolean>`listed."isMain"`.as('listed_is_main'),
+      baseSymbol: sql<string | null>`listed."baseSymbol"`.as('listed_base_symbol'),
+      baseUomQty: sql<number>`listed."baseUomQty"`.as('listed_base_uom_qty'),
+      uomQty: sql<number>`listed."uomQty"`.as('listed_uom_qty'),
+      baseOffset: sql<number | null>`listed."baseOffset"`.as('listed_base_offset'),
+      decimals: sql<number>`listed."decimals"`.as('listed_decimals'),
+    })
+    .from(
+      sql`jsonb_to_recordset(${JSON.stringify(listed)}::jsonb) as listed("position" int, "unCode" text, "name" text, "symbol" text, "isMain" boolean, "baseSymbol" text, "baseUomQty" bigint, "uomQty" bigint, "baseOffset" numeric, "decimals" int)`,
+    )
+    .as('standard_units');
 }
 
 // The listed unit an entered name and symbol repeat, if any: the same symbol, or the same name or symbol whatever its

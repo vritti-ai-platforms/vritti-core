@@ -1,2 +1,3 @@
 export const UOM_KEY = ['commerce', 'uom'] as const;
-export const UOM_LIST_KEY = (measure: string | undefined) => [...UOM_KEY, 'list', measure ?? 'packing'] as const;
+export const MEASURE_UNITS_TABLE_KEY = (measure: string) => [...UOM_KEY, 'measure', measure, 'table'] as const;
+export const PACKING_UNITS_TABLE_KEY = [...UOM_KEY, 'packing', 'table'] as const;

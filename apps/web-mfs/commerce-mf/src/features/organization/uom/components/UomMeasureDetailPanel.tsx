@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { ORG_UOM } from '@vritti/commerce-permissions/uom';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
@@ -8,11 +9,12 @@ import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
 import { Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import type React from 'react';
+import { MEASURE_UNITS_TABLE_KEY, useMeasureUnitsTable } from '@/hooks/organization/uom';
 import { useDeleteUomMeasure } from '@/hooks/organization/uom-measures';
 import type { UomMeasureData } from '@/schemas/uom-measures';
 import { AddMeasureUnitDialog } from '../forms/AddMeasureUnitDialog';
 import { EditUomMeasureDialog } from '../forms/EditUomMeasureDialog';
-import { UomList } from './UomList';
+import { UnitsTable } from './UnitsTable';
 
 interface UomMeasureDetailPanelProps {
   measure: UomMeasureData | undefined;
@@ -38,10 +40,12 @@ interface UomMeasureDetailContentProps {
 
 // A measure's units; one of the organization's own is also renamed and deleted here
 const UomMeasureDetailContent: React.FC<UomMeasureDetailContentProps> = ({ measure, onDeleted }) => {
+  const queryClient = useQueryClient();
+  const unitsTableQuery = useMeasureUnitsTable(measure.key);
   const addDialog = useDialog();
 
   return (
-    <div className="space-y-6">
+    <div className="flex min-h-0 flex-1 flex-col gap-6">
       <DetailHeader
         title={measure.name}
         badges={measure.standardCode === null && <Badge variant="outline">Your own</Badge>}
@@ -56,20 +60,26 @@ const UomMeasureDetailContent: React.FC<UomMeasureDetailContentProps> = ({ measu
           ) : null
         }
       />
-      <UomList
-        measureKey={measure.key}
-        actions={
-          <Button
-            size="sm"
-            shortcut="n"
-            onClick={addDialog.open}
-            startAdornment={<Plus className="size-4" />}
-            permission={ORG_UOM.add}
-          >
-            Add Unit
-          </Button>
-        }
-      />
+      <div className="min-h-0 flex-1">
+        <UnitsTable
+          slug={`commerce-org-uom-measure-${measure.key}-units`}
+          label="unit"
+          query={unitsTableQuery}
+          onStatePush={() => queryClient.invalidateQueries({ queryKey: MEASURE_UNITS_TABLE_KEY(measure.key) })}
+          emptyDescription="The first unit you add is the one others are sized in."
+          addButton={
+            <Button
+              size="sm"
+              shortcut="n"
+              onClick={addDialog.open}
+              startAdornment={<Plus className="size-4" />}
+              permission={ORG_UOM.add}
+            >
+              Add Unit
+            </Button>
+          }
+        />
+      </div>
       <Dialog
         handle={addDialog}
         icon={Ruler}

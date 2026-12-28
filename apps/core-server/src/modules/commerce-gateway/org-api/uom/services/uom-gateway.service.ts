@@ -9,7 +9,9 @@ import type { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
 import type { UpdateUomMeasureDto } from '@commerce/uom/dto/request/update-uom-measure.dto';
 import type { UomMeasureResponseDto } from '@commerce/uom/dto/response/uom-measure-response.dto';
 import type { UomResponseDto } from '@commerce/uom/dto/response/uom-response.dto';
+import type { UomTableResponseDto } from '@commerce/uom/dto/response/uom-table-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
+import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { CommerceActivityFeatureValues } from '@vritti/commerce-activities';
@@ -20,6 +22,7 @@ export class UomGatewayService {
 
   constructor(
     private readonly nats: NatsClientService,
+    private readonly tableStateService: TableStateService,
     private readonly activities: ActivitiesGatewayService,
   ) {}
 
@@ -63,6 +66,34 @@ export class UomGatewayService {
   findById(id: string): Promise<UomResponseDto> {
     this.logger.log(`uom.findById — id: ${id}`);
     return this.nats.send('commerce', 'org.uom.findById', { id });
+  }
+
+  // Returns paginated, filtered and sorted units of a measure for the data table
+  async findMeasureUnitsForTable(userId: string, measure: string): Promise<UomTableResponseDto> {
+    this.logger.log(`uom.measureUnitsTable — measure: ${measure}`);
+    const slug = `commerce-org-uom-measure-${measure}-units`;
+    const { state, activeViewId } = await this.tableStateService.getTableState(userId, slug);
+    const { result, count } = await this.nats.send<{ result: UomResponseDto[]; count: number }>(
+      'commerce',
+      'org.uom.measureUnitsTable',
+      { measure, ...state },
+    );
+    return { result, count, state, activeViewId };
+  }
+
+  // Returns paginated, filtered and sorted packing units for the data table
+  async findPackingUnitsForTable(userId: string): Promise<UomTableResponseDto> {
+    this.logger.log('uom.packingUnitsTable');
+    const { state, activeViewId } = await this.tableStateService.getTableState(
+      userId,
+      'commerce-org-uom-packing-units',
+    );
+    const { result, count } = await this.nats.send<{ result: UomResponseDto[]; count: number }>(
+      'commerce',
+      'org.uom.packingUnitsTable',
+      state,
+    );
+    return { result, count, state, activeViewId };
   }
 
   // Returns a measure's units, or the packing units

@@ -1,4 +1,5 @@
 import { mainStandardUnitOf, type StandardUnit, type Uom } from '@/db/schema';
+import type { UnitTableRow } from '../../repositories/uom.repository';
 
 // The organization's own unit that repeats a standard one: turning the standard one on takes it over when it is the
 // same size, and is refused when it is not
@@ -47,6 +48,10 @@ export class UomDto {
     dto.isUsed = isUsed;
     dto.ownTwin = null;
     return dto;
+  }
+
+  static fromTableRow(row: UnitTableRow, ownTwin: OwnTwinDto | null): UomDto {
+    return Object.assign(new UomDto(), row, { ownTwin });
   }
 
   static fromStandard(unit: StandardUnit, ownTwin: OwnTwinDto | null): UomDto {

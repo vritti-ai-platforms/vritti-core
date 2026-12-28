@@ -1,4 +1,4 @@
-import type { CreateResponse } from '@vritti/quantum-ui/types/api-response';
+import type { CreateResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export const UomKindValues = {
@@ -140,3 +140,5 @@ export interface UomData {
   isUsed: boolean;
   ownTwin: OwnUomTwin | null;
 }
+
+export type UomTableResponse = TableResponse<UomData>;

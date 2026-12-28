@@ -1,6 +1,8 @@
+import type { TableState } from '@vritti/api-sdk/data-table';
+import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
-import type { Uom, UomMeasure } from '@/db/schema';
-import type { UomDomainRepository } from '../repositories/uom.repository';
+import { standardUnitsOf, type Uom, type UomMeasure } from '@/db/schema';
+import type { UnitTableRow, UomDomainRepository } from '../repositories/uom.repository';
 import type { UomMeasuresDomainRepository } from '../repositories/uom-measures.repository';
 import { UomDomainService } from './uom.service';
 import { UomMeasuresDomainService } from './uom-measures.service';
@@ -46,6 +48,14 @@ function setup() {
     findBySymbol: jest.fn(async (symbol: string) => units.find((unit) => unit.symbol === symbol)),
     findMainUnitOf: jest.fn(async (measureId: string) =>
       units.find((unit) => unit.measureId === measureId && unit.baseUnitId === null),
+    ),
+    findAllOf: jest.fn(async (measureId: string | null) => units.filter((unit) => unit.measureId === measureId)),
+    unitTableSource: jest.fn(() => ({ name: sql`name`.as('name'), isMain: sql`is_main`.as('is_main') })),
+    findForTable: jest.fn(
+      async (): Promise<{ result: Partial<UnitTableRow>[]; count: number }> => ({
+        result: [],
+        count: 0,
+      }),
     ),
     findOwnOf: jest.fn(async (measureId: string | null) =>
       units.filter((unit) => !unit.isStandard && unit.measureId === measureId),
@@ -309,6 +319,46 @@ describe('UomDomainService.list', () => {
     await repository.create({ ...own, baseUomQty: 100, decimals: 3 });
     const listed = (await service.list('WEIGHT')).find((unit) => unit.unCode === 'DTN');
     expect(listed?.ownTwin).toMatchObject({ symbol: 'qtl', sameSize: true });
+  });
+});
+
+describe('UomDomainService units tables', () => {
+  const state: TableState = {
+    filters: { panel: [], context: [] },
+    sort: [],
+    search: null,
+    columnOrder: [],
+    columnVisibility: {},
+    pagination: { limit: 20, offset: 0 },
+  } as unknown as TableState;
+
+  it('reads no organization units for a measure nobody turned on', async () => {
+    const { service, repository } = setup();
+    await service.findMeasureUnitsForTable('WEIGHT', state);
+    expect(repository.unitTableSource).toHaveBeenCalledWith(standardUnitsOf('WEIGHT'), undefined);
+    expect(repository.findAllOf).not.toHaveBeenCalled();
+  });
+
+  it('lists the packing units apart from any measure', async () => {
+    const { service, repository } = setup();
+    await service.findPackingUnitsForTable(state);
+    expect(repository.unitTableSource).toHaveBeenCalledWith(standardUnitsOf(null), null);
+  });
+
+  it('names the own unit a listed one repeats only while the listed one is off', async () => {
+    const { service, repository } = setup();
+    await repository.create({ name: 'Piece', symbol: 'pc', baseUomQty: 1, uomQty: 1, decimals: 0 });
+    repository.findForTable.mockResolvedValue({
+      result: [
+        { id: null, unCode: 'H87', isOn: false },
+        { id: 'own', unCode: null, isOn: true },
+      ],
+      count: 2,
+    });
+    const { result, count } = await service.findPackingUnitsForTable(state);
+    expect(count).toBe(2);
+    expect(result[0].ownTwin).toMatchObject({ symbol: 'pc', sameSize: true });
+    expect(result[1].ownTwin).toBeNull();
   });
 });
 

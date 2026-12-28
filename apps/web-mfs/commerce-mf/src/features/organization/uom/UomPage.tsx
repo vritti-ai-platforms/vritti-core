@@ -19,6 +19,7 @@ export const UomPage = () => (
         { value: 'packing', label: 'Packing Units', permission: ORG_UOM.view, content: <PackingUnitsTab /> },
       ]}
       defaultValue="measures"
+      contentClassName="block"
     />
   </div>
 );

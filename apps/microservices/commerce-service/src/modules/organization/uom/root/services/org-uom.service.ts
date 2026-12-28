@@ -6,6 +6,7 @@ import type { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
 import { type TurnedOnUnit, UomDomainService } from '@domain/uom/services/uom.service';
 import { UomMeasuresDomainService } from '@domain/uom/services/uom-measures.service';
 import { Injectable } from '@nestjs/common';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { UomActivityActionValues, uomActivitySubject } from '@vritti/commerce-activities';
@@ -99,6 +100,16 @@ export class OrgUomService {
   // Finds a unit by ID
   findById(id: string): Promise<UomDto> {
     return this.units.findById(id);
+  }
+
+  // Returns a page of a measure's units for the data table
+  findMeasureUnitsForTable(measureKey: string, state: TableState): Promise<{ result: UomDto[]; count: number }> {
+    return this.units.findMeasureUnitsForTable(measureKey, state);
+  }
+
+  // Returns a page of the packing units for the data table
+  findPackingUnitsForTable(state: TableState): Promise<{ result: UomDto[]; count: number }> {
+    return this.units.findPackingUnitsForTable(state);
   }
 
   // Returns a measure's units, or the packing units: those the organization has and those it can turn on

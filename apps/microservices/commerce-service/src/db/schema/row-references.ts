@@ -10,7 +10,11 @@ function qualifiedName(table: PgTable): string {
 
 // Whether any row of another table points at the row through a foreign key onto its table, seen past row-level security;
 // references from the ignored tables don't count (db/objects/02-row-is-referenced.sql)
-export function rowIsReferenced(table: PgTable, rowId: AnyPgColumn | string, ignored: PgTable[] = []): SQL {
+export function rowIsReferenced(
+  table: PgTable,
+  rowId: AnyPgColumn | SQL.Aliased | string,
+  ignored: PgTable[] = [],
+): SQL {
   const ignoredNames = sql.join(
     ignored.map((ignoredTable) => sql`${qualifiedName(ignoredTable)}`),
     sql`, `,

@@ -1,5 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
+import type { TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
+import { and, asc, desc, sql } from '@vritti/api-sdk/drizzle-orm';
 import { ConflictException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
@@ -18,8 +21,8 @@ import { type OwnTwinDto, UomDto } from '../dto/entity/uom.dto';
 import type { CreateUomDto } from '../dto/request/create-uom.dto';
 import { type UOM_SELECT_MODES, UomSelectModeValues } from '../dto/request/uom-select-query.dto';
 import type { UpdateUomDto } from '../dto/request/update-uom.dto';
-import { UomDomainRepository } from '../repositories/uom.repository';
-import { UomMeasuresDomainService } from './uom-measures.service';
+import { type UnitTableSource, UomDomainRepository } from '../repositories/uom.repository';
+import { type MeasureRef, UomMeasuresDomainService } from './uom-measures.service';
 
 type UnitRatio = { baseUomQty: number; uomQty: number };
 
@@ -174,6 +177,16 @@ export class UomDomainService {
     return UomDto.fromOwned(row.unit, row.baseSymbol, row.isUsed);
   }
 
+  // Returns a page of a measure's units for the data table: those the organization has and those it can turn on
+  async findMeasureUnitsForTable(measureKey: string, state: TableState): Promise<{ result: UomDto[]; count: number }> {
+    return this.findUnitsForTable(await this.measures.requireByKey(measureKey), state);
+  }
+
+  // Returns a page of the packing units for the data table: those the organization has and those it can turn on
+  findPackingUnitsForTable(state: TableState): Promise<{ result: UomDto[]; count: number }> {
+    return this.findUnitsForTable(null, state);
+  }
+
   // Returns a measure's units — or the packing units when no measure is named — those the organization has and those of
   // the standard list it can turn on
   async list(measureKey: string | undefined): Promise<UomDto[]> {
@@ -181,11 +194,12 @@ export class UomDomainService {
     const rows = ref && !ref.row ? [] : await this.repository.findWithUse({ measureId: ref?.row ? ref.row.id : null });
     const listed = ref ? (ref.standard ? ref.standard.units : []) : standardUnitsOf(null);
     const own = rows.filter((row) => !row.unit.isStandard);
+    const units = rows.map((row) => row.unit);
     const onByCode = new Map(rows.filter((row) => row.unit.isStandard).map((row) => [row.unit.unCode, row]));
     const standard = listed.map((unit) => {
       const on = onByCode.get(unit.unCode);
       if (on) return UomDto.fromOwned(on.unit, on.baseSymbol, on.isUsed);
-      return UomDto.fromStandard(unit, this.twinOf(own, unit, onByCode));
+      return UomDto.fromStandard(unit, this.twinOf(units, unit));
     });
     return [...standard, ...own.map((row) => UomDto.fromOwned(row.unit, row.baseSymbol, row.isUsed))];
   }
@@ -252,24 +266,70 @@ export class UomDomainService {
     return { success: true, message: `${unit.name} ${verb}.` };
   }
 
+  // Pages through a measure's units, or the packing units, in the list's own order unless sorted, own units last
+  private async findUnitsForTable(
+    ref: MeasureRef | null,
+    state: TableState,
+  ): Promise<{ result: UomDto[]; count: number }> {
+    const listed = ref ? (ref.standard ? ref.standard.units : []) : standardUnitsOf(null);
+    const measureId = ref ? ref.row?.id : null;
+    const source = this.repository.unitTableSource(listed, measureId);
+    const fieldMap = UomDomainService.tableFields(source);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const sorted = FilterProcessor.buildOrderBy(state.sort, fieldMap);
+    const [{ result, count }, units] = await Promise.all([
+      this.repository.findForTable(source, {
+        where: and(
+          FilterProcessor.buildWhere(state.filters, fieldMap),
+          FilterProcessor.buildSearch(state.search, UomDomainService.searchFields(source)),
+        ),
+        orderBy: [...sorted, sql`${source.position} asc nulls last`, desc(source.isMain), asc(source.name)],
+        limit,
+        offset,
+      }),
+      measureId === undefined ? [] : this.repository.findAllOf(measureId),
+    ]);
+    return {
+      result: result.map((row) => {
+        const standard = row.isOn ? undefined : listed.find((unit) => unit.unCode === row.unCode);
+        return UomDto.fromTableRow(row, standard ? this.twinOf(units, standard) : null);
+      }),
+      count,
+    };
+  }
+
+  // The fields a units table filters and sorts by
+  private static tableFields(source: UnitTableSource): FieldMap {
+    return {
+      ...UomDomainService.searchFields(source),
+      isOn: { column: source.isOn, type: 'boolean' },
+      isStandard: { column: source.isStandard, type: 'boolean' },
+      size: { column: source.size, type: 'number' },
+      decimals: { column: source.decimals, type: 'number' },
+    };
+  }
+
+  // The fields a units table searches
+  private static searchFields(source: UnitTableSource): FieldMap {
+    return {
+      name: { column: source.name, type: 'string' },
+      symbol: { column: source.symbol, type: 'string' },
+      unCode: { column: source.unCode, type: 'string' },
+    };
+  }
+
   // Describes the organization's own unit that repeats a standard one it has not turned on
-  private twinOf(
-    own: { unit: Uom; baseSymbol: string | null }[],
-    standard: StandardUnit,
-    onByCode: Map<string | null, { unit: Uom }>,
-  ): OwnTwinDto | null {
-    const twin = ownTwinOf(
-      own.map((row) => row.unit),
-      standard,
-    );
+  private twinOf(units: Uom[], standard: StandardUnit): OwnTwinDto | null {
+    const own = units.filter((unit) => !unit.isStandard);
+    const twin = ownTwinOf(own, standard);
     if (!twin) return null;
     const main = mainStandardUnitOf(standard);
-    const base = main ? onByCode.get(main.unCode)?.unit : undefined;
-    const ownBase = own.find((row) => row.unit.id === twin.baseUnitId);
+    const base = main ? units.find((unit) => unit.isStandard && unit.unCode === main.unCode) : undefined;
+    const ownBase = own.find((unit) => unit.id === twin.baseUnitId);
     const baseMatches = main
       ? base
         ? twin.baseUnitId === base.id
-        : ownBase !== undefined && standardTwinOf(standardUnitsOf(standard.measureCode), ownBase.unit) === main
+        : ownBase !== undefined && standardTwinOf(standardUnitsOf(standard.measureCode), ownBase) === main
       : twin.baseUnitId === null;
     return {
       id: twin.id,

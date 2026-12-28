@@ -4,11 +4,11 @@ import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/respo
 import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
 import { CreateUomMeasureDto } from '@commerce/uom/dto/request/create-uom-measure.dto';
-import { UomListQueryDto } from '@commerce/uom/dto/request/uom-list-query.dto';
 import { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
 import { UpdateUomMeasureDto } from '@commerce/uom/dto/request/update-uom-measure.dto';
 import type { UomMeasureResponseDto } from '@commerce/uom/dto/response/uom-measure-response.dto';
 import type { UomResponseDto } from '@commerce/uom/dto/response/uom-response.dto';
+import type { UomTableResponseDto } from '@commerce/uom/dto/response/uom-table-response.dto';
 import {
   Body,
   Controller,
@@ -35,10 +35,11 @@ import {
   ApiCreateUomMeasure,
   ApiDeleteUom,
   ApiDeleteUomMeasure,
+  ApiFindForTableMeasureUnits,
+  ApiFindForTablePackingUnits,
   ApiFindUomActivities,
   ApiFindUomActivityCalendar,
   ApiListUomMeasures,
-  ApiListUoms,
   ApiTurnOffUom,
   ApiTurnOnUom,
   ApiUpdateUom,
@@ -112,13 +113,22 @@ export class UomGatewayController {
     return this.uomGatewayService.turnOff(unCode);
   }
 
-  // Returns a measure's units, or the packing units
-  @Get()
+  // Returns paginated units of a measure, named by its key, for the data table
+  @Get('measures/:measure/units/table')
   @RequirePermission(ORG_UOM.view)
-  @ApiListUoms()
-  list(@Query() query: UomListQueryDto): Promise<UomResponseDto[]> {
-    this.logger.log('GET /commerce-api/org/uom');
-    return this.uomGatewayService.list(query.measure);
+  @ApiFindForTableMeasureUnits()
+  getMeasureUnitsTable(@UserId() userId: string, @Param('measure') measure: string): Promise<UomTableResponseDto> {
+    this.logger.log(`GET /commerce-api/org/uom/measures/${measure}/units/table`);
+    return this.uomGatewayService.findMeasureUnitsForTable(userId, measure);
+  }
+
+  // Returns paginated packing units for the data table
+  @Get('packing-units/table')
+  @RequirePermission(ORG_UOM.view)
+  @ApiFindForTablePackingUnits()
+  getPackingUnitsTable(@UserId() userId: string): Promise<UomTableResponseDto> {
+    this.logger.log('GET /commerce-api/org/uom/packing-units/table');
+    return this.uomGatewayService.findPackingUnitsForTable(userId);
   }
 
   // Returns the standard list's measures and the organization's own

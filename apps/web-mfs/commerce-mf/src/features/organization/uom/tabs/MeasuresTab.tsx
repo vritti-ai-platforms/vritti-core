@@ -11,7 +11,7 @@ export const MeasuresTab = () => {
   const selected = measures.find((measure) => measure.key === selectedKey);
 
   return (
-    <PageContent>
+    <PageContent mode="stepper">
       <UomMeasuresPanel measures={measures} isLoading={isLoading} selectedKey={selectedKey} onSelect={setSelectedKey} />
       <UomMeasureDetailPanel measure={selected} onDeleted={() => setSelectedKey(null)} />
     </PageContent>

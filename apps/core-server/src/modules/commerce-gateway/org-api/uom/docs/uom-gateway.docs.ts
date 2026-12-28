@@ -6,6 +6,7 @@ import { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
 import { UpdateUomMeasureDto } from '@commerce/uom/dto/request/update-uom-measure.dto';
 import { UomMeasureResponseDto } from '@commerce/uom/dto/response/uom-measure-response.dto';
 import { UomResponseDto } from '@commerce/uom/dto/response/uom-response.dto';
+import { UomTableResponseDto } from '@commerce/uom/dto/response/uom-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -91,14 +92,27 @@ export function ApiTurnOffUom() {
   );
 }
 
-export function ApiListUoms() {
+export function ApiFindForTableMeasureUnits() {
   return applyDecorators(
     ApiOperation({
-      summary: "List a measure's units or the packing units",
+      summary: 'Units table of a measure',
       description:
-        'Every unit the organization has and every unit of the standard list it can turn on, the main unit first.',
+        'The units of a measure the organization has and those of the standard list it can turn on (id null), in the order of the list with its own units last. Paging, search, sorting and filters come from the saved table state (commerce-org-uom-measure-{measure}-units).',
     }),
-    ApiResponse({ status: 200, type: [UomResponseDto] }),
+    ApiParam({ name: 'measure', description: "The measure's key: a standard code, or an own measure's id" }),
+    ApiResponse({ status: 200, type: UomTableResponseDto }),
+    ApiResponse({ status: 404, description: 'Measure not found.' }),
+  );
+}
+
+export function ApiFindForTablePackingUnits() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Packing units table',
+      description:
+        'The packing units the organization has and those of the standard list it can turn on (id null). Paging, search, sorting and filters come from the saved table state (commerce-org-uom-packing-units).',
+    }),
+    ApiResponse({ status: 200, type: UomTableResponseDto }),
   );
 }
 

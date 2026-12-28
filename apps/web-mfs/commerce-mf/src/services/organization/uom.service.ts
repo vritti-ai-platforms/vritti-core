@@ -1,6 +1,6 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
-import type { CreateUomData, CreateUomResponse, UomData, UpdateUomData } from '@/schemas/uom';
+import type { CreateUomData, CreateUomResponse, UomTableResponse, UpdateUomData } from '@/schemas/uom';
 
 // Creates a unit of the organization's own
 export function createUom(data: CreateUomData): Promise<CreateUomResponse> {
@@ -22,9 +22,14 @@ export function turnOffUom(unCode: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`commerce-api/org/uom/standard/${unCode}`).then((r) => r.data);
 }
 
-// Fetches a measure's units by its key, or the packing units when none is named
-export function getUoms(measure: string | undefined): Promise<UomData[]> {
-  return axios.get<UomData[]>('commerce-api/org/uom', { params: { measure } }).then((r) => r.data);
+// Fetches the current page of a measure's units, by its key, from the saved table state
+export function getMeasureUnitsTable(measure: string): Promise<UomTableResponse> {
+  return axios.get<UomTableResponse>(`commerce-api/org/uom/measures/${measure}/units/table`).then((r) => r.data);
+}
+
+// Fetches the current page of packing units from the saved table state
+export function getPackingUnitsTable(): Promise<UomTableResponse> {
+  return axios.get<UomTableResponse>('commerce-api/org/uom/packing-units/table').then((r) => r.data);
 }
 
 // Deletes a unit of the organization's own by ID
