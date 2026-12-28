@@ -1,3 +1,4 @@
+import { BatchSizeResponseDto } from '@commerce/uom/dto/response/batch-size-response.dto';
 import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -12,6 +13,12 @@ export class StockAdjustmentLotResponseDto {
   @ApiProperty() lotNumber: string;
   @ApiPropertyOptional({ nullable: true }) manufacturingDate: string | null;
   @ApiPropertyOptional({ nullable: true }) expiryDate: string | null;
+  @ApiPropertyOptional({
+    type: () => BatchSizeResponseDto,
+    description: 'What the batch was measured at; null for an item whose sizes are all fixed',
+    nullable: true,
+  })
+  size: BatchSizeResponseDto | null;
   @ApiPropertyOptional({ nullable: true, description: 'Set after publish' })
   resolvedLotId: string | null;
   @ApiProperty() linesCount: number;

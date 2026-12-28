@@ -60,7 +60,8 @@ export const InventoryItemDetailPage = () => {
                 inventoryItemId={item.id}
                 itemUomId={item.uomId}
                 itemUomSymbol={item.uomSymbol}
-                itemUomAllowDecimal={item.uomAllowDecimal}
+                itemUomDecimals={item.uomDecimals}
+                tracking={item.tracking}
               />
             ),
           },

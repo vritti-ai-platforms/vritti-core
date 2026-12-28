@@ -5,7 +5,7 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { OutboundDeliveryDetail, OutboundDeliveryPickList } from '@/schemas/outbound-deliveries';
-import { amountText, packingZones } from '../outbound-delivery-packing';
+import { amountText, amountWithWeight, packingZones } from '../outbound-delivery-packing';
 
 interface PrintablePickListProps {
   delivery: OutboundDeliveryDetail;
@@ -111,7 +111,9 @@ export const PrintablePickList: React.FC<PrintablePickListProps> = ({
                 <td className="py-2 pr-4 font-mono">
                   {pick.serialNumber ? `SN ${pick.serialNumber}` : pick.lotNumber ? `Lot ${pick.lotNumber}` : '—'}
                 </td>
-                <td className="py-2 text-right font-semibold tabular-nums">{amountText(fmt, left, pick.uomSymbol)}</td>
+                <td className="py-2 text-right font-semibold tabular-nums">
+                  {left === pick.quantity ? amountWithWeight(fmt, pick) : amountText(fmt, left, pick.uomSymbol)}
+                </td>
               </tr>
             ))}
           </tbody>

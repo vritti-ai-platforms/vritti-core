@@ -8,6 +8,7 @@ import type { UpdateInventoryItemStorageTypeDto } from '@commerce/inventory-item
 import type { UpdateInventoryItemUomConversionDto } from '@commerce/inventory-items/dto/request/update-inventory-item-uom-conversion.dto';
 import type { CreatedInventoryItemResponseDto } from '@commerce/inventory-items/dto/response/created-inventory-item-response.dto';
 import type { CreatedInventoryItemStorageTypeResponseDto } from '@commerce/inventory-items/dto/response/created-inventory-item-storage-type-response.dto';
+import type { InventoryItemDetailResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-detail-response.dto';
 import type { InventoryItemMrpResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-response.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
 import type { InventoryItemResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-response.dto';
@@ -107,7 +108,7 @@ export class InventoryItemsGatewayService {
   }
 
   // Returns a single inventory item by ID
-  async findById(id: string): Promise<InventoryItemResponseDto> {
+  async findById(id: string): Promise<InventoryItemDetailResponseDto> {
     this.logger.log(`org.inventoryItems.findById — id: ${id}`);
     return this.nats.send('commerce', 'org.inventoryItems.findById', { id });
   }

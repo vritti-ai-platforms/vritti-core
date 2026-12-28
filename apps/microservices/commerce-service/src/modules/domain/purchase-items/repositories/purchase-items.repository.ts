@@ -99,7 +99,7 @@ export type PurchaseItemTableRow = PurchaseItem & {
 export type PurchaseItemViewRow = PurchaseItemRow & {
   categoryName: string;
   taxClassName: string;
-  primaryUomAllowDecimal: boolean;
+  primaryUomDecimals: number;
   purchasingBlockedReason: string | null;
   sourcingRulesRequired: boolean;
   preferredSupplierId: string | null;
@@ -552,7 +552,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
         ...this.selection(),
         categoryName: categories.name,
         taxClassName: taxClasses.name,
-        primaryUomAllowDecimal: uom.allowDecimal,
+        primaryUomDecimals: uom.decimals,
         purchasingBlockedReason: sql<
           string | null
         >`case when ${inventoryItemSites.status} = ${SiteItemStatusValues.BLOCKED} then ${inventoryItemSites.blockedReason} end`,

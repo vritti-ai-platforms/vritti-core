@@ -11,6 +11,7 @@ import type { OrderedScheduleLine } from '@domain/purchase-order-items/repositor
 import type { PurchaseOrderScheduleLinesDomainService } from '@domain/purchase-order-items/services/purchase-order-schedule-lines.service';
 import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
+import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Logger } from '@nestjs/common';
@@ -88,6 +89,8 @@ const allocation = (
     uomId: 'uom-1',
     releasedAt: null,
     supplyingSiteId: null,
+    uomQty: 10,
+    uomSymbol: 'tab',
     primaryUomQty: 10,
     scheduledPrimaryQty: 0,
     ...overrides,
@@ -140,6 +143,7 @@ interface SetupOptions {
   quoting?: Map<string, number>;
   plans?: DraftOrderPlan[];
   scheduleLines?: OrderedScheduleLine[];
+  orderMultiple?: number;
   // Why the selling company's catalog can't price what our own sites supply; it can when left out
   saleRefusal?: string;
   suppliedItems?: { inventoryItemId: string; siteItemStatus: 'ACTIVE' | 'BLOCKED' | null }[];
@@ -226,6 +230,18 @@ function setup(options: SetupOptions = {}) {
       Promise.resolve(orders.map(() => (options.saleRefusal ? options.saleRefusal : null))),
     ),
   };
+  const supplierItemsService = {
+    findTermsAtSite: jest.fn((_supplierId: string, _at: unknown, lines: { inventoryItemId: string; uomId: string }[]) =>
+      Promise.resolve(
+        new Map(
+          lines.map((line) => [
+            SupplierItemsDomainService.termsKey(line),
+            { leadTimeDays: null, minOrderQuantity: null, orderMultiple: options.orderMultiple ?? null },
+          ]),
+        ),
+      ),
+    ),
+  };
   const service = new PurchasesItemsReleaseService(
     { runInTransaction: jest.fn((fn: () => unknown) => fn()) } as unknown as PrimaryDatabaseService,
     purchasesRepository as unknown as PurchasesDomainRepository,
@@ -234,6 +250,7 @@ function setup(options: SetupOptions = {}) {
     allocationsService as unknown as PurchaseItemAllocationsDomainService,
     scheduleLinesService as unknown as PurchaseOrderScheduleLinesDomainService,
     supplierTermsService as unknown as SupplierTermsDomainService,
+    supplierItemsService as unknown as SupplierItemsDomainService,
     supplierQuotationsService as unknown as SupplierQuotationsDomainService,
     inventoryItemSitesRepository as unknown as InventoryItemSitesDomainRepository,
     purchasingRulesService as unknown as PurchasingRulesService,
@@ -311,6 +328,11 @@ describe('PurchasesItemsReleaseService.release', () => {
       'a supplier not purchasable',
       { snapshots: { 'sup-1': snapshot({ purchasingBlocked: true }) } },
       'Acme: Supplier blocked from purchasing',
+    ],
+    [
+      'a quantity the supplier does not sell in',
+      { orderMultiple: 4 },
+      'Acme sells it in multiples of 4 tab: allocate 12 tab instead of 10',
     ],
     ['an item not set up for the supplier', { unsourced: new Set(['inv-pi-1']) }, "Not one of Acme's items"],
     [

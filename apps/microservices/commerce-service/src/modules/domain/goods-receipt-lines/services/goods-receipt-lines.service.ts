@@ -1,3 +1,4 @@
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
@@ -13,6 +14,19 @@ import {
   type GoodsReceiptLineRow,
   GoodsReceiptLinesDomainRepository,
 } from '../repositories/goods-receipt-lines.repository';
+
+// How much a line holds: in the unit the item is received in, in its stock unit, and in pieces when counted in them
+export interface LineQuantity {
+  quantity: number;
+  primaryUomQty: number;
+  pieces: number | null;
+}
+
+// A lot measured by batch, and what of it is not on a line yet
+export interface UnplacedLot {
+  size: MeasuredBatchDto;
+  held: { quantity: Decimal; pieces: Decimal };
+}
 
 export interface DistributedReceiptItem {
   id: string;
@@ -49,13 +63,13 @@ export class GoodsReceiptLinesDomainService {
   // Puts part of a draft item's accepted quantity at a location, in one of its lots when it is lot-tracked
   async addLine(
     item: DistributedReceiptItem,
-    dto: AddGoodsReceiptLineDto,
-    primaryUomQty: number,
+    dto: Omit<AddGoodsReceiptLineDto, 'quantity' | 'pieces'>,
+    held: LineQuantity,
   ): Promise<CreateResponseDto<GoodsReceiptLineDto>> {
     const goodsReceiptLotId = dto.goodsReceiptLotId ?? null;
     await this.assertLotFitsItem(item, goodsReceiptLotId);
-    this.assertQuantityAllowed(item, dto.quantity);
-    await this.assertWithinAcceptedQuantity(item, dto.quantity);
+    this.assertQuantityAllowed(item, held.quantity);
+    await this.assertWithinAcceptedQuantity(item, held.quantity);
     await this.assertLocationFree(item.id, { goodsReceiptLotId, locationId: dto.locationId });
 
     const created = await this.repository.create({
@@ -63,8 +77,9 @@ export class GoodsReceiptLinesDomainService {
       siteId: item.siteId,
       goodsReceiptLotId,
       locationId: dto.locationId,
-      quantity: dto.quantity,
-      primaryUomQty,
+      quantity: held.quantity,
+      primaryUomQty: held.primaryUomQty,
+      packQty: held.pieces,
     });
     await this.refreshIsBalanced(created.id, item.tracking);
 
@@ -79,19 +94,25 @@ export class GoodsReceiptLinesDomainService {
   // Moves a line of a draft item to another lot or location, or changes its quantity
   async updateLine(
     item: DistributedReceiptItem,
-    dto: UpdateGoodsReceiptLineDto,
-    primaryUomQty: number | undefined,
+    dto: Omit<UpdateGoodsReceiptLineDto, 'quantity' | 'pieces'>,
+    held: LineQuantity | undefined,
   ): Promise<SuccessResponseDto> {
     const line = await this.findOnItemOrThrow(item.id, dto.lineId);
     const goodsReceiptLotId = dto.goodsReceiptLotId === undefined ? line.goodsReceiptLotId : dto.goodsReceiptLotId;
     const locationId = dto.locationId ?? line.locationId;
-    const quantity = dto.quantity ?? line.quantity;
+    const quantity = held ? held.quantity : line.quantity;
     await this.assertLotFitsItem(item, goodsReceiptLotId);
     this.assertQuantityAllowed(item, quantity);
     await this.assertWithinAcceptedQuantity(item, quantity, line.id);
     await this.assertLocationFree(item.id, { goodsReceiptLotId, locationId }, line.id);
 
-    await this.repository.update(line.id, { goodsReceiptLotId, locationId, quantity, primaryUomQty });
+    await this.repository.update(line.id, {
+      goodsReceiptLotId,
+      locationId,
+      quantity,
+      primaryUomQty: held?.primaryUomQty,
+      packQty: held?.pieces,
+    });
     await this.refreshIsBalanced(line.id, item.tracking);
 
     this.logger.log(`Updated line ${line.id} on goods receipt item ${item.id}`);
@@ -148,6 +169,20 @@ export class GoodsReceiptLinesDomainService {
     const line = await this.repository.findOnItem(itemId, lineId);
     if (!line) throw new NotFoundException('Goods receipt line not found.');
     return line;
+  }
+
+  // Returns what a lot of a receipt item was measured at and what of it no line holds yet, leaving out one line when
+  // given; none for a lot that was not measured
+  async findUnplaced(itemId: string, lotId: string, excludeLineId?: string): Promise<UnplacedLot | null> {
+    const lot = await this.repository.findLotSize(itemId, lotId, excludeLineId);
+    if (!lot || lot.uomId === null || lot.uomQty === null || lot.primaryUomQty === null) return null;
+    return {
+      size: { uomId: lot.uomId, uomQty: lot.uomQty, primaryUomQty: lot.primaryUomQty },
+      held: {
+        quantity: new Decimal(lot.primaryUomQty).minus(lot.placedQuantity),
+        pieces: new Decimal(lot.uomQty).minus(lot.placedPieces),
+      },
+    };
   }
 
   // Returns every line of a receipt item with its location and lot, for landing them in stock

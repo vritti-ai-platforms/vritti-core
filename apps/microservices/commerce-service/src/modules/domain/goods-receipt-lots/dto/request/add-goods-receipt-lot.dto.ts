@@ -1,6 +1,8 @@
+import { BatchSizeDto } from '@domain/uom-conversions/dto/request/batch-size.dto';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator';
 
 export class AddGoodsReceiptLotDto {
   @IsUUID('7')
@@ -25,4 +27,10 @@ export class AddGoodsReceiptLotDto {
   @IsOptional()
   @IsCurrency()
   mrp?: CurrencyAmountDto | null;
+
+  // What the batch was measured at, for an item with a unit whose size varies by batch
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BatchSizeDto)
+  size?: BatchSizeDto;
 }

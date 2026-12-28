@@ -1,86 +1,91 @@
-import type { CreateResponse, TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodNumericField, zodResolver } from '@vritti/quantum-ui/zod';
-import type { Resolver } from 'react-hook-form';
+import type { CreateResponse } from '@vritti/quantum-ui/types/api-response';
+import { z, zodNumericField } from '@vritti/quantum-ui/zod';
 
 export const UomKindValues = {
   BASE: 'base',
   DERIVED: 'derived',
+  // A packing unit that is not itself a number of another one
+  PACKING: 'packing',
 } as const;
 
 export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
 
-const positiveInt = zodNumericField({ positive: true, integer: true });
+// The largest number either side of a unit's size takes
+const MAX_UOM_QTY = 2_147_483_647;
 
-const _uomFormSchema = z
-  .object({
-    name: z.string().min(1, 'Name is required').max(50),
-    symbol: z.string().min(1, 'Symbol is required').max(10),
-    kind: z.enum([UomKindValues.BASE, UomKindValues.DERIVED]),
-    baseUnitId: z.uuid().optional(),
-    baseUomQty: positiveInt.optional().catch(undefined),
-    uomQty: positiveInt.optional().catch(undefined),
-    allowDecimal: z.boolean().default(false),
-  })
-  .superRefine((data, ctx) => {
-    if (data.kind === 'derived') {
-      if (!data.baseUnitId) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['baseUnitId'],
-          message: 'Pick a base unit',
-        });
-      }
-      if (!data.baseUomQty || data.baseUomQty <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['baseUomQty'],
-          message: 'Count is required',
-        });
-      }
-      if (!data.uomQty || data.uomQty <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['uomQty'],
-          message: 'Count is required',
-        });
-      }
-    }
+// The most decimals a quantity in a unit can have
+export const MAX_UOM_DECIMALS = 3;
+
+const sizeQuantity = zodNumericField({ positive: true, integer: true, max: MAX_UOM_QTY });
+
+const decimalsField = zodNumericField({ integer: true, min: 0, max: MAX_UOM_DECIMALS });
+
+const ownUnitFields = {
+  name: z.string({ error: 'Name is required' }).trim().min(1, 'Name is required').max(50),
+  symbol: z.string({ error: 'Symbol is required' }).trim().min(1, 'Symbol is required').max(10),
+  unCode: z
+    .string()
+    .trim()
+    .regex(/^([A-Z0-9]{2,3})?$/, 'Two or three capital letters or numbers')
+    .optional(),
+  uomQty: sizeQuantity.optional(),
+  baseUomQty: sizeQuantity.optional(),
+  decimals: decimalsField,
+};
+
+// Asks for both sides of a unit's size where it is sized in another unit
+function requireSize(data: { uomQty?: number | null; baseUomQty?: number | null }, ctx: z.RefinementCtx) {
+  if (!data.uomQty) ctx.addIssue({ code: 'custom', path: ['uomQty'], message: 'Quantity is required' });
+  if (!data.baseUomQty) ctx.addIssue({ code: 'custom', path: ['baseUomQty'], message: 'Quantity is required' });
+}
+
+// Builds the form of a new unit: sized always, or for a packing unit only once it is a number of another one
+export function buildCreateUomSchema({ isSized }: { isSized: boolean }) {
+  return z.object({ ...ownUnitFields, baseUnitId: z.uuid().optional() }).superRefine((data, ctx) => {
+    if (isSized || data.baseUnitId !== undefined) requireSize(data, ctx);
   });
+}
 
-export type UomFormData = {
+export type CreateUomFormData = z.infer<ReturnType<typeof buildCreateUomSchema>>;
+
+// Builds the edit form of an own unit, whose size is asked for while it has one
+export function buildUpdateOwnUomSchema({ isSized }: { isSized: boolean }) {
+  return z.object(ownUnitFields).superRefine((data, ctx) => {
+    if (isSized) requireSize(data, ctx);
+  });
+}
+
+export type UpdateOwnUomFormData = z.infer<ReturnType<typeof buildUpdateOwnUomSchema>>;
+
+// A unit of the standard list keeps its name, symbol and size; only its decimals change
+export const updateStandardUomSchema = z.object({ decimals: decimalsField });
+
+export type UpdateStandardUomFormData = z.infer<typeof updateStandardUomSchema>;
+
+export type CreateUomResponse = CreateResponse<UomData>;
+
+export interface CreateUomData {
+  // The key of its measure; left out for a packing unit
+  measure?: string;
   name: string;
   symbol: string;
-  kind: UomKind;
+  unCode?: string;
   baseUnitId?: string;
   baseUomQty?: number;
   uomQty?: number;
-  allowDecimal: boolean;
-};
-
-export const uomFormResolver = zodResolver(_uomFormSchema) as unknown as Resolver<UomFormData>;
-
-export type CreateUomResponse = CreateResponse<UomData>;
-export type UomTableResponse = TableResponse<UomData>;
-
-export interface CreateUomData {
-  name: string;
-  symbol: string;
-  dimensionId: string;
-  baseUnitId?: string | null;
-  baseUomQty?: number;
-  uomQty?: number;
-  allowDecimal: boolean;
+  decimals: number;
 }
 
 export interface UpdateUomData {
   name?: string;
   symbol?: string;
+  unCode?: string | null;
   baseUomQty?: number;
   uomQty?: number;
-  allowDecimal?: boolean;
+  decimals?: number;
 }
 
-export type UomSelectSource = 'id' | 'name' | 'symbol' | 'dimensionId';
+export type UomSelectSource = 'id' | 'name' | 'symbol' | 'measureId';
 
 export type UomSelectSort = 'name' | 'symbol';
 
@@ -88,7 +93,7 @@ export type ItemUnitSelectSort = 'size' | 'name';
 
 export interface UomSelectFields {
   symbol: string;
-  allowDecimal: boolean;
+  decimals: number;
 }
 
 export interface ItemUnitSelectFields extends UomSelectFields {
@@ -104,17 +109,34 @@ export const UomPickerModeValues = {
   QUOTATION: 'quotation',
 } as const;
 
-export interface UomData {
+// The organization's own unit that repeats a standard one it has not turned on
+export interface OwnUomTwin {
   id: string;
   name: string;
   symbol: string;
-  dimensionId: string;
+  // Whether turning the standard one on takes it over; it is refused otherwise
+  sameSize: boolean;
+}
+
+export interface UomData {
+  // Null for a unit of the standard list that is not turned on
+  id: string | null;
+  unCode: string | null;
+  measureId: string | null;
+  name: string;
+  symbol: string;
+  isStandard: boolean;
+  isOn: boolean;
+  // Whether it is sized in no other unit
+  isMain: boolean;
   baseUnitId: string | null;
-  baseUnitSymbol: string | null;
+  baseSymbol: string | null;
+  // uomQty of it are worth baseUomQty of the unit it is sized in
   baseUomQty: number;
   uomQty: number;
-  allowDecimal: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
-  createdAt: string;
+  // What is added to a reading before its size applies (°F, K); null for any other unit
+  baseOffset: number | null;
+  decimals: number;
+  isUsed: boolean;
+  ownTwin: OwnUomTwin | null;
 }

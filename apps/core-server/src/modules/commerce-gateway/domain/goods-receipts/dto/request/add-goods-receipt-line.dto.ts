@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsUUID, Min, ValidateIf } from 'class-validator';
 
 export class AddGoodsReceiptLineDto {
   @ApiPropertyOptional({
@@ -14,10 +14,21 @@ export class AddGoodsReceiptLineDto {
   @IsUUID('7')
   locationId: string;
 
-  @ApiProperty({
-    description: 'Quantity received for this line. For tracking=serial, pass 0 — quantity grows as serials are added.',
+  @ApiPropertyOptional({
+    description:
+      'Quantity received for this line, required unless pieces are given. For tracking=serial, pass 0 — quantity grows as serials are added.',
   })
+  @ValidateIf((dto: AddGoodsReceiptLineDto) => dto.pieces === undefined)
   @IsNumber()
   @Min(0)
-  quantity: number;
+  quantity?: number;
+
+  @ApiPropertyOptional({
+    description: 'How many whole pieces, for an item counted in pieces of its own weight and entered in another unit',
+    type: Number,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  pieces?: number;
 }

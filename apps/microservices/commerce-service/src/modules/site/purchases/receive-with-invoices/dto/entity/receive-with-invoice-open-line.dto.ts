@@ -1,6 +1,7 @@
 import type { OrderingAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
 import type { PurchaseOrderRow } from '@domain/purchase-orders/repositories/purchase-orders.repository';
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { type InventoryTracking, InventoryTrackingValues } from '@/db/schema';
@@ -24,6 +25,8 @@ export class ReceiveWithInvoiceOpenLineDto {
   receivedQty: number;
   openQty: number;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   isPriced: boolean;
   // Why receiving it is refused: it is not on a purchase order yet, so receiving would order an item the site has blocked
   // buying; null when it may be received
@@ -52,6 +55,7 @@ export class ReceiveWithInvoiceOpenLineDto {
     dto.openQty = inUnit(openPrimaryQty).toNumber();
     dto.receivedQty = Decimal.max(0, new Decimal(row.uomQty).minus(dto.openQty)).toNumber();
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice ?? 0n, row.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, row.currencyCode);
     dto.isPriced = row.unitPrice !== null;
     dto.orderBlockedReason = row.purchasingBlockedReason;
     return dto;
@@ -88,6 +92,7 @@ export class ReceiveWithInvoiceOpenLineDto {
     dto.receivedQty = inUnit(line.receivedPrimaryQty).toNumber();
     dto.openQty = Decimal.max(0, inUnit(due.minus(line.receivedPrimaryQty).minus(pendingPrimaryQty))).toNumber();
     dto.unitPrice = CurrencyAmountDto.from(line.unitPrice, line.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(line, line.currencyCode);
     dto.isPriced = true;
     dto.orderBlockedReason = null;
     return dto;

@@ -172,7 +172,7 @@ export const OpeningNoneContent = ({ adjustment, isDraft }: OpeningNoneContentPr
           <AddOpeningLineForm
             adjustmentId={adjustment.id}
             inventoryItemId={adjustment.inventoryItemId}
-            primaryUomId={adjustment.inventoryItemUomId}
+            defaultUomId={adjustment.inventoryItemUomId}
             stockAdjustmentLotId={null}
             tracking="QUANTITY"
             onSuccess={close}

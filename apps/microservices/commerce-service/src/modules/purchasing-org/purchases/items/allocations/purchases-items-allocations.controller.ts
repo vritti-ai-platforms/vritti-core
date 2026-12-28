@@ -7,6 +7,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
+import type { AllocationOrderMultipleDto } from '@/modules/purchasing-org/purchases/items/allocations/dto/entity/allocation-order-multiple.dto';
 import type { PurchaseItemAllocationRowDto } from '@/modules/purchasing-org/purchases/items/allocations/dto/entity/purchase-item-allocation-row.dto';
 import { AllocatePurchaseItemDto } from './dto/request/allocate-purchase-item.dto';
 import { AllocateToPreferredDto } from './dto/request/allocate-to-preferred.dto';
@@ -74,6 +75,17 @@ export class PurchasesItemsAllocationsController {
     const { id, itemId, siteTaxContexts, ...state } = data;
     this.logger.log(`po.purchases.items.allocations.table — id: ${id}, item: ${itemId}`);
     return this.service.findForItemTable(id, itemId, state, sites, { siteTaxContexts, workspace: headers });
+  }
+
+  // Returns the step a supplier sells a purchase item in at the item's site, per unit
+  @MessagePattern({ cmd: 'po.purchases.items.allocations.orderMultiples' })
+  orderMultiples(
+    @Payload() data: { id: string; itemId: string; supplierId: string },
+  ): Promise<AllocationOrderMultipleDto[]> {
+    this.logger.log(
+      `po.purchases.items.allocations.orderMultiples — id: ${data.id}, item: ${data.itemId}, supplier: ${data.supplierId}`,
+    );
+    return this.service.findOrderMultiples(data.id, data.itemId, data.supplierId);
   }
 
   // Removes an allocation of an unreleased item

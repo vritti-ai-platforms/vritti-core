@@ -1,16 +1,16 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddSupplierItem } from '@/hooks/organization/suppliers';
-import { type AddSupplierItemFormData, addSupplierItemSchema } from '@/schemas/suppliers';
+import { type AddSupplierItemFormData, buildAddSupplierItemSchema } from '@/schemas/suppliers';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
-import { UomSelector } from '@/selectors/uom';
+import { type UomOption, UomSelector } from '@/selectors/uom';
 
 interface AddSupplierItemDialogProps {
   supplierId: string;
@@ -26,8 +26,11 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
+  // The picked unit, whose decimals the quantity keeps to
+  const unitPicker = useContextState<UomOption>({});
+  const decimals = unitPicker.selectedOption?.additionals.decimals;
   const form = useForm<AddSupplierItemFormData>({
-    resolver: zodResolver(addSupplierItemSchema),
+    resolver: zodResolver(buildAddSupplierItemSchema({ decimals })),
     defaultValues: {
       supplierItemCode: '',
       supplierItemName: '',
@@ -36,7 +39,6 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
 
   const addMutation = useAddSupplierItem(supplierId, { onSuccess });
   const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
-  const [allowDecimal, setAllowDecimal] = useState(true);
 
   return (
     <Form
@@ -73,7 +75,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
               placeholder="Select unit"
               inventoryItemId={inventoryItemId}
               supplierId={supplierId}
-              onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
+              context={unitPicker}
             />
           ) : (
             <UomSelector name="uomId" label="Unit of Measure" placeholder="Select inventory item first" disabled />
@@ -101,7 +103,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
             label="Min Order Qty"
             type="number"
             positive
-            integer={!allowDecimal}
+            decimals={decimals}
             placeholder="e.g. 10"
             description="The least the supplier sells per order, in this unit"
           />

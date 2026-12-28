@@ -42,6 +42,8 @@ export const purchaseItemAllocations = commerceSchema.table(
     primaryUomQty: decimal('primary_uom_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }),
+    contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
     isManualPrice: boolean('is_manual_price').notNull().default(false),
     priceSource: linePriceSourceEnum('price_source'),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
@@ -62,6 +64,10 @@ export const purchaseItemAllocations = commerceSchema.table(
     index('idx_purchase_item_allocations_supplier').on(table.supplierId),
     index('idx_purchase_item_allocations_quotation_item').on(table.supplierQuotationItemId),
     check('purchase_item_allocations_qty_chk', sql`${table.uomQty} > 0 AND ${table.primaryUomQty} > 0`),
+    check(
+      'purchase_item_allocations_content_price_chk',
+      sql`(${table.contentUomId} IS NULL) = (${table.contentUnitPrice} IS NULL) AND (${table.contentUnitPrice} IS NULL OR ${table.contentUnitPrice} > 0)`,
+    ),
     check(
       'purchase_item_allocations_scheme_chk',
       sql`(${table.schemeBuyQty} IS NULL) = (${table.schemeFreeQty} IS NULL)`,
@@ -103,10 +109,10 @@ export function paidQtyToCover(
   buyQty: number | null | undefined,
   freeQty: number | null | undefined,
   hasScheme: boolean | null | undefined,
-  exact = false,
+  decimals = 0,
 ): Decimal {
   const wanted = Decimal.max(new Decimal(wantedQty), 0);
-  const round = (qty: Decimal) => (exact ? qty.toDecimalPlaces(3, Decimal.ROUND_UP) : qty.ceil());
+  const round = (qty: Decimal) => qty.toDecimalPlaces(decimals, Decimal.ROUND_UP);
   if (!hasScheme || !buyQty || buyQty <= 0 || !freeQty || freeQty <= 0) return round(wanted);
   const block = new Decimal(buyQty).plus(freeQty);
   const blocks = wanted.dividedToIntegerBy(block);

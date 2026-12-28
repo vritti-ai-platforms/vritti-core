@@ -1,4 +1,5 @@
 import { createStore, type StoreApi, useStore } from '@vritti/quantum-ui/store';
+import { decimalsMessage, fitsDecimals } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { createContext, useContext, useState } from 'react';
 import type { PurchaseItemCandidateRow } from '@/schemas/purchases';
@@ -19,7 +20,7 @@ type CandidateQuantitiesStore = StoreApi<CandidateQuantitiesState>;
 export function quantityIssue(row: PurchaseItemCandidateRow, primaryQty: number | null): string | null {
   if (primaryQty === null) return 'Quantity needed';
   if (primaryQty <= 0) return 'Enter a quantity above 0';
-  if (!row.uomAllowDecimal && !Number.isInteger(primaryQty)) return 'Whole units only';
+  if (!fitsDecimals(primaryQty, row.uomDecimals)) return decimalsMessage(row.uomDecimals);
   return null;
 }
 

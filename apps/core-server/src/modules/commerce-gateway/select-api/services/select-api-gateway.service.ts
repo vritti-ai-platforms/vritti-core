@@ -34,7 +34,6 @@ import {
 import type { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import type { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import type { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
-import type { UOM_DIMENSION_SELECT_MODES } from '@commerce/uom/dto/request/uom-dimensions-select-query.dto';
 import type { UOM_SELECT_MODES } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { SiteDomainService } from '@domain/site/services/site.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -369,10 +368,10 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.uom', query);
   }
 
-  // Returns unit of measure dimension options for select dropdowns
-  selectUomDimensions(query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>): Promise<SelectQueryResult> {
-    this.logger.log(`select.uomDimensions — ${query.mode}`);
-    return this.nats.send<SelectQueryResult>('commerce', 'select.uomDimensions', query);
+  // Returns the standard list's measures and the organization's own as options, each under its key
+  selectUomMeasures(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.uomMeasures');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.uomMeasures', query);
   }
 
   // Returns supplier options, narrowed to the suppliers enrolled at one of the legal entity's sites when one is named

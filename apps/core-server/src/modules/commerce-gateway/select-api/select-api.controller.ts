@@ -25,7 +25,6 @@ import { SUPPLIER_SELECT_MODES } from '@commerce/suppliers/dto/request/suppliers
 import { TaxComponentsSelectQueryDto } from '@commerce/tax-components/dto/request/tax-components-select-query.dto';
 import { TaxGroupsSelectQueryDto } from '@commerce/tax-groups/dto/request/tax-groups-select-query.dto';
 import { TaxJurisdictionSelectQueryDto } from '@commerce/tax-jurisdictions/dto/request/tax-jurisdiction-select-query.dto';
-import { UOM_DIMENSION_SELECT_MODES } from '@commerce/uom/dto/request/uom-dimensions-select-query.dto';
 import { UOM_SELECT_MODES } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { Controller, Get, Logger, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -80,7 +79,7 @@ import {
   ApiTaxComponentsSelect,
   ApiTaxGroupsSelect,
   ApiTaxJurisdictionsSelect,
-  ApiUomDimensionsSelect,
+  ApiUomMeasuresSelect,
   ApiUomSelect,
 } from './docs/select-api.docs';
 import { INVENTORY_ITEM_MRP_SELECT_MODES } from './dto/inventory-item-mrps-select-query.dto';
@@ -492,14 +491,11 @@ export class SelectApiController {
     return this.service.selectUom(query);
   }
 
-  // Returns unit of measure dimension options for select dropdowns
-  @Get('uom-dimensions')
-  @ApiUomDimensionsSelect()
-  @ApiSelectModes(UOM_DIMENSION_SELECT_MODES)
-  selectUomDimensions(
-    @SelectModeQuery(UOM_DIMENSION_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>,
-  ): Promise<SelectQueryResult> {
-    this.logger.log('GET /commerce-api/select-api/uom-dimensions');
-    return this.service.selectUomDimensions(query);
+  // Returns the standard list's measures and the organization's own as options, each under its key
+  @Get('uom-measures')
+  @ApiUomMeasuresSelect()
+  selectUomMeasures(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/uom-measures');
+    return this.service.selectUomMeasures(query);
   }
 }

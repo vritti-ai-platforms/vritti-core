@@ -25,7 +25,7 @@ import {
 import { AddPackageMaterialDialog } from '../../forms/packing/AddPackageMaterialDialog';
 import { type RestockAction, RestockMaterialDialog } from '../../forms/packing/RestockMaterialDialog';
 import { SealPackageDialog } from '../../forms/packing/SealPackageDialog';
-import { amountText, packageTypeName } from '../outbound-delivery-packing';
+import { amountWithWeight, packageTypeName } from '../outbound-delivery-packing';
 import { MaterialQuantityStepper } from './MaterialQuantityStepper';
 
 // Material used less of, which asks where what is taken out goes
@@ -126,7 +126,7 @@ export const PackageDetail: React.FC<PackageDetailProps> = ({
       {
         accessorKey: 'quantity',
         header: 'Quantity',
-        cell: ({ row }) => <StringCell value={amountText(fmt, row.original.quantity, row.original.uomSymbol)} mono />,
+        cell: ({ row }) => <StringCell value={amountWithWeight(fmt, row.original)} mono />,
       },
       {
         id: 'actions',

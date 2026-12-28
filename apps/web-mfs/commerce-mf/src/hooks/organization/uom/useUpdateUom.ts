@@ -6,7 +6,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { UpdateUomData } from '@/schemas/uom';
 import { updateUom } from '@/services/organization/uom.service';
 
-// Updates a UOM and invalidates the UOM table
+// Updates a unit and refreshes what lists units
 export function useUpdateUom(
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, { id: string; data: UpdateUomData }>, 'mutationFn'>,
 ) {

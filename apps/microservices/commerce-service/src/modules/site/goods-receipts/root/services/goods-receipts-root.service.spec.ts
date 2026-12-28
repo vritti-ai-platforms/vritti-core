@@ -126,6 +126,7 @@ describe('GoodsReceiptsService.createFromDelivery', () => {
       expiryDate: '2027-06-30T00:00:00Z',
       mrp: 12000n,
       mrpCurrencyCode: 'INR',
+      size: null,
     };
     const { service, addTransitLots } = setup(delivery({ source: 'SHIPPED' }), [deliveryLine()], [lot]);
     await service.createFromDelivery(dto, 'INR');

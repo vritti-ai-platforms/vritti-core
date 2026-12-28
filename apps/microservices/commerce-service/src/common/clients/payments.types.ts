@@ -122,3 +122,22 @@ export interface PayoutChannelRowDto {
   createdAt: string;
   updatedAt: string;
 }
+
+export const PaymentPartRefundStatusValues = {
+  PENDING: 'PENDING',
+  REFUNDED: 'REFUNDED',
+  FAILED: 'FAILED',
+} as const;
+export type PaymentPartRefundStatus =
+  (typeof PaymentPartRefundStatusValues)[keyof typeof PaymentPartRefundStatusValues];
+
+export interface PaymentPartRefundDto {
+  id: string;
+  paymentIntentId: string;
+  referenceId: string;
+  amount: PaymentMoney;
+  status: PaymentPartRefundStatus;
+  providerRefundId: string | null;
+  failureMessage: string | null;
+  refundedAt: string | null;
+}

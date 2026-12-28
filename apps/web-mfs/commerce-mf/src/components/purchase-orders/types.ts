@@ -95,6 +95,7 @@ export type UsePurchaseOrderDeliveryCosts = (id: string) => {
 };
 export type UseAddPurchaseOrderDeliveryCost = Mutation<SuccessResponse, AddPurchaseOrderDeliveryCostVars>;
 export type UseUpdatePurchaseOrderDeliveryCost = Mutation<SuccessResponse, UpdatePurchaseOrderDeliveryCostVars>;
+export type UseWorkOutDeliveryCostsAgain = Mutation<SuccessResponse, string>;
 export type UseSetDeliveryCostReceiptPayee = Mutation<SuccessResponse, SetDeliveryCostReceiptPayeeVars>;
 export type UseRemovePurchaseOrderDeliveryCost = Mutation<SuccessResponse, PurchaseOrderDeliveryCostRef>;
 export type UsePurchaseOrderScheduleLineAction = Mutation<SuccessResponse, PurchaseOrderScheduleLineRef>;

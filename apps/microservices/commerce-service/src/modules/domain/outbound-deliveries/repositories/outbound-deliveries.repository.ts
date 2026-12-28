@@ -34,6 +34,8 @@ export interface OutboundDeliveryItemSource {
   orderNumber: string | null;
   purchaseOrderId: string | null;
   poNumber: string | null;
+  // So many of the PO line's unit come to so many of the item's stock unit; null on a line of a sale
+  orderedStockPerUnit: { uomQty: number; primaryUomQty: number } | null;
 }
 
 export type OutboundDeliveryItemRow = OutboundDeliveryItem & OutboundDeliveryItemSource;
@@ -152,14 +154,15 @@ export class OutboundDeliveriesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Every line of a delivery with the order or PO it is for, in the order they joined
-  findItemRows(deliveryId: string): Promise<OutboundDeliveryItemRow[]> {
-    return this.db
+  async findItemRows(deliveryId: string): Promise<OutboundDeliveryItemRow[]> {
+    const rows = await this.db
       .select({
         ...getColumns(outboundDeliveryItems),
         orderId: orders.id,
         orderNumber: orders.orderNumber,
         purchaseOrderId: purchaseOrders.id,
         poNumber: purchaseOrders.poNumber,
+        orderedStockPerUnit: { uomQty: purchaseOrderItems.uomQty, primaryUomQty: purchaseOrderItems.primaryUomQty },
       })
       .from(outboundDeliveryItems)
       .leftJoin(orderItems, eq(orderItems.id, outboundDeliveryItems.orderItemId))
@@ -168,6 +171,7 @@ export class OutboundDeliveriesDomainRepository extends PrimaryBaseRepository<ty
       .leftJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
       .where(eq(outboundDeliveryItems.outboundDeliveryId, deliveryId))
       .orderBy(asc(outboundDeliveryItems.createdAt), asc(outboundDeliveryItems.id));
+    return rows;
   }
 
   // What a delivery to another of our sites moves and bills by

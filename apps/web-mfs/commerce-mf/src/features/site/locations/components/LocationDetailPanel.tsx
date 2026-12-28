@@ -12,6 +12,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Boxes, Eye, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { StockQuantityText } from '@/components/inventory-items/StockQuantityText';
 import {
   LOCATION_CHILDREN_TABLE_KEY,
   LOCATION_ITEMS_TABLE_KEY,
@@ -317,14 +318,22 @@ const LocationItemsSection: React.FC<LocationItemsSectionProps> = ({ locationId 
         accessorKey: 'totalQuantity',
         header: 'Quantity',
         cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.totalQuantity).primary}</span>
+          <StockQuantityText
+            quantity={row.original.display.totalQuantity}
+            packQty={row.original.packQty}
+            packUomSymbol={row.original.packUomSymbol}
+          />
         ),
       },
       {
         accessorKey: 'availableQuantity',
         header: 'Available',
         cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.availableQuantity).primary}</span>
+          <StockQuantityText
+            quantity={row.original.display.availableQuantity}
+            packQty={row.original.availablePackQty}
+            packUomSymbol={row.original.packUomSymbol}
+          />
         ),
       },
       {

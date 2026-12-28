@@ -1,221 +1,329 @@
-import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
-import type { Uom } from '@/db/schema';
+import { ConflictException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
+import type { Uom, UomMeasure } from '@/db/schema';
 import type { UomDomainRepository } from '../repositories/uom.repository';
+import type { UomMeasuresDomainRepository } from '../repositories/uom-measures.repository';
 import { UomDomainService } from './uom.service';
+import { UomMeasuresDomainService } from './uom-measures.service';
 
-beforeAll(() => Logger.overrideLogger(false));
+// An organization's units and measures held in memory, read and written through the real services
+function setup() {
+  const units: Uom[] = [];
+  const measures: UomMeasure[] = [];
+  const used = new Set<string>();
+  const id = (list: unknown[], prefix: string) =>
+    `00000000-0000-7000-8000-${prefix}${String(list.length + 1).padStart(11, '0')}`;
+  const clean = (values: object) =>
+    Object.fromEntries(Object.entries(values).filter(([, value]) => value !== undefined));
+  const baseSymbolOf = (unit: Uom) => units.find((row) => row.id === unit.baseUnitId)?.symbol ?? null;
 
-const unit = (overrides: Partial<Uom>): Uom => ({
-  id: 'u',
-  organizationId: 'org-1',
-  dimensionId: 'weight',
-  name: 'Unit',
-  symbol: 'u',
-  baseUnitId: null,
-  baseUomQty: 1,
-  uomQty: 1,
-  allowDecimal: true,
-  createdAt: new Date('2026-12-01T00:00:00Z'),
-  ...overrides,
-});
-
-const kg = unit({ id: 'kg', name: 'Kilogram', symbol: 'kg' });
-const g = unit({ id: 'g', name: 'Grams', symbol: 'g' });
-const mg = unit({ id: 'mg', name: 'Milligram', symbol: 'mg', baseUnitId: 'g', uomQty: 1000, baseUomQty: 1 });
-const quintal = unit({ id: 'q', name: 'Quintal', symbol: 'q', baseUnitId: 'kg', uomQty: 1, baseUomQty: 100 });
-
-const weight = { id: 'weight', name: 'Weight', isPhysical: true };
-const count = { id: 'count', name: 'Count', isPhysical: false };
-
-function setup(options: {
-  units?: Uom[];
-  referenced?: string[];
-  conversions?: Awaited<ReturnType<UomDomainRepository['findConversionsAmong']>>;
-  itemConversions?: Awaited<ReturnType<UomDomainRepository['findItemConversionsOn']>>;
-  fractionalItems?: number;
-  itemsWithFractionalRecords?: string[];
-  wholePrimaryUnits?: Awaited<ReturnType<UomDomainRepository['findWholePrimaryUnits']>>;
-}) {
-  const units = options.units ?? [kg, g, mg, quintal];
-  const byId = new Map(units.map((row) => [row.id, row]));
-  const update = jest.fn((id: string, data: Partial<Uom>) => Promise.resolve({ ...byId.get(id), ...data }));
-  const create = jest.fn((data: Partial<Uom>) => Promise.resolve(unit({ id: 'new', ...data })));
   const repository = {
-    findById: jest.fn((id: string) => Promise.resolve(byId.get(id))),
-    findBySymbol: jest.fn().mockResolvedValue(undefined),
-    findBaseUnitsOfDimension: jest.fn((dimensionId: string) =>
-      Promise.resolve(units.filter((row) => row.dimensionId === dimensionId && row.baseUnitId === null)),
+    create: jest.fn(async (values: Partial<Uom>) => {
+      const unit = {
+        id: id(units, 'a'),
+        measureId: null,
+        baseUnitId: null,
+        unCode: null,
+        baseOffset: null,
+        isStandard: false,
+        ...clean(values),
+      } as Uom;
+      units.push(unit);
+      return unit;
+    }),
+    update: jest.fn(async (unitId: string, values: Partial<Uom>) => {
+      const index = units.findIndex((unit) => unit.id === unitId);
+      units[index] = { ...units[index], ...clean(values) } as Uom;
+      return units[index];
+    }),
+    delete: jest.fn(async (unitId: string) => {
+      units.splice(
+        units.findIndex((unit) => unit.id === unitId),
+        1,
+      );
+    }),
+    findById: jest.fn(async (unitId: string) => units.find((unit) => unit.id === unitId)),
+    findStandard: jest.fn(async (unCode: string) => units.find((unit) => unit.isStandard && unit.unCode === unCode)),
+    findBySymbol: jest.fn(async (symbol: string) => units.find((unit) => unit.symbol === symbol)),
+    findMainUnitOf: jest.fn(async (measureId: string) =>
+      units.find((unit) => unit.measureId === measureId && unit.baseUnitId === null),
     ),
-    findDerivedUnits: jest.fn((baseUnitId: string) =>
-      Promise.resolve(units.filter((row) => row.baseUnitId === baseUnitId)),
+    findOwnOf: jest.fn(async (measureId: string | null) =>
+      units.filter((unit) => !unit.isStandard && unit.measureId === measureId),
     ),
-    findConversionsAmong: jest.fn().mockResolvedValue(options.conversions ?? []),
-    findItemConversionsOn: jest.fn().mockResolvedValue(options.itemConversions ?? []),
-    findWholePrimaryUnits: jest.fn().mockResolvedValue(options.wholePrimaryUnits ?? []),
-    isReferenced: jest.fn((id: string) => Promise.resolve((options.referenced ?? []).includes(id))),
-    countItemsWithFractionalConversions: jest.fn().mockResolvedValue(options.fractionalItems ?? 0),
-    transaction: jest.fn((run: () => Promise<unknown>) => run()),
-    findItemsWithFractionalRecords: jest.fn().mockResolvedValue(options.itemsWithFractionalRecords ?? []),
-    update,
-    create,
-  } as unknown as UomDomainRepository;
-  return { service: new UomDomainService(repository), update, create };
+    findWithUse: jest.fn(async (filter: { id?: string; measureId?: string | null }) =>
+      units
+        .filter((unit) => (filter.id === undefined ? unit.measureId === filter.measureId : unit.id === filter.id))
+        .map((unit) => ({ unit, baseSymbol: baseSymbolOf(unit), isUsed: used.has(unit.id) })),
+    ),
+    findDerivedSymbols: jest.fn(async (unitId: string) =>
+      units.filter((unit) => unit.baseUnitId === unitId).map((unit) => unit.symbol),
+    ),
+    isReferenced: jest.fn(async (unitId: string) => used.has(unitId)),
+    findPlacesOverDecimals: jest.fn(async (): Promise<string[]> => []),
+    findItemsNeedingDecimals: jest.fn(async (): Promise<string[]> => []),
+  };
+
+  const measuresRepository = {
+    create: jest.fn(async (values: Partial<UomMeasure>) => {
+      const measure = { id: id(measures, 'b'), standardCode: null, ...values } as UomMeasure;
+      measures.push(measure);
+      return measure;
+    }),
+    update: jest.fn(async (measureId: string, values: Partial<UomMeasure>) => {
+      const index = measures.findIndex((measure) => measure.id === measureId);
+      measures[index] = { ...measures[index], ...values } as UomMeasure;
+      return measures[index];
+    }),
+    delete: jest.fn(async (measureId: string) => {
+      measures.splice(
+        measures.findIndex((measure) => measure.id === measureId),
+        1,
+      );
+    }),
+    findById: jest.fn(async (measureId: string) => measures.find((measure) => measure.id === measureId)),
+    findByStandardCode: jest.fn(async (code: string) => measures.find((measure) => measure.standardCode === code)),
+    findByName: jest.fn(async (name: string) =>
+      measures.find((measure) => measure.name.toLowerCase() === name.toLowerCase()),
+    ),
+    isReferenced: jest.fn(async (measureId: string) => units.some((unit) => unit.measureId === measureId)),
+  };
+
+  const unitsRepository = repository as unknown as UomDomainRepository;
+  const measuresService = new UomMeasuresDomainService(
+    measuresRepository as unknown as UomMeasuresDomainRepository,
+    unitsRepository,
+  );
+  const service = new UomDomainService(unitsRepository, measuresService);
+  return { service, measuresService, repository, units, measures, used };
 }
 
-describe('UomDomainService physical dimensions', () => {
-  it('refuses a second base unit in a physical dimension, naming the base to derive from', async () => {
-    const { service, create } = setup({ units: [kg] });
-    await expect(
-      service.create({ dimensionId: 'weight', name: 'Grams', symbol: 'g', allowDecimal: true }, weight),
-    ).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'One Base Unit',
-        errors: [{ field: 'baseUnitId', message: 'Derive it from kg' }],
-      }),
-    });
-    expect(create).not.toHaveBeenCalled();
+const symbols = (units: Uom[]) => units.map((unit) => unit.symbol);
+
+describe('UomDomainService.turnOn', () => {
+  it('adds the main unit and the measure with the first unit that needs them', async () => {
+    const { service, units, measures } = setup();
+    const turnedOn = await service.turnOn('GRM');
+    expect(turnedOn.map((entry) => entry.unit.symbol)).toEqual(['kg', 'g']);
+    expect(measures.map((measure) => measure.standardCode)).toEqual(['WEIGHT']);
+    expect(units[1]).toMatchObject({ baseUnitId: units[0].id, uomQty: 1000, baseUomQty: 1, isStandard: true });
   });
 
-  it('lets a dimension that is not physical have several base units', async () => {
-    const { service, create } = setup({ units: [unit({ id: 'pc', dimensionId: 'count', symbol: 'pc' })] });
-    await service.create({ dimensionId: 'count', name: 'Strip', symbol: 'strip', allowDecimal: false }, count);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ baseUomQty: 1, uomQty: 1 }));
+  it('changes nothing when the unit is already on', async () => {
+    const { service, units } = setup();
+    await service.turnOn('KGM');
+    expect(await service.turnOn('KGM')).toEqual([]);
+    expect(units).toHaveLength(1);
+  });
+
+  it('sizes a dozen in pieces, with no measure', async () => {
+    const { service, units, measures } = setup();
+    await service.turnOn('DZN');
+    expect(units.map(({ unCode, measureId, baseUomQty }) => ({ unCode, measureId, baseUomQty }))).toEqual([
+      { unCode: 'H87', measureId: null, baseUomQty: 1 },
+      { unCode: 'DZN', measureId: null, baseUomQty: 12 },
+    ]);
+    expect(measures).toEqual([]);
+  });
+
+  it('refuses a unit the list does not have', async () => {
+    await expect(setup().service.turnOn('ZZZ')).rejects.toThrow(NotFoundException);
+  });
+
+  it('takes over an own packing unit of the same name, keeping its row', async () => {
+    const { service, repository, units } = setup();
+    const own = await repository.create({ name: 'Box', symbol: 'bx', baseUomQty: 1, uomQty: 1, decimals: 0 });
+    const [entry] = await service.turnOn('XBX');
+    expect(entry.unit.id).toBe(own.id);
+    expect(entry.tookOver).toEqual({ name: 'Box', symbol: 'bx' });
+    expect(units).toHaveLength(1);
+    expect(units[0].isStandard).toBe(true);
+  });
+
+  it('refuses to take over an own unit of another size', async () => {
+    const { service, repository, units, measures } = setup();
+    await service.turnOn('KGM');
+    await repository.create({
+      name: 'Quintal',
+      symbol: 'qtl',
+      measureId: measures[0].id,
+      baseUnitId: units[0].id,
+      baseUomQty: 112,
+      uomQty: 1,
+      decimals: 3,
+    });
+    await expect(service.turnOn('DTN')).rejects.toThrow(ConflictException);
+    expect(units[1]).toMatchObject({ isStandard: false, baseUomQty: 112 });
   });
 });
 
-describe('UomDomainService changes to what a unit means', () => {
-  it('refuses a new ratio for a unit already in use', async () => {
-    const { service, update } = setup({ referenced: ['q'] });
-    await expect(service.update(quintal, { baseUomQty: 50 })).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Unit In Use',
-        errors: [{ field: 'baseUomQty', message: 'q is in use' }],
-      }),
+describe('UomDomainService.create', () => {
+  const maund = { name: 'Maund', symbol: 'md', uomQty: 10, baseUomQty: 400, decimals: 3 };
+
+  it('sizes an own weight in kilograms, turning the kilogram on, in its lowest terms', async () => {
+    const { service, units } = setup();
+    const { created, turnedOn } = await service.create({ ...maund, measure: 'WEIGHT' });
+    expect(symbols(turnedOn.map((entry) => entry.unit))).toEqual(['kg']);
+    expect(created).toMatchObject({ baseUnitId: units[0].id, uomQty: 1, baseUomQty: 40 });
+  });
+
+  it('refuses a unit the list already has', async () => {
+    const { service, units } = setup();
+    await expect(service.create({ ...maund, measure: 'WEIGHT', name: 'Quintal', symbol: 'qtl' })).rejects.toThrow(
+      ConflictException,
+    );
+    expect(units).toEqual([]);
+  });
+
+  it('refuses the document code of a listed unit', async () => {
+    await expect(setup().service.create({ ...maund, measure: 'WEIGHT', unCode: 'KGM' })).rejects.toThrow(
+      ConflictException,
+    );
+  });
+
+  it('refuses a symbol another unit has', async () => {
+    const { service, repository } = setup();
+    await repository.create({ name: 'Mandi', symbol: 'md', baseUomQty: 1, uomQty: 1, decimals: 0 });
+    await expect(service.create({ ...maund, measure: 'WEIGHT' })).rejects.toThrow(ConflictException);
+  });
+
+  it('refuses a sized unit without its size', async () => {
+    await expect(
+      setup().service.create({ measure: 'WEIGHT', name: 'Maund', symbol: 'md', decimals: 3 }),
+    ).rejects.toThrow(ValidationException);
+  });
+
+  it('makes the first unit of an own measure its main unit, and sizes the next in it', async () => {
+    const { service, measuresService } = setup();
+    const { data } = await measuresService.create({ name: 'Hardness' });
+    const first = await service.create({ measure: data.key, name: 'Shore', symbol: 'Sh', decimals: 0 });
+    const second = await service.create({
+      measure: data.key,
+      name: 'Kiloshore',
+      symbol: 'kSh',
+      uomQty: 1,
+      baseUomQty: 1000,
+      decimals: 0,
     });
-    expect(update).not.toHaveBeenCalled();
+    expect(first.created.baseUnitId).toBeNull();
+    expect(second.created).toMatchObject({ baseUnitId: first.created.id, baseUomQty: 1000 });
   });
 
-  it('changes the ratio of a unit nothing uses yet, in lowest terms', async () => {
-    const { service, update } = setup({});
-    await service.update(quintal, { baseUomQty: 500, uomQty: 10 });
-    expect(update).toHaveBeenCalledWith('q', expect.objectContaining({ baseUomQty: 50, uomQty: 1 }));
-  });
-
-  it('takes the same ratio in other terms as no change, even for a unit in use', async () => {
-    const { service, update } = setup({ referenced: ['q'] });
-    await service.update(quintal, { baseUomQty: 200, uomQty: 2 });
-    expect(update).toHaveBeenCalledWith('q', { name: undefined, symbol: undefined, allowDecimal: undefined });
-  });
-
-  it('refuses whole-only for a unit items hold fractions of', async () => {
-    const { service, update } = setup({ fractionalItems: 2 });
-    await expect(service.update(g, { allowDecimal: false })).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Decimals Needed',
-        detail: "g is used in fractions by 2 items' conversions.",
-        errors: [{ field: 'allowDecimal', message: 'Used in fractions' }],
+  it('refuses a packing unit sized in one that is itself sized in another', async () => {
+    const { service, units } = setup();
+    await service.turnOn('DZN');
+    const dozen = units[1];
+    await expect(
+      service.create({
+        name: 'Crate of dozens',
+        symbol: 'cdz',
+        baseUnitId: dozen.id,
+        uomQty: 1,
+        baseUomQty: 4,
+        decimals: 0,
       }),
-    });
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('refuses whole-only while items stocked in the unit have records in a fraction of it', async () => {
-    const { service, update } = setup({ itemsWithFractionalRecords: ['Cable'] });
-    await expect(service.update(g, { allowDecimal: false })).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Decimals Needed',
-        detail: 'g is used in fractions by Cable.',
-        errors: [{ field: 'allowDecimal', message: 'Used in fractions' }],
-      }),
-    });
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('leaves the base and ratio unwritten when only the name changes', async () => {
-    const { service, update } = setup({ referenced: ['q'] });
-    await service.update(quintal, { name: 'Quintals' });
-    expect(update).toHaveBeenCalledWith('q', { name: 'Quintals', symbol: undefined, allowDecimal: undefined });
+    ).rejects.toThrow(ValidationException);
   });
 });
 
-describe('UomDomainService joining measures', () => {
-  it('makes a base unit derive from another, the units derived from it following at the same sizes', async () => {
-    const { service, update } = setup({ referenced: ['g'] });
-    await service.joinUnits(await service.planJoin(kg, [{ unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } }]));
-    expect(update).toHaveBeenNthCalledWith(1, 'g', { baseUnitId: 'kg', baseUomQty: 1, uomQty: 1000 });
-    expect(update).toHaveBeenNthCalledWith(2, 'mg', { baseUnitId: 'kg', baseUomQty: 1, uomQty: 1000000 });
+describe('UomDomainService.update', () => {
+  it("changes a standard unit's decimals and nothing else", async () => {
+    const { service, units } = setup();
+    await service.turnOn('KGM');
+    await expect(service.update(units[0], { name: 'Kilo' })).rejects.toThrow(ConflictException);
+    await service.update(units[0], { decimals: 2 });
+    expect(units[0]).toMatchObject({ name: 'Kilogram', decimals: 2 });
   });
 
-  it("refuses when an item's own conversion between the joined units disagrees", async () => {
-    const { service, update } = setup({
-      conversions: [{ inventoryItemName: 'Saffron', uomId: 'kg', primaryUomId: 'g', primaryUomQty: 900, uomQty: 1 }],
+  it('refuses fewer decimals than recorded quantities need, naming where', async () => {
+    const { service, repository, units } = setup();
+    await service.turnOn('KGM');
+    repository.findPlacesOverDecimals.mockResolvedValue(['stock on hand']);
+    await expect(service.update(units[0], { decimals: 0 })).rejects.toMatchObject({
+      response: expect.objectContaining({ detail: 'kg needs its decimals for quantities in stock on hand.' }),
     });
-    await expect(service.planJoin(kg, [{ unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } }])).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Conversions Disagree',
-        detail: expect.stringContaining('Saffron (1 kg = 900 g)'),
-      }),
-    });
-    expect(update).not.toHaveBeenCalled();
+    expect(units[0].decimals).toBe(3);
   });
 
-  it('accepts an item conversion that matches the joined units', async () => {
-    const { service, update } = setup({
-      conversions: [{ inventoryItemName: 'Saffron', uomId: 'kg', primaryUomId: 'g', primaryUomQty: 1000, uomQty: 1 }],
+  it("refuses a used unit's new size but takes the same size written another way", async () => {
+    const { service, units, used } = setup();
+    const { created } = await service.create({
+      measure: 'WEIGHT',
+      name: 'Maund',
+      symbol: 'md',
+      uomQty: 1,
+      baseUomQty: 40,
+      decimals: 3,
     });
-    await service.joinUnits(await service.planJoin(kg, [{ unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } }]));
-    expect(update).toHaveBeenCalledWith('g', { baseUnitId: 'kg', baseUomQty: 1, uomQty: 1000 });
+    used.add(created.id);
+    await expect(service.update(created, { baseUomQty: 37 })).rejects.toThrow(ConflictException);
+    await service.update(created, { uomQty: 2, baseUomQty: 80 });
+    expect(units[1]).toMatchObject({ uomQty: 1, baseUomQty: 40 });
   });
 
-  it('checks item conversions between two measures joining the same base at once', async () => {
-    const tonne = unit({ id: 't', name: 'Tonne', symbol: 't' });
-    const { service } = setup({
-      units: [kg, g, tonne],
-      conversions: [{ inventoryItemName: 'Rice', uomId: 't', primaryUomId: 'g', primaryUomQty: 900000, uomQty: 1 }],
+  it('refuses renaming an own unit into a listed one', async () => {
+    const { service } = setup();
+    const { created } = await service.create({
+      measure: 'WEIGHT',
+      name: 'Maund',
+      symbol: 'md',
+      uomQty: 1,
+      baseUomQty: 100,
+      decimals: 3,
     });
-    await expect(
-      service.planJoin(kg, [
-        { unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } },
-        { unit: tonne, ratio: { uomQty: 1, baseUomQty: 1000 } },
-      ]),
-    ).rejects.toMatchObject({
-      response: expect.objectContaining({ detail: expect.stringContaining('Rice (1 t = 900000 g)') }),
-    });
+    await expect(service.update(created, { name: 'Quintal' })).rejects.toThrow(ConflictException);
+  });
+});
+
+describe('UomDomainService.delete', () => {
+  it('refuses to turn off a unit others are sized in, or one in use', async () => {
+    const { service, units, used } = setup();
+    await service.turnOn('GRM');
+    await expect(service.delete(units[0])).rejects.toThrow(ConflictException);
+    used.add(units[1].id);
+    await expect(service.delete(units[1])).rejects.toThrow(ConflictException);
+    expect(units).toHaveLength(2);
   });
 
-  it('refuses a join whose composed ratio is too large to store', async () => {
-    const ug = unit({ id: 'ug', symbol: 'µg', baseUnitId: 'mg2', uomQty: 1000, baseUomQty: 1 });
-    const mg2 = unit({ id: 'mg2', symbol: 'mg' });
-    const tonne = unit({ id: 't', symbol: 't' });
-    const { service } = setup({ units: [tonne, mg2, ug] });
-    await expect(
-      service.planJoin(tonne, [{ unit: mg2, ratio: { uomQty: 1000000000, baseUomQty: 1 } }]),
-    ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Ratio Too Large' }) });
+  it('removes the measure with its last unit', async () => {
+    const { service, units, measures } = setup();
+    await service.turnOn('GRM');
+    await service.delete(units[1]);
+    expect(measures).toHaveLength(1);
+    await service.delete(units[0]);
+    expect(measures).toEqual([]);
+  });
+});
+
+describe('UomDomainService.list', () => {
+  it('lists a measure nobody turned on as switches that are off', async () => {
+    const { service } = setup();
+    const weights = await service.list('WEIGHT');
+    expect(weights.length).toBeGreaterThan(5);
+    expect(weights.every((unit) => !unit.isOn && unit.id === null)).toBe(true);
   });
 
-  it('refuses a join while items have their own conversion on a unit that would stop being a base unit', async () => {
-    const { service, update } = setup({
-      itemConversions: [
-        { inventoryItemId: 'rice', inventoryItemName: 'Rice', uomId: 'g', primaryUomQty: 1, uomQty: 250 },
-      ],
-    });
-    await expect(service.planJoin(kg, [{ unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } }])).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Items Convert These Units',
-        detail: 'Change Rice to convert kg instead of g first.',
-      }),
-    });
-    expect(update).not.toHaveBeenCalled();
+  it('shows an own unit beside the listed one it repeats, and whether it is the same size', async () => {
+    const { service, repository, units, measures } = setup();
+    await service.turnOn('KGM');
+    const own = { name: 'Quintal', symbol: 'qtl', measureId: measures[0].id, baseUnitId: units[0].id, uomQty: 1 };
+    await repository.create({ ...own, baseUomQty: 100, decimals: 3 });
+    const listed = (await service.list('WEIGHT')).find((unit) => unit.unCode === 'DTN');
+    expect(listed?.ownTwin).toMatchObject({ symbol: 'qtl', sameSize: true });
+  });
+});
+
+describe('UomMeasuresDomainService', () => {
+  it('refuses an own measure the list or the organization already has', async () => {
+    const { measuresService } = setup();
+    await expect(measuresService.create({ name: 'weight' })).rejects.toThrow(ConflictException);
+    await measuresService.create({ name: 'Hardness' });
+    await expect(measuresService.create({ name: 'HARDNESS' })).rejects.toThrow(ConflictException);
   });
 
-  it('refuses giving items counted in whole kg a unit worth a fraction of a kg', async () => {
-    const { service } = setup({ wholePrimaryUnits: [{ id: 'kg', itemCount: 3 }] });
-    await expect(service.planJoin(kg, [{ unit: g, ratio: { uomQty: 1000, baseUomQty: 1 } }])).rejects.toMatchObject({
-      response: expect.objectContaining({
-        label: 'Whole Units Only',
-        detail: '1 g would be 0.001 kg, but kg takes no decimals and counts 3 items. Let kg take decimals first.',
-      }),
-    });
+  it('keeps a standard measure from being renamed or deleted', async () => {
+    const { service, measuresService, measures } = setup();
+    await service.turnOn('KGM');
+    await expect(measuresService.update(measures[0].id, { name: 'Mass' })).rejects.toThrow(ConflictException);
+    await expect(measuresService.delete(measures[0].id)).rejects.toThrow(ConflictException);
   });
 });

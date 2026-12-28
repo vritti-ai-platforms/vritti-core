@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { type AnyPgColumn, decimal, index, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { type AnyPgColumn, decimal, index, integer, timestamp, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { deliveryPackageMaterials } from './delivery-packages';
@@ -26,6 +26,7 @@ export const deliveryAllocations = commerceSchema.table(
       .notNull()
       .references(() => inventoryItemQuants.id),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    packQty: integer('pack_qty'),
     serialId: uuid('serial_id').references(() => inventoryItemSerials.id),
     packedAt: timestamp('packed_at', { withTimezone: true }),
     issuedAt: timestamp('issued_at', { withTimezone: true }),

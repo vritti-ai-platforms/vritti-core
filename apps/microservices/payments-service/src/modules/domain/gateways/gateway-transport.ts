@@ -141,6 +141,15 @@ export interface RefundRequest {
   providerOrderId: string | null;
   amount: bigint;
   refundId: string;
+  // A refund of part of the payment, which a gateway keys on `refundId` even where it keys a full one on the payment
+  part?: boolean;
+}
+
+// One refund to look for by the merchant's own id for it, when the gateway's answer to it was lost
+export interface RefundSearch {
+  providerPaymentId: string;
+  providerOrderId: string | null;
+  refundId: string;
 }
 
 // One refund to read back: the payment and order it refunds, and the gateway's id for it
@@ -169,6 +178,9 @@ export interface PaymentGatewayTransport {
   refundPayment?(credentials: Record<string, string>, request: RefundRequest): Promise<RefundResult>;
   // Reads one refund back, for a refund whose webhook never arrived. A gateway without it leaves the refund pending
   fetchRefund?(credentials: Record<string, string>, lookup: RefundLookup): Promise<NormalizedRefund>;
+  // Finds one refund by the merchant's own id, null when the gateway never took it. A gateway without it cannot refund
+  // part of a payment, as a lost answer could then be asked twice
+  findRefund?(credentials: Record<string, string>, search: RefundSearch): Promise<NormalizedRefund | null>;
   verifyCheckoutSignature(credentials: Record<string, string>, input: VerifyCheckoutSignatureInput): boolean;
   // Reads an order's payment back from the gateway, null while it has none. A gateway with it completes a browser
   // return by this server-side read alone, so nothing the browser posted is trusted, signature included

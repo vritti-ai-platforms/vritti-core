@@ -11,7 +11,7 @@ interface SitePurchasingDataDialogProps {
   onCancel: () => void;
 }
 
-// The site's own lead time and minimum order for a supplier item in the purchasing org the table shows
+// The site's own lead time and order quantities for a supplier item in the purchasing org the table shows
 export const SitePurchasingDataDialog: React.FC<SitePurchasingDataDialogProps> = ({
   inventoryItemId,
   purchasingOrganizationId,

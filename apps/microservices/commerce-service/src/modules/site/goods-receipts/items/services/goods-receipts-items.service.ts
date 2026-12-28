@@ -26,6 +26,11 @@ export class GoodsReceiptsItemsService {
     const receipt = await this.goodsReceiptsService.findDraftOrThrow(dto.goodsReceiptId, 'Cannot Edit Item');
     this.assertNotReceiveWithInvoice(receipt);
     const item = await this.itemsService.findOnReceiptOrThrow(receipt.id, dto.itemId);
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: item.uomId, quantity: dto.receivedQty, field: 'receivedQty' },
+      { uomId: item.uomId, quantity: dto.rejectedQuantity, field: 'rejectedQuantity' },
+      { uomId: item.uomId, quantity: dto.writtenOffQuantity, field: 'writtenOffQuantity' },
+    ]);
     return this.itemsService.updateItem(receipt, item, dto);
   }
 

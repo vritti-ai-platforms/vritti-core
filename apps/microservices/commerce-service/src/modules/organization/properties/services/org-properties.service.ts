@@ -16,6 +16,7 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PropertyActivityActionValues, propertyActivitySubject } from '@vritti/commerce-activities';
 import { changesBetween } from '@vritti/platform/activity';
+import { OrgUomService } from '../../uom/root/services/org-uom.service';
 
 @Injectable()
 export class OrgPropertiesService {
@@ -24,13 +25,16 @@ export class OrgPropertiesService {
     private readonly properties: PropertiesDomainService,
     private readonly variants: OfferingVariantsDomainService,
     private readonly conversions: UomConversionsDomainService,
+    private readonly units: OrgUomService,
     private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
-  // Creates a property, as the user
+  // Creates a property, turning its measure on with its main unit when it was not yet, as the user
   create(dto: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
+    const { measure: measureKey, ...fields } = dto;
     return this.database.runInTransaction(async () => {
-      const result = await this.properties.create(dto);
+      const measure = measureKey === undefined ? null : await this.units.turnOnMeasure(measureKey);
+      const result = await this.properties.create(fields, measure && { id: measure.id, name: measure.name });
       await this.activitiesService.record(propertyActivitySubject(result.data.id), {
         action: PropertyActivityActionValues.CREATED,
         params: { code: result.data.code, type: result.data.type, unitGroup: result.data.unitGroup },
@@ -88,13 +92,13 @@ export class OrgPropertiesService {
       if (!size) {
         throw new BadRequestException({
           label: 'Unknown Unit',
-          detail: 'Pick a unit of the unit group this property measures in.',
+          detail: 'Pick a unit of the measure of this property.',
           errors: [{ field: `numbers.${index}.uomId`, message: 'Unknown unit' }],
         });
       }
       return {
         number: entry.number,
-        unit: { id: entry.uomId, dimensionId: size.dimensionId, baseUnits: size.baseUnits },
+        unit: { id: entry.uomId, measureId: size.measureId, baseUnits: size.baseUnits, baseOffset: size.baseOffset },
       };
     });
 

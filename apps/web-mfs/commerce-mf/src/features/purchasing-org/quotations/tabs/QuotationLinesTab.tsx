@@ -14,6 +14,7 @@ import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { ListPlus, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import { quotationLineIssues } from '@/components/quotations/QuotationLineProblemBadges';
 import { PO_QUOTATION_KEY, useRemoveQuotationItem } from '@/hooks/purchasing-org/quotations';
 import { type QuotationDetail, type QuotationItemData, QuotationStatusValues } from '@/schemas/quotations';
@@ -42,7 +43,9 @@ export const QuotationLinesTab = ({ quotation }: { quotation: QuotationDetail })
       {
         accessorKey: 'unitPrice',
         header: 'Unit Price',
-        cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
+        cell: ({ row }) => (
+          <UnitPriceText unitPrice={row.original.unitPrice} contentPrice={row.original.contentPrice} />
+        ),
       },
       {
         accessorKey: 'mrp',

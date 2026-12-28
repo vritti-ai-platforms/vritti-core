@@ -1,5 +1,16 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { check, date, decimal, index, text, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import {
+  check,
+  date,
+  decimal,
+  index,
+  integer,
+  text,
+  timestamp,
+  unique,
+  uuid,
+  varchar,
+} from '@vritti/api-sdk/drizzle-pg-core';
 import {
   organizationIdColumn,
   scopeFromOwnerPolicies,
@@ -99,6 +110,7 @@ export const inboundDeliveryLineQuants = commerceSchema.table(
       .references(() => inventoryItemQuants.id, { onDelete: 'restrict' }),
     // In the item's stock unit
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    packQty: integer('pack_qty'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

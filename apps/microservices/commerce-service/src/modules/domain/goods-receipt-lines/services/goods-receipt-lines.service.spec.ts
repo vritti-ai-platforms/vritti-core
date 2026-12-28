@@ -21,9 +21,10 @@ const line = (overrides: Partial<AddGoodsReceiptLineDto> = {}): AddGoodsReceiptL
   itemId: 'gri-1',
   goodsReceiptLotId: 'lot-1',
   locationId: 'loc-1',
-  quantity: 4,
   ...overrides,
 });
+
+const held = (quantity: number) => ({ quantity, primaryUomQty: quantity, pieces: null });
 
 function serviceWith(repository: Record<string, jest.Mock>) {
   return new GoodsReceiptLinesDomainService(repository as unknown as GoodsReceiptLinesDomainRepository);
@@ -36,20 +37,20 @@ const rejection = (label: string, field: string) => ({
 describe('GoodsReceiptLinesDomainService validations', () => {
   it('fits the lot to how the item is tracked', async () => {
     const service = serviceWith({ isLotOfItem: jest.fn().mockResolvedValue(false) });
-    await expect(service.addLine(item({ tracking: 'QUANTITY' }), line(), 4)).rejects.toMatchObject(
+    await expect(service.addLine(item({ tracking: 'QUANTITY' }), line(), held(4))).rejects.toMatchObject(
       rejection('Lot Not Tracked', 'goodsReceiptLotId'),
     );
-    await expect(service.addLine(item(), line({ goodsReceiptLotId: null }), 4)).rejects.toMatchObject(
+    await expect(service.addLine(item(), line({ goodsReceiptLotId: null }), held(4))).rejects.toMatchObject(
       rejection('Lot Required', 'goodsReceiptLotId'),
     );
-    await expect(service.addLine(item(), line(), 4)).rejects.toMatchObject(
+    await expect(service.addLine(item(), line(), held(4))).rejects.toMatchObject(
       rejection('Unknown Lot', 'goodsReceiptLotId'),
     );
   });
 
   it('refuses an empty line unless its serials are still to be scanned', async () => {
     const service = serviceWith({ isLotOfItem: jest.fn().mockResolvedValue(true) });
-    await expect(service.addLine(item(), line({ quantity: 0 }), 0)).rejects.toMatchObject(
+    await expect(service.addLine(item(), line(), held(0))).rejects.toMatchObject(
       rejection('Quantity Required', 'quantity'),
     );
   });
@@ -59,7 +60,7 @@ describe('GoodsReceiptLinesDomainService validations', () => {
       isLotOfItem: jest.fn().mockResolvedValue(true),
       sumQuantityOfItem: jest.fn().mockResolvedValue('5'),
     });
-    await expect(service.addLine(item(), line(), 4)).rejects.toMatchObject({
+    await expect(service.addLine(item(), line(), held(4))).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Exceeds Accepted Quantity',
         detail: 'Only 3 of the 8 accepted is not on a line yet.',
@@ -74,7 +75,9 @@ describe('GoodsReceiptLinesDomainService validations', () => {
       sumQuantityOfItem: jest.fn().mockResolvedValue('0'),
       isLocationTaken: jest.fn().mockResolvedValue(true),
     });
-    await expect(service.addLine(item(), line(), 4)).rejects.toMatchObject(rejection('Duplicate Line', 'locationId'));
+    await expect(service.addLine(item(), line(), held(4))).rejects.toMatchObject(
+      rejection('Duplicate Line', 'locationId'),
+    );
   });
 
   it('reports a line that is not on the item', async () => {

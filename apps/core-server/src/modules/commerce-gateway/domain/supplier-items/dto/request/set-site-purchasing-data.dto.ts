@@ -32,4 +32,15 @@ export class SetSitePurchasingDataDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   minOrderQuantity: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'The step the supplier sells in: every order is a whole number of these, and so is the minimum; null means any quantity',
+    nullable: true,
+    type: Number,
+  })
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  orderMultiple: number | null;
 }

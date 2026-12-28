@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
-import { UOM_MEASURES } from './create-uom-dimension.dto';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
@@ -11,9 +10,20 @@ export const UomSelectModeValues = {
   QUOTATION: 'quotation',
 } as const;
 
+// The measures of the standard list pickers narrow units to
+export const StandardMeasureValues = {
+  WEIGHT: 'WEIGHT',
+  VOLUME: 'VOLUME',
+  LENGTH: 'LENGTH',
+} as const;
+
+export type StandardMeasure = (typeof StandardMeasureValues)[keyof typeof StandardMeasureValues];
+
 export const UomKindValues = {
   BASE: 'base',
   DERIVED: 'derived',
+  // A packing unit that is not itself a number of another one
+  PACKING: 'packing',
 } as const;
 
 export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
@@ -23,23 +33,26 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
   @Equals(UomSelectModeValues.UNITS)
   mode: typeof UomSelectModeValues.UNITS;
 
-  @ApiPropertyOptional({ description: "Only this dimension's units" })
+  @ApiPropertyOptional({ description: "Only this measure's units" })
   @IsOptional()
   @IsUUID('7')
-  dimensionId?: string;
+  measureId?: string;
 
-  @ApiPropertyOptional({ description: 'Only base units or only derived units', enum: Object.values(UomKindValues) })
+  @ApiPropertyOptional({
+    description: 'Only base units, only derived units, or only packing units that are not a number of another one',
+    enum: Object.values(UomKindValues),
+  })
   @IsOptional()
   @IsIn(Object.values(UomKindValues))
   kind?: UomKind;
 
   @ApiPropertyOptional({
-    description: 'Only the units of the dimension that holds the organization’s weights, or its volumes',
-    enum: UOM_MEASURES,
+    description: 'Only the units of weight, volume or length',
+    enum: Object.values(StandardMeasureValues),
   })
   @IsOptional()
-  @IsIn(UOM_MEASURES)
-  measure?: (typeof UOM_MEASURES)[number];
+  @IsIn(Object.values(StandardMeasureValues))
+  measure?: StandardMeasure;
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {

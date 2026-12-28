@@ -8,7 +8,7 @@ import {
 } from '@vritti/quantum-ui/Select';
 import type { PropertySelectFields, PropertySelectSort, PropertySelectSource } from '@/schemas/properties';
 
-const ADDITIONAL_KEYS = 'code,type,uomDimensionId,decimalPlaces,isMultiValued' as const;
+const ADDITIONAL_KEYS = 'code,type,measureId,decimalPlaces,isMultiValued' as const;
 
 export type PropertyOption = SelectedOption<PropertySelectFields, typeof ADDITIONAL_KEYS>;
 

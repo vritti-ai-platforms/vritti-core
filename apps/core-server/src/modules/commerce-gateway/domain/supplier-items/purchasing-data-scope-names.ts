@@ -10,7 +10,9 @@ export type NamedPurchasingDataField =
   | 'leadTimeScopeName'
   | 'minOrderScopeName'
   | 'fallbackLeadTimeScopeName'
-  | 'fallbackMinOrderScopeName';
+  | 'fallbackMinOrderScopeName'
+  | 'orderMultipleScopeName'
+  | 'fallbackOrderMultipleScopeName';
 
 // The names of the scopes a purchasing data row's values can come from
 export type PurchasingDataScopeNames = {
@@ -37,5 +39,7 @@ export function withScopeNames(
     minOrderScopeName: nameOf(row.minOrderScope, row.siteId),
     fallbackLeadTimeScopeName: nameOf(row.fallbackLeadTimeScope, row.siteId),
     fallbackMinOrderScopeName: nameOf(row.fallbackMinOrderScope, row.siteId),
+    orderMultipleScopeName: nameOf(row.orderMultipleScope, row.siteId),
+    fallbackOrderMultipleScopeName: nameOf(row.fallbackOrderMultipleScope, row.siteId),
   }));
 }

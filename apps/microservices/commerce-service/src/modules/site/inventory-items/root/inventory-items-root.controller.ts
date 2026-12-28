@@ -14,7 +14,7 @@ import { REPLENISHMENT_DTOS, type ReplenishmentDto } from '@domain/inventory-ite
 import { SetValuationDto } from '@domain/inventory-item-sites/dto/request/set-valuation.dto';
 import { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
-import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
+import type { InventoryItemDetailDto } from '@domain/inventory-items/dto/entity/inventory-item-detail.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
 import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -111,7 +111,7 @@ export class InventoryItemsRootController {
 
   // Returns a single master inventory item by ID (shared detail)
   @MessagePattern({ cmd: 'site.inventoryItems.findById' })
-  async findById(@Payload() data: { id: string }): Promise<InventoryItemDto> {
+  async findById(@Payload() data: { id: string }): Promise<InventoryItemDetailDto> {
     this.logger.log(`inventoryItems.findById — id: ${data.id}`);
     return this.rootService.findById(data.id);
   }

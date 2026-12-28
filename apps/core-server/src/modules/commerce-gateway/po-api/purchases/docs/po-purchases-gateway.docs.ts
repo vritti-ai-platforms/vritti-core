@@ -40,6 +40,7 @@ import {
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
 import { PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
 import { PurchaseItemListTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
+import { PurchaseItemOrderMultipleResponseDto } from '@commerce/purchases/dto/response/purchase-item-order-multiple-response.dto';
 import {
   PurchaseItemComparisonTableResponseDto,
   PurchaseItemFacetsResponseDto,
@@ -832,6 +833,24 @@ export function ApiFindItemSiteStock() {
     }),
     ...ITEM_PARAMS,
     ApiResponse({ status: 200, description: 'Site stock retrieved.', type: PurchaseItemSiteStockResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
+  );
+}
+
+export function ApiFindItemOrderMultiples() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the order multiples a supplier sells a purchase item in',
+      description:
+        "Returns, for every unit the supplier sells the item in, the step it sells that unit in at the item's site; null for any quantity.",
+    }),
+    ...ITEM_PARAMS,
+    ApiResponse({
+      status: 200,
+      description: 'Order multiples retrieved.',
+      type: PurchaseItemOrderMultipleResponseDto,
+      isArray: true,
+    }),
     ApiResponse({ status: 404, description: 'Purchase or item not found.' }),
   );
 }

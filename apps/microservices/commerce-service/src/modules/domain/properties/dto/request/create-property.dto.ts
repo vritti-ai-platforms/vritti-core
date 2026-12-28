@@ -1,16 +1,5 @@
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import {
-  IsBoolean,
-  IsEnum,
-  IsInt,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import { MAX_PROPERTY_DECIMAL_PLACES, type PropertyType, PropertyTypeValues } from '@/db/schema';
 
 export class CreatePropertyDto {
@@ -36,9 +25,11 @@ export class CreatePropertyDto {
   @IsEnum(PropertyTypeValues)
   type: PropertyType;
 
+  // The key of the measure a number is in: a standard code, or an own measure's id
   @IsOptional()
-  @IsUUID('7')
-  uomDimensionId?: string;
+  @IsString()
+  @MaxLength(40)
+  measure?: string;
 
   @IsOptional()
   @IsInt()

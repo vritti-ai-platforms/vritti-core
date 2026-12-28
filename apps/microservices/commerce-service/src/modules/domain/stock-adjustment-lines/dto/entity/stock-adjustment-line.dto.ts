@@ -32,6 +32,10 @@ export class StockAdjustmentLineDto {
   uomSymbol: string;
   uomQty: number;
   primaryUomQty: number;
+  // Its pieces, for an item counted in pieces of its own weight
+  packQty: number | null;
+  // The pieces the source stock holds, when counted in them
+  quantPackQty: number | null;
   resolvedQuantId: string | null;
   isBalanced: boolean;
   lineItemsCount: number;
@@ -65,6 +69,8 @@ export class StockAdjustmentLineDto {
     dto.uomSymbol = row.uomSymbol;
     dto.uomQty = row.uomQty;
     dto.primaryUomQty = row.primaryUomQty;
+    dto.packQty = row.packQty;
+    dto.quantPackQty = row.quantPackQty;
     dto.resolvedQuantId = row.resolvedQuantId ?? null;
     dto.isBalanced = row.isBalanced;
     dto.lineItemsCount = row.lineItemsCount ?? 0;

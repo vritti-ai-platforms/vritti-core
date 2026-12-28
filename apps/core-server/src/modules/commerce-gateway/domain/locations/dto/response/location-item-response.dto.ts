@@ -18,6 +18,19 @@ export class LocationItemResponseDto {
   @ApiProperty() uomSymbol: string;
   @ApiProperty() totalQuantity: number;
   @ApiProperty() availableQuantity: number;
+
+  @ApiPropertyOptional({
+    description: 'Pieces held, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  packQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Pieces still free', type: Number, nullable: true })
+  availablePackQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Symbol of the unit the pieces are counted in', type: String, nullable: true })
+  packUomSymbol: string | null;
   @ApiPropertyOptional({ type: CurrencyAmountDto, nullable: true }) totalValue: CurrencyAmountDto | null;
   @ApiProperty() batchCount: number;
 

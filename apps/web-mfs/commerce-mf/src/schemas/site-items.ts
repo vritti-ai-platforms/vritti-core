@@ -92,16 +92,17 @@ export interface SiteItemCandidateRow {
   type: InventoryItemType;
   categoryName: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
 }
 
 export type SiteItemCandidatesTableResponse = TableResponse<SiteItemCandidateRow>;
 
-// The levels entered so far, which bound one another, and whether the item's primary unit can be split
+// The levels entered so far, which bound one another, and the decimals the item's primary unit takes, unknown until an
+// item is picked
 export interface ReplenishmentBounds {
   safetyStock?: number | null;
   reorderPoint?: number | null;
-  allowDecimal: boolean;
+  decimals: number | undefined;
 }
 
 export interface LevelBounds {
@@ -134,22 +135,22 @@ export function replenishmentLevelBounds({
   };
 }
 
-// Each level's rules: the bounds above with a message naming the level they come from, each a whole number in a unit
-// that cannot be split
+// Each level's rules: the bounds above with a message naming the level they come from, each with no more decimals than
+// the unit takes
 function levelRules(bounds: ReplenishmentBounds) {
   const safety = enteredLevel(bounds.safetyStock);
   const reorder = enteredLevel(bounds.reorderPoint);
   const limits = replenishmentLevelBounds(bounds);
-  const whole = { integer: !bounds.allowDecimal, integerMessage: WHOLE_PRIMARY_UNIT };
+  const precision = { decimals: bounds.decimals, integerMessage: WHOLE_PRIMARY_UNIT };
   return {
     safetyStock: {
-      ...whole,
+      ...precision,
       ...limits.safetyStock,
       maxMessage:
         reorder === undefined ? undefined : `Must be at most the reorder point (${quantityPlaceholder(reorder)})`,
     },
     reorderPoint: {
-      ...whole,
+      ...precision,
       ...limits.reorderPoint,
       minMessage:
         safety === undefined
@@ -157,7 +158,7 @@ function levelRules(bounds: ReplenishmentBounds) {
           : `Must be at least the safety stock (${quantityPlaceholder(safety)})`,
     },
     maxStock: {
-      ...whole,
+      ...precision,
       ...limits.maxStock,
       minMessage:
         reorder === undefined

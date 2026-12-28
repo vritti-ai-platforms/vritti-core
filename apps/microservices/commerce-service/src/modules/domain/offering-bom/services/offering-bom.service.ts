@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationException,
+} from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { BOM_RULES } from '@/db/schema';
+import { BOM_RULES, overDecimals } from '@/db/schema';
 import type { OfferingBomLineDto } from '../dto/entity/offering-bom-line.dto';
 import { VariantBomDto } from '../dto/entity/variant-bom.dto';
 import type { AddBomLineDto, UpdateBomLineDto } from '../dto/request/bom-line.dto';
@@ -25,6 +30,7 @@ export class OfferingBomDomainService {
       });
     }
 
+    await this.assertQuantitiesFit([{ uomId: data.uomId, quantity: data.quantity, field: 'quantity' }]);
     await this.repository.assertLineFree(data.variantId, data.inventoryItemId, data.uomId, variant.code);
     await this.repository.insertLine({
       variantId: data.variantId,
@@ -73,6 +79,9 @@ export class OfferingBomDomainService {
   // Re-quantifies a line, or moves it to a different unit of the same item
   async updateLine(data: UpdateBomLineDto): Promise<SuccessResponseDto> {
     const { line, variant } = await this.requireLine(data.id);
+    await this.assertQuantitiesFit([
+      { uomId: data.uomId ?? line.uomId, quantity: data.quantity ?? line.quantity, field: 'quantity' },
+    ]);
     await this.repository.updateLine(line.id, { quantity: data.quantity, uomId: data.uomId });
     const mrpCleared = await this.repository.clearVariantMrp(variant.id);
     return { success: true, message: `Component updated on "${variant.code}".${mrpNote(mrpCleared)}` };
@@ -90,6 +99,13 @@ export class OfferingBomDomainService {
       });
     }
 
+    await this.assertQuantitiesFit(
+      data.lines.map((line, index) => ({
+        uomId: line.uomId,
+        quantity: line.quantity,
+        field: `lines.${index}.quantity`,
+      })),
+    );
     const deduped = new Map(data.lines.map((line) => [`${line.inventoryItemId}:${line.uomId}`, line]));
     const wasActive = await this.repository.isVariantActive(data.variantId);
     const deactivated = wasActive && deduped.size < rule.min;
@@ -158,6 +174,18 @@ export class OfferingBomDomainService {
     if (!line) throw new NotFoundException('Component not found.');
     const variant = await this.requireReachableVariant(line.variantId);
     return { line, variant };
+  }
+
+  // Refuses quantities with more decimals than their units take, naming every one on its own field
+  private async assertQuantitiesFit(lines: { uomId: string; quantity: number; field: string }[]): Promise<void> {
+    const units = new Map(
+      (await this.repository.findUnits(lines.map((line) => line.uomId))).map((unit) => [unit.id, unit]),
+    );
+    const errors = lines.flatMap((line) => {
+      const unit = units.get(line.uomId);
+      return unit ? overDecimals([line], unit) : [];
+    });
+    if (errors.length > 0) throw new ValidationException({ label: 'Too Many Decimals', errors });
   }
 
   private async requireReachableVariant(variantId: string): Promise<BomVariantRef> {

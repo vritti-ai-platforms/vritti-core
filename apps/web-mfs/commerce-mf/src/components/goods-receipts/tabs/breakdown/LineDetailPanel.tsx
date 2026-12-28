@@ -37,7 +37,7 @@ export const LineDetailPanel: React.FC<LineDetailPanelProps> = ({
           inventoryItemId={item.inventoryItemId}
           line={line}
           isDraft={isDraft}
-          allowDecimal={item.uomAllowDecimal}
+          decimals={item.uomDecimals}
           undistributedQty={Math.max(item.acceptedQty - item.distributedQty, 0)}
           onLineRemoved={() =>
             onSelectionChange(

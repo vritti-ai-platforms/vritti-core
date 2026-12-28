@@ -7,7 +7,7 @@ import type {
 } from '@/schemas/inbound-deliveries';
 
 const ADDITIONAL_KEYS =
-  'poNumber,uomSymbol,allowDecimal,uomQty,primaryUomQty,deliverablePrimaryQty,deliverableQty' as const;
+  'poNumber,uomSymbol,decimals,uomQty,primaryUomQty,deliverablePrimaryQty,deliverableQty' as const;
 
 export type DeliverablePurchaseOrderItemOption = SelectedOption<
   DeliverablePurchaseOrderItemSelectFields,

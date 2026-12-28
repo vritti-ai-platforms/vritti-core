@@ -98,7 +98,7 @@ export const OpeningLinesSidePanel = ({
           <AddOpeningLineForm
             adjustmentId={adjustment.id}
             inventoryItemId={adjustment.inventoryItemId}
-            primaryUomId={adjustment.inventoryItemUomId}
+            defaultUomId={adjustment.inventoryItemUomId}
             stockAdjustmentLotId={null}
             tracking="SERIAL"
             onSuccess={close}

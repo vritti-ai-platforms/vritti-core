@@ -1,4 +1,5 @@
 import { PurchaseLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -43,12 +44,26 @@ export class PurchaseOrderItemDefaultsResponseDto extends PurchaseLineControlsRe
   minOrderQuantity: number | null;
 
   @ApiPropertyOptional({
+    description: 'The step the supplier sells in: every order is a whole number of these; null means any quantity',
+    type: Number,
+    nullable: true,
+  })
+  orderMultiple: number | null;
+
+  @ApiPropertyOptional({
     description:
       "The price in force at the site for the supplier's item in that unit and MRP; with none, what the site last ordered it at for that MRP",
     type: () => CurrencyAmountDto,
     nullable: true,
   })
   unitPrice: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
 
   @ApiPropertyOptional({
     description:

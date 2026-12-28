@@ -62,7 +62,7 @@ export class InventoryItemStorageTypesDomainService {
     id: string,
     data: { maxQuantity?: number; uomId?: string },
   ): Promise<SuccessResponseDto> {
-    const existing = await this.findRowOrThrow(item.inventoryItemId, id);
+    const existing = await this.requireOfItem(item.inventoryItemId, id);
     if (data.uomId !== undefined) this.assertUomAllowed(item, data.uomId);
     await this.repository.update(id, { maxQuantity: data.maxQuantity, uomId: data.uomId });
     this.logger.log(`Updated item × storage type ${id}`);
@@ -73,6 +73,15 @@ export class InventoryItemStorageTypesDomainService {
   async findAll(inventoryItemId: string): Promise<InventoryItemStorageTypeDto[]> {
     const rows = await this.repository.findAllByInventoryItemId(inventoryItemId);
     return rows.map((row) => InventoryItemStorageTypeDto.from(row));
+  }
+
+  // Loads a row of the item, throwing when it is missing or belongs to another item
+  async requireOfItem(inventoryItemId: string, id: string): Promise<InventoryItemStorageTypeRow> {
+    const row = await this.repository.findDetail(id);
+    if (!row || row.inventoryItemId !== inventoryItemId) {
+      throw new NotFoundException('Item storage type not found.');
+    }
+    return row;
   }
 
   // Returns the rows pairing any of the items with any of the storage types
@@ -110,7 +119,7 @@ export class InventoryItemStorageTypesDomainService {
 
   // Removes an item's storage type unless the item has stock in a location of that type
   async delete(inventoryItemId: string, id: string): Promise<SuccessResponseDto> {
-    const existing = await this.findRowOrThrow(inventoryItemId, id);
+    const existing = await this.requireOfItem(inventoryItemId, id);
     const stockedAt = await this.repository.findStockedLocationNames(inventoryItemId, existing.storageTypeId);
     if (stockedAt.length > 0) {
       throw new ConflictException({
@@ -121,15 +130,6 @@ export class InventoryItemStorageTypesDomainService {
     await this.repository.delete(id);
     this.logger.log(`Removed storage type ${existing.storageTypeId} from inventory item ${inventoryItemId}`);
     return { success: true, message: `Item no longer allowed in "${existing.storageTypeName}".` };
-  }
-
-  // Loads a row of the item, throwing when it is missing or belongs to another item
-  private async findRowOrThrow(inventoryItemId: string, id: string): Promise<InventoryItemStorageTypeRow> {
-    const row = await this.repository.findDetail(id);
-    if (!row || row.inventoryItemId !== inventoryItemId) {
-      throw new NotFoundException('Item storage type not found.');
-    }
-    return row;
   }
 
   // The unit must be one the item can be counted in

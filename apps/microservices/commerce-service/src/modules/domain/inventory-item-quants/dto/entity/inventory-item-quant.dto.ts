@@ -12,6 +12,10 @@ export class InventoryItemQuantDto {
   quantity: number;
   reservedQuantity: number;
   availableQuantity: number;
+  // Pieces held and still free, for an item counted in pieces of its own weight
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   manufacturingDate: string | null;
   expiryDate: string | null;
   canDelete: boolean;
@@ -31,6 +35,9 @@ export class InventoryItemQuantDto {
     dto.quantity = row.quantity;
     dto.reservedQuantity = row.reservedQuantity;
     dto.availableQuantity = row.quantity - row.reservedQuantity;
+    dto.packQty = row.packQty;
+    dto.availablePackQty = row.packQty === null ? null : row.packQty - row.reservedPackQty;
+    dto.packUomSymbol = row.packUomSymbol;
     dto.manufacturingDate = row.manufacturingDate ?? null;
     dto.expiryDate = row.expiryDate ?? null;
     dto.canDelete = canDelete;

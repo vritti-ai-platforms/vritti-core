@@ -13,7 +13,7 @@ export class SetPropertyAllowedNumbersDto {
 
   @ApiProperty({
     description:
-      'The whole list of numbers the property offers to pick from, each with its unit where the property measures in a unit group. An offering or variant keeps its own copy of the number it holds, so removing one here changes none of them.',
+      'The whole list of numbers the property offers to pick from, each with its unit where the property has a measure. An offering or variant keeps its own copy of the number it holds, so removing one here changes none of them.',
     type: [NumberPropertyValueEntryDto],
   })
   @IsArray()

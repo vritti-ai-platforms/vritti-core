@@ -25,6 +25,7 @@ export type DeliverablePurchaseOrderItem = {
   supplierId: string;
   siteId: string;
   inventoryItemName: string;
+  uomId: string;
   uomQty: number;
   primaryUomQty: number;
   remainingPrimaryQty: number;
@@ -89,7 +90,7 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
           deliverablePrimaryQty: remaining,
           deliverableQty: computedAdditional<number>({ needs: ['deliverablePrimaryQty', 'uomQty', 'primaryUomQty'] }),
           uomSymbol: uom.symbol,
-          allowDecimal: uom.allowDecimal,
+          decimals: uom.decimals,
         },
       },
     });
@@ -128,6 +129,7 @@ export class DeliverablePurchaseOrderItemsRepository extends PrimaryBaseReposito
         supplierId: purchaseOrders.supplierId,
         siteId: purchaseOrders.siteId,
         inventoryItemName: inventoryItems.name,
+        uomId: purchaseOrderItems.uomId,
         uomQty: purchaseOrderItems.uomQty,
         primaryUomQty: purchaseOrderItems.primaryUomQty,
         remainingPrimaryQty: sql<number>`${remainingToDeliver(this.db)}`.mapWith(Number),

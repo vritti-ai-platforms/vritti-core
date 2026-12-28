@@ -186,6 +186,19 @@ export type OrderPaymentStatus =
   | 'REFUNDED'
   | 'REFUND_FAILED';
 
+export const OrderDifferenceRefundStatusValues = {
+  PENDING: 'PENDING',
+  REFUNDED: 'REFUNDED',
+  FAILED: 'FAILED',
+} as const;
+
+export interface OrderDifferenceRefund {
+  amount: CurrencyValue;
+  status: (typeof OrderDifferenceRefundStatusValues)[keyof typeof OrderDifferenceRefundStatusValues];
+  failureMessage: string | null;
+  refundedAt: string | null;
+}
+
 // One payment of the order's checkout
 export interface OrderPayment {
   id: string;
@@ -207,6 +220,8 @@ export interface OrderPayment {
   refundable: boolean;
   // The payment is for more than this order: a checkout across stores is paid once for all of them
   coversOtherOrders: boolean;
+  // What the order came to less once its goods were weighed, refunded on the payment it was paid with
+  differenceRefund: OrderDifferenceRefund | null;
   createdAt: string;
 }
 

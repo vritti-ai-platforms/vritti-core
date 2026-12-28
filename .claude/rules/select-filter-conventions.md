@@ -28,9 +28,9 @@ untyped fallback: an option's `additionals` is exactly the fields its keys name,
   (`src/schemas/<entity>.ts`), mirroring what that endpoint's additionals return. Required fields, real types
   (`CurrencyCode`, enum types, `string | null` only when the column is nullable):
   ```ts
-  export interface UomSelectFields {
+  export interface ItemUnitSelectFields {
     symbol: string;
-    allowDecimal: boolean;
+    decimals: number;
     primaryUomQty: number;
     uomQty: number;
   }
@@ -39,7 +39,7 @@ untyped fallback: an option's `additionals` is exactly the fields its keys name,
   fails to compile; a typo or a key not in `TFields` fails to compile. Compose literals with template types:
   `` const PRICED_KEYS = `${ADDITIONAL_KEYS},${PRICED_SUPPLIER_ADDITIONAL_KEYS}` as const ``.
 - **The option type** is `SelectedOption<TFields, TKeys>` — a `Pick` of the field map by the keys. Export it from the
-  selector (`export type UomOption = SelectedOption<UomSelectFields, typeof ADDITIONAL_KEYS>`) so callers type their
+  selector (`export type UomOption = SelectedOption<ItemUnitSelectFields, typeof ADDITIONAL_KEYS>`) so callers type their
   `onOptionSelect` handlers and state with it.
 - **Never guard a typed read**: no `isCurrencyCode(x) ? …`, `Array.isArray(x)`, `typeof x === 'string'`, zod-parsing
   `additionals`, or `'field' in option.additionals`. If a field can be absent, the field map says so (`| null`).

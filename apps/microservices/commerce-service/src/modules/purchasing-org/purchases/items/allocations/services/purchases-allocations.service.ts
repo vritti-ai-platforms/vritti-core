@@ -24,7 +24,7 @@ import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purc
 import type { PurchaseRow } from '@domain/purchases/repositories/purchases.repository';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
-import { unitPriceAt } from '@domain/supplier-item-prices/services/price-scales';
+import { contentUnitPriceAt, unitPriceAt } from '@domain/supplier-item-prices/services/price-scales';
 import type { OrderLinePrice } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
@@ -46,6 +46,7 @@ import type { NatsSiteContext } from '@vritti/platform/tenancy';
 import {
   allowsUnpriced,
   LinePriceSourceValues,
+  NO_CONTENT_PRICE,
   type PurchaseItem,
   type PurchaseItemAllocation,
   type Supplier,
@@ -57,6 +58,7 @@ import {
 } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
+import type { AllocationOrderMultipleDto } from '../dto/entity/allocation-order-multiple.dto';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
 import type { AllocatePurchaseItemDto } from '../dto/request/allocate-purchase-item.dto';
 import type { AllocateToPreferredDto } from '../dto/request/allocate-to-preferred.dto';
@@ -78,6 +80,10 @@ export interface SupplyPriceScope {
   siteTaxContexts: SiteTaxContextDto[];
   workspace: BuyingWorkspace;
 }
+
+type OrderedUnit = { supplierId: string; siteId: string; inventoryItemId: string; uomId: string };
+
+type QuantifiedNeed = AllocationNeed & { unitSize: Decimal };
 
 type DatedItem = Pick<PurchaseItem, 'siteId' | 'defaultOrderDate'>;
 
@@ -146,7 +152,11 @@ export class PurchasesAllocationsService {
       [{ inventoryItemId: item.inventoryItemId, uomId: dto.uomId, onDate: orderDay }],
       'supplierId',
     );
-    const need = await this.needOf(item, dto.uomId);
+    const need = await this.needOf(purchase, item, supplier.id, dto.uomId);
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: dto.uomId, quantity: dto.schemeBuyQty, field: 'schemeBuyQty' },
+      { uomId: dto.uomId, quantity: dto.schemeFreeQty, field: 'schemeFreeQty' },
+    ]);
     const quantity = this.quantityIn(need, dto.primaryQty);
     const [{ context, currencyCode }, listPrice] = await Promise.all([
       this.contextOf(purchase, item, supplier, sites),
@@ -155,7 +165,8 @@ export class PurchasesAllocationsService {
         : Promise.resolve(null),
     ]);
 
-    const allocation = await this.allocationsService.create(context, dto, quantity, need, {
+    const priced = await this.uomConversionsService.priceAtUsualContent(item.inventoryItemId, dto.uomId, dto);
+    const allocation = await this.allocationsService.create(context, priced, quantity, need, {
       defaultCurrencyCode: currencyCode,
       orderDate,
       listPrice,
@@ -246,6 +257,10 @@ export class PurchasesAllocationsService {
       }
     }
     const suppliersById = _.keyBy(suppliers, 'id');
+    const multiples = await this.orderMultiplesOf(
+      purchase,
+      terms.map((term) => ({ ...term, siteId: itemsById[term.purchaseItemId].siteId })),
+    );
     const allocatedByItemId = new Map(items.map((item) => [item.id, new Decimal(item.allocatedPrimaryQty)]));
     let fullyAllocatedCount = 0;
     const lines = terms.flatMap((term): QuotedAllocationLine[] => {
@@ -266,7 +281,12 @@ export class PurchasesAllocationsService {
         });
       }
       const primaryPerUnit = factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
-      const quantity = this.allocationsService.quotedQuantity(toAllocate.toNumber(), primaryPerUnit, term);
+      const quantity = this.allocationsService.quotedQuantity(
+        toAllocate.toNumber(),
+        primaryPerUnit,
+        term,
+        multiples.of({ ...term, siteId: item.siteId }),
+      );
       allocatedByItemId.set(
         item.id,
         allocated.plus(
@@ -294,7 +314,11 @@ export class PurchasesAllocationsService {
         lines.map(({ term, item, quantity }, index) => ({
           context: contexts[index].context,
           // The quoted price of the quantity break this much reaches
-          terms: { ...term, unitPrice: unitPriceAt(term, quantity.uomQty) },
+          terms: {
+            ...term,
+            unitPrice: unitPriceAt(term, quantity.uomQty),
+            contentUnitPrice: contentUnitPriceAt(term, quantity.uomQty),
+          },
           quantity,
           orderDate: item.defaultOrderDate,
         })),
@@ -350,7 +374,7 @@ export class PurchasesAllocationsService {
 
     // Reads what each candidate needs: its supplier's terms at the site, its unit's size and its price
     const supplierSites = _.uniqBy(candidates, ({ item, rule }) => `${rule.supplierId}|${item.siteId}`);
-    const [allocated, factors, terms, prices, internals] = await Promise.all([
+    const [allocated, factors, terms, prices, internals, multiples] = await Promise.all([
       this.allocationsRepository.findForItemsAndSuppliers(
         candidates.map(({ item }) => item.id),
         candidates.map(({ rule }) => rule.supplierId),
@@ -378,6 +402,10 @@ export class PurchasesAllocationsService {
         ),
       ),
       this.internalSuppliersOf(_.uniq(candidates.map(({ rule }) => rule.supplierId))),
+      this.orderMultiplesOf(
+        purchase,
+        candidates.map(({ item, rule }) => ({ ...rule, siteId: item.siteId })),
+      ),
     ]);
     // What our own sites among the preferred suppliers have no catalog selling
     const fromOwnSites = candidates.flatMap(({ item, rule }) => {
@@ -422,6 +450,7 @@ export class PurchasesAllocationsService {
         new Decimal(item.primaryQty).minus(item.allocatedPrimaryQty).toNumber(),
         factor.toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
         scheme,
+        multiples.of({ ...rule, siteId: item.siteId }),
       );
       return [
         {
@@ -436,6 +465,8 @@ export class PurchasesAllocationsService {
           quantity,
           currencyCode: price?.currencyCode ?? supplierTerms.currencyCode,
           unitPrice: price ? unitPriceAt(price, quantity.uomQty) : null,
+          contentUomId: price ? price.contentUomId : null,
+          contentUnitPrice: price ? contentUnitPriceAt(price, quantity.uomQty) : null,
           priceSource: price ? PurchasesAllocationsService.sourceOf(price) : null,
           ...scheme,
           orderDate: item.defaultOrderDate,
@@ -499,7 +530,11 @@ export class PurchasesAllocationsService {
         uomId !== allocation.uomId ? 'uomId' : 'orderDate',
       );
     }
-    const need = await this.needOf(item, uomId);
+    const need = await this.needOf(purchase, item, supplier.id, uomId);
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId, quantity: dto.schemeBuyQty, field: 'schemeBuyQty' },
+      { uomId, quantity: dto.schemeFreeQty, field: 'schemeFreeQty' },
+    ]);
     const quantity = this.quantityIn(need, dto.primaryQty ?? allocation.primaryUomQty);
     if (new Decimal(quantity.primaryUomQty).gt(allocation.primaryUomQty)) {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([item.inventoryItemId], 'primaryQty', item.siteId);
@@ -521,7 +556,7 @@ export class PurchasesAllocationsService {
     await this.allocationsService.update(
       (await this.contextOf(purchase, item, supplier, sites)).context,
       allocation,
-      dto,
+      await this.uomConversionsService.priceAtUsualContent(item.inventoryItemId, uomId, dto),
       quantity,
       need,
       repriced,
@@ -617,6 +652,17 @@ export class PurchasesAllocationsService {
       ),
       count: page.count,
     };
+  }
+
+  // The step the supplier sells the purchase item in at the item's site, for every unit it sells the item in
+  async findOrderMultiples(id: string, itemId: string, supplierId: string): Promise<AllocationOrderMultipleDto[]> {
+    const purchase = await this.purchasesRepository.findDetailOrThrow(id);
+    const item = await this.purchaseItemsRepository.findOnPurchaseOrThrow(purchase.id, itemId);
+    return this.supplierItemsService.findOrderMultiplesAtSite(
+      supplierId,
+      { siteId: item.siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+      item.inventoryItemId,
+    );
   }
 
   // What one unit of each allocation of the given items comes to from one of our sites, in the order given: its catalog's
@@ -833,6 +879,8 @@ export class PurchasesAllocationsService {
     return {
       currencyCode: price.currencyCode,
       unitPrice: unitPriceAt(price, uomQty),
+      contentUomId: price.contentUomId,
+      contentUnitPrice: contentUnitPriceAt(price, uomQty),
       priceSource: PurchasesAllocationsService.sourceOf(price),
       schemeBuyQty: price.schemeBuyQty,
       schemeFreeQty: price.schemeFreeQty,
@@ -842,7 +890,16 @@ export class PurchasesAllocationsService {
   // What a list-priced allocation is priced at again: the list price with its scheme, or unpriced in its currency when
   // the list has none in force
   private pricingOf(listPrice: ListPrice | null, currencyCode: string): AllocationPricing {
-    return listPrice ?? { currencyCode, unitPrice: null, priceSource: null, schemeBuyQty: null, schemeFreeQty: null };
+    return (
+      listPrice ?? {
+        currencyCode,
+        unitPrice: null,
+        ...NO_CONTENT_PRICE,
+        priceSource: null,
+        schemeBuyQty: null,
+        schemeFreeQty: null,
+      }
+    );
   }
 
   // The day an item's allocation is priced and sourced on: the given default order date, else today at its site
@@ -911,12 +968,44 @@ export class PurchasesAllocationsService {
     return this.purchasesRepository.requireSiteOf(sites, siteId, field).timezone || undefined;
   }
 
-  // Gathers what caps an allocation of the item in the unit: the item's need and one unit's primary quantity, with the
-  // names a refusal quotes, and that quantity exactly for converting into the unit
-  private async needOf(item: PurchaseItemRow, uomId: string): Promise<AllocationNeed & { unitSize: Decimal }> {
-    const [factors, [unit]] = await Promise.all([
+  // The step each supplier sells each item in its unit in at the site; one lookup per supplier and site
+  private async orderMultiplesOf(
+    purchase: PurchaseRow,
+    lines: OrderedUnit[],
+  ): Promise<{ of: (line: OrderedUnit) => number | null }> {
+    const keyOf = (line: OrderedUnit) =>
+      `${line.supplierId}|${line.siteId}|${SupplierItemsDomainService.termsKey(line)}`;
+    const multiples = new Map<string, number | null>();
+    await Promise.all(
+      Object.values(_.groupBy(lines, (line) => `${line.supplierId}|${line.siteId}`)).map(async (ofSupplier) => {
+        const [{ supplierId, siteId }] = ofSupplier;
+        const terms = await this.supplierItemsService.findTermsAtSite(
+          supplierId,
+          { siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+          ofSupplier,
+        );
+        for (const line of ofSupplier) {
+          const ofLine = terms.get(SupplierItemsDomainService.termsKey(line));
+          if (ofLine) multiples.set(keyOf(line), ofLine.orderMultiple);
+        }
+      }),
+    );
+    return { of: (line) => multiples.get(keyOf(line)) ?? null };
+  }
+
+  // Gathers what caps an allocation of the item in the unit: the item's need, one unit's primary quantity and the step
+  // the supplier sells it in, with the names a refusal quotes, and that quantity exactly for converting into the unit
+  private async needOf(
+    purchase: PurchaseRow,
+    item: PurchaseItemRow,
+    supplierId: string,
+    uomId: string,
+  ): Promise<QuantifiedNeed> {
+    const ordered = { supplierId, siteId: item.siteId, inventoryItemId: item.inventoryItemId, uomId };
+    const [factors, [unit], multiples] = await Promise.all([
       this.uomConversionsService.resolveFactors([{ inventoryItemId: item.inventoryItemId, uomId }]),
       this.uomConversionsService.findUnitRatios(item.inventoryItemId, item.primaryUomId, [uomId]),
+      this.orderMultiplesOf(purchase, [ordered]),
     ]);
     const unitSize = factors.get(item.inventoryItemId, uomId);
     if (!unit || !unitSize) {
@@ -932,15 +1021,17 @@ export class PurchasesAllocationsService {
       primaryUomSymbol: item.primaryUomSymbol,
       unitPrimaryQty: unitSize.toDecimalPlaces(3).toNumber(),
       uomSymbol: unit.symbol,
+      orderMultiple: multiples.of(ordered),
+      uomDecimals: unit.decimals,
       unitSize,
     };
   }
 
   // Expresses the quantity in the unit it is ordered in by the unit's exact size, refusing one that does not come to an
-  // exact number of that unit at the 3 places quantities keep
-  private quantityIn(need: AllocationNeed & { unitSize: Decimal }, primaryUomQty: number): AllocationQuantity {
+  // exact number of that unit at the decimals it takes
+  private quantityIn(need: QuantifiedNeed, primaryUomQty: number): AllocationQuantity {
     const exact = new Decimal(primaryUomQty).dividedBy(need.unitSize);
-    const uomQty = exact.toDecimalPlaces(3);
+    const uomQty = exact.toDecimalPlaces(need.uomDecimals);
     if (!uomQty.eq(exact)) {
       throw new BadRequestException({
         label: 'Inexact Quantity',

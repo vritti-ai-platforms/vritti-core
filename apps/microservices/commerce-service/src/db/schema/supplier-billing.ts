@@ -151,6 +151,9 @@ export const supplierBillingLines = commerceSchema.table(
     freePrimaryQty: decimal('free_primary_qty', { precision: 12, scale: 3, mode: 'number' }),
     description: varchar('description', { length: 200 }),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
+    contentQty: decimal('content_qty', { precision: 12, scale: 3, mode: 'number' }),
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull().default(0n),
     lineTotal: bigint('line_total', { mode: 'bigint' }).notNull(),
@@ -167,6 +170,11 @@ export const supplierBillingLines = commerceSchema.table(
     index('idx_supplier_billing_lines_gr_item').on(table.goodsReceiptItemId),
     index('idx_supplier_billing_lines_gr_lot').on(table.goodsReceiptLotId),
     index('idx_supplier_billing_lines_delivery_cost_receipt').on(table.deliveryCostReceiptId),
+    check(
+      'supplier_billing_lines_content_price_chk',
+      sql`(${table.contentUomId} IS NULL AND ${table.contentUnitPrice} IS NULL AND ${table.contentQty} IS NULL)
+        OR (${table.contentUomId} IS NOT NULL AND ${table.contentUnitPrice} > 0 AND ${table.contentQty} >= 0 AND ${table.lineType} = 'ITEM')`,
+    ),
     check(
       'supplier_billing_lines_item_chk',
       sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL)`,

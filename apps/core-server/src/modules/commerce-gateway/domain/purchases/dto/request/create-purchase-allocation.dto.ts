@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
 
 export class CreatePurchaseAllocationDto {
   @ApiProperty({ description: 'Item the allocation sources' })
@@ -31,6 +31,15 @@ export class CreatePurchaseAllocationDto {
   @IsOptional()
   @IsCurrency()
   unitPrice?: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves; only for an item with a unit measuring its content',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @ApiPropertyOptional({ description: 'Free-goods scheme buy qty (e.g. 9 in "9+1")' })
   @IsOptional()

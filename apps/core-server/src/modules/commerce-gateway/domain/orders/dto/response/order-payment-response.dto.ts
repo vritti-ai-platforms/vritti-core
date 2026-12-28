@@ -8,6 +8,20 @@ export class OrderPaymentAmountDto {
   value: string;
 }
 
+export class OrderDifferenceRefundDto {
+  @ApiProperty({ type: OrderPaymentAmountDto })
+  amount: OrderPaymentAmountDto;
+
+  @ApiProperty({ description: 'PENDING, REFUNDED or FAILED', example: 'PENDING' })
+  status: string;
+
+  @ApiPropertyOptional({ description: 'Why the gateway refused it', nullable: true })
+  failureMessage: string | null;
+
+  @ApiPropertyOptional({ description: 'ISO timestamp when the gateway confirmed it', nullable: true })
+  refundedAt: string | null;
+}
+
 export class OrderPaymentResponseDto {
   @ApiProperty({ description: 'Payment intent ID' })
   id: string;
@@ -49,7 +63,10 @@ export class OrderPaymentResponseDto {
   @ApiProperty({ description: 'True for the payment the order was paid with' })
   usedForOrder: boolean;
 
-  @ApiProperty({ description: 'True when the gateway refused its refund — the one refund staff retry by hand' })
+  @ApiProperty({
+    description:
+      'True when the gateway refused its refund, or the refund of the difference — the refunds staff retry by hand',
+  })
   refundable: boolean;
 
   @ApiProperty({
@@ -57,6 +74,14 @@ export class OrderPaymentResponseDto {
       "True when the payment is for more than this order — a checkout across stores is paid once, for every store's order",
   })
   coversOtherOrders: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'The refund of what the order came to less once its goods were weighed, on the payment it was paid with; null when it has none',
+    type: OrderDifferenceRefundDto,
+    nullable: true,
+  })
+  differenceRefund: OrderDifferenceRefundDto | null;
 
   @ApiProperty({ description: 'ISO timestamp when it was opened' })
   createdAt: string;

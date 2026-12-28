@@ -86,7 +86,7 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
     const service = serviceWith({
       create,
       findByCompositeKey,
-      findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findUnitDecimals: jest.fn().mockResolvedValue(3),
       findTracking: jest.fn().mockResolvedValue('LOT'),
     });
     await service.create({ ...dto, referenceSiteId: 'site-1' }, 'group-default', legalEntity);
@@ -100,7 +100,7 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
     const service = serviceWith({
       create,
       findByCompositeKey,
-      findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findUnitDecimals: jest.fn().mockResolvedValue(3),
       findTracking: jest.fn().mockResolvedValue('LOT'),
     });
     await service.create(
@@ -117,7 +117,7 @@ describe('InventoryItemSitesDomainService.create with a reference site', () => {
     const service = serviceWith({
       create,
       findByCompositeKey: jest.fn().mockResolvedValue(undefined),
-      findUnitAllowsDecimal: jest.fn().mockResolvedValue(true),
+      findUnitDecimals: jest.fn().mockResolvedValue(3),
       findTracking: jest.fn().mockResolvedValue('LOT'),
     });
     await service.create(dto, 'group-default', legalEntity);

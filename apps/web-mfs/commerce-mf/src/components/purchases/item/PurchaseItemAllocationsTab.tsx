@@ -19,6 +19,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Plus, Send, Trash2, Truck, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import {
   type InternalSupplyPrice,
   InternalSupplyPriceKindValues,
@@ -437,7 +438,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
             cell: ({ row }) =>
               row.original.isPriced ? (
                 <span className="flex flex-col">
-                  <CurrencyCell value={row.original.unitPrice} />
+                  <UnitPriceText unitPrice={row.original.unitPrice} contentPrice={row.original.contentPrice} />
                   {row.original.priceSource && (
                     <Typography variant="caption" intent="muted">
                       {LINE_PRICE_SOURCE_LABEL[row.original.priceSource]}

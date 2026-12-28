@@ -9,15 +9,9 @@ import {
   properties,
   propertyAllowedNumbers,
   propertyValues,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 import type { PropertySource } from '../dto/entity/property.dto';
-
-export interface PropertyUnitGroup {
-  id: string;
-  name: string;
-  isPhysical: boolean;
-}
 
 @Injectable()
 export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof properties> {
@@ -25,7 +19,7 @@ export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof pro
     super(database, properties);
   }
 
-  // Returns a page of properties with their unit group and how widely each is used
+  // Returns a page of properties with their measure and how widely each is used
   findForTable(options: {
     where?: SQL;
     orderBy: SQL[];
@@ -35,7 +29,7 @@ export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof pro
     return this.findAllAndCount<PropertySource>({ select: this.selection(), joins: this.joins(), ...options });
   }
 
-  // Returns one property with its unit group and how widely it is used
+  // Returns one property with its measure and how widely it is used
   findDetail(id: string): Promise<PropertySource | undefined> {
     return this.findById<PropertySource>(id, { select: this.selection(), joins: this.joins() });
   }
@@ -58,27 +52,17 @@ export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof pro
     return row ?? { nameTaken: false, codeTaken: false };
   }
 
-  // Returns the unit group a number property measures in
-  async findUnitGroup(id: string): Promise<PropertyUnitGroup | undefined> {
-    const [row] = await this.db
-      .select({ id: uomDimensions.id, name: uomDimensions.name, isPhysical: uomDimensions.isPhysical })
-      .from(uomDimensions)
-      .where(eq(uomDimensions.id, id))
-      .limit(1);
-    return row;
-  }
-
   // Returns the next free position among the organization's properties
   async nextSortOrder(): Promise<number> {
     const [row] = await this.db.select({ max: sql<number | null>`max(${properties.sortOrder})` }).from(properties);
     return row.max === null ? 0 : row.max + 1;
   }
 
-  // Selects a property with its unit group's name, its list sizes and its use by categories, offerings and variants
+  // Selects a property with its measure's name, its list sizes and its use by categories, offerings and variants
   private selection() {
     return {
       ...getColumns(properties),
-      unitGroupName: uomDimensions.name,
+      measureName: uomMeasures.name,
       valueCount: this.db.$count(propertyValues, eq(propertyValues.propertyId, properties.id)),
       allowedNumberCount: this.db.$count(propertyAllowedNumbers, eq(propertyAllowedNumbers.propertyId, properties.id)),
       categoryCount: this.db.$count(categoryProperties, eq(categoryProperties.propertyId, properties.id)),
@@ -93,6 +77,6 @@ export class PropertiesDomainRepository extends PrimaryBaseRepository<typeof pro
   }
 
   private joins(): RepositoryJoin[] {
-    return [{ table: uomDimensions, on: eq(uomDimensions.id, properties.uomDimensionId), type: 'left' }];
+    return [{ table: uomMeasures, on: eq(uomMeasures.id, properties.measureId), type: 'left' }];
   }
 }

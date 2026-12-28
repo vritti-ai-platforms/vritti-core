@@ -629,6 +629,16 @@ export const OrderTypeValues = {
 };
 export type OrderType = (typeof orderTypeEnum.enumValues)[number];
 
+// How an item's conversion is sized: the same for every batch, or measured batch by batch — what its pieces weigh
+// (a wheel of cheese), or how much of something it contains (the fat in milk)
+export const uomSizeKindEnum = commerceSchema.enum('uom_size_kind', ['FIXED', 'PIECES_BY_BATCH', 'CONTENT_BY_BATCH']);
+export const UomSizeKindValues = {
+  FIXED: 'FIXED' as const,
+  PIECES_BY_BATCH: 'PIECES_BY_BATCH' as const,
+  CONTENT_BY_BATCH: 'CONTENT_BY_BATCH' as const,
+};
+export type UomSizeKind = (typeof uomSizeKindEnum.enumValues)[number];
+
 // What a cost recorded on stock is for: the goods themselves, freight or customs agreed before the order (planned
 // delivery costs), or a charge an invoice added that the order did not expect (an unplanned delivery cost)
 export const costCategoryEnum = commerceSchema.enum('cost_category', [
@@ -1095,15 +1105,6 @@ export const PriceScaleBasisValues = {
   NET_WEIGHT: 'NET_WEIGHT',
   VOLUME: 'VOLUME',
 } as const satisfies Record<PriceScaleBasis, PriceScaleBasis>;
-
-// What a unit dimension measures, for the dimensions whose units weigh or fill something. Weights are kept in grams
-// and volumes in millilitres, so a dimension of either says how many of those its base unit comes to
-export const uomMeasureEnum = commerceSchema.enum('uom_measure', ['WEIGHT', 'VOLUME']);
-export type UomMeasure = (typeof uomMeasureEnum.enumValues)[number];
-export const UomMeasureValues = {
-  WEIGHT: 'WEIGHT',
-  VOLUME: 'VOLUME',
-} as const satisfies Record<UomMeasure, UomMeasure>;
 
 export const priceScaleTypeEnum = commerceSchema.enum('price_scale_type', ['FROM', 'TO', 'GRADUATED']);
 export type PriceScaleType = (typeof priceScaleTypeEnum.enumValues)[number];

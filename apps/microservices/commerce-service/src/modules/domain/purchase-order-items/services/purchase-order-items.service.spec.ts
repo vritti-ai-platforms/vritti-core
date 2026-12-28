@@ -94,12 +94,13 @@ const newLine = {
   priceSource: 'MANUAL' as const,
 };
 
-const addDto: AddPurchaseOrderItemDto = {
+const addDto: AddPurchaseOrderItemDto & { contentPrice: null } = {
   purchaseOrderId: 'po-1',
   inventoryItemId: 'item-1',
   uomId: 'uom-1',
   uomQty: 1,
   unitPrice: { currency: 'INR', value: '10.00' },
+  contentPrice: null,
 };
 
 const item = (overrides: Partial<PurchaseOrderItemRow> = {}): PurchaseOrderItemRow =>
@@ -110,6 +111,10 @@ const item = (overrides: Partial<PurchaseOrderItemRow> = {}): PurchaseOrderItemR
     mrpId: null,
     uomQty: 1,
     isTaxDateLocked: false,
+    contentUomId: null,
+    contentUnitPrice: null,
+    contentUomQty: null,
+    contentPrimaryUomQty: null,
     ...overrides,
   }) as PurchaseOrderItemRow;
 
@@ -151,11 +156,17 @@ describe('PurchaseOrderItemsDomainService validations', () => {
 
   it('refuses a price in a currency the supplier does not trade in, or without a rate for it', async () => {
     const service = serviceWith({ isOrderedOnSameTerms: jest.fn().mockResolvedValue(false) });
-    const inEur: AddPurchaseOrderItemDto = { ...addDto, unitPrice: { currency: 'EUR', value: '1.00' } };
+    const inEur: AddPurchaseOrderItemDto & { contentPrice: null } = {
+      ...addDto,
+      unitPrice: { currency: 'EUR', value: '1.00' },
+    };
     await expect(service.addItem(po(), inEur, newLine)).rejects.toMatchObject(
       rejection('Currency Not Accepted', 'unitPrice'),
     );
-    const inUsd: AddPurchaseOrderItemDto = { ...addDto, unitPrice: { currency: 'USD', value: '1.00' } };
+    const inUsd: AddPurchaseOrderItemDto & { contentPrice: null } = {
+      ...addDto,
+      unitPrice: { currency: 'USD', value: '1.00' },
+    };
     await expect(service.addItem(po(), inUsd, newLine)).rejects.toMatchObject(
       rejection('Conversion Rate Required', 'conversionRate'),
     );
@@ -170,11 +181,17 @@ describe('PurchaseOrderItemsDomainService validations', () => {
     const service = serviceWith({
       findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(item({ isTaxDateLocked: true })),
     });
-    const both = { purchaseOrderId: 'po-1', itemId: 'poi-1', taxDate: '2026-11-02', followPoTaxDate: true };
+    const both = {
+      purchaseOrderId: 'po-1',
+      itemId: 'poi-1',
+      contentPrice: null,
+      taxDate: '2026-11-02',
+      followPoTaxDate: true,
+    };
     await expect(service.updateItem(po(), both, newLine)).rejects.toMatchObject(
       rejection('Conflicting Tax Date', 'taxDate'),
     );
-    const locked = { purchaseOrderId: 'po-1', itemId: 'poi-1', taxDate: '2026-11-02' };
+    const locked = { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null, taxDate: '2026-11-02' };
     await expect(service.updateItem(po(), locked, newLine)).rejects.toMatchObject(
       rejection('Tax Date Locked', 'taxDate'),
     );
@@ -185,7 +202,7 @@ describe('PurchaseOrderItemsDomainService validations', () => {
       findDetailOnPurchaseOrder: jest.fn().mockResolvedValue(item()),
       isOnGoodsReceipt: jest.fn().mockResolvedValue(true),
     });
-    const dto = { purchaseOrderId: 'po-1', itemId: 'poi-1', inventoryItemId: 'item-2' };
+    const dto = { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null, inventoryItemId: 'item-2' };
     await expect(service.updateItem(po(), dto, newLine)).rejects.toMatchObject(rejection('Cannot Change Item'));
   });
 
@@ -202,13 +219,17 @@ describe('PurchaseOrderItemsDomainService confirmation and invoicing', () => {
     uomQty: 1,
     primaryUomQty: 10,
     unitPrice: 1000n,
+    contentUomId: null,
+    contentUnitPrice: null,
+    contentUomQty: null,
+    contentPrimaryUomQty: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
     expectedDeliveryDate: '2026-11-05',
     confirmation: 'NONE',
     invoicing: 'SUPPLIER_INVOICE',
   });
-  const change = { purchaseOrderId: 'po-1', itemId: 'poi-1' };
+  const change = { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null };
   const setupLine = (repository: Record<string, jest.Mock> = {}) => {
     const update = jest.fn();
     const service = serviceWith(
@@ -281,6 +302,10 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     uomId: 'uom-1',
     mrpId: null,
     unitPrice: 1000n,
+    contentUomId: null,
+    contentUnitPrice: null,
+    contentUomQty: null,
+    contentPrimaryUomQty: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
     hasScheme: false,
@@ -294,6 +319,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     uomId: 'uom-1',
     mrpId: null,
     unitPrice: 1000n,
+    contentPrice: null,
     priceSource: 'PRICE_LIST',
     scheme: { buyQty: null, freeQty: null, hasScheme: false },
     scheduleLines: [{ allocationId: 'alloc-2', deliveryDate: '2026-11-03', uomQty: 5, primaryUomQty: 50 }],
@@ -386,7 +412,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
       {},
     );
     await expect(
-      service.updateItem(po(), { itemId: 'poi-1' } as never, { ...newLine, mrpId: 'mrp-40' }),
+      service.updateItem(po(), { itemId: 'poi-1', contentPrice: null } as never, { ...newLine, mrpId: 'mrp-40' }),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Cannot Change MRP' }) });
   });
 
@@ -423,13 +449,13 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     );
     const changed = { mrpId: null, primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] };
     await expect(
-      service.updateItem(po(), { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20 }, changed),
+      service.updateItem(po(), { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null, uomQty: 20 }, changed),
     ).rejects.toMatchObject(rejection('Quantity From Purchases', 'uomQty'));
     const sameQty = { ...changed, primaryUomQty: 100 };
     await expect(
       service.updateItem(
         po(),
-        { purchaseOrderId: 'po-1', itemId: 'poi-1', expectedDeliveryDate: '2026-11-06' },
+        { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null, expectedDeliveryDate: '2026-11-06' },
         sameQty,
       ),
     ).rejects.toMatchObject(rejection('Several Delivery Dates', 'expectedDeliveryDate'));
@@ -454,7 +480,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     );
     await service.updateItem(
       po(),
-      { purchaseOrderId: 'po-1', itemId: 'poi-1', uomQty: 20, expectedDeliveryDate: '2026-11-07' },
+      { purchaseOrderId: 'po-1', itemId: 'poi-1', contentPrice: null, uomQty: 20, expectedDeliveryDate: '2026-11-07' },
       { mrpId: null, primaryUomQty: 200, scheme: newLine.scheme, supplierCurrencies: ['INR'] },
     );
     expect(updateToMatchLine).toHaveBeenCalledWith('sl-1', {

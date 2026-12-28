@@ -5,6 +5,7 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Layers } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { StockQuantityText } from '@/components/inventory-items/StockQuantityText';
 import { INVENTORY_ITEM_LOTS_KEY, useInventoryItemLotsTable } from '@/hooks/site/inventory-items';
 import type { InventoryItemLotData, InventoryItemLotStatus } from '@/schemas/inventory-item-lots';
 
@@ -63,7 +64,11 @@ export const LotsTab: React.FC<LotsTabProps> = ({ inventoryItemId }) => {
         accessorKey: 'stockedQuantity',
         header: 'Stocked',
         cell: ({ row }) => (
-          <span className="font-mono">{fmt.quantity(row.original.display.stockedQuantity).primary}</span>
+          <StockQuantityText
+            quantity={row.original.display.stockedQuantity}
+            packQty={row.original.packQty}
+            packUomSymbol={row.original.size?.uomSymbol}
+          />
         ),
       },
       {

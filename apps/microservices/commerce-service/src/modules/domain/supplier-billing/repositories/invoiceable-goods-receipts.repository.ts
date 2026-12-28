@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { aliasedTable, and, asc, eq, inArray, isNull, ne, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
+  contentUomDecimalsOf,
+  contentUomSymbolOf,
   currentSiteId,
   type DisplayUnitRatios,
   displayUnitRatios,
@@ -13,11 +15,14 @@ import {
   goodsReceiptLots,
   goodsReceipts,
   inventoryItems,
+  lotPricedByContent,
   orderLinePurchases,
+  orderUnitPriceOfLot,
   type PurchaseInvoicing,
   type PurchaseOrderStatus,
   purchaseOrderItems,
   purchaseOrders,
+  receiptLineOrderQty,
   SupplierBillingLineTypeValues,
   SupplierBillingStatusValues,
   selfInvoicedSql,
@@ -60,7 +65,15 @@ export type InvoiceableGoodsReceiptRow = {
   purchaseOrderItemId: string;
   poUomQty: number;
   poPrimaryUomQty: number;
+  // What the order charges for its unit of what was received: by the lot's own content when priced by content
   poUnitPrice: bigint;
+  // What the order charges for the content, with what the lot holds; null when it prices the goods themselves
+  contentUomId: string | null;
+  contentUnitPrice: bigint | null;
+  contentUomSymbol: string | null;
+  contentUomDecimals: number | null;
+  lotUomQty: number | null;
+  lotPrimaryUomQty: number | null;
   inventoryItemId: string;
   inventoryItemName: string | null;
   uomId: string;
@@ -203,7 +216,15 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
       purchaseOrderItemId: purchaseOrderItems.id,
       poUomQty: purchaseOrderItems.uomQty,
       poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
-      poUnitPrice: purchaseOrderItems.unitPrice,
+      poUnitPrice: orderUnitPriceOfLot(),
+      contentUomId: sql<string | null>`case when ${lotPricedByContent()} then ${purchaseOrderItems.contentUomId} end`,
+      contentUnitPrice: sql<
+        bigint | null
+      >`case when ${lotPricedByContent()} then ${purchaseOrderItems.contentUnitPrice} end`.mapWith(BigInt),
+      contentUomSymbol: contentUomSymbolOf(purchaseOrderItems.contentUomId),
+      contentUomDecimals: contentUomDecimalsOf(purchaseOrderItems.contentUomId),
+      lotUomQty: goodsReceiptLots.uomQty,
+      lotPrimaryUomQty: goodsReceiptLots.primaryUomQty,
       inventoryItemId: goodsReceiptItems.inventoryItemId,
       inventoryItemName: inventoryItems.name,
       uomId: goodsReceiptItems.uomId,
@@ -214,11 +235,11 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
     };
   }
 
-  // What the joined lot (or, with no lot, the receipt item) put away: the primary quantity of its receipt lines
+  // What the joined lot (or, with no lot, the receipt item) put away: what its receipt lines count for on the order line
   private acceptedPrimary(): SQL {
     const putAway = (match: SQL) =>
       this.db
-        .select({ total: sql`coalesce(sum(${goodsReceiptLines.primaryUomQty}), 0)` })
+        .select({ total: sql`coalesce(sum(${receiptLineOrderQty(goodsReceiptLines, purchaseOrderItems)}), 0)` })
         .from(goodsReceiptLines)
         .where(match);
     return sql`(case when ${goodsReceiptLots.id} is null

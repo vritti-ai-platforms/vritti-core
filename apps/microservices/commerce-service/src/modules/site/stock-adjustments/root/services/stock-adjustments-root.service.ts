@@ -21,7 +21,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -275,6 +275,7 @@ export class StockAdjustmentsService {
           locationId: line.locationId,
           tracking,
           quantity: primaryUomQty,
+          pieces: line.packQty ?? undefined,
           lotId: lot.resolvedLotId,
           ...costProvenance,
         };
@@ -319,6 +320,7 @@ export class StockAdjustmentsService {
       inventoryItemId: adjustment.inventoryItemId,
       type: InventoryItemLedgerTypeValues.OPENING_STOCK,
       quantity: primaryUomQty,
+      packQty: line.packQty,
       value: openingValue,
       referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_ADJUSTMENT,
       referenceId: adjustmentId,
@@ -351,6 +353,7 @@ export class StockAdjustmentsService {
     const isDeduct = this.isDeductType(adjustment.type);
     let signedDelta: number;
     let batchValueDelta: bigint;
+    const pieces = line.packQty === null ? undefined : isDeduct ? -Math.abs(line.packQty) : line.packQty;
 
     if (tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL) {
       const serials = lineItems.map((li) => li.serialNumber);
@@ -364,7 +367,8 @@ export class StockAdjustmentsService {
       // Snapshot of line qty in the item's primary UOM, computed at create/update time.
       const primaryUomQty = line.primaryUomQty;
       const delta = isDeduct ? -Math.abs(primaryUomQty) : primaryUomQty;
-      const { valueDelta } = await this.batchesService.adjustQuantScoped(line.quantId, { tracking, delta });
+      if (pieces !== undefined) await this.assertPiecesHeld(line, delta, pieces);
+      const { valueDelta } = await this.batchesService.adjustQuantScoped(line.quantId, { tracking, delta, pieces });
       signedDelta = delta;
       batchValueDelta = valueDelta;
     }
@@ -387,6 +391,7 @@ export class StockAdjustmentsService {
       inventoryItemId: adjustment.inventoryItemId,
       type: InventoryItemLedgerTypeValues.ADJUSTMENT,
       quantity: signedDelta,
+      packQty: pieces,
       value: signedDelta < 0 ? -value : value,
       referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_ADJUSTMENT,
       referenceId: adjustmentId,
@@ -394,6 +399,21 @@ export class StockAdjustmentsService {
     });
 
     await this.linesRepository.setResolvedQuant(line.id, line.quantId);
+  }
+
+  // Refuses a change that no longer fits the stock it was entered for: pieces gone since, or whole pieces left weighing
+  // nothing
+  private async assertPiecesHeld(line: StockAdjustmentLineWithRefs, delta: number, pieces: number): Promise<void> {
+    const quant = line.quantId ? await this.quantsRepository.findByIdWithRefs(line.quantId) : undefined;
+    if (!quant || quant.packQty === null) return;
+    const quantityLeft = new Decimal(quant.quantity).plus(delta);
+    const piecesLeft = quant.packQty + pieces;
+    if (piecesLeft >= 0 && (piecesLeft === 0 ? quantityLeft.isZero() : quantityLeft.gt(0))) return;
+    throw new ConflictException({
+      label: 'Stock Has Changed',
+      detail: `The stock now holds ${pluralize('piece', quant.packQty, true)} at ${quant.quantity}, so this change no longer fits it. Edit the line and publish again.`,
+      errors: [{ field: 'quantId', message: 'Stock has changed' }],
+    });
   }
 
   private isDeductType(type: StockAdjustmentType): boolean {

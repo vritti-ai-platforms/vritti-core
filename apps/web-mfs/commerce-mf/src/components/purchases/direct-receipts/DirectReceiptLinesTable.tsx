@@ -1,16 +1,11 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
-import {
-  type ColumnDef,
-  CurrencyCell,
-  DataTable,
-  NumberCell,
-  RowActions,
-  useDataTable,
-} from '@vritti/quantum-ui/DataTable';
+import { type ColumnDef, DataTable, NumberCell, RowActions, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { PackagePlus, Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
+import type { ContentPrice } from '@/schemas/batch-size';
 
 export interface DirectReceiptTableLine {
   inventoryItemName?: string;
@@ -18,6 +13,7 @@ export interface DirectReceiptTableLine {
   uomSymbol?: string;
   uomQty: number;
   unitPrice?: CurrencyValue;
+  contentPrice?: ContentPrice | null;
 }
 
 interface DirectReceiptLineRow {
@@ -78,7 +74,9 @@ export const DirectReceiptLinesTable: React.FC<DirectReceiptLinesTableProps> = (
       {
         id: 'unitPrice',
         header: 'Unit Price',
-        cell: ({ row }) => <CurrencyCell value={row.original.line.unitPrice} />,
+        cell: ({ row }) => (
+          <UnitPriceText unitPrice={row.original.line.unitPrice} contentPrice={row.original.line.contentPrice} />
+        ),
       },
       {
         id: 'actions',

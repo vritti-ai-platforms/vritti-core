@@ -12,6 +12,9 @@ export const QuantFieldsFragment = graphql(`
     quantity
     reservedQuantity
     availableQuantity
+    packQty
+    availablePackQty
+    packUomSymbol
     manufacturingDate
     expiryDate
     createdAt

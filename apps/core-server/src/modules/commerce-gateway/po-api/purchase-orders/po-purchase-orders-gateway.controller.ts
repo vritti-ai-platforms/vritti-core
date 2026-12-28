@@ -94,6 +94,7 @@ import {
   ApiUpdateNotes,
   ApiUpdateStatus,
   ApiUpdateTaxDate,
+  ApiWorkOutDeliveryCostsAgain,
 } from './docs/po-purchase-orders-gateway.docs';
 import { PoPurchaseOrdersGatewayService } from './services/po-purchase-orders-gateway.service';
 @ApiTags('Commerce - Purchasing Org Purchase Orders')
@@ -361,6 +362,17 @@ export class PoPurchaseOrdersGatewayController {
     this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/delivery-costs/${costId}`);
     return this.service.updateDeliveryCost(id, costId, dto);
   }
+
+  // Works a purchase order's delivery costs out again after what an item was missing was added
+  @Post(':id/delivery-costs/work-out-again')
+  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @HttpCode(HttpStatus.OK)
+  @ApiWorkOutDeliveryCostsAgain()
+  workOutDeliveryCostsAgain(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/delivery-costs/work-out-again`);
+    return this.service.workOutDeliveryCostsAgain(id);
+  }
+
   // Names who is paid what a goods receipt took of a delivery cost
   @Patch(':id/delivery-cost-receipts/:receiptId/payee')
   @RequirePermission(PO_PURCHASE_ORDERS.edit)

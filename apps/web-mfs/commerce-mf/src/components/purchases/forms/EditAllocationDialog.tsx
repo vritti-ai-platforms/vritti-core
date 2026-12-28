@@ -13,7 +13,10 @@ import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import { useItemUnits } from '@/components/inventory-items/useItemUnits';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
+import { enteredUnitPrice, pricedPerSymbol } from '@/schemas/batch-size';
 import {
   buildUpdatePurchaseAllocationSchema,
   type PurchaseAllocation,
@@ -31,7 +34,7 @@ import { useLatestOrderDate } from './useLatestOrderDate';
 interface EditAllocationDialogProps {
   binding: ProcessingPurchasesBinding;
   purchase: PurchaseDetail;
-  item: Pick<PurchaseItem, 'inventoryItemId' | 'siteId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
+  item: Pick<PurchaseItem, 'id' | 'inventoryItemId' | 'siteId' | 'primaryQty' | 'allocatedPrimaryQty'> & {
     sourcingRulesRequired: boolean;
   };
   allocation: PurchaseAllocation;
@@ -64,17 +67,20 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   );
   // The item's units it may be bought in, which the form's rules and caps work with
   const units = useItemUnits(item.inventoryItemId, uomIds);
+  const { data: orderMultiples } = binding.processing.usePurchaseItemOrderMultiples(
+    purchase.id,
+    item.id,
+    allocation.supplierId,
+  );
+  const limit = allocationLimit(item.primaryQty, otherPrimaryQty, orderMultiples);
   const form = useForm<UpdatePurchaseAllocationFormData>({
     resolver: zodResolver(
-      buildUpdatePurchaseAllocationSchema(
-        { units: units.allowedUnits, primaryUnitId: units.primaryUnitId },
-        allocationLimit(units, item.primaryQty, otherPrimaryQty),
-      ),
+      buildUpdatePurchaseAllocationSchema({ units: units.allowedUnits, primaryUnitId: units.primaryUnitId }, limit),
     ),
     defaultValues: {
       uomId: allocation.uomId,
       primaryQty: allocation.primaryUomQty,
-      unitPrice: allocation.isPriced ? allocation.unitPrice : undefined,
+      ...(allocation.isPriced ? enteredUnitPrice(allocation) : { pricedByContent: false }),
       hasScheme: allocation.hasScheme,
       schemeBuyQty: allocation.schemeBuyQty ?? undefined,
       schemeFreeQty: allocation.schemeFreeQty ?? undefined,
@@ -83,17 +89,19 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
   });
   const latestOrderDate = useLatestOrderDate(item.siteId);
   const updateMutation = binding.processing.useUpdateAllocation({ onSuccess });
-  const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty] = useWatch({
+  const [hasScheme, uomId, primaryQty, schemeBuyQty, schemeFreeQty, pricedByContent] = useWatch({
     control: form.control,
-    name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty'],
+    name: ['hasScheme', 'uomId', 'primaryQty', 'schemeBuyQty', 'schemeFreeQty', 'pricedByContent'],
   });
+  const batchUnit = useBatchUnit(item.inventoryItemId);
   const caps = allocationCaps(units, {
     uomId,
     primaryQty,
-    neededPrimaryQty: item.primaryQty,
-    otherPrimaryQty,
+    limit,
     scheme: { hasScheme, schemeBuyQty, schemeFreeQty },
   });
+
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, caps.anchor?.symbol);
 
   // Orders in another unit: a price per the old unit is cleared and the scheme counted in the new one, cleared when it
   // does not come to whole units there (a quoted price and scheme stay, their unit cannot change)
@@ -125,7 +133,11 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
           allocationId: allocation.id,
           primaryQty: data.primaryQty,
           ...(data.uomId !== allocation.uomId ? { uomId: data.uomId } : {}),
-          ...(!isInternal && isPriceChanged(unitPrice, allocation) ? { unitPrice } : {}),
+          ...(!isInternal && isPriceChanged(unitPrice, data.pricedByContent, allocation)
+            ? unitPrice === null
+              ? { unitPrice }
+              : { unitPrice, pricedByContent: data.pricedByContent }
+            : {}),
           ...(!isInternal && isSchemeChanged ? { schemeBuyQty, schemeFreeQty } : {}),
           ...(orderDate !== allocation.orderDate ? { orderDate } : {}),
         };
@@ -200,13 +212,17 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
             currencyCode={allocation.unitPrice.currency}
             disabled={purchase.quotationsRequired}
             description={
-              purchase.quotationsRequired
-                ? 'Set by the quotation'
-                : caps.anchor
-                  ? `Per ${caps.anchor.symbol}`
-                  : undefined
+              purchase.quotationsRequired ? 'Set by the quotation' : pricedPer ? `Per ${pricedPer}` : undefined
             }
           />
+        )}
+        {!isInternal && batchUnit && (
+          <div className="sm:col-span-2">
+            {pricedByContentField(batchUnit, {
+              disabled: purchase.quotationsRequired,
+              disabledTip: 'Set by the quotation',
+            })}
+          </div>
         )}
         <DatePicker name="orderDate" label="Order Date" maxDate={latestOrderDate} clearable />
       </FormSection>
@@ -225,9 +241,14 @@ export const EditAllocationDialog: React.FC<EditAllocationDialogProps> = ({
 // Whether the price entered differs from the allocation's own, an empty price standing for no price
 function isPriceChanged(
   unitPrice: { currency: CurrencyCode; value: string | number } | null,
-  allocation: Pick<PurchaseAllocation, 'isPriced' | 'unitPrice'>,
+  pricedByContent: boolean,
+  allocation: Pick<PurchaseAllocation, 'isPriced' | 'unitPrice' | 'contentPrice'>,
 ): boolean {
-  const current = allocation.isPriced ? allocation.unitPrice : null;
+  const current = allocation.isPriced ? enteredUnitPrice(allocation) : null;
   if (unitPrice === null || current === null) return unitPrice !== current;
-  return unitPrice.currency !== current.currency || String(unitPrice.value) !== String(current.value);
+  return (
+    pricedByContent !== current.pricedByContent ||
+    unitPrice.currency !== current.unitPrice.currency ||
+    String(unitPrice.value) !== String(current.unitPrice.value)
+  );
 }

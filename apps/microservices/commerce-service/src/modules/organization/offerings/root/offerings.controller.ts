@@ -64,7 +64,7 @@ export class OrgOfferingsController {
     return this.service.bulkSetStatus(dto);
   }
 
-  // Returns one offering with its dimension and variant counts
+  // Returns one offering with its variant counts
   @MessagePattern({ cmd: 'org.offerings.findById' })
   findById(@Payload() data: { id: string }): Promise<OfferingDto> {
     this.logger.log(`offerings.findById — id: ${data.id}`);

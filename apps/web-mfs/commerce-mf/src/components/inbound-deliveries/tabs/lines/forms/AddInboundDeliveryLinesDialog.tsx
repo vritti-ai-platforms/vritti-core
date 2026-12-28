@@ -35,7 +35,7 @@ function toDeliverableLine(option: DeliverablePurchaseOrderItemOption): Delivera
     inventoryItemName: option.label,
     poNumber: additionals.poNumber,
     uomSymbol: additionals.uomSymbol,
-    allowDecimal: additionals.allowDecimal,
+    decimals: additionals.decimals,
     uomQty: Number(additionals.uomQty),
     primaryUomQty: Number(additionals.primaryUomQty),
     deliverableQty: additionals.deliverableQty,
@@ -119,7 +119,7 @@ export const AddInboundDeliveryLinesDialog: React.FC<AddInboundDeliveryLinesDial
                   name={`lines.${index}.quantity`}
                   placeholder={`Quantity${unit}`}
                   type="number"
-                  integer={!line?.allowDecimal}
+                  decimals={line?.decimals}
                   positive
                 />
               </div>

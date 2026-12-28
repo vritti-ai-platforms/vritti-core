@@ -3,12 +3,18 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, eq } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationException,
+} from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   catalogPriceRecords,
   offeringVariants,
+  overDecimals,
   PriceCalculationValues,
   PriceElementSourceValues,
   type PriceKeyField,
@@ -16,7 +22,7 @@ import {
   PriceScaleBasisValues,
   type PriceScaleType,
   priceElements,
-  UomMeasureValues,
+  StandardMeasureValues,
 } from '@/db/schema';
 import { CatalogPriceRecordDto, type CatalogPriceRecordRow } from '../dto/entity/catalog-price-record.dto';
 import type {
@@ -213,7 +219,13 @@ export class CatalogPriceRecordsDomainService {
   // for one item is refused in a unit of quantity that item cannot be counted in
   private async unitsOf(
     element: RecordElementRef,
-    data: { uomId?: string; perQuantity?: number; scaleUomId?: string; scaleType?: PriceScaleType },
+    data: {
+      uomId?: string;
+      perQuantity?: number;
+      scaleUomId?: string;
+      scaleType?: PriceScaleType;
+      scales: PriceRecordScaleDto[];
+    },
     hasScales: boolean,
     offeringVariantId: string | null,
   ): Promise<{
@@ -287,12 +299,12 @@ export class CatalogPriceRecordsDomainService {
         continue;
       }
       // A weight or a volume is entered in a unit of the organization's weights or volumes
-      const needed = measure === LineMeasureValues.VOLUME ? UomMeasureValues.VOLUME : UomMeasureValues.WEIGHT;
+      const needed = measure === LineMeasureValues.VOLUME ? StandardMeasureValues.VOLUME : StandardMeasureValues.WEIGHT;
       if (unit.measure !== needed) {
-        const kind = needed === UomMeasureValues.VOLUME ? 'volume' : 'weight';
+        const kind = needed === StandardMeasureValues.VOLUME ? 'volume' : 'weight';
         throw new BadRequestException({
-          label: `Not A Unit Of ${needed === UomMeasureValues.VOLUME ? 'Volume' : 'Weight'}`,
-          detail: `"${element.name}" is counted by ${kind}, and ${unit.name} is not a unit of ${kind}. Pick a unit of the dimension that holds the organization's ${kind}s.`,
+          label: `Not A Unit Of ${needed === StandardMeasureValues.VOLUME ? 'Volume' : 'Weight'}`,
+          detail: `"${element.name}" is counted by ${kind}, and ${unit.name} is not a unit of ${kind}. Pick a unit of ${kind}.`,
           errors: [{ field, message: `Not a unit of ${kind}` }],
         });
       }
@@ -311,6 +323,18 @@ export class CatalogPriceRecordsDomainService {
         });
       }
     }
+
+    const scaleUnit = data.scaleUomId ? units.get(data.scaleUomId) : undefined;
+    const overlong = scaleUnit
+      ? overDecimals(
+          data.scales.map((scale, index) => ({
+            field: `scales.${index}.scaleQuantity`,
+            quantity: scale.scaleQuantity,
+          })),
+          scaleUnit,
+        )
+      : [];
+    if (overlong.length > 0) throw new ValidationException({ label: 'Too Many Decimals', errors: overlong });
 
     return {
       uomId: data.uomId ? data.uomId : null,

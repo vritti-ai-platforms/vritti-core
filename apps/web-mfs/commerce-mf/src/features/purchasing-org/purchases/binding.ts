@@ -41,6 +41,7 @@ import {
   usePurchaseItemDocumentsTable,
   usePurchaseItemFacets,
   usePurchaseItemListTable,
+  usePurchaseItemOrderMultiples,
   usePurchaseItemProgress,
   usePurchaseItemQuotesTable,
   usePurchaseItemSiteStock,
@@ -141,6 +142,7 @@ export const binding = {
     purchaseItemTableKeys: { quotes: PURCHASE_ITEM_QUOTES_TABLE_KEY },
 
     useTable: usePurchasesTable,
+    usePurchaseItemOrderMultiples,
     usePurchaseItemQuotesTable,
     usePurchaseItemComparison,
     usePurchaseQuotationsTable,

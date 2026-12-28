@@ -29,6 +29,8 @@ export const PURCHASE_ITEM_DOCUMENTS_TABLE_KEY = (id: string, itemId: string) =>
   [...PURCHASE_ITEM_KEY(id, itemId), 'documents', 'table'] as const;
 export const PURCHASE_ITEM_SITE_STOCK_KEY = (id: string, itemId: string) =>
   [...PURCHASE_ITEM_KEY(id, itemId), 'site-stock'] as const;
+export const PURCHASE_ITEM_ORDER_MULTIPLES_KEY = (id: string, itemId: string, supplierId: string | undefined) =>
+  [...PURCHASE_ITEM_KEY(id, itemId), 'order-multiples', supplierId] as const;
 export const PURCHASE_QUOTATIONS_KEY = (id: string) => [...PURCHASE_KEY(id), 'quotations'] as const;
 export const PURCHASE_QUOTATIONS_TABLE_KEY = (id: string) => [...PURCHASE_QUOTATIONS_KEY(id), 'table'] as const;
 export const PURCHASE_SUPPLIERS_KEY = (id: string) => [...PURCHASE_KEY(id), 'suppliers'] as const;

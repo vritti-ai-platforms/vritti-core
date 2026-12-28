@@ -14,8 +14,8 @@ export class PackageMaterialCandidateRowResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'Symbol of the item’s stock unit', example: 'm' })
   uomSymbol: string | null;
 
-  @ApiProperty({ description: 'Whether the item’s stock unit takes a fractional quantity' })
-  allowDecimal: boolean;
+  @ApiProperty({ description: 'How many decimals a quantity in the item’s stock unit may have' })
+  decimals: number;
 
   @ApiProperty({
     description: 'Stock of the item free at the outbound delivery’s site, outside shipping locations',

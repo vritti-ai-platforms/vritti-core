@@ -47,7 +47,7 @@ export const CandidateReplenishmentCell: React.FC<{ row: CandidateRowRef }> = ({
   const bounds = replenishmentLevelBounds({
     safetyStock: entry.safetyStock,
     reorderPoint: entry.reorderPoint,
-    allowDecimal: item.uomAllowDecimal,
+    decimals: item.uomDecimals,
   });
 
   return (

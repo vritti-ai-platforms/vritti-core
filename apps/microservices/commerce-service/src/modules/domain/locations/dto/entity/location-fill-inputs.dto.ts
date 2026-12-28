@@ -9,9 +9,9 @@ export interface FillMemberRow {
 export interface FillQuantRow {
   locationId: string;
   inventoryItemId: string;
-  packUomId: string | null;
+  // Pieces held, for an item counted in pieces of its own weight
+  packQty: number | null;
   quantity: number;
-  primaryUomId: string;
   primaryWeight: number | null;
   primaryVolume: number | null;
   packWeight: number | null;
@@ -24,7 +24,6 @@ export interface LocationFillInputs {
   quants: FillQuantRow[];
   storageTypeIds: string[];
   inventoryItemIds: string[];
-  packUomPairs: { inventoryItemId: string; uomId: string }[];
 }
 
 export interface FillStorageTypeLimit {
@@ -37,8 +36,4 @@ export interface FillUsageRule {
   inventoryItemId: string;
   storageTypeId: string;
   usagePerPrimaryUnit: Decimal;
-}
-
-export interface FillUomFactorSource {
-  get(inventoryItemId: string, uomId: string): Decimal | undefined;
 }

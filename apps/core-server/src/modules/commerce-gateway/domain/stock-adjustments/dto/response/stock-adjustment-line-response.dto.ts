@@ -45,6 +45,16 @@ export class StockAdjustmentLineResponseDto {
   @ApiProperty({ description: 'Line quantity in the line UOM' }) uomQty: number;
   @ApiProperty({ description: 'Snapshot of line quantity converted to the item primary UOM at create/update time' })
   primaryUomQty: number;
+
+  @ApiPropertyOptional({
+    description: 'Its pieces, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  packQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Pieces the source stock holds', type: Number, nullable: true })
+  quantPackQty: number | null;
   @ApiPropertyOptional({ nullable: true, description: 'Set after publish' })
   resolvedQuantId: string | null;
   @ApiProperty() isBalanced: boolean;

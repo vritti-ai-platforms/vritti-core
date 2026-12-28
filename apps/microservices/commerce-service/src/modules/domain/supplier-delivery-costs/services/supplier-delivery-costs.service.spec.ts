@@ -12,7 +12,7 @@ function setup(overrides: Partial<Record<keyof SupplierDeliveryCostsDomainReposi
   const repository = {
     ordersFrom: jest.fn().mockResolvedValue(true),
     isItemOfSupplier: jest.fn().mockResolvedValue(true),
-    findUnitMeasure: jest.fn().mockResolvedValue({ measure: null }),
+    findCostUnit: jest.fn().mockResolvedValue({ symbol: 'kg', decimals: 3, measure: null }),
     findOverlapping: jest.fn().mockResolvedValue([]),
     endOn: jest.fn(),
     create: jest.fn().mockResolvedValue({ id: 'cost-1', purchasingOrganizationId: 'porg-1' }),
@@ -148,7 +148,7 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
           calculation: DeliveryCostCalculationValues.PER_QUANTITY,
           amount: 200n,
           uomId: 'kg',
-          costUnit: { stockUnitsPerUnit: '100', measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 },
+          costUnit: { stockUnitsPerUnit: '100', measure: null, baseUomQty: 1, uomQty: 1 },
         }),
         term({ id: 'order', calculation: DeliveryCostCalculationValues.FIXED, wholeOrder: true, amount: 50_000n }),
       ]),
@@ -182,7 +182,7 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
           calculation: DeliveryCostCalculationValues.PER_QUANTITY,
           amount: 200n,
           uomId: 'litre',
-          costUnit: { stockUnitsPerUnit: null, measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 },
+          costUnit: { stockUnitsPerUnit: null, measure: null, baseUomQty: 1, uomQty: 1 },
         }),
       ]),
     });

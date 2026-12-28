@@ -16,7 +16,7 @@ export function useRefundOrderPayment(
     ...options,
     mutationFn: refundOrderPayment,
     onSuccess: (...args) => {
-      invalidateWrites(queryClient, [Tables.externalPaymentsPaymentIntents]);
+      invalidateWrites(queryClient, [Tables.externalPaymentsPaymentIntents, Tables.orders]);
       options?.onSuccess?.(...args);
     },
   });

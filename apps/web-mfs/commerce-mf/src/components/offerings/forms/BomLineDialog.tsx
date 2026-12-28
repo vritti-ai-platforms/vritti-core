@@ -65,7 +65,7 @@ export const AddBomLineDialog: React.FC<AddBomLineDialogProps> = ({ useAdd, vari
         />
         <div className="flex gap-3">
           <div className="w-32">
-            <TextField name="quantity" label="Quantity" type="number" placeholder="1" positive />
+            <TextField name="quantity" label="Quantity" type="number" decimals={3} placeholder="1" positive />
           </div>
           <div className="flex-1">
             <UomSelector
@@ -128,7 +128,7 @@ export const EditBomLineDialog: React.FC<EditBomLineDialogProps> = ({
         <DetailField label="Item" type="string" value={line.inventoryItemName} />
         <div className="flex gap-3">
           <div className="w-32">
-            <TextField name="quantity" label="Quantity" type="number" placeholder="1" positive />
+            <TextField name="quantity" label="Quantity" type="number" decimals={3} placeholder="1" positive />
           </div>
           <div className="flex-1">
             <UomSelector

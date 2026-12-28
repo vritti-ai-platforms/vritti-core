@@ -46,12 +46,16 @@ export const inventoryItems = commerceSchema.table(
       .notNull()
       .references(() => taxClasses.id),
     metadata: jsonb('metadata').notNull().default({}),
-    weight: decimal('weight', { precision: 12, scale: 3, mode: 'number' }),
-    netWeight: decimal('net_weight', { precision: 12, scale: 3, mode: 'number' }),
-    volume: decimal('volume', { precision: 12, scale: 3, mode: 'number' }),
-    length: decimal('length', { precision: 12, scale: 3, mode: 'number' }),
-    width: decimal('width', { precision: 12, scale: 3, mode: 'number' }),
-    height: decimal('height', { precision: 12, scale: 3, mode: 'number' }),
+    weight: decimal('weight', { precision: 18, scale: 6, mode: 'number' }),
+    netWeight: decimal('net_weight', { precision: 18, scale: 6, mode: 'number' }),
+    volume: decimal('volume', { precision: 18, scale: 6, mode: 'number' }),
+    length: decimal('length', { precision: 18, scale: 6, mode: 'number' }),
+    width: decimal('width', { precision: 18, scale: 6, mode: 'number' }),
+    height: decimal('height', { precision: 18, scale: 6, mode: 'number' }),
+    weightUomId: uuid('weight_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    netWeightUomId: uuid('net_weight_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    volumeUomId: uuid('volume_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    sizeUomId: uuid('size_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

@@ -14,6 +14,8 @@ import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { ClipboardList, Eye, PackageCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { asksForPieces, piecesText } from '@/schemas/batch-size';
 import type { GoodsReceiptLineTableRow } from '@/schemas/goods-receipts';
 import { type InventoryTracking, InventoryTrackingValues } from '@/schemas/inventory-items';
 import type { GoodsReceiptsBinding } from '../../bindings';
@@ -30,8 +32,10 @@ interface LinesTableProps {
   scope: LinesScope;
   tracking: InventoryTracking;
   isDraft: boolean;
+  // The unit the item is received in
+  uomId: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   undistributedQty: number;
   onSelectLine?: (lineId: string | null) => void;
 }
@@ -44,8 +48,9 @@ export const LinesTable: React.FC<LinesTableProps> = ({
   scope,
   tracking,
   isDraft,
+  uomId,
   uomSymbol,
-  allowDecimal,
+  decimals,
   undistributedQty,
   onSelectLine,
 }) => {
@@ -60,10 +65,11 @@ export const LinesTable: React.FC<LinesTableProps> = ({
   const linesTableQuery = scope.kind === 'item' ? itemLines : lotLines;
   const removeLineMutation = binding.useRemoveLine(goodsReceiptId, scope.itemId);
 
+  const batchUnit = useBatchUnit(scope.inventoryItemId);
+  const byPieces = asksForPieces(batchUnit, uomId);
+
   const isSerialTracked =
     tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL;
-
-  // Confirms and removes a line with its serials
 
   const columns = useMemo<ColumnDef<GoodsReceiptLineTableRow>[]>(
     () => [
@@ -83,13 +89,16 @@ export const LinesTable: React.FC<LinesTableProps> = ({
         accessorKey: 'quantity',
         header: 'Quantity',
         cell: ({ row }) => {
-          const { quantity, primaryUomQty, display } = row.original;
+          const { quantity, primaryUomQty, pieces, display } = row.original;
           const isCrossUom = primaryUomQty !== quantity;
           return (
             <span className="font-mono">
               <NumberCell value={quantity} /> {uomSymbol}
               {isCrossUom && (
                 <span className="text-xs text-muted-foreground"> ({fmt.quantity(display.primaryUomQty).primary})</span>
+              )}
+              {byPieces && batchUnit && pieces !== null && (
+                <span className="text-xs text-muted-foreground"> · {piecesText(pieces, batchUnit.symbol)}</span>
               )}
             </span>
           );
@@ -138,7 +147,8 @@ export const LinesTable: React.FC<LinesTableProps> = ({
                               inventoryItemId={scope.inventoryItemId}
                               line={row.original}
                               tracking={tracking}
-                              allowDecimal={allowDecimal}
+                              decimals={decimals}
+                              byPieces={byPieces}
                               undistributedQty={undistributedQty}
                               onSuccess={close}
                               onCancel={close}
@@ -178,7 +188,9 @@ export const LinesTable: React.FC<LinesTableProps> = ({
       scope.itemId,
       scope.inventoryItemId,
       goodsReceiptId,
-      allowDecimal,
+      decimals,
+      byPieces,
+      batchUnit,
       undistributedQty,
       removeLineMutation.mutateAsync,
       fmt,
@@ -250,7 +262,8 @@ export const LinesTable: React.FC<LinesTableProps> = ({
             inventoryItemId={scope.inventoryItemId}
             goodsReceiptLotId={lotId}
             tracking={tracking}
-            allowDecimal={allowDecimal}
+            decimals={decimals}
+            byPieces={byPieces}
             undistributedQty={undistributedQty}
             onSuccess={close}
             onCancel={close}

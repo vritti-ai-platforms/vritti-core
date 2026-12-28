@@ -15,7 +15,7 @@ export interface InventoryItemStorageTypeData {
 }
 
 export const updateInventoryItemStorageTypeSchema = z.object({
-  maxQuantity: zodNumericField({ required: 'Max per location is required', positive: true }),
+  maxQuantity: zodNumericField({ required: 'Max per location is required', positive: true, decimals: 3 }),
   uomId: z.uuid('Unit is required'),
 });
 

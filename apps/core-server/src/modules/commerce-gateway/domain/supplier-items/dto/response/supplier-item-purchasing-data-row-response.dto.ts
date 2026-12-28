@@ -33,6 +33,9 @@ export class SupplierItemPurchasingDataRowResponseDto {
   @ApiProperty({ description: 'Symbol of the unit the supplier item is sold in' })
   uomSymbol: string;
 
+  @ApiProperty({ description: 'How many decimals a quantity in the unit may have', example: 0 })
+  uomDecimals: number;
+
   @ApiProperty({ description: "The item's display unit" })
   displayUomId: string;
 
@@ -86,6 +89,18 @@ export class SupplierItemPurchasingDataRowResponseDto {
   @ApiProperty({ description: 'Name of the site, purchasing org or organization the minimum order comes from' })
   minOrderScopeName: string;
 
+  @ApiPropertyOptional({ description: 'Order multiple in force at the site', type: Number, nullable: true })
+  orderMultiple: number | null;
+
+  @ApiProperty({
+    description: 'Scope the order multiple comes from',
+    enum: Object.values(PurchasingDataScopeValues),
+  })
+  orderMultipleScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the site or purchasing org the order multiple comes from' })
+  orderMultipleScopeName: string;
+
   @ApiPropertyOptional({
     description:
       "Lead time the site falls back to when it sets none: the purchasing org's for every site, else the organization's",
@@ -119,6 +134,22 @@ export class SupplierItemPurchasingDataRowResponseDto {
 
   @ApiProperty({ description: 'Name of the purchasing org or organization the fallback minimum order comes from' })
   fallbackMinOrderScopeName: string;
+
+  @ApiPropertyOptional({
+    description: "Order multiple the site falls back to when it sets none: the purchasing org's for every site",
+    type: Number,
+    nullable: true,
+  })
+  fallbackOrderMultiple: number | null;
+
+  @ApiProperty({
+    description: 'Scope the fallback order multiple comes from',
+    enum: Object.values(PurchasingDataScopeValues),
+  })
+  fallbackOrderMultipleScope: PurchasingDataScope;
+
+  @ApiProperty({ description: 'Name of the purchasing org the fallback order multiple comes from' })
+  fallbackOrderMultipleScopeName: string;
 
   @ApiProperty({ description: "Whether the site holds any value of the item's own" })
   hasOwnValues: boolean;

@@ -6,6 +6,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { FileText } from 'lucide-react';
 import type React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import type { PriceTimelineRow, PriceTimelineSpan } from '@/schemas/suppliers';
 import { quotationPath } from '@/utils/featurePaths';
 import { schemeLabel } from '@/utils/supplierPrice';
@@ -31,7 +32,11 @@ export const QuotationPriceDetails: React.FC<QuotationPriceDetailsProps> = ({ ro
           description="Change this price on the quotation that posted it; unposting the quotation takes the price back."
         />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <DetailField label="Unit Price" type="currency" value={span.unitPrice} />
+          <DetailField
+            label="Unit Price"
+            type="string"
+            value={<UnitPriceText unitPrice={span.unitPrice} contentPrice={span.contentPrice} />}
+          />
           {row.mrp ? (
             <DetailField label="MRP" type="currency" value={row.mrp} />
           ) : (

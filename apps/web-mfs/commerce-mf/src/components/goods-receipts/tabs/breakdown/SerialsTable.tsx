@@ -33,7 +33,7 @@ interface SerialsTableProps {
   inventoryItemId: string;
   line: GoodsReceiptLineData;
   isDraft: boolean;
-  allowDecimal: boolean;
+  decimals: number;
   undistributedQty: number;
   onLineRemoved: () => void;
 }
@@ -46,7 +46,7 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
   inventoryItemId,
   line,
   isDraft,
-  allowDecimal,
+  decimals,
   undistributedQty,
   onLineRemoved,
 }) => {
@@ -285,7 +285,8 @@ export const SerialsTable: React.FC<SerialsTableProps> = ({
             inventoryItemId={inventoryItemId}
             line={line}
             tracking="SERIAL"
-            allowDecimal={allowDecimal}
+            decimals={decimals}
+            byPieces={false}
             undistributedQty={undistributedQty}
             onSuccess={close}
             onCancel={close}

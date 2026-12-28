@@ -302,7 +302,7 @@ export interface DeleteBomLineData {
 }
 
 export const editBomLineSchema = z.object({
-  quantity: zodNumericField({ required: 'Quantity is required', positive: true }),
+  quantity: zodNumericField({ required: 'Quantity is required', positive: true, decimals: 3 }),
   uomId: z.uuid('Unit is required'),
 });
 
@@ -339,7 +339,7 @@ export interface OfferingPropertyData {
   code: string;
   name: string;
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
   allowsOtherValues: boolean;
@@ -419,7 +419,7 @@ export type BooleanChoice = (typeof BooleanChoiceValues)[keyof typeof BooleanCho
 // What the values form needs to know of the property it is for
 export interface ValuedPropertyShape {
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   takesSeveral: boolean;
   offersNumbers: boolean;
   allowsOtherValues: boolean;
@@ -430,8 +430,7 @@ export interface ValuedPropertyShape {
 export function buildPropertyValuesSchema(property: ValuedPropertyShape) {
   if (property.type === PropertyTypeValues.TEXT) return z.object({ text: z.string().max(5000) });
   if (property.type === PropertyTypeValues.NUMBER) {
-    const entry =
-      property.uomDimensionId === null ? numberEntrySchema.omit({ uomId: true }) : numberEntrySchema.required();
+    const entry = property.measureId === null ? numberEntrySchema.omit({ uomId: true }) : numberEntrySchema.required();
     return z.object({
       numbers: z.array(entry),
       allowedNumberIds: z.array(z.uuid()).optional(),

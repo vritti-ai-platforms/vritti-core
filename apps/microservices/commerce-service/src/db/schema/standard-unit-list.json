@@ -1,0 +1,2465 @@
+{
+  "measures": [
+    {
+      "code": "WEIGHT",
+      "name": "Weight",
+      "units": [
+        {
+          "unCode": "KGM",
+          "symbol": "kg",
+          "name": "Kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GRM",
+          "symbol": "g",
+          "name": "Gram",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "MGM",
+          "symbol": "mg",
+          "name": "Milligram",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "MC",
+          "symbol": "µg",
+          "name": "Microgram",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "DTN",
+          "symbol": "q",
+          "name": "Quintal",
+          "uomQty": 1,
+          "baseUomQty": 100,
+          "decimals": 3
+        },
+        {
+          "unCode": "TNE",
+          "symbol": "t",
+          "name": "Tonne",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "CTM",
+          "symbol": "ct",
+          "name": "Metric carat",
+          "uomQty": 5000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GRN",
+          "symbol": "gr",
+          "name": "Grain",
+          "uomQty": 100000000000,
+          "baseUomQty": 6479891,
+          "decimals": 3
+        },
+        {
+          "unCode": "ONZ",
+          "symbol": "oz",
+          "name": "Ounce",
+          "uomQty": 1600000000,
+          "baseUomQty": 45359237,
+          "decimals": 3
+        },
+        {
+          "unCode": "APZ",
+          "symbol": "oz t",
+          "name": "Troy ounce",
+          "uomQty": 625000000,
+          "baseUomQty": 19439673,
+          "decimals": 3
+        },
+        {
+          "unCode": "LBR",
+          "symbol": "lb",
+          "name": "Pound",
+          "uomQty": 100000000,
+          "baseUomQty": 45359237,
+          "decimals": 3
+        },
+        {
+          "unCode": "STI",
+          "symbol": "st",
+          "name": "Stone",
+          "uomQty": 50000000,
+          "baseUomQty": 317514659,
+          "decimals": 3
+        },
+        {
+          "unCode": "CWA",
+          "symbol": "cwt US",
+          "name": "Hundredweight (US)",
+          "uomQty": 1000000,
+          "baseUomQty": 45359237,
+          "decimals": 3
+        },
+        {
+          "unCode": "CWI",
+          "symbol": "cwt UK",
+          "name": "Hundredweight (UK)",
+          "uomQty": 6250000,
+          "baseUomQty": 317514659,
+          "decimals": 3
+        },
+        {
+          "unCode": "STN",
+          "symbol": "ton US",
+          "name": "Short ton (US)",
+          "uomQty": 50000,
+          "baseUomQty": 45359237,
+          "decimals": 3
+        },
+        {
+          "unCode": "LTN",
+          "symbol": "ton UK",
+          "name": "Long ton (UK)",
+          "uomQty": 312500,
+          "baseUomQty": 317514659,
+          "decimals": 3
+        },
+        {
+          "unCode": "KTN",
+          "symbol": "kt",
+          "name": "Kilotonne",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "VOLUME",
+      "name": "Volume",
+      "units": [
+        {
+          "unCode": "LTR",
+          "symbol": "l",
+          "name": "Litre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "4G",
+          "symbol": "µl",
+          "name": "Microlitre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "MLT",
+          "symbol": "ml",
+          "name": "Millilitre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "CLT",
+          "symbol": "cl",
+          "name": "Centilitre",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "DLT",
+          "symbol": "dl",
+          "name": "Decilitre",
+          "uomQty": 10,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "HLT",
+          "symbol": "hl",
+          "name": "Hectolitre",
+          "uomQty": 1,
+          "baseUomQty": 100,
+          "decimals": 3
+        },
+        {
+          "unCode": "CMQ",
+          "symbol": "cm³",
+          "name": "Cubic centimetre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "MTQ",
+          "symbol": "m³",
+          "name": "Cubic metre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "OZA",
+          "symbol": "fl oz US",
+          "name": "Fluid ounce (US)",
+          "uomQty": 16000000000,
+          "baseUomQty": 473176473,
+          "decimals": 2
+        },
+        {
+          "unCode": "PTL",
+          "symbol": "pt US",
+          "name": "Pint (US)",
+          "uomQty": 1000000000,
+          "baseUomQty": 473176473,
+          "decimals": 2
+        },
+        {
+          "unCode": "QTL",
+          "symbol": "qt US",
+          "name": "Quart (US)",
+          "uomQty": 500000000,
+          "baseUomQty": 473176473,
+          "decimals": 2
+        },
+        {
+          "unCode": "GLL",
+          "symbol": "gal US",
+          "name": "Gallon (US)",
+          "uomQty": 125000000,
+          "baseUomQty": 473176473,
+          "decimals": 3
+        },
+        {
+          "unCode": "OZI",
+          "symbol": "fl oz UK",
+          "name": "Fluid ounce (UK)",
+          "uomQty": 16000000,
+          "baseUomQty": 454609,
+          "decimals": 2
+        },
+        {
+          "unCode": "PTI",
+          "symbol": "pt UK",
+          "name": "Pint (UK)",
+          "uomQty": 800000,
+          "baseUomQty": 454609,
+          "decimals": 2
+        },
+        {
+          "unCode": "QTI",
+          "symbol": "qt UK",
+          "name": "Quart (UK)",
+          "uomQty": 400000,
+          "baseUomQty": 454609,
+          "decimals": 2
+        },
+        {
+          "unCode": "GLI",
+          "symbol": "gal UK",
+          "name": "Gallon (UK)",
+          "uomQty": 100000,
+          "baseUomQty": 454609,
+          "decimals": 3
+        },
+        {
+          "unCode": "INQ",
+          "symbol": "in³",
+          "name": "Cubic inch",
+          "uomQty": 125000000,
+          "baseUomQty": 2048383,
+          "decimals": 2
+        },
+        {
+          "unCode": "FTQ",
+          "symbol": "ft³",
+          "name": "Cubic foot",
+          "uomQty": 1953125,
+          "baseUomQty": 55306341,
+          "decimals": 3
+        },
+        {
+          "unCode": "YDQ",
+          "symbol": "yd³",
+          "name": "Cubic yard",
+          "uomQty": 1953125,
+          "baseUomQty": 1493271207,
+          "decimals": 3
+        },
+        {
+          "unCode": "MMQ",
+          "symbol": "mm³",
+          "name": "Cubic millimetre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "DMQ",
+          "symbol": "dm³",
+          "name": "Cubic decimetre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "BLL",
+          "symbol": "bbl",
+          "name": "Barrel (US)",
+          "uomQty": 62500000,
+          "baseUomQty": 9936705933,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "LENGTH",
+      "name": "Length",
+      "units": [
+        {
+          "unCode": "MTR",
+          "symbol": "m",
+          "name": "Metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C45",
+          "symbol": "nm",
+          "name": "Nanometre",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "4H",
+          "symbol": "µm",
+          "name": "Micrometre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "MMT",
+          "symbol": "mm",
+          "name": "Millimetre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "CMT",
+          "symbol": "cm",
+          "name": "Centimetre",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "DMT",
+          "symbol": "dm",
+          "name": "Decimetre",
+          "uomQty": 10,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "KMT",
+          "symbol": "km",
+          "name": "Kilometre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "INH",
+          "symbol": "in",
+          "name": "Inch",
+          "uomQty": 5000,
+          "baseUomQty": 127,
+          "decimals": 3
+        },
+        {
+          "unCode": "FOT",
+          "symbol": "ft",
+          "name": "Foot",
+          "uomQty": 1250,
+          "baseUomQty": 381,
+          "decimals": 3
+        },
+        {
+          "unCode": "YRD",
+          "symbol": "yd",
+          "name": "Yard",
+          "uomQty": 1250,
+          "baseUomQty": 1143,
+          "decimals": 3
+        },
+        {
+          "unCode": "SMI",
+          "symbol": "mi",
+          "name": "Mile",
+          "uomQty": 125,
+          "baseUomQty": 201168,
+          "decimals": 3
+        },
+        {
+          "unCode": "NMI",
+          "symbol": "nmi",
+          "name": "Nautical mile",
+          "uomQty": 1,
+          "baseUomQty": 1852,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "AREA",
+      "name": "Area",
+      "units": [
+        {
+          "unCode": "MTK",
+          "symbol": "m²",
+          "name": "Square metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "MMK",
+          "symbol": "mm²",
+          "name": "Square millimetre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "CMK",
+          "symbol": "cm²",
+          "name": "Square centimetre",
+          "uomQty": 10000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "DMK",
+          "symbol": "dm²",
+          "name": "Square decimetre",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "ARE",
+          "symbol": "a",
+          "name": "Are",
+          "uomQty": 1,
+          "baseUomQty": 100,
+          "decimals": 3
+        },
+        {
+          "unCode": "HAR",
+          "symbol": "ha",
+          "name": "Hectare",
+          "uomQty": 1,
+          "baseUomQty": 10000,
+          "decimals": 3
+        },
+        {
+          "unCode": "KMK",
+          "symbol": "km²",
+          "name": "Square kilometre",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "INK",
+          "symbol": "in²",
+          "name": "Square inch",
+          "uomQty": 25000000,
+          "baseUomQty": 16129,
+          "decimals": 2
+        },
+        {
+          "unCode": "FTK",
+          "symbol": "ft²",
+          "name": "Square foot",
+          "uomQty": 1562500,
+          "baseUomQty": 145161,
+          "decimals": 3
+        },
+        {
+          "unCode": "YDK",
+          "symbol": "yd²",
+          "name": "Square yard",
+          "uomQty": 1562500,
+          "baseUomQty": 1306449,
+          "decimals": 3
+        },
+        {
+          "unCode": "ACR",
+          "symbol": "ac",
+          "name": "Acre",
+          "uomQty": 78125,
+          "baseUomQty": 316160658,
+          "decimals": 3
+        },
+        {
+          "unCode": "MIK",
+          "symbol": "mi²",
+          "name": "Square mile",
+          "uomQty": 15625,
+          "baseUomQty": 40468564224,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "TEMPERATURE",
+      "name": "Temperature",
+      "units": [
+        {
+          "unCode": "CEL",
+          "symbol": "°C",
+          "name": "Celsius",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "FAH",
+          "symbol": "°F",
+          "name": "Fahrenheit",
+          "uomQty": 9,
+          "baseUomQty": 5,
+          "decimals": 1,
+          "baseOffset": -32
+        },
+        {
+          "unCode": "KEL",
+          "symbol": "K",
+          "name": "Kelvin",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2,
+          "baseOffset": -273.15
+        }
+      ]
+    },
+    {
+      "code": "TIME",
+      "name": "Time",
+      "units": [
+        {
+          "unCode": "SEC",
+          "symbol": "s",
+          "name": "Second",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "C26",
+          "symbol": "ms",
+          "name": "Millisecond",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "MIN",
+          "symbol": "min",
+          "name": "Minute",
+          "uomQty": 1,
+          "baseUomQty": 60,
+          "decimals": 1
+        },
+        {
+          "unCode": "HUR",
+          "symbol": "h",
+          "name": "Hour",
+          "uomQty": 1,
+          "baseUomQty": 3600,
+          "decimals": 2
+        },
+        {
+          "unCode": "DAY",
+          "symbol": "d",
+          "name": "Day",
+          "uomQty": 1,
+          "baseUomQty": 86400,
+          "decimals": 1
+        },
+        {
+          "unCode": "WEE",
+          "symbol": "wk",
+          "name": "Week",
+          "uomQty": 1,
+          "baseUomQty": 604800,
+          "decimals": 1
+        },
+        {
+          "unCode": "C47",
+          "symbol": "ns",
+          "name": "Nanosecond",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "B98",
+          "symbol": "µs",
+          "name": "Microsecond",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "MON",
+          "symbol": "mo",
+          "name": "Month (30 days)",
+          "uomQty": 1,
+          "baseUomQty": 2592000,
+          "decimals": 1
+        },
+        {
+          "unCode": "ANN",
+          "symbol": "yr",
+          "name": "Year (365 days)",
+          "uomQty": 1,
+          "baseUomQty": 31536000,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "SHARE",
+      "name": "Share",
+      "units": [
+        {
+          "unCode": "P1",
+          "symbol": "%",
+          "name": "Percent",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "59",
+          "symbol": "ppm",
+          "name": "Parts per million",
+          "uomQty": 10000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "61",
+          "symbol": "ppb",
+          "name": "Parts per billion",
+          "uomQty": 10000000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "H64",
+          "symbol": "mg/g",
+          "name": "Milligram per gram",
+          "uomQty": 10,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "NA",
+          "symbol": "mg/kg",
+          "name": "Milligram per kilogram",
+          "uomQty": 10000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "NX",
+          "symbol": "‰",
+          "name": "Per thousand",
+          "uomQty": 10,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "DENSITY",
+      "name": "Density and Strength",
+      "units": [
+        {
+          "unCode": "KMQ",
+          "symbol": "kg/m³",
+          "name": "Kilogram per cubic metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "23",
+          "symbol": "g/cm³",
+          "name": "Gram per cubic centimetre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "GJ",
+          "symbol": "g/ml",
+          "name": "Gram per millilitre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "GL",
+          "symbol": "g/l",
+          "name": "Gram per litre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "M1",
+          "symbol": "mg/l",
+          "name": "Milligram per litre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "H29",
+          "symbol": "µg/l",
+          "name": "Microgram per litre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "87",
+          "symbol": "lb/ft³",
+          "name": "Pound per cubic foot",
+          "uomQty": 1769802912,
+          "baseUomQty": 28349523125,
+          "decimals": 3
+        },
+        {
+          "unCode": "B35",
+          "symbol": "kg/l",
+          "name": "Kilogram per litre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "B34",
+          "symbol": "kg/dm³",
+          "name": "Kilogram per cubic decimetre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "D41",
+          "symbol": "t/m³",
+          "name": "Tonne per cubic metre",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "A93",
+          "symbol": "g/m³",
+          "name": "Gram per cubic metre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GP",
+          "symbol": "mg/m³",
+          "name": "Milligram per cubic metre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GQ",
+          "symbol": "µg/m³",
+          "name": "Microgram per cubic metre",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GE",
+          "symbol": "lb/gal US",
+          "name": "Pound per gallon (US)",
+          "uomQty": 6145149,
+          "baseUomQty": 736351250,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "WEIGHT_PER_AREA",
+      "name": "Weight per Area",
+      "units": [
+        {
+          "unCode": "28",
+          "symbol": "kg/m²",
+          "name": "Kilogram per square metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "GM",
+          "symbol": "g/m²",
+          "name": "Gram per square metre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "H63",
+          "symbol": "mg/cm²",
+          "name": "Milligram per square centimetre",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "AMOUNT",
+      "name": "Amount of Substance",
+      "units": [
+        {
+          "unCode": "C34",
+          "symbol": "mol",
+          "name": "Mole",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C18",
+          "symbol": "mmol",
+          "name": "Millimole",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "B45",
+          "symbol": "kmol",
+          "name": "Kilomole",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "AMOUNT_PER_VOLUME",
+      "name": "Amount per Volume",
+      "units": [
+        {
+          "unCode": "C38",
+          "symbol": "mol/l",
+          "name": "Mole per litre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "M33",
+          "symbol": "mmol/l",
+          "name": "Millimole per litre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C36",
+          "symbol": "mol/m³",
+          "name": "Mole per cubic metre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "BIOLOGICAL_ACTIVITY",
+      "name": "Biological Activity",
+      "units": [
+        {
+          "unCode": "NIU",
+          "symbol": "IU",
+          "name": "International unit",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "MIU",
+          "symbol": "MIU",
+          "name": "Million international units",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "SPEED",
+      "name": "Speed",
+      "units": [
+        {
+          "unCode": "MTS",
+          "symbol": "m/s",
+          "name": "Metre per second",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "KMH",
+          "symbol": "km/h",
+          "name": "Kilometre per hour",
+          "uomQty": 18,
+          "baseUomQty": 5,
+          "decimals": 1
+        },
+        {
+          "unCode": "HM",
+          "symbol": "mph",
+          "name": "Mile per hour",
+          "uomQty": 3125,
+          "baseUomQty": 1397,
+          "decimals": 1
+        },
+        {
+          "unCode": "KNT",
+          "symbol": "kn",
+          "name": "Knot",
+          "uomQty": 900,
+          "baseUomQty": 463,
+          "decimals": 1
+        },
+        {
+          "unCode": "C16",
+          "symbol": "mm/s",
+          "name": "Millimetre per second",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "2M",
+          "symbol": "cm/s",
+          "name": "Centimetre per second",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "2X",
+          "symbol": "m/min",
+          "name": "Metre per minute",
+          "uomQty": 60,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "H67",
+          "symbol": "mm/h",
+          "name": "Millimetre per hour",
+          "uomQty": 3600000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "H66",
+          "symbol": "mm/yr",
+          "name": "Millimetre per year",
+          "uomQty": 31536000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "ACCELERATION",
+      "name": "Acceleration",
+      "units": [
+        {
+          "unCode": "MSK",
+          "symbol": "m/s²",
+          "name": "Metre per second squared",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "FLOW",
+      "name": "Flow",
+      "units": [
+        {
+          "unCode": "MQH",
+          "symbol": "m³/h",
+          "name": "Cubic metre per hour",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "L2",
+          "symbol": "l/min",
+          "name": "Litre per minute",
+          "uomQty": 50,
+          "baseUomQty": 3,
+          "decimals": 2
+        },
+        {
+          "unCode": "E32",
+          "symbol": "l/h",
+          "name": "Litre per hour",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "G55",
+          "symbol": "ml/h",
+          "name": "Millilitre per hour",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "MQS",
+          "symbol": "m³/s",
+          "name": "Cubic metre per second",
+          "uomQty": 1,
+          "baseUomQty": 3600,
+          "decimals": 3
+        },
+        {
+          "unCode": "G52",
+          "symbol": "m³/d",
+          "name": "Cubic metre per day",
+          "uomQty": 24,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "2J",
+          "symbol": "cm³/s",
+          "name": "Cubic centimetre per second",
+          "uomQty": 2500,
+          "baseUomQty": 9,
+          "decimals": 2
+        },
+        {
+          "unCode": "G50",
+          "symbol": "gal/h US",
+          "name": "Gallon (US) per hour",
+          "uomQty": 125000000000,
+          "baseUomQty": 473176473,
+          "decimals": 2
+        },
+        {
+          "unCode": "2K",
+          "symbol": "ft³/h",
+          "name": "Cubic foot per hour",
+          "uomQty": 1953125000,
+          "baseUomQty": 55306341,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "FORCE",
+      "name": "Force",
+      "units": [
+        {
+          "unCode": "NEW",
+          "symbol": "N",
+          "name": "Newton",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "B47",
+          "symbol": "kN",
+          "name": "Kilonewton",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "C78",
+          "symbol": "lbf",
+          "name": "Pound-force",
+          "uomQty": 2000000000000,
+          "baseUomQty": 8896443230521,
+          "decimals": 2
+        },
+        {
+          "unCode": "B73",
+          "symbol": "MN",
+          "name": "Meganewton",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "TORQUE",
+      "name": "Torque",
+      "units": [
+        {
+          "unCode": "NU",
+          "symbol": "N·m",
+          "name": "Newton metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "PRESSURE",
+      "name": "Pressure",
+      "units": [
+        {
+          "unCode": "PAL",
+          "symbol": "Pa",
+          "name": "Pascal",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "A97",
+          "symbol": "hPa",
+          "name": "Hectopascal",
+          "uomQty": 1,
+          "baseUomQty": 100,
+          "decimals": 1
+        },
+        {
+          "unCode": "KPA",
+          "symbol": "kPa",
+          "name": "Kilopascal",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "MPA",
+          "symbol": "MPa",
+          "name": "Megapascal",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "MBR",
+          "symbol": "mbar",
+          "name": "Millibar",
+          "uomQty": 1,
+          "baseUomQty": 100,
+          "decimals": 1
+        },
+        {
+          "unCode": "BAR",
+          "symbol": "bar",
+          "name": "Bar",
+          "uomQty": 1,
+          "baseUomQty": 100000,
+          "decimals": 3
+        },
+        {
+          "unCode": "ATM",
+          "symbol": "atm",
+          "name": "Atmosphere",
+          "uomQty": 1,
+          "baseUomQty": 101325,
+          "decimals": 3
+        },
+        {
+          "unCode": "PS",
+          "symbol": "psi",
+          "name": "Pound per square inch",
+          "uomQty": 1290320000,
+          "baseUomQty": 8896443230521,
+          "decimals": 1
+        },
+        {
+          "unCode": "HN",
+          "symbol": "mmHg",
+          "name": "Millimetre of mercury",
+          "uomQty": 200000000,
+          "baseUomQty": 26664477483,
+          "decimals": 1
+        },
+        {
+          "unCode": "C56",
+          "symbol": "N/mm²",
+          "name": "Newton per square millimetre",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "VISCOSITY",
+      "name": "Viscosity",
+      "units": [
+        {
+          "unCode": "C65",
+          "symbol": "Pa·s",
+          "name": "Pascal second",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C24",
+          "symbol": "mPa·s",
+          "name": "Millipascal second",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "C7",
+          "symbol": "cP",
+          "name": "Centipoise",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "ENERGY",
+      "name": "Energy",
+      "units": [
+        {
+          "unCode": "JOU",
+          "symbol": "J",
+          "name": "Joule",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "KJO",
+          "symbol": "kJ",
+          "name": "Kilojoule",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "WHR",
+          "symbol": "Wh",
+          "name": "Watt hour",
+          "uomQty": 1,
+          "baseUomQty": 3600,
+          "decimals": 2
+        },
+        {
+          "unCode": "KWH",
+          "symbol": "kWh",
+          "name": "Kilowatt hour",
+          "uomQty": 1,
+          "baseUomQty": 3600000,
+          "decimals": 3
+        },
+        {
+          "unCode": "E14",
+          "symbol": "kcal",
+          "name": "Kilocalorie",
+          "uomQty": 5,
+          "baseUomQty": 20934,
+          "decimals": 1
+        },
+        {
+          "unCode": "C15",
+          "symbol": "mJ",
+          "name": "Millijoule",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "3B",
+          "symbol": "MJ",
+          "name": "Megajoule",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "GV",
+          "symbol": "GJ",
+          "name": "Gigajoule",
+          "uomQty": 1,
+          "baseUomQty": 1000000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "MWH",
+          "symbol": "MWh",
+          "name": "Megawatt hour",
+          "uomQty": 1,
+          "baseUomQty": 3600000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "BTU",
+          "symbol": "Btu",
+          "name": "British thermal unit",
+          "uomQty": 50000000,
+          "baseUomQty": 52752792631,
+          "decimals": 1
+        },
+        {
+          "unCode": "N71",
+          "symbol": "thm EC",
+          "name": "Therm (EC)",
+          "uomQty": 500,
+          "baseUomQty": 52752792631,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "POWER",
+      "name": "Power",
+      "units": [
+        {
+          "unCode": "WTT",
+          "symbol": "W",
+          "name": "Watt",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "KWT",
+          "symbol": "kW",
+          "name": "Kilowatt",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "MAW",
+          "symbol": "MW",
+          "name": "Megawatt",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "BHP",
+          "symbol": "hp",
+          "name": "Horsepower",
+          "uomQty": 10,
+          "baseUomQty": 7457,
+          "decimals": 2
+        },
+        {
+          "unCode": "C31",
+          "symbol": "mW",
+          "name": "Milliwatt",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "APPARENT_POWER",
+      "name": "Apparent Power",
+      "units": [
+        {
+          "unCode": "D46",
+          "symbol": "VA",
+          "name": "Volt-ampere",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "KVA",
+          "symbol": "kVA",
+          "name": "Kilovolt-ampere",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "MVA",
+          "symbol": "MVA",
+          "name": "Megavolt-ampere",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "FREQUENCY",
+      "name": "Frequency",
+      "units": [
+        {
+          "unCode": "HTZ",
+          "symbol": "Hz",
+          "name": "Hertz",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "KHZ",
+          "symbol": "kHz",
+          "name": "Kilohertz",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "MHZ",
+          "symbol": "MHz",
+          "name": "Megahertz",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 2
+        },
+        {
+          "unCode": "RPM",
+          "symbol": "rpm",
+          "name": "Revolutions per minute",
+          "uomQty": 60,
+          "baseUomQty": 1,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "code": "CURRENT",
+      "name": "Electric Current",
+      "units": [
+        {
+          "unCode": "AMP",
+          "symbol": "A",
+          "name": "Ampere",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "4K",
+          "symbol": "mA",
+          "name": "Milliampere",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "C39",
+          "symbol": "nA",
+          "name": "Nanoampere",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "B84",
+          "symbol": "µA",
+          "name": "Microampere",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "B22",
+          "symbol": "kA",
+          "name": "Kiloampere",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "VOLTAGE",
+      "name": "Voltage",
+      "units": [
+        {
+          "unCode": "VLT",
+          "symbol": "V",
+          "name": "Volt",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "2Z",
+          "symbol": "mV",
+          "name": "Millivolt",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "KVT",
+          "symbol": "kV",
+          "name": "Kilovolt",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "B78",
+          "symbol": "MV",
+          "name": "Megavolt",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "RESISTANCE",
+      "name": "Resistance",
+      "units": [
+        {
+          "unCode": "OHM",
+          "symbol": "Ω",
+          "name": "Ohm",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "B49",
+          "symbol": "kΩ",
+          "name": "Kiloohm",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "B75",
+          "symbol": "MΩ",
+          "name": "Megaohm",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 3
+        },
+        {
+          "unCode": "A87",
+          "symbol": "GΩ",
+          "name": "Gigaohm",
+          "uomQty": 1,
+          "baseUomQty": 1000000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "CAPACITANCE",
+      "name": "Capacitance",
+      "units": [
+        {
+          "unCode": "FAR",
+          "symbol": "F",
+          "name": "Farad",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "4O",
+          "symbol": "µF",
+          "name": "Microfarad",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "4T",
+          "symbol": "pF",
+          "name": "Picofarad",
+          "uomQty": 1000000000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "C41",
+          "symbol": "nF",
+          "name": "Nanofarad",
+          "uomQty": 1000000000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "C10",
+          "symbol": "mF",
+          "name": "Millifarad",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "CHARGE",
+      "name": "Battery Capacity",
+      "units": [
+        {
+          "unCode": "AMH",
+          "symbol": "Ah",
+          "name": "Ampere hour",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "E09",
+          "symbol": "mAh",
+          "name": "Milliampere hour",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "code": "LIGHT_OUTPUT",
+      "name": "Light Output",
+      "units": [
+        {
+          "unCode": "LUM",
+          "symbol": "lm",
+          "name": "Lumen",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "code": "BRIGHTNESS",
+      "name": "Brightness",
+      "units": [
+        {
+          "unCode": "CDL",
+          "symbol": "cd",
+          "name": "Candela",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "ILLUMINANCE",
+      "name": "Illuminance",
+      "units": [
+        {
+          "unCode": "LUX",
+          "symbol": "lx",
+          "name": "Lux",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        }
+      ]
+    },
+    {
+      "code": "ANGLE",
+      "name": "Angle",
+      "units": [
+        {
+          "unCode": "DD",
+          "symbol": "°",
+          "name": "Degree",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "DATA",
+      "name": "Data Size",
+      "units": [
+        {
+          "unCode": "AD",
+          "symbol": "B",
+          "name": "Byte",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "2P",
+          "symbol": "kB",
+          "name": "Kilobyte",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 1
+        },
+        {
+          "unCode": "4L",
+          "symbol": "MB",
+          "name": "Megabyte",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 1
+        },
+        {
+          "unCode": "E34",
+          "symbol": "GB",
+          "name": "Gigabyte",
+          "uomQty": 1,
+          "baseUomQty": 1000000000,
+          "decimals": 1
+        },
+        {
+          "unCode": "E35",
+          "symbol": "TB",
+          "name": "Terabyte",
+          "uomQty": 1,
+          "baseUomQty": 1000000000000,
+          "decimals": 1
+        },
+        {
+          "unCode": "E36",
+          "symbol": "PB",
+          "name": "Petabyte",
+          "uomQty": 1,
+          "baseUomQty": 1000000000000000,
+          "decimals": 1
+        },
+        {
+          "unCode": "E64",
+          "symbol": "KiB",
+          "name": "Kibibyte",
+          "uomQty": 1,
+          "baseUomQty": 1024,
+          "decimals": 1
+        },
+        {
+          "unCode": "E63",
+          "symbol": "MiB",
+          "name": "Mebibyte",
+          "uomQty": 1,
+          "baseUomQty": 1048576,
+          "decimals": 1
+        },
+        {
+          "unCode": "E62",
+          "symbol": "GiB",
+          "name": "Gibibyte",
+          "uomQty": 1,
+          "baseUomQty": 1073741824,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "ENERGY_PER_WEIGHT",
+      "name": "Energy per Weight",
+      "units": [
+        {
+          "unCode": "B42",
+          "symbol": "kJ/kg",
+          "name": "Kilojoule per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "J2",
+          "symbol": "J/kg",
+          "name": "Joule per kilogram",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "JK",
+          "symbol": "MJ/kg",
+          "name": "Megajoule per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 3
+        },
+        {
+          "unCode": "AZ",
+          "symbol": "Btu/lb",
+          "name": "British thermal unit per pound",
+          "uomQty": 500,
+          "baseUomQty": 1163,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "ENERGY_PER_VOLUME",
+      "name": "Energy per Volume",
+      "units": [
+        {
+          "unCode": "JM",
+          "symbol": "MJ/m³",
+          "name": "Megajoule per cubic metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "B8",
+          "symbol": "J/m³",
+          "name": "Joule per cubic metre",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "ENERGY_PER_AMOUNT",
+      "name": "Energy per Amount",
+      "units": [
+        {
+          "unCode": "B44",
+          "symbol": "kJ/mol",
+          "name": "Kilojoule per mole",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "B15",
+          "symbol": "J/mol",
+          "name": "Joule per mole",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "AMOUNT_PER_WEIGHT",
+      "name": "Amount per Weight",
+      "units": [
+        {
+          "unCode": "C19",
+          "symbol": "mol/kg",
+          "name": "Mole per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "D87",
+          "symbol": "mmol/kg",
+          "name": "Millimole per kilogram",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "H68",
+          "symbol": "mmol/g",
+          "name": "Millimole per gram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "AREA_PER_WEIGHT",
+      "name": "Area per Weight",
+      "units": [
+        {
+          "unCode": "D21",
+          "symbol": "m²/kg",
+          "name": "Square metre per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "RADIOACTIVITY",
+      "name": "Radioactivity",
+      "units": [
+        {
+          "unCode": "BQL",
+          "symbol": "Bq",
+          "name": "Becquerel",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 0
+        },
+        {
+          "unCode": "2Q",
+          "symbol": "kBq",
+          "name": "Kilobecquerel",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        },
+        {
+          "unCode": "4N",
+          "symbol": "MBq",
+          "name": "Megabecquerel",
+          "uomQty": 1,
+          "baseUomQty": 1000000,
+          "decimals": 2
+        },
+        {
+          "unCode": "GBQ",
+          "symbol": "GBq",
+          "name": "Gigabecquerel",
+          "uomQty": 1,
+          "baseUomQty": 1000000000,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "RADIOACTIVITY_PER_WEIGHT",
+      "name": "Radioactivity per Weight",
+      "units": [
+        {
+          "unCode": "A18",
+          "symbol": "Bq/kg",
+          "name": "Becquerel per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        },
+        {
+          "unCode": "B25",
+          "symbol": "kBq/kg",
+          "name": "Kilobecquerel per kilogram",
+          "uomQty": 1,
+          "baseUomQty": 1000,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "RADIATION_DOSE",
+      "name": "Radiation Dose",
+      "units": [
+        {
+          "unCode": "D13",
+          "symbol": "Sv",
+          "name": "Sievert",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C28",
+          "symbol": "mSv",
+          "name": "Millisievert",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "RADIATION_DOSE_RATE",
+      "name": "Radiation Dose Rate",
+      "units": [
+        {
+          "unCode": "P70",
+          "symbol": "Sv/h",
+          "name": "Sievert per hour",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "P71",
+          "symbol": "mSv/h",
+          "name": "Millisievert per hour",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 2
+        },
+        {
+          "unCode": "P72",
+          "symbol": "µSv/h",
+          "name": "Microsievert per hour",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "CONDUCTIVITY",
+      "name": "Electrical Conductivity",
+      "units": [
+        {
+          "unCode": "D10",
+          "symbol": "S/m",
+          "name": "Siemens per metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "G42",
+          "symbol": "µS/cm",
+          "name": "Microsiemens per centimetre",
+          "uomQty": 10000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "RESISTIVITY",
+      "name": "Electrical Resistivity",
+      "units": [
+        {
+          "unCode": "C61",
+          "symbol": "Ω·m",
+          "name": "Ohm metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C60",
+          "symbol": "Ω·cm",
+          "name": "Ohm centimetre",
+          "uomQty": 100,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "MAGNETIC_FIELD",
+      "name": "Magnetic Field",
+      "units": [
+        {
+          "unCode": "D33",
+          "symbol": "T",
+          "name": "Tesla",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C29",
+          "symbol": "mT",
+          "name": "Millitesla",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "SURFACE_TENSION",
+      "name": "Surface Tension",
+      "units": [
+        {
+          "unCode": "4P",
+          "symbol": "N/m",
+          "name": "Newton per metre",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C22",
+          "symbol": "mN/m",
+          "name": "Millinewton per metre",
+          "uomQty": 1000,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "KINEMATIC_VISCOSITY",
+      "name": "Kinematic Viscosity",
+      "units": [
+        {
+          "unCode": "S4",
+          "symbol": "m²/s",
+          "name": "Square metre per second",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        },
+        {
+          "unCode": "C17",
+          "symbol": "mm²/s",
+          "name": "Square millimetre per second",
+          "uomQty": 1000000,
+          "baseUomQty": 1,
+          "decimals": 2
+        }
+      ]
+    },
+    {
+      "code": "HEAT_CONDUCTIVITY",
+      "name": "Heat Conductivity",
+      "units": [
+        {
+          "unCode": "D53",
+          "symbol": "W/(m·K)",
+          "name": "Watt per metre kelvin",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 3
+        }
+      ]
+    },
+    {
+      "code": "HEAT_CAPACITY",
+      "name": "Heat Capacity",
+      "units": [
+        {
+          "unCode": "B11",
+          "symbol": "J/(kg·K)",
+          "name": "Joule per kilogram kelvin",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    },
+    {
+      "code": "SOUND_LEVEL",
+      "name": "Sound Level",
+      "units": [
+        {
+          "unCode": "2N",
+          "symbol": "dB",
+          "name": "Decibel",
+          "uomQty": 1,
+          "baseUomQty": 1,
+          "decimals": 1
+        }
+      ]
+    }
+  ],
+  "packing": [
+    {
+      "unCode": "H87",
+      "symbol": "pc",
+      "name": "Piece",
+      "decimals": 0
+    },
+    {
+      "unCode": "EA",
+      "symbol": "ea",
+      "name": "Each",
+      "decimals": 0
+    },
+    {
+      "unCode": "C62",
+      "symbol": "unit",
+      "name": "Unit",
+      "decimals": 0
+    },
+    {
+      "unCode": "PR",
+      "symbol": "pr",
+      "name": "Pair",
+      "decimals": 0,
+      "pieces": 2
+    },
+    {
+      "unCode": "DZN",
+      "symbol": "dz",
+      "name": "Dozen",
+      "decimals": 0,
+      "pieces": 12
+    },
+    {
+      "unCode": "CEN",
+      "symbol": "hundred",
+      "name": "Hundred",
+      "decimals": 0,
+      "pieces": 100
+    },
+    {
+      "unCode": "GRO",
+      "symbol": "gross",
+      "name": "Gross",
+      "decimals": 0,
+      "pieces": 144
+    },
+    {
+      "unCode": "MIL",
+      "symbol": "thousand",
+      "name": "Thousand",
+      "decimals": 0,
+      "pieces": 1000
+    },
+    {
+      "unCode": "SET",
+      "symbol": "set",
+      "name": "Set",
+      "decimals": 0
+    },
+    {
+      "unCode": "KT",
+      "symbol": "kit",
+      "name": "Kit",
+      "decimals": 0
+    },
+    {
+      "unCode": "LO",
+      "symbol": "lot",
+      "name": "Lot",
+      "decimals": 0
+    },
+    {
+      "unCode": "U2",
+      "symbol": "tab",
+      "name": "Tablet",
+      "decimals": 0
+    },
+    {
+      "unCode": "XAV",
+      "symbol": "cap",
+      "name": "Capsule",
+      "decimals": 0
+    },
+    {
+      "unCode": "SR",
+      "symbol": "strip",
+      "name": "Strip",
+      "decimals": 0
+    },
+    {
+      "unCode": "XSH",
+      "symbol": "sachet",
+      "name": "Sachet",
+      "decimals": 0
+    },
+    {
+      "unCode": "XVI",
+      "symbol": "vial",
+      "name": "Vial",
+      "decimals": 0
+    },
+    {
+      "unCode": "XAM",
+      "symbol": "amp",
+      "name": "Ampoule",
+      "decimals": 0
+    },
+    {
+      "unCode": "XTU",
+      "symbol": "tube",
+      "name": "Tube",
+      "decimals": 0
+    },
+    {
+      "unCode": "XJR",
+      "symbol": "jar",
+      "name": "Jar",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBO",
+      "symbol": "btl",
+      "name": "Bottle",
+      "decimals": 0
+    },
+    {
+      "unCode": "XCX",
+      "symbol": "can",
+      "name": "Can",
+      "decimals": 0
+    },
+    {
+      "unCode": "XCI",
+      "symbol": "canister",
+      "name": "Canister",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBX",
+      "symbol": "box",
+      "name": "Box",
+      "decimals": 0
+    },
+    {
+      "unCode": "XPK",
+      "symbol": "pack",
+      "name": "Pack",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBG",
+      "symbol": "bag",
+      "name": "Bag",
+      "decimals": 0
+    },
+    {
+      "unCode": "XSA",
+      "symbol": "sack",
+      "name": "Sack",
+      "decimals": 0
+    },
+    {
+      "unCode": "XCT",
+      "symbol": "carton",
+      "name": "Carton",
+      "decimals": 0
+    },
+    {
+      "unCode": "XCS",
+      "symbol": "case",
+      "name": "Case",
+      "decimals": 0
+    },
+    {
+      "unCode": "XCR",
+      "symbol": "crate",
+      "name": "Crate",
+      "decimals": 0
+    },
+    {
+      "unCode": "XPU",
+      "symbol": "tray",
+      "name": "Tray",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBE",
+      "symbol": "bundle",
+      "name": "Bundle",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBL",
+      "symbol": "bale",
+      "name": "Bale",
+      "decimals": 0
+    },
+    {
+      "unCode": "XRO",
+      "symbol": "roll",
+      "name": "Roll",
+      "decimals": 0
+    },
+    {
+      "unCode": "XST",
+      "symbol": "sheet",
+      "name": "Sheet",
+      "decimals": 0
+    },
+    {
+      "unCode": "RM",
+      "symbol": "ream",
+      "name": "Ream",
+      "decimals": 0
+    },
+    {
+      "unCode": "XDR",
+      "symbol": "drum",
+      "name": "Drum",
+      "decimals": 0
+    },
+    {
+      "unCode": "XBA",
+      "symbol": "barrel",
+      "name": "Barrel",
+      "decimals": 0
+    },
+    {
+      "unCode": "XPX",
+      "symbol": "pallet",
+      "name": "Pallet",
+      "decimals": 0
+    },
+    {
+      "unCode": "E22",
+      "symbol": "TEU",
+      "name": "Twenty-foot container",
+      "decimals": 0
+    },
+    {
+      "unCode": "IE",
+      "symbol": "person",
+      "name": "Person",
+      "decimals": 0
+    },
+    {
+      "unCode": "ACT",
+      "symbol": "activity",
+      "name": "Activity",
+      "decimals": 0
+    },
+    {
+      "unCode": "E51",
+      "symbol": "job",
+      "name": "Job",
+      "decimals": 0
+    },
+    {
+      "unCode": "E49",
+      "symbol": "work day",
+      "name": "Working day",
+      "decimals": 0
+    },
+    {
+      "unCode": "HEA",
+      "symbol": "head",
+      "name": "Head",
+      "decimals": 0
+    }
+  ]
+}

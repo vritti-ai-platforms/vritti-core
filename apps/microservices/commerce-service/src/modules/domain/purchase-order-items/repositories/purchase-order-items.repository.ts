@@ -19,6 +19,7 @@ import {
 import { type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   categories,
+  contentUomSymbolOf,
   type DisplayUnitRatios,
   displayUnitRatios,
   GoodsReceiptStatusValues,
@@ -52,9 +53,11 @@ const orderUom = aliasedTable(uom, 'order_uom');
 export type SupplierItemCopy = Pick<PurchaseOrderItem, 'supplierItemCode' | 'supplierItemName'>;
 
 export type PurchaseOrderItemRow = PurchaseOrderItem & {
+  contentUomSymbol: string | null;
   inventoryItemName: string | null;
   tracking: InventoryTracking;
   orderUomSymbol: string;
+  orderUomDecimals: number;
   primaryUomSymbol: string;
   mrpAmount: bigint | null;
   mrpCurrencyCode: string | null;
@@ -72,7 +75,7 @@ export type PurchaseOrderItemTableRow = PurchaseOrderItemRow & { displayUnitRati
 
 export type PurchaseOrderLineKey = Pick<
   PurchaseOrderItem,
-  'inventoryItemId' | 'uomId' | 'mrpId' | 'unitPrice' | 'schemeBuyQty' | 'schemeFreeQty'
+  'inventoryItemId' | 'uomId' | 'mrpId' | 'unitPrice' | 'contentUnitPrice' | 'schemeBuyQty' | 'schemeFreeQty'
 >;
 
 export type PurchaseOrderItemCounters = Pick<
@@ -123,7 +126,7 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
           invoicedPrimaryQty: sql<string>`${purchaseOrderItems.invoicedPrimaryQty}`,
           cancelledPrimaryQty: sql<string>`${purchaseOrderItems.cancelledPrimaryQty}`,
           uomSymbol: orderUom.symbol,
-          allowDecimal: orderUom.allowDecimal,
+          decimals: orderUom.decimals,
         },
       },
     });
@@ -281,6 +284,9 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
         eq(purchaseOrderItems.inventoryItemId, line.inventoryItemId),
         eq(purchaseOrderItems.uomId, line.uomId),
         eq(purchaseOrderItems.unitPrice, line.unitPrice),
+        line.contentUnitPrice === null
+          ? isNull(purchaseOrderItems.contentUnitPrice)
+          : eq(purchaseOrderItems.contentUnitPrice, line.contentUnitPrice),
         line.mrpId ? eq(purchaseOrderItems.mrpId, line.mrpId) : isNull(purchaseOrderItems.mrpId),
         sql`${purchaseOrderItems.schemeBuyQty} is not distinct from ${line.schemeBuyQty}`,
         sql`${purchaseOrderItems.schemeFreeQty} is not distinct from ${line.schemeFreeQty}`,
@@ -329,9 +335,11 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
         );
     return {
       ...getColumns(purchaseOrderItems),
+      contentUomSymbol: contentUomSymbolOf(purchaseOrderItems.contentUomId),
       inventoryItemName: inventoryItems.name,
       tracking: inventoryItems.tracking,
       orderUomSymbol: orderUom.symbol,
+      orderUomDecimals: orderUom.decimals,
       primaryUomSymbol: uom.symbol,
       mrpAmount: inventoryItemMrps.amount,
       mrpCurrencyCode: inventoryItemMrps.currencyCode,

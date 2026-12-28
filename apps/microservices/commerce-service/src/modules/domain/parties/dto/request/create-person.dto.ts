@@ -3,7 +3,6 @@ import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
   IsEmail,
-  IsEnum,
   IsISO31661Alpha2,
   IsNotEmpty,
   IsOptional,

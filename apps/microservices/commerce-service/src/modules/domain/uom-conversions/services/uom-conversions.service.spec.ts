@@ -129,9 +129,10 @@ describe('UomConversionsDomainService.findUnitRatios', () => {
     symbol: name,
     baseUomQty,
     uomQty,
-    dimensionId: 'dim',
+    measureId: 'dim',
     baseUnitId,
-    allowDecimal: true,
+    baseOffset: null,
+    decimals: 3,
   });
   const repository = {
     findInventoryItemConversions: jest
@@ -149,9 +150,9 @@ describe('UomConversionsDomainService.findUnitRatios', () => {
   it('gives the primary unit 1 = 1, a conversion its own pair, and a family unit its ratio through the base', async () => {
     const ratios = await new UomConversionsDomainService(repository).findUnitRatios('item', 'g', ['g', 'strip', 'kg']);
     expect(ratios).toEqual([
-      { uomId: 'g', name: 'g', symbol: 'g', primaryUomQty: 1, uomQty: 1, isPack: false },
-      { uomId: 'strip', name: 'strip', symbol: 'strip', primaryUomQty: 10, uomQty: 1, isPack: true },
-      { uomId: 'kg', name: 'kg', symbol: 'kg', primaryUomQty: 1000, uomQty: 1, isPack: false },
+      { uomId: 'g', name: 'g', symbol: 'g', decimals: 3, primaryUomQty: 1, uomQty: 1, isPack: false },
+      { uomId: 'strip', name: 'strip', symbol: 'strip', decimals: 3, primaryUomQty: 10, uomQty: 1, isPack: true },
+      { uomId: 'kg', name: 'kg', symbol: 'kg', decimals: 3, primaryUomQty: 1000, uomQty: 1, isPack: false },
     ]);
   });
 });
@@ -162,12 +163,13 @@ describe('UomConversionsDomainService units through an item conversion', () => {
     symbol: name,
     baseUomQty,
     uomQty,
-    dimensionId: 'weight',
+    measureId: 'weight',
     baseUnitId,
-    allowDecimal: true,
+    baseOffset: null,
+    decimals: 3,
   });
   const units = new Map([
-    ['jar', { ...weightUnit('jar', 1, 1, null), dimensionId: 'count', allowDecimal: false }],
+    ['jar', { ...weightUnit('jar', 1, 1, null), measureId: 'count', decimals: 0 }],
     ['kg', weightUnit('kg', 1, 1, null)],
     ['g', weightUnit('g', 1, 1000, 'kg')],
     ['q', weightUnit('q', 100, 1, 'kg')],
@@ -202,7 +204,7 @@ describe('UomConversionsDomainService units through an item conversion', () => {
       findInventoryItemConversions: jest.fn().mockResolvedValue([]),
       findUoms: jest.fn().mockResolvedValue(
         new Map([
-          ['kg', { ...weightUnit('kg', 1, 1, null), allowDecimal: false }],
+          ['kg', { ...weightUnit('kg', 1, 1, null), decimals: 0 }],
           ['g', weightUnit('g', 1, 1000, 'kg')],
           ['q', weightUnit('q', 100, 1, 'kg')],
         ]),

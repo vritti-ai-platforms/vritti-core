@@ -1,4 +1,5 @@
-import { inPickOrder, isSerialTracked } from '@domain/delivery-allocations/delivery-stock-plan';
+import { countedOf } from '@domain/delivery-allocations/counted-stock';
+import { freeAmount, inPickOrder, isSerialTracked } from '@domain/delivery-allocations/delivery-stock-plan';
 import {
   DeliveryAllocationsDomainRepository,
   notPackedLeftQuantity,
@@ -130,16 +131,20 @@ export class OutboundDeliveriesPackingService {
         components: components
           .filter((component) => component.deliveryItemId === item.id)
           .map((component): OutboundDeliveryPickComponentDto => {
+            const pickItem = pickItemById.get(component.inventoryItemId);
             const factor = factors.get(component.inventoryItemId, component.uomId);
+            const byPiece = pickItem?.pieceUomId === component.uomId;
+            // Counted in pieces, the line needs so many of them; what they weigh depends on the batch
+            const perUnit = byPiece ? 1 : pickItem?.pieceUomId ? undefined : factor;
             return {
               inventoryItemId: component.inventoryItemId,
               name: component.inventoryItemName,
               sku: component.inventoryItemSku,
-              requiredQuantity: factor
-                ? new Decimal(item.quantity).times(component.quantity).times(factor).toDecimalPlaces(3).toNumber()
+              requiredQuantity: perUnit
+                ? new Decimal(item.quantity).times(component.quantity).times(perUnit).toDecimalPlaces(3).toNumber()
                 : null,
-              uomSymbol: pickItemById.get(component.inventoryItemId)?.uomSymbol ?? null,
-              weight: pickItemById.get(component.inventoryItemId)?.weight ?? null,
+              uomSymbol: pickItem?.pieceUomSymbol ?? pickItem?.uomSymbol ?? null,
+              weight: byPiece ? pieceWeight(pickItem?.weight, factor) : (pickItem?.weight ?? null),
               locations: locationsByItem.get(component.inventoryItemId) ?? [],
             };
           }),
@@ -197,8 +202,10 @@ function toPickDto(row: PickAllocationRow, packedQuantity: number): OutboundDeli
     inventoryItemId: row.inventoryItemId,
     name: row.inventoryItemName,
     sku: row.inventoryItemSku ?? null,
-    quantity: row.quantity,
-    uomSymbol: row.uomSymbol ?? null,
+    quantity: countedOf(row).toNumber(),
+    uomSymbol: row.packUomSymbol ?? row.uomSymbol,
+    weighedQuantity: row.packQty === null ? null : row.quantity,
+    weighedUomSymbol: row.packQty === null ? null : row.uomSymbol,
     quantId: row.quantId,
     locationName: row.locationName ?? '',
     locationPath: row.locationPath,
@@ -214,6 +221,12 @@ function toPickDto(row: PickAllocationRow, packedQuantity: number): OutboundDeli
     locationSortOrder: row.locationSortOrder ?? 0,
     packedQuantity,
   };
+}
+
+// What a piece usually weighs in grams, or null when the item has no weight
+function pieceWeight(gramsPerStockUnit: number | null | undefined, stockUnits: Decimal | undefined): number | null {
+  if (gramsPerStockUnit == null || stockUnits === undefined) return null;
+  return stockUnits.times(gramsPerStockUnit).toDecimalPlaces(3).toNumber();
 }
 
 // The location most of a material was taken from, where removing it puts it back unless someone chooses otherwise
@@ -240,7 +253,7 @@ function toPickLocation(quant: PickQuantRow, units: InventoryItemSerial[]): Outb
     locationPath: quant.locationPath,
     lotNumber: quant.lotNumber,
     expiryDate: quant.expiryDate,
-    availableQuantity: new Decimal(quant.quantity).minus(quant.reservedQuantity).toNumber(),
+    availableQuantity: countedOf(freeAmount(quant)).toNumber(),
     serials: units.map((unit) => ({ id: unit.id, serialNumber: unit.serialNumber })),
   };
 }

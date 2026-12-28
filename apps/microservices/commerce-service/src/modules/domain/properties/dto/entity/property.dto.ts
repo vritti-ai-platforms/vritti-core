@@ -9,7 +9,7 @@ export type PropertyAllowedNumberSource = Pick<PropertyAllowedNumber, 'id' | 'uo
 };
 
 export type PropertySource = Property & {
-  unitGroupName: string | null;
+  measureName: string | null;
   valueCount: number;
   allowedNumberCount: number;
   categoryCount: number;
@@ -59,8 +59,8 @@ export class PropertyDto {
   name: string;
   description: string | null;
   type: PropertyType;
-  uomDimensionId: string | null;
-  unitGroupName: string | null;
+  measureId: string | null;
+  measureName: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
   allowsOtherValues: boolean;
@@ -87,8 +87,8 @@ export class PropertyDto {
     dto.name = entity.name;
     dto.description = entity.description;
     dto.type = entity.type;
-    dto.uomDimensionId = entity.uomDimensionId;
-    dto.unitGroupName = entity.unitGroupName;
+    dto.measureId = entity.measureId;
+    dto.measureName = entity.measureName;
     dto.decimalPlaces = entity.decimalPlaces;
     dto.isMultiValued = entity.isMultiValued;
     dto.allowsOtherValues = entity.allowsOtherValues;

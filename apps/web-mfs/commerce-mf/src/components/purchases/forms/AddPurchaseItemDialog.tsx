@@ -41,9 +41,11 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
   const owningSite = ownerSite(purchase);
   const form = useForm<AddPurchaseItemFormData>({
     resolver: (values, context, options) =>
-      zodResolver(
-        buildAddPurchaseItemSchema({ allowDecimal: stock?.allowDecimal ?? true, requiresSite: binding.spansSites }),
-      )(values, context, options),
+      zodResolver(buildAddPurchaseItemSchema({ decimals: stock?.decimals, requiresSite: binding.spansSites }))(
+        values,
+        context,
+        options,
+      ),
     defaultValues: { notes: '', ...(owningSite ? { siteId: owningSite.id } : {}) },
   });
   const [pickedSiteId, inventoryItemId, primaryQty] = useWatch({
@@ -67,7 +69,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
     <Form
       form={form}
       schema={buildAddPurchaseItemSchema({
-        allowDecimal: stock?.allowDecimal ?? true,
+        decimals: stock?.decimals,
         requiresSite: binding.spansSites,
       })}
       mutation={addMutation}
@@ -119,7 +121,7 @@ export const AddPurchaseItemDialog: React.FC<AddPurchaseItemDialogProps> = ({
             .minus(site.onPoPrimaryQty)
             .minus(site.requestedPrimaryQty)
             .plus(site.committedPrimaryQty);
-          const toMax = site.allowDecimal ? shortfall : shortfall.ceil();
+          const toMax = shortfall.toDecimalPlaces(site.decimals, Decimal.ROUND_UP);
           if (toMax.gt(0)) form.setValue('primaryQty', toMax.toNumber(), { shouldValidate: true });
           else form.resetField('primaryQty');
         }}

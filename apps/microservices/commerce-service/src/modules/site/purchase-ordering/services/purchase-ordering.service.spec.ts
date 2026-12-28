@@ -1,3 +1,4 @@
+import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import 'reflect-metadata';
 import type { GoodsReceiptsDomainService } from '@domain/goods-receipts/services/goods-receipts.service';
 import type { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
@@ -145,6 +146,9 @@ function setup() {
     {} as GoodsReceiptsDomainService,
     mrpsService as unknown as InventoryItemMrpsDomainService,
     internalSupplyService as unknown as InternalSupplyService,
+    {
+      findContentPrices: jest.fn((lines) => Promise.resolve(lines.map(() => null))),
+    } as unknown as UomConversionsDomainService,
   );
   return {
     service,
@@ -383,7 +387,12 @@ describe('PurchaseOrderingService.addAllocations', () => {
     const late = allocation({ id: 'alloc-late', scheduledPrimaryQty: 40, neededBy: '2026-12-01' });
     const leadTimed = allocation({ id: 'alloc-lead', inventoryItemId: 'item-2', neededBy: null });
     supplierItemsService.findTermsAtSite.mockResolvedValue(
-      new Map([[SupplierItemsDomainService.termsKey(leadTimed), { leadTimeDays: 3, minOrderQuantity: null }]]),
+      new Map([
+        [
+          SupplierItemsDomainService.termsKey(leadTimed),
+          { leadTimeDays: 3, minOrderQuantity: null, orderMultiple: null },
+        ],
+      ]),
     );
 
     await service.addAllocations([late, leadTimed], site);

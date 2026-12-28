@@ -40,8 +40,7 @@ import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { TaxJurisdictionsDomainService } from '@domain/tax-jurisdictions/services/tax-jurisdictions.service';
 import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
-import { UOM_DIMENSION_SELECT_MODES } from '@domain/uom-dimensions/dto/request/uom-dimensions-select-query.dto';
-import { UomDimensionsDomainService } from '@domain/uom-dimensions/services/uom-dimensions.service';
+import { UomMeasuresDomainService } from '@domain/uom/services/uom-measures.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { SelectModePayload } from '@vritti/api-sdk/nats';
@@ -80,7 +79,7 @@ export class SelectController {
     private readonly categoriesService: CategoriesDomainService,
     private readonly offeringsService: OfferingsDomainService,
     private readonly offeringVariantsService: OfferingVariantsDomainService,
-    private readonly uomDimensionsService: UomDimensionsDomainService,
+    private readonly uomMeasuresService: UomMeasuresDomainService,
     private readonly partiesService: PartiesDomainService,
     private readonly locationsService: LocationsDomainService,
     private readonly inventoryItemLotsService: InventoryItemLotsDomainService,
@@ -165,13 +164,11 @@ export class SelectController {
     return this.unitPickersService.findForSelect(query);
   }
 
-  // Returns paginated UOM dimension options for the select component
-  @MessagePattern({ cmd: 'select.uomDimensions' })
-  uomDimensions(
-    @SelectModePayload(UOM_DIMENSION_SELECT_MODES) query: SelectModeQueryOf<typeof UOM_DIMENSION_SELECT_MODES>,
-  ): Promise<SelectQueryResult> {
-    this.logger.log(`select.uomDimensions — ${query.mode}`);
-    return this.uomDimensionsService.findForSelect(query);
+  // Returns the standard list's measures and the organization's own as options, each under its key
+  @MessagePattern({ cmd: 'select.uomMeasures' })
+  uomMeasures(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.uomMeasures');
+    return this.uomMeasuresService.findForSelect(query);
   }
 
   // Returns paginated PERSON party options for the people select component

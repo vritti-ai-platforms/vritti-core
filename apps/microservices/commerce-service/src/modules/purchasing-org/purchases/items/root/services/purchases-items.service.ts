@@ -41,7 +41,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { PurchaseActivityActionValues, purchaseActivitySubject } from '@vritti/commerce-activities';
 import { type ActivityQuantityRef, type ActivityRef, changesBetween } from '@vritti/platform/activity';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
-import { SiteItemStatusValues } from '@/db/schema';
+import { decimalsMessage, fitsDecimals, SiteItemStatusValues } from '@/db/schema';
 import { toSiteStockDisplay, upToMaxOf } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasesQuotationsService } from '../../../quotations/services/purchases-quotations.service';
@@ -507,8 +507,8 @@ export class PurchasesItemsService {
         errors.push({ field, message: 'Purchasing blocked' });
         return [];
       }
-      if (!row.uomAllowDecimal && !Number.isInteger(primaryQty)) {
-        errors.push({ field, message: 'Whole units only' });
+      if (!fitsDecimals(primaryQty, row.uomDecimals)) {
+        errors.push({ field, message: decimalsMessage(row.uomSymbol, row.uomDecimals) });
         return [];
       }
       const purchasingGroupId = this.groupAtSite(groupOf, inventoryItemId);
@@ -686,15 +686,16 @@ export class PurchasesItemsService {
     };
   }
 
-  // What "Fill to max" adds: up to the maximum in whole display units, never past it, at least one display unit — whole
-  // primary units when the item's unit cannot be split; null when nothing is needed or there are no levels
+  // What "Fill to max" adds: up to the maximum in whole display units, never past it, at least one display unit — to
+  // the decimals the item's unit takes; null when nothing is needed or there are no levels
   private fillOf(row: PurchaseCandidateRow, units: UnitRatioDto[]): number | null {
     const upToMax = upToMaxOf(row);
     if (upToMax === null || upToMax <= 0) return null;
     const display = units.find((unit) => unit.uomId === row.displayUomId);
     const perDisplayUnit = display ? new Decimal(display.primaryUomQty).div(display.uomQty) : new Decimal(1);
     const fill = Decimal.max(new Decimal(upToMax).div(perDisplayUnit).floor(), 1).times(perDisplayUnit);
-    return (row.uomAllowDecimal ? fill.toDecimalPlaces(3) : Decimal.max(fill.floor(), 1)).toNumber();
+    const fitted = fill.toDecimalPlaces(row.uomDecimals, Decimal.ROUND_DOWN);
+    return Decimal.max(fitted, Decimal.pow(10, -row.uomDecimals)).toNumber();
   }
 
   // The units each candidate's quantity can be entered in, with their ratios to its primary unit, keyed by item

@@ -9,6 +9,7 @@ import { OfferingsDomainModule } from '@domain/offerings/offerings.module';
 import { StorageTypesDomainModule } from '@domain/storage-types/storage-types.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { UomDomainModule } from '@domain/uom/uom.module';
+import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { InventoryItemsMrpController } from './mrp/inventory-items-mrp.controller';
 import { InventoryItemsMrpService } from './mrp/services/inventory-items-mrp.service';
@@ -24,6 +25,7 @@ import { InventoryItemsUomConversionsService } from './uom-conversions/services/
   imports: [
     InventoryItemsDomainModule,
     InventoryItemUomConversionsDomainModule,
+    UomConversionsDomainModule,
     InventoryItemMrpsDomainModule,
     SupplierItemsDomainModule,
     CategoriesDomainModule,

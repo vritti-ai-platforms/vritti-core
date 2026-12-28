@@ -1,6 +1,7 @@
 import type { CreatedSalesCreditNote } from '@domain/customer-billing/dto/request/create-sales-credit-note.dto';
 import { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
 import { SalesCreditNotesDomainService } from '@domain/customer-billing/services/sales-credit-notes.service';
+import { piecesTogether, type StockAmount } from '@domain/delivery-allocations/counted-stock';
 import {
   DeliveryAllocationsDomainRepository,
   type ShippedStockRow,
@@ -12,6 +13,8 @@ import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quan
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { valueAt } from '@domain/inventory-item-sites/services/valuation-math';
+import { orderStockQuantityOf } from '@domain/outbound-deliveries/delivery-line-quantities';
+import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
 import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
@@ -87,9 +90,6 @@ export class OutboundDeliveryReversalsService {
       const terms = await this.deliveriesService.findTransferTermsOrThrow(taken.id);
       const stock = await this.allocationsRepository.findShippedStock(taken.id);
       const items = await this.deliveriesService.findItemRows(taken.id);
-      const poLineOf = new Map(
-        items.flatMap((item) => (item.purchaseOrderItemId ? [[item.id, item.purchaseOrderItemId] as const] : [])),
-      );
       const purchaseOrderIds = _.uniq(items.flatMap((item) => (item.purchaseOrderId ? [item.purchaseOrderId] : [])));
       const today = formatISO(new Date(), { representation: 'date' });
 
@@ -99,7 +99,7 @@ export class OutboundDeliveryReversalsService {
       const creditNote = invoice ? await this.creditInFull(invoice, terms, today, userId) : null;
       await this.siteWorkspacesService.runAtSite(
         { siteId: taken.receivingSiteId, legalEntityId: terms.buyerLegalEntityId },
-        () => this.undoAtReceivingSite(taken, invoice, creditNote, poLineOf, purchaseOrderIds, today, userId),
+        () => this.undoAtReceivingSite(taken, invoice, creditNote, items, purchaseOrderIds, today, userId),
       );
 
       await this.returnStock(taken, stock, input.returnLocationId, leCurrencyCode);
@@ -138,7 +138,7 @@ export class OutboundDeliveryReversalsService {
     delivery: OutboundDelivery,
     invoice: CustomerBilling | null,
     creditNote: CreatedSalesCreditNote | null,
-    poLineOf: Map<string, string>,
+    items: OutboundDeliveryItemRow[],
     purchaseOrderIds: string[],
     today: string,
     userId: string,
@@ -146,31 +146,33 @@ export class OutboundDeliveryReversalsService {
     const inbound = await this.inboundDeliveriesService.findDetailByOutboundDeliveryOrThrow(delivery.id);
     await this.inboundDeliveriesService.cancelShipped(inbound);
     const carried = await this.inboundDeliveryLinesService.findDeliveryLineQuants(inbound.id);
-    const leftByItem = new Map<string, Decimal>();
+    const leftByItem = new Map<string, StockAmount[]>();
     for (const row of carried) {
       const quant = await this.quantsRepository.findQuantForUpdate(row.transitQuantId);
       if (!quant || new Decimal(quant.quantity).lte(0)) continue;
       await this.quantsService.adjustQuantScoped(quant.id, {
         tracking: quant.lotId === null ? InventoryTrackingValues.QUANTITY : InventoryTrackingValues.LOT,
         delta: -quant.quantity,
+        pieces: quant.packQty === null ? undefined : -quant.packQty,
       });
-      leftByItem.set(
-        quant.inventoryItemId,
-        (leftByItem.get(quant.inventoryItemId) ?? new Decimal(0)).plus(quant.quantity),
-      );
+      leftByItem.set(quant.inventoryItemId, [...(leftByItem.get(quant.inventoryItemId) ?? []), quant]);
     }
-    for (const [inventoryItemId, quantity] of leftByItem) {
+    for (const [inventoryItemId, left] of leftByItem) {
+      const pieces = piecesTogether(left);
       await this.ledgerService.createEntry({
         inventoryItemId,
         type: InventoryItemLedgerTypeValues.TRANSFER_IN,
-        quantity: quantity.negated().toNumber(),
+        quantity: Decimal.sum(0, ...left.map((amount) => amount.quantity))
+          .negated()
+          .toNumber(),
+        packQty: pieces === null ? null : -pieces,
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: delivery.id,
         notes: `Delivery ${delivery.deliveryNumber} taken back by its shipping site`,
       });
     }
 
-    if (invoice && creditNote) await this.creditCopy(invoice, creditNote, poLineOf, today, userId);
+    if (invoice && creditNote) await this.creditCopy(invoice, creditNote, items, today, userId);
     await this.purchaseOrdersService.syncProgress(purchaseOrderIds);
   }
 
@@ -179,7 +181,7 @@ export class OutboundDeliveryReversalsService {
   private async creditCopy(
     invoice: CustomerBilling,
     creditNote: CreatedSalesCreditNote,
-    poLineOf: Map<string, string>,
+    items: OutboundDeliveryItemRow[],
     today: string,
     userId: string,
   ): Promise<void> {
@@ -202,15 +204,17 @@ export class OutboundDeliveryReversalsService {
       totalAmount: creditNote.totalAmount,
       postedBy: userId,
       lines: creditNote.lines.flatMap((line) => {
-        const deliveryItemId = deliveryItemOf.get(line.correctsLineId);
-        const purchaseOrderItemId = deliveryItemId ? poLineOf.get(deliveryItemId) : undefined;
-        if (!purchaseOrderItemId) return [];
+        const item = items.find((candidate) => candidate.id === deliveryItemOf.get(line.correctsLineId));
+        if (!item?.purchaseOrderItemId) return [];
         return [
           {
-            purchaseOrderItemId,
+            purchaseOrderItemId: item.purchaseOrderItemId,
             inventoryItemId: line.inventoryItemId,
             uomId: line.uomId,
             primaryQty: line.stockQty,
+            orderPrimaryQty: new Decimal(
+              item.packUomId === null ? line.stockQty : orderStockQuantityOf(item, item.quantity),
+            ).toString(),
             unitPrice: line.unitPrice,
             taxAmount: line.taxAmount,
             lineTotal: line.taxableValue + line.taxAmount,
@@ -240,6 +244,7 @@ export class OutboundDeliveryReversalsService {
         locationId: returnLocationId,
         tracking: movedTracking(row.tracking),
         quantity: row.quantity,
+        pieces: row.packQty === null ? undefined : row.packQty,
         unitCost: row.unitCost,
         lotId: row.lotId,
         supplierId: row.supplierId,
@@ -264,6 +269,7 @@ export class OutboundDeliveryReversalsService {
         inventoryItemId,
         type: InventoryItemLedgerTypeValues.ORDER_CANCEL,
         quantity: quantity.toNumber(),
+        packQty: piecesTogether(rows),
         value,
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: delivery.id,

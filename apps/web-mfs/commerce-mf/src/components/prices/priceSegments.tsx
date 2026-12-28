@@ -27,6 +27,11 @@ export function toPriceSegments(spans: PriceTimelineSpan[], asOf: string, fmt: F
       tooltip: (
         <div className="space-y-0.5">
           <div className="font-medium">{price}</div>
+          {span.contentPrice && (
+            <div>
+              {fmt.currency(span.contentPrice.unitPrice).primary} per {span.contentPrice.uomSymbol}
+            </div>
+          )}
           <div>
             {fmt.date(span.validFrom).primary} – {span.validTo ? fmt.date(span.validTo).primary : 'no end'}
           </div>

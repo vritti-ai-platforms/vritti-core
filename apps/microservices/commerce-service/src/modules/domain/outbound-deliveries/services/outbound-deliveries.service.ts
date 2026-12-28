@@ -59,7 +59,8 @@ export interface OutboundDeliveryTransportDocument {
   date: string;
 }
 
-// One line a new delivery carries: an order line in its own unit, or a PO line in its item's stock unit
+// One line a new delivery carries: an order line in its own unit, or a PO line in its item's stock unit — or in the
+// piece unit named, for an item counted in pieces of its own weight
 export type NewOutboundDeliveryLine =
   | { source: 'order'; orderItemId: string; name: string; code: string | null; quantity: number }
   | {
@@ -69,6 +70,7 @@ export type NewOutboundDeliveryLine =
       name: string;
       code: string | null;
       quantity: number;
+      packUomId: string | null;
     };
 
 // What a new delivery is: what it carries, to whom, and for a delivery to one of our sites what it moves and bills by
@@ -87,7 +89,7 @@ export interface NewOutboundDeliveryInput {
 
 // A line cut down to what it packed as its delivery left, and how much of it stayed behind
 export interface OutboundDeliveryShortfall {
-  item: OutboundDeliveryItem;
+  item: OutboundDeliveryItemRow;
   shipped: number;
   left: number;
 }
@@ -159,6 +161,7 @@ export class OutboundDeliveriesDomainService {
               name: line.name,
               code: line.code,
               quantity: line.quantity,
+              packUomId: line.packUomId,
             },
       ),
     );

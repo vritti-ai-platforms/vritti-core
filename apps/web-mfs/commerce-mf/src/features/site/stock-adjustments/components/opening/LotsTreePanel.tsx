@@ -15,6 +15,7 @@ import { AddLotDialog } from '../../forms/opening/AddLotDialog';
 
 interface LotsTreePanelProps {
   adjustmentId: string;
+  inventoryItemId: string;
   isDraft: boolean;
   selectedId: string | null;
   onSelect: (selection: { kind: 'lot' | 'line'; lotId: string; lineId: string | null } | null) => void;
@@ -69,7 +70,7 @@ const TreeRow = (fmt: Formatters) =>
     );
   };
 
-export const LotsTreePanel = ({ adjustmentId, isDraft, selectedId, onSelect }: LotsTreePanelProps) => {
+export const LotsTreePanel = ({ adjustmentId, inventoryItemId, isDraft, selectedId, onSelect }: LotsTreePanelProps) => {
   const { data: tree = [], isLoading } = useStockAdjustmentTree(adjustmentId);
   const addLotDialog = useDialog();
 
@@ -127,7 +128,7 @@ export const LotsTreePanel = ({ adjustmentId, isDraft, selectedId, onSelect }: L
         />
       </PageContentPanel>
 
-      <AddLotDialog adjustmentId={adjustmentId} handle={addLotDialog} />
+      <AddLotDialog adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} handle={addLotDialog} />
     </>
   );
 };

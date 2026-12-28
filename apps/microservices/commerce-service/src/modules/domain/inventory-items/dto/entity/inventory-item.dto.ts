@@ -14,7 +14,7 @@ export class InventoryItemDto {
   uomId: string;
   uomSymbol: string;
   // Whether the item's primary unit can be counted in fractions
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   displayUomId: string;
   displayUomSymbol: string;
   // Whether quantities break down through every pack between the display and primary unit
@@ -45,7 +45,7 @@ export class InventoryItemDto {
     dto.description = row.description ?? null;
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
-    dto.uomAllowDecimal = row.uomAllowDecimal;
+    dto.uomDecimals = row.uomDecimals;
     dto.displayUomId = row.displayUomId;
     dto.displayUomSymbol = row.displayUomSymbol;
     dto.cascadeUnits = row.cascadeUnits;

@@ -1,9 +1,11 @@
+import { BatchSizeDto } from '@domain/uom-conversions/dto/request/batch-size.dto';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency, IsCurrencyCode } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsNotEmpty,
   IsNumber,
@@ -41,6 +43,11 @@ export class ReceiveWithInvoiceLineDto {
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
 
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
+
   @IsOptional()
   @IsCurrency()
   discountAmount?: CurrencyAmountDto;
@@ -72,6 +79,12 @@ export class ReceiveWithInvoiceLineDto {
   @IsOptional()
   @IsUUID('7')
   locationId?: string;
+
+  // What the line's batch was measured at, for an item with a unit whose size varies by batch
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BatchSizeDto)
+  size?: BatchSizeDto;
 }
 
 export class ReceiveWithInvoiceDto {

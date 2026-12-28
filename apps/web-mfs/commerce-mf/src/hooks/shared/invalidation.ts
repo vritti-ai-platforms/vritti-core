@@ -29,7 +29,7 @@ import { TAX_GROUPS_KEY } from '@/hooks/organization/tax-groups/keys';
 import { TAX_JURISDICTIONS_KEY } from '@/hooks/organization/tax-jurisdictions/keys';
 import { TRANSPORT_DOCUMENT_RULES_KEY } from '@/hooks/organization/transport-document-rules/keys';
 import { UOM_KEY } from '@/hooks/organization/uom/keys';
-import { UOM_DIMENSIONS_KEY } from '@/hooks/organization/uom-dimensions/keys';
+import { UOM_MEASURES_KEY } from '@/hooks/organization/uom-measures/keys';
 import { PURCHASES_KEY as PO_PURCHASES_KEY } from '@/hooks/purchasing-org/purchases/keys';
 import { PO_QUOTATIONS_KEY } from '@/hooks/purchasing-org/quotations/keys';
 import { PO_SUPPLIERS_KEY } from '@/hooks/purchasing-org/suppliers/keys';
@@ -163,7 +163,7 @@ export const Tables = {
   taxGroups: 'taxGroups',
   taxJurisdictions: 'taxJurisdictions',
   uom: 'uom',
-  uomDimensions: 'uomDimensions',
+  uomMeasures: 'uomMeasures',
   wishlistItems: 'wishlistItems',
   externalCoreApps: 'external:core:apps',
   externalCoreLegalEntities: 'external:core:legal-entities',
@@ -222,6 +222,7 @@ const PICKERS = {
   taxGroups: selectResolveKey('commerce-api/select-api/tax-groups'),
   taxJurisdictions: selectResolveKey('commerce-api/select-api/tax-jurisdictions'),
   uom: selectResolveKey('commerce-api/select-api/uom'),
+  uomMeasures: selectResolveKey('commerce-api/select-api/uom-measures'),
   partyTaxRegistrations: selectResolveKey('commerce-api/select-api/party-tax-registrations'),
   partyBankAccounts: selectResolveKey('commerce-api/select-api/party-bank-accounts'),
   partyCommunications: selectResolveKey('commerce-api/select-api/party-communications'),
@@ -442,7 +443,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     CATEGORIES_KEY,
     PACKAGING_TYPES_KEY,
     UOM_KEY,
-    UOM_DIMENSIONS_KEY,
+    UOM_MEASURES_KEY,
     PICKERS.deliverablePurchaseOrderItems,
     PICKERS.inventoryItemQuants,
     PICKERS.inventoryItems,
@@ -742,7 +743,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INVENTORY_ITEMS_KEY,
     SITE_INVENTORY_ITEMS_KEY,
     UOM_KEY,
-    UOM_DIMENSIONS_KEY,
+    UOM_MEASURES_KEY,
     PICKERS.inventoryItems,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
@@ -864,7 +865,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     CATEGORIES_KEY,
     PACKAGING_TYPES_KEY,
     UOM_KEY,
-    UOM_DIMENSIONS_KEY,
+    UOM_MEASURES_KEY,
     PICKERS.deliverablePurchaseOrderItems,
     PICKERS.inventoryItemMrps,
     PICKERS.inventoryItemQuants,
@@ -873,7 +874,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.supplierItems,
     PICKERS.uom,
   ],
-  [Tables.uomDimensions]: [UOM_DIMENSIONS_KEY, PICKERS.uom],
+  [Tables.uomMeasures]: [UOM_MEASURES_KEY, PICKERS.uom, PICKERS.uomMeasures],
   [Tables.wishlistItems]: [PEOPLE_KEY],
   [Tables.externalCoreApps]: [ORG_OFFERINGS_KEY, PICKERS.apps],
   [Tables.externalCoreLegalEntities]: [

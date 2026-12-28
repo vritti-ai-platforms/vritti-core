@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -32,6 +33,11 @@ export class SupplierQuotationItemFieldsDto {
 
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
+
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @IsOptional()
   @IsCurrency()

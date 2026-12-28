@@ -3,6 +3,7 @@ import Decimal from '@vritti/api-sdk/decimal';
 import _ from '@vritti/api-sdk/lodash';
 import { allocateByWeight } from '@vritti/api-sdk/money';
 import {
+  amountAtContent,
   type CostCategory,
   CostCategoryValues,
   CostDistributionMethodValues,
@@ -185,25 +186,29 @@ export class SupplierBillingCostingDomainService {
   // Returns the provisional cost goods receipt posting valued the stock at, at the rate that receipt kept, per primary
   // unit in the legal entity's currency
   private provisionalUnitCost(line: CostingSlice, leCurrencyCode: string): Decimal {
+    const orderedPrimaryQty = new Decimal(line.orderedPrimaryQty);
+    const orderedTotal =
+      line.contentUnitPrice !== null && line.lotUomQty !== null && line.lotPrimaryUomQty !== null
+        ? amountAtContent(line.contentUnitPrice, orderedPrimaryQty, {
+            uomQty: line.lotUomQty,
+            primaryUomQty: line.lotPrimaryUomQty,
+          })
+        : line.orderedTotalPrice;
     const orderedTotalInLeCurrency = convertMinorAt(
-      line.orderedTotalPrice,
+      orderedTotal,
       line.orderCurrencyCode,
       leCurrencyCode,
       line.receiptExchangeRate,
     );
     return new Decimal(orderedTotalInLeCurrency.toString())
-      .div(new Decimal(line.orderedPrimaryQty).plus(line.orderedFreePrimaryQty))
+      .div(orderedPrimaryQty.plus(line.orderedFreePrimaryQty))
       .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
   }
 
   // Returns the final cost per primary unit: what the line invoices net of discount and before tax, over invoiced + free
   private finalUnitCost(line: CostingSlice, leCurrencyCode: string): Decimal {
-    const invoicedGrossAmount = new Decimal(line.unitPrice.toString())
-      .times(line.invoicedQty)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
-    const invoicedNetAmount = BigInt(invoicedGrossAmount.toFixed(0)) - line.discountAmount;
     const invoicedNetInLeCurrency = convertMinorAt(
-      invoicedNetAmount,
+      line.netAmount,
       line.currencyCode,
       leCurrencyCode,
       line.exchangeRate,

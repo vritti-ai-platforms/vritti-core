@@ -28,7 +28,7 @@ export class PurchaseItemViewDto extends PurchaseItemDto {
   categoryName: string;
   taxClassName: string;
   // Whether the item's primary unit can be counted in fractions
-  primaryUomAllowDecimal: boolean;
+  primaryUomDecimals: number;
   problems: PurchaseItemProblemDto[];
   // Whether the site's rules buy it only from what the legal entity set up as its suppliers' items
   sourcingRulesRequired: boolean;
@@ -57,7 +57,7 @@ export class PurchaseItemViewDto extends PurchaseItemDto {
     const dto = Object.assign(new PurchaseItemViewDto(), PurchaseItemDto.from(row));
     dto.categoryName = row.categoryName;
     dto.taxClassName = row.taxClassName;
-    dto.primaryUomAllowDecimal = row.primaryUomAllowDecimal;
+    dto.primaryUomDecimals = row.primaryUomDecimals;
     dto.problems = purchaseItemProblemsOf(row, schedule);
     dto.sourcingRulesRequired = row.sourcingRulesRequired;
     dto.preferredSupplierId = row.preferredSupplierId;

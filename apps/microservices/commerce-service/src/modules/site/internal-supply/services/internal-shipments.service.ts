@@ -1,4 +1,5 @@
 import { CustomerBillingDomainService } from '@domain/customer-billing/services/customer-billing.service';
+import { piecesTogether } from '@domain/delivery-allocations/counted-stock';
 import {
   DeliveryAllocationsDomainRepository,
   type ShippedStockRow,
@@ -12,6 +13,7 @@ import {
   ItemValuationDomainService,
 } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { LocationsDomainService } from '@domain/locations/services/locations.service';
+import { orderStockQuantityOf } from '@domain/outbound-deliveries/delivery-line-quantities';
 import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
 import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { PaymentTermRulesDomainService } from '@domain/payment-term-rules/services/payment-term-rules.service';
@@ -49,7 +51,11 @@ interface ShippedLine {
   purchaseOrderItemId: string;
   inventoryItemId: string;
   uomId: string;
+  // What it took by the item's stock unit, and in pieces when counted in them
   stockQty: Decimal;
+  pieces: number | null;
+  // What that counts for on its PO line, in the stock unit: a piece counts as the order says whatever it weighs
+  orderStockQty: Decimal;
   value: bigint;
   stockUnitPrice: bigint | null;
   rows: ShippedStockRow[];
@@ -136,15 +142,16 @@ export class InternalShipmentsService {
     if (!po) throw new InternalServerErrorException(`${delivery.deliveryNumber} carries no PO line.`);
     const poLines = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds(purchaseOrderIds);
     const transitLocationId = await this.locationsService.findOrCreateTransit();
-    const transitByLine = new Map<string, { transitQuantId: string; quantity: number }[]>();
+    const transitByLine = new Map<string, { transitQuantId: string; quantity: number; packQty: number | null }[]>();
     for (const line of lines) {
-      const transits: { transitQuantId: string; quantity: number }[] = [];
+      const transits: { transitQuantId: string; quantity: number; packQty: number | null }[] = [];
       for (const row of line.rows) {
         const { quant } = await this.quantsService.createQuantScoped({
           inventoryItemId: row.inventoryItemId,
           locationId: transitLocationId,
           tracking: movedTracking(row.tracking),
           quantity: row.quantity,
+          pieces: row.packQty === null ? undefined : row.packQty,
           unitCost: line.stockUnitPrice === null ? row.unitCost : line.stockUnitPrice,
           lotId: row.lotId,
           supplierId: row.supplierId,
@@ -152,13 +159,14 @@ export class InternalShipmentsService {
           sourceType: CostSourceTypeValues.STOCK_TRANSFER,
           sourceId: delivery.id,
         });
-        transits.push({ transitQuantId: quant.id, quantity: row.quantity });
+        transits.push({ transitQuantId: quant.id, quantity: row.quantity, packQty: row.packQty });
       }
       transitByLine.set(line.purchaseOrderItemId, transits);
       await this.ledgerService.createEntry({
         inventoryItemId: line.inventoryItemId,
         type: InventoryItemLedgerTypeValues.TRANSFER_IN,
         quantity: line.stockQty.toNumber(),
+        packQty: line.pieces,
         referenceType: InventoryItemLedgerReferenceTypeValues.STOCK_TRANSFER,
         referenceId: delivery.id,
         notes: `Delivery ${delivery.deliveryNumber}, in transit`,
@@ -179,12 +187,12 @@ export class InternalShipmentsService {
         const poLine = this.poLineOf(poLines, line.purchaseOrderItemId);
         return {
           purchaseOrderItemId: line.purchaseOrderItemId,
-          quantity: line.stockQty
+          quantity: line.orderStockQty
             .times(poLine.uomQty)
             .dividedBy(poLine.primaryUomQty)
             .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
             .toNumber(),
-          primaryUomQty: line.stockQty.toNumber(),
+          primaryUomQty: line.orderStockQty.toNumber(),
         };
       }),
     );
@@ -279,6 +287,7 @@ export class InternalShipmentsService {
                 inventoryItemId: line.inventoryItemId,
                 uomId: line.uomId,
                 primaryQty: line.stockQty.toString(),
+                orderPrimaryQty: line.orderStockQty.toString(),
                 unitPrice: billed.unitPrice,
                 taxAmount: billed.taxAmount,
                 lineTotal: billed.taxableValue + billed.taxAmount,
@@ -314,8 +323,9 @@ export class InternalShipmentsService {
     issuePrices: Map<string, IssuePrice>,
   ): ShippedLine[] {
     return Object.entries(_.groupBy(stock, 'deliveryItemId')).flatMap(([deliveryItemId, rows]) => {
-      const purchaseOrderItemId = items.find((item) => item.id === deliveryItemId)?.purchaseOrderItemId;
-      if (!purchaseOrderItemId) return [];
+      const item = items.find((candidate) => candidate.id === deliveryItemId);
+      if (!item?.purchaseOrderItemId) return [];
+      const { purchaseOrderItemId } = item;
       const [first] = rows;
       const issuePrice = issuePrices.get(first.inventoryItemId);
       const stockUnitPrice = terms.invoiceExpected
@@ -323,6 +333,8 @@ export class InternalShipmentsService {
         : issuePrice?.per === 'item'
           ? issuePrice.price
           : null;
+      const stockQty = rows.reduce((sum, row) => sum.plus(row.quantity), new Decimal(0));
+      const pieces = piecesTogether(rows);
       const value = rows.reduce(
         (sum, row) =>
           sum.plus(
@@ -336,7 +348,9 @@ export class InternalShipmentsService {
           purchaseOrderItemId,
           inventoryItemId: first.inventoryItemId,
           uomId: first.uomId,
-          stockQty: rows.reduce((sum, row) => sum.plus(row.quantity), new Decimal(0)),
+          stockQty,
+          pieces,
+          orderStockQty: new Decimal(orderStockQuantityOf(item, pieces === null ? stockQty : pieces)),
           value: BigInt(value.toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0)),
           stockUnitPrice,
           rows,

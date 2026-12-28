@@ -1,6 +1,8 @@
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
+import Decimal from '@vritti/api-sdk/decimal';
 import { and } from '@vritti/api-sdk/drizzle-orm';
 import {
   BadRequestException,
@@ -9,6 +11,7 @@ import {
   ValidationException,
 } from '@vritti/api-sdk/exceptions';
 import {
+  type HeldPieces,
   type InventoryTracking,
   InventoryTrackingValues,
   locations,
@@ -31,6 +34,12 @@ interface AdjustmentContext {
   inventoryItemId: string;
   inventoryItemUomId: string;
   inventoryItemTracking: InventoryTracking;
+}
+
+// What a draft lot was measured at and what of it no line holds yet
+export interface UnplacedAdjustmentLot {
+  size: MeasuredBatchDto;
+  held: HeldPieces;
 }
 
 @Injectable()
@@ -58,6 +67,7 @@ export class StockAdjustmentLinesDomainService {
       uomId: string;
       uomQty: number;
       primaryUomQty: number;
+      packQty: number | null;
     },
   ): Promise<StockAdjustmentLineDto> {
     const t0 = Date.now();
@@ -104,6 +114,7 @@ export class StockAdjustmentLinesDomainService {
       uomId: data.uomId,
       uomQty: data.uomQty,
       primaryUomQty: data.primaryUomQty,
+      packQty: data.packQty,
       isBalanced: initialIsBalanced,
     });
     this.logger.log(`addOpeningLine [repository.create] ${Date.now() - t0}ms`);
@@ -119,6 +130,7 @@ export class StockAdjustmentLinesDomainService {
       uomId: string;
       uomQty: number;
       primaryUomQty: number;
+      packQty: number | null;
     },
   ): Promise<StockAdjustmentLineDto> {
     if (adjustment.status !== StockAdjustmentStatusValues.DRAFT) {
@@ -153,6 +165,7 @@ export class StockAdjustmentLinesDomainService {
       uomId: data.uomId,
       uomQty: data.uomQty,
       primaryUomQty: data.primaryUomQty,
+      packQty: data.packQty,
       isBalanced: !isItemTracking,
     });
 
@@ -169,6 +182,7 @@ export class StockAdjustmentLinesDomainService {
       uomQty?: number;
       uomId?: string;
       primaryUomQty?: number;
+      packQty?: number | null;
     },
   ): Promise<void> {
     if (adjustment.status !== StockAdjustmentStatusValues.DRAFT) {
@@ -208,6 +222,7 @@ export class StockAdjustmentLinesDomainService {
         uomId: nextUomId,
         uomQty: data.uomQty,
         primaryUomQty: data.primaryUomQty,
+        packQty: data.packQty,
       });
       await this.repository.refreshIsBalanced(lineId, adjustment.inventoryItemTracking);
     });
@@ -221,6 +236,7 @@ export class StockAdjustmentLinesDomainService {
       uomQty?: number;
       uomId?: string;
       primaryUomQty?: number;
+      packQty?: number | null;
     },
   ): Promise<void> {
     if (adjustment.status !== StockAdjustmentStatusValues.DRAFT) {
@@ -238,6 +254,7 @@ export class StockAdjustmentLinesDomainService {
         uomId: data.uomId,
         uomQty: data.uomQty,
         primaryUomQty: data.primaryUomQty,
+        packQty: data.packQty,
       });
       await this.repository.refreshIsBalanced(lineId, adjustment.inventoryItemTracking);
     });
@@ -274,6 +291,24 @@ export class StockAdjustmentLinesDomainService {
   async findByAdjustmentId(adjustmentId: string): Promise<StockAdjustmentLineDto[]> {
     const rows = await this.repository.findByAdjustmentId(adjustmentId);
     return rows.map(StockAdjustmentLineDto.from);
+  }
+
+  // Returns what a draft lot was measured at and what of it no line holds yet, leaving out one line when given; none for a
+  // lot that was not measured
+  async findUnplaced(
+    adjustmentId: string,
+    lotId: string,
+    excludeLineId?: string,
+  ): Promise<UnplacedAdjustmentLot | null> {
+    const lot = await this.repository.findLotSize(adjustmentId, lotId, excludeLineId);
+    if (!lot || lot.uomId === null || lot.uomQty === null || lot.primaryUomQty === null) return null;
+    return {
+      size: { uomId: lot.uomId, uomQty: lot.uomQty, primaryUomQty: lot.primaryUomQty },
+      held: {
+        quantity: new Decimal(lot.primaryUomQty).minus(lot.placedQuantity),
+        pieces: new Decimal(lot.uomQty).minus(lot.placedPieces),
+      },
+    };
   }
 
   // Used at publish time — return mismatched lines for serial-bearing adjustments

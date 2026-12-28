@@ -1,3 +1,4 @@
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
@@ -31,7 +32,7 @@ export class GoodsReceiptItemDto {
   inventoryItemTracking: InventoryTracking;
   uomId: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   primaryUomSymbol: string;
   receivedQty: number;
   rejectedQuantity: number;
@@ -46,6 +47,9 @@ export class GoodsReceiptItemDto {
   expectedFreeQty: number;
   alreadyReceivedQty: number;
   poUnitPrice: CurrencyAmountDto;
+  // What the order charges for the content of the goods, and how much content the lots received hold
+  contentPrice: ContentPriceViewDto | null;
+  contentQty: number | null;
   // What the PO line ordered the item at, per primary unit like a lot's MRP; null when it named none in the company's currency
   orderedMrp: CurrencyAmountDto | null;
   lotsCount: number;
@@ -111,7 +115,7 @@ export class GoodsReceiptItemDto {
     dto.inventoryItemTracking = row.inventoryItemTracking;
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
-    dto.uomAllowDecimal = row.uomAllowDecimal;
+    dto.uomDecimals = row.uomDecimals;
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.receivedQty = row.receivedQty;
     dto.rejectedQuantity = row.rejectedQuantity;
@@ -125,6 +129,11 @@ export class GoodsReceiptItemDto {
     dto.expectedFreeQty = expectedFreeQty;
     dto.alreadyReceivedQty = alreadyReceivedQty;
     dto.poUnitPrice = CurrencyAmountDto.from(row.poUnitPrice, row.poCurrencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(
+      { contentUnitPrice: row.poContentUnitPrice, contentUomSymbol: row.contentUomSymbol },
+      row.poCurrencyCode,
+    );
+    dto.contentQty = row.contentQty;
     dto.orderedMrp =
       orderedMrp === null
         ? null

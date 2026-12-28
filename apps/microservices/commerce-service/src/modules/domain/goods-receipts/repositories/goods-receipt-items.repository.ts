@@ -6,6 +6,7 @@ import {
   asc,
   desc,
   eq,
+  exists,
   getColumns,
   isNotNull,
   ne,
@@ -13,6 +14,7 @@ import {
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import {
+  contentUomSymbolOf,
   type DisplayUnitRatios,
   displayUnitRatios,
   type ExchangeRatio,
@@ -30,12 +32,14 @@ import {
   inboundDeliveries,
   inventoryItemMrps,
   inventoryItems,
+  inventoryItemUomConversions,
   locations,
   type NewGoodsReceiptItem,
   orderLinePurchases,
   type PurchaseRef,
   purchaseOrderItems,
   purchaseOrders,
+  UomSizeKindValues,
   uom,
 } from '@/db/schema';
 import type { GoodsReceiptTreeNode } from '../dto/entity/goods-receipt-tree.dto';
@@ -49,13 +53,18 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   inventoryItemName: string | null;
   inventoryItemTracking: InventoryTracking;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   primaryUomSymbol: string;
+  primaryUomDecimals: number;
   receivedDate: string;
   orderedQty: number;
   poPrimaryUomQty: number;
   poFreePrimaryQty: number;
   poUnitPrice: bigint;
+  poContentUnitPrice: bigint | null;
+  contentUomSymbol: string | null;
+  // What the lots put away hold of the content the order prices, none while it prices the goods or no lot is measured
+  contentQty: number | null;
   poTotalPrice: bigint;
   poCurrencyCode: string;
   poExchangeRate: ExchangeRatio;
@@ -65,6 +74,10 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   lotMrps: string[];
   alreadyAcceptedPrimaryQty: number;
   distributedQty: number;
+  // What its lines weigh in the stock unit, for an item counted in pieces of its own weight; null for any other
+  weighedPrimaryQty: number | null;
+  // Whether it is ordered, and so priced, by the piece
+  orderedInPieces: boolean;
   lotsCount: number;
   linesCount: number;
   unbalancedLinesCount: number;
@@ -99,6 +112,9 @@ export type GoodsReceiptItemContext = Pick<
   deliverySource: InboundDeliverySource;
   purchases: PurchaseRef[];
 };
+
+const contentLots = aliasedTable(goodsReceiptLots, 'content_lots');
+const contentUom = aliasedTable(uom, 'content_uom');
 
 @Injectable()
 export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typeof goodsReceiptItems> {
@@ -217,11 +233,12 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
     return rows.map((row) => row.node);
   }
 
-  // Inserts the given items in one statement
+  // Keeps the rate a posted receipt valued an item at
   async setExchangeRate(id: string, exchangeRate: ExchangeRatio): Promise<void> {
     await this.db.update(goodsReceiptItems).set({ exchangeRate }).where(eq(goodsReceiptItems.id, id));
   }
 
+  // Inserts the given items in one statement
   async insertMany(rows: NewGoodsReceiptItem[]): Promise<void> {
     await this.db.insert(goodsReceiptItems).values(rows);
   }
@@ -262,18 +279,55 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       .orderBy(asc(goodsReceiptLots.expiryDate))
       .limit(1);
 
+    const weighedPrimaryQty = this.db
+      .select({
+        total: sql`sum(${goodsReceiptLines.primaryUomQty}) filter (where ${goodsReceiptLines.packQty} is not null)`,
+      })
+      .from(goodsReceiptLines)
+      .where(ownLines);
+    const putAwayOfLot = this.db
+      .select({ total: sql`coalesce(sum(${goodsReceiptLines.primaryUomQty}), 0)` })
+      .from(goodsReceiptLines)
+      .where(eq(goodsReceiptLines.goodsReceiptLotId, contentLots.id));
+    const contentQty = this.db
+      .select({
+        total: sql`sum(round((${putAwayOfLot}) * ${contentLots.uomQty} / ${contentLots.primaryUomQty}, ${contentUom.decimals}))`,
+      })
+      .from(contentLots)
+      .innerJoin(contentUom, eq(contentUom.id, contentLots.uomId))
+      .where(
+        and(
+          eq(contentLots.goodsReceiptItemId, goodsReceiptItems.id),
+          eq(contentLots.uomId, purchaseOrderItems.contentUomId),
+        ),
+      );
+    const pieceUnit = this.db
+      .select({ one: sql`1` })
+      .from(inventoryItemUomConversions)
+      .where(
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, goodsReceiptItems.inventoryItemId),
+          eq(inventoryItemUomConversions.uomId, goodsReceiptItems.uomId),
+          eq(inventoryItemUomConversions.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+        ),
+      );
+
     return {
       ...getColumns(goodsReceiptItems),
       inventoryItemName: inventoryItems.name,
       inventoryItemTracking: inventoryItems.tracking,
       uomSymbol: itemUom.symbol,
-      uomAllowDecimal: itemUom.allowDecimal,
+      uomDecimals: itemUom.decimals,
       primaryUomSymbol: uom.symbol,
+      primaryUomDecimals: uom.decimals,
       receivedDate: goodsReceipts.receivedDate,
       orderedQty: purchaseOrderItems.uomQty,
       poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
       poFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
       poUnitPrice: purchaseOrderItems.unitPrice,
+      poContentUnitPrice: purchaseOrderItems.contentUnitPrice,
+      contentUomSymbol: contentUomSymbolOf(purchaseOrderItems.contentUomId),
+      contentQty: sql<number | null>`(${contentQty})`.mapWith(Number),
       poTotalPrice: purchaseOrderItems.totalPrice,
       poCurrencyCode: purchaseOrderItems.currencyCode,
       poExchangeRate: purchaseOrders.exchangeRate,
@@ -283,6 +337,8 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       lotMrps: sql<string[]>`coalesce((${lotMrps}), '{}')`,
       alreadyAcceptedPrimaryQty: sql<number>`(${acceptedOnOtherPostedReceipts})`.mapWith(Number),
       distributedQty: this.sumLineQuantity(ownLines).mapWith(Number),
+      weighedPrimaryQty: sql<number | null>`(${weighedPrimaryQty})`.mapWith(Number),
+      orderedInPieces: sql<boolean>`${exists(pieceUnit)}`,
       lotsCount: this.db.$count(goodsReceiptLots, ownLots),
       linesCount: this.db.$count(goodsReceiptLines, ownLines),
       unbalancedLinesCount: this.db.$count(goodsReceiptLines, and(ownLines, eq(goodsReceiptLines.isBalanced, false))),

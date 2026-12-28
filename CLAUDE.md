@@ -116,17 +116,44 @@ Set `defaultValues` by **what the control is**, never by habit. quantum-ui's `<F
 
 Two layers (commerce-service):
 
-- **Organization units** — `uom`, grouped by `uom_dimensions`. A unit is a **base** unit or **derived** from a base unit
-  of its dimension: `uom_qty` of it = `base_uom_qty` of its base, one level deep, so a unit's group is
-  `coalesce(base_unit_id, id)`. A **physical** dimension (`is_physical`: weight, volume, length) has exactly one base unit
-  and stays physical. A unit's kind, base and dimension are fixed once created; only its name, symbol, decimals and — while
-  nothing uses it — a derived unit's ratio change. Base units are joined only by marking a dimension physical (pick the
-  base + the others' sizes), refused while items have their own conversion on a joined unit.
+- **The standard list** — `db/schema/standard-unit-list.json` (read through `standard-units.ts`): every measure (Weight,
+  Volume, Length, …) with its main unit first, and the packing units (Box, Strip, Dozen). It is shown to every
+  organization switched off, and nothing is seeded: turning a unit on (`UomDomainService.turnOn`) adds the
+  organization's rows for its measure, its main unit and itself. Turning it off deletes the row, refused while anything
+  uses it. A listed unit's size never changes once published, as organizations hold a copy.
+- **Organization units** — `uom` (`is_standard`, `un_code`) in `uom_measures` (`standard_code`, null for the
+  organization's own). A measure has exactly one **main unit** and every other unit of it is sized in that one:
+  `uom_qty` of it = `base_uom_qty` of its base, one level deep, so a unit's group is `coalesce(base_unit_id, id)`. A
+  **packing unit** has no measure and stands alone, or is a fixed number of another one (dozen = 12 pieces).
+  `base_offset` (°F, K) is for properties only; such a unit never counts stock. Sizes are whole numbers (`bigint`).
+- **An organization's own unit**: adding one the list has is refused ("Turn it on instead"). Turning on a standard unit
+  that repeats an own one takes its row over when the size is the same, and is refused when it differs.
+- **Decimals** — `uom.decimals` (0 to 3) is how many a quantity in the unit takes; there is no Allow Decimal. Checks and
+  messages are in `db/schema/quantity-decimals.ts`; entered quantities go through `assertQuantitiesFit` /
+  `toPrimaryUomQuantity`, never rounded. On the web pass the unit's `decimals` to `TextField`, `QuantityField` and
+  `zodNumericField`.
+- **Item weights, volumes and sizes** are stored in grams, millilitres and millimetres, each with the unit it was
+  entered in (`weight_uom_id`, …; null = the small unit). `db/schema/item-figures.ts` converts both ways.
 - **Item conversions** — `inventory_item_uom_conversions`: `uom_qty` of a unit = `primary_uom_qty` of the item's **stock
-  unit** (`inventory_items.uom_id`). Only on base units; one side is 1; exact to 3 decimals, whole for a whole-only stock
-  unit.
+  unit** (`inventory_items.uom_id`). Only on main units; one side is 1; exact at the stock unit's decimals. One measured
+  by batch (below) takes any two whole numbers, as its usual size.
 
 Every stored quantity is in the item's stock unit (`decimal(12,3)`); a document line keeps its unit plus that quantity.
+
+**Measured by batch** (cheese wheels, milk fat): one conversion of an item may have a size of its own in every batch,
+`inventory_item_uom_conversions.size_kind` (`FIXED`, `PIECES_BY_BATCH`, `CONTENT_BY_BATCH`), with the difference from
+the usual size it allows (`tolerance_percent`). Only for items tracked by lot.
+
+- A batch is measured once, at its goods receipt or opening stock (`UomConversionsDomainService.measureBatch`), and
+  keeps its size in `inventory_item_lot_uom_sizes`. The same lot number at another size is refused on posting.
+- **Stock and its value stay in the stock unit**; the pieces are counted beside it (`pack_uom_id`, `pack_qty`,
+  `reserved_pack_qty`). Every write that moves such stock moves both, and the last piece takes the weight that is left.
+- Orders use the usual size; receipts, picking and invoices the real one. Sales are charged by the weight picked; an
+  online order is paid at the usual weight and refunded when lighter, never charged more.
+- **Priced by content**: `content_uom_id` + `content_unit_price` keep the agreed price (800 a kg of fat) and
+  `unit_price` is what the goods come to at the usual content. A request says so with `pricedByContent`; a content unit
+  only prices, it never counts stock.
+- The maths is in `db/schema/batch-sizes.ts` and `db/schema/content-prices.ts` — never re-implement it.
 
 **Resolving a unit for an item** — the same order everywhere: the stock unit → the item's own conversion → the stock
 unit's group (global ratios) → through the item's conversion on another unit of the unit's group (q = 100 kg × "1 kg = 2
@@ -142,10 +169,11 @@ offered it.
 - Database backstop: deferred constraint triggers in `db/objects/03-uom-base-units.sql` (replayed on every deploy).
 
 **Edits that would change what stored figures mean are refused:** an item's stock unit once it has stock, records or
-site levels; a conversion's size (or deleting it) while the item has records in that unit's group; turning Allow Decimal
-off while items stocked in the unit have records in a fraction of it; sizes above `MAX_UOM_QTY` (int4).
+site levels; a conversion's size (or deleting it) while the item has records in that unit's group; fewer
+decimals than recorded quantities need (`commerce.unit_quantities_over_decimals` in `db/objects/12-unit-decimals.sql`
+names where — add a new table holding quantities there); entered sizes above `MAX_UOM_QTY` (int4).
 
-**Pickers:** `UomSelector` modes `units` (`dimensionId`, `kind`, `excludeId`), `itemUnits`, `supplierUnits`,
+**Pickers:** `UomMeasureSelector`; `UomSelector` modes `units` (`measureId`, `kind`, `excludeId`), `itemUnits`, `supplierUnits`,
 `newSupplierUnits`, `quotation`. Item-unit sizes are filled in by `select/services/unit-pickers.service.ts`.
 
 **Drizzle pitfall:** in a subquery over a single table, drizzle writes the selected columns without their table name, so
@@ -199,6 +227,9 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
   shares out again after every line change; a cost not changed on the order follows its term and breaks, one changed
   there keeps what was entered. They sit apart from `total_amount` (goods only), so the approval limit never counts
   them. An order to one of our own sites takes none.
+- **Not known yet**: a cost per quantity, weight or volume whose lines can't all be counted (an item with no weight)
+  has no amount, never 0. Sending or confirming the order is refused naming the items (`requireWorkedOut`); once the
+  weight is added, Work Out Again counts it.
 - **Goods receipt**: each receipt takes its lines' shares in proportion to what the line has received
   (`purchase_order_delivery_cost_receipts`), adds them to the stock value through `ItemValuationDomainService` and books
   them on the batches as FREIGHT or CUSTOMS. That row is what is owed, to whom, until an invoice settles it.
@@ -282,13 +313,13 @@ turn it into the ratio (`ratioOfRate` / `rateOfRatio` in commerce-mf `utils/exch
 ## Properties (what describes an offering)
 
 One organization list (commerce-service `properties`, feature **Properties** in the Products app): Size, Brand,
-Weight are all properties, each with a type — Text, Number (optionally in a physical unit group), Boolean, Date or
+Weight are all properties, each with a type — Text, Number (optionally in a measure), Boolean, Date or
 Value list. There are no per-offering dimensions or attributes and no templates. It follows SAP's classification.
 
 - **Only a value list's entries are shared.** `property_values` holds them; offerings and variants point to an entry
   (`value_id`), so a rename reaches everything. Every other value sits on the offering's or variant's own row
   (`offering_property_values`, `offering_variant_property_values`): text, a number with its unit (`uom_id`) and its
-  size in the unit group's base unit, a boolean, a date. Nothing stores a unit's symbol or a formatted "1 kg".
+  size in the measure's main unit, a boolean, a date. Nothing stores a unit's symbol or a formatted "1 kg".
 - **A number property may offer numbers to pick from** (`property_allowed_numbers`, `properties.allows_other_values`
   = SAP's additional values). Picking copies the number and unit onto the row; the list is checked at entry only, so
   changing it later changes no offering or variant.
@@ -310,7 +341,7 @@ Value list. There are no per-offering dimensions or attributes and no templates.
   `refreshFacetsUnderCategory` / `refreshFacetsUsingUnit` after a unit is renamed) — the API-layer services do,
   since domain modules never call each other.
 - Pickers: `PropertySelector`, `PropertyValueSelector` and `PropertyAllowedNumberSelector` (`propertyId`),
-  `UomDimensionSelector` (`mode` physical).
+  `UomMeasureSelector` (picking a standard measure turns on its main unit).
 
 ## Conventions
 

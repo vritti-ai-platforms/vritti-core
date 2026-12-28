@@ -12,7 +12,7 @@ interface PurchasingDataDialogProps {
   onCancel: () => void;
 }
 
-// The lead time and minimum order the purchasing organization buys a supplier item on at the row's site, or at every
+// The lead time and order quantities the purchasing organization buys a supplier item on at the row's site, or at every
 // site
 export const PurchasingDataDialog: React.FC<PurchasingDataDialogProps> = ({
   supplierId,

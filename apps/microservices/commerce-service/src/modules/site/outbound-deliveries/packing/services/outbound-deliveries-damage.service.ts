@@ -1,5 +1,9 @@
+import { piecesTogether } from '@domain/delivery-allocations/counted-stock';
 import { DeliveryAllocationsDomainRepository } from '@domain/delivery-allocations/repositories/delivery-allocations.repository';
-import type { ReleasedStock } from '@domain/delivery-allocations/services/delivery-allocations.service';
+import type {
+  ReleasedStock,
+  WeightCorrection,
+} from '@domain/delivery-allocations/services/delivery-allocations.service';
 import { InventoryItemQuantsDomainRepository } from '@domain/inventory-item-quants/repositories/inventory-item-quants.repository';
 import { StockAdjustmentLineItemsDomainService } from '@domain/stock-adjustment-line-items/services/stock-adjustment-line-items.service';
 import { StockAdjustmentLinesDomainRepository } from '@domain/stock-adjustment-lines/repositories/stock-adjustment-lines.repository';
@@ -26,7 +30,7 @@ const DAMAGE_REASONS: Record<DamageKind, string> = {
 // is already free again when it gets here, so it leaves the shelf the way any damaged stock does: through a published
 // Damage stock adjustment, one for each stock item, which records the quantity, the lot and location it sat in and
 // what it cost. A serial-numbered unit is then marked damaged rather than consumed, so the unit itself says what
-// became of it
+// became of it. It also corrects the weight of stock whose last pieces weighed something else as they were picked
 @Injectable()
 export class OutboundDeliveriesDamageService {
   private readonly logger = new Logger(OutboundDeliveriesDamageService.name);
@@ -74,6 +78,7 @@ export class OutboundDeliveriesDamageService {
             uomId: adjustment.inventoryItemUomId,
             uomQty: quantity,
             primaryUomQty: quantity,
+            packQty: piecesTogether(ofQuant),
           });
           for (const row of ofQuant) {
             if (!row.serialId) continue;
@@ -93,5 +98,27 @@ export class OutboundDeliveriesDamageService {
         );
       }
     });
+  }
+
+  // Brings stock to what its last pieces weighed as a delivery picked them, through a published Correction, in the
+  // caller's transaction: the pieces stay and only their weight changes
+  async correctWeight(deliveryId: string, correction: WeightCorrection, leCurrencyCode: string): Promise<void> {
+    const delivery = await this.allocationsRepository.findDelivery(deliveryId);
+    if (!delivery) throw new NotFoundException('Delivery not found.');
+    const created = await this.adjustmentsService.create({
+      inventoryItemId: correction.inventoryItemId,
+      type: StockAdjustmentTypeValues.CORRECTION,
+      reason: `Delivery ${delivery.deliveryNumber} — weighed while picking`,
+    });
+    const adjustment = await this.adjustmentsRepository.findByIdWithItem(created.data.id);
+    if (!adjustment) throw new NotFoundException('Stock adjustment not found.');
+    await this.linesService.addChangeLine(adjustment, {
+      quantId: correction.quantId,
+      uomId: adjustment.inventoryItemUomId,
+      uomQty: correction.quantity,
+      primaryUomQty: correction.quantity,
+      packQty: 0,
+    });
+    await this.adjustmentsService.publish(adjustment.id, leCurrencyCode);
   }
 }

@@ -7,6 +7,9 @@ export class InventoryItemLedgerDto {
   inventoryItemName: string;
   type: InventoryItemLedgerType;
   quantity: number;
+  // Pieces moved, for an item counted in pieces of its own weight
+  packQty: number | null;
+  packUomSymbol: string | null;
   referenceType: string | null;
   referenceId: string | null;
   notes: string | null;
@@ -20,6 +23,8 @@ export class InventoryItemLedgerDto {
     dto.inventoryItemName = itemName ?? '';
     dto.type = entry.type;
     dto.quantity = entry.quantity;
+    dto.packQty = entry.packQty;
+    dto.packUomSymbol = entry.packUomSymbol;
     dto.referenceType = entry.referenceType ?? null;
     dto.referenceId = entry.referenceId ?? null;
     dto.notes = entry.notes ?? null;

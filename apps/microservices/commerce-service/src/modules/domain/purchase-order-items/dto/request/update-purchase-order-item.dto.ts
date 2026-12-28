@@ -50,6 +50,11 @@ export class UpdatePurchaseOrderItemDto {
   @IsCurrency()
   unitPrice?: CurrencyAmountDto;
 
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
+
   @IsOptional()
   @IsBoolean()
   isEstimatedPrice?: boolean;

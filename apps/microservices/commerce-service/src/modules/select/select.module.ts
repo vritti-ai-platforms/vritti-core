@@ -36,7 +36,6 @@ import { TaxGroupsDomainModule } from '@domain/tax-groups/tax-groups.module';
 import { TaxJurisdictionsDomainModule } from '@domain/tax-jurisdictions/tax-jurisdictions.module';
 import { UomDomainModule } from '@domain/uom/uom.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
-import { UomDimensionsDomainModule } from '@domain/uom-dimensions/uom-dimensions.module';
 import { Module } from '@nestjs/common';
 import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SitePurchaseOrderingModule } from '@/modules/site/purchase-ordering/purchase-ordering.module';
@@ -56,7 +55,6 @@ import { UnitPickersService } from './services/unit-pickers.service';
     OfferingsDomainModule,
     OfferingVariantsDomainModule,
     UomDomainModule,
-    UomDimensionsDomainModule,
     UomConversionsDomainModule,
     PartiesDomainModule,
     LocationsDomainModule,

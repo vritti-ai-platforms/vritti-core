@@ -14,7 +14,14 @@ export interface CandidateRowRef {
 
 // A candidate's primary unit, the only unit its levels are entered in
 export function candidateUnit(item: SiteItemCandidateRow): QuantityUnit {
-  return { id: item.id, name: item.uomSymbol, symbol: item.uomSymbol, primaryUomQty: 1, uomQty: 1 };
+  return {
+    id: item.id,
+    name: item.uomSymbol,
+    symbol: item.uomSymbol,
+    primaryUomQty: 1,
+    uomQty: 1,
+    decimals: item.uomDecimals,
+  };
 }
 
 interface CandidateLevelFieldProps {
@@ -35,7 +42,6 @@ export const CandidateLevelField: React.FC<CandidateLevelFieldProps> = ({ row, f
     <QuantityField
       units={units}
       primaryUnitId={item.id}
-      allowDecimal={item.uomAllowDecimal}
       compact
       value={entry[field]}
       min={bounds.min}

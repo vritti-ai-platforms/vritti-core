@@ -1,3 +1,4 @@
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { DisplayUnitRatios, ExchangeRatio } from '@/db/schema';
@@ -21,6 +22,8 @@ export class InvoiceableGoodsReceiptDto {
   uomSymbol: string;
   primaryUomSymbol: string;
   poUnitPrice: CurrencyAmountDto;
+  // What the order charges for the content of the goods, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   poExchangeRate: ExchangeRatio;
   acceptedPrimaryQty: number;
   invoicedPrimaryQty: number;
@@ -48,6 +51,7 @@ export class InvoiceableGoodsReceiptDto {
     dto.uomSymbol = row.uomSymbol;
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.poUnitPrice = CurrencyAmountDto.from(row.poUnitPrice, row.poCurrencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, row.poCurrencyCode);
     dto.poExchangeRate = row.poExchangeRate;
     dto.acceptedPrimaryQty = row.acceptedPrimaryQty;
     dto.invoicedPrimaryQty = row.invoicedPrimaryQty;

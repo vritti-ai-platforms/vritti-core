@@ -7,7 +7,7 @@ import { activityActorTypeEnum, activityPlatformEnum, activitySubjectTypeEnum } 
 import { properties } from './properties';
 import { purchases } from './purchases';
 import { uom } from './uom';
-import { uomDimensions } from './uom-dimensions';
+import { uomMeasures } from './uom-measures';
 
 export const activitySubjects = {
   [CommerceActivitySubjectTypeValues.PURCHASE]: {
@@ -27,9 +27,9 @@ export const activitySubjects = {
     ownerIs: 'organization',
   },
   [CommerceActivitySubjectTypeValues.UOM_DIMENSION]: {
-    table: uomDimensions,
-    id: uomDimensions.id,
-    name: uomDimensions.name,
+    table: uomMeasures,
+    id: uomMeasures.id,
+    name: uomMeasures.name,
     scope: {},
     feature: CommerceActivityFeatureValues.UOM,
     ownerIs: 'organization',

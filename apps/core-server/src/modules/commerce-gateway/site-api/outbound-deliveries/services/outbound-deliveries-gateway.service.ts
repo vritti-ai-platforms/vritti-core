@@ -14,6 +14,7 @@ import type { UpdateDeliveryPackageMaterialDto } from '@commerce/outbound-delive
 import type { UpdateOutboundDeliveryShipmentStatusDto } from '@commerce/outbound-deliveries/dto/request/update-outbound-delivery-shipment-status.dto';
 import type { UpdateOutboundDeliveryStatusDto } from '@commerce/outbound-deliveries/dto/request/update-outbound-delivery-status.dto';
 import type { VerifyDeliveryAllocationDto } from '@commerce/outbound-deliveries/dto/request/verify-delivery-allocation.dto';
+import type { WeighDeliveryAllocationDto } from '@commerce/outbound-deliveries/dto/request/weigh-delivery-allocation.dto';
 import type { CreatedDeliveryPackageMaterialResponseDto } from '@commerce/outbound-deliveries/dto/response/created-delivery-package-material-response.dto';
 import type { CreatedDeliveryPackageResponseDto } from '@commerce/outbound-deliveries/dto/response/created-delivery-package-response.dto';
 import type { OutboundDeliveryNotPackedTableResponseDto } from '@commerce/outbound-deliveries/dto/response/outbound-delivery-not-packed-table-response.dto';
@@ -188,6 +189,16 @@ export class OutboundDeliveriesGatewayService {
   ): Promise<OutboundDeliveryPickListResponseDto> {
     this.logger.log(`site.outboundDeliveries.changeAllocation — id: ${id}, allocation: ${allocationId}`);
     return this.nats.send('commerce', 'site.outboundDeliveries.changeAllocation', { id, allocationId, ...dto });
+  }
+
+  // Sets what a pick counted in pieces weighs, and answers with the pick list as it now reads
+  async weighAllocation(
+    id: string,
+    allocationId: string,
+    dto: WeighDeliveryAllocationDto,
+  ): Promise<OutboundDeliveryPickListResponseDto> {
+    this.logger.log(`site.outboundDeliveries.weighAllocation — id: ${id}, allocation: ${allocationId}`);
+    return this.nats.send('commerce', 'site.outboundDeliveries.weighAllocation', { id, allocationId, ...dto });
   }
 
   // Marks one pick of the delivery checked while packing, and answers with the pick list as it now reads

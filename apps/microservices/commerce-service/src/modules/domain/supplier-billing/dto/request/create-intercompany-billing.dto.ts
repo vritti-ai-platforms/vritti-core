@@ -4,7 +4,10 @@ export interface IntercompanyBillingLineInput {
   purchaseOrderItemId: string;
   inventoryItemId: string;
   uomId: string;
+  // What is invoiced, in the stock unit
   primaryQty: string;
+  // What it counts for on its order line, in the stock unit: a piece counts as the order says whatever it weighs
+  orderPrimaryQty: string;
   unitPrice: bigint;
   taxAmount: bigint;
   lineTotal: bigint;

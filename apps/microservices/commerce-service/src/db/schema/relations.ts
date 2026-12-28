@@ -33,9 +33,9 @@ export const relations = defineRelations(schema, (r) => ({
     orderItems: r.many.orderItems(),
   },
   properties: {
-    unitGroup: r.one.uomDimensions({
-      from: r.properties.uomDimensionId,
-      to: r.uomDimensions.id,
+    measure: r.one.uomMeasures({
+      from: r.properties.measureId,
+      to: r.uomMeasures.id,
     }),
     values: r.many.propertyValues(),
     allowedNumbers: r.many.propertyAllowedNumbers(),
@@ -142,13 +142,13 @@ export const relations = defineRelations(schema, (r) => ({
       to: r.taxGroups.id,
     }),
   },
-  uomDimensions: {
+  uomMeasures: {
     uom: r.many.uom(),
   },
   uom: {
-    dimension: r.one.uomDimensions({
-      from: r.uom.dimensionId,
-      to: r.uomDimensions.id,
+    measure: r.one.uomMeasures({
+      from: r.uom.measureId,
+      to: r.uomMeasures.id,
     }),
     inventoryItems: r.many.inventoryItems(),
     supplierItems: r.many.supplierItems(),

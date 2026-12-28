@@ -1,8 +1,11 @@
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
 import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength } from 'class-validator';
-import { type InventoryItemType, type InventoryPickStrategy, InventoryPickStrategyValues } from '@/db/schema';
-
-const MAX_MEASURE = 999_999_999.999;
+import {
+  type InventoryItemType,
+  type InventoryPickStrategy,
+  InventoryPickStrategyValues,
+  MAX_ITEM_FIGURE,
+} from '@/db/schema';
 
 export class UpdateInventoryItemDto {
   @IsUUID('7')
@@ -62,38 +65,58 @@ export class UpdateInventoryItemDto {
   taxClassId?: string;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
   @IsPositive()
-  @Max(MAX_MEASURE)
+  @Max(MAX_ITEM_FIGURE)
   weight?: number | null;
 
+  // The unit the weight is entered in; grams when none is named
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsUUID('7')
+  weightUomId?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
   @IsPositive()
-  @Max(MAX_MEASURE)
+  @Max(MAX_ITEM_FIGURE)
   netWeight?: number | null;
 
+  // The unit the net weight is entered in; grams when none is named
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
-  @IsPositive()
-  @Max(MAX_MEASURE)
-  volume?: number | null;
+  @IsUUID('7')
+  netWeightUomId?: string | null;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
   @IsPositive()
-  @Max(MAX_MEASURE)
+  @Max(MAX_ITEM_FIGURE)
+  volume?: number | null;
+
+  // The unit the volume is entered in; millilitres when none is named
+  @IsOptional()
+  @IsUUID('7')
+  volumeUomId?: string | null;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
+  @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   length?: number | null;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
   @IsPositive()
-  @Max(MAX_MEASURE)
+  @Max(MAX_ITEM_FIGURE)
   width?: number | null;
 
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 }, { message: 'Up to 3 decimal places' })
+  @IsNumber({ maxDecimalPlaces: 6 }, { message: 'Up to 6 decimal places' })
   @IsPositive()
-  @Max(MAX_MEASURE)
+  @Max(MAX_ITEM_FIGURE)
   height?: number | null;
+
+  // The unit the length, width and height are entered in; millimetres when none is named
+  @IsOptional()
+  @IsUUID('7')
+  sizeUomId?: string | null;
 }

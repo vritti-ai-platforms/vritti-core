@@ -1,3 +1,4 @@
+import { type LotSizeDto, lotSizeOf } from '@domain/uom-conversions/dto/entity/lot-size.dto';
 import type { DisplayUnitRatios } from '@/db/schema';
 import type { StockAdjustmentLotDetailRow } from '../../repositories/stock-adjustment-lots.repository';
 
@@ -10,6 +11,8 @@ export class StockAdjustmentLotDetailDto {
   resolvedLotId: string | null;
   linesCount: number;
   totalQuantity: number;
+  // What the batch was measured at, none for an item whose sizes are all fixed
+  size: LotSizeDto | null;
   createdAt: string;
   displayUnitRatios: DisplayUnitRatios;
 
@@ -23,6 +26,7 @@ export class StockAdjustmentLotDetailDto {
     dto.resolvedLotId = row.resolvedLotId ?? null;
     dto.linesCount = row.linesCount;
     dto.totalQuantity = row.totalQuantity;
+    dto.size = lotSizeOf(row);
     dto.createdAt = row.createdAt.toISOString();
     dto.displayUnitRatios = row.displayUnitRatios;
     return dto;

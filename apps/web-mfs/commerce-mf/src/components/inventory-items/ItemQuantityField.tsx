@@ -10,7 +10,6 @@ type BaseProps = Omit<
   | 'primaryUnitId'
   | 'defaultUnitId'
   | 'anchorUnitIds'
-  | 'allowDecimal'
   | 'cascade'
   | 'loading'
   | 'anchorUnitId'
@@ -41,15 +40,14 @@ function unitProps(units: ItemUnits) {
     primaryUnitId: units.primaryUnitId,
     defaultUnitId: units.defaultUnitId,
     anchorUnitIds: units.uomIds,
-    allowDecimal: units.allowDecimal,
     cascade: units.cascade,
     loading: units.loading,
   };
 }
 
 // QuantityField fed with an inventory item's units from the API, reading in its display unit where allowed (else the
-// smallest unit allowed, through every pack where the item cascades its units) and taking decimals where its primary
-// unit does; with a form and a unitName the unit it reads in is a form field too. Another item starts it over
+// smallest unit allowed, through every pack where the item cascades its units) and taking the decimals each unit takes;
+// with a form and a unitName the unit it reads in is a form field too. Another item starts it over
 export const ItemQuantityField = <TForm extends FieldValues>({
   form,
   unitName,

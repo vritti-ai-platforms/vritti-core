@@ -11,18 +11,21 @@ import {
   stockAdjustmentLines,
   stockAdjustmentLots,
   stockAdjustments,
+  uom,
 } from '@/db/schema';
 import type { StockAdjustmentTreeLotNode, StockAdjustmentTreeNode } from '../dto/entity/stock-adjustment-tree.dto';
 
 export type StockAdjustmentLotWithStats = StockAdjustmentLot & {
   linesCount: number;
   totalQuantity: number;
+  sizeUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
 
 export type StockAdjustmentLotDetailRow = StockAdjustmentLot & {
   linesCount: number;
   totalQuantity: number;
+  sizeUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
 
@@ -43,6 +46,11 @@ export class StockAdjustmentLotsDomainRepository extends PrimaryBaseRepository<t
         manufacturingDate: stockAdjustmentLots.manufacturingDate,
         expiryDate: stockAdjustmentLots.expiryDate,
         resolvedLotId: stockAdjustmentLots.resolvedLotId,
+        mrp: stockAdjustmentLots.mrp,
+        uomId: stockAdjustmentLots.uomId,
+        uomQty: stockAdjustmentLots.uomQty,
+        primaryUomQty: stockAdjustmentLots.primaryUomQty,
+        sizeUomSymbol: uom.symbol,
         createdAt: stockAdjustmentLots.createdAt,
         updatedAt: stockAdjustmentLots.updatedAt,
         linesCount: sql<number>`COALESCE(COUNT(DISTINCT ${stockAdjustmentLines.id}), 0)`,
@@ -52,9 +60,10 @@ export class StockAdjustmentLotsDomainRepository extends PrimaryBaseRepository<t
       .from(stockAdjustmentLots)
       .innerJoin(stockAdjustments, eq(stockAdjustments.id, stockAdjustmentLots.stockAdjustmentId))
       .innerJoin(inventoryItems, eq(inventoryItems.id, stockAdjustments.inventoryItemId))
+      .leftJoin(uom, eq(uom.id, stockAdjustmentLots.uomId))
       .leftJoin(stockAdjustmentLines, eq(stockAdjustmentLots.id, stockAdjustmentLines.stockAdjustmentLotId))
       .where(eq(stockAdjustmentLots.stockAdjustmentId, adjustmentId))
-      .groupBy(stockAdjustmentLots.id, inventoryItems.id)
+      .groupBy(stockAdjustmentLots.id, inventoryItems.id, uom.id)
       .orderBy(asc(stockAdjustmentLots.createdAt));
 
     return rows.map((row) => ({
@@ -121,6 +130,11 @@ export class StockAdjustmentLotsDomainRepository extends PrimaryBaseRepository<t
         manufacturingDate: stockAdjustmentLots.manufacturingDate,
         expiryDate: stockAdjustmentLots.expiryDate,
         resolvedLotId: stockAdjustmentLots.resolvedLotId,
+        mrp: stockAdjustmentLots.mrp,
+        uomId: stockAdjustmentLots.uomId,
+        uomQty: stockAdjustmentLots.uomQty,
+        primaryUomQty: stockAdjustmentLots.primaryUomQty,
+        sizeUomSymbol: uom.symbol,
         createdAt: stockAdjustmentLots.createdAt,
         updatedAt: stockAdjustmentLots.updatedAt,
         linesCount: sql<number>`COALESCE(COUNT(DISTINCT ${stockAdjustmentLines.id}), 0)`,
@@ -130,9 +144,10 @@ export class StockAdjustmentLotsDomainRepository extends PrimaryBaseRepository<t
       .from(stockAdjustmentLots)
       .innerJoin(stockAdjustments, eq(stockAdjustments.id, stockAdjustmentLots.stockAdjustmentId))
       .innerJoin(inventoryItems, eq(inventoryItems.id, stockAdjustments.inventoryItemId))
+      .leftJoin(uom, eq(uom.id, stockAdjustmentLots.uomId))
       .leftJoin(stockAdjustmentLines, eq(stockAdjustmentLots.id, stockAdjustmentLines.stockAdjustmentLotId))
       .where(eq(stockAdjustmentLots.id, lotId))
-      .groupBy(stockAdjustmentLots.id, inventoryItems.id)
+      .groupBy(stockAdjustmentLots.id, inventoryItems.id, uom.id)
       .limit(1);
 
     if (!row) return undefined;

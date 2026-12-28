@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsUUID, Min } from 'class-validator';
 
 export class UpdateGoodsReceiptLineDto {
   @ApiPropertyOptional({ description: 'Goods-receipt lot id', nullable: true })
@@ -17,4 +17,13 @@ export class UpdateGoodsReceiptLineDto {
   @IsNumber()
   @Min(0)
   quantity?: number;
+
+  @ApiPropertyOptional({
+    description: 'How many whole pieces, for an item counted in pieces of its own weight and entered in another unit',
+    type: Number,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  pieces?: number;
 }

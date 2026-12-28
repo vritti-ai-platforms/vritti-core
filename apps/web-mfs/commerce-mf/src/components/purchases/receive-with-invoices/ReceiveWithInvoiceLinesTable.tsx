@@ -13,6 +13,7 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { PackagePlus, Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import { type ReceiveWithInvoiceTableLine, receiveWithInvoiceLineTotal } from './receiveWithInvoiceLines';
 
 interface ReceiveWithInvoiceLineRow {
@@ -80,6 +81,11 @@ export const ReceiveWithInvoiceLinesTable: React.FC<ReceiveWithInvoiceLinesTable
                 {row.original.line.uomSymbol}
               </Typography>
             )}
+            {row.original.line.contentPrice && row.original.line.contentQty != null && (
+              <Typography variant="caption" intent="muted">
+                · <NumberCell value={row.original.line.contentQty} /> {row.original.line.contentPrice.uomSymbol}
+              </Typography>
+            )}
           </span>
         ),
       },
@@ -91,7 +97,9 @@ export const ReceiveWithInvoiceLinesTable: React.FC<ReceiveWithInvoiceLinesTable
       {
         id: 'unitPrice',
         header: 'Unit Price',
-        cell: ({ row }) => <CurrencyCell value={row.original.line.unitPrice} />,
+        cell: ({ row }) => (
+          <UnitPriceText unitPrice={row.original.line.unitPrice} contentPrice={row.original.line.contentPrice} />
+        ),
       },
       {
         id: 'discountAmount',

@@ -1,5 +1,6 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SupplierItemPrice, SupplierPriceScale, SupplierPriceSource } from '@/db/schema';
+import { ContentPriceViewDto } from '../../../uom-conversions/dto/entity/content-price-view.dto';
 
 export const PriceValidityValues = {
   IN_FORCE: 'IN_FORCE',
@@ -16,11 +17,15 @@ export const PriceAppliesToValues = {
 export class PriceScaleViewDto {
   fromQty: number;
   unitPrice: CurrencyAmountDto;
+  // What the content costs from this quantity up, for a price agreed for the content; else null
+  contentUnitPrice: CurrencyAmountDto | null;
 
   static from(scale: SupplierPriceScale, currencyCode: string): PriceScaleViewDto {
     const dto = new PriceScaleViewDto();
     dto.fromQty = scale.fromQty;
     dto.unitPrice = CurrencyAmountDto.from(BigInt(scale.unitPrice), currencyCode);
+    dto.contentUnitPrice =
+      scale.contentUnitPrice === null ? null : CurrencyAmountDto.from(BigInt(scale.contentUnitPrice), currencyCode);
     return dto;
   }
 }
@@ -31,6 +36,8 @@ export class SupplierItemPriceDto {
   purchasingOrganizationId: string;
   siteId: string | null;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   mrpId: string | null;
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
@@ -46,7 +53,11 @@ export class SupplierItemPriceDto {
 
   // Maps a SupplierItemPrice entity to a SupplierItemPriceDto using the parent item's currency
   static from(
-    entity: SupplierItemPrice & { mrpAmount?: bigint | null; scales: SupplierPriceScale[] },
+    entity: SupplierItemPrice & {
+      mrpAmount?: bigint | null;
+      contentUomSymbol: string | null;
+      scales: SupplierPriceScale[];
+    },
   ): SupplierItemPriceDto {
     const dto = new SupplierItemPriceDto();
     dto.id = entity.id;
@@ -54,6 +65,7 @@ export class SupplierItemPriceDto {
     dto.purchasingOrganizationId = entity.purchasingOrganizationId;
     dto.siteId = entity.siteId ?? null;
     dto.unitPrice = CurrencyAmountDto.from(entity.unitPrice, entity.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(entity, entity.currencyCode);
     dto.mrpId = entity.mrpId ?? null;
     dto.mrp = entity.mrpAmount != null ? CurrencyAmountDto.from(entity.mrpAmount, entity.currencyCode) : null;
     dto.schemeBuyQty = entity.schemeBuyQty ?? null;

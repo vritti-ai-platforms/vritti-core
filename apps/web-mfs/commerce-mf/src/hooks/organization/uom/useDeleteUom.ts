@@ -5,7 +5,7 @@ import type { AxiosError } from 'axios';
 import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import { deleteUom } from '@/services/organization/uom.service';
 
-// Deletes a UOM and invalidates the UOM table
+// Deletes a unit of the organization's own and refreshes what lists units
 export function useDeleteUom(options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string>, 'mutationFn'>) {
   const queryClient = useQueryClient();
 

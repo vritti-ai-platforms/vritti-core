@@ -8,9 +8,9 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useUpdatePackagingTypeItem } from '@/hooks/organization/packaging-types';
 import {
+  buildUpdatePackagingTypeItemSchema,
   type PackagingTypeItemData,
   type UpdatePackagingTypeItemFormData,
-  updatePackagingTypeItemSchema,
 } from '@/schemas/packaging-types';
 
 interface EditPackagingTypeItemDialogProps {
@@ -27,7 +27,7 @@ export const EditPackagingTypeItemDialog: React.FC<EditPackagingTypeItemDialogPr
   onCancel,
 }) => {
   const form = useForm<UpdatePackagingTypeItemFormData>({
-    resolver: zodResolver(updatePackagingTypeItemSchema),
+    resolver: zodResolver(buildUpdatePackagingTypeItemSchema({ decimals: item.uomDecimals })),
     defaultValues: { quantity: item.quantity },
   });
 
@@ -46,8 +46,8 @@ export const EditPackagingTypeItemDialog: React.FC<EditPackagingTypeItemDialogPr
         label="Quantity"
         type="number"
         positive
-        step="0.001"
-        endAdornment={item.uomSymbol ?? undefined}
+        decimals={item.uomDecimals}
+        endAdornment={item.uomSymbol}
         description="How much one package uses, in the item's stock unit."
       />
       <DialogActions>

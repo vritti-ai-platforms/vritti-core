@@ -1,4 +1,4 @@
-import type { OrderPaymentStatus } from '@/schemas/orders';
+import type { OrderDifferenceRefund, OrderPaymentStatus } from '@/schemas/orders';
 
 const GATEWAY_NAMES: Record<string, string> = {
   razorpay: 'Razorpay',
@@ -26,4 +26,13 @@ export const ORDER_PAYMENT_STATUS: Record<
   REFUND_PENDING: { label: 'Refund pending', variant: 'warning' },
   REFUNDED: { label: 'Refunded', variant: 'secondary' },
   REFUND_FAILED: { label: 'Refund failed', variant: 'destructive' },
+};
+
+export const DIFFERENCE_REFUND_STATUS: Record<
+  OrderDifferenceRefund['status'],
+  { label: string; variant: 'secondary' | 'destructive' | 'warning' }
+> = {
+  PENDING: { label: 'Refund pending', variant: 'warning' },
+  REFUNDED: { label: 'Refunded', variant: 'secondary' },
+  FAILED: { label: 'Refund failed', variant: 'destructive' },
 };

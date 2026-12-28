@@ -238,7 +238,7 @@ export function ApiPropertiesSelect() {
     ApiOperation({
       summary: 'Get property select options',
       description:
-        'Returns paginated active properties of the organization for the select component. Ask for the additionals code, type, uomDimensionId, decimalPlaces or isMultiValued to know how a picked property takes its values.',
+        'Returns paginated active properties of the organization for the select component. Ask for the additionals code, type, measureId, decimalPlaces or isMultiValued to know how a picked property takes its values.',
     }),
     ...BASE_SELECT_QUERIES,
     ApiResponse({ status: 200, description: 'Property select options retrieved successfully.' }),
@@ -297,7 +297,7 @@ export function ApiPurchaseOrderItemsSelect() {
     ApiOperation({
       summary: 'Get purchase order line select options',
       description:
-        'Returns paginated options for the lines of one purchase order, with `orderedQty`, `primaryUomQty`, `freePrimaryQty`, `receivedPrimaryQty`, `invoicedPrimaryQty`, `cancelledPrimaryQty`, `uomSymbol` and `allowDecimal` as additional values.',
+        'Returns paginated options for the lines of one purchase order, with `orderedQty`, `primaryUomQty`, `freePrimaryQty`, `receivedPrimaryQty`, `invoicedPrimaryQty`, `cancelledPrimaryQty`, `uomSymbol` and `decimals` as additional values.',
     }),
     ...BASE_SELECT_QUERIES,
     ApiQuery({
@@ -658,7 +658,7 @@ export function ApiUomSelect() {
       required: false,
     }),
     ApiQuery({ name: 'baseOnly', description: 'When true, only base units are returned', required: false }),
-    ApiQuery({ name: 'dimensionId', description: 'Filter to UOMs sharing the given dimension', required: false }),
+    ApiQuery({ name: 'measureId', description: 'Only the units of this measure', required: false }),
     ApiQuery({
       name: 'inventoryItemId',
       description:
@@ -675,15 +675,15 @@ export function ApiUomSelect() {
   );
 }
 
-export function ApiUomDimensionsSelect() {
+export function ApiUomMeasuresSelect() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Get UOM dimension select options',
+      summary: 'Get measure select options',
       description:
-        'Returns paginated unit dimension options for select dropdowns: every dimension (mode all, the default) or only the physical ones, which have a single base unit (mode physical).',
+        "Returns what units can measure: every measure of the standard list (its value is the measure's code) and the organization's own (its value is the measure's id).",
     }),
     ...BASE_SELECT_QUERIES,
-    ApiResponse({ status: 200, description: 'UOM dimension select options retrieved successfully.' }),
+    ApiResponse({ status: 200, description: 'Measure select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }

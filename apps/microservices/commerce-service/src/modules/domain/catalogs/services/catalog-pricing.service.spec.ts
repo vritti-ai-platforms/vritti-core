@@ -9,18 +9,16 @@ import type { CatalogsDomainService } from './catalogs.service';
 
 // The organization's weights are kept in a dimension whose base unit is the kilogram, with the gram derived from it;
 // its volumes in one whose base unit is the litre
-const KG: MeasureUnitRow = { uomId: 'kg', measure: 'WEIGHT', measureBaseSize: '1000.000000', baseUomQty: 1, uomQty: 1 };
+const KG: MeasureUnitRow = { uomId: 'kg', measure: 'WEIGHT', baseUomQty: 1, uomQty: 1 };
 const G: MeasureUnitRow = {
   uomId: 'g',
   measure: 'WEIGHT',
-  measureBaseSize: '1000.000000',
   baseUomQty: 1,
   uomQty: 1000,
 };
 const LITRE: MeasureUnitRow = {
   uomId: 'l',
   measure: 'VOLUME',
-  measureBaseSize: '1000.000000',
   baseUomQty: 1,
   uomQty: 1,
 };

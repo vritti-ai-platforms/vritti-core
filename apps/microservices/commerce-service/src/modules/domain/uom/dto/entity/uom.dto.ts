@@ -1,33 +1,73 @@
-import type { Uom } from '@/db/schema';
+import { mainStandardUnitOf, type StandardUnit, type Uom } from '@/db/schema';
 
-export class UomDto {
+// The organization's own unit that repeats a standard one: turning the standard one on takes it over when it is the
+// same size, and is refused when it is not
+export class OwnTwinDto {
   id: string;
-  dimensionId: string;
   name: string;
   symbol: string;
+  sameSize: boolean;
+}
+
+// A unit the organization has, or one of the standard list it has not turned on (`id` null)
+export class UomDto {
+  id: string | null;
+  unCode: string | null;
+  measureId: string | null;
+  name: string;
+  symbol: string;
+  isStandard: boolean;
+  isOn: boolean;
+  isMain: boolean;
   baseUnitId: string | null;
-  baseUnitSymbol: string | null;
+  baseSymbol: string | null;
   baseUomQty: number;
   uomQty: number;
-  allowDecimal: boolean;
-  canEdit: boolean;
-  canDelete: boolean;
-  createdAt: string;
+  baseOffset: number | null;
+  decimals: number;
+  isUsed: boolean;
+  ownTwin: OwnTwinDto | null;
 
-  static from(entity: Uom, canDelete = true, baseUnitSymbol: string | null = null): UomDto {
+  static fromOwned(row: Uom, baseSymbol: string | null, isUsed: boolean): UomDto {
     const dto = new UomDto();
-    dto.id = entity.id;
-    dto.dimensionId = entity.dimensionId;
-    dto.name = entity.name;
-    dto.symbol = entity.symbol;
-    dto.baseUnitId = entity.baseUnitId ?? null;
-    dto.baseUnitSymbol = baseUnitSymbol;
-    dto.baseUomQty = entity.baseUomQty;
-    dto.uomQty = entity.uomQty;
-    dto.allowDecimal = entity.allowDecimal;
-    dto.canEdit = true;
-    dto.canDelete = canDelete;
-    dto.createdAt = entity.createdAt.toISOString();
+    dto.id = row.id;
+    dto.unCode = row.unCode;
+    dto.measureId = row.measureId;
+    dto.name = row.name;
+    dto.symbol = row.symbol;
+    dto.isStandard = row.isStandard;
+    dto.isOn = true;
+    dto.isMain = row.baseUnitId === null;
+    dto.baseUnitId = row.baseUnitId;
+    dto.baseSymbol = baseSymbol;
+    dto.baseUomQty = row.baseUomQty;
+    dto.uomQty = row.uomQty;
+    dto.baseOffset = row.baseOffset;
+    dto.decimals = row.decimals;
+    dto.isUsed = isUsed;
+    dto.ownTwin = null;
+    return dto;
+  }
+
+  static fromStandard(unit: StandardUnit, ownTwin: OwnTwinDto | null): UomDto {
+    const main = mainStandardUnitOf(unit);
+    const dto = new UomDto();
+    dto.id = null;
+    dto.unCode = unit.unCode;
+    dto.measureId = null;
+    dto.name = unit.name;
+    dto.symbol = unit.symbol;
+    dto.isStandard = true;
+    dto.isOn = false;
+    dto.isMain = unit.isMain;
+    dto.baseUnitId = null;
+    dto.baseSymbol = main ? main.symbol : null;
+    dto.baseUomQty = unit.baseUomQty;
+    dto.uomQty = unit.uomQty;
+    dto.baseOffset = unit.baseOffset;
+    dto.decimals = unit.decimals;
+    dto.isUsed = false;
+    dto.ownTwin = ownTwin;
     return dto;
   }
 }

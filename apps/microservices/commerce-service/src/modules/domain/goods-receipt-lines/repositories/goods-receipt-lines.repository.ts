@@ -21,6 +21,8 @@ export type GoodsReceiptLineRow = GoodsReceiptLine & {
   lotManufacturingDate: string | null;
   lotExpiryDate: string | null;
   lotMrp: bigint | null;
+  lotUomQty: number | null;
+  lotPrimaryUomQty: number | null;
   primaryUomSymbol: string;
   lineItemsCount: number;
 };
@@ -92,6 +94,29 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
     return lot !== undefined;
   }
 
+  // Returns what a lot of the receipt item was measured at with what its lines hold, leaving out one line when given
+  async findLotSize(itemId: string, lotId: string, excludeLineId?: string) {
+    const [lot] = await this.db
+      .select({
+        uomId: goodsReceiptLots.uomId,
+        uomQty: goodsReceiptLots.uomQty,
+        primaryUomQty: goodsReceiptLots.primaryUomQty,
+        placedQuantity: sql<string>`coalesce(sum(${goodsReceiptLines.primaryUomQty}), 0)`,
+        placedPieces: sql<string>`coalesce(sum(${goodsReceiptLines.packQty}), 0)`,
+      })
+      .from(goodsReceiptLots)
+      .leftJoin(
+        goodsReceiptLines,
+        and(
+          eq(goodsReceiptLines.goodsReceiptLotId, goodsReceiptLots.id),
+          excludeLineId ? ne(goodsReceiptLines.id, excludeLineId) : undefined,
+        ),
+      )
+      .where(and(eq(goodsReceiptLots.id, lotId), eq(goodsReceiptLots.goodsReceiptItemId, itemId)))
+      .groupBy(goodsReceiptLots.id);
+    return lot;
+  }
+
   // Sums the quantity the receipt item's lines already hold, leaving out one line when given
   async sumQuantityOfItem(itemId: string, excludeLineId?: string): Promise<string> {
     const [{ total }] = await this.db
@@ -146,6 +171,8 @@ export class GoodsReceiptLinesDomainRepository extends PrimaryBaseRepository<typ
       lotManufacturingDate: goodsReceiptLots.manufacturingDate,
       lotExpiryDate: goodsReceiptLots.expiryDate,
       lotMrp: goodsReceiptLots.mrp,
+      lotUomQty: goodsReceiptLots.uomQty,
+      lotPrimaryUomQty: goodsReceiptLots.primaryUomQty,
       primaryUomSymbol: uom.symbol,
       lineItemsCount: this.db.$count(
         goodsReceiptLineItems,

@@ -39,6 +39,8 @@ const allocation = (id: string, overrides: Partial<OrderingAllocationRow> = {}):
     scheduledPrimaryQty: 0,
     currencyCode: 'INR',
     unitPrice: 500n,
+    contentUomId: null,
+    contentUnitPrice: null,
     tracking: 'NONE',
     ...overrides,
   }) as OrderingAllocationRow;
@@ -79,6 +81,8 @@ function setup(allocations: OrderingAllocationRow[]) {
     { canPurchaseAtSite: jest.fn() } as unknown as InventoryItemSitesDomainRepository,
     {
       toPrimaryUomQuantity: jest.fn((_item: string, _uom: string, qty: number) => Promise.resolve(qty * 10)),
+      priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      findContentPrices: jest.fn((lines) => Promise.resolve(lines.map(() => null))),
     } as unknown as UomConversionsDomainService,
     orderingService as unknown as PurchaseOrderingService,
   );

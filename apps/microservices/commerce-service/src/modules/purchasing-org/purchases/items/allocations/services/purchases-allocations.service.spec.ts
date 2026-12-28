@@ -61,7 +61,9 @@ function setup(
       currencyCode: string;
       schemeBuyQty: number | null;
       schemeFreeQty: number | null;
-      scales: { fromQty: number; unitPrice: string }[];
+      contentUomId: string | null;
+      contentUnitPrice: bigint | null;
+      scales: { fromQty: number; unitPrice: string; contentUnitPrice: string | null }[];
     } | null;
     allocatedToPreferred?: boolean;
     defaultOrderDate?: string | null;
@@ -90,6 +92,8 @@ function setup(
       inventoryItemName: 'Paracetamol',
       currencyCode: 'INR',
       unitPrice: 100n,
+      contentUomId: null,
+      contentUnitPrice: null,
       uomId: 'uom-strip',
       uomQty: 1,
       primaryUomQty: 10,
@@ -146,13 +150,19 @@ function setup(
           ],
     ),
   );
-  const resolvePriceForOrderLine = jest
-    .fn()
-    .mockResolvedValue(
-      options.price === undefined
-        ? { unitPrice: 250n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] }
-        : options.price,
-    );
+  const resolvePriceForOrderLine = jest.fn().mockResolvedValue(
+    options.price === undefined
+      ? {
+          unitPrice: 250n,
+          contentUomId: null,
+          contentUnitPrice: null,
+          currencyCode: 'INR',
+          schemeBuyQty: null,
+          schemeFreeQty: null,
+          scales: [],
+        }
+      : options.price,
+  );
   const findPurchasingSnapshot = jest.fn().mockResolvedValue({
     enrollmentId: null,
     isActive: true,
@@ -199,7 +209,10 @@ function setup(
     {} as SupplierQuotationsDomainService,
     {
       resolveFactors: jest.fn().mockResolvedValue({ get: () => new Decimal(10) }),
-      findUnitRatios: jest.fn().mockResolvedValue([{ uomId: 'uom-strip', symbol: 'strip' }]),
+      findUnitRatios: jest.fn().mockResolvedValue([{ uomId: 'uom-strip', symbol: 'strip', decimals: 0 }]),
+      assertQuantitiesFit: jest.fn(),
+      priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      findContentPrices: jest.fn((lines) => Promise.resolve(lines.map(() => null))),
     } as unknown as UomConversionsDomainService,
     Object.assign(Object.create(InventoryItemSitesDomainRepository.prototype), {
       countAtSite: jest.fn().mockResolvedValue({ requested: 1, carried: 1, blocked: options.itemBlocked ? 1 : 0 }),
@@ -209,6 +222,7 @@ function setup(
     {
       findPreferredAtSite,
       findByItemAndUnit: jest.fn().mockResolvedValue({ id: 'si-1' }),
+      findTermsAtSite: jest.fn().mockResolvedValue(new Map()),
     } as unknown as SupplierItemsDomainService,
     { resolvePriceForOrderLine } as unknown as SupplierItemPricesDomainService,
     {
@@ -408,10 +422,12 @@ describe('PurchasesAllocationsService', () => {
     const { service, allocationsRepository } = setup({
       price: {
         unitPrice: 250n,
+        contentUomId: null,
+        contentUnitPrice: null,
         currencyCode: 'INR',
         schemeBuyQty: null,
         schemeFreeQty: null,
-        scales: [{ fromQty: 0.001, unitPrice: '1' }],
+        scales: [{ fromQty: 0.001, unitPrice: '1', contentUnitPrice: null }],
       },
     });
     await service.create({ ...dto, unitPrice: undefined }, sites);
@@ -480,7 +496,15 @@ describe('PurchasesAllocationsService.update', () => {
 
   it('re-prices a list-priced allocation on its new order date, checking the rule on that day', async () => {
     const { service, assertSourced, allocationsRepository, resolvePriceForOrderLine } = setup({
-      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] },
+      price: {
+        unitPrice: 300n,
+        contentUomId: null,
+        contentUnitPrice: null,
+        currencyCode: 'INR',
+        schemeBuyQty: null,
+        schemeFreeQty: null,
+        scales: [],
+      },
     });
     await service.update({ id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-02' }, sites);
     expect(assertSourced).toHaveBeenCalledWith(
@@ -540,6 +564,8 @@ describe('PurchasesAllocationsService.createFromPreferred', () => {
         uomQty: 10,
         primaryUomQty: 100,
         unitPrice: 250n,
+        contentUomId: null,
+        contentUnitPrice: null,
       }),
     ]);
     expect(result.message).toBe('1 item allocated, 1 skipped.');
@@ -594,6 +620,8 @@ describe('PurchasesAllocationsService.followDefaultOrderDate', () => {
     primaryUomQty: 100,
     currencyCode: 'INR',
     unitPrice: 100n,
+    contentUomId: null,
+    contentUnitPrice: null,
     supplierQuotationItemId: null,
     isManualPrice: false,
     orderDate: '2026-12-01',
@@ -603,7 +631,15 @@ describe('PurchasesAllocationsService.followDefaultOrderDate', () => {
 
   it('moves only the unreleased allocations that kept the old default, re-pricing the list-priced ones', async () => {
     const { service, item, allocationsRepository, resolvePriceForOrderLine } = setup({
-      price: { unitPrice: 300n, currencyCode: 'INR', schemeBuyQty: null, schemeFreeQty: null, scales: [] },
+      price: {
+        unitPrice: 300n,
+        contentUomId: null,
+        contentUnitPrice: null,
+        currencyCode: 'INR',
+        schemeBuyQty: null,
+        schemeFreeQty: null,
+        scales: [],
+      },
     });
     allocationsRepository.findByItemIds.mockResolvedValue([
       stored({ id: 'a-listed' }),

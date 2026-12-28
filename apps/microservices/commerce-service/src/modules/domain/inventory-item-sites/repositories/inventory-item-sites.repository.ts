@@ -44,14 +44,14 @@ export type ItemPurchasingAtSite = {
   inventoryItemId: string;
   name: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   siteItemStatus: SiteItemStatus | null;
 };
 
 export type ItemToAdd = {
   inventoryItemId: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   tracking: InventoryTracking;
   atSite: boolean;
 };
@@ -204,14 +204,14 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     return siteItem;
   }
 
-  // Whether the item's primary unit can be counted in fractions, which its stock levels follow
-  async findUnitAllowsDecimal(inventoryItemId: string): Promise<boolean> {
+  // How many decimals the item's primary unit takes, which its stock levels follow
+  async findUnitDecimals(inventoryItemId: string): Promise<number> {
     const [row] = await this.db
-      .select({ allowDecimal: uom.allowDecimal })
+      .select({ decimals: uom.decimals })
       .from(inventoryItems)
       .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
       .where(eq(inventoryItems.id, inventoryItemId));
-    return row.allowDecimal;
+    return row.decimals;
   }
 
   // Returns how an item is tracked
@@ -327,7 +327,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
         inventoryItemId: inventoryItems.id,
         name: inventoryItems.name,
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
         siteItemStatus: inventoryItemSites.status,
       })
       .from(inventoryItems)
@@ -382,7 +382,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
       .select({
         inventoryItemId: inventoryItems.id,
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
         tracking: inventoryItems.tracking,
         atSite: sql<boolean>`${inventoryItemSites.id} is not null`,
       })

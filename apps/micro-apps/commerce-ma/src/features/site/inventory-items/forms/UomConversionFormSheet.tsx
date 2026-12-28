@@ -5,16 +5,16 @@ import { StaticAlert } from '@vritti/quantum-ui-native/StaticAlert';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { TextField } from '@vritti/quantum-ui-native/TextField';
 import { zodResolver } from '@vritti/quantum-ui-native/zod';
-import { forwardRef, useCallback, useEffect, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { View } from 'react-native';
 import { useCreateUomConversion, useUpdateUomConversion } from '../../../../hooks/site/uom-conversions';
 import {
+  buildUomConversionSchema,
   type CreateUomConversionFormValues,
-  createUomConversionSchema,
 } from '../../../../schemas/uom-conversions/uom-conversion';
 import { UomSelector } from '../../../../selectors/uom';
-import type { UomConversion } from '../../../../types/uom-conversions';
+import { type UomConversion, UomSizeKindValues } from '../../../../types/uom-conversions';
 
 interface UomConversionFormSheetProps {
   inventoryItemId: string;
@@ -46,8 +46,10 @@ export const UomConversionFormSheet = forwardRef<BottomSheetRef, UomConversionFo
     const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
     const altSymbol = isEdit ? (editing?.uomSymbol ?? null) : selectedSymbol;
 
+    const measuredByBatch = editing !== null && editing.sizeKind !== UomSizeKindValues.FIXED;
+    const schema = useMemo(() => buildUomConversionSchema({ measuredByBatch }), [measuredByBatch]);
     const form = useForm<CreateUomConversionFormValues>({
-      resolver: zodResolver(createUomConversionSchema),
+      resolver: zodResolver(schema),
       defaultValues: EMPTY,
     });
 
@@ -84,7 +86,15 @@ export const UomConversionFormSheet = forwardRef<BottomSheetRef, UomConversionFo
       const uomQty = values.uomQty;
       if (isEdit && editing) {
         const result = await updateConversion({
-          variables: { id: editing.id, input: { primaryUomQty, uomQty } },
+          variables: {
+            id: editing.id,
+            input: {
+              primaryUomQty,
+              uomQty,
+              sizeKind: editing.sizeKind,
+              tolerancePercent: editing.tolerancePercent,
+            },
+          },
         });
         if (!result.error) close();
         return;

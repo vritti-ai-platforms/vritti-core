@@ -13,6 +13,7 @@ import { Boxes, Eye } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { StockQuantityText } from '@/components/inventory-items/StockQuantityText';
 import { INVENTORY_ITEM_QUANTS_KEY, useInventoryItemQuantsTable } from '@/hooks/site/inventory-items';
 import type { InventoryItemQuantData, InventoryItemQuantStatus } from '@/schemas/inventory-item-quants';
 import { LocationFilter } from '@/selectors/location';
@@ -67,7 +68,13 @@ export const QuantsTab: React.FC<QuantsTabProps> = ({ inventoryItemId }) => {
       {
         accessorKey: 'quantity',
         header: 'Qty',
-        cell: ({ row }) => <span className="font-mono">{fmt.quantity(row.original.display.quantity).primary}</span>,
+        cell: ({ row }) => (
+          <StockQuantityText
+            quantity={row.original.display.quantity}
+            packQty={row.original.packQty}
+            packUomSymbol={row.original.packUomSymbol}
+          />
+        ),
       },
       {
         accessorKey: 'reservedQuantity',
@@ -80,9 +87,12 @@ export const QuantsTab: React.FC<QuantsTabProps> = ({ inventoryItemId }) => {
         accessorKey: 'availableQuantity',
         header: 'Available',
         cell: ({ row }) => (
-          <span className="font-mono font-semibold">
-            {fmt.quantity(row.original.display.availableQuantity).primary}
-          </span>
+          <StockQuantityText
+            quantity={row.original.display.availableQuantity}
+            packQty={row.original.availablePackQty}
+            packUomSymbol={row.original.packUomSymbol}
+            className="font-semibold"
+          />
         ),
       },
       {

@@ -84,6 +84,14 @@ export function LedgerCard({ entry, uomSymbol }: LedgerCardProps) {
       <View className="mx-4 h-px bg-border" />
 
       <View className="gap-2 px-4 pb-4 pt-3">
+        {entry.packQty !== null && entry.packUomSymbol !== null ? (
+          <InfoRow label="Pieces">
+            <Text className="font-mono text-sm text-foreground" numberOfLines={1}>
+              {fmt.number(entry.packQty).primary}
+              <Text className="text-muted-foreground"> {entry.packUomSymbol}</Text>
+            </Text>
+          </InfoRow>
+        ) : null}
         <InfoRow label="Balance">
           <Text className="font-mono text-sm text-foreground" numberOfLines={1}>
             {balanceStr}

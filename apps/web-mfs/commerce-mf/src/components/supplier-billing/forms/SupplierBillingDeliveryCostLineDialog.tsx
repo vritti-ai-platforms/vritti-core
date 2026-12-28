@@ -113,7 +113,7 @@ export const SupplierBillingDeliveryCostLineDialog: React.FC<SupplierBillingDeli
             disabled={!!line}
             disabledTip="Remove this line and add another to settle a different cost"
           />
-          <TextField name="invoicedQty" label={`Quantity Settled${unit}`} type="number" positive />
+          <TextField name="invoicedQty" label={`Quantity Settled${unit}`} type="number" decimals={3} positive />
           <TextField name="description" label="Description" placeholder="e.g. Carrier invoice 1182" />
         </FormSection>
 

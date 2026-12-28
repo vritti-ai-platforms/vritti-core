@@ -30,8 +30,8 @@ interface PurchasingDataTabProps {
   inventoryItemId: string;
 }
 
-// The item's supplier items with their price, lead time and minimum order at the site in one purchasing org serving it,
-// each term labelled with the scope it comes from; the site sets its own lead time and minimum order here
+// The item's supplier items with their price, lead time and order quantities at the site in one purchasing org serving it,
+// each term labelled with the scope it comes from; the site sets its own lead time and order quantities here
 export const PurchasingDataTab: React.FC<PurchasingDataTabProps> = ({ inventoryItemId }) => {
   const queryClient = useQueryClient();
   const fmt = useFormatters();
@@ -135,6 +135,27 @@ export const PurchasingDataTab: React.FC<PurchasingDataTabProps> = ({ inventoryI
               </div>
             ),
           },
+          {
+            accessorKey: 'orderMultiple',
+            header: 'Multiples of',
+            size: 140,
+            enableSorting: false,
+            cell: ({ row }) => (
+              <div className="flex flex-col items-center gap-1">
+                <ScopedValue scope={row.original.orderMultipleScope} isSet={row.original.orderMultiple !== null}>
+                  {row.original.orderMultiple !== null &&
+                    `${fmt.number(row.original.orderMultiple).primary} ${row.original.uomSymbol}`}
+                </ScopedValue>
+                {row.original.orderMultiple !== null && (
+                  <ScopeBadge
+                    scope={row.original.orderMultipleScope}
+                    name={row.original.orderMultipleScopeName}
+                    isSet
+                  />
+                )}
+              </div>
+            ),
+          },
         ],
       },
       {
@@ -206,7 +227,7 @@ interface PurchasingDataRowActionsProps {
   entry: SupplierItemPurchasingDataRow;
 }
 
-// Give the supplier item the site's own lead time and minimum order, edit them, or remove them so the purchasing org's
+// Give the supplier item the site's own lead time and order quantities, edit them, or remove them so the purchasing org's
 // apply
 const PurchasingDataRowActions: React.FC<PurchasingDataRowActionsProps> = ({
   inventoryItemId,
@@ -224,7 +245,7 @@ const PurchasingDataRowActions: React.FC<PurchasingDataRowActionsProps> = ({
           permission: SITE_INVENTORY_ITEMS.purchasingData.edit,
           dialog: {
             title: entry.hasOwnValues ? 'Edit Purchasing Data' : 'Override Purchasing Data',
-            description: `${entry.supplierName}'s lead time and minimum order for ${entry.inventoryItemName} at this site.`,
+            description: `${entry.supplierName}'s lead time and order quantities for ${entry.inventoryItemName} at this site.`,
             content: (close) => (
               <SitePurchasingDataDialog
                 inventoryItemId={inventoryItemId}
@@ -246,7 +267,7 @@ const PurchasingDataRowActions: React.FC<PurchasingDataRowActionsProps> = ({
           disabledTip: 'This site sets nothing of its own for this supplier item.',
           confirm: {
             title: 'Remove for this site?',
-            description: "The site's own lead time and minimum order are removed; the purchasing org's apply.",
+            description: "The site's own lead time and order quantities are removed; the purchasing org's apply.",
             confirmLabel: 'Remove',
             variant: 'destructive',
           },

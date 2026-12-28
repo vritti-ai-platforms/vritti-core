@@ -29,7 +29,7 @@ export class PropertyAllowedNumberResponseDto {
   number: string;
 
   @ApiProperty({
-    description: 'Its unit, where the property measures in a unit group',
+    description: 'Its unit, where the property has a measure',
     type: String,
     format: 'uuid',
     nullable: true,
@@ -56,11 +56,11 @@ export class PropertyResponseDto {
   @ApiProperty({ enum: PROPERTY_TYPES })
   type: PropertyType;
 
-  @ApiProperty({ description: 'NUMBER: the unit group it measures in', type: String, format: 'uuid', nullable: true })
-  uomDimensionId: string | null;
+  @ApiProperty({ description: 'NUMBER: the measure it is in', type: String, format: 'uuid', nullable: true })
+  measureId: string | null;
 
   @ApiProperty({ type: String, nullable: true, example: 'Weight' })
-  unitGroupName: string | null;
+  measureName: string | null;
 
   @ApiProperty({ description: 'NUMBER: decimal places a value may have', type: Number, nullable: true })
   decimalPlaces: number | null;

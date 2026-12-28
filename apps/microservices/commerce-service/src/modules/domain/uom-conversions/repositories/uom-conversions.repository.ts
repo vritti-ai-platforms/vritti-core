@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { eq, inArray } from '@vritti/api-sdk/drizzle-orm';
-import { inventoryItems, inventoryItemUomConversions, uom } from '@/db/schema';
+import { and, eq, inArray, ne } from '@vritti/api-sdk/drizzle-orm';
+import { inventoryItems, inventoryItemUomConversions, UomSizeKindValues, uom } from '@/db/schema';
+import type { UnitByBatchDto } from '../dto/entity/unit-by-batch.dto';
 
 export interface ConversionPair {
   primaryUomQty: number;
@@ -13,9 +14,16 @@ export interface UomRow {
   symbol: string;
   baseUomQty: number;
   uomQty: number;
-  dimensionId: string;
+  measureId: string | null;
   baseUnitId: string | null;
-  allowDecimal: boolean;
+  baseOffset: number | null;
+  decimals: number;
+}
+
+// The unit an item's content is priced in, with how much of it the item usually holds
+export interface ContentUnit extends ConversionPair {
+  uomId: string;
+  symbol: string;
 }
 
 @Injectable()
@@ -53,7 +61,7 @@ export class UomConversionsDomainRepository extends PrimaryBaseRepository<typeof
     return new Map(rows.map((row) => [row.id, row.uomId]));
   }
 
-  // Per-item conversion pairs of the given items
+  // Per-item conversion pairs of the given items, without what a batch only contains, which counts no stock
   findInventoryItemConversions(
     inventoryItemIds: string[],
   ): Promise<({ inventoryItemId: string; uomId: string } & ConversionPair)[]> {
@@ -66,7 +74,78 @@ export class UomConversionsDomainRepository extends PrimaryBaseRepository<typeof
         uomQty: inventoryItemUomConversions.uomQty,
       })
       .from(inventoryItemUomConversions)
-      .where(inArray(inventoryItemUomConversions.inventoryItemId, inventoryItemIds));
+      .where(
+        and(
+          inArray(inventoryItemUomConversions.inventoryItemId, inventoryItemIds),
+          ne(inventoryItemUomConversions.sizeKind, UomSizeKindValues.CONTENT_BY_BATCH),
+        ),
+      );
+  }
+
+  // The unit each of the items given is priced in by its content, by item; items with none are left out
+  async findContentUnits(inventoryItemIds: string[]): Promise<Map<string, ContentUnit>> {
+    if (inventoryItemIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        inventoryItemId: inventoryItemUomConversions.inventoryItemId,
+        uomId: inventoryItemUomConversions.uomId,
+        symbol: uom.symbol,
+        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
+        uomQty: inventoryItemUomConversions.uomQty,
+      })
+      .from(inventoryItemUomConversions)
+      .innerJoin(uom, eq(uom.id, inventoryItemUomConversions.uomId))
+      .where(
+        and(
+          inArray(inventoryItemUomConversions.inventoryItemId, inventoryItemIds),
+          eq(inventoryItemUomConversions.sizeKind, UomSizeKindValues.CONTENT_BY_BATCH),
+        ),
+      );
+    return new Map(rows.map(({ inventoryItemId, ...unit }) => [inventoryItemId, unit]));
+  }
+
+  // The unit of an item whose size is measured batch by batch, none when every size is fixed
+  async findUnitByBatch(inventoryItemId: string): Promise<UnitByBatchDto | null> {
+    const [row] = await this.db
+      .select({
+        uomId: inventoryItemUomConversions.uomId,
+        symbol: uom.symbol,
+        decimals: uom.decimals,
+        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
+        uomQty: inventoryItemUomConversions.uomQty,
+        sizeKind: inventoryItemUomConversions.sizeKind,
+        tolerancePercent: inventoryItemUomConversions.tolerancePercent,
+      })
+      .from(inventoryItemUomConversions)
+      .innerJoin(uom, eq(uom.id, inventoryItemUomConversions.uomId))
+      .where(
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, inventoryItemId),
+          ne(inventoryItemUomConversions.sizeKind, UomSizeKindValues.FIXED),
+        ),
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  // The unit each of the items given is counted in by the piece, by item; items counted in no pieces are left out
+  async findPieceUnits(inventoryItemIds: string[]): Promise<Map<string, { uomId: string; symbol: string }>> {
+    if (inventoryItemIds.length === 0) return new Map();
+    const rows = await this.db
+      .select({
+        inventoryItemId: inventoryItemUomConversions.inventoryItemId,
+        uomId: inventoryItemUomConversions.uomId,
+        symbol: uom.symbol,
+      })
+      .from(inventoryItemUomConversions)
+      .innerJoin(uom, eq(uom.id, inventoryItemUomConversions.uomId))
+      .where(
+        and(
+          inArray(inventoryItemUomConversions.inventoryItemId, inventoryItemIds),
+          eq(inventoryItemUomConversions.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+        ),
+      );
+    return new Map(rows.map(({ inventoryItemId, ...unit }) => [inventoryItemId, unit]));
   }
 
   // UOM rows of the given ids, keyed by id
@@ -79,9 +158,10 @@ export class UomConversionsDomainRepository extends PrimaryBaseRepository<typeof
         symbol: uom.symbol,
         baseUomQty: uom.baseUomQty,
         uomQty: uom.uomQty,
-        dimensionId: uom.dimensionId,
+        measureId: uom.measureId,
         baseUnitId: uom.baseUnitId,
-        allowDecimal: uom.allowDecimal,
+        baseOffset: uom.baseOffset,
+        decimals: uom.decimals,
       })
       .from(uom)
       .where(inArray(uom.id, uomIds));

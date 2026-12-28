@@ -1,19 +1,27 @@
 import { graphql } from '../../gql';
 
-// Shared field set — reused by the list query, single query, and create/update mutations so cached units
-// identity-merge by id.
 export const UomFieldsFragment = graphql(`
   fragment UomFields on Uom {
     id
-    dimensionId
+    unCode
+    measureId
     name
     symbol
+    isStandard
+    isOn
+    isMain
     baseUnitId
-    baseUnitSymbol
+    baseSymbol
     baseUomQty
     uomQty
-    canEdit
-    canDelete
-    createdAt
+    baseOffset
+    decimals
+    isUsed
+    ownTwin {
+      id
+      name
+      symbol
+      sameSize
+    }
   }
 `);

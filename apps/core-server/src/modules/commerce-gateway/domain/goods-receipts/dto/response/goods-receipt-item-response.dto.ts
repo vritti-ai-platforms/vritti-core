@@ -1,3 +1,4 @@
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -38,7 +39,7 @@ export class GoodsReceiptItemResponseDto {
   uomSymbol: string;
 
   @ApiProperty({ description: 'Whether that unit allows decimal quantities' })
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
 
   @ApiProperty({ description: "Symbol of the item's primary unit" })
   primaryUomSymbol: string;
@@ -80,6 +81,20 @@ export class GoodsReceiptItemResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price agreed on the PO line, in the PO currency' })
   poUnitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
+
+  @ApiPropertyOptional({
+    description: 'How much content the goods hold, for a price of the content',
+    type: Number,
+    nullable: true,
+  })
+  contentQty: number | null;
 
   @ApiPropertyOptional({
     description: "The MRP the PO line ordered the item at, per primary unit like a lot's MRP; null when it named none",

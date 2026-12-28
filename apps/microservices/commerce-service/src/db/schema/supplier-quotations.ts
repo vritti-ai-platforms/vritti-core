@@ -94,6 +94,8 @@ export const supplierQuotationItems = commerceSchema.table(
     purchaseItemId: uuid('purchase_item_id').references(() => purchaseItems.id, { onDelete: 'set null' }),
     supplierItemCode: varchar('supplier_item_code', { length: 100 }),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
     mrp: bigint('mrp', { mode: 'bigint' }),
     schemeBuyQty: decimal('scheme_buy_qty', { precision: 12, scale: 3, mode: 'number' }),
     schemeFreeQty: decimal('scheme_free_qty', { precision: 12, scale: 3, mode: 'number' }),
@@ -112,6 +114,10 @@ export const supplierQuotationItems = commerceSchema.table(
     ),
     index('idx_supplier_quotation_items_inventory_item').on(table.inventoryItemId),
     index('idx_supplier_quotation_items_purchase_item').on(table.purchaseItemId),
+    check(
+      'supplier_quotation_items_content_price_chk',
+      sql`(${table.contentUomId} IS NULL) = (${table.contentUnitPrice} IS NULL) AND (${table.contentUnitPrice} IS NULL OR ${table.contentUnitPrice} > 0)`,
+    ),
     check(
       'supplier_quotation_items_scheme_chk',
       sql`(${table.schemeBuyQty} IS NULL) = (${table.schemeFreeQty} IS NULL)`,
@@ -133,6 +139,7 @@ export const supplierQuotationItemScales = commerceSchema.table(
       .references(() => supplierQuotationItems.id, { onDelete: 'cascade' }),
     fromQty: decimal('from_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -151,7 +158,7 @@ export type NewSupplierQuotationItemScale = typeof supplierQuotationItemScales.$
 export function quotationItemScalesOf(quotationItemId: AnyPgColumn): SQL<SupplierPriceScale[]> {
   // Nested so the columns keep their table names: drizzle writes the columns a select field names directly without
   // them when the query reads one table, which would turn the outer id into the breaks' own
-  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierQuotationItemScales.fromQty}, 'unitPrice', ${supplierQuotationItemScales.unitPrice}::text) order by ${supplierQuotationItemScales.fromQty}), '[]'::jsonb) from ${supplierQuotationItemScales} where ${supplierQuotationItemScales.quotationItemId} = ${quotationItemId}`;
+  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierQuotationItemScales.fromQty}, 'unitPrice', ${supplierQuotationItemScales.unitPrice}::text, 'contentUnitPrice', ${supplierQuotationItemScales.contentUnitPrice}::text) order by ${supplierQuotationItemScales.fromQty}), '[]'::jsonb) from ${supplierQuotationItemScales} where ${supplierQuotationItemScales.quotationItemId} = ${quotationItemId}`;
   return sql<SupplierPriceScale[]>`(${breaks})`;
 }
 

@@ -21,6 +21,7 @@ import { type CustomerBilling, TransitLossBearerValues } from '@/db/schema';
 // A line of the supplying company's invoice credited for what was lost, with the PO line the receiving site ordered it on
 interface LossCreditLine {
   purchaseOrderItemId: string;
+  orderPrimaryQty: string;
   input: SalesCreditNoteLineInput;
 }
 
@@ -123,7 +124,7 @@ export class TransitLossesService {
         detail: `${invoice.invoiceNumber} has no copy at the receiving company to credit.`,
       });
     }
-    const orderLineOf = new Map(lines.map((line) => [line.input.correctsLineId, line.purchaseOrderItemId]));
+    const lossOf = new Map(lines.map((line) => [line.input.correctsLineId, line]));
     const credit = await this.supplierBillingService.createIntercompanyCreditNote({
       correctsBillingId: billing.id,
       customerBillingId: creditNote.id,
@@ -134,14 +135,15 @@ export class TransitLossesService {
       totalAmount: creditNote.totalAmount,
       postedBy: userId,
       lines: creditNote.lines.flatMap((line) => {
-        const purchaseOrderItemId = orderLineOf.get(line.correctsLineId);
-        if (!purchaseOrderItemId) return [];
+        const loss = lossOf.get(line.correctsLineId);
+        if (!loss) return [];
         return [
           {
-            purchaseOrderItemId,
+            purchaseOrderItemId: loss.purchaseOrderItemId,
             inventoryItemId: line.inventoryItemId,
             uomId: line.uomId,
             primaryQty: line.stockQty,
+            orderPrimaryQty: loss.orderPrimaryQty,
             unitPrice: line.unitPrice,
             taxAmount: line.taxAmount,
             lineTotal: line.taxableValue + line.taxAmount,
@@ -176,9 +178,17 @@ export class TransitLossesService {
           detail: `"${item.inventoryItemName}" is not on ${invoice.invoiceNumber}, so its loss can't be credited.`,
         });
       }
-      const quantity = new Decimal(item.writtenOffPrimaryQty);
+      // Pieces lost weigh their share of what the line was invoiced for
+      const quantity =
+        deliveryItem.packUomId === null
+          ? new Decimal(item.writtenOffPrimaryQty)
+          : new Decimal(line.stockQty)
+              .times(item.writtenOffQuantity)
+              .dividedBy(deliveryItem.quantity)
+              .toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
       return {
         purchaseOrderItemId: item.purchaseOrderItemId,
+        orderPrimaryQty: new Decimal(item.writtenOffPrimaryQty).toString(),
         input: {
           correctsLineId: line.id,
           stockQty: quantity.toString(),

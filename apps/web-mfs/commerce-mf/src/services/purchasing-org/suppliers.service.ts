@@ -174,7 +174,7 @@ export function getSupplierItemsTable(supplierId: string): Promise<SupplierItemP
   return axios.get<SupplierItemPurchasingDataTableResponse>(`${BASE}/${supplierId}/items/table`).then((r) => r.data);
 }
 
-// Sets the supplier's items' own lead time or minimum order, for every site or one site
+// Sets the supplier's items' own lead time or order quantities, for every site or one site
 export function bulkSetSupplierItems({
   supplierId,
   data,
@@ -196,7 +196,7 @@ export function deleteSupplierItems({
   return axios.delete<SuccessResponse>(`${BASE}/${supplierId}/items`, { data }).then((r) => r.data);
 }
 
-// Sets a supplier item's own lead time and minimum order, for every site or one site
+// Sets a supplier item's own lead time and order quantities, for every site or one site
 export function setSupplierItem({
   supplierId,
   itemId,

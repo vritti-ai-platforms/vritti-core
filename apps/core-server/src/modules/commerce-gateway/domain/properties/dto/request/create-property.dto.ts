@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 import {
   MAX_PROPERTY_DECIMAL_PLACES,
   PROPERTY_TYPES,
@@ -41,12 +41,13 @@ export class CreatePropertyDto {
 
   @ApiPropertyOptional({
     description:
-      'NUMBER only: the physical unit group (weight, volume, length) the number is measured in. Each value then carries a unit of that group. Leave out for a plain number.',
-    format: 'uuid',
+      "NUMBER only: the measure the number is in, as its standard code (WEIGHT) or the id of a measure of the organization's own. Each value then carries a unit of it; a standard measure not in use yet has its main unit turned on. Leave out for a plain number.",
+    example: 'WEIGHT',
   })
   @IsOptional()
-  @IsUUID('7')
-  uomDimensionId?: string;
+  @IsString()
+  @MaxLength(50)
+  measure?: string;
 
   @ApiPropertyOptional({
     description: `NUMBER only, and required for it: how many decimal places a value may have, 0 to ${MAX_PROPERTY_DECIMAL_PLACES}.`,

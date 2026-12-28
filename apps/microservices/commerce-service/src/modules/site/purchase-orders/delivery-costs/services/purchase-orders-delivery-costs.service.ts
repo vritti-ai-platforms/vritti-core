@@ -37,6 +37,12 @@ export class PurchaseOrdersDeliveryCostsService {
     return this.deliveryCostsService.setReceiptPayee(po.id, dto.receiptId, dto.payeeSupplierId);
   }
 
+  // Works a purchase order's delivery costs out again after its items were given what they are charged by
+  async workOutAgain(purchaseOrderId: string): Promise<SuccessResponseDto> {
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(purchaseOrderId);
+    return this.database.runInTransaction(() => this.deliveryCostsService.workOutAgain(po));
+  }
+
   // A purchase order's goods, freight and customs with each delivery cost and what was received and invoiced of it
   async findForOrder(purchaseOrderId: string): Promise<PurchaseOrderDeliveryCostsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);

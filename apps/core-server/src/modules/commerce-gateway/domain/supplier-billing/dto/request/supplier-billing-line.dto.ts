@@ -1,7 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { SUPPLIER_BILLING_LINE_TYPES, type SupplierBillingLineType } from '../response/supplier-billing-response.dto';
 
 export class SupplierBillingLineDto {
@@ -73,6 +84,15 @@ export class SupplierBillingLineDto {
   })
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves; only for an item with a unit measuring its content',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Discount on the line' })
   @IsOptional()

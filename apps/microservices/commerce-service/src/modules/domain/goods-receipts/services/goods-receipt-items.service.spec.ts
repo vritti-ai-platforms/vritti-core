@@ -13,6 +13,9 @@ function item(overrides: Partial<GoodsReceiptItemRow>): GoodsReceiptItemRow {
     rejectedQuantity: 0,
     receivedPrimaryQty: 100,
     rejectedPrimaryQty: 0,
+    writtenOffPrimaryQty: 0,
+    weighedPrimaryQty: null,
+    orderedInPieces: false,
     poPrimaryUomQty: 100,
     poFreePrimaryQty: 0,
     poTotalPrice: 10_000n,
@@ -20,6 +23,9 @@ function item(overrides: Partial<GoodsReceiptItemRow>): GoodsReceiptItemRow {
     poExchangeRate: { fromUnits: 1, toUnits: 80 },
     poExchangeRateFixed: false,
     exchangeRate: null,
+    orderedQty: 100,
+    poContentUnitPrice: null,
+    contentQty: null,
     ...overrides,
   } as GoodsReceiptItemRow;
 }
@@ -56,5 +62,56 @@ describe('GoodsReceiptItemsDomainService.findProvisionalCosts', () => {
     await expect(serviceWith([item({})]).findProvisionalCosts('gr-1', 'INR', () => undefined)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'No Exchange Rate' }),
     });
+  });
+
+  it('values an item priced by its content by what the lots received hold', async () => {
+    const milk = item({
+      receivedQty: 1000,
+      receivedPrimaryQty: 1000,
+      orderedQty: 1000,
+      poPrimaryUomQty: 1000,
+      poTotalPrice: 3_040_000n,
+      poCurrencyCode: 'INR',
+      poExchangeRate: { fromUnits: 1, toUnits: 1 },
+      poContentUnitPrice: 80_000n,
+    });
+    // 42 kg of fat came instead of the usual 38, at 800.00 a kilogram; a lot not put away yet costs what was ordered
+    const service = serviceWith([{ ...milk, contentQty: 42 }, milk]);
+    const costs = await service.findProvisionalCosts('gr-1', 'INR', dayRate);
+    expect(costs.map((cost) => [cost.value, cost.unitCost])).toEqual([
+      [3_360_000n, 3_360n],
+      [3_040_000n, 3_040n],
+    ]);
+  });
+
+  it('values wheels ordered by the piece at what the order says, whatever they weigh', async () => {
+    const wheels = item({
+      receivedQty: 10,
+      receivedPrimaryQty: 103,
+      weighedPrimaryQty: 82.537,
+      orderedInPieces: true,
+      orderedQty: 10,
+      poPrimaryUomQty: 103,
+      poTotalPrice: 6_180_000n,
+      poCurrencyCode: 'INR',
+      poExchangeRate: { fromUnits: 1, toUnits: 1 },
+    });
+    const [byPiece] = await serviceWith([wheels]).findProvisionalCosts('gr-1', 'INR', dayRate);
+    expect(byPiece).toMatchObject({ value: 6_180_000n, acceptedPrimaryQty: 82.537, unitCost: 74_876n });
+  });
+
+  it('values wheels ordered by weight at what they weigh', async () => {
+    const wheels = item({
+      receivedQty: 82.537,
+      receivedPrimaryQty: 82.537,
+      weighedPrimaryQty: 82.537,
+      orderedQty: 103,
+      poPrimaryUomQty: 103,
+      poTotalPrice: 6_180_000n,
+      poCurrencyCode: 'INR',
+      poExchangeRate: { fromUnits: 1, toUnits: 1 },
+    });
+    const [byWeight] = await serviceWith([wheels]).findProvisionalCosts('gr-1', 'INR', dayRate);
+    expect(byWeight).toMatchObject({ value: 4_952_220n, unitCost: 60_000n });
   });
 });

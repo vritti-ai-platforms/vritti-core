@@ -17,10 +17,14 @@ import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions }
 import { formatISO } from 'date-fns';
 import {
   categories,
+  decimalsMessage,
+  fitsDecimals,
   inventoryItemSourcingRules,
   inventoryItems,
   isPreferredSomewhere,
+  isWholeMultiple,
   type NewSupplierItem,
+  orderableQuantity,
   parties,
   SourcingRuleValues,
   type Supplier,
@@ -72,6 +76,8 @@ export type AppliedQuotedItem = {
   created: boolean;
   replacedCode: { previous: string | null; replacing: string } | null;
 };
+
+type OrderQuantities = { minOrderQuantity?: number | null; orderMultiple?: number | null };
 
 export const SourcingStatusValues = {
   HAS_SOURCING_RULE: 'HAS_SOURCING_RULE',
@@ -147,7 +153,7 @@ export class SupplierItemsDomainService {
         detail: 'This item with the selected UOM is already linked to this supplier.',
       });
     }
-    await this.repository.assertMinOrderFitsUnit(data.uomId, data.minOrderQuantity);
+    await this.assertFitUnit(data.uomId, { minOrderQuantity: data.minOrderQuantity });
 
     const uomSymbol = await this.repository.findUomSymbol(data.uomId);
     const created = await this.repository.createSupplierItem({
@@ -194,10 +200,9 @@ export class SupplierItemsDomainService {
     if (data.minOrderQuantity !== undefined) update.minOrderQuantity = data.minOrderQuantity;
     if (data.defaultLeadTimeDays !== undefined) update.defaultLeadTimeDays = data.defaultLeadTimeDays;
     if (update.uomId !== undefined || update.minOrderQuantity !== undefined) {
-      await this.repository.assertMinOrderFitsUnit(
-        update.uomId ?? existing.uomId,
-        update.minOrderQuantity !== undefined ? update.minOrderQuantity : existing.minOrderQuantity,
-      );
+      await this.assertFitUnit(update.uomId ?? existing.uomId, {
+        minOrderQuantity: update.minOrderQuantity !== undefined ? update.minOrderQuantity : existing.minOrderQuantity,
+      });
     }
 
     if (Object.keys(update).length === 0) {
@@ -212,13 +217,18 @@ export class SupplierItemsDomainService {
   async setPurchasingData(dto: SetSupplierItemPurchasingDataDto, purchasingOrgId: string): Promise<SuccessResponseDto> {
     const item = await this.repository.findById(dto.supplierItemId);
     if (!item) throw new NotFoundException('Supplier item not found.');
-    await this.repository.assertMinOrderFitsUnit(item.uomId, dto.minOrderQuantity);
-    await this.repository.upsertPurchasingData({
-      supplierItemId: dto.supplierItemId,
-      purchasingOrganizationId: purchasingOrgId,
-      siteId: dto.siteId ?? null,
-      leadTimeDays: dto.leadTimeDays,
-      minOrderQuantity: dto.minOrderQuantity,
+    await this.assertFitUnit(item.uomId, { minOrderQuantity: dto.minOrderQuantity, orderMultiple: dto.orderMultiple });
+    const siteId = dto.siteId ?? null;
+    await this.database.runInTransaction(async () => {
+      await this.repository.upsertPurchasingData({
+        supplierItemId: dto.supplierItemId,
+        purchasingOrganizationId: purchasingOrgId,
+        siteId,
+        leadTimeDays: dto.leadTimeDays,
+        minOrderQuantity: dto.minOrderQuantity,
+        orderMultiple: dto.orderMultiple,
+      });
+      await this.assertMinimumsInMultiples([dto.supplierItemId], purchasingOrgId, siteId);
     });
     return { success: true, message: 'Purchasing data saved.' };
   }
@@ -232,6 +242,7 @@ export class SupplierItemsDomainService {
         siteId,
         leadTimeDays: dto.leadTimeDays,
         minOrderQuantity: dto.minOrderQuantity,
+        orderMultiple: dto.orderMultiple,
       },
       dto.purchasingOrganizationId,
     );
@@ -242,12 +253,22 @@ export class SupplierItemsDomainService {
     dto: BulkSetSupplierItemPurchasingDataDto,
     purchasingOrgId: string,
   ): Promise<SuccessResponseDto> {
-    if (dto.leadTimeDays === undefined && dto.minOrderQuantity === undefined) {
-      throw new BadRequestException({ label: 'Nothing to Set', detail: 'Set a lead time or a minimum order.' });
+    if (dto.leadTimeDays === undefined && dto.minOrderQuantity === undefined && dto.orderMultiple === undefined) {
+      throw new BadRequestException({
+        label: 'Nothing to Set',
+        detail: 'Set a lead time, a minimum order or an order multiple.',
+      });
     }
     const items = await this.requireSupplierItems(dto.supplierId, _.map(dto.targets, 'supplierItemId'));
-    await this.repository.assertMinOrderFitsUnits(_.map(items, 'id'), dto.minOrderQuantity);
-    const values = { leadTimeDays: dto.leadTimeDays, minOrderQuantity: dto.minOrderQuantity };
+    await this.assertFitUnitsOf(_.map(items, 'id'), {
+      minOrderQuantity: dto.minOrderQuantity,
+      orderMultiple: dto.orderMultiple,
+    });
+    const values = {
+      leadTimeDays: dto.leadTimeDays,
+      minOrderQuantity: dto.minOrderQuantity,
+      orderMultiple: dto.orderMultiple,
+    };
 
     await this.database.runInTransaction(async () => {
       for (const [siteId, ids] of SupplierItemsDomainService.itemIdsByLevel(dto.targets)) {
@@ -261,6 +282,7 @@ export class SupplierItemsDomainService {
             ...values,
           })),
         );
+        await this.assertMinimumsInMultiples(ids, purchasingOrgId, siteId);
       }
     });
     return { success: true, message: `Purchasing data saved for ${pluralize('item', dto.targets.length, true)}.` };
@@ -274,7 +296,7 @@ export class SupplierItemsDomainService {
   // Sets the minimum order of the selected supplier items
   async bulkSetMinOrder(dto: BulkSetSupplierItemMinOrderDto): Promise<SuccessResponseDto> {
     await this.requireSupplier(dto.supplierId);
-    await this.repository.assertMinOrderFitsUnits(dto.supplierItemIds, dto.minOrderQuantity);
+    await this.assertFitUnitsOf(dto.supplierItemIds, { minOrderQuantity: dto.minOrderQuantity });
     const updated = await this.repository.bulkUpdateSupplierItems(dto.supplierId, dto.supplierItemIds, {
       minOrderQuantity: dto.minOrderQuantity ?? null,
     });
@@ -519,7 +541,8 @@ export class SupplierItemsDomainService {
 
   // The lead time and minimum order the supplier sells each item in each unit on in the purchasing org at the site, keyed
   // by termsKey: the site's own, else the purchasing org's for every site, else the organization default. Every
-  // calculation reads them here. An item the supplier does not sell is left out
+  // calculation reads them here. An item the supplier does not sell is left out; one it does not sell in the unit has the
+  // lead time of a unit it does, and no order quantities
   async findTermsAtSite(
     supplierId: string,
     at: SiteTermsAt,
@@ -530,15 +553,24 @@ export class SupplierItemsDomainService {
     const terms = new Map<string, SupplierItemTerms>();
     for (const item of items) {
       const ofItem = rows.filter((row) => row.inventoryItemId === item.inventoryItemId);
-      const match = ofItem.find((row) => row.uomId === item.uomId) ?? ofItem[0];
-      if (match) {
-        terms.set(SupplierItemsDomainService.termsKey(item), {
-          leadTimeDays: match.leadTimeDays,
-          minOrderQuantity: match.minOrderQuantity,
-        });
+      const key = SupplierItemsDomainService.termsKey(item);
+      const inUnit = ofItem.find((row) => row.uomId === item.uomId);
+      if (inUnit) terms.set(key, _.pick(inUnit, ['leadTimeDays', 'minOrderQuantity', 'orderMultiple']));
+      else if (ofItem.length > 0) {
+        terms.set(key, { leadTimeDays: ofItem[0].leadTimeDays, minOrderQuantity: null, orderMultiple: null });
       }
     }
     return terms;
+  }
+
+  // The step the supplier sells one item in at the site, for every unit it sells the item in
+  async findOrderMultiplesAtSite(
+    supplierId: string,
+    at: SiteTermsAt,
+    inventoryItemId: string,
+  ): Promise<{ uomId: string; orderMultiple: number | null }[]> {
+    const rows = await this.repository.findSiteTerms(supplierId, at, [inventoryItemId]);
+    return rows.map((row) => _.pick(row, ['uomId', 'orderMultiple']));
   }
 
   // Each supplier's lead time for one item at the site in the unit given, else in the unit findTermsAtSite falls back to,
@@ -656,6 +688,35 @@ export class SupplierItemsDomainService {
     return `${item.inventoryItemId}:${item.uomId}`;
   }
 
+  // Rejects an order quantity with more decimals than the unit takes
+  private async assertFitUnit(uomId: string, quantities: OrderQuantities): Promise<void> {
+    const unit = await this.repository.findUnit(uomId);
+    if (!unit) throw new NotFoundException('Unit not found.');
+    SupplierItemsDomainService.assertFitUnits([unit], quantities);
+  }
+
+  // Rejects an order quantity with more decimals than any of the supplier items' units takes
+  private async assertFitUnitsOf(supplierItemIds: string[], quantities: OrderQuantities): Promise<void> {
+    SupplierItemsDomainService.assertFitUnits(await this.repository.findUnitsOf(supplierItemIds), quantities);
+  }
+
+  // Rejects a minimum order in force that is not a whole number of the order multiples in force
+  private async assertMinimumsInMultiples(
+    supplierItemIds: string[],
+    purchasingOrgId: string,
+    siteId: string | null,
+  ): Promise<void> {
+    const terms = await this.repository.findOrderTerms(supplierItemIds, purchasingOrgId, siteId);
+    const wrong = terms.find((item) => !isWholeMultiple(item.minOrderQuantity ?? 0, item.orderMultiple));
+    if (!wrong) return;
+    const { inventoryItemName, uomSymbol, minOrderQuantity, orderMultiple } = wrong;
+    throw new BadRequestException({
+      label: 'Minimum Is Not a Multiple',
+      detail: `"${inventoryItemName}" is sold in multiples of ${orderMultiple} ${uomSymbol}, so a minimum order of ${minOrderQuantity} ${uomSymbol} can never be ordered. The next one up is ${orderableQuantity(0, wrong)} ${uomSymbol}.`,
+      errors: [{ field: 'minOrderQuantity', message: `Must be a multiple of ${orderMultiple} ${uomSymbol}` }],
+    });
+  }
+
   // The supplier item, refusing one that does not sell the inventory item
   private async requireItemSupplierItem(inventoryItemId: string, supplierItemId: string): Promise<void> {
     const item = await this.repository.findById(supplierItemId);
@@ -680,6 +741,20 @@ export class SupplierItemsDomainService {
     throw new ConflictException({
       label: 'Item Has Prices',
       detail: `${supplierItemIds.length === 1 ? 'This item has' : 'These items have'} ${pluralize('price', prices, true)} across ${pluralize('purchasing organization', purchasingOrgs, true)}. Price history is kept, so only an item that was never priced can be deleted.`,
+    });
+  }
+
+  // Rejects each order quantity with more decimals than one of the units takes, on its field
+  private static assertFitUnits(units: { symbol: string; decimals: number }[], quantities: OrderQuantities): void {
+    const errors = Object.entries(quantities).flatMap(([field, quantity]) => {
+      const unit = quantity == null ? undefined : units.find(({ decimals }) => !fitsDecimals(quantity, decimals));
+      return unit ? [{ field, message: decimalsMessage(unit.symbol, unit.decimals) }] : [];
+    });
+    if (errors.length === 0) return;
+    throw new BadRequestException({
+      label: 'Too Many Decimals',
+      detail: `${_.uniq(_.map(errors, 'message')).join('. ')}.`,
+      errors,
     });
   }
 
@@ -787,7 +862,7 @@ export class SupplierItemsDomainService {
           inventoryItemId: supplierItems.inventoryItemId,
           uomId: supplierItems.uomId,
           symbol: uom.symbol,
-          allowDecimal: uom.allowDecimal,
+          decimals: uom.decimals,
           minOrderQuantity: supplierItems.minOrderQuantity,
         },
       },

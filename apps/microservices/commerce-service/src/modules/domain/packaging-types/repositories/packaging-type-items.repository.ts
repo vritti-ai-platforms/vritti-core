@@ -87,13 +87,14 @@ export class PackagingTypeItemsDomainRepository extends PrimaryBaseRepository<ty
     return row;
   }
 
-  // Selects a packaging type item with its inventory item name, SKU and stock unit symbol
+  // Selects a packaging type item with its inventory item name, SKU and stock unit
   private selection() {
     return {
       ...getColumns(packagingTypeItems),
       inventoryItemName: inventoryItems.name,
       inventoryItemSku: inventoryItems.sku,
       uomSymbol: uom.symbol,
+      uomDecimals: uom.decimals,
     };
   }
 
@@ -101,7 +102,7 @@ export class PackagingTypeItemsDomainRepository extends PrimaryBaseRepository<ty
   private joins(): RepositoryJoin[] {
     return [
       { table: inventoryItems, on: eq(packagingTypeItems.inventoryItemId, inventoryItems.id), type: 'inner' },
-      { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },
+      { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'inner' },
     ];
   }
 }

@@ -79,6 +79,12 @@ export function QuantCard({ quant, uomSymbol, onView }: QuantCardProps) {
           <StatCell label="Reserved" value={String(quant.reservedQuantity)} />
           <StatCell label="Available" value={String(quant.availableQuantity)} uom={uomSymbol} />
         </View>
+        {quant.packQty !== null && quant.availablePackQty !== null ? (
+          <View className="flex-row gap-4">
+            <StatCell label="Pieces" value={String(quant.packQty)} uom={quant.packUomSymbol} />
+            <StatCell label="Available" value={String(quant.availablePackQty)} uom={quant.packUomSymbol} />
+          </View>
+        ) : null}
         <View className="flex-row gap-4">
           <StatCell label="Expiry Date" value={fmt.date(quant.expiryDate).primary} />
           <View className="flex-1" />

@@ -1,4 +1,4 @@
-import { Field, Float, ID, ObjectType } from '@nestjs/graphql';
+import { Field, Float, ID, Int, ObjectType } from '@nestjs/graphql';
 
 // One physical stock segment for an inventory item (read-only) — a quant at a (location, lot, cost) batch.
 @ObjectType()
@@ -29,6 +29,16 @@ export class InventoryItemQuant {
 
   @Field(() => Float)
   availableQuantity: number;
+
+  // Pieces, for an item counted in pieces of its own weight
+  @Field(() => Int, { nullable: true })
+  packQty: number | null;
+
+  @Field(() => Int, { nullable: true })
+  availablePackQty: number | null;
+
+  @Field(() => String, { nullable: true })
+  packUomSymbol: string | null;
 
   @Field(() => String, { nullable: true })
   manufacturingDate: string | null;

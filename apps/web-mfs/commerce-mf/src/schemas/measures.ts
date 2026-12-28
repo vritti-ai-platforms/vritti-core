@@ -40,44 +40,92 @@ export interface MeasureFigures {
   height: number | null;
 }
 
-const optionalMeasure = zodNumericField({ nullable: true, positive: true });
+// A figure as it was entered; a null unit is the small one: grams, millilitres or millimetres
+export interface FigureEntry {
+  value: number;
+  uomId: string | null;
+  symbol: string;
+}
 
-export const measureFiguresSchema = z.object({
-  weight: optionalMeasure,
-  volume: optionalMeasure,
-  length: optionalMeasure,
-  width: optionalMeasure,
-  height: optionalMeasure,
+export interface SizeEntry {
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  uomId: string | null;
+  symbol: string;
+}
+
+// What one pack weighs and measures as it was entered, each in its own unit; the three sizes share one
+export interface PackFigureEntries {
+  weight: FigureEntry | null;
+  volume: FigureEntry | null;
+  size: SizeEntry | null;
+}
+
+// An item's own figures: a pack's, and the weight of its contents without the packaging
+export interface ItemFigureEntries extends PackFigureEntries {
+  netWeight: FigureEntry | null;
+}
+
+const figure = zodNumericField({ nullable: true, positive: true, decimals: 6, max: 999_999_999.999 });
+
+// Left empty for the small unit
+const figureUnit = z.uuid().nullish();
+
+export const packFiguresSchema = z.object({
+  weight: figure,
+  weightUomId: figureUnit,
+  volume: figure,
+  volumeUomId: figureUnit,
+  length: figure,
+  width: figure,
+  height: figure,
+  sizeUomId: figureUnit,
 });
 
-export type MeasureFiguresFormData = z.infer<typeof measureFiguresSchema>;
+export type PackFiguresFormData = z.infer<typeof packFiguresSchema>;
 
-// An item's own figures: those of any unit, and the weight of its contents without the packaging
-export const itemFiguresSchema = measureFiguresSchema
-  .extend({ netWeight: optionalMeasure })
+// The net weight is compared here only when both weights are in one unit; the server compares every pair
+export const itemFiguresSchema = packFiguresSchema
+  .extend({ netWeight: figure, netWeightUomId: figureUnit })
   .superRefine((data, context) => {
-    if (data.weight !== null && data.netWeight !== null && data.netWeight > data.weight) {
+    const sameUnit = data.weightUomId === data.netWeightUomId;
+    if (sameUnit && data.weight !== null && data.netWeight !== null && data.netWeight > data.weight) {
       context.addIssue({ code: 'custom', path: ['netWeight'], message: 'Must not be above the weight' });
     }
   });
 
 export type ItemFiguresFormData = z.infer<typeof itemFiguresSchema>;
 
-export const EMPTY_MEASURE_FIGURES: MeasureFigures = {
+export const EMPTY_PACK_FIGURES = {
   weight: null,
   volume: null,
   length: null,
   width: null,
   height: null,
-};
+} as const satisfies PackFiguresFormData;
 
-// Picks the five figures off a record, so a form can start from it
-export function pickMeasureFigures(record: MeasureFigures): MeasureFigures {
+function figureFormValues(entry: FigureEntry | null) {
+  return entry === null ? { value: null, uomId: null } : { value: entry.value, uomId: entry.uomId };
+}
+
+// What a form of a pack's figures starts from: each as it was entered
+export function packFiguresFormData({ weight, volume, size }: PackFigureEntries): PackFiguresFormData {
+  const weightValues = figureFormValues(weight);
+  const volumeValues = figureFormValues(volume);
   return {
-    weight: record.weight,
-    volume: record.volume,
-    length: record.length,
-    width: record.width,
-    height: record.height,
+    weight: weightValues.value,
+    weightUomId: weightValues.uomId,
+    volume: volumeValues.value,
+    volumeUomId: volumeValues.uomId,
+    ...(size === null
+      ? { length: null, width: null, height: null, sizeUomId: null }
+      : { length: size.length, width: size.width, height: size.height, sizeUomId: size.uomId }),
   };
+}
+
+// What a form of an item's own figures starts from
+export function itemFiguresFormData(figures: ItemFigureEntries): ItemFiguresFormData {
+  const netWeight = figureFormValues(figures.netWeight);
+  return { ...packFiguresFormData(figures), netWeight: netWeight.value, netWeightUomId: netWeight.uomId };
 }

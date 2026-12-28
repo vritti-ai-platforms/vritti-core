@@ -13,6 +13,12 @@ export class GoodsReceiptLineResponseDto {
 
   @ApiProperty() quantity: number;
   @ApiProperty({ description: "Quantity in the inventory item's primary UOM" }) primaryUomQty: number;
+  @ApiPropertyOptional({
+    description: 'Whole pieces, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  pieces: number | null;
   @ApiProperty() primaryUomSymbol: string;
   @ApiPropertyOptional({ nullable: true, description: 'Set after posting' })
   resolvedQuantId: string | null;

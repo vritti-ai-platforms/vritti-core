@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsPositive, IsString, IsUUID, Max, MaxLength } from 'class-validator';
+import { ITEM_FIGURE_DECIMALS, MAX_ITEM_FIGURE } from './item-figure';
 
 export class UpdateInventoryItemDto {
   @Trim({ nullify: false })
@@ -81,66 +82,111 @@ export class UpdateInventoryItemDto {
   taxClassId?: string;
 
   @ApiPropertyOptional({
-    description: 'Weight of one primary unit, in grams (g), greater than 0 with up to 3 decimals; null clears it',
+    description:
+      'Weight of one primary unit, in the unit named beside it, greater than 0 with up to 6 decimals; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   weight?: number | null;
 
   @ApiPropertyOptional({
+    description: 'The unit of weight the weight is in; grams when left out',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  weightUomId?: string | null;
+
+  @ApiPropertyOptional({
     description:
-      'Weight of the contents of one primary unit without its packaging, in grams (g), greater than 0 with up to 3 decimals and not above the weight; null clears it',
+      'Weight of the contents of one primary unit without its packaging, in the unit named beside it, greater than 0 with up to 6 decimals and not above the weight; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   netWeight?: number | null;
 
   @ApiPropertyOptional({
+    description: 'The unit of weight the net weight is in; grams when left out',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  netWeightUomId?: string | null;
+
+  @ApiPropertyOptional({
     description:
-      'Volume of one primary unit, in millilitres (ml), greater than 0 with up to 3 decimals; null clears it',
+      'Volume of one primary unit, in the unit named beside it, greater than 0 with up to 6 decimals; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   volume?: number | null;
 
   @ApiPropertyOptional({
-    description:
-      'Length of one primary unit, in millimetres (mm), greater than 0 with up to 3 decimals; null clears it',
+    description: 'The unit of volume the volume is in; millilitres when left out',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  volumeUomId?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Length of one primary unit, in the size unit, greater than 0 with up to 6 decimals; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   length?: number | null;
 
   @ApiPropertyOptional({
-    description: 'Width of one primary unit, in millimetres (mm), greater than 0 with up to 3 decimals; null clears it',
+    description: 'Width of one primary unit, in the size unit, greater than 0 with up to 6 decimals; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   width?: number | null;
 
   @ApiPropertyOptional({
-    description:
-      'Height of one primary unit, in millimetres (mm), greater than 0 with up to 3 decimals; null clears it',
+    description: 'Height of one primary unit, in the size unit, greater than 0 with up to 6 decimals; null clears it',
     type: Number,
     nullable: true,
   })
   @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsNumber({ maxDecimalPlaces: ITEM_FIGURE_DECIMALS }, { message: 'Up to 6 decimal places' })
   @IsPositive()
+  @Max(MAX_ITEM_FIGURE)
   height?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'The unit of length the length, width and height are in; millimetres when left out',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID('7')
+  sizeUomId?: string | null;
 }

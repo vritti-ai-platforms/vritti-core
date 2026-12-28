@@ -26,6 +26,13 @@ export class SupplierItemResponseDto {
   minOrderQuantity: number | null;
 
   @ApiPropertyOptional({
+    description: 'The step the supplier sells in: every order is a whole number of these; null means any quantity',
+    type: Number,
+    nullable: true,
+  })
+  orderMultiple: number | null;
+
+  @ApiPropertyOptional({
     description:
       'Default whole days from order to delivery, which every purchasing org follows unless it sets its own; null when unknown',
     minimum: 0,

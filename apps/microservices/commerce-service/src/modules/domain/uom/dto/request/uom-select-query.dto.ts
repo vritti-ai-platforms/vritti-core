@@ -1,6 +1,6 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Equals, IsIn, IsOptional, IsUUID } from 'class-validator';
-import { type UomMeasure, uomMeasureEnum } from '@/db/schema';
+import { type StandardMeasure, StandardMeasureValues } from '@/db/schema';
 
 export const UomSelectModeValues = {
   UNITS: 'units',
@@ -13,6 +13,8 @@ export const UomSelectModeValues = {
 export const UomKindValues = {
   BASE: 'base',
   DERIVED: 'derived',
+  // A packing unit that is not itself a number of another one
+  PACKING: 'packing',
 } as const;
 
 export type UomKind = (typeof UomKindValues)[keyof typeof UomKindValues];
@@ -23,16 +25,16 @@ export class UomSelectQueryDto extends SelectOptionsQueryDto {
 
   @IsOptional()
   @IsUUID('7')
-  dimensionId?: string;
+  measureId?: string;
 
   @IsOptional()
   @IsIn(Object.values(UomKindValues))
   kind?: UomKind;
 
-  // Only the units of the organization's weights, or of its volumes
+  // Only the units of a standard measure, such as the weights
   @IsOptional()
-  @IsIn(uomMeasureEnum.enumValues)
-  measure?: UomMeasure;
+  @IsIn(Object.values(StandardMeasureValues))
+  measure?: StandardMeasure;
 }
 
 export class ItemUnitsUomSelectQueryDto extends SelectOptionsQueryDto {

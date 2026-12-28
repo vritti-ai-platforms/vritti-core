@@ -105,6 +105,7 @@ export function deliveryCostScalesSection({
               name={`scales.${index}.fromQuantity`}
               label="From Quantity"
               type="number"
+              decimals={3}
               positive
               placeholder="e.g. 500"
             />

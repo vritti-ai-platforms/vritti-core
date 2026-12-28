@@ -28,7 +28,7 @@ interface AddToLeSiteFormProps {
   siteId?: string;
   uomSymbol: string;
   // Whether the item's primary unit can be split; levels are whole numbers when it cannot
-  allowDecimal: boolean;
+  decimals: number;
   tracking: InventoryTracking;
   onSuccess: () => void;
   onCancel: () => void;
@@ -40,7 +40,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
   inventoryItemId,
   siteId,
   uomSymbol,
-  allowDecimal,
+  decimals,
   tracking,
   onSuccess,
   onCancel,
@@ -50,7 +50,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
     resolver: (values, context, options) =>
       zodResolver(
         buildAddToLeSiteSchema(
-          { safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal },
+          { safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, decimals },
           defaultPriceControl,
         ),
       )(values, context, options),
@@ -74,7 +74,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
   return (
     <Form
       form={form}
-      schema={buildAddToLeSiteSchema({ safetyStock, reorderPoint, allowDecimal })}
+      schema={buildAddToLeSiteSchema({ safetyStock, reorderPoint, decimals })}
       mutation={addMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({
@@ -108,7 +108,7 @@ export const AddToLeSiteForm: React.FC<AddToLeSiteFormProps> = ({
           inventoryItemId,
           replenishment,
           uomSymbol,
-          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal }),
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, decimals }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

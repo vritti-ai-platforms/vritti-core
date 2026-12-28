@@ -7,6 +7,8 @@ import { CurrencyAmountDto, type CurrencyCode } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  decimalsMessage,
+  fitsDecimals,
   type InventoryItemSite,
   inventoryItemSites,
   inventoryItems,
@@ -92,7 +94,7 @@ export class InventoryItemSitesDomainService {
       dto.purchasingGroupId ??
       (dto.referenceSiteId ? await this.purchasingGroupAt(dto.inventoryItemId, dto.referenceSiteId) : null) ??
       defaultPurchasingGroupId;
-    const allowsDecimal = await this.repository.findUnitAllowsDecimal(dto.inventoryItemId);
+    const decimals = await this.repository.findUnitDecimals(dto.inventoryItemId);
     const { valuation, errors } = startingValuationOf(
       dto,
       await this.repository.findTracking(dto.inventoryItemId),
@@ -109,7 +111,7 @@ export class InventoryItemSitesDomainService {
       inventoryItemId: dto.inventoryItemId,
       siteId: dto.siteId,
       purchasingGroupId,
-      ...this.replenishmentOf(dto, allowsDecimal),
+      ...this.replenishmentOf(dto, decimals),
       ...valuation,
     });
     this.logger.log(`Added inventory item ${dto.inventoryItemId} to site ${entity.siteId}`);
@@ -143,7 +145,7 @@ export class InventoryItemSitesDomainService {
         errors.push({ field, message: 'Already carried at this site' });
         return [];
       }
-      const levelErrors = this.replenishmentErrors(item, target.uomAllowDecimal);
+      const levelErrors = this.replenishmentErrors(item, target.uomDecimals);
       if (levelErrors.length > 0) {
         errors.push({ field, message: this.rowLevelMessage(levelErrors, target.uomSymbol) });
         return [];
@@ -157,7 +159,7 @@ export class InventoryItemSitesDomainService {
         {
           inventoryItemId: item.inventoryItemId,
           purchasingGroupId,
-          ...this.replenishmentOf(item, target.uomAllowDecimal),
+          ...this.replenishmentOf(item, target.uomDecimals),
           ...starting.valuation,
         },
       ];
@@ -177,8 +179,8 @@ export class InventoryItemSitesDomainService {
   // Changes how a site replenishes the item: the method and, for a reorder point, its levels
   async update(dto: ReplenishmentDto): Promise<SuccessResponseDto> {
     const existing = await this.repository.findAtSiteOrThrow(dto.inventoryItemId, dto.siteId);
-    const allowsDecimal = await this.repository.findUnitAllowsDecimal(dto.inventoryItemId);
-    await this.repository.update(existing.id, this.replenishmentOf(dto, allowsDecimal));
+    const decimals = await this.repository.findUnitDecimals(dto.inventoryItemId);
+    await this.repository.update(existing.id, this.replenishmentOf(dto, decimals));
     this.logger.log(`Updated replenishment of item ${dto.inventoryItemId} at site ${existing.siteId}`);
     return { success: true, message: 'Replenishment updated.' };
   }
@@ -410,11 +412,11 @@ export class InventoryItemSitesDomainService {
   // reorder point above 0 and a maximum above the reorder point, each a whole number when the item's unit cannot be
   // split; manual replenishment keeps no levels; field messages name quantities as {{qty:<primary>}} and the primary
   // unit as {{primaryUnit}} for the quantity field to show in the unit being entered
-  replenishmentOf(levels: ReplenishmentLevels, allowsDecimal: boolean): Replenishment {
+  replenishmentOf(levels: ReplenishmentLevels, decimals: number): Replenishment {
     if (levels.replenishment === ReplenishmentMethodValues.MANUAL) {
       return { replenishment: levels.replenishment, safetyStock: null, reorderPoint: null, maxStock: null };
     }
-    const errors = this.replenishmentErrors(levels, allowsDecimal);
+    const errors = this.replenishmentErrors(levels, decimals);
     if (errors.length > 0) {
       throw new BadRequestException({
         label: 'Invalid Stock Levels',
@@ -509,7 +511,7 @@ export class InventoryItemSitesDomainService {
 
   // The level fields a reorder point leaves wrong, each with a message for its quantity field; none for manual
   // replenishment
-  private replenishmentErrors(levels: ReplenishmentLevels, allowsDecimal: boolean): FieldError[] {
+  private replenishmentErrors(levels: ReplenishmentLevels, decimals: number): FieldError[] {
     if (levels.replenishment === ReplenishmentMethodValues.MANUAL) return [];
     const { safetyStock, reorderPoint, maxStock } = levels;
     const errors: FieldError[] = [];
@@ -520,10 +522,8 @@ export class InventoryItemSitesDomainService {
     if (maxStock < reorderPoint) {
       errors.push({ field: 'maxStock', message: `Must be at least the reorder point ({{qty:${reorderPoint}}})` });
     }
-    if (!allowsDecimal) {
-      for (const [field, level] of Object.entries({ safetyStock, reorderPoint, maxStock })) {
-        if (!Number.isInteger(level)) errors.push({ field, message: 'Must come to a whole number of {{primaryUnit}}' });
-      }
+    for (const [field, level] of Object.entries({ safetyStock, reorderPoint, maxStock })) {
+      if (!fitsDecimals(level, decimals)) errors.push({ field, message: decimalsMessage('{{primaryUnit}}', decimals) });
     }
     return errors;
   }

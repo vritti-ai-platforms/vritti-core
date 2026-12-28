@@ -11,8 +11,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { BadRequestException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { InventoryTrackingValues } from '@/db/schema';
+import { InventoryTrackingValues, UomSizeKindValues } from '@/db/schema';
 import type { StockAdjustmentLineWithDisplayDto } from '../dto/entity/stock-adjustment-line-with-display.dto';
+
+// A line's quantity as it is entered; pieces only for an item counted in them
+type EnteredQuantity = { uomId: string; uomQty?: number; pieces?: number };
+
+type LineQuantity = { uomQty: number; primaryUomQty: number; packQty: number | null };
 
 // App-layer orchestrator for stock-adjustment line writes that need inventory-aggregate awareness.
 @Injectable()
@@ -35,7 +40,8 @@ export class StockAdjustmentsLinesService {
     data: {
       locationId: string;
       stockAdjustmentLotId?: string | null;
-      uomQty: number;
+      uomQty?: number;
+      pieces?: number;
       uomId: string;
     },
   ): Promise<CreateResponseDto<StockAdjustmentLineWithDisplayDto>> {
@@ -50,24 +56,25 @@ export class StockAdjustmentsLinesService {
     await this.validateUomId(adjustment, data.uomId);
     this.logger.log(`addOpeningLine [validateUomId] ${Date.now() - t0}ms`);
 
-    const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
-      adjustment.inventoryItemId,
-      data.uomId,
-      data.uomQty,
-    );
-    this.logger.log(`addOpeningLine [toPrimaryUomQuantity] ${Date.now() - t0}ms`);
-
     if (data.stockAdjustmentLotId) {
       await this.validateLotOwnership(adjustmentId, data.stockAdjustmentLotId);
       this.logger.log(`addOpeningLine [validateLotOwnership] ${Date.now() - t0}ms`);
     }
+
+    const { uomQty, pieces, ...placement } = data;
+    const held = await this.openingQuantity(adjustment, data.stockAdjustmentLotId ?? null, {
+      uomId: data.uomId,
+      uomQty,
+      pieces,
+    });
+    this.logger.log(`addOpeningLine [openingQuantity] ${Date.now() - t0}ms`);
 
     await this.inventoryItemSitesRepository.isAddedToSite(
       [adjustment.inventoryItemId],
       'inventoryItemId',
       adjustment.siteId,
     );
-    const line = await this.linesService.addOpeningLine(adjustment, { ...data, primaryUomQty });
+    const line = await this.linesService.addOpeningLine(adjustment, { ...placement, ...held });
     this.logger.log(`addOpeningLine [linesService.addOpeningLine] ${Date.now() - t0}ms`);
 
     return {
@@ -81,7 +88,8 @@ export class StockAdjustmentsLinesService {
     adjustmentId: string,
     data: {
       quantId: string;
-      uomQty: number;
+      uomQty?: number;
+      pieces?: number;
       uomId: string;
     },
   ): Promise<CreateResponseDto<StockAdjustmentLineWithDisplayDto>> {
@@ -89,17 +97,17 @@ export class StockAdjustmentsLinesService {
     const adjustment = await this.getAdjustmentContext(adjustmentId);
     await this.refuseTransitQuant(data.quantId);
     await this.validateUomId(adjustment, data.uomId);
-    const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
-      adjustment.inventoryItemId,
-      data.uomId,
-      data.uomQty,
-    );
+    const held = await this.changeQuantity(adjustment, data.quantId, data);
     await this.inventoryItemSitesRepository.isAddedToSite(
       [adjustment.inventoryItemId],
       'inventoryItemId',
       adjustment.siteId,
     );
-    const line = await this.linesService.addChangeLine(adjustment, { ...data, primaryUomQty });
+    const line = await this.linesService.addChangeLine(adjustment, {
+      quantId: data.quantId,
+      uomId: data.uomId,
+      ...held,
+    });
     return {
       success: true,
       message: `Line added to adjustment "${adjustment.code}" successfully.`,
@@ -114,6 +122,7 @@ export class StockAdjustmentsLinesService {
       locationId?: string;
       stockAdjustmentLotId?: string | null;
       uomQty?: number;
+      pieces?: number;
       uomId?: string;
     },
   ): Promise<SuccessResponseDto> {
@@ -127,14 +136,15 @@ export class StockAdjustmentsLinesService {
 
     if (data.uomId) await this.validateUomId(adjustment, data.uomId);
 
-    const primaryUomQty = await this.recomputePrimaryQtyForUpdate(
-      adjustment.inventoryItemId,
-      adjustmentId,
-      lineId,
-      data,
-    );
+    const { uomQty, pieces, ...placement } = data;
+    let held: LineQuantity | undefined;
+    if (uomQty !== undefined || pieces !== undefined || data.uomId || data.stockAdjustmentLotId !== undefined) {
+      const line = await this.linesService.findById(adjustmentId, lineId);
+      const lotId = data.stockAdjustmentLotId === undefined ? line.stockAdjustmentLotId : data.stockAdjustmentLotId;
+      held = await this.openingQuantity(adjustment, lotId, this.enteredOn(line, data), lineId);
+    }
 
-    await this.linesService.updateOpeningLine(adjustment, lineId, { ...data, primaryUomQty });
+    await this.linesService.updateOpeningLine(adjustment, lineId, { ...placement, ...held });
 
     return { success: true, message: 'Line updated successfully.' };
   }
@@ -145,6 +155,7 @@ export class StockAdjustmentsLinesService {
     data: {
       quantId?: string;
       uomQty?: number;
+      pieces?: number;
       uomId?: string;
     },
   ): Promise<SuccessResponseDto> {
@@ -154,14 +165,16 @@ export class StockAdjustmentsLinesService {
 
     if (data.uomId) await this.validateUomId(adjustment, data.uomId);
 
-    const primaryUomQty = await this.recomputePrimaryQtyForUpdate(
-      adjustment.inventoryItemId,
-      adjustmentId,
-      lineId,
-      data,
-    );
+    const { uomQty, pieces, ...source } = data;
+    let held: LineQuantity | undefined;
+    if (uomQty !== undefined || pieces !== undefined || data.uomId || data.quantId) {
+      const line = await this.linesService.findById(adjustmentId, lineId);
+      const quantId = data.quantId ?? line.quantId;
+      if (!quantId) throw new NotFoundException('Stock of the line not found.');
+      held = await this.changeQuantity(adjustment, quantId, this.enteredOn(line, data));
+    }
 
-    await this.linesService.updateChangeLine(adjustment, lineId, { ...data, primaryUomQty });
+    await this.linesService.updateChangeLine(adjustment, lineId, { ...source, ...held });
 
     return { success: true, message: 'Line updated successfully.' };
   }
@@ -195,19 +208,100 @@ export class StockAdjustmentsLinesService {
     return { success: true, message: 'Line removed successfully.' };
   }
 
-  // Recomputes the primary-qty snapshot when either uomQty or uomId changes; returns undefined otherwise so the domain
-  // update leaves the existing snapshot in place.
-  private async recomputePrimaryQtyForUpdate(
-    inventoryItemId: string,
-    adjustmentId: string,
-    lineId: string,
-    data: { uomQty?: number; uomId?: string },
-  ): Promise<number | undefined> {
-    if (data.uomQty === undefined && data.uomId === undefined) return undefined;
-    const existing = await this.linesService.findById(adjustmentId, lineId);
-    const effectiveQty = data.uomQty ?? existing.uomQty;
-    const effectiveUomId = data.uomId ?? existing.uomId;
-    return this.uomConversionsService.toPrimaryUomQuantity(inventoryItemId, effectiveUomId, effectiveQty);
+  // Returns what a line is entered as after a change: what the change names, else what the line has
+  private enteredOn(
+    line: StockAdjustmentLineDto,
+    change: { uomId?: string; uomQty?: number; pieces?: number },
+  ): EnteredQuantity {
+    return {
+      uomId: change.uomId ?? line.uomId,
+      uomQty: change.uomQty ?? line.uomQty,
+      pieces: change.pieces ?? line.packQty ?? undefined,
+    };
+  }
+
+  // Works out what an opening stock line holds: whole pieces of its lot for an item counted in them, else its quantity
+  // converted
+  private async openingQuantity(
+    adjustment: { id: string; inventoryItemId: string },
+    lotId: string | null,
+    entered: EnteredQuantity,
+    excludeLineId?: string,
+  ): Promise<LineQuantity> {
+    const unitByBatch = await this.uomConversionsService.findUnitByBatch(adjustment.inventoryItemId);
+    if (unitByBatch?.sizeKind !== UomSizeKindValues.PIECES_BY_BATCH) {
+      return this.convertedQuantity(adjustment.inventoryItemId, entered);
+    }
+    const lot = lotId === null ? null : await this.linesService.findUnplaced(adjustment.id, lotId, excludeLineId);
+    if (!lot) {
+      throw new ValidationException({
+        label: 'Lot Not Measured',
+        detail: `Pick the lot this line holds, with how many ${unitByBatch.symbol} it has and what they weigh.`,
+        errors: [{ field: 'stockAdjustmentLotId', message: 'Pick a measured lot' }],
+      });
+    }
+    const { quantity, primaryUomQty, pieces } = await this.uomConversionsService.countPieces(
+      adjustment.inventoryItemId,
+      { uomId: entered.uomId, quantity: entered.uomQty, pieces: entered.pieces, field: 'uomQty' },
+      lot.size,
+      lot.held,
+    );
+    return { uomQty: quantity, primaryUomQty, packQty: pieces };
+  }
+
+  // Works out what a change line moves: whole pieces at the stock's own weight for stock counted in them, or its weight
+  // alone when no piece moves, else its quantity converted
+  private async changeQuantity(
+    adjustment: { inventoryItemId: string },
+    quantId: string,
+    entered: EnteredQuantity,
+  ): Promise<LineQuantity> {
+    const quant = await this.quantsRepository.findByIdWithRefs(quantId);
+    if (!quant) throw new NotFoundException('Stock not found.');
+    if (quant.packUomId === null || quant.packQty === null) {
+      return this.convertedQuantity(adjustment.inventoryItemId, entered);
+    }
+    const inPieces = entered.uomId === quant.packUomId;
+    if (!inPieces && entered.pieces === 0) {
+      const { packQty: _packQty, ...weight } = await this.convertedQuantity(adjustment.inventoryItemId, {
+        uomId: entered.uomId,
+        uomQty: entered.uomQty,
+      });
+      return { ...weight, packQty: 0 };
+    }
+    const signed = inPieces ? entered.uomQty : entered.pieces;
+    const isTaken = signed !== undefined && signed < 0;
+    const { quantity, primaryUomQty, pieces } = await this.uomConversionsService.countPieces(
+      adjustment.inventoryItemId,
+      {
+        uomId: entered.uomId,
+        quantity: inPieces && signed !== undefined ? Math.abs(signed) : undefined,
+        pieces: inPieces || signed === undefined ? undefined : Math.abs(signed),
+        field: 'uomQty',
+      },
+      { uomId: quant.packUomId, uomQty: quant.packQty, primaryUomQty: quant.quantity },
+    );
+    return isTaken
+      ? { uomQty: -quantity, primaryUomQty: -primaryUomQty, packQty: -pieces }
+      : { uomQty: quantity, primaryUomQty, packQty: pieces };
+  }
+
+  // Converts a quantity not counted in pieces to the item's stock unit
+  private async convertedQuantity(inventoryItemId: string, entered: EnteredQuantity): Promise<LineQuantity> {
+    if (entered.uomQty === undefined || entered.pieces !== undefined) {
+      throw new ValidationException({
+        label: 'Not Counted in Pieces',
+        detail: 'This item is not counted in pieces of its own weight. Enter its quantity.',
+        errors: [{ field: 'uomQty', message: 'Enter the quantity' }],
+      });
+    }
+    const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
+      inventoryItemId,
+      entered.uomId,
+      entered.uomQty,
+      'uomQty',
+    );
+    return { uomQty: entered.uomQty, primaryUomQty, packQty: null };
   }
 
   private async getAdjustmentContext(adjustmentId: string) {

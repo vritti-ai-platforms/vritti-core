@@ -9,9 +9,12 @@ import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { formatISO, parseISO, subDays } from 'date-fns';
 import {
+  type ContentPrice,
+  type ContentPriceColumns,
   computeFreeQty,
   type LinePriceSource,
   LinePriceSourceValues,
+  NO_CONTENT_PRICE,
   PurchaseApprovalStatusValues,
   type PurchaseItem,
   type PurchaseItemAllocation,
@@ -19,6 +22,7 @@ import {
   type PurchaseWay,
   paidQtyToCover,
   purchaseItemAllocations,
+  roundUpToMultiple,
 } from '@/db/schema';
 import { PurchaseAllocationDto } from '../dto/entity/purchase-allocation.dto';
 import type { CreatePurchaseAllocationDto } from '../dto/request/create-purchase-allocation.dto';
@@ -61,9 +65,13 @@ export interface AllocationNeed {
   primaryUomSymbol: string;
   unitPrimaryQty: number;
   uomSymbol: string;
+  // The most decimals a quantity in the unit may have
+  uomDecimals: number;
+  // The step the supplier sells the unit in; null for any quantity
+  orderMultiple: number | null;
 }
 
-export interface QuotedAllocationTerms {
+export interface QuotedAllocationTerms extends ContentPriceColumns {
   id: string;
   purchaseItemId: string | null;
   uomId: string;
@@ -73,7 +81,7 @@ export interface QuotedAllocationTerms {
   schemeFreeQty: number | null;
 }
 
-export interface PreferredAllocation {
+export interface PreferredAllocation extends ContentPriceColumns {
   context: AllocationContext;
   uomId: string;
   quantity: AllocationQuantity;
@@ -89,7 +97,7 @@ export interface PreferredAllocation {
 // Where a list price comes from: the supplier's price in force, or what the site last ordered the item at
 export type ListPriceSource = typeof LinePriceSourceValues.PRICE_LIST | typeof LinePriceSourceValues.LAST_ORDER;
 
-export interface ListPrice {
+export interface ListPrice extends ContentPriceColumns {
   currencyCode: string;
   unitPrice: bigint;
   priceSource: ListPriceSource;
@@ -97,7 +105,7 @@ export interface ListPrice {
   schemeFreeQty: number | null;
 }
 
-export interface AllocationPricing {
+export interface AllocationPricing extends ContentPriceColumns {
   currencyCode: string;
   unitPrice: bigint | null;
   // Where the price came from; null when the list has none in force
@@ -133,7 +141,7 @@ export class PurchaseItemAllocationsDomainService {
   // otherwise in one of the supplier's currencies
   async create(
     context: AllocationContext,
-    dto: CreatePurchaseAllocationDto,
+    dto: CreatePurchaseAllocationDto & { contentPrice: ContentPrice | null },
     quantity: AllocationQuantity,
     need: AllocationNeed,
     placement: { defaultCurrencyCode: string; orderDate: string | null; listPrice: ListPrice | null },
@@ -161,6 +169,7 @@ export class PurchaseItemAllocationsDomainService {
       ...quantity,
       currencyCode,
       unitPrice,
+      ...(listPrice ? contentColumnsOf(listPrice) : enteredContentColumns(dto.contentPrice)),
       isManualPrice,
       priceSource: this.priceSourceOf(unitPrice, isManualPrice ? LinePriceSourceValues.MANUAL : listPrice?.priceSource),
       ...scheme,
@@ -200,6 +209,7 @@ export class PurchaseItemAllocationsDomainService {
           ...quantity,
           currencyCode: terms.currencyCode,
           unitPrice: terms.unitPrice,
+          ...contentColumnsOf(terms),
           priceSource: LinePriceSourceValues.QUOTATION,
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
@@ -229,6 +239,7 @@ export class PurchaseItemAllocationsDomainService {
           ...quantity,
           currencyCode,
           unitPrice,
+          ...contentColumnsOf(line),
           priceSource: this.priceSourceOf(unitPrice, line.priceSource),
           ...scheme,
           freePrimaryQty: this.freePrimaryQty(quantity, scheme),
@@ -249,7 +260,7 @@ export class PurchaseItemAllocationsDomainService {
   async update(
     context: AllocationContext,
     allocation: PurchaseItemAllocation,
-    dto: UpdatePurchaseAllocationDto,
+    dto: UpdatePurchaseAllocationDto & { contentPrice: ContentPrice | null },
     quantity: AllocationQuantity,
     need: AllocationNeed,
     repriced: AllocationPricing | null,
@@ -287,6 +298,9 @@ export class PurchaseItemAllocationsDomainService {
       ...quantity,
       currencyCode,
       unitPrice,
+      ...(dto.unitPrice !== undefined
+        ? enteredContentColumns(dto.contentPrice)
+        : contentColumnsOf(repriced ? repriced : allocation)),
       isManualPrice: dto.unitPrice !== undefined || allocation.isManualPrice,
       // A price entered now is by hand; a re-pricing takes the list's source; otherwise the price is as it was
       priceSource: this.priceSourceOf(
@@ -317,6 +331,7 @@ export class PurchaseItemAllocationsDomainService {
         orderDate,
         currencyCode: repriced.currencyCode,
         unitPrice: repriced.unitPrice,
+        ...contentColumnsOf(repriced),
         priceSource: this.priceSourceOf(repriced.unitPrice, repriced.priceSource),
         ...scheme,
         freePrimaryQty: this.freePrimaryQty(
@@ -424,12 +439,13 @@ export class PurchaseItemAllocationsDomainService {
     });
   }
 
-  // Converts the requested primary quantity to whole units of a quotation line: rounds up to the next whole unit and
-  // returns the primary quantity those units hold
+  // Converts the requested primary quantity to whole units of a quotation line: rounds up to the next whole unit, and to
+  // the supplier's next order multiple, and returns the primary quantity those units hold
   quotedQuantity(
     requestedPrimaryQty: number,
     primaryPerUnit: number,
     terms: Pick<QuotedAllocationTerms, 'schemeBuyQty' | 'schemeFreeQty'>,
+    orderMultiple: number | null,
   ): AllocationQuantity {
     if (primaryPerUnit <= 0) {
       throw new BadRequestException({
@@ -439,11 +455,14 @@ export class PurchaseItemAllocationsDomainService {
       });
     }
     const scheme = this.schemeOf(terms.schemeBuyQty, terms.schemeFreeQty);
-    const uomQty = paidQtyToCover(
-      new Decimal(requestedPrimaryQty).dividedBy(primaryPerUnit),
-      scheme.schemeBuyQty,
-      scheme.schemeFreeQty,
-      scheme.hasScheme,
+    const uomQty = roundUpToMultiple(
+      paidQtyToCover(
+        new Decimal(requestedPrimaryQty).dividedBy(primaryPerUnit),
+        scheme.schemeBuyQty,
+        scheme.schemeFreeQty,
+        scheme.hasScheme,
+      ),
+      orderMultiple,
     );
     return {
       uomQty: uomQty.toNumber(),
@@ -591,8 +610,8 @@ export class PurchaseItemAllocationsDomainService {
   }
 
   // Rejects an allocation whose paid and free quantity takes the item past its need, unless the item's other allocations
-  // fall short of it and one unit less would not reach it — the rounding up to a whole unit, or to the whole buy block a
-  // scheme's free goods come with, that reaches it (409)
+  // fall short of it and one unit less would not reach it — the rounding up to a whole unit, to the whole buy block a
+  // scheme's free goods come with, or to the supplier's order multiple, that reaches it (409)
   private async assertWithinNeed(
     context: AllocationContext,
     need: AllocationNeed,
@@ -605,11 +624,15 @@ export class PurchaseItemAllocationsDomainService {
     const left = Decimal.max(0, new Decimal(need.primaryQty).minus(others));
     const mostUnits =
       need.unitPrimaryQty > 0
-        ? paidQtyToCover(
-            left.dividedBy(need.unitPrimaryQty),
-            scheme.schemeBuyQty,
-            scheme.schemeFreeQty,
-            scheme.hasScheme,
+        ? roundUpToMultiple(
+            paidQtyToCover(
+              left.dividedBy(need.unitPrimaryQty),
+              scheme.schemeBuyQty,
+              scheme.schemeFreeQty,
+              scheme.hasScheme,
+              need.uomDecimals,
+            ),
+            need.orderMultiple,
           )
         : new Decimal(0);
     if (others.lt(need.primaryQty) && new Decimal(quantity.uomQty).lte(mostUnits)) return;
@@ -654,4 +677,14 @@ export class PurchaseItemAllocationsDomainService {
   private priceSourceOf(unitPrice: bigint | null, source: LinePriceSource | null | undefined): LinePriceSource | null {
     return unitPrice === null || !source ? null : source;
   }
+}
+
+// The content columns alone of a price that carries them
+function contentColumnsOf({ contentUomId, contentUnitPrice }: ContentPriceColumns): ContentPriceColumns {
+  return { contentUomId, contentUnitPrice };
+}
+
+// The columns of a price entered for the content, both empty for one entered for the goods themselves
+function enteredContentColumns(price: ContentPrice | null): ContentPriceColumns {
+  return price ? { contentUomId: price.uomId, contentUnitPrice: price.unitPrice } : NO_CONTENT_PRICE;
 }

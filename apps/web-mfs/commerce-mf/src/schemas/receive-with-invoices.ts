@@ -2,6 +2,7 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
+import { type BatchSize, type BatchUnit, batchSizeField, type ContentPrice } from './batch-size';
 import { exchangeRateField } from './exchange-rate';
 import { type PurchaseRef, requireForeignRate } from './purchases';
 import type { SupplierBillingHold } from './supplier-billing';
@@ -26,6 +27,7 @@ interface ReceiveWithInvoiceOpenLineBase {
   receivedQty: number;
   openQty: number;
   unitPrice: CurrencyValue;
+  contentPrice: ContentPrice | null;
   isPriced: boolean;
   orderBlockedReason: string | null;
 }
@@ -68,6 +70,9 @@ export interface ReceiveWithInvoiceLinePayload {
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyValue;
+  // Whether the unit price is for what the goods hold
+  pricedByContent: boolean;
+  size?: BatchSize;
   discountAmount?: CurrencyValue;
   taxAmount?: CurrencyValue;
   lotNumber?: string;
@@ -96,6 +101,7 @@ export interface ReceiveWithInvoicePayload {
 export interface ReceiveWithInvoiceLine {
   allocationId: string | null;
   purchaseOrderItemId: string;
+  inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   isLotTracked: boolean;
@@ -104,6 +110,11 @@ export interface ReceiveWithInvoiceLine {
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyValue;
+  // For a price of what the goods hold: that price, and how much of it the line is charged for
+  contentPrice: ContentPrice | null;
+  contentQty: number | null;
+  // What the batch was measured at, for an item with a unit whose size varies by batch
+  size: BatchSize | null;
   discountAmount: CurrencyValue;
   taxAmount: CurrencyValue;
   lotNumber: string | null;
@@ -163,9 +174,14 @@ const receiveWithInvoiceLineShape = {
   sourceId: z.uuid('Item is required'),
   allocationId: z.uuid().optional(),
   purchaseOrderItemId: z.uuid().optional(),
-  quantity: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
-  freeQty: zodNumericField({ required: 'Free quantity is required', min: 0 }),
+  quantity: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true, decimals: 3 }),
+  freeQty: zodNumericField({ required: 'Free quantity is required', min: 0, decimals: 3 }),
   unitPrice: requiredMoney('Unit price is required'),
+  pricedByContent: z.boolean(),
+  // For a price of what the goods hold: the unit it is measured in and how much of it the line has, kept to total it
+  contentUomSymbol: z.string().optional(),
+  contentQty: z.number().optional(),
+  size: z.custom<BatchSize>().optional(),
   discountAmount: zodCurrencyField({ optional: true }),
   taxAmount: zodCurrencyField({ optional: true }),
   lotNumber: z.string().trim().max(100, 'Batch must be at most 100 characters'),
@@ -175,13 +191,16 @@ const receiveWithInvoiceLineShape = {
   locationId: z.uuid().optional(),
 };
 
-// `findOpenLine` resolves the picked open line, so the quantity stays within what is left to receive of it and a
+// `findBatchUnit` is the picked item's unit whose size varies by batch, so its batch is measured. `findOpenLine`
+// resolves the picked open line, so the quantity stays within what is left to receive of it and a
 // lot-tracked item gets its batch and expiry, and its MRP where the user may set one
 export function buildReceiveWithInvoiceLineSchema({
   findOpenLine,
+  findBatchUnit,
   mrpRequired,
 }: {
   findOpenLine: (sourceId: string) => ReceiveWithInvoiceOpenLine | undefined;
+  findBatchUnit: () => BatchUnit | null | undefined;
   mrpRequired: boolean;
 }) {
   return z.object(receiveWithInvoiceLineShape).superRefine((line, ctx) => {
@@ -192,6 +211,13 @@ export function buildReceiveWithInvoiceLineSchema({
         code: 'custom',
         path: ['quantity'],
         message: `Cannot exceed what is left to receive (${openLine.openQty}).`,
+      });
+    }
+    for (const issue of batchSizeField(findBatchUnit()).safeParse(line.size).error?.issues ?? []) {
+      ctx.addIssue({
+        code: 'custom',
+        path: issue.path.length ? ['size', ...issue.path] : ['size', 'uomQty'],
+        message: issue.message,
       });
     }
     if (!openLine.isLotTracked) return;

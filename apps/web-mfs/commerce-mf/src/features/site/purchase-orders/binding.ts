@@ -65,6 +65,7 @@ export const binding: PurchaseOrdersBinding = {
   useDeliveryCosts: usePurchaseOrderDeliveryCosts,
   useAddDeliveryCost: readOnlyMutation(),
   useUpdateDeliveryCost: readOnlyMutation(),
+  useWorkOutDeliveryCostsAgain: readOnlyMutation(),
   useSetDeliveryCostReceiptPayee: readOnlyMutation(),
   useRemoveDeliveryCost: readOnlyMutation(),
   useRemoveScheduleLine: readOnlyMutation(),

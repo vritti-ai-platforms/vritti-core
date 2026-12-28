@@ -11,6 +11,7 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import {
   buildSupplierBillingItemLineSchema,
   invoiceableGoodsReceiptKey,
@@ -65,7 +66,7 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
           goodsReceiptLotId: line.goodsReceiptLotId,
           invoicedQty: line.invoicedQty ?? undefined,
           freeQty: line.freeQty ?? 0,
-          unitPrice: line.unitPrice,
+          unitPrice: line.contentPrice ? line.contentPrice.unitPrice : line.unitPrice,
           discountAmount: line.discountAmount,
           taxAmount: line.taxAmount,
           description: line.description ?? '',
@@ -108,7 +109,9 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
     form.setValue('goodsReceiptItemId', receipt.goodsReceiptItemId);
     form.setValue('goodsReceiptLotId', receipt.goodsReceiptLotId);
     if (line) return;
-    if (!form.getFieldState('unitPrice').isDirty) form.setValue('unitPrice', receipt.poUnitPrice);
+    if (!form.getFieldState('unitPrice').isDirty) {
+      form.setValue('unitPrice', receipt.contentPrice ? receipt.contentPrice.unitPrice : receipt.poUnitPrice);
+    }
     if (!form.getFieldState('invoicedQty').isDirty) form.setValue('invoicedQty', receipt.openQty);
   };
 
@@ -120,6 +123,8 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
     goodsReceiptLotId: data.goodsReceiptLotId ?? null,
     invoicedQty: data.invoicedQty,
     freeQty: data.freeQty,
+    // A batch ordered at a price of its content is invoiced by its content too
+    pricedByContent: !!receiptsByKey.get(data.receiptKey)?.contentPrice,
     unitPrice: data.unitPrice as CurrencyValue,
     discountAmount: data.discountAmount?.value ? data.discountAmount : undefined,
     taxAmount: data.taxAmount?.value ? data.taxAmount : undefined,
@@ -150,7 +155,12 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
             <DetailField className="px-4 py-2" label="Batch" type="string" mono value={picked.lotNumber} />
             <DetailField className="px-4 py-2" label="Expiry" type="date" value={picked.expiryDate} />
             <DetailField className="px-4 py-2" label="MRP" type="currency" value={invoiceLineMrp(picked)} />
-            <DetailField className="px-4 py-2" label="Order Price" type="currency" value={picked.poUnitPrice} />
+            <DetailField
+              className="px-4 py-2"
+              label="Order Price"
+              type="string"
+              value={<UnitPriceText unitPrice={picked.poUnitPrice} contentPrice={picked.contentPrice} />}
+            />
             <DetailField className="px-4 py-2" label={`Left to Invoice${unit}`} type="number" value={picked.openQty} />
             {picked.primaryUomSymbol !== picked.uomSymbol && (
               <DetailField
@@ -171,15 +181,27 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
             name="invoicedQty"
             label={`Invoiced Qty${unit}`}
             type="number"
+            decimals={3}
             positive
             nonZero
             placeholder="e.g. 20"
           />
-          <TextField name="freeQty" label={`Free Qty${unit}`} type="number" positive placeholder="e.g. 2" />
+          <TextField
+            name="freeQty"
+            label={`Free Qty${unit}`}
+            type="number"
+            decimals={3}
+            positive
+            placeholder="e.g. 2"
+          />
         </FormSection>
 
         <FormSection title="Amounts">
-          <CurrencyField name="unitPrice" label="Unit Price" currencyCode={invoice.currencyCode} />
+          <CurrencyField
+            name="unitPrice"
+            label={picked?.contentPrice ? `Price per ${picked.contentPrice.uomSymbol}` : 'Unit Price'}
+            currencyCode={invoice.currencyCode}
+          />
           <CurrencyField name="discountAmount" label="Discount" currencyCode={invoice.currencyCode} />
           <CurrencyField name="taxAmount" label="Tax" currencyCode={invoice.currencyCode} />
           <TextField name="description" label="Description" placeholder="As printed on the invoice" />

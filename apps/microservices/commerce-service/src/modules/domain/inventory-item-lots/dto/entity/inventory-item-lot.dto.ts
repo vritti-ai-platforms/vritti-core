@@ -1,6 +1,9 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { DisplayUnitRatios } from '@/db/schema';
-import type { InventoryItemLotWithStock } from '../../repositories/inventory-item-lots.repository';
+import type {
+  InventoryItemLotSize,
+  InventoryItemLotWithStock,
+} from '../../repositories/inventory-item-lots.repository';
 
 export class InventoryItemLotDto {
   id: string;
@@ -12,6 +15,10 @@ export class InventoryItemLotDto {
   stockedQuantity: number;
   reservedQuantity: number;
   availableQuantity: number;
+  // Pieces held, for an item counted in pieces of its own weight
+  packQty: number | null;
+  // What the batch was measured at, none for an item whose sizes are all fixed
+  size: InventoryItemLotSize | null;
   createdAt: string;
   updatedAt: string;
   displayUnitRatios: DisplayUnitRatios;
@@ -27,6 +34,8 @@ export class InventoryItemLotDto {
     dto.stockedQuantity = Number(row.stockedQuantity ?? 0);
     dto.reservedQuantity = Number(row.reservedQuantity ?? 0);
     dto.availableQuantity = dto.stockedQuantity - dto.reservedQuantity;
+    dto.packQty = row.packQty;
+    dto.size = row.size;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
     dto.displayUnitRatios = row.displayUnitRatios;

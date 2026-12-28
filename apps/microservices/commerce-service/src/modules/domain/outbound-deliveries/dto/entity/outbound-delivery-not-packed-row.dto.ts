@@ -8,6 +8,8 @@ export class OutboundDeliveryNotPackedRowDto {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
   locationName: string;
   locationPath: string | null;
   zoneName: string | null;
@@ -28,6 +30,8 @@ export class OutboundDeliveryNotPackedRowDto {
     dto.name = row.name;
     dto.sku = row.sku;
     dto.uomSymbol = row.uomSymbol;
+    dto.weighedQuantity = row.weighedQuantity;
+    dto.weighedUomSymbol = row.weighedUomSymbol;
     dto.locationName = row.locationName ?? '';
     dto.locationPath = row.locationPath;
     dto.zoneName = row.zoneName;

@@ -32,9 +32,9 @@ export const UpdateInboundDeliveryLineDialog: React.FC<UpdateInboundDeliveryLine
       buildUpdateInboundDeliveryLineSchema({
         min: line.receivedOnDeliveryQty,
         max: line.maxQuantity,
-        allowDecimal: line.allowDecimal,
+        decimals: line.decimals,
       }),
-    [line.receivedOnDeliveryQty, line.maxQuantity, line.allowDecimal],
+    [line.receivedOnDeliveryQty, line.maxQuantity, line.decimals],
   );
   const form = useForm<UpdateInboundDeliveryLineFormData>({
     resolver: zodResolver(schema),
@@ -55,7 +55,7 @@ export const UpdateInboundDeliveryLineDialog: React.FC<UpdateInboundDeliveryLine
         name="quantity"
         label={`Quantity${unit}`}
         type="number"
-        integer={!line.allowDecimal}
+        decimals={line.decimals}
         positive
         description={
           line.receivedOnDeliveryQty > 0

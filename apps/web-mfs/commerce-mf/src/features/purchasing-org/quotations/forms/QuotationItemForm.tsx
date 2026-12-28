@@ -9,8 +9,11 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
 import { priceScalesSection } from '@/components/suppliers/forms/priceScalesSection';
 import { useAddQuotationItem, useUpdateQuotationItem } from '@/hooks/purchasing-org/quotations';
+import { enteredUnitPrice, pricedPerSymbol } from '@/schemas/batch-size';
 import { InventoryItemMrpPickerModeValues } from '@/schemas/inventory-item-mrp';
 import { InventoryItemPickerModeValues } from '@/schemas/inventory-items';
 import {
@@ -19,7 +22,7 @@ import {
   type QuotationItemFormData,
   type QuotationItemPayload,
 } from '@/schemas/quotations';
-import { priceScalesPayload, SupplierItemPickerModeValues } from '@/schemas/suppliers';
+import { enteredScales, priceScalesPayload, SupplierItemPickerModeValues } from '@/schemas/suppliers';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
 import { type InventoryItemMrpOption, InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
@@ -56,20 +59,24 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
           inventoryItemId: item.inventoryItemId,
           uomId: item.uomId,
           supplierItemCode: item.supplierItemCode ?? '',
-          unitPrice: item.unitPrice,
+          ...enteredUnitPrice(item),
           mrp: item.mrp ?? undefined,
           mrpId: item.mrpId ?? undefined,
           schemeBuyQty: item.schemeBuyQty,
           schemeFreeQty: item.schemeFreeQty,
-          scales: item.scales,
+          scales: enteredScales(item.scales),
         }
-      : { supplierItemCode: '', scales: [] },
+      : { supplierItemCode: '', pricedByContent: false, scales: [] },
   });
   const scales = useFieldArray({ control: form.control, name: 'scales', keyName: '_key' });
   // The item scopes the unit choices; the unit names what the price and MRP are per
   const inventoryItemId = useWatch({ control: form.control, name: 'inventoryItemId' });
   const uomId = useWatch({ control: form.control, name: 'uomId' });
   const [unitLabel, setUnitLabel] = useState<string | undefined>(item?.uomSymbol);
+  const batchUnit = useBatchUnit(inventoryItemId);
+  const pricedByContent = useWatch({ control: form.control, name: 'pricedByContent' });
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, unitLabel);
+  const priceLabel = pricedPer ? `Price per ${pricedPer}` : 'Unit Price';
   // The supplier item picker stands for the line's item and unit, and the MRP picker for its MRP, so their errors show
   // on them
   const fieldMapping = {
@@ -84,6 +91,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
   const toPayload = (data: QuotationItemFormData): QuotationItemPayload => ({
     ...(canAddSupplierItems ? { supplierItemCode: data.supplierItemCode || null } : {}),
     unitPrice: data.unitPrice as QuotationItemPayload['unitPrice'],
+    pricedByContent: data.pricedByContent,
     mrp: data.mrp?.value ? (data.mrp as QuotationItemPayload['unitPrice']) : null,
     schemeBuyQty: data.schemeBuyQty ?? null,
     schemeFreeQty: data.schemeFreeQty ?? null,
@@ -101,12 +109,14 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
     form.setValue('inventoryItemId', option.additionals.inventoryItemId);
     form.setValue('uomId', option.additionals.uomId);
     setUnitLabel(option.additionals.symbol);
+    form.resetField('pricedByContent');
     clearMrp();
   };
 
   // A newly picked item starts without a unit
   const handleItemPick = () => {
     form.resetField('uomId');
+    form.resetField('pricedByContent');
     setUnitLabel(undefined);
     clearMrp();
   };
@@ -187,11 +197,8 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
         </FormSection>
 
         <FormSection title="Price">
-          <CurrencyField
-            name="unitPrice"
-            label={unitLabel ? `Price per ${unitLabel}` : 'Unit Price'}
-            currencyCode={currencyCode}
-          />
+          {batchUnit && <div className="col-span-2">{pricedByContentField(batchUnit)}</div>}
+          <CurrencyField name="unitPrice" label={priceLabel} currencyCode={currencyCode} />
           {canAddItemMrps ? (
             <CurrencyField name="mrp" label={mrpLabel} currencyCode={currencyCode} />
           ) : item || !inventoryItemId || !uomId ? (
@@ -228,6 +235,7 @@ export const QuotationItemForm: React.FC<QuotationItemFormProps> = ({
           onAdd: () => scales.append({ fromQty: null, unitPrice: undefined }),
           onRemove: scales.remove,
           currencyCode,
+          priceLabel,
         })}
 
         <FormSection title="Free Goods Scheme">

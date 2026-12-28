@@ -8,6 +8,7 @@ beforeAll(() => Logger.overrideLogger(false));
 function setup(hasFigures: boolean) {
   const update = jest.fn().mockResolvedValue({ id: 'paracetamol', name: 'Paracetamol' });
   const repository = {
+    findFigureUnits: jest.fn().mockResolvedValue(new Map()),
     findById: jest
       .fn()
       .mockResolvedValue({ id: 'paracetamol', name: 'Paracetamol', uomId: 'tab', displayUomId: 'tab' }),

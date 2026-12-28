@@ -15,7 +15,6 @@ import type { LocationFillDto } from '../dto/entity/location-fill.dto';
 import type {
   FillQuantRow,
   FillStorageTypeLimit,
-  FillUomFactorSource,
   FillUsageRule,
   LocationFillInputs,
 } from '../dto/entity/location-fill-inputs.dto';
@@ -446,22 +445,12 @@ export class LocationsDomainService {
   async findFillInputs(locationIds: string[]): Promise<LocationFillInputs> {
     const members = await this.locationsRepository.findFillMembers(locationIds);
     const quants = await this.locationsRepository.findFillQuants([...new Set(members.map((m) => m.locationId))]);
-    const packUomPairs = new Map<string, { inventoryItemId: string; uomId: string }>();
-    for (const quant of quants) {
-      if (quant.packUomId) {
-        packUomPairs.set(`${quant.inventoryItemId}:${quant.packUomId}`, {
-          inventoryItemId: quant.inventoryItemId,
-          uomId: quant.packUomId,
-        });
-      }
-    }
     return {
       locationIds,
       members,
       quants,
       storageTypeIds: [...new Set(members.flatMap((m) => (m.storageTypeId ? [m.storageTypeId] : [])))],
       inventoryItemIds: [...new Set(quants.map((q) => q.inventoryItemId))],
-      packUomPairs: [...packUomPairs.values()],
     };
   }
 
@@ -471,7 +460,6 @@ export class LocationsDomainService {
     inputs: LocationFillInputs,
     limits: FillStorageTypeLimit[],
     rules: FillUsageRule[],
-    factors: FillUomFactorSource,
   ): Map<string, LocationFillDto> {
     const limitById = new Map(limits.map((limit) => [limit.id, limit]));
     const usageByItemType = new Map(
@@ -506,7 +494,6 @@ export class LocationsDomainService {
           quantsByLocation.get(member.locationId) ?? [],
           member.storageTypeId,
           usageByItemType,
-          factors,
         );
         capacitySum = capacitySum.plus(totals.capacity);
         weightUsed = weightUsed.plus(totals.weight);
@@ -592,14 +579,12 @@ export class LocationsDomainService {
     LocationRoleValues.TRANSIT,
   ];
 
-  // Sums one storage location's quants: each quant splits into whole packs and loose primary units; capacity counts
-  // packs × usage(pack) + loose × usage(primary), weight and volume take the pack's own figure (or factor × the primary
-  // unit's) per pack plus the primary unit's per loose unit; a missing usage or figure marks the item unconfigured
+  // Sums one storage location's quants: capacity by each item's usage of a stock unit, weight and volume by its stock
+  // unit's figures, or its pieces' own when only those are kept; a missing usage or figure marks the item unconfigured
   private static measureLocation(
     quants: FillQuantRow[],
     storageTypeId: string | null,
     usageByItemType: Map<string, Decimal>,
-    factors: FillUomFactorSource,
   ): MeasureTotals {
     const totals: MeasureTotals = {
       capacity: new Decimal(0),
@@ -609,57 +594,31 @@ export class LocationsDomainService {
     };
 
     for (const quant of quants) {
-      const quantity = new Decimal(quant.quantity);
-      const packFactor =
-        quant.packUomId && quant.packUomId !== quant.primaryUomId
-          ? factors.get(quant.inventoryItemId, quant.packUomId)
-          : undefined;
-      const packs = packFactor ? quantity.dividedBy(packFactor).floor() : new Decimal(0);
-      const loose = packFactor ? quantity.minus(packs.times(packFactor)) : quantity;
-
       const usage = storageTypeId ? usageByItemType.get(`${quant.inventoryItemId}:${storageTypeId}`) : undefined;
-      if (usage) {
-        const packUsage = packFactor ? usage.times(packFactor) : new Decimal(0);
-        totals.capacity = totals.capacity.plus(packs.times(packUsage)).plus(loose.times(usage));
-      } else {
-        totals.unconfiguredItemIds.add(quant.inventoryItemId);
-      }
+      if (usage) totals.capacity = totals.capacity.plus(usage.times(quant.quantity));
+      else totals.unconfiguredItemIds.add(quant.inventoryItemId);
 
-      const weight = LocationsDomainService.measure(packs, loose, packFactor, quant.packWeight, quant.primaryWeight);
+      const weight = LocationsDomainService.measure(quant, quant.primaryWeight, quant.packWeight);
       if (weight) totals.weight = totals.weight.plus(weight);
       else totals.unconfiguredItemIds.add(quant.inventoryItemId);
 
-      const volume = LocationsDomainService.measure(packs, loose, packFactor, quant.packVolume, quant.primaryVolume);
+      const volume = LocationsDomainService.measure(quant, quant.primaryVolume, quant.packVolume);
       if (volume) totals.volume = totals.volume.plus(volume);
       else totals.unconfiguredItemIds.add(quant.inventoryItemId);
     }
     return totals;
   }
 
-  // Weighs (or measures) packs and loose units; undefined when a figure the quant needs is not maintained
+  // Weighs (or measures) a quant by its stock unit's figure, which knows what its pieces really weigh, else by its
+  // pieces' usual one; undefined when neither is kept
   private static measure(
-    packs: Decimal,
-    loose: Decimal,
-    packFactor: Decimal | undefined,
-    packValue: number | null,
+    quant: FillQuantRow,
     primaryValue: number | null,
+    packValue: number | null,
   ): Decimal | undefined {
-    let total = new Decimal(0);
-    if (packs.greaterThan(0)) {
-      const perPack =
-        packValue != null
-          ? new Decimal(packValue)
-          : primaryValue != null && packFactor
-            ? packFactor.times(primaryValue)
-            : undefined;
-      if (!perPack) return undefined;
-      total = total.plus(packs.times(perPack));
-    }
-    if (loose.greaterThan(0)) {
-      if (primaryValue == null) return undefined;
-      total = total.plus(loose.times(primaryValue));
-    }
-    return total;
+    if (primaryValue !== null) return new Decimal(quant.quantity).times(primaryValue);
+    if (packValue !== null && quant.packQty !== null) return new Decimal(quant.packQty).times(packValue);
+    return undefined;
   }
 
   // Recomputes the effective storage type down a subtree from its root's new type: a location that overrides keeps

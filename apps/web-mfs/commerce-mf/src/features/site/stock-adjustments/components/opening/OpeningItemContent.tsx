@@ -21,6 +21,7 @@ export const OpeningItemContent = ({ adjustment, isDraft }: OpeningItemContentPr
     <PageContent>
       <LotsTreePanel
         adjustmentId={adjustment.id}
+        inventoryItemId={adjustment.inventoryItemId}
         isDraft={isDraft}
         selectedId={selectedLineId ?? selectedLotId}
         onSelect={(sel) => {

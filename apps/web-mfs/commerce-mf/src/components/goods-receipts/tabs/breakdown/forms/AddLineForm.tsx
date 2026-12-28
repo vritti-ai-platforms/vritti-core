@@ -20,7 +20,9 @@ interface AddLineFormProps {
   inventoryItemId: string;
   goodsReceiptLotId: string | null;
   tracking: InventoryTracking;
-  allowDecimal: boolean;
+  decimals: number;
+  // Counted in pieces but received in another unit, so its pieces are asked for and its quantity follows from the batch
+  byPieces: boolean;
   undistributedQty: number;
   onSuccess: () => void;
   onCancel: () => void;
@@ -34,7 +36,8 @@ export const AddLineForm: React.FC<AddLineFormProps> = ({
   inventoryItemId,
   goodsReceiptLotId,
   tracking,
-  allowDecimal,
+  decimals,
+  byPieces,
   undistributedQty,
   onSuccess,
   onCancel,
@@ -43,8 +46,8 @@ export const AddLineForm: React.FC<AddLineFormProps> = ({
   const isSerialTracked =
     tracking === InventoryTrackingValues.SERIAL || tracking === InventoryTrackingValues.LOT_SERIAL;
   const schema = useMemo(
-    () => buildGoodsReceiptLineSchema({ allowDecimal, max: undistributedQty }),
-    [allowDecimal, undistributedQty],
+    () => buildGoodsReceiptLineSchema({ decimals, byPieces, max: undistributedQty }),
+    [decimals, byPieces, undistributedQty],
   );
   const form = useForm<GoodsReceiptLineFormData>({
     resolver: zodResolver(schema),
@@ -61,7 +64,7 @@ export const AddLineForm: React.FC<AddLineFormProps> = ({
       transformSubmit={(data) => ({
         goodsReceiptLotId,
         locationId: data.locationId,
-        quantity: data.quantity,
+        ...(byPieces ? { pieces: data.pieces } : { quantity: data.quantity }),
       })}
     >
       <LocationSelector
@@ -73,19 +76,23 @@ export const AddLineForm: React.FC<AddLineFormProps> = ({
         excludeUsedOnGoodsReceiptItemId={itemId}
         goodsReceiptLotId={goodsReceiptLotId ?? undefined}
       />
-      <TextField
-        name="quantity"
-        label="Quantity"
-        type="number"
-        positive
-        integer={!allowDecimal}
-        max={undistributedQty}
-        description={
-          isSerialTracked
-            ? 'The line is balanced once this many serials have been added.'
-            : `${fmt.number(undistributedQty).primary} still to put away`
-        }
-      />
+      {byPieces ? (
+        <TextField name="pieces" label="Pieces" type="number" positive integer />
+      ) : (
+        <TextField
+          name="quantity"
+          label="Quantity"
+          type="number"
+          positive
+          decimals={decimals}
+          max={undistributedQty}
+          description={
+            isSerialTracked
+              ? 'The line is balanced once this many serials have been added.'
+              : `${fmt.number(undistributedQty).primary} still to put away`
+          }
+        />
+      )}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

@@ -1,4 +1,5 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { ContentPriceViewDto } from '../../../uom-conversions/dto/entity/content-price-view.dto';
 import type { SupplierQuotationItemRow, SupplierQuotationRow } from '../../repositories/supplier-quotations.repository';
 
 export const SupplierQuotationStatusValues = {
@@ -65,12 +66,14 @@ export class SupplierQuotationItemDto {
   supplierItemCode: string | null;
   uomSymbol: string;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   mrpId: string | null;
   mrp: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   // The quoted price's quantity breaks, lowest quantity first
-  scales: { fromQty: number; unitPrice: CurrencyAmountDto }[];
+  scales: { fromQty: number; unitPrice: CurrencyAmountDto; contentUnitPrice: CurrencyAmountDto | null }[];
 
   static from(row: SupplierQuotationItemRow): SupplierQuotationItemDto {
     const dto = new SupplierQuotationItemDto();
@@ -81,6 +84,7 @@ export class SupplierQuotationItemDto {
     dto.supplierItemCode = row.supplierItemCode ?? null;
     dto.uomSymbol = row.uomSymbol;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, row.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, row.currencyCode);
     dto.mrpId = row.matchingMrpId;
     dto.mrp = row.mrp !== null ? CurrencyAmountDto.from(row.mrp, row.currencyCode) : null;
     dto.schemeBuyQty = row.schemeBuyQty ?? null;
@@ -88,6 +92,10 @@ export class SupplierQuotationItemDto {
     dto.scales = row.scales.map((scale) => ({
       fromQty: scale.fromQty,
       unitPrice: CurrencyAmountDto.from(BigInt(scale.unitPrice), row.currencyCode),
+      contentUnitPrice:
+        scale.contentUnitPrice === null
+          ? null
+          : CurrencyAmountDto.from(BigInt(scale.contentUnitPrice), row.currencyCode),
     }));
     return dto;
   }

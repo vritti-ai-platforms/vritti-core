@@ -9,13 +9,13 @@ import {
   type UomSelectSort,
   type UomSelectSource,
 } from '@/schemas/uom';
-import type { UomMeasure } from '@/schemas/uom-dimensions';
+import type { StandardMeasure } from '@/schemas/uom-measures';
 
-const ADDITIONAL_KEYS = 'symbol,allowDecimal' as const;
+const ADDITIONAL_KEYS = 'symbol,decimals' as const;
 
 const ITEM_UNIT_KEYS = `${ADDITIONAL_KEYS},primaryUomQty,uomQty` as const;
 
-const FIELD_KEYS = { valueKey: 'id', labelKey: 'name', groupIdKey: 'dimensionId' } as const;
+const FIELD_KEYS = { valueKey: 'id', labelKey: 'name', groupIdKey: 'measureId' } as const;
 
 export type UomOption = SelectedOption<UomSelectFields, typeof ADDITIONAL_KEYS>;
 
@@ -33,10 +33,10 @@ type UnitProps<TKeys extends string, TClearable extends boolean> = SelectorProps
 export type UomSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
   | (UnitProps<TKeys, TClearable> & {
       mode?: typeof UomPickerModeValues.UNITS;
-      dimensionId?: string;
+      measureId?: string;
       kind?: UomKind;
-      // Only the units of the organization's weights, or of its volumes
-      measure?: UomMeasure;
+      // Only the units of weight, volume or length
+      measure?: StandardMeasure;
       excludeId?: string;
     })
   | (SelectorProps<
@@ -81,7 +81,7 @@ const ITEM_UNITS_DEFAULTS: SelectorDefaults<
   fieldKeys: { ...FIELD_KEYS, additionalKeys: ITEM_UNIT_KEYS },
 };
 
-// Picks a unit, grouped by dimension, from the mode's list: units, an item's units, or a supplier's or quotation's
+// Picks a unit, grouped by measure, from the mode's list: units, an item's units, or a supplier's or quotation's
 export function UomSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: UomSelectorProps<TKeys, TClearable>,
 ) {
@@ -147,7 +147,7 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       />
     );
   }
-  const { mode, dimensionId, kind, measure, excludeId, fieldKeys, ...rest } = props;
+  const { mode, measureId, kind, measure, excludeId, fieldKeys, ...rest } = props;
   return (
     <Select<UomSelectFields, SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>, UomSelectSource, TClearable, UomSelectSort>
       label="Unit of Measure"
@@ -158,7 +158,7 @@ export function UomSelector<TKeys extends string = never, TClearable extends boo
       optionsEndpoint="commerce-api/select-api/uom"
       params={{
         mode: UomPickerModeValues.UNITS,
-        ...(dimensionId ? { dimensionId } : {}),
+        ...(measureId ? { measureId } : {}),
         ...(kind ? { kind } : {}),
         ...(measure ? { measure } : {}),
         ...(excludeId ? { excludeIds: excludeId } : {}),

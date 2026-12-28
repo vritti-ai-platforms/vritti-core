@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsUUID } from 'class-validator';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsUUID } from 'class-validator';
 
 export class UpdateOpeningLineDto {
   @IsUUID('7')
@@ -20,6 +20,11 @@ export class UpdateOpeningLineDto {
   @IsOptional()
   @IsNumber()
   uomQty?: number;
+
+  // How many whole pieces, for an item counted in pieces of its own weight and entered in another unit
+  @IsOptional()
+  @IsInt()
+  pieces?: number;
 
   @IsOptional()
   @IsUUID('7')

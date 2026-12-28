@@ -11,7 +11,7 @@ export interface AppliedPropertyRow {
   code: string;
   name: string;
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
   allowsOtherValues: boolean;
@@ -70,7 +70,7 @@ export class OfferingPropertyDto {
   code: string;
   name: string;
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
   allowsOtherValues: boolean;
@@ -94,7 +94,7 @@ export class OfferingPropertyDto {
     dto.code = property.code;
     dto.name = property.name;
     dto.type = property.type;
-    dto.uomDimensionId = property.uomDimensionId;
+    dto.measureId = property.measureId;
     dto.decimalPlaces = property.decimalPlaces;
     dto.isMultiValued = property.isMultiValued;
     dto.allowsOtherValues = property.allowsOtherValues;

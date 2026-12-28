@@ -22,6 +22,8 @@ export const supplierItemPurchasingData = commerceSchema.table(
       .references(() => supplierItems.id, { onDelete: 'cascade' }),
     leadTimeDays: integer('lead_time_days'),
     minOrderQuantity: decimal('min_order_quantity', { precision: 12, scale: 3, mode: 'number' }),
+    // The step the supplier sells the item in, in the supplier item's unit: an order is a whole number of these
+    orderMultiple: decimal('order_multiple', { precision: 12, scale: 3, mode: 'number' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -38,6 +40,7 @@ export const supplierItemPurchasingData = commerceSchema.table(
     index('idx_supplier_item_purchasing_data_purchasing_org').on(table.purchasingOrganizationId),
     check('supplier_item_purchasing_data_lead_time_chk', sql`${table.leadTimeDays} between 0 and 365`),
     check('supplier_item_purchasing_data_min_order_chk', sql`${table.minOrderQuantity} > 0`),
+    check('supplier_item_purchasing_data_order_multiple_chk', sql`${table.orderMultiple} > 0`),
     ...purchasingOrgOwnedPolicies({ siteRows: true, siteWrites: true }),
   ],
 );

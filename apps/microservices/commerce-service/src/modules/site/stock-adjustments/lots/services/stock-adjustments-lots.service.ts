@@ -2,12 +2,14 @@ import { InventoryItemLotsDomainService } from '@domain/inventory-item-lots/serv
 import { StockAdjustmentLotsDomainRepository } from '@domain/stock-adjustment-lots/repositories/stock-adjustment-lots.repository';
 import { StockAdjustmentLotsDomainService } from '@domain/stock-adjustment-lots/services/stock-adjustment-lots.service';
 import { StockAdjustmentsDomainService } from '@domain/stock-adjustments/services/stock-adjustments.service';
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
+import type { BatchSizeDto } from '@domain/uom-conversions/dto/request/batch-size.dto';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import type { DisplayUnitRatios, InventoryItemLot } from '@/db/schema';
+import type { DisplayUnitRatios, InventoryItemLot, StockAdjustmentLot } from '@/db/schema';
 import type {
   StockAdjustmentLotDetailWithDisplayDto,
   StockAdjustmentLotDisplayDto,
@@ -31,7 +33,13 @@ export class StockAdjustmentsLotsService {
 
   async addLot(
     adjustmentId: string,
-    data: { lotNumber: string; manufacturingDate?: string | null; expiryDate: string; mrp?: bigint | null },
+    data: {
+      lotNumber: string;
+      manufacturingDate?: string | null;
+      expiryDate: string;
+      mrp?: bigint | null;
+      size?: BatchSizeDto;
+    },
   ): Promise<CreateResponseDto<{ id: string; lotNumber: string }>> {
     const adjustment = await this.adjustmentsService.findById(adjustmentId);
     const trimmed = data.lotNumber;
@@ -44,13 +52,21 @@ export class StockAdjustmentsLotsService {
         });
       }
     }
-    return this.lotsService.addLot(adjustment, data);
+    const { size, ...lot } = data;
+    const measured = await this.uomConversionsService.measureBatch(adjustment.inventoryItemId, size ?? null);
+    return this.lotsService.addLot(adjustment, lot, measured);
   }
 
   async updateLot(
     adjustmentId: string,
     lotId: string,
-    data: { lotNumber?: string; manufacturingDate?: string | null; expiryDate?: string; mrp?: bigint | null },
+    data: {
+      lotNumber?: string;
+      manufacturingDate?: string | null;
+      expiryDate?: string;
+      mrp?: bigint | null;
+      size?: BatchSizeDto;
+    },
   ): Promise<StockAdjustmentLotWithDisplayDto> {
     const adjustment = await this.adjustmentsService.findById(adjustmentId);
     if (data.lotNumber) {
@@ -65,7 +81,14 @@ export class StockAdjustmentsLotsService {
         });
       }
     }
-    const { displayUnitRatios, ...lot } = await this.lotsService.updateLot(adjustment, lotId, data);
+    const { size, ...changes } = data;
+    const measured = size && (await this.uomConversionsService.measureBatch(adjustment.inventoryItemId, size));
+    const { displayUnitRatios, ...lot } = await this.lotsService.updateLot(
+      adjustment,
+      lotId,
+      changes,
+      measured ?? undefined,
+    );
     return { ...lot, display: this.toDisplay(lot.totalQuantity, displayUnitRatios) };
   }
 
@@ -108,6 +131,7 @@ export class StockAdjustmentsLotsService {
         expiryDate: sa.expiryDate,
         mrp: sa.mrp ?? null,
         mrpCurrencyCode: sa.mrp != null ? leCurrencyCode : null,
+        size: await this.lotSizeOf(inventoryItemId, sa),
       });
       await this.lotsRepository.setResolvedLotId(lotId, inserted.id);
       this.logger.log(`Resolved draft lot ${lotId} → inventory lot ${inserted.id}`);
@@ -119,6 +143,13 @@ export class StockAdjustmentsLotsService {
   async removeLot(adjustmentId: string, lotId: string): Promise<SuccessResponseDto> {
     const adjustment = await this.adjustmentsService.findById(adjustmentId);
     return this.lotsService.removeLot(adjustment, lotId);
+  }
+
+  // Returns what a draft lot was measured at, refusing one added before its item was measured by batch
+  private async lotSizeOf(inventoryItemId: string, lot: StockAdjustmentLot): Promise<MeasuredBatchDto | null> {
+    const { uomQty, primaryUomQty } = lot;
+    const entered = uomQty === null || primaryUomQty === null ? null : { uomQty, primaryUomQty };
+    return this.uomConversionsService.measureBatch(inventoryItemId, entered);
   }
 
   // Expresses a lot's total primary quantity in the item's display unit

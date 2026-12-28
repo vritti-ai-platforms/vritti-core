@@ -1,35 +1,35 @@
 import { ORG_UOM } from '@vritti/commerce-permissions/uom';
 import { PushNavigator, type PushScreenConfig } from '@vritti/quantum-ui-native/PushNavigator';
 import { ScreenHeader } from '@vritti/quantum-ui-native/ScreenHeader';
-// Side-effect: registers this feature's Apollo cache policies (uomDimension by-id read redirect) at module eval.
+// Side-effect: registers how measures are identified in the Apollo cache, before any screen queries.
 import './cache';
-import { UomDimensionDetail } from './screens/UomDimensionDetailScreen';
-import { UomDimensionsList } from './screens/UomDimensionsListScreen';
+import { UomMeasureDetail } from './screens/UomMeasureDetailScreen';
+import { UomMeasuresList } from './screens/UomMeasuresListScreen';
 import type { UomRoute } from './types';
 
 const screens: ReadonlyArray<PushScreenConfig<UomRoute>> = [
   {
-    name: 'UomDimensionsList',
-    component: UomDimensionsList,
+    name: 'UomMeasuresList',
+    component: UomMeasuresList,
     header: () => (
       <ScreenHeader
         title="Units of Measure"
-        subtitle="Manage measurement dimensions"
+        subtitle="What you weigh, measure and pack in"
         searchable
-        searchPlaceholder="Search dimensions"
-        createLabel="Add dimension"
+        searchPlaceholder="Search measures"
+        createLabel="Add measure"
         createPermission={ORG_UOM.dim.add}
       />
     ),
   },
   {
-    name: 'UomDimensionDetail',
-    component: UomDimensionDetail,
+    name: 'UomMeasureDetail',
+    component: UomMeasureDetail,
     headerShown: true,
-    title: 'Dimension ',
+    title: 'Units',
   },
 ];
 
 export default function UomScreen() {
-  return <PushNavigator<UomRoute> initialRoute="UomDimensionsList" screens={screens} />;
+  return <PushNavigator<UomRoute> initialRoute="UomMeasuresList" screens={screens} />;
 }

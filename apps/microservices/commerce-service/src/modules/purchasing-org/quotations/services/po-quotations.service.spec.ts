@@ -8,6 +8,7 @@ import type {
 } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import type { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import type { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
+import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Logger } from '@nestjs/common';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { SupplierQuotationPostingChangeKindValues } from '@/db/schema';
@@ -34,6 +35,9 @@ const line = (inventoryItemId: string, inventoryItemName: string, overrides: Rec
   uomSymbol: 'strip',
   supplierItemCode: null,
   unitPrice: 2500n,
+  contentUomId: null,
+  contentUnitPrice: null,
+  contentUomSymbol: null,
   currencyCode: 'INR',
   mrp: null,
   matchingMrpId: null,
@@ -135,6 +139,10 @@ describe('PoQuotationsService.post', () => {
         ),
       } as unknown as InventoryItemMrpsDomainService,
       settings(rules),
+      {
+        assertQuantitiesFit: jest.fn(),
+        priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      } as unknown as UomConversionsDomainService,
     );
     return { service, post, postQuotationPrices, applyQuotedItem, findOrRecordQuoted };
   }
@@ -361,6 +369,10 @@ describe('PoQuotationsService.findById', () => {
       } as unknown as InventoryItemsDomainService,
       {} as InventoryItemMrpsDomainService,
       settings({}),
+      {
+        assertQuantitiesFit: jest.fn(),
+        priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      } as unknown as UomConversionsDomainService,
     );
     const detail = await service.findById('q-1');
     expect(detail.problemLineCount).toBe(1);
@@ -401,6 +413,10 @@ describe('PoQuotationsService.removePosting', () => {
       {} as InventoryItemsDomainService,
       { deleteQuotedIfUnused: deleteMrp } as unknown as InventoryItemMrpsDomainService,
       settings({}),
+      {
+        assertQuantitiesFit: jest.fn(),
+        priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      } as unknown as UomConversionsDomainService,
     );
     return { service, restoreQuotedCode, deleteItem, deleteMrp, removePosting };
   }
@@ -447,6 +463,10 @@ describe('PoQuotationsService.addItem MRP', () => {
         ),
       } as unknown as InventoryItemMrpsDomainService,
       settings(rules),
+      {
+        assertQuantitiesFit: jest.fn(),
+        priceAtUsualContent: jest.fn((_itemId, _uomId, entered) => Promise.resolve({ ...entered, contentPrice: null })),
+      } as unknown as UomConversionsDomainService,
     );
     return { service, addItem };
   }
@@ -469,8 +489,8 @@ describe('PoQuotationsService.addItem MRP', () => {
       ],
     });
     expect(addItem).toHaveBeenCalledWith(quotation, expect.anything(), expect.anything(), 'INR', null, [
-      { fromQty: 100, unitPrice: '900' },
-      { fromQty: 500, unitPrice: '850' },
+      { fromQty: 100, unitPrice: '900', contentUnitPrice: null },
+      { fromQty: 500, unitPrice: '850', contentUnitPrice: null },
     ]);
     await expect(
       service.addItem({ ...lineFields, scales: [{ fromQty: 100, unitPrice: { currency: 'USD', value: '9.00' } }] }),

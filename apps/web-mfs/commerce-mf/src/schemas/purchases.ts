@@ -3,16 +3,18 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import {
+  entryDecimals,
   PRIMARY_UNIT_PLACEHOLDER,
   type QuantityUnit,
   quantityPlaceholder,
-  takesDecimals,
   unitSize,
 } from '@vritti/quantum-ui/QuantityField';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ContentPrice } from '@/schemas/batch-size';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import { paidQtyToCover } from '@/utils/freeQty';
+import { isWholeMultiple, roundUpToMultiple } from '@/utils/orderMultiple';
 import { exchangeRateField } from './exchange-rate';
 import type { GoodsReceiptStatus } from './goods-receipts';
 import type { InboundDeliverySource, InboundDeliveryStatus } from './inbound-deliveries';
@@ -364,6 +366,8 @@ export interface PurchaseAllocation {
   uomQty: number;
   primaryUomQty: number;
   unitPrice: CurrencyValue;
+  // Set for a price of the content; the unit price is then what it comes to at the usual content
+  contentPrice: ContentPrice | null;
   isPriced: boolean;
   // Where the price came from; null while unpriced
   priceSource: LinePriceSource | null;
@@ -710,7 +714,7 @@ export interface PurchaseItemView extends PurchaseItem {
   siteCode: string;
   categoryName: string;
   taxClassName: string;
-  primaryUomAllowDecimal: boolean;
+  primaryUomDecimals: number;
   problems: PurchaseItemProblem[];
   // The earliest of its suppliers' order-by dates; none until it is allocated
   orderBy: string | null;
@@ -1006,6 +1010,7 @@ export interface AddPurchaseAllocationPayload {
   // In the item's primary unit; the server reads it in uomId, which must take it exactly
   primaryQty: number;
   unitPrice?: CurrencyValue;
+  pricedByContent?: boolean;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
   orderDate?: string;
@@ -1027,6 +1032,7 @@ export interface UpdatePurchaseAllocationPayload extends PurchaseAllocationRef {
   // In the item's primary unit; the server reads it in uomId, which must take it exactly
   primaryQty?: number;
   unitPrice?: CurrencyValue | null;
+  pricedByContent?: boolean;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
   orderDate?: string | null;
@@ -1215,13 +1221,14 @@ const purchaseItemShape = {
   notes: z.string(),
 };
 
-// The add-item form; an item whose primary unit cannot be split needs a whole number of it, whatever unit it is typed in.
+// The add-item form; the quantity keeps to the decimals the item's primary unit takes, whatever unit it is typed in.
 // A purchasing organization picks the site; a site's own purchase is for that site
 export function buildAddPurchaseItemSchema({
-  allowDecimal,
+  decimals,
   requiresSite,
 }: {
-  allowDecimal: boolean;
+  // Unknown until an item is picked
+  decimals: number | undefined;
   requiresSite: boolean;
 }) {
   return z.object({
@@ -1232,7 +1239,7 @@ export function buildAddPurchaseItemSchema({
       required: 'Quantity is required',
       positive: true,
       nonZero: true,
-      integer: !allowDecimal,
+      decimals,
       integerMessage: `Must come to a whole number of ${PRIMARY_UNIT_PLACEHOLDER}`,
     }),
   });
@@ -1267,7 +1274,19 @@ export interface AllocationUnitRules {
 export interface AllocationLimit {
   // What the item still needs beyond what its other allocations cover, free goods included, in the primary unit
   leftPrimaryQty: number;
-  allowDecimal: boolean;
+  // The step the supplier sells each unit in; none until its supplier's are loaded
+  orderMultiples: PurchaseItemOrderMultiple[];
+}
+
+// The step a supplier sells a purchase item in one unit in, at the item's site; null for any quantity
+export interface PurchaseItemOrderMultiple {
+  uomId: string;
+  orderMultiple: number | null;
+}
+
+// The step the supplier sells the unit in, null when it sells any quantity or does not sell the unit
+function orderMultipleOf(unit: QuantityUnit, { orderMultiples }: AllocationLimit): number | null {
+  return orderMultiples.find((multiple) => multiple.uomId === unit.id)?.orderMultiple ?? null;
 }
 
 // A free-goods scheme as the allocation form holds it, its quantities in the unit the allocation is ordered in
@@ -1279,21 +1298,24 @@ export interface AllocationSchemeInput {
 
 // The most an allocation may pay for in a unit, as the server allows it: what its paid quantity and the free goods its
 // scheme brings reach what the item still needs with — rounded up to a whole unit for a pack, or to the whole buy block
-// a free block comes with, exact where the unit takes decimals — in that unit and in the primary unit
+// a free block comes with, at the decimals the unit takes, and to the supplier's next order multiple — in that unit and in
+// the primary unit
 export function allocationMax(
   anchor: QuantityUnit,
   primaryUnitId: string,
-  { leftPrimaryQty, allowDecimal }: AllocationLimit,
+  limit: AllocationLimit,
   scheme: AllocationSchemeInput = {},
 ): { qty: Decimal; primaryQty: number } {
   const size = unitSize(anchor);
-  const exact = takesDecimals(anchor, primaryUnitId, allowDecimal);
-  const qty = paidQtyToCover(
-    Decimal.max(0, leftPrimaryQty).div(size),
-    scheme.schemeBuyQty,
-    scheme.schemeFreeQty,
-    scheme.hasScheme,
-    exact,
+  const qty = roundUpToMultiple(
+    paidQtyToCover(
+      Decimal.max(0, limit.leftPrimaryQty).div(size),
+      scheme.schemeBuyQty,
+      scheme.schemeFreeQty,
+      scheme.hasScheme,
+      entryDecimals(anchor, primaryUnitId),
+    ),
+    orderMultipleOf(anchor, limit),
   );
   return { qty, primaryQty: qty.times(size).toDecimalPlaces(3).toNumber() };
 }
@@ -1318,10 +1340,30 @@ function enforceAllocationMax(
   });
 }
 
+// Rejects a quantity the supplier does not sell its unit in, naming the step it does
+function enforceOrderMultiple(
+  data: { uomId?: string; primaryQty?: number },
+  ctx: z.RefinementCtx,
+  { units }: AllocationUnitRules,
+  limit: AllocationLimit,
+) {
+  const unit = units.find((candidate) => candidate.id === data.uomId);
+  if (!data.primaryQty || !unit) return;
+  const orderMultiple = orderMultipleOf(unit, limit);
+  const quantity = new Decimal(data.primaryQty).div(unitSize(unit)).toDecimalPlaces(3);
+  if (isWholeMultiple(quantity, orderMultiple)) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: ['primaryQty'],
+    message: `Sold in multiples of ${orderMultiple} ${unit.symbol}: ${roundUpToMultiple(quantity, orderMultiple)} ${unit.symbol} is the next`,
+  });
+}
+
 const purchaseAllocationShape = {
   uomId: z.uuid('Unit is required'),
   primaryQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
   unitPrice: zodCurrencyField({ optional: true }),
+  pricedByContent: z.boolean(),
   orderDate: orderDateField,
   ...poSchemeShape,
 };
@@ -1361,6 +1403,7 @@ export function buildAddPurchaseAllocationSchema(rules: AllocationUnitRules, lim
     .superRefine((data, ctx) => {
       enforceSchemeRatio(data, ctx);
       enforceOrderingUnit(data, ctx, rules);
+      enforceOrderMultiple(data, ctx, rules, limit);
       enforceAllocationMax(data, ctx, rules, limit);
     });
 }
@@ -1372,6 +1415,7 @@ export function buildUpdatePurchaseAllocationSchema(rules: AllocationUnitRules, 
   return z.object(purchaseAllocationShape).superRefine((data, ctx) => {
     enforceSchemeRatio(data, ctx);
     enforceOrderingUnit(data, ctx, rules);
+    enforceOrderMultiple(data, ctx, rules, limit);
     enforceAllocationMax(data, ctx, rules, limit);
   });
 }

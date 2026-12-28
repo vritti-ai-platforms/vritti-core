@@ -3,6 +3,7 @@ import type { SelectedOption, SelectorKeys, SingleSelectOptionRenderProps } from
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
 import { Check } from 'lucide-react';
 import type React from 'react';
+import { piecesText } from '@/schemas/batch-size';
 import {
   QuantPickerModeValues,
   type QuantSelectFields,
@@ -10,7 +11,7 @@ import {
   type QuantSelectSource,
 } from '@/schemas/inventory-item-quants';
 
-const ADDITIONAL_KEYS = 'quantity,symbol' as const;
+const ADDITIONAL_KEYS = 'quantity,symbol,packQty,packUomId,packUomSymbol' as const;
 
 export type QuantOption = SelectedOption<QuantSelectFields, typeof ADDITIONAL_KEYS>;
 
@@ -23,9 +24,9 @@ export type QuantSelectorProps<TKeys extends string = never, TClearable extends 
       mode: typeof QuantPickerModeValues.ALL;
     });
 
-// A quant's row: its label and description over the quantity on hand in the item's unit on the right
+// A quant's row: its label and description over the quantity on hand in the item's unit, and its pieces when counted in them, on the right
 function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRenderProps<QuantOption>) {
-  const { quantity, symbol } = option.additionals;
+  const { quantity, symbol, packQty, packUomSymbol } = option.additionals;
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -54,6 +55,7 @@ function QuantOptionRow({ option, selected, onSelect }: SingleSelectOptionRender
       </span>
       <span className="shrink-0 pr-5 text-xs tabular-nums text-muted-foreground">
         {quantity} {symbol}
+        {packQty !== null && packUomSymbol !== null && ` · ${piecesText(packQty, packUomSymbol)}`}
       </span>
       <span className="absolute right-2 flex size-3.5 items-center justify-center">
         {selected && <Check className="size-4" />}

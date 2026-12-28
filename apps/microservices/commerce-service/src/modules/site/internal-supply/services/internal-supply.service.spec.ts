@@ -142,6 +142,7 @@ function setup(options: { listed?: boolean; priced?: boolean; catalog?: boolean 
   const valuation = { findPrices: jest.fn().mockResolvedValue(new Map([['item-1', 110n]])) };
   // A strip is 10 tablets, the item's stock unit
   const uomConversions = {
+    findPieceUnits: jest.fn().mockResolvedValue(new Map()),
     toPrimaryUomQuantity: jest.fn().mockResolvedValue(10),
     findBaseUnitSizes: jest.fn().mockResolvedValue(new Map([['uom-strip', { symbol: 'strip' }]])),
   };
@@ -431,6 +432,7 @@ describe('InternalSupplyService.placeDelivery', () => {
             name: 'Dolo 650',
             code: 'dolo-650',
             quantity: 20,
+            packUomId: null,
           },
         ],
         transferTerms: expect.objectContaining({ buyerLegalEntityId: 'le-a', paymentTermId: null }),

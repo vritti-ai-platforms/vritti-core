@@ -1,3 +1,4 @@
+import type { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { type Address, addressText } from '@vritti/api-sdk/address';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -10,6 +11,8 @@ export interface PurchaseOrderEmailItem {
   mrp: CurrencyAmountDto | null;
   uomQty: number;
   unitPrice: CurrencyAmountDto | null;
+  // Set when the price was agreed for what the goods hold; the unit price is then what it comes to at the usual content
+  contentPrice: ContentPriceResponseDto | null;
   isEstimatedPrice: boolean;
   totalPrice: CurrencyAmountDto | null;
 }
@@ -23,6 +26,15 @@ export const ESTIMATED_PRICE_NOTE = '* Estimated price — invoice at the actual
 export function itemLabel(item: PurchaseOrderEmailItem): string {
   const name = item.supplierItemName ?? item.inventoryItemName ?? item.inventoryItemId;
   return item.supplierItemCode ? `${name} · ${item.supplierItemCode}` : name;
+}
+
+// What follows a line's name: its MRP, and the price of the content where that is what was agreed
+export function itemTerms(item: PurchaseOrderEmailItem): string {
+  const terms = [
+    item.mrp && `MRP ${formatAmount(item.mrp)}`,
+    item.contentPrice && `${formatAmount(item.contentPrice.unitPrice)} per ${item.contentPrice.uomSymbol}`,
+  ].filter(Boolean);
+  return terms.length > 0 ? ` (${terms.join(', ')})` : '';
 }
 
 // Formats a line's unit price, starred when it is an estimate
@@ -105,7 +117,7 @@ export function buildPurchaseOrderEmailHtml(po: PurchaseOrderEmailData, supplier
     .join('');
   const lineItems = po.items
     .map((item, index) => {
-      const itemName = escapeHtml(`${itemLabel(item)}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`);
+      const itemName = escapeHtml(`${itemLabel(item)}${itemTerms(item)}`);
       return `
         <tr>
           <td style="padding: 8px; border: 1px solid #e5e7eb;">${index + 1}</td>
@@ -174,7 +186,7 @@ export function buildPurchaseOrderEmailText(po: PurchaseOrderEmailData, supplier
   const totalAmountDisplay = resolveTotalAmountDisplay(po);
   const itemLines = po.items
     .map((item, index) => {
-      const itemName = `${itemLabel(item)}${item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : ''}`;
+      const itemName = `${itemLabel(item)}${itemTerms(item)}`;
       return `${index + 1}. ${itemName} | Qty: ${item.uomQty} | Unit: ${formatUnitPrice(item)} | Total: ${formatAmount(item.totalPrice)}`;
     })
     .join('\n');

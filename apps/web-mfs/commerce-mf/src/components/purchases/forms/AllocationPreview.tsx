@@ -47,6 +47,7 @@ export const AllocationPreview: React.FC<AllocationPreviewProps> = ({
         primaryUomQty: unit.primaryUomQty,
         uomQty: unit.uomQty,
         isPack: unit.isPack,
+        decimals: unit.decimals,
       })),
     [data],
   );

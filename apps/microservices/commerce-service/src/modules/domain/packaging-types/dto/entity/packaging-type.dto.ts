@@ -3,7 +3,8 @@ import type { PackagingType, PackagingTypeItem } from '@/db/schema';
 export type PackagingTypeItemRow = PackagingTypeItem & {
   inventoryItemName: string;
   inventoryItemSku: string;
-  uomSymbol: string | null;
+  uomSymbol: string;
+  uomDecimals: number;
 };
 
 export type PackagingTypeMaterial = {
@@ -17,17 +18,19 @@ export class PackagingTypeItemDto {
   inventoryItemId: string;
   inventoryItemName: string;
   inventoryItemSku: string;
-  uomSymbol: string | null;
+  uomSymbol: string;
+  uomDecimals: number;
   quantity: number;
 
-  // Maps a packaging type item row with its inventory item name, SKU and stock unit symbol to a DTO
+  // Maps a packaging type item row with its inventory item name, SKU and stock unit to a DTO
   static from(row: PackagingTypeItemRow): PackagingTypeItemDto {
     const dto = new PackagingTypeItemDto();
     dto.id = row.id;
     dto.inventoryItemId = row.inventoryItemId;
     dto.inventoryItemName = row.inventoryItemName;
     dto.inventoryItemSku = row.inventoryItemSku;
-    dto.uomSymbol = row.uomSymbol ?? null;
+    dto.uomSymbol = row.uomSymbol;
+    dto.uomDecimals = row.uomDecimals;
     dto.quantity = row.quantity;
     return dto;
   }

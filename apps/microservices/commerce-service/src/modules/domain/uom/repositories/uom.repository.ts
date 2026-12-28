@@ -5,18 +5,17 @@ import {
   and,
   eq,
   getColumns,
-  ilike,
   inArray,
   isNotNull,
   isNull,
   ne,
   notInArray,
-  or,
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
+  commerceSchema,
   inexactConversion,
   inventoryItems,
   inventoryItemUomConversions,
@@ -24,37 +23,19 @@ import {
   itemUnits,
   offersItemInUnit,
   rowIsReferenced,
+  type StandardMeasure,
   stockUnitsPerUnit,
   supplierItems,
   type Uom,
-  type UomMeasure,
   unitQuotable,
   uom,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 import { type UomKind, UomKindValues } from '../dto/request/uom-select-query.dto';
 
-export type UomWithBase = Uom & { baseUnitSymbol: string | null };
+export type UnitWithUse = { unit: Uom; baseSymbol: string | null; isUsed: boolean };
 
-export type UnitConversionRow = {
-  inventoryItemName: string;
-  uomId: string;
-  primaryUomId: string;
-  primaryUomQty: number;
-  uomQty: number;
-};
-
-export type WholePrimaryUnitRow = { id: string; itemCount: number };
-
-export type ItemConversionRow = {
-  inventoryItemId: string;
-  inventoryItemName: string;
-  uomId: string;
-  primaryUomQty: number;
-  uomQty: number;
-};
-
-export type UnitSelectFilters = { dimensionId?: string; kind?: UomKind; measure?: UomMeasure };
+export type UnitSelectFilters = { measureId?: string; kind?: UomKind; measure?: StandardMeasure };
 
 @Injectable()
 export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
@@ -67,7 +48,7 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return this.model.findFirst({ where: { symbol } });
   }
 
-  // Returns unit options, narrowed to one dimension's and to base or derived units when asked
+  // Returns unit options, narrowed to one measure's and to base or derived units when asked
   findForUnitSelectOptions(page: SelectPageOptions, filters: UnitSelectFilters) {
     return this.findForPlainUnits(page, this.unitConditions(filters));
   }
@@ -125,105 +106,55 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     ]);
   }
 
-  // Returns paginated UOMs joined with their base unit symbol (self-join via aliased uom table)
-  async findForTableWithBase(options: {
-    where?: SQL;
-    orderBy: SQL[];
-    limit: number;
-    offset: number;
-  }): Promise<{ result: UomWithBase[]; count: number }> {
-    const baseUom = aliasedTable(uom, 'base_uom');
-    const { result, count } = await this.findAllAndCount<UomWithBase>({
-      select: { ...getColumns(uom), baseUnitSymbol: baseUom.symbol },
-      joins: [{ table: baseUom, on: eq(uom.baseUnitId, baseUom.id) }],
-      where: options.where,
-      orderBy: options.orderBy,
-      limit: options.limit,
-      offset: options.offset,
-    });
-    return { result, count };
-  }
-
-  // Returns up to limit+1 UOMs joined with their base unit symbol (self-join) for keyset pagination.
-  async findKeysetWithBase(options: {
-    where?: SQL;
-    orderBy: SQL[];
-    limit: number;
-  }): Promise<{ rows: UomWithBase[]; hasMore: boolean }> {
-    const baseUom = aliasedTable(uom, 'base_uom');
-    return this.findKeyset<UomWithBase>({
-      select: { ...getColumns(uom), baseUnitSymbol: baseUom.symbol },
-      joins: [{ table: baseUom, on: eq(uom.baseUnitId, baseUom.id) }],
-      where: options.where,
-      orderBy: options.orderBy,
-      limit: options.limit,
-    });
-  }
-
-  // Returns base units, optionally filtered by name or symbol
-  async findBaseUnits(search?: string): Promise<Uom[]> {
-    const baseCondition = isNull(uom.baseUnitId);
-    const where = search
-      ? and(baseCondition, or(ilike(uom.name, `%${search}%`), ilike(uom.symbol, `%${search}%`)))
-      : baseCondition;
-    return this.db.select().from(uom).where(where).orderBy(uom.name);
-  }
-
-  // Returns all derived units for a given base unit
-  async findDerivedUnits(baseUnitId: string): Promise<Uom[]> {
-    return this.db.select().from(uom).where(eq(uom.baseUnitId, baseUnitId)).orderBy(uom.name);
-  }
-
-  // Returns a dimension's base units
-  findBaseUnitsOfDimension(dimensionId: string): Promise<Uom[]> {
+  // Returns units with the symbol of the unit each is sized in and whether anything uses them: one, a measure's or the
+  // packing units
+  findWithUse(which: { id: string } | { measureId: string | null }): Promise<UnitWithUse[]> {
+    const base = aliasedTable(uom, 'base_uom');
+    const where =
+      'id' in which
+        ? eq(uom.id, which.id)
+        : which.measureId === null
+          ? isNull(uom.measureId)
+          : eq(uom.measureId, which.measureId);
     return this.db
-      .select()
+      .select({
+        unit: getColumns(uom),
+        baseSymbol: base.symbol,
+        isUsed: sql<boolean>`${rowIsReferenced(uom, uom.id)}`,
+      })
       .from(uom)
-      .where(and(eq(uom.dimensionId, dimensionId), isNull(uom.baseUnitId)))
+      .leftJoin(base, eq(base.id, uom.baseUnitId))
+      .where(where)
       .orderBy(uom.name);
   }
 
-  // Returns the item conversions among the units: items counted in one of them converting to another
-  findConversionsAmong(unitIds: string[]): Promise<UnitConversionRow[]> {
-    return this.db
-      .select({
-        inventoryItemName: inventoryItems.name,
-        uomId: inventoryItemUomConversions.uomId,
-        primaryUomId: inventoryItems.uomId,
-        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
-        uomQty: inventoryItemUomConversions.uomQty,
-      })
-      .from(inventoryItemUomConversions)
-      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
-      .where(and(inArray(inventoryItems.uomId, unitIds), inArray(inventoryItemUomConversions.uomId, unitIds)))
-      .orderBy(inventoryItems.name);
+  // Returns the organization's row of a standard unit it has turned on
+  findStandard(unCode: string): Promise<Uom | undefined> {
+    return this.model.findFirst({ where: { unCode, isStandard: true } });
   }
 
-  // Returns the items' own conversions on the units, by item
-  findItemConversionsOn(unitIds: string[]): Promise<ItemConversionRow[]> {
-    return this.db
-      .select({
-        inventoryItemId: inventoryItemUomConversions.inventoryItemId,
-        inventoryItemName: inventoryItems.name,
-        uomId: inventoryItemUomConversions.uomId,
-        primaryUomQty: inventoryItemUomConversions.primaryUomQty,
-        uomQty: inventoryItemUomConversions.uomQty,
-      })
-      .from(inventoryItemUomConversions)
-      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
-      .where(inArray(inventoryItemUomConversions.uomId, unitIds))
-      .orderBy(inventoryItems.name);
-  }
-
-  // Returns the units among the given ones that take no decimals and count at least one item, with how many
-  async findWholePrimaryUnits(unitIds: string[]): Promise<WholePrimaryUnitRow[]> {
-    const rows = await this.db
-      .select({ id: uom.id, itemCount: sql<number>`count(${inventoryItems.id})` })
+  // Returns a measure's main unit
+  async findMainUnitOf(measureId: string): Promise<Uom | undefined> {
+    const [row] = await this.db
+      .select()
       .from(uom)
-      .innerJoin(inventoryItems, eq(inventoryItems.uomId, uom.id))
-      .where(and(inArray(uom.id, unitIds), eq(uom.allowDecimal, false)))
-      .groupBy(uom.id);
-    return rows.map((row) => ({ id: row.id, itemCount: Number(row.itemCount) }));
+      .where(and(eq(uom.measureId, measureId), isNull(uom.baseUnitId)))
+      .limit(1);
+    return row;
+  }
+
+  // Returns the organization's own units of a measure, or its own packing units
+  findOwnOf(measureId: string | null): Promise<Uom[]> {
+    return this.db
+      .select()
+      .from(uom)
+      .where(and(eq(uom.isStandard, false), measureId === null ? isNull(uom.measureId) : eq(uom.measureId, measureId)));
+  }
+
+  // Returns the symbols of the units sized in a unit
+  async findDerivedSymbols(id: string): Promise<string[]> {
+    const rows = await this.db.select({ symbol: uom.symbol }).from(uom).where(eq(uom.baseUnitId, id)).orderBy(uom.name);
+    return rows.map((row) => row.symbol);
   }
 
   // Returns whether any row anywhere points at the unit, past row-level security
@@ -232,77 +163,45 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
       .select({ referenced: sql<boolean>`${rowIsReferenced(uom, id)}` })
       .from(uom)
       .where(eq(uom.id, id));
-    return row?.referenced ?? false;
+    return row.referenced;
   }
 
-  // Counts the items counted in the unit whose conversions would no longer come to it exactly were it to take no
-  // decimals: units that hold a fraction of it
-  async countItemsWithFractionalConversions(id: string): Promise<number> {
-    const [row] = await this.db
-      .select({ count: sql<number>`count(distinct ${inventoryItems.id})` })
-      .from(inventoryItemUomConversions)
-      .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
-      .where(and(eq(inventoryItems.uomId, id), inexactConversion(false)));
-    return Number(row?.count ?? 0);
+  // Returns where quantities are recorded in the unit with more decimals than given, past row-level security
+  // (db/objects/12-unit-decimals.sql)
+  async findPlacesOverDecimals(id: string, decimals: number): Promise<string[]> {
+    const rows = await this.db
+      .select({
+        place: sql<string>`${sql.identifier(commerceSchema.schemaName)}.unit_quantities_over_decimals(${uom.id}, ${decimals})`,
+      })
+      .from(uom)
+      .where(eq(uom.id, id));
+    return rows.map((row) => row.place);
   }
 
-  // Returns the items stocked in the unit with records in another unit worth a fraction of it
-  async findItemsWithFractionalRecords(id: string): Promise<string[]> {
+  // Returns the items stocked in the unit that convert to it, or are recorded in a unit worth it, only with more decimals
+  // than given
+  async findItemsNeedingDecimals(id: string, decimals: number): Promise<string[]> {
     const records = itemUnitRecords().as('records');
     const recordUnit = aliasedTable(uom, 'record_unit');
     const size = stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, recordUnit);
-    const rows = await this.db
-      .selectDistinct({ name: inventoryItems.name })
-      .from(records)
-      .innerJoin(inventoryItems, eq(inventoryItems.id, records.inventoryItemId))
-      .innerJoin(recordUnit, eq(recordUnit.id, records.uomId))
-      .where(and(eq(inventoryItems.uomId, id), ne(records.uomId, id), sql`mod(${size}, 1) <> 0`))
-      .orderBy(inventoryItems.name);
-    return rows.map((row) => row.name);
-  }
-
-  // Returns a set of UOM IDs that have at least one reference (cannot be deleted)
-  async findReferencedIds(ids: string[]): Promise<Set<string>> {
-    if (ids.length === 0) return new Set();
-    const [invItems, suppItems, derived, uomOverrides] = await Promise.all([
-      this.db.select({ id: inventoryItems.uomId }).from(inventoryItems).where(inArray(inventoryItems.uomId, ids)),
-      this.db.select({ id: supplierItems.uomId }).from(supplierItems).where(inArray(supplierItems.uomId, ids)),
-      this.db.select({ id: uom.baseUnitId }).from(uom).where(inArray(uom.baseUnitId, ids)),
+    const [converting, recorded] = await Promise.all([
       this.db
-        .select({ id: inventoryItemUomConversions.uomId })
+        .selectDistinct({ name: inventoryItems.name })
         .from(inventoryItemUomConversions)
-        .where(inArray(inventoryItemUomConversions.uomId, ids)),
-    ]);
-    const referenced = new Set<string>();
-    for (const row of [...invItems, ...suppItems, ...derived, ...uomOverrides]) {
-      if (row.id) referenced.add(row.id);
-    }
-    return referenced;
-  }
-
-  // Counts references to this UOM across inventory items, supplier items, derived units, and per-item overrides
-  async countReferences(
-    id: string,
-  ): Promise<{ inventoryItems: number; supplierItems: number; derivedUnits: number; uomOverrides: number }> {
-    const [invResult, suppResult, derivedResult, overridesResult] = await Promise.all([
-      this.db.select({ count: sql<number>`count(*)` }).from(inventoryItems).where(eq(inventoryItems.uomId, id)),
-      this.db.select({ count: sql<number>`count(*)` }).from(supplierItems).where(eq(supplierItems.uomId, id)),
-      this.db.select({ count: sql<number>`count(*)` }).from(uom).where(eq(uom.baseUnitId, id)),
+        .innerJoin(inventoryItems, eq(inventoryItems.id, inventoryItemUomConversions.inventoryItemId))
+        .where(and(eq(inventoryItems.uomId, id), inexactConversion(decimals))),
       this.db
-        .select({ count: sql<number>`count(*)` })
-        .from(inventoryItemUomConversions)
-        .where(eq(inventoryItemUomConversions.uomId, id)),
+        .selectDistinct({ name: inventoryItems.name })
+        .from(records)
+        .innerJoin(inventoryItems, eq(inventoryItems.id, records.inventoryItemId))
+        .innerJoin(recordUnit, eq(recordUnit.id, records.uomId))
+        .where(and(eq(inventoryItems.uomId, id), ne(records.uomId, id), sql`scale(trim_scale(${size})) > ${decimals}`)),
     ]);
-    return {
-      inventoryItems: Number(invResult[0]?.count ?? 0),
-      supplierItems: Number(suppResult[0]?.count ?? 0),
-      derivedUnits: Number(derivedResult[0]?.count ?? 0),
-      uomOverrides: Number(overridesResult[0]?.count ?? 0),
-    };
+    return [...new Set([...converting, ...recorded].map((row) => row.name))].sort();
   }
 
   // What every unit picker lists by: the unit's id and its name or symbol, described by its name when asked, grouped by
-  // dimension when asked
+  // measure when asked
   private unitSelect(page: SelectPageOptions) {
     return {
       ...page,
@@ -312,9 +211,9 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
       groupId: {
         default: null,
         allowed: {
-          dimensionId: {
-            value: uom.dimensionId,
-            groups: { table: uomDimensions, id: uomDimensions.id, label: uomDimensions.name },
+          measureId: {
+            value: uom.measureId,
+            groups: { table: uomMeasures, id: uomMeasures.id, label: uomMeasures.name },
           },
         },
       },
@@ -323,7 +222,7 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
 
   // The fields every unit picker may return
   private unitFields() {
-    return { symbol: uom.symbol, allowDecimal: uom.allowDecimal };
+    return { symbol: uom.symbol, decimals: uom.decimals };
   }
 
   // Lists unit options with the fields and sorts every plain unit picker shares, under the conditions
@@ -336,23 +235,23 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     });
   }
 
-  // Builds the conditions for one dimension's units, one kind of unit, and the units of weights or of volumes
+  // Builds the conditions for one measure's units, one kind of unit, and a standard measure's units; without a measure
+  // the units are for counting an item in, which a unit with an offset (°F) cannot
   private unitConditions(filters: UnitSelectFilters): SQL[] {
     const conditions: SQL[] = [];
-    if (filters.dimensionId) conditions.push(eq(uom.dimensionId, filters.dimensionId));
+    if (!filters.measureId && !filters.measure) conditions.push(isNull(uom.baseOffset));
+    if (filters.measureId) conditions.push(eq(uom.measureId, filters.measureId));
     if (filters.measure) {
       conditions.push(
         inArray(
-          uom.dimensionId,
-          this.db
-            .select({ id: uomDimensions.id })
-            .from(uomDimensions)
-            .where(eq(uomDimensions.measure, filters.measure)),
+          uom.measureId,
+          this.db.select({ id: uomMeasures.id }).from(uomMeasures).where(eq(uomMeasures.standardCode, filters.measure)),
         ),
       );
     }
     if (filters.kind === UomKindValues.BASE) conditions.push(isNull(uom.baseUnitId));
     if (filters.kind === UomKindValues.DERIVED) conditions.push(isNotNull(uom.baseUnitId));
+    if (filters.kind === UomKindValues.PACKING) conditions.push(isNull(uom.baseUnitId), isNull(uom.measureId));
     return conditions;
   }
 

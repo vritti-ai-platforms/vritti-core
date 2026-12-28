@@ -17,9 +17,8 @@ import {
   PROPERTY_TYPE_OPTIONS,
   PropertyTypeValues,
   toCreatePropertyPayload,
-  UomDimensionPickerModeValues,
 } from '@/schemas/properties';
-import { UomDimensionSelector } from '@/selectors/uom-dimension';
+import { UomMeasureSelector } from '@/selectors/uom-measure';
 
 interface AddPropertyDialogProps {
   onSuccess: () => void;
@@ -88,11 +87,10 @@ export const AddPropertyDialog: React.FC<AddPropertyDialogProps> = ({ onSuccess,
           )}
           {type === PropertyTypeValues.NUMBER && (
             <div className="grid grid-cols-2 gap-4">
-              <UomDimensionSelector
-                name="uomDimensionId"
-                mode={UomDimensionPickerModeValues.PHYSICAL}
+              <UomMeasureSelector
+                name="measure"
                 clearable
-                description="Each value then takes a unit of this group. Leave empty for a plain number."
+                description="Each value then takes a unit of it. Leave empty for a plain number."
               />
               <TextField name="decimalPlaces" label="Decimal Places" type="number" placeholder="e.g. 2" />
             </div>

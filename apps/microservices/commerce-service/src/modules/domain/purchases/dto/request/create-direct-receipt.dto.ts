@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsNumber,
   IsOptional,
@@ -35,6 +36,10 @@ export class DirectReceiptLineDto {
   @IsOptional()
   @IsCurrency()
   unitPrice?: CurrencyAmountDto;
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 }
 
 export class CreateDirectReceiptDto {

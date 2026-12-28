@@ -4,6 +4,7 @@ import type { ReplenishmentDto } from '@commerce/inventory-item-sites/dto/reques
 import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-sites/dto/response/inventory-item-site-response.dto';
 import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import type { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
+import type { InventoryItemDetailResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-detail-response.dto';
 import type { InventoryItemMrpResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-response.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
 import type { InventoryItemResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-response.dto';
@@ -78,7 +79,7 @@ export class LeInventoryItemsGatewayService {
     return this.nats.send('commerce', 'le.inventoryItems.sites.unblock', { inventoryItemId, siteId });
   }
 
-  findById(id: string): Promise<InventoryItemResponseDto> {
+  findById(id: string): Promise<InventoryItemDetailResponseDto> {
     this.logger.log(`le.inventoryItems.findById — id: ${id}`);
     return this.nats.send('commerce', 'le.inventoryItems.findById', { id });
   }

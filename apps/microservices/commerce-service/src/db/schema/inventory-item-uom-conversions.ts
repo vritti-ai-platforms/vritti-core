@@ -1,4 +1,4 @@
-import { and, eq, ne, type SQL, type SQLWrapper, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNull, ne, type SQL, type SQLWrapper, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   alias,
@@ -14,6 +14,7 @@ import {
 } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
+import { type UomSizeKind, UomSizeKindValues, uomSizeKindEnum } from './enums';
 import { inventoryItems } from './inventory-items';
 import { uom } from './uom';
 
@@ -30,11 +31,16 @@ export const inventoryItemUomConversions = commerceSchema.table(
       .references(() => uom.id, { onDelete: 'restrict' }),
     primaryUomQty: integer('primary_uom_qty').notNull(),
     uomQty: integer('uom_qty').notNull(),
-    weight: decimal('weight', { precision: 12, scale: 3, mode: 'number' }),
-    volume: decimal('volume', { precision: 12, scale: 3, mode: 'number' }),
-    length: decimal('length', { precision: 12, scale: 3, mode: 'number' }),
-    width: decimal('width', { precision: 12, scale: 3, mode: 'number' }),
-    height: decimal('height', { precision: 12, scale: 3, mode: 'number' }),
+    sizeKind: uomSizeKindEnum('size_kind').notNull().default('FIXED'),
+    tolerancePercent: decimal('tolerance_percent', { precision: 5, scale: 2, mode: 'number' }),
+    weight: decimal('weight', { precision: 18, scale: 6, mode: 'number' }),
+    volume: decimal('volume', { precision: 18, scale: 6, mode: 'number' }),
+    length: decimal('length', { precision: 18, scale: 6, mode: 'number' }),
+    width: decimal('width', { precision: 18, scale: 6, mode: 'number' }),
+    height: decimal('height', { precision: 18, scale: 6, mode: 'number' }),
+    weightUomId: uuid('weight_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    volumeUomId: uuid('volume_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    sizeUomId: uuid('size_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -46,8 +52,19 @@ export const inventoryItemUomConversions = commerceSchema.table(
     index('idx_iiuc_item').on(table.inventoryItemId),
     check('chk_iiuc_primary_uom_qty_positive', sql`${table.primaryUomQty} > 0`),
     check('chk_iiuc_uom_qty_positive', sql`${table.uomQty} > 0`),
-    // One of the unit comes to the primary unit exactly at the 3 places quantities keep
-    check('chk_iiuc_size_exact', sql`(${table.primaryUomQty}::bigint * 1000) % ${table.uomQty} = 0`),
+    // One of a unit of fixed size comes to the primary unit exactly at the 3 places quantities keep; a size measured by
+    // batch is only the usual one
+    check(
+      'chk_iiuc_size_exact',
+      sql`${table.sizeKind} <> 'FIXED' OR (${table.primaryUomQty}::bigint * 1000) % ${table.uomQty} = 0`,
+    ),
+    check(
+      'inventory_item_uom_conversions_tolerance_chk',
+      sql`${table.tolerancePercent} IS NULL
+        OR (${table.sizeKind} <> 'FIXED' AND ${table.tolerancePercent} >= 0 AND ${table.tolerancePercent} <= 100)`,
+    ),
+    // One unit of an item is measured by batch, as a batch is received with one size
+    uniqueIndex('uq_iiuc_item_by_batch').on(table.inventoryItemId).where(sql`${table.sizeKind} <> 'FIXED'`),
     check(
       'inventory_item_uom_conversions_measures_chk',
       sql`(${table.weight} IS NULL OR ${table.weight} > 0)
@@ -60,11 +77,15 @@ export const inventoryItemUomConversions = commerceSchema.table(
   ],
 );
 
-// A conversion whose unit does not come to the item's primary unit exactly at the 3 places quantities keep, or to a
-// whole number of it where the primary unit takes no decimals
-export function inexactConversion(primaryAllowsDecimal: SQLWrapper | boolean): SQL {
+// A conversion whose unit does not come to the item's primary unit exactly at the decimals that unit takes
+export function inexactConversion(primaryDecimals: SQLWrapper | number): SQL {
   const { primaryUomQty, uomQty } = inventoryItemUomConversions;
-  return sql`((${primaryUomQty}::bigint * 1000) % ${uomQty} <> 0 or (not ${primaryAllowsDecimal} and ${primaryUomQty} % ${uomQty} <> 0))`;
+  return sql`mod(${primaryUomQty} * power(10::numeric, ${primaryDecimals}), ${uomQty}) <> 0`;
+}
+
+// Whether a conversion's unit counts the item: every one but what a batch only contains (the fat in milk)
+function countsItem(conversion: { sizeKind: AnyPgColumn }): SQL {
+  return ne(conversion.sizeKind, UomSizeKindValues.CONTENT_BY_BATCH);
 }
 
 type ItemUnitsOf = { id: SQLWrapper | string; uomId: SQLWrapper | string };
@@ -94,10 +115,9 @@ function sizeWithinGroup(unit: UnitColumns, stockUnit: UnitColumns) {
   };
 }
 
-// Builds whether a size comes to the stock unit to 3 decimals, and whole where the stock unit takes no decimals
-function comesExactly(size: { stockUnits: SQL; units: SQL }, stockAllowsDecimal: AnyPgColumn): SQL {
-  return sql`(mod(${size.stockUnits} * 1000, ${size.units}) = 0
-    and (${stockAllowsDecimal} or mod(${size.stockUnits}, ${size.units}) = 0))`;
+// Builds whether a size comes to the stock unit exactly at the decimals that unit takes
+function comesExactly(size: { stockUnits: SQL; units: SQL }, stockDecimals: AnyPgColumn): SQL {
+  return sql`mod(${size.stockUnits} * power(10::numeric, ${stockDecimals}), ${size.units}) = 0`;
 }
 
 // Builds the exact units an item can use, a unit possibly twice: its stock group's, its conversions', their groups'
@@ -112,12 +132,16 @@ export function itemUnits(item: ItemUnitsOf = { id: inventoryItems.id, uomId: in
       .from(groupUnit)
       .innerJoin(stockUnit, eq(unitGroup(groupUnit), unitGroup(stockUnit)))
       .where(
-        and(eq(stockUnit.id, item.uomId), comesExactly(sizeWithinGroup(groupUnit, stockUnit), stockUnit.allowDecimal)),
+        and(
+          eq(stockUnit.id, item.uomId),
+          isNull(groupUnit.baseOffset),
+          comesExactly(sizeWithinGroup(groupUnit, stockUnit), stockUnit.decimals),
+        ),
       ),
     new QueryBuilder()
       .select({ uomId: viaConversion.uomId })
       .from(viaConversion)
-      .where(eq(viaConversion.inventoryItemId, item.id)),
+      .where(and(eq(viaConversion.inventoryItemId, item.id), countsItem(viaConversion))),
     new QueryBuilder()
       .select({ uomId: groupUnit.id })
       .from(viaConversion)
@@ -127,7 +151,9 @@ export function itemUnits(item: ItemUnitsOf = { id: inventoryItems.id, uomId: in
       .where(
         and(
           eq(viaConversion.inventoryItemId, item.id),
-          comesExactly(sizeThrough(groupUnit, viaUnit, viaConversion), stockUnit.allowDecimal),
+          countsItem(viaConversion),
+          isNull(groupUnit.baseOffset),
+          comesExactly(sizeThrough(groupUnit, viaUnit, viaConversion), stockUnit.decimals),
         ),
       ),
   );
@@ -143,19 +169,27 @@ export function stockUnitsPerUnit(item: ItemUnitsOf, unit: UnitColumns): SQL<str
   const ownSize = new QueryBuilder()
     .select({ size: sql`${ownConversion.primaryUomQty}::numeric / ${ownConversion.uomQty}` })
     .from(ownConversion)
-    .where(and(eq(ownConversion.inventoryItemId, item.id), eq(ownConversion.uomId, unit.id)));
+    .where(
+      and(eq(ownConversion.inventoryItemId, item.id), eq(ownConversion.uomId, unit.id), countsItem(ownConversion)),
+    );
   const stockUnitInGroup = (column: AnyPgColumn) =>
     new QueryBuilder()
       .select({ qty: column })
       .from(stockUnit)
       .where(and(eq(stockUnit.id, item.uomId), eq(unitGroup(stockUnit), unitGroup(unit))));
   const groupSize = sql`(${unit.baseUomQty}::numeric * (${stockUnitInGroup(stockUnit.uomQty)}))
-    / (${unit.uomQty} * (${stockUnitInGroup(stockUnit.baseUomQty)}))`;
+    / (${unit.uomQty}::numeric * (${stockUnitInGroup(stockUnit.baseUomQty)}))`;
   const throughSize = new QueryBuilder()
     .select({ size: sql`${through.stockUnits} / ${through.units}` })
     .from(viaConversion)
     .innerJoin(viaUnit, eq(viaUnit.id, viaConversion.uomId))
-    .where(and(eq(viaConversion.inventoryItemId, item.id), eq(unitGroup(viaUnit), unitGroup(unit))))
+    .where(
+      and(
+        eq(viaConversion.inventoryItemId, item.id),
+        countsItem(viaConversion),
+        eq(unitGroup(viaUnit), unitGroup(unit)),
+      ),
+    )
     .orderBy(sql`${viaUnit.baseUnitId} nulls first`)
     .limit(1);
   return sql<string | null>`case when ${unit.id} = ${item.uomId} then 1::numeric
@@ -185,7 +219,7 @@ function packConversions() {
     })
     .from(pack)
     .innerJoin(packUom, eq(packUom.id, pack.uomId))
-    .where(eq(pack.inventoryItemId, inventoryItems.id))})`;
+    .where(and(eq(pack.inventoryItemId, inventoryItems.id), countsItem(pack)))})`;
 }
 
 // Builds the stored figures that turn the item read alongside into its display unit; the arithmetic is the service's
@@ -205,6 +239,7 @@ export function displayUnitRatios() {
     .where(
       and(
         eq(viaConversion.inventoryItemId, inventoryItems.id),
+        countsItem(viaConversion),
         eq(unitGroup(viaUnit), unitGroup(displayUom)),
         sql`${unitGroup(displayUom)} <> ${unitGroup(primaryUom)}`,
       ),
@@ -235,4 +270,20 @@ export function displayUnitRatios() {
       ),
     )
     .where(eq(displayUom.id, inventoryItems.displayUomId))})`;
+}
+
+// The symbol of the item's unit whose size varies by batch, of one kind: the piece it is counted in (a wheel) or what it
+// holds (a kilogram of fat); null for an item with none
+export function unitByBatchSymbol(
+  inventoryItemId: AnyPgColumn | string,
+  sizeKind: Exclude<UomSizeKind, typeof UomSizeKindValues.FIXED>,
+): SQL<string | null> {
+  const byBatch = alias(inventoryItemUomConversions, 'by_batch');
+  const byBatchUom = alias(uom, 'by_batch_uom');
+  const symbol = new QueryBuilder()
+    .select({ symbol: byBatchUom.symbol })
+    .from(byBatch)
+    .innerJoin(byBatchUom, eq(byBatchUom.id, byBatch.uomId))
+    .where(and(eq(byBatch.inventoryItemId, inventoryItemId), eq(byBatch.sizeKind, sizeKind)));
+  return sql<string | null>`(${symbol})`;
 }

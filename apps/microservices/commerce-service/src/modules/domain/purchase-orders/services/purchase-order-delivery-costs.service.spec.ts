@@ -30,7 +30,7 @@ const order = {
 };
 
 // A unit that neither weighs nor fills
-const plainUnit = { measure: null, measureBaseSize: null, baseUomQty: 1, uomQty: 1 };
+const plainUnit = { measure: null, baseUomQty: 1, uomQty: 1 };
 const noFigures = {
   weight: null,
   netWeight: null,
@@ -84,6 +84,7 @@ function repositoryWith(overrides: Partial<Record<keyof PurchaseOrderDeliveryCos
     findCosts: jest.fn().mockResolvedValue([]),
     findLines: jest.fn().mockResolvedValue(lines),
     findCostUnits: jest.fn().mockResolvedValue([]),
+    findUncountedLines: jest.fn().mockResolvedValue([]),
     createMany: jest.fn(),
     markTermsCopied: jest.fn(),
     update: jest.fn(),
@@ -207,6 +208,78 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
     expect(repository.replaceShares.mock.calls[1][1][0]).toEqual(expect.objectContaining({ value: 45_000n }));
   });
 
+  describe('a cost by weight on an item without one', () => {
+    const uncounted = {
+      deliveryCostId: 'cost-1',
+      purchaseOrderItemId: 'line-b',
+      inventoryItemId: 'item-b',
+      itemName: 'Cough Syrup',
+      calculation: DeliveryCostCalculationValues.PER_GROSS_WEIGHT,
+      uomId: 'kg',
+      uomSymbol: 'kg',
+    };
+    const kg = { stockUnitsPerUnit: null, measure: 'WEIGHT', baseUomQty: 1, uomQty: 1, lineId: 'line-b', uomId: 'kg' };
+
+    it('stops the order naming the item, once per item', async () => {
+      const repository = repositoryWith({
+        findUncountedLines: jest.fn().mockResolvedValue([uncounted, { ...uncounted, purchaseOrderItemId: 'line-c' }]),
+      });
+      await expect(
+        serviceWith(repository).requireWorkedOut({ id: 'po-1', poNumber: 'PO-1' }, 'Cannot Send'),
+      ).rejects.toMatchObject({
+        response: {
+          label: 'Cannot Send',
+          errors: [{ field: 'deliveryCosts', message: 'Cough Syrup has no weight' }],
+        },
+      });
+    });
+
+    it('works the cost out first when the item has been weighed since', async () => {
+      const findUncountedLines = jest.fn().mockResolvedValueOnce([uncounted]).mockResolvedValueOnce([]);
+      const repository = repositoryWith({ findUncountedLines });
+      await serviceWith(repository).requireWorkedOut({ id: 'po-1', poNumber: 'PO-1' }, 'Cannot Send');
+      expect(repository.findCosts).toHaveBeenCalledWith('po-1');
+    });
+
+    it('shows its amount and the totals as not known, and says when only working out again is left', async () => {
+      const view = { ...cost({ value: 0n }), itemName: null, uomSymbol: 'kg', payeeSupplierName: 'Supplier' };
+      const repository = repositoryWith({
+        findCostViews: jest.fn().mockResolvedValue([view]),
+        findShareViews: jest.fn().mockResolvedValue([
+          {
+            deliveryCostId: 'cost-1',
+            purchaseOrderItemId: 'line-a',
+            itemName: 'Tablet',
+            basisQuantity: '1',
+            value: 9n,
+          },
+          {
+            deliveryCostId: 'cost-1',
+            purchaseOrderItemId: 'line-b',
+            itemName: 'Cough Syrup',
+            basisQuantity: null,
+            value: 0n,
+          },
+        ]),
+        findReceiptViews: jest.fn().mockResolvedValue([]),
+        findUncountedLines: jest.fn().mockResolvedValue([uncounted]),
+        findCostUnits: jest.fn().mockResolvedValue([kg]),
+      });
+      const po = { id: 'po-1', totalAmount: 100_000n, currencyCode: 'INR' };
+      const shown = await serviceWith(repository).findForOrder(po);
+      expect(shown).toMatchObject({ freightAmount: null, totalAmount: null, customsAmount: { currency: 'INR' } });
+      expect(shown.costs[0].value).toBeNull();
+      expect(shown.costs[0].lines.map((line) => line.value === null)).toEqual([false, true]);
+      expect(shown.missing).toEqual([
+        { inventoryItemId: 'item-b', itemName: 'Cough Syrup', basis: 'WEIGHT', uomSymbol: null, isNowKnown: false },
+      ]);
+
+      repository.findLines.mockResolvedValue([lines[0], { ...lines[1], weight: 110 }]);
+      const weighed = await serviceWith(repository).findForOrder(po);
+      expect(weighed.missing[0].isNowKnown).toBe(true);
+    });
+  });
+
   it('converts a cost agreed in another currency at the rate the order keeps, else the purchasing rate, which it keeps', async () => {
     const customs = {
       id: 'term-usd',
@@ -313,8 +386,8 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
 
   it('charges by weight and volume from what the item weighs and fills, a pack by its own weight', async () => {
     // A kilogram is 1,000 g; a litre 1,000 ml
-    const kg = { stockUnitsPerUnit: null, measure: 'WEIGHT', measureBaseSize: '1000', baseUomQty: 1, uomQty: 1 };
-    const litre = { stockUnitsPerUnit: null, measure: 'VOLUME', measureBaseSize: '1', baseUomQty: 1000, uomQty: 1 };
+    const kg = { stockUnitsPerUnit: null, measure: 'WEIGHT', baseUomQty: 1, uomQty: 1 };
+    const litre = { stockUnitsPerUnit: null, measure: 'VOLUME', baseUomQty: 1, uomQty: 1 };
     const perUnit = (id: string, calculation: DeliveryCostCalculation, uomId: string) =>
       cost({ id, calculation, amount: 1_000n, uomId, category: id as never });
     const repository = repositoryWith({

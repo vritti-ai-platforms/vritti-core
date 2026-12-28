@@ -20,8 +20,8 @@ export class SiteItemCandidateRowDto {
   @ApiProperty({ description: "The item's primary unit, which stock levels are entered in" })
   uomSymbol: string;
 
-  @ApiProperty({ description: "Whether the item's primary unit can be counted in fractions" })
-  uomAllowDecimal: boolean;
+  @ApiProperty({ description: "How many decimals a quantity in the item's stock unit may have" })
+  uomDecimals: number;
 }
 
 export class SiteItemCandidateTableResponseDto extends TableResponseDto<SiteItemCandidateRowDto> {

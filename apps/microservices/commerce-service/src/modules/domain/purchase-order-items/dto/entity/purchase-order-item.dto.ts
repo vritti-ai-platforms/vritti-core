@@ -7,6 +7,7 @@ import type {
   PurchaseConfirmation,
   PurchaseInvoicing,
 } from '@/db/schema';
+import { ContentPriceViewDto } from '../../../uom-conversions/dto/entity/content-price-view.dto';
 import type { PurchaseOrderItemRow } from '../../repositories/purchase-order-items.repository';
 
 export class PurchaseOrderItemDto {
@@ -30,6 +31,7 @@ export class PurchaseOrderItemDto {
   purchasingBlockedReason: string | null;
   uomId: string;
   orderUomSymbol: string;
+  orderUomDecimals: number;
   mrpId: string | null;
   mrp: CurrencyAmountDto | null;
   uomQty: number;
@@ -48,6 +50,8 @@ export class PurchaseOrderItemDto {
   primaryUomSymbol: string;
   currencyCode: string;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   isEstimatedPrice: boolean;
   // What the supplier sends before the line's goods, and how its invoice comes
   confirmation: PurchaseConfirmation;
@@ -60,6 +64,8 @@ export class PurchaseOrderItemDto {
   primaryUomUnitPrice: CurrencyAmountDto;
   totalPrice: CurrencyAmountDto;
   sourceUnitPrice: CurrencyAmountDto | null;
+  // What the supplier quoted for the content in its own currency, null when that is the PO's or none was
+  sourceContentUnitPrice: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
@@ -91,6 +97,7 @@ export class PurchaseOrderItemDto {
     dto.purchasingBlockedReason = row.purchasingBlockedReason;
     dto.uomId = row.uomId;
     dto.orderUomSymbol = row.orderUomSymbol;
+    dto.orderUomDecimals = row.orderUomDecimals;
     dto.mrpId = row.mrpId;
     dto.mrp =
       row.mrpAmount !== null && row.mrpCurrencyCode ? CurrencyAmountDto.from(row.mrpAmount, row.mrpCurrencyCode) : null;
@@ -113,6 +120,7 @@ export class PurchaseOrderItemDto {
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.currencyCode = row.currencyCode;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, row.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, row.currencyCode);
     dto.isEstimatedPrice = row.isEstimatedPrice;
     dto.confirmation = row.confirmation;
     dto.invoicing = row.invoicing;
@@ -123,6 +131,10 @@ export class PurchaseOrderItemDto {
     dto.sourceUnitPrice =
       row.sourceCurrencyCode && row.sourceUnitPrice !== null
         ? CurrencyAmountDto.from(row.sourceUnitPrice, row.sourceCurrencyCode)
+        : null;
+    dto.sourceContentUnitPrice =
+      row.sourceCurrencyCode && row.sourceContentUnitPrice !== null
+        ? CurrencyAmountDto.from(row.sourceContentUnitPrice, row.sourceCurrencyCode)
         : null;
     dto.schemeBuyQty = row.schemeBuyQty;
     dto.schemeFreeQty = row.schemeFreeQty;

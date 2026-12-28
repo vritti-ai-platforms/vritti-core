@@ -10,12 +10,15 @@ import {
   convertMinorAt,
   type DeliveryCostRule,
   type DeliveryCostShare,
+  deliveryCostBasisNeeded,
   deliveryCostNeedsRate,
   deliveryCostReceived,
   deliveryCostSharesIn,
   deliveryCostUnitError,
   deliveryCostUnitQuantity,
   type ExchangeRatio,
+  type MissingCostBasis,
+  MissingCostBasisValues,
   type NewPurchaseOrderDeliveryCost,
   type NewPurchaseOrderDeliveryCostReceipt,
   type NewPurchaseOrderItemDeliveryCost,
@@ -28,6 +31,7 @@ import {
   UNIT_EXCHANGE_RATIO,
 } from '@/db/schema';
 import {
+  MissingDeliveryCostBasisDto,
   PurchaseOrderDeliveryCostDto,
   PurchaseOrderDeliveryCostsDto,
 } from '../dto/entity/purchase-order-delivery-costs.dto';
@@ -43,6 +47,7 @@ import {
   type OrderDeliveryCost,
   PurchaseOrderDeliveryCostsDomainRepository,
   type SupplierTerm,
+  type UncountedLine,
 } from '../repositories/purchase-order-delivery-costs.repository';
 
 // What of an order decides whether its delivery costs may change
@@ -195,6 +200,29 @@ export class PurchaseOrderDeliveryCostsDomainService {
     await this.repository.replaceShares(order.id, shares);
   }
 
+  // Works out an order's delivery costs again after an item on it was given what they are charged by, in the caller's
+  // transaction
+  async workOutAgain(po: DeliveryCostEditableOrder): Promise<SuccessResponseDto> {
+    this.assertEditable(po);
+    await this.sync(po.id);
+    return { success: true, message: `Delivery costs worked out again on purchase order "${po.poNumber}".` };
+  }
+
+  // Refuses to move an order on while a delivery cost on it can't be worked out, naming the items and what each lacks;
+  // one whose items have been given it since is worked out first, in the caller's transaction
+  async requireWorkedOut(po: Pick<PurchaseOrder, 'id' | 'poNumber'>, label: string): Promise<void> {
+    if ((await this.repository.findUncountedLines(po.id)).length === 0) return;
+    await this.sync(po.id);
+    const missing = this.missingBasisOf(await this.repository.findUncountedLines(po.id));
+    if (missing.length === 0) return;
+    const reasons = missing.map((each) => this.missingReason(each));
+    throw new BadRequestException({
+      label,
+      detail: `The delivery costs of "${po.poNumber}" are not known yet: ${reasons.join('; ')}.`,
+      errors: reasons.map((message) => ({ field: 'deliveryCosts', message })),
+    });
+  }
+
   // Drops an order's delivery costs and takes its supplier's again, after the order moved to another supplier, in the
   // caller's transaction
   async reset(purchaseOrderId: string): Promise<void> {
@@ -277,28 +305,37 @@ export class PurchaseOrderDeliveryCostsDomainService {
   async findForOrder(
     po: Pick<PurchaseOrder, 'id' | 'totalAmount' | 'currencyCode'>,
   ): Promise<PurchaseOrderDeliveryCostsDto> {
-    const [costs, shares, receipts] = await Promise.all([
+    const [costs, shares, receipts, uncounted] = await Promise.all([
       this.repository.findCostViews(po.id),
       this.repository.findShareViews(po.id),
       this.repository.findReceiptViews(po.id),
+      this.repository.findUncountedLines(po.id),
     ]);
     const sharesByCost = _.groupBy(shares, 'deliveryCostId');
     const receiptsByCost = _.groupBy(receipts, 'deliveryCostId');
-    const totalOf = (category: CostCategory) =>
-      costs.filter((cost) => cost.category === category).reduce((total, cost) => total + cost.value, 0n);
+    const uncountedByCost = _.groupBy(uncounted, 'deliveryCostId');
+    const isKnown = (cost: { id: string; isRatePending: boolean }) =>
+      !cost.isRatePending && uncountedByCost[cost.id] === undefined;
+    const totalOf = (category: CostCategory) => {
+      const ofCategory = costs.filter((cost) => cost.category === category);
+      return ofCategory.every(isKnown) ? ofCategory.reduce((total, cost) => total + cost.value, 0n) : null;
+    };
+    const amountOf = (value: bigint | null) => (value === null ? null : CurrencyAmountDto.from(value, po.currencyCode));
     const freight = totalOf(CostCategoryValues.FREIGHT);
     const customs = totalOf(CostCategoryValues.CUSTOMS);
 
     const dto = new PurchaseOrderDeliveryCostsDto();
     dto.goodsAmount = CurrencyAmountDto.from(po.totalAmount, po.currencyCode);
-    dto.freightAmount = CurrencyAmountDto.from(freight, po.currencyCode);
-    dto.customsAmount = CurrencyAmountDto.from(customs, po.currencyCode);
-    dto.totalAmount = CurrencyAmountDto.from(po.totalAmount + freight + customs, po.currencyCode);
+    dto.freightAmount = amountOf(freight);
+    dto.customsAmount = amountOf(customs);
+    dto.totalAmount = amountOf(freight === null || customs === null ? null : po.totalAmount + freight + customs);
+    dto.missing = await this.missingOnOrder(po.id, uncounted);
     dto.costs = costs.map((cost) =>
       PurchaseOrderDeliveryCostDto.from(
         cost,
         sharesByCost[cost.id] ?? [],
         receiptsByCost[cost.id] ?? [],
+        new Set(_.map(uncountedByCost[cost.id], 'purchaseOrderItemId')),
         po.currencyCode,
       ),
     );
@@ -318,6 +355,53 @@ export class PurchaseOrderDeliveryCostsDomainService {
     await this.sync(po.id);
     this.logger.log(`Removed delivery cost ${cost.id} from PO ${po.poNumber}`);
     return { success: true, message: `Delivery cost removed from purchase order "${po.poNumber}".` };
+  }
+
+  // What the items of an order's uncounted lines lack, each saying whether it has been given it since
+  private async missingOnOrder(
+    purchaseOrderId: string,
+    uncounted: UncountedLine[],
+  ): Promise<MissingDeliveryCostBasisDto[]> {
+    if (uncounted.length === 0) return [];
+    const [lines, units] = await Promise.all([
+      this.repository.findLines(purchaseOrderId),
+      this.repository.findCostUnits(purchaseOrderId, _.uniq(uncounted.flatMap((each) => each.uomId ?? []))),
+    ]);
+    const lineById = _.keyBy(lines, 'id');
+    const stillUncounted = uncounted.filter(
+      (each) => this.costLine(lineById[each.purchaseOrderItemId], each, units).unitQuantity === null,
+    );
+    const stillMissing = new Set(this.missingBasisOf(stillUncounted).map((each) => this.missingKey(each)));
+    return this.missingBasisOf(uncounted).map((each) => ({
+      ...each,
+      isNowKnown: !stillMissing.has(this.missingKey(each)),
+    }));
+  }
+
+  // What each item of the lines lacks, once: its weight, net weight or volume, or a size for one unit
+  private missingBasisOf(uncounted: UncountedLine[]): Omit<MissingDeliveryCostBasisDto, 'isNowKnown'>[] {
+    const missing = uncounted.flatMap((line) => {
+      const basis = deliveryCostBasisNeeded(line.calculation);
+      if (basis === null) return [];
+      const { inventoryItemId, itemName } = line;
+      const uomSymbol = basis === MissingCostBasisValues.CONVERSION ? line.uomSymbol : null;
+      return [{ inventoryItemId, itemName, basis, uomSymbol }];
+    });
+    return _.uniqBy(missing, (each) => this.missingKey(each));
+  }
+
+  private missingKey(each: Omit<MissingDeliveryCostBasisDto, 'isNowKnown'>): string {
+    return `${each.inventoryItemId}|${each.basis}|${each.uomSymbol}`;
+  }
+
+  private missingReason(each: Omit<MissingDeliveryCostBasisDto, 'isNowKnown'>): string {
+    const lacks: Record<MissingCostBasis, string> = {
+      WEIGHT: 'has no weight',
+      NET_WEIGHT: 'has no net weight',
+      VOLUME: 'has no volume',
+      CONVERSION: `can't be counted in ${each.uomSymbol}`,
+    };
+    return `${each.itemName} ${lacks[each.basis]}`;
   }
 
   // An order that takes delivery costs from a supplier's terms: one of a purchasing organization to an outside supplier

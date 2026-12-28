@@ -10,6 +10,8 @@ import { PurchaseItemAllocationsDomainService } from '@domain/purchase-item-allo
 import type { PurchaseOrderItemRow } from '@domain/purchase-order-items/repositories/purchase-order-items.repository';
 import type { OrderedScheduleLine } from '@domain/purchase-order-items/repositories/purchase-order-schedule-lines.repository';
 import {
+  contentPriceOf,
+  type LineContentPrice,
   type OrderedPurchaseOrderLine,
   PurchaseOrderItemsDomainService,
 } from '@domain/purchase-order-items/services/purchase-order-items.service';
@@ -27,6 +29,7 @@ import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site
 import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -98,6 +101,8 @@ export interface DirectOrderLine {
   uomQty: number;
   primaryUomQty: number;
   unitPrice: bigint | CurrencyAmountDto;
+  // What it charges for the content, null for a price of the goods themselves
+  contentPrice: LineContentPrice | null;
 }
 
 export interface DirectOrder {
@@ -160,6 +165,7 @@ export class PurchaseOrderingService {
     private readonly goodsReceiptsService: GoodsReceiptsDomainService,
     private readonly mrpsService: InventoryItemMrpsDomainService,
     private readonly internalSupplyService: InternalSupplyService,
+    private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
   // Puts what each allocation still has to order onto its supplier's open draft PO at its item's site for its item's
@@ -236,6 +242,7 @@ export class PurchaseOrderingService {
           uomId: line.allocation.uomId,
           mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(line.allocation)) ?? null,
           unitPrice: line.unitPrice,
+          contentPrice: line.contentPrice,
           // What was received or invoiced without an order names no source for its price
           priceSource: null,
           scheme: this.schemeOf(line.allocation),
@@ -405,6 +412,7 @@ export class PurchaseOrderingService {
           uomId: line.uomId,
           mrpId: line.mrpId,
           unitPrice: line.unitPrice,
+          contentPrice: contentPriceOf(line),
           priceSource: line.priceSource,
           scheme: { buyQty: line.schemeBuyQty, freeQty: line.schemeFreeQty, hasScheme: line.hasScheme },
           scheduleLines: (scheduleLines[line.id] ?? []).flatMap((scheduleLine) =>
@@ -595,6 +603,9 @@ export class PurchaseOrderingService {
       group.allocations.map(({ allocation }) => allocation),
       po.currencyCode,
     );
+    const contentPrices = await this.uomConversionsService.findContentPrices(
+      group.allocations.map(({ allocation }) => allocation),
+    );
     const [{ allocation: first }] = group.allocations;
     const { supplyingSiteId } = first;
     const catalogPriced =
@@ -610,7 +621,7 @@ export class PurchaseOrderingService {
     };
     await this.purchaseOrderItemsService.addOrMergeLines(
       { ...po, hasPostedGoodsReceipt: false },
-      group.allocations.map(({ allocation, primaryUomQty }) => ({
+      group.allocations.map(({ allocation, primaryUomQty }, index) => ({
         inventoryItemId: allocation.inventoryItemId,
         uomId: allocation.uomId,
         mrpId: currentMrps.get(InventoryItemMrpsDomainService.mrpLineKey(allocation)) ?? null,
@@ -618,6 +629,7 @@ export class PurchaseOrderingService {
           allocation.unitPrice === null && allocation.purchaseWay?.fromOwnSite === true
             ? draftPriceOf(allocation)
             : this.allocationsRepository.requireUnitPrice(allocation),
+        contentPrice: contentPrices[index],
         priceSource: allocation.priceSource,
         scheme: this.schemeOf(allocation),
         scheduleLines: [

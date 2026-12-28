@@ -10,7 +10,7 @@ import type { InventoryItemUnitsData } from '@/schemas/inventory-item-uom-conver
 import type {
   CreatedInventoryItem,
   CreateOrgInventoryItemFormData,
-  InventoryItemData,
+  InventoryItemDetailData,
   InventoryItemTableResponse,
   OrgInventoryItemCounts,
   UpdateOrgInventoryItemPayload,
@@ -29,8 +29,8 @@ export function createOrgInventoryItem(
   return axios.post<CreateResponse<CreatedInventoryItem>>(BASE, data).then((r) => r.data);
 }
 
-export function getOrgInventoryItem(id: string): Promise<InventoryItemData> {
-  return axios.get<InventoryItemData>(`${BASE}/${id}`).then((r) => r.data);
+export function getOrgInventoryItem(id: string): Promise<InventoryItemDetailData> {
+  return axios.get<InventoryItemDetailData>(`${BASE}/${id}`).then((r) => r.data);
 }
 
 // Fetches how many UOM conversions, MRPs and suppliers an inventory item has, one per tab

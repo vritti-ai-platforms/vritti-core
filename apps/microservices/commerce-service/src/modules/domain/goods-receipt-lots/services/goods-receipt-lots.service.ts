@@ -1,8 +1,9 @@
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type InventoryTracking, InventoryTrackingValues } from '@/db/schema';
+import { type InventoryTracking, InventoryTrackingValues, sameBatchSize } from '@/db/schema';
 import { GoodsReceiptLotDto } from '../dto/entity/goods-receipt-lot.dto';
 import type { AddGoodsReceiptLotDto } from '../dto/request/add-goods-receipt-lot.dto';
 import type { UpdateGoodsReceiptLotDto } from '../dto/request/update-goods-receipt-lot.dto';
@@ -18,6 +19,7 @@ export interface TransitLot {
   expiryDate: string;
   mrp: bigint | null;
   mrpCurrencyCode: string | null;
+  size: MeasuredBatchDto | null;
 }
 
 export interface GoodsReceiptLotItem {
@@ -37,10 +39,12 @@ export class GoodsReceiptLotsDomainService {
 
   constructor(private readonly repository: GoodsReceiptLotsDomainRepository) {}
 
-  // Adds a lot to a lot-tracked item of a draft receipt; its MRP is printed in the legal entity's currency
+  // Adds a lot to a lot-tracked item of a draft receipt, with what it was measured at when the item's size varies by batch;
+  // its MRP is printed in the legal entity's currency
   async addLot(
     item: GoodsReceiptLotItem,
     dto: AddGoodsReceiptLotDto,
+    size: MeasuredBatchDto | null,
     leCurrencyCode: string,
   ): Promise<CreateResponseDto<GoodsReceiptLotDto>> {
     this.assertLotTracked(item);
@@ -54,6 +58,7 @@ export class GoodsReceiptLotsDomainService {
       manufacturingDate: dto.manufacturingDate,
       expiryDate: dto.expiryDate,
       mrp: dto.mrp ? majorToMinor(dto.mrp.value, dto.mrp.currency as CurrencyCode, 'mrp') : null,
+      ...size,
     });
 
     this.logger.log(`Added lot ${dto.lotNumber} to goods receipt item ${item.id}`);
@@ -76,15 +81,17 @@ export class GoodsReceiptLotsDomainService {
         manufacturingDate: lot.manufacturingDate,
         expiryDate: lot.expiryDate,
         mrp: lot.mrpCurrencyCode === leCurrencyCode ? lot.mrp : null,
+        ...lot.size,
       })),
     );
     this.logger.log(`Added ${lots.length} lots in transit to goods receipt item ${item.id}`);
   }
 
-  // Changes a lot's number, dates or MRP on a draft receipt
+  // Changes a lot's number, dates, MRP or measured size on a draft receipt; a size its lines were worked out from stays
   async updateLot(
     item: GoodsReceiptLotItem,
     dto: UpdateGoodsReceiptLotDto,
+    size: MeasuredBatchDto | null | undefined,
     leCurrencyCode: string,
   ): Promise<SuccessResponseDto> {
     const lot = await this.findOnItemOrThrow(item.id, dto.lotId);
@@ -92,12 +99,14 @@ export class GoodsReceiptLotsDomainService {
       await this.assertLotNumberFree(item.id, dto.lotNumber, lot.id);
     }
     this.assertMrpInCurrency(dto.mrp, leCurrencyCode);
+    if (size) this.assertSizeFree(lot, size);
 
     await this.repository.update(lot.id, {
       lotNumber: dto.lotNumber,
       manufacturingDate: dto.manufacturingDate,
       expiryDate: dto.expiryDate,
       mrp: dto.mrp ? majorToMinor(dto.mrp.value, dto.mrp.currency as CurrencyCode, 'mrp') : dto.mrp,
+      ...size,
     });
     this.logger.log(`Updated lot ${lot.id} on goods receipt item ${item.id}`);
     return { success: true, message: `Lot "${dto.lotNumber ?? lot.lotNumber}" updated successfully.` };
@@ -132,6 +141,22 @@ export class GoodsReceiptLotsDomainService {
     const lot = await this.repository.findOnItem(itemId, lotId);
     if (!lot) throw new NotFoundException('Goods receipt lot not found.');
     return lot;
+  }
+
+  // Rejects another size for a lot whose lines hold pieces of the size it has
+  private assertSizeFree(lot: GoodsReceiptLotRow, size: MeasuredBatchDto): void {
+    const { uomQty, primaryUomQty } = lot;
+    const unchanged =
+      uomQty !== null &&
+      primaryUomQty !== null &&
+      uomQty === size.uomQty &&
+      sameBatchSize({ uomQty, primaryUomQty }, size);
+    if (lot.linesCount === 0 || unchanged) return;
+    throw new ConflictException({
+      label: 'Lot Already Put Away',
+      detail: `Lot "${lot.lotNumber}" is already on lines worked out from its size. Remove those lines first.`,
+      errors: [{ field: 'size.primaryUomQty', message: 'Remove its lines first' }],
+    });
   }
 
   // Rejects lots on an item that is not tracked by lot

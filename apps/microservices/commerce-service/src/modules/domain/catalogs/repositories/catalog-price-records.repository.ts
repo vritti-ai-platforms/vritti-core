@@ -20,9 +20,8 @@ import {
   priceSearchSequenceSteps,
   pricingSchemeSteps,
   taxClasses,
-  type UomMeasure,
   uom,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 import type { CatalogPriceRecordRow, CatalogPriceRecordScaleRow } from '../dto/entity/catalog-price-record.dto';
 
@@ -161,16 +160,23 @@ export class CatalogPriceRecordsDomainRepository extends PrimaryBaseRepository<t
     return row !== undefined;
   }
 
-  // The units among the given ones that exist, by id, each with its name and, for a unit of the organization's
-  // weights or volumes, which of the two it measures
-  async findUnits(ids: string[]): Promise<Map<string, { name: string; measure: UomMeasure | null }>> {
+  // The units among the given ones that exist, by id, each with its name and the standard measure it is a unit of, if any
+  async findUnits(
+    ids: string[],
+  ): Promise<Map<string, { name: string; symbol: string; decimals: number; measure: string | null }>> {
     if (ids.length === 0) return new Map();
     const rows = await this.db
-      .select({ id: uom.id, name: uom.name, measure: uomDimensions.measure })
+      .select({
+        id: uom.id,
+        name: uom.name,
+        symbol: uom.symbol,
+        decimals: uom.decimals,
+        measure: uomMeasures.standardCode,
+      })
       .from(uom)
-      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .leftJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
       .where(inArray(uom.id, ids));
-    return new Map(rows.map((row) => [row.id, { name: row.name, measure: row.measure }]));
+    return new Map(rows.map(({ id, ...unit }) => [id, unit]));
   }
 
   // A variant's sales unit and names, for saying what it can and cannot be counted in

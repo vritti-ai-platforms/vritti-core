@@ -6,6 +6,7 @@ import { UomConversionsDomainService } from '@domain/uom-conversions/services/uo
 import { Injectable } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
+import _ from '@vritti/api-sdk/lodash';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { InboundDeliveryLineWithDisplayDto } from '../dto/entity/inbound-delivery-line-with-display.dto';
 
@@ -25,6 +26,14 @@ export class InboundDeliveriesLinesService {
       delivery,
       dto.lines.map((line) => line.purchaseOrderItemId),
     );
+    const itemsById = _.keyBy(items, 'id');
+    await this.uomConversionsService.assertQuantitiesFit(
+      dto.lines.map((line, index) => ({
+        uomId: itemsById[line.purchaseOrderItemId].uomId,
+        quantity: line.quantity,
+        field: `lines.${index}.quantity`,
+      })),
+    );
 
     return this.database.runInTransaction(async () => {
       const result = await this.linesService.addLines(delivery, dto, items);
@@ -37,6 +46,9 @@ export class InboundDeliveriesLinesService {
   async updateLine(dto: UpdateInboundDeliveryLineDto): Promise<SuccessResponseDto> {
     const delivery = await this.deliveriesService.findDetailOrThrow(dto.inboundDeliveryId);
     const line = await this.linesService.findOnDeliveryOrThrow(delivery.id, dto.lineId);
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: line.uomId, quantity: dto.quantity, field: 'quantity' },
+    ]);
 
     return this.database.runInTransaction(async () => {
       const result = await this.linesService.updateLine(delivery, line, dto.quantity);

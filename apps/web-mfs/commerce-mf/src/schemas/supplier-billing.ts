@@ -4,6 +4,7 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ContentPrice } from '@/schemas/batch-size';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
 import { DELIVERY_COST_CATEGORY_LABELS, type DeliveryCostCategory } from './delivery-costs';
 import { exchangeRateField } from './exchange-rate';
@@ -195,8 +196,13 @@ export function buildSupplierBillingItemLineSchema(
       purchaseOrderItemId: z.uuid('Received batch is required'),
       goodsReceiptItemId: z.uuid('Received batch is required'),
       goodsReceiptLotId: z.uuid().nullish(),
-      invoicedQty: zodNumericField({ required: 'Invoiced quantity is required', positive: true, nonZero: true }),
-      freeQty: zodNumericField({ required: 'Free quantity is required', min: 0 }),
+      invoicedQty: zodNumericField({
+        required: 'Invoiced quantity is required',
+        positive: true,
+        nonZero: true,
+        decimals: 3,
+      }),
+      freeQty: zodNumericField({ required: 'Free quantity is required', min: 0, decimals: 3 }),
       unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
       ...lineAmountFields,
     })
@@ -226,7 +232,7 @@ export function buildSupplierBillingDeliveryCostLineSchema(openQuantityOf: (rece
   return z
     .object({
       deliveryCostReceiptId: z.uuid('Delivery cost is required'),
-      invoicedQty: zodNumericField({ required: 'Quantity is required', positive: true }),
+      invoicedQty: zodNumericField({ required: 'Quantity is required', positive: true, decimals: 3 }),
       unitPrice: zodCurrencyField({ required: 'Amount is required', positive: true }),
       ...lineAmountFields,
     })
@@ -298,6 +304,9 @@ export interface SupplierBillingLine {
   freePrimaryQty: number | null;
   description: string | null;
   unitPrice: CurrencyValue;
+  // For a price of what the goods hold: that price, and how much of it the line is charged for
+  contentPrice: ContentPrice | null;
+  contentQty: number | null;
   discountAmount: CurrencyValue;
   taxAmount: CurrencyValue;
   lineTotal: CurrencyValue;
@@ -378,6 +387,7 @@ export interface InvoiceableGoodsReceipt {
   uomSymbol: string;
   primaryUomSymbol: string;
   poUnitPrice: CurrencyValue;
+  contentPrice: ContentPrice | null;
   poExchangeRate: ExchangeRatio;
   acceptedPrimaryQty: number;
   invoicedPrimaryQty: number;
@@ -429,6 +439,8 @@ export interface SupplierBillingItemLinePayload extends SupplierBillingLineAmoun
   goodsReceiptLotId: string | null;
   invoicedQty: number;
   freeQty: number;
+  // Whether the unit price is for what the goods hold
+  pricedByContent: boolean;
 }
 
 export interface SupplierBillingChargeLinePayload extends SupplierBillingLineAmounts {

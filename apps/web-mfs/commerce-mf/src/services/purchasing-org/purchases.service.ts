@@ -32,6 +32,7 @@ import type {
   PurchaseItemFacets,
   PurchaseItemIdsPayload,
   PurchaseItemListTableResponse,
+  PurchaseItemOrderMultiple,
   PurchaseItemProgressSummary,
   PurchaseItemQuotesTableResponse,
   PurchaseItemRef,
@@ -158,6 +159,17 @@ export function getPurchaseItemDocumentsTable(id: string, itemId: string): Promi
 // Fetches a purchase item's stock at the purchase's site, null while the site does not carry it
 export function getPurchaseItemSiteStock(id: string, itemId: string): Promise<PurchaseItemSiteStock | null> {
   return axios.get<PurchaseItemSiteStock | null>(`${BASE}/${id}/items/${itemId}/site-stock`).then((r) => r.data);
+}
+
+// Fetches the step a supplier sells a purchase item in at the item's site, per unit
+export function getPurchaseItemOrderMultiples(
+  id: string,
+  itemId: string,
+  supplierId: string,
+): Promise<PurchaseItemOrderMultiple[]> {
+  return axios
+    .get<PurchaseItemOrderMultiple[]>(`${BASE}/${id}/items/${itemId}/order-multiples`, { params: { supplierId } })
+    .then((r) => r.data);
 }
 
 // Fetches one page of a purchase's items with the quotation lines that quote each

@@ -86,6 +86,16 @@ export class OutboundDeliveryPickResponseDto {
   @ApiPropertyOptional({ description: 'Symbol of the item’s stock unit', nullable: true })
   uomSymbol: string | null;
 
+  @ApiPropertyOptional({
+    description: "What its pieces weigh, in the item's stock unit; null when not counted in pieces",
+    example: 66.019,
+    nullable: true,
+  })
+  weighedQuantity: number | null;
+
+  @ApiPropertyOptional({ description: 'The unit of the weight', example: 'kg', nullable: true })
+  weighedUomSymbol: string | null;
+
   @ApiProperty({ description: 'The quant the stock sits in' })
   quantId: string;
 
@@ -215,6 +225,16 @@ export class DeliveryPackageItemResponseDto {
 
   @ApiPropertyOptional({ description: 'Symbol of the item’s stock unit', type: String, nullable: true })
   uomSymbol: string | null;
+
+  @ApiPropertyOptional({
+    description: "What its pieces weigh, in the item's stock unit; null when not counted in pieces",
+    example: 66.019,
+    nullable: true,
+  })
+  weighedQuantity: number | null;
+
+  @ApiPropertyOptional({ description: 'The unit of the weight', example: 'kg', nullable: true })
+  weighedUomSymbol: string | null;
 }
 
 export class DeliveryPackageMaterialResponseDto {
@@ -237,7 +257,7 @@ export class DeliveryPackageMaterialResponseDto {
   uomSymbol: string | null;
 
   @ApiProperty({ description: 'True when the item’s stock unit allows decimal quantities', example: false })
-  allowDecimal: boolean;
+  decimals: number;
 
   @ApiProperty({ description: 'True when the material came with the package’s packaging type' })
   fromType: boolean;

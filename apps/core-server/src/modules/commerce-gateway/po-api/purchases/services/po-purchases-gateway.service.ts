@@ -47,6 +47,7 @@ import {
   type PurchaseItemListRowResponseDto,
   type PurchaseItemListTableResponseDto,
 } from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
+import { type PurchaseItemOrderMultipleResponseDto } from '@commerce/purchases/dto/response/purchase-item-order-multiple-response.dto';
 import {
   type PurchaseItemComparisonResponseDto,
   type PurchaseItemComparisonTableResponseDto,
@@ -626,6 +627,16 @@ export class PoPurchasesGatewayService {
   findItemSiteStock(id: string, itemId: string): Promise<PurchaseItemSiteStockResponseDto | null> {
     this.logger.log(`po.purchases.items.findSiteStock — id: ${id}, itemId: ${itemId}`);
     return this.nats.send('commerce', 'po.purchases.items.findSiteStock', { id, itemId });
+  }
+
+  // Finds the step a supplier sells a purchase item in at the item's site, per unit
+  findItemOrderMultiples(
+    id: string,
+    itemId: string,
+    supplierId: string,
+  ): Promise<PurchaseItemOrderMultipleResponseDto[]> {
+    this.logger.log(`po.purchases.items.allocations.orderMultiples — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchases.items.allocations.orderMultiples', { id, itemId, supplierId });
   }
 
   // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back

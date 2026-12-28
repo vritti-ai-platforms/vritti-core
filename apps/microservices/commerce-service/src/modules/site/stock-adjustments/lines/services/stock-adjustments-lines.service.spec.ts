@@ -29,7 +29,10 @@ function setup({ quantInTransit = false, transitLocation = false } = {}) {
     toDisplayUomQuantities: jest.fn().mockReturnValue(null),
   };
   const inventoryItemSitesRepository = { isAddedToSite: jest.fn().mockResolvedValue(undefined) };
-  const quantsRepository = { isInTransit: jest.fn().mockResolvedValue(quantInTransit) };
+  const quantsRepository = {
+    isInTransit: jest.fn().mockResolvedValue(quantInTransit),
+    findByIdWithRefs: jest.fn().mockResolvedValue({ id: 'q-1', quantity: 10, packUomId: null, packQty: null }),
+  };
   const locationsRepository = { isTransit: jest.fn().mockResolvedValue(transitLocation) };
   const service = new StockAdjustmentsLinesService(
     linesService as never,

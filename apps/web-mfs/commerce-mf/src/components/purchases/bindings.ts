@@ -39,6 +39,7 @@ import type {
   UsePurchaseItemDocumentsTable,
   UsePurchaseItemFacets,
   UsePurchaseItemListTable,
+  UsePurchaseItemOrderMultiples,
   UsePurchaseItemProgress,
   UsePurchaseItemQuotesTable,
   UsePurchaseItemSiteStock,
@@ -131,6 +132,7 @@ export interface PurchaseProcessingBinding {
   purchaseItemTableKeys: Record<'quotes', (id: string, itemId: string) => readonly unknown[]>;
 
   useTable: UsePurchasesTable;
+  usePurchaseItemOrderMultiples: UsePurchaseItemOrderMultiples;
   usePurchaseItemQuotesTable: UsePurchaseItemQuotesTable;
   usePurchaseItemComparison: UsePurchaseItemComparison;
   usePurchaseQuotationsTable: UsePurchaseQuotationsTable;

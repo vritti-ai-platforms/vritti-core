@@ -17,6 +17,7 @@ import {
   deliveryCostUnitQuantity,
   type ExchangeRatio,
   isPerUnitDeliveryCost,
+  overDecimals,
   type StoredDeliveryCostRule,
   type StoredDeliveryCostScale,
   type SupplierDeliveryCost,
@@ -271,8 +272,14 @@ export class SupplierDeliveryCostsDomainService {
     const stored = storedDeliveryCostScales(dto.scales ?? [], dto.calculation, currencyCode);
     errors.push(...stored.errors);
     if (rule.uomId) {
-      const unitError = deliveryCostUnitError(rule.calculation, await this.repository.findUnitMeasure(rule.uomId));
+      const unit = await this.repository.findCostUnit(rule.uomId);
+      const unitError = deliveryCostUnitError(rule.calculation, unit);
       if (unitError) errors.push({ field: 'uomId', message: unitError });
+      const starts = _.map(dto.scales, (scale, index) => ({
+        field: `scales.${index}.fromQuantity`,
+        quantity: scale.fromQuantity,
+      }));
+      if (unit) errors.push(...overDecimals(starts, unit));
     }
     if (errors.length > 0) {
       throw new BadRequestException({

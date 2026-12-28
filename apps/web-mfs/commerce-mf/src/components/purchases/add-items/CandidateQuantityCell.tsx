@@ -23,7 +23,6 @@ export const CandidateQuantityCell: React.FC<{ row: CandidateRowRef }> = ({ row 
       units={units}
       primaryUnitId={item.uomId}
       defaultUnitId={item.displayUomId}
-      allowDecimal={item.uomAllowDecimal}
       cascade={item.cascadeUnits}
       compact
       value={quantity}

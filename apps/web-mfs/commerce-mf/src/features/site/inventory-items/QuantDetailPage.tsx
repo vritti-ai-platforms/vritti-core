@@ -6,6 +6,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { useParams } from 'react-router-dom';
+import { StockQuantityText } from '@/components/inventory-items/StockQuantityText';
 import { useInventoryItemQuant } from '@/hooks/site/inventory-item-quants';
 import type { InventoryItemQuantStatus } from '@/schemas/inventory-item-quants';
 
@@ -79,8 +80,13 @@ export const QuantDetailPage = () => {
                   <DetailField
                     label="Quantity"
                     type="string"
-                    mono
-                    value={fmt.quantity(quant.display.quantity).primary}
+                    value={
+                      <StockQuantityText
+                        quantity={quant.display.quantity}
+                        packQty={quant.packQty}
+                        packUomSymbol={quant.packUomSymbol}
+                      />
+                    }
                   />
                   <DetailField
                     label="Reserved"
@@ -91,9 +97,13 @@ export const QuantDetailPage = () => {
                   <DetailField
                     label="Available"
                     type="string"
-                    mono
                     value={
-                      <span className="text-success-ink">{fmt.quantity(quant.display.availableQuantity).primary}</span>
+                      <StockQuantityText
+                        quantity={quant.display.availableQuantity}
+                        packQty={quant.availablePackQty}
+                        packUomSymbol={quant.packUomSymbol}
+                        className="text-success-ink"
+                      />
                     }
                   />
                   <DetailField

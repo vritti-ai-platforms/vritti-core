@@ -1,6 +1,17 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsIn, IsNumber, IsOptional, IsPositive, IsString, IsUUID, MaxLength, Min, ValidateIf } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 import { type SupplierBillingLineType, SupplierBillingLineTypeValues } from '@/db/schema';
 
 export class SupplierBillingLineFieldsDto {
@@ -43,6 +54,11 @@ export class SupplierBillingLineFieldsDto {
 
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
+
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @IsOptional()
   @IsCurrency()

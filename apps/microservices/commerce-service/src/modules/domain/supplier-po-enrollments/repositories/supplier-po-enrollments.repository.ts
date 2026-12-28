@@ -10,7 +10,6 @@ import {
   type PartyType,
   parties,
   partyAddresses,
-  partyAddressLine,
   partyCommunications,
   partyRelationships,
   paymentTerms,

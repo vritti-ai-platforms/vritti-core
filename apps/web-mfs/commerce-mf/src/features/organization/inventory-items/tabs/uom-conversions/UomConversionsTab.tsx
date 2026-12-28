@@ -7,14 +7,15 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { ArrowLeftRight, Package, Pencil, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { DimensionsText, MeasureText } from '@/components/storage/MeasureText';
+import { FigureText, SizeText } from '@/components/storage/FigureText';
 import {
   ORG_INVENTORY_ITEM_UOM_CONVERSIONS_KEY,
   useDeleteInventoryItemUomConversion,
   useInventoryItemUomConversionsTable,
 } from '@/hooks/organization/inventory-items';
+import { UOM_SIZE_KIND_LABELS } from '@/schemas/batch-size';
 import type { InventoryItemUomConversionData } from '@/schemas/inventory-item-uom-conversions';
-import { MeasureValues } from '@/schemas/measures';
+import type { InventoryTracking } from '@/schemas/inventory-items';
 import { AddUomConversionForm } from './forms/AddUomConversionForm';
 import { EditUomConversionForm } from './forms/EditUomConversionForm';
 
@@ -22,14 +23,16 @@ interface UomConversionsTabProps {
   inventoryItemId: string;
   itemUomId: string;
   itemUomSymbol: string;
-  itemUomAllowDecimal: boolean;
+  itemUomDecimals: number;
+  tracking: InventoryTracking;
 }
 
 export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
   inventoryItemId,
   itemUomId,
   itemUomSymbol,
-  itemUomAllowDecimal,
+  itemUomDecimals,
+  tracking,
 }) => {
   const queryClient = useQueryClient();
   const addDialog = useDialog();
@@ -55,26 +58,34 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
         ),
       },
       {
+        accessorKey: 'sizeKind',
+        header: 'Size',
+        cell: ({ row }) => (
+          <div className="flex flex-col">
+            <span>{UOM_SIZE_KIND_LABELS[row.original.sizeKind]}</span>
+            {row.original.tolerancePercent !== null && (
+              <span className="text-xs text-muted-foreground">
+                Up to <NumberCell value={row.original.tolerancePercent} />% more or less
+              </span>
+            )}
+          </div>
+        ),
+        enableSorting: false,
+      },
+      {
         id: 'packWeight',
         header: 'Weight',
-        cell: ({ row }) => <MeasureText value={row.original.weight} measure={MeasureValues.WEIGHT} inBaseUnits />,
+        cell: ({ row }) => <FigureText entry={row.original.figures.weight} />,
       },
       {
         id: 'packVolume',
         header: 'Volume',
-        cell: ({ row }) => <MeasureText value={row.original.volume} measure={MeasureValues.VOLUME} inBaseUnits />,
+        cell: ({ row }) => <FigureText entry={row.original.figures.volume} />,
       },
       {
         id: 'packDimensions',
         header: 'L × W × H',
-        cell: ({ row }) => (
-          <DimensionsText
-            length={row.original.length}
-            width={row.original.width}
-            height={row.original.height}
-            inBaseUnits
-          />
-        ),
+        cell: ({ row }) => <SizeText size={row.original.figures.size} />,
       },
       {
         id: 'actions',
@@ -95,7 +106,8 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
                       inventoryItemId={inventoryItemId}
                       conversion={row.original}
                       itemUomSymbol={itemUomSymbol}
-                      itemUomAllowDecimal={itemUomAllowDecimal}
+                      itemUomDecimals={itemUomDecimals}
+                      tracking={tracking}
                       onSuccess={close}
                       onCancel={close}
                     />
@@ -127,7 +139,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
         enableHiding: false,
       },
     ],
-    [inventoryItemId, itemUomSymbol, itemUomAllowDecimal, deleteMutation.mutateAsync],
+    [inventoryItemId, itemUomSymbol, itemUomDecimals, tracking, deleteMutation.mutateAsync],
   );
 
   const inventoryItemUomConversionsTable = useDataTable({
@@ -187,7 +199,8 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
             inventoryItemId={inventoryItemId}
             itemUomId={itemUomId}
             itemUomSymbol={itemUomSymbol}
-            itemUomAllowDecimal={itemUomAllowDecimal}
+            itemUomDecimals={itemUomDecimals}
+            tracking={tracking}
             onSuccess={close}
             onCancel={close}
           />

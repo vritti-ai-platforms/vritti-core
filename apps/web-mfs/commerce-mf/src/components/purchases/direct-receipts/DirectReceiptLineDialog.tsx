@@ -10,6 +10,9 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import {
   buildDirectReceiptLineSchema,
   type DirectReceiptLineFormData,
@@ -43,10 +46,12 @@ export const DirectReceiptLineDialog: React.FC<DirectReceiptLineDialogProps> = (
   );
   const form = useForm<DirectReceiptLineFormValues, unknown, DirectReceiptLineFormData>({
     resolver: zodResolver(schema),
-    defaultValues: line,
+    defaultValues: line ?? { pricedByContent: false },
   });
   const allocationId = useWatch({ control: form.control, name: 'allocationId' });
   const picked = allocationId ? openLinesById.get(allocationId) : undefined;
+  const pricedByContent = useWatch({ control: form.control, name: 'pricedByContent' });
+  const batchUnit = useBatchUnit(picked?.inventoryItemId);
 
   const options = useMemo<SelectOption[]>(
     () =>
@@ -72,13 +77,18 @@ export const DirectReceiptLineDialog: React.FC<DirectReceiptLineDialogProps> = (
   // A newly picked allocation starts at all that is left of it
   const handleAllocationSelect = (option: SelectOption | null) => {
     const open = option ? openLinesById.get(String(option.value)) : undefined;
+    form.setValue('pricedByContent', false);
     if (open && !form.getFieldState('uomQty').isDirty) form.setValue('uomQty', open.openQty);
   };
 
   const unit = picked ? ` (${picked.uomSymbol})` : '';
 
   return (
-    <Form form={form} onSubmit={onSave} onCancel={onCancel}>
+    <Form
+      form={form}
+      onSubmit={(data) => onSave({ ...data, contentUomSymbol: data.pricedByContent ? batchUnit?.symbol : undefined })}
+      onCancel={onCancel}
+    >
       <FormSection title="Item" contentClassName="block">
         <Select
           name="allocationId"
@@ -98,17 +108,31 @@ export const DirectReceiptLineDialog: React.FC<DirectReceiptLineDialogProps> = (
           <DetailField className="px-4 py-2" label={`Allocated${unit}`} type="number" value={picked.allocatedQty} />
           <DetailField className="px-4 py-2" label={`Left to Receive${unit}`} type="number" value={picked.openQty} />
           {picked.isPriced && (
-            <DetailField className="px-4 py-2" label="Unit Price" type="currency" value={picked.unitPrice} />
+            <DetailField
+              className="px-4 py-2"
+              label="Unit Price"
+              type="string"
+              value={<UnitPriceText unitPrice={picked.unitPrice} contentPrice={picked.contentPrice} />}
+            />
           )}
         </DetailSection>
       )}
 
       <FormSection title="Received" description="In the allocation's unit">
-        <TextField name="uomQty" label={`Quantity${unit}`} type="number" positive nonZero placeholder="e.g. 20" />
+        <TextField
+          name="uomQty"
+          label={`Quantity${unit}`}
+          type="number"
+          decimals={3}
+          positive
+          nonZero
+          placeholder="e.g. 20"
+        />
+        {picked && !picked.isPriced && pricedByContentField(batchUnit)}
         {picked && !picked.isPriced && (
           <CurrencyField
             name="unitPrice"
-            label={`Unit Price per ${picked.uomSymbol}`}
+            label={`Unit Price per ${pricedByContent && batchUnit ? batchUnit.symbol : picked.uomSymbol}`}
             currencyCode={picked.unitPrice.currency}
             description="The allocation has no price; the receipt orders it at this one"
           />

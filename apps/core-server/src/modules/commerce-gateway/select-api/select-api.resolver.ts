@@ -1,5 +1,5 @@
 import { QuantSelectModeValues } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
-import { UomKindValues, UomSelectModeValues } from '@commerce/uom/dto/request/uom-select-query.dto';
+import { type UomKind, UomSelectModeValues } from '@commerce/uom/dto/request/uom-select-query.dto';
 import { Logger } from '@nestjs/common';
 import { Args, ID, Query, Resolver } from '@nestjs/graphql';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
@@ -139,16 +139,15 @@ export class SelectApiResolver {
   @Query(() => SelectOptions, { name: 'uomOptions' })
   uomOptions(
     @Args('input', { type: () => SelectOptionsInput, nullable: true }) input?: SelectOptionsInput,
-    @Args('dimensionId', { type: () => ID, nullable: true }) dimensionId?: string,
-    @Args('baseOnly', { type: () => Boolean, nullable: true }) baseOnly?: boolean,
-    @Args('derivedOnly', { type: () => Boolean, nullable: true }) derivedOnly?: boolean,
+    @Args('measureId', { type: () => ID, nullable: true }) measureId?: string,
+    @Args('kind', { type: () => String, nullable: true }) kind?: UomKind,
   ): Promise<SelectOptions> {
     this.logger.log('QUERY uomOptions');
     return this.nats.send<SelectOptions>('commerce', 'select.uom', {
       ...(input ?? {}),
       mode: UomSelectModeValues.UNITS,
-      dimensionId,
-      kind: baseOnly ? UomKindValues.BASE : derivedOnly ? UomKindValues.DERIVED : undefined,
+      measureId,
+      kind,
     });
   }
 

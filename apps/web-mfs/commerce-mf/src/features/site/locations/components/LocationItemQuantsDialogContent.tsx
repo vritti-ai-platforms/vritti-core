@@ -2,6 +2,7 @@ import { CompactTableSkeleton, DateCell } from '@vritti/quantum-ui/DataTable';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Boxes } from 'lucide-react';
+import { StockQuantityText } from '@/components/inventory-items/StockQuantityText';
 import { useLocationItemQuants } from '@/hooks/site/locations';
 
 interface LocationItemQuantsDialogContentProps {
@@ -59,9 +60,19 @@ export const LocationItemQuantsDialogContent = ({ locationId, itemId }: Location
               <td className="px-3 py-2.5">
                 <DateCell value={row.expiryDate} />
               </td>
-              <td className="px-3 py-2.5 text-right font-mono">{fmt.quantity(row.display.quantity).primary}</td>
-              <td className="px-3 py-2.5 text-right font-mono">
-                {fmt.quantity(row.display.availableQuantity).primary}
+              <td className="px-3 py-2.5 text-right">
+                <StockQuantityText
+                  quantity={row.display.quantity}
+                  packQty={row.packQty}
+                  packUomSymbol={row.packUomSymbol}
+                />
+              </td>
+              <td className="px-3 py-2.5 text-right">
+                <StockQuantityText
+                  quantity={row.display.availableQuantity}
+                  packQty={row.availablePackQty}
+                  packUomSymbol={row.packUomSymbol}
+                />
               </td>
               <td className="px-3 py-2.5 text-right font-mono">
                 {row.unitCost ? fmt.currency(row.unitCost).primary : '—'}

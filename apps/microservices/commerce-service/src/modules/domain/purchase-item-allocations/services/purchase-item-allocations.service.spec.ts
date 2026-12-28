@@ -38,6 +38,8 @@ const allocation = (overrides: Partial<PurchaseItemAllocation> = {}): PurchaseIt
     primaryUomQty: 100,
     currencyCode: 'INR',
     unitPrice: 5_000n,
+    contentUomId: null,
+    contentUnitPrice: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
     hasScheme: false,
@@ -52,7 +54,9 @@ const need = (overrides: Partial<AllocationNeed> = {}): AllocationNeed => ({
   primaryQty: 1000,
   primaryUomSymbol: 'tab',
   unitPrimaryQty: 10,
+  orderMultiple: null,
   uomSymbol: 'strip',
+  uomDecimals: 0,
   ...overrides,
 });
 
@@ -65,6 +69,7 @@ const entered = {
   uomId: 'uom-strip',
   primaryQty: 180,
   unitPrice: { currency: 'INR' as const, value: '12.50' },
+  contentPrice: null,
 };
 
 function setup(existing?: PurchaseItemAllocation, otherPrimaryQty = '0') {
@@ -86,22 +91,28 @@ describe('PurchaseItemAllocationsDomainService.quotedQuantity', () => {
   const noScheme = { schemeBuyQty: null, schemeFreeQty: null };
 
   it('rounds the requested primary quantity up to whole quotation units', () => {
-    expect(service.quotedQuantity(95, 10, noScheme)).toEqual({ uomQty: 10, primaryUomQty: 100 });
-    expect(service.quotedQuantity(100, 10, noScheme)).toEqual({ uomQty: 10, primaryUomQty: 100 });
-    expect(service.quotedQuantity(1, 12, noScheme)).toEqual({ uomQty: 1, primaryUomQty: 12 });
+    expect(service.quotedQuantity(95, 10, noScheme, null)).toEqual({ uomQty: 10, primaryUomQty: 100 });
+    expect(service.quotedQuantity(100, 10, noScheme, null)).toEqual({ uomQty: 10, primaryUomQty: 100 });
+    expect(service.quotedQuantity(1, 12, noScheme, null)).toEqual({ uomQty: 1, primaryUomQty: 12 });
   });
 
   it('keeps fractional unit sizes exact', () => {
-    expect(service.quotedQuantity(0.7, 0.1, noScheme)).toEqual({ uomQty: 7, primaryUomQty: 0.7 });
-    expect(service.quotedQuantity(1, 0.333, noScheme)).toEqual({ uomQty: 4, primaryUomQty: 1.332 });
+    expect(service.quotedQuantity(0.7, 0.1, noScheme, null)).toEqual({ uomQty: 7, primaryUomQty: 0.7 });
+    expect(service.quotedQuantity(1, 0.333, noScheme, null)).toEqual({ uomQty: 4, primaryUomQty: 1.332 });
   });
 
   it("pays only for what the scheme's free goods do not cover", () => {
     const tenPlusTwo = { schemeBuyQty: 10, schemeFreeQty: 2 };
-    expect(service.quotedQuantity(12, 1, tenPlusTwo)).toEqual({ uomQty: 10, primaryUomQty: 10 });
-    expect(service.quotedQuantity(11, 1, tenPlusTwo)).toEqual({ uomQty: 10, primaryUomQty: 10 });
-    expect(service.quotedQuantity(25, 1, tenPlusTwo)).toEqual({ uomQty: 21, primaryUomQty: 21 });
-    expect(service.quotedQuantity(5, 1, tenPlusTwo)).toEqual({ uomQty: 5, primaryUomQty: 5 });
+    expect(service.quotedQuantity(12, 1, tenPlusTwo, null)).toEqual({ uomQty: 10, primaryUomQty: 10 });
+    expect(service.quotedQuantity(11, 1, tenPlusTwo, null)).toEqual({ uomQty: 10, primaryUomQty: 10 });
+    expect(service.quotedQuantity(25, 1, tenPlusTwo, null)).toEqual({ uomQty: 21, primaryUomQty: 21 });
+    expect(service.quotedQuantity(5, 1, tenPlusTwo, null)).toEqual({ uomQty: 5, primaryUomQty: 5 });
+  });
+
+  it("rounds up to the supplier's next order multiple", () => {
+    expect(service.quotedQuantity(41, 1, noScheme, 40)).toEqual({ uomQty: 80, primaryUomQty: 80 });
+    expect(service.quotedQuantity(80, 1, noScheme, 40)).toEqual({ uomQty: 80, primaryUomQty: 80 });
+    expect(service.quotedQuantity(95, 10, noScheme, 4)).toEqual({ uomQty: 12, primaryUomQty: 120 });
   });
 });
 
@@ -174,7 +185,7 @@ describe('PurchaseItemAllocationsDomainService locking', () => {
       service.update(
         context(),
         released,
-        { id: 'pur-1', allocationId: 'alloc-1' },
+        { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null },
         { uomQty: 10, primaryUomQty: 100 },
         need(),
         null,
@@ -232,7 +243,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
       service.update(
         quoted,
         allocation(),
-        { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null },
+        { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, unitPrice: null },
         quantity,
         need(),
         null,
@@ -241,7 +252,7 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
     await service.update(
       quoted,
       allocation(),
-      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 120 },
+      { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, primaryQty: 120 },
       quantity,
       need(),
       null,
@@ -258,7 +269,14 @@ describe('PurchaseItemAllocationsDomainService updates', () => {
     await service.update(
       direct,
       allocation({ schemeBuyQty: 9, schemeFreeQty: 1, hasScheme: true }),
-      { id: 'pur-1', allocationId: 'alloc-1', unitPrice: null, schemeBuyQty: null, schemeFreeQty: null },
+      {
+        id: 'pur-1',
+        allocationId: 'alloc-1',
+        contentPrice: null,
+        unitPrice: null,
+        schemeBuyQty: null,
+        schemeFreeQty: null,
+      },
       quantity,
       need(),
       null,
@@ -282,6 +300,8 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
   const listPrice = {
     currencyCode: 'USD',
     unitPrice: 900n,
+    contentUomId: null,
+    contentUnitPrice: null,
     priceSource: 'PRICE_LIST' as const,
     schemeBuyQty: 9,
     schemeFreeQty: 1,
@@ -326,6 +346,8 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
     const repriced = {
       currencyCode: 'INR',
       unitPrice: 4_000n,
+      contentUomId: null,
+      contentUnitPrice: null,
       priceSource: 'LAST_ORDER' as const,
       schemeBuyQty: null,
       schemeFreeQty: null,
@@ -333,7 +355,7 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
     await service.update(
       context(),
       listed,
-      { id: 'pur-1', allocationId: 'alloc-1', orderDate: '2026-12-05' },
+      { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, orderDate: '2026-12-05' },
       { uomQty: 10, primaryUomQty: 100 },
       need(),
       repriced,
@@ -345,7 +367,13 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
     await service.update(
       context(),
       listed,
-      { id: 'pur-1', allocationId: 'alloc-1', orderDate: null, unitPrice: { currency: 'INR', value: '30.00' } },
+      {
+        id: 'pur-1',
+        allocationId: 'alloc-1',
+        contentPrice: null,
+        orderDate: null,
+        unitPrice: { currency: 'INR', value: '30.00' },
+      },
       { uomQty: 10, primaryUomQty: 100 },
       need(),
       null,
@@ -371,6 +399,8 @@ describe('PurchaseItemAllocationsDomainService order dates', () => {
       orderDate: '2026-12-05',
       currencyCode: 'USD',
       unitPrice: 900n,
+      contentUomId: null,
+      contentUnitPrice: null,
       priceSource: 'PRICE_LIST',
       schemeBuyQty: 9,
       schemeFreeQty: 1,
@@ -451,7 +481,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await service.update(
       context(),
       allocation({ primaryUomQty: 50, uomQty: 5 }),
-      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 60 },
+      { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, primaryQty: 60 },
       { uomQty: 6, primaryUomQty: 60 },
       need({ primaryQty: 100 }),
       null,
@@ -462,7 +492,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
       service.update(
         context(),
         allocation({ primaryUomQty: 50, uomQty: 5 }),
-        { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 70 },
+        { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, primaryQty: 70 },
         { uomQty: 7, primaryUomQty: 70 },
         need({ primaryQty: 100 }),
         null,
@@ -495,13 +525,29 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await expect(allocate(10, need({ primaryQty: 11, unitPrimaryQty: 1, uomSymbol: 'tab' }))).resolves.toBeDefined();
   });
 
+  it("lets the supplier's order multiple take the item past its need, and no further", async () => {
+    const tab = need({ primaryQty: 41, unitPrimaryQty: 1, uomSymbol: 'tab', orderMultiple: 40 });
+    const allocate = (uomQty: number) =>
+      setup().service.create(
+        context(),
+        { ...entered, uomId: 'uom-tab', primaryQty: uomQty },
+        { uomQty, primaryUomQty: uomQty },
+        tab,
+        placed,
+      );
+    await expect(allocate(80)).resolves.toMatchObject({ primaryUomQty: 80 });
+    await expect(allocate(120)).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [{ field: 'primaryQty', message: 'At most 80 tab' }] }),
+    });
+  });
+
   it('checks a change of scheme that brings more free goods against the need', async () => {
     const { service } = setup(undefined, '0');
     await expect(
       service.update(
         context(),
         allocation({ primaryUomQty: 10, uomQty: 10, uomId: 'uom-tab' }),
-        { id: 'pur-1', allocationId: 'alloc-1', schemeBuyQty: 5, schemeFreeQty: 5 },
+        { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, schemeBuyQty: 5, schemeFreeQty: 5 },
         { uomQty: 10, primaryUomQty: 10 },
         need({ primaryQty: 12, unitPrimaryQty: 1, uomSymbol: 'tab' }),
         null,
@@ -514,7 +560,7 @@ describe('PurchaseItemAllocationsDomainService need cap', () => {
     await service.update(
       context(),
       allocation({ primaryUomQty: 50, uomQty: 5 }),
-      { id: 'pur-1', allocationId: 'alloc-1', primaryQty: 40 },
+      { id: 'pur-1', allocationId: 'alloc-1', contentPrice: null, primaryQty: 40 },
       { uomQty: 4, primaryUomQty: 40 },
       need({ primaryQty: 100 }),
       null,
@@ -576,6 +622,8 @@ describe('PurchaseItemAllocationsDomainService.requireQuotedItems', () => {
     uomId: 'uom-strip',
     currencyCode: 'INR',
     unitPrice: 100n,
+    contentUomId: null,
+    contentUnitPrice: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
   });

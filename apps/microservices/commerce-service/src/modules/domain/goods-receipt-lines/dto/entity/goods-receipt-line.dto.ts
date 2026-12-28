@@ -13,6 +13,7 @@ export class GoodsReceiptLineDto {
   expiryDate: string | null;
   quantity: number;
   primaryUomQty: number;
+  pieces: number | null;
   primaryUomSymbol: string;
   resolvedQuantId: string | null;
   isBalanced: boolean;
@@ -32,6 +33,7 @@ export class GoodsReceiptLineDto {
     dto.expiryDate = row.lotExpiryDate;
     dto.quantity = row.quantity;
     dto.primaryUomQty = row.primaryUomQty;
+    dto.pieces = row.packQty;
     dto.primaryUomSymbol = row.primaryUomSymbol;
     dto.resolvedQuantId = row.resolvedQuantId;
     dto.isBalanced = row.isBalanced;

@@ -41,7 +41,6 @@ import {
   taxJurisdictions,
   wishlistItems,
 } from '@/db/schema';
-import type { PartyRegistrationPlacement } from './party-tax-registrations.repository';
 
 // Aliased primary-communication joins so a party's EMAIL and PHONE main lines can be projected side by side
 export const emailComm = alias(partyCommunications, 'email_comm');

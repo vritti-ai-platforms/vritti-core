@@ -15,6 +15,7 @@ import {
   type RefundLookup,
   type RefundRequest,
   type RefundResult,
+  type RefundSearch,
   type VerifyCheckoutSignatureInput,
   type VerifyCredentialsResult,
 } from '../gateway-transport';
@@ -52,9 +53,13 @@ interface RazorpayPayment {
   error_description?: string | null;
 }
 
+// The most refunds Razorpay lists at once
+const MAX_REFUNDS_PER_PAGE = 100;
+
 interface RazorpayRefund {
   id: string;
   payment_id: string;
+  receipt?: string | null;
   amount?: number;
   status?: string;
 }
@@ -157,16 +162,17 @@ export class RazorpayTransport implements PaymentGatewayTransport {
     return this.normalizePayment(payment);
   }
 
-  // Refunds a captured payment, in full or for part of it — POST /payments/:id/refund, amount in paise
+  // Refunds a captured payment, in full or for part of it — POST /payments/:id/refund, amount in paise. The merchant's
+  // refund id goes as its receipt, which Razorpay takes once per payment
   async refundPayment(
     credentials: Record<string, string>,
-    { providerPaymentId, amount }: RefundRequest,
+    { providerPaymentId, amount, refundId }: RefundRequest,
   ): Promise<RefundResult> {
     const auth = this.auth(credentials);
     const refund = await this.http.post<{ id: string; status?: string }>(
       auth,
       `/payments/${encodeURIComponent(providerPaymentId)}/refund`,
-      { amount: toMinorUnitsNumber(amount) },
+      { amount: toMinorUnitsNumber(amount), receipt: refundId },
     );
     this.logger.log(`Refunded ${amount} of payment ${providerPaymentId} as ${refund.id}`);
     return { providerRefundId: refund.id, status: refund.status ?? 'pending' };
@@ -183,6 +189,20 @@ export class RazorpayTransport implements PaymentGatewayTransport {
       `/payments/${encodeURIComponent(providerPaymentId)}/refunds/${encodeURIComponent(providerRefundId)}`,
     );
     return normalizeRefund(refund);
+  }
+
+  // Finds one refund by the receipt it was asked with, null when Razorpay never took it — GET /payments/:id/refunds
+  async findRefund(
+    credentials: Record<string, string>,
+    { providerPaymentId, refundId }: RefundSearch,
+  ): Promise<NormalizedRefund | null> {
+    const page = await this.http.get<{ items?: RazorpayRefund[] }>(
+      this.auth(credentials),
+      `/payments/${encodeURIComponent(providerPaymentId)}/refunds`,
+      { count: MAX_REFUNDS_PER_PAGE },
+    );
+    const refund = page.items?.find((item) => item.receipt === refundId);
+    return refund ? normalizeRefund(refund) : null;
   }
 
   // Checks the signature the checkout widget hands back: HMAC-SHA256(`order_id|payment_id`, key_secret)

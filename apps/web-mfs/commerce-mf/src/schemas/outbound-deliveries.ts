@@ -196,6 +196,9 @@ export interface OutboundDeliveryPick {
   // In the item's stock unit
   quantity: number;
   uomSymbol: string | null;
+  // What its pieces weigh, in the item's stock unit; null when not counted in pieces
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
   quantId: string;
   locationName: string;
   locationPath: string | null;
@@ -244,6 +247,9 @@ export interface OutboundDeliveryPackageItem {
   serialNumber: string | null;
   quantity: number;
   uomSymbol: string | null;
+  // What its pieces weigh, in the item's stock unit; null when not counted in pieces
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
 }
 
 export interface OutboundDeliveryPackageMaterial {
@@ -253,7 +259,7 @@ export interface OutboundDeliveryPackageMaterial {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
-  allowDecimal: boolean;
+  decimals: number;
   fromType: boolean;
   sourceLocationId: string | null;
   sourceLocationName: string | null;
@@ -320,6 +326,23 @@ export function toChangeOutboundDeliveryPickPayload(
     ...(serialId && { serialId }),
     ...(data.outcome === 'DAMAGED' && { damaged: true, ...(data.note && { note: data.note }) }),
   };
+}
+
+export const weighOutboundDeliveryPickSchema = z.object({
+  quantity: zodNumericField({
+    required: 'Weight is required',
+    positive: true,
+    positiveMessage: 'Weight must be more than 0',
+    decimals: 3,
+  }),
+});
+export type WeighOutboundDeliveryPickFormValues = z.input<typeof weighOutboundDeliveryPickSchema>;
+export type WeighOutboundDeliveryPickFormData = z.output<typeof weighOutboundDeliveryPickSchema>;
+
+export interface WeighOutboundDeliveryPickVars {
+  id: string;
+  allocationId: string;
+  quantity: number;
 }
 
 export type ShippingAreaMode = 'ONE' | 'EACH';
@@ -448,7 +471,7 @@ export interface PackageMaterialCandidateRow {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
-  allowDecimal: boolean;
+  decimals: number;
   freeStock: number;
   inPackage: number;
 }
@@ -463,6 +486,9 @@ export interface OutboundDeliveryNotPackedRow {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
+  // What its pieces weigh, in the item's stock unit; null when not counted in pieces
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
   locationName: string;
   locationPath: string | null;
   zoneName: string | null;

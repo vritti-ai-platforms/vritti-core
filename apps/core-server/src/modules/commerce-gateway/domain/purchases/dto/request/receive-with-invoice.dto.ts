@@ -1,4 +1,5 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
+import { BatchSizeDto } from '@commerce/uom/dto/request/batch-size.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency, IsCurrencyCode } from '@vritti/api-sdk/money';
@@ -7,6 +8,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsNotEmpty,
   IsNumber,
@@ -62,6 +64,24 @@ export class ReceiveWithInvoiceLineDto {
   @ApiProperty({ type: CurrencyAmountDto, description: 'Invoiced price per unit, in the invoice currency' })
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves; only for an item with a unit measuring its content',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
+
+  @ApiPropertyOptional({
+    type: () => BatchSizeDto,
+    description: 'What the batch was measured at; required for an item with a unit whose size varies by batch',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BatchSizeDto)
+  size?: BatchSizeDto;
 
   @ApiPropertyOptional({ type: CurrencyAmountDto, description: 'Discount on the line' })
   @IsOptional()

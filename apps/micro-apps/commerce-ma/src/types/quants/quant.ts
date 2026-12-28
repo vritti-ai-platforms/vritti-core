@@ -9,6 +9,10 @@ export interface Quant {
   quantity: number;
   reservedQuantity: number;
   availableQuantity: number;
+  // Whole pieces, for stock counted in pieces of its own weight
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   manufacturingDate: string | null;
   expiryDate: string | null;
   createdAt: string;

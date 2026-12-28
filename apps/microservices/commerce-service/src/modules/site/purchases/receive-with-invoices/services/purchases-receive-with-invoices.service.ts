@@ -26,6 +26,7 @@ import { SupplierBillingDomainService } from '@domain/supplier-billing/services/
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
 import type { InvoiceForLines } from '@domain/supplier-billing/services/supplier-billing-lines.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
@@ -43,6 +44,7 @@ import {
   receivedWithInvoice,
   SupplierBillingLineTypeValues,
   SupplierBillingStatusValues,
+  UomSizeKindValues,
 } from '@/db/schema';
 import { GoodsReceiptsPostService } from '@/modules/site/goods-receipts/root/services/goods-receipts-post.service';
 import {
@@ -110,6 +112,7 @@ export class PurchasesReceiveWithInvoicesService {
     private readonly progressService: PurchaseProgressService,
     private readonly invoiceDocumentsService: ReceiveWithInvoiceDocumentsService,
     private readonly orderingService: PurchaseOrderingService,
+    private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
   // Drafts a supplier's invoice entered with its goods: one confirmed PO in its currency at its prices for the released
@@ -331,7 +334,7 @@ export class PurchasesReceiveWithInvoicesService {
     );
     await this.assertLocationsAtSite(dto, site.siteId);
     const sources = await this.findReceivable(dto.supplierId, site.siteId);
-    const lines = dto.lines.map((line) => this.planLine(dto, line, sources));
+    const lines = await Promise.all(dto.lines.map((line) => this.planLine(dto, line, sources)));
     this.assertNoRepeatedLines(lines);
 
     const direct = lines.filter((planned) => planned.allocationId !== null);
@@ -339,16 +342,26 @@ export class PurchasesReceiveWithInvoicesService {
     if (directItemIds.length > 0) {
       await this.inventoryItemSitesRepository.canPurchaseAtSite(directItemIds, 'lines', site.siteId);
     }
-    const directLines = Object.values(_.groupBy(direct, 'allocationId')).map((planned): DirectOrderLine => {
-      const allocation = sources.allocations.find((row) => row.id === planned[0].allocationId) as OrderingAllocationRow;
-      const uomQty = planned.reduce((total, entry) => total.plus(entry.line.quantity), new Decimal(0));
-      return {
-        allocation,
-        uomQty: uomQty.toNumber(),
-        primaryUomQty: planned[0].primaryPerUnit.times(uomQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
-        unitPrice: planned[0].line.unitPrice,
-      };
-    });
+    const directLines = await Promise.all(
+      Object.values(_.groupBy(direct, 'allocationId')).map(async (planned): Promise<DirectOrderLine> => {
+        const allocation = sources.allocations.find(
+          (row) => row.id === planned[0].allocationId,
+        ) as OrderingAllocationRow;
+        const uomQty = planned.reduce((total, entry) => total.plus(entry.line.quantity), new Decimal(0));
+        const priced = await this.uomConversionsService.priceAtUsualContent(
+          allocation.inventoryItemId,
+          allocation.uomId,
+          planned[0].line,
+        );
+        return {
+          allocation,
+          uomQty: uomQty.toNumber(),
+          primaryUomQty: planned[0].primaryPerUnit.times(uomQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber(),
+          unitPrice: priced.unitPrice,
+          contentPrice: priced.contentPrice,
+        };
+      }),
+    );
     const directsByGroup = _.groupBy(directLines, (line) => line.allocation.purchasingGroupId);
     return {
       siteId: site.siteId,
@@ -418,11 +431,11 @@ export class PurchasesReceiveWithInvoicesService {
   }
 
   // Checks one invoice line against the allocation or PO line it receives and works out its item, batch and location
-  private planLine(
+  private async planLine(
     dto: ReceiveWithInvoiceDto,
     line: ReceiveWithInvoiceLineDto,
     sources: ReceivableSources,
-  ): ReceiveWithInvoiceLinePlan {
+  ): Promise<ReceiveWithInvoiceLinePlan> {
     const received = line.allocationId
       ? this.receivedAllocation(line.allocationId, sources)
       : this.receivedOrderLine(dto, line.purchaseOrderItemId ?? '', sources);
@@ -436,7 +449,32 @@ export class PurchasesReceiveWithInvoicesService {
       primaryPerUnit: received.primaryPerUnit,
       locationId: line.locationId ?? dto.defaultLocationId,
       lot: this.lotOf(received, line),
+      ...(await this.measuredBatchOf(received, line)),
     };
+  }
+
+  // Works out what a line's batch was measured at and its pieces; a line of an item counted in pieces puts its whole batch
+  // away, so its quantity and the batch must say the same
+  private async measuredBatchOf(
+    item: ReceivedItem,
+    line: ReceiveWithInvoiceLineDto,
+  ): Promise<Pick<ReceiveWithInvoiceLinePlan, 'size' | 'pieces'>> {
+    const [size, unitByBatch] = await Promise.all([
+      this.uomConversionsService.measureBatch(item.inventoryItemId, line.size ?? null),
+      this.uomConversionsService.findUnitByBatch(item.inventoryItemId),
+    ]);
+    if (!size || unitByBatch?.sizeKind !== UomSizeKindValues.PIECES_BY_BATCH) return { size, pieces: null };
+    const received = new Decimal(line.quantity).plus(line.freeQty);
+    const inPieces = item.uomId === size.uomId;
+    const measured = inPieces ? size.uomQty : size.primaryUomQty;
+    if (!(inPieces ? received : received.times(item.primaryPerUnit)).eq(measured)) {
+      throw new BadRequestException({
+        label: 'Batch Differs from the Line',
+        detail: `"${item.inventoryItemName}" is invoiced and free for ${received.toString()} in all, but its batch was measured as ${size.uomQty} ${unitByBatch.symbol} at ${size.primaryUomQty}. Enter the same on both.`,
+        errors: [{ field: 'lines', message: 'Quantity and batch differ' }],
+      });
+    }
+    return { size, pieces: size.uomQty };
   }
 
   // Finds the released direct purchase allocation an invoice line receives, rejecting one that is not the supplier's at

@@ -21,6 +21,7 @@ export const orderItemComponents = commerceSchema.table(
       .notNull()
       .references(() => uom.id),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    usualStockQty: decimal('usual_stock_qty', { precision: 12, scale: 3, mode: 'number' }),
     inventoryItemName: varchar('inventory_item_name', { length: 255 }).notNull(),
     inventoryItemSku: varchar('inventory_item_sku', { length: 100 }).notNull(),
     sortOrder: integer('sort_order').notNull().default(0),

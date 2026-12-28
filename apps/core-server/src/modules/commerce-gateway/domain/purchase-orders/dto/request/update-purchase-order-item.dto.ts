@@ -62,6 +62,15 @@ export class UpdatePurchaseOrderItemDto {
 
   @ApiPropertyOptional({
     description:
+      'Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves; only for an item with a unit measuring its content',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
+
+  @ApiPropertyOptional({
+    description:
       'Whether the unit price is an estimate; the invoice brings the actual price, checked against the estimated price tolerance',
   })
   @IsOptional()

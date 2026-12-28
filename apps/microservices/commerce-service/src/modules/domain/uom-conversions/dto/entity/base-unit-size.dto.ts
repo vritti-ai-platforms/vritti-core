@@ -2,7 +2,8 @@ import type Decimal from '@vritti/api-sdk/decimal';
 
 export class BaseUnitSizeDto {
   symbol: string;
-  dimensionId: string;
-  allowDecimal: boolean;
+  measureId: string | null;
+  decimals: number;
   baseUnits: Decimal;
+  baseOffset: number | null;
 }

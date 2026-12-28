@@ -46,8 +46,8 @@ export class InboundDeliveryLineResponseDto {
   @ApiProperty({ description: 'Unit symbol' })
   uomSymbol: string;
 
-  @ApiProperty({ description: 'Whether the unit takes fractional quantities' })
-  allowDecimal: boolean;
+  @ApiProperty({ description: 'How many decimals a quantity in the unit may have' })
+  decimals: number;
 
   @ApiProperty({ description: 'Due on the PO line: ordered + free − cancelled' })
   orderedQty: number;

@@ -30,7 +30,7 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
         buildReplenishmentSchema({
           safetyStock: values.safetyStock,
           reorderPoint: values.reorderPoint,
-          allowDecimal: item.uomAllowDecimal,
+          decimals: item.uomDecimals,
         }),
       )(values, context, options),
     defaultValues: {
@@ -50,7 +50,7 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
   return (
     <Form
       form={form}
-      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, allowDecimal: item.uomAllowDecimal })}
+      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, decimals: item.uomDecimals })}
       mutation={updateMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({ inventoryItemId: item.id, data })}
@@ -60,7 +60,7 @@ export const EditReplenishmentForm: React.FC<EditReplenishmentFormProps> = ({ it
           inventoryItemId: item.id,
           replenishment,
           uomSymbol: item.uomSymbol,
-          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal: item.uomAllowDecimal }),
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, decimals: item.uomDecimals }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

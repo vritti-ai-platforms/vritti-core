@@ -5,7 +5,6 @@ import {
   type ColumnDef,
   CompactTableSkeleton,
   DataTable,
-  NumberCell,
   RowActions,
   StringCell,
   useDataTable,
@@ -19,6 +18,8 @@ import { Skeleton } from '@vritti/quantum-ui/Skeleton';
 import { ValueFilter } from '@vritti/quantum-ui/ValueFilter';
 import { Boxes, ClipboardList, ClipboardMinus, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { BatchSizeText } from '@/components/inventory-items/BatchSizeText';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import {
   STOCK_ADJUSTMENT_LINES_BY_LOT_TABLE_KEY,
   useDeleteStockAdjustmentLot,
@@ -26,6 +27,7 @@ import {
   useStockAdjustmentLinesByLotTable,
   useStockAdjustmentLotDetail,
 } from '@/hooks/site/stock-adjustments';
+import { UomSizeKindValues } from '@/schemas/batch-size';
 import {
   type InventoryTracking,
   InventoryTrackingValues,
@@ -36,6 +38,7 @@ import { UomFilter } from '@/selectors/uom';
 import { AddOpeningLineForm } from '../../forms/opening/AddOpeningLineForm';
 import { EditLotDialog } from '../../forms/opening/EditLotDialog';
 import { EditOpeningLineForm } from '../../forms/opening/EditOpeningLineForm';
+import { LineQuantity } from '../LineQuantity';
 
 interface LotDetailPanelProps {
   adjustmentId: string;
@@ -137,6 +140,7 @@ const LotDetailContent = ({
   const confirm = useConfirm();
   const fmt = useFormatters();
   const queryClient = useQueryClient();
+  const batchUnit = useBatchUnit(inventoryItemId);
   const editLotDialog = useDialog();
   const addLineDialog = useDialog();
 
@@ -166,11 +170,7 @@ const LotDetailContent = ({
       {
         accessorKey: 'uomQty',
         header: 'Quantity',
-        cell: ({ row }) => (
-          <span className="font-mono">
-            <NumberCell value={row.original.uomQty} /> {row.original.uomSymbol}
-          </span>
-        ),
+        cell: ({ row }) => <LineQuantity inventoryItemId={inventoryItemId} line={row.original} />,
         enableSorting: true,
       },
       ...(isSerial
@@ -326,6 +326,16 @@ const LotDetailContent = ({
           mono
           value={fmt.quantity(lot.display.totalQuantity).primary}
         />
+        {lot.size && batchUnit && (
+          <DetailField
+            className="px-4 py-2"
+            label="Measured"
+            type="string"
+            value={
+              <BatchSizeText size={lot.size} uomSymbol={lot.size.uomSymbol} primarySymbol={batchUnit.primarySymbol} />
+            }
+          />
+        )}
         <DetailField className="px-4 py-2" label="Lines" type="number" value={lot.linesCount} />
       </DetailSection>
 
@@ -378,7 +388,7 @@ const LotDetailContent = ({
         }}
       />
 
-      <EditLotDialog adjustmentId={adjustmentId} lot={lot} handle={editLotDialog} />
+      <EditLotDialog adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} lot={lot} handle={editLotDialog} />
 
       <Dialog
         handle={addLineDialog}
@@ -393,7 +403,7 @@ const LotDetailContent = ({
           <AddOpeningLineForm
             adjustmentId={adjustmentId}
             inventoryItemId={inventoryItemId}
-            primaryUomId={primaryUomId}
+            defaultUomId={batchUnit?.sizeKind === UomSizeKindValues.PIECES_BY_BATCH ? batchUnit.uomId : primaryUomId}
             stockAdjustmentLotId={lot.id}
             tracking={tracking}
             onSuccess={close}

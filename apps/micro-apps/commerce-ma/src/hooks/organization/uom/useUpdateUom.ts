@@ -1,7 +1,8 @@
 import { useMutation } from '@apollo/client/react';
 import { UPDATE_UOM } from '../../../graphql/uom';
+import { UOM_REFETCH_QUERIES } from './refetchQueries';
 
-// UPDATE — the mutation returns the full entity, so Apollo auto-merges by id (no surgery, no refetch).
+// Updates a unit
 export function useUpdateUom() {
-  return useMutation(UPDATE_UOM);
+  return useMutation(UPDATE_UOM, { refetchQueries: UOM_REFETCH_QUERIES, awaitRefetchQueries: true });
 }

@@ -22,6 +22,7 @@ import { majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { formatISO } from 'date-fns';
 import {
+  type ContentPrice,
   inventoryItems,
   type NewSupplierQuotationPostingChange,
   parties,
@@ -67,6 +68,9 @@ export type QuotationPostingChange = Pick<
   | 'unitPrice'
   | 'currencyCode'
 >;
+
+// A quoted line's entered fields with what its price charges for the content, null for a price of the goods themselves
+export type QuotedItemFields = SupplierQuotationItemFieldsDto & { contentPrice: ContentPrice | null };
 
 @Injectable()
 export class SupplierQuotationsDomainService {
@@ -194,7 +198,7 @@ export class SupplierQuotationsDomainService {
   async addItem(
     quotation: SupplierQuotation,
     item: { inventoryItemId: string; uomId: string },
-    fields: SupplierQuotationItemFieldsDto,
+    fields: QuotedItemFields,
     currencyCode: string,
     mrp: bigint | null,
     scales: SupplierPriceScale[],
@@ -250,7 +254,7 @@ export class SupplierQuotationsDomainService {
   async updateItem(
     quotation: SupplierQuotation,
     item: SupplierQuotationItem,
-    fields: SupplierQuotationItemFieldsDto,
+    fields: QuotedItemFields,
     currencyCode: string,
     mrp: bigint | null,
     scales: SupplierPriceScale[] | undefined,
@@ -493,7 +497,7 @@ export class SupplierQuotationsDomainService {
   }
 
   // Converts a line's form fields to columns, rejecting an amount in another currency or a half-filled scheme
-  private static toItemColumns(fields: SupplierQuotationItemFieldsDto, currencyCode: string) {
+  private static toItemColumns(fields: QuotedItemFields, currencyCode: string) {
     for (const [field, amount] of [
       ['unitPrice', fields.unitPrice],
       ['mrp', fields.mrp],
@@ -517,6 +521,8 @@ export class SupplierQuotationsDomainService {
     return {
       ...(fields.supplierItemCode !== undefined ? { supplierItemCode: fields.supplierItemCode ?? null } : {}),
       unitPrice: majorToMinor(fields.unitPrice.value, fields.unitPrice.currency, 'unitPrice'),
+      contentUomId: fields.contentPrice ? fields.contentPrice.uomId : null,
+      contentUnitPrice: fields.contentPrice ? fields.contentPrice.unitPrice : null,
       schemeBuyQty: fields.schemeBuyQty ?? null,
       schemeFreeQty: fields.schemeFreeQty ?? null,
     };

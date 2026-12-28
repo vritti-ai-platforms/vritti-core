@@ -17,7 +17,7 @@ import { organizationIdColumn, orgIsolationPolicy } from '@vritti/workspace-scop
 import { commerceSchema } from './commerce-schema';
 import { PropertyTypeValues, propertyTypeEnum } from './enums';
 import { uom } from './uom';
-import { uomDimensions } from './uom-dimensions';
+import { uomMeasures } from './uom-measures';
 
 export const MAX_PROPERTY_DECIMAL_PLACES = 6;
 
@@ -30,7 +30,7 @@ export const properties = commerceSchema.table(
     name: varchar('name', { length: 100 }).notNull(),
     description: varchar('description', { length: 500 }),
     type: propertyTypeEnum('type').notNull(),
-    uomDimensionId: uuid('uom_dimension_id').references(() => uomDimensions.id, { onDelete: 'restrict' }),
+    measureId: uuid('measure_id').references(() => uomMeasures.id, { onDelete: 'restrict' }),
     decimalPlaces: smallint('decimal_places'),
     isMultiValued: boolean('is_multi_valued').notNull().default(false),
     allowsOtherValues: boolean('allows_other_values').notNull().default(true),
@@ -49,8 +49,8 @@ export const properties = commerceSchema.table(
     unique('uq_properties_org_name').on(table.organizationId, table.name),
     codeCheck('properties_code_chk', table.code),
     check(
-      'properties_unit_group_chk',
-      sql`${table.uomDimensionId} is null or ${table.type} = ${sql.raw(`'${PropertyTypeValues.NUMBER}'`)}`,
+      'properties_measure_chk',
+      sql`${table.measureId} is null or ${table.type} = ${sql.raw(`'${PropertyTypeValues.NUMBER}'`)}`,
     ),
     check(
       'properties_decimal_places_chk',
@@ -69,7 +69,7 @@ export const properties = commerceSchema.table(
       sql`not ${table.isMultiValued} or ${table.type} = ${sql.raw(`'${PropertyTypeValues.VALUE_LIST}'`)}`,
     ),
     index('idx_properties_org').on(table.organizationId, table.sortOrder),
-    index('idx_properties_uom_dimension').on(table.uomDimensionId),
+    index('idx_properties_measure').on(table.measureId),
     orgIsolationPolicy(),
   ],
 );

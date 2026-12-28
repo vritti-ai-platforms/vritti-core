@@ -8,6 +8,7 @@ import { CatalogsDomainService } from '@domain/catalogs/services/catalogs.servic
 import { DeliveryAllocationsDomainService } from '@domain/delivery-allocations/services/delivery-allocations.service';
 import { ItemValuationDomainService } from '@domain/inventory-item-sites/services/item-valuation.service';
 import { OrdersDomainService } from '@domain/orders/services/orders.service';
+import { orderStockQuantityOf } from '@domain/outbound-deliveries/delivery-line-quantities';
 import type { OutboundDeliveryItemRow } from '@domain/outbound-deliveries/repositories/outbound-deliveries.repository';
 import {
   OutboundDeliveriesDomainService,
@@ -24,7 +25,7 @@ import { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollme
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
@@ -51,6 +52,22 @@ import type { InternalCatalogPricesQueryDto } from '../dto/request/internal-cata
 // What a PO line still orders, in its item's stock unit
 function openQuantityOf(line: PurchaseOrderItemRow): number {
   return new Decimal(line.primaryUomQty).minus(line.cancelledPrimaryQty).toNumber();
+}
+
+// What a PO line of an item counted in pieces still orders, in whole pieces; refused when it is ordered in another unit or
+// comes to part of a piece, as only whole pieces are packed
+function openPiecesOf(line: PurchaseOrderItemRow, pieceUnit: { uomId: string; symbol: string }): number {
+  const pieces = piecesOf(line, openQuantityOf(line));
+  if (line.uomId === pieceUnit.uomId && pieces.isInteger()) return pieces.toNumber();
+  throw new ConflictException({
+    label: 'Order by the Piece',
+    detail: `"${line.inventoryItemName}" is counted in pieces of their own weight, so our sites send it to each other in whole ${pieceUnit.symbol}. Order it in ${pieceUnit.symbol}.`,
+  });
+}
+
+// How many pieces of a PO line ordered by the piece a quantity of its item's stock unit is
+function piecesOf(line: PurchaseOrderItemRow, stockQuantity: Decimal.Value): Decimal {
+  return new Decimal(stockQuantity).times(line.uomQty).dividedBy(line.primaryUomQty).toDecimalPlaces(3);
 }
 
 // A quantity of stock counted in the sales unit of the product the catalog sells it as
@@ -325,6 +342,7 @@ export class InternalSupplyService {
         supplyingSiteId: supplyingSite.siteId,
         price: {
           unitPrice: amount(unitPrice),
+          contentPrice: null,
           uomId,
           uomSymbol: unit.symbol,
           schemeBuyQty: null,
@@ -333,6 +351,7 @@ export class InternalSupplyService {
           lowestUnitPrice: amount(charged.reduce((least, next) => (next < least ? next : least))),
           highestUnitPrice: amount(charged.reduce((most, next) => (next > most ? next : most))),
           quantityUnitPrice: quantityUnitPrice === null ? null : amount(quantityUnitPrice),
+          quantityContentUnitPrice: null,
           lastOrder: null,
         },
         note: null,
@@ -740,7 +759,7 @@ export class InternalSupplyService {
   }
 
   // Opens the delivery the supplying site sends a confirmed PO to it on, and sets its stock aside, in the caller's
-  // transaction: one line per PO line in the item's stock unit, to the receiving site, with what it moves and bills by —
+  // transaction: one line per PO line in the item's stock unit, or in pieces when counted in them, to the receiving site, with what it moves and bills by —
   // both sites' registrations, the supplying site's address and fiscal year, and to another company the payment
   // term. Another company's PO also gets the order that holds what is sold, at the PO line's price per stock unit
   async placeDelivery(po: PurchaseOrderRow, sites: InternalSupplySites): Promise<OutboundDelivery> {
@@ -754,6 +773,9 @@ export class InternalSupplyService {
         : { paymentTermId: await this.requireIntercompanyTerm(po, receivingSite.legalEntityId) };
     // The order of a sale to another company names what the catalog sells each item as, priced as it was readied
     const sold = intercompany ? await this.sellFromCatalog(po, lines, sites) : null;
+    const pieceUnits = await this.uomConversionsService.findPieceUnits(
+      _.uniq(lines.map((line) => line.inventoryItemId)),
+    );
     const delivery = await this.siteWorkspacesService.runAtSite(supplyingSite, async () => {
       const carried = await this.deliveriesService.assertTransferable(
         _.uniq(lines.map((line) => line.inventoryItemId)),
@@ -822,7 +844,8 @@ export class InternalSupplyService {
         holdReason: null,
         lines: lines.flatMap((line) => {
           const item = carried.get(line.inventoryItemId);
-          const quantity = openQuantityOf(line);
+          const pieceUnit = pieceUnits.get(line.inventoryItemId);
+          const quantity = pieceUnit ? openPiecesOf(line, pieceUnit) : openQuantityOf(line);
           return item && quantity > 0
             ? [
                 {
@@ -832,6 +855,7 @@ export class InternalSupplyService {
                   name: item.name,
                   code: item.sku,
                   quantity,
+                  packUomId: pieceUnit ? pieceUnit.uomId : null,
                 },
               ]
             : [];
@@ -876,7 +900,10 @@ export class InternalSupplyService {
             ofDelivery.map(({ item }) => {
               const poLineId = item.purchaseOrderItemId ?? '';
               const shipped = new Decimal(placed.get(poLineId) ?? 0).minus(item.quantity);
-              return [item.id, Decimal.max(new Decimal(dues.get(poLineId) ?? 0).minus(shipped), 0).toNumber()] as const;
+              const line = lines.find((candidate) => candidate.id === poLineId);
+              const due = dues.get(poLineId) ?? 0;
+              const dueInUnit = item.packUomId !== null && line ? piecesOf(line, due) : new Decimal(due);
+              return [item.id, Decimal.max(dueInUnit.minus(shipped), 0).toNumber()] as const;
             }),
           );
           const unchanged = ofDelivery.every(({ item }) => new Decimal(quantities.get(item.id) ?? 0).eq(item.quantity));
@@ -904,7 +931,7 @@ export class InternalSupplyService {
       const shipped = new Map(
         shortfalls.flatMap(({ item, shipped: quantity }) => {
           const line = items.find((orderLine) => orderLine.purchaseOrderItemId === item.purchaseOrderItemId);
-          return line ? [[line.id, quantity] as const] : [];
+          return line ? [[line.id, orderStockQuantityOf(item, quantity)] as const] : [];
         }),
       );
       await this.ordersService.applyGoodsIssue(
@@ -945,7 +972,7 @@ export class InternalSupplyService {
             new Map(
               items.flatMap((item) => {
                 const line = orderItems.find((orderLine) => orderLine.purchaseOrderItemId === item.purchaseOrderItemId);
-                return line ? [[line.id, item.quantity] as const] : [];
+                return line ? [[line.id, orderStockQuantityOf(item, item.quantity)] as const] : [];
               }),
             ),
           ),
@@ -1007,7 +1034,10 @@ export class InternalSupplyService {
   // Opens a delivery to the same site on the same terms for the PO lines given, and sets its stock aside
   private async reopen(
     delivery: OutboundDelivery,
-    items: Pick<OutboundDeliveryItem, 'purchaseOrderItemId' | 'inventoryItemId' | 'name' | 'code' | 'quantity'>[],
+    items: Pick<
+      OutboundDeliveryItem,
+      'purchaseOrderItemId' | 'inventoryItemId' | 'name' | 'code' | 'quantity' | 'packUomId'
+    >[],
   ): Promise<OutboundDelivery> {
     const {
       outboundDeliveryId: _deliveryId,
@@ -1032,6 +1062,7 @@ export class InternalSupplyService {
                 name: item.name,
                 code: item.code,
                 quantity: item.quantity,
+                packUomId: item.packUomId,
               },
             ]
           : [],

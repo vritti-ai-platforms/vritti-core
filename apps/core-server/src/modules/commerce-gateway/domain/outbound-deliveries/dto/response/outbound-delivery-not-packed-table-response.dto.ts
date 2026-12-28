@@ -23,6 +23,16 @@ export class OutboundDeliveryNotPackedRowResponseDto {
   @ApiProperty({ type: String, nullable: true, description: 'Symbol of the item’s stock unit', example: 'pc' })
   uomSymbol: string | null;
 
+  @ApiPropertyOptional({
+    description: "What its pieces weigh, in the item's stock unit; null when not counted in pieces",
+    example: 66.019,
+    nullable: true,
+  })
+  weighedQuantity: number | null;
+
+  @ApiPropertyOptional({ description: 'The unit of the weight', example: 'kg', nullable: true })
+  weighedUomSymbol: string | null;
+
   @ApiProperty({ description: 'Name of the location the stock is picked from', example: 'Bin A-01' })
   locationName: string;
 

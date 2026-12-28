@@ -27,7 +27,7 @@ const delivery = {
   kind: 'INTERCOMPANY',
   receivingSiteId: 'site-kondapur',
 };
-const items = [{ id: 'di-1', purchaseOrderItemId: 'poi-1', purchaseOrderId: 'po-1', quantity: 10 }];
+const items = [{ id: 'di-1', purchaseOrderItemId: 'poi-1', packUomId: null, purchaseOrderId: 'po-1', quantity: 10 }];
 
 function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
   const cancelShipped = jest.fn(async (delivery: { goodsReceiptCount: number }) => {
@@ -80,6 +80,7 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
           lotId: 'lot-1',
           supplierId: 'sup-1',
           unitCost: 800n,
+          packQty: null,
         },
       ]),
     } as unknown as DeliveryAllocationsDomainRepository,
@@ -88,7 +89,7 @@ function setup(invoiceExpected: boolean, goodsReceiptCount = 0) {
     {
       findQuantForUpdate: jest
         .fn()
-        .mockResolvedValue({ id: 'transit-1', inventoryItemId: 'item-1', quantity: 10, lotId: 'lot-1' }),
+        .mockResolvedValue({ id: 'transit-1', inventoryItemId: 'item-1', quantity: 10, packQty: null, lotId: 'lot-1' }),
     } as unknown as InventoryItemQuantsDomainRepository,
     { createEntry: jest.fn() } as unknown as InventoryItemLedgerDomainService,
     {

@@ -21,7 +21,7 @@ function serviceWith(repository: Record<string, jest.Mock>) {
 
 describe('GoodsReceiptLotsDomainService validations', () => {
   it('refuses lots on an item not tracked by lot', async () => {
-    await expect(serviceWith({}).addLot({ ...item, tracking: 'SERIAL' }, lot, 'INR')).rejects.toMatchObject({
+    await expect(serviceWith({}).addLot({ ...item, tracking: 'SERIAL' }, lot, null, 'INR')).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Lots Not Tracked',
         detail: 'This item is tracked by serial, so it has no lots.',
@@ -31,7 +31,7 @@ describe('GoodsReceiptLotsDomainService validations', () => {
 
   it('refuses a lot number already on the item', async () => {
     const service = serviceWith({ isLotNumberTaken: jest.fn().mockResolvedValue(true) });
-    await expect(service.addLot(item, lot, 'INR')).rejects.toMatchObject({
+    await expect(service.addLot(item, lot, null, 'INR')).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Lot Already Added',
         errors: [{ field: 'lotNumber', message: 'Already on this item' }],
@@ -42,7 +42,7 @@ describe('GoodsReceiptLotsDomainService validations', () => {
   it('refuses an MRP in another currency than the legal entity', async () => {
     const service = serviceWith({ isLotNumberTaken: jest.fn().mockResolvedValue(false) });
     await expect(
-      service.addLot(item, { ...lot, mrp: { currency: 'USD', value: '1.00' } }, 'INR'),
+      service.addLot(item, { ...lot, mrp: { currency: 'USD', value: '1.00' } }, null, 'INR'),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'MRP Currency',

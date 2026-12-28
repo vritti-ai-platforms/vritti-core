@@ -51,6 +51,12 @@ const receipt = (overrides: Partial<InvoiceableGoodsReceiptRow> = {}): Invoiceab
   poUomQty: 10,
   poPrimaryUomQty: 100,
   poUnitPrice: 5000n,
+  contentUomId: null,
+  contentUnitPrice: null,
+  contentUomSymbol: null,
+  contentUomDecimals: null,
+  lotUomQty: null,
+  lotPrimaryUomQty: null,
   inventoryItemId: 'item-1',
   inventoryItemName: 'Paracetamol 500',
   uomId: 'uom-strip',
@@ -104,6 +110,37 @@ describe('SupplierBillingLinesDomainService.prepare — item lines', () => {
       response: expect.objectContaining({ label: 'More Than Received' }),
     });
     await expect(service.prepare(invoice, itemLine({ invoicedQty: 7, freeQty: 1 }))).resolves.toBeDefined();
+  });
+
+  it('invoices goods priced by their content by what the lot holds', async () => {
+    const milk = receipt({
+      poUomQty: 1000,
+      poPrimaryUomQty: 1000,
+      acceptedPrimaryQty: 1000,
+      contentUomId: 'kg-fat',
+      contentUnitPrice: 80_000n,
+      contentUomSymbol: 'kg fat',
+      contentUomDecimals: 3,
+      lotUomQty: 42,
+      lotPrimaryUomQty: 1000,
+    });
+    const byContent = {
+      invoicedQty: 1000,
+      freeQty: 0,
+      unitPrice: { currency: 'INR' as const, value: '800.00' },
+      pricedByContent: true,
+    };
+    const { values } = await setup(milk).service.prepare(invoice, itemLine(byContent));
+    expect(values).toMatchObject({
+      contentUomId: 'kg-fat',
+      contentUnitPrice: 80_000n,
+      contentQty: 42,
+      unitPrice: 3_360n,
+      lineTotal: 3_360_000n,
+    });
+    await expect(setup(receipt()).service.prepare(invoice, itemLine({ pricedByContent: true }))).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Not Priced by Content' }),
+    });
   });
 
   it('invoices only posted receipts', async () => {

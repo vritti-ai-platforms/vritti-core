@@ -1,4 +1,5 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DatePicker } from '@vritti/quantum-ui/Date';
@@ -13,12 +14,16 @@ import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
 import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
+import { enteredUnitPrice, pricedPerSymbol } from '@/schemas/batch-size';
 import {
   type AddPurchaseOrderItemFormData,
   buildAddPurchaseOrderItemSchema,
   OWN_SITE_PRICE_TIP,
   type PurchaseOrderDetail,
+  type PurchaseOrderItemDefaults,
 } from '@/schemas/purchase-orders';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { InventoryItemSelector } from '@/selectors/inventory-item';
@@ -26,6 +31,7 @@ import { InventoryItemMrpSelector } from '@/selectors/inventory-item-mrp';
 import { type UomOption, UomSelector } from '@/selectors/uom';
 import { rateOfRatio, ratioOfRate } from '@/utils/exchangeRatio';
 import { computeFreeQty } from '@/utils/freeQty';
+import { isWholeMultiple, roundUpToMultiple } from '@/utils/orderMultiple';
 import type { PurchaseOrdersBinding } from '../../../bindings';
 import { ConversionPreview } from '../../../ConversionPreview';
 import { lineControlsSection } from './lineControlsSection';
@@ -47,7 +53,9 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 }) => {
   const mutation = binding.useAddItem({ onSuccess });
 
-  const [allowDecimal, setAllowDecimal] = useState<boolean>(false);
+  // The picked unit, whose decimals the quantity keeps to
+  const unitPicker = useContextState<UomOption>({});
+  const decimals = unitPicker.selectedOption?.additionals.decimals;
   // The site's rules buy the picked item only in the units the legal entity set up as the supplier's items
   const [supplierUnitsOnly, setSupplierUnitsOnly] = useState<boolean>(false);
   const [itemCurrency, setItemCurrency] = useState<CurrencyCode>(purchaseOrder.currencyCode);
@@ -56,12 +64,12 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
 
   const toOwnSite = purchaseOrder.supplyingSiteId !== null;
   const schema = useMemo(
-    () => buildAddPurchaseOrderItemSchema(purchaseOrder.orderDate, toOwnSite),
-    [purchaseOrder.orderDate, toOwnSite],
+    () => buildAddPurchaseOrderItemSchema({ orderDate: purchaseOrder.orderDate, toOwnSite, decimals }),
+    [purchaseOrder.orderDate, toOwnSite, decimals],
   );
   const form = useForm<AddPurchaseOrderItemFormData>({
     resolver: zodResolver(schema),
-    defaultValues: { uomQty: 0, isEstimatedPrice: false, hasScheme: false },
+    defaultValues: { uomQty: 0, pricedByContent: false, isEstimatedPrice: false, hasScheme: false },
   });
   // The rate starts from the organization's rate in force on the document's date, until another is typed
   const proposedRate = useProposedExchangeRate(
@@ -86,6 +94,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     schemeFreeQty,
     isEstimatedPrice,
     invoicing,
+    pricedByContent,
   ] = useWatch({
     control: form.control,
     name: [
@@ -100,14 +109,17 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
       'schemeFreeQty',
       'isEstimatedPrice',
       'invoicing',
+      'pricedByContent',
     ],
   });
+  const batchUnit = useBatchUnit(inventoryItemId);
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, undefined);
+  const priceLabel = pricedPer ? `Price per ${pricedPer}` : 'Unit Price';
   const { data: defaults } = binding.useItemDefaults(purchaseOrder.id, inventoryItemId, uomId, mrpId);
-  const minOrder = defaults?.minOrderQuantity ?? undefined;
   // The order the defaulted price is read from when the supplier's item has no price in force
   const lastOrder = defaults ? defaults.unitPriceLastOrder : null;
   const fmt = useFormatters();
-  const belowMinOrder = minOrder != null && Number(uomQty) > 0 && Number(uomQty) < minOrder;
+  const orderHint = defaults ? orderQuantityHint(Number(uomQty), defaults) : undefined;
   const freeQtyPreview = computeFreeQty(uomQty, schemeBuyQty, schemeFreeQty, hasScheme);
 
   // Fills the supplier's unit when none is picked and the item's current MRP until one is picked or cleared, then the
@@ -124,26 +136,31 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     const needsRate = currency !== purchaseOrder.currencyCode && !purchaseOrder.conversionRates[currency];
     form.setValue('rateCurrency', needsRate ? currency : undefined);
     form.resetField('conversionRate');
-    if (defaults.unitPrice) form.setValue('unitPrice', defaults.unitPrice);
-    else form.resetField('unitPrice');
+    if (defaults.unitPrice) {
+      const entered = enteredUnitPrice({ unitPrice: defaults.unitPrice, contentPrice: defaults.contentPrice });
+      form.setValue('unitPrice', entered.unitPrice);
+      form.setValue('pricedByContent', entered.pricedByContent);
+    } else {
+      form.resetField('unitPrice');
+      form.resetField('pricedByContent');
+    }
     form.setValue('schemeBuyQty', defaults.schemeBuyQty ?? undefined);
     form.setValue('schemeFreeQty', defaults.schemeFreeQty ?? undefined);
     form.setValue('hasScheme', defaults.schemeBuyQty != null && defaults.schemeFreeQty != null);
   }, [defaults, form, purchaseOrder.currencyCode, purchaseOrder.conversionRates]);
 
-  // A new item starts from the supplier's unit for it, its primary unit's decimals until a unit is picked, and only the
-  // supplier's units where the site's rules require supplier items
-  const handleItemSelect = (allowDecimal: boolean, sourcingRulesRequired: boolean) => {
+  // A new item starts from the supplier's unit for it, and only the supplier's units where the site's rules require
+  // supplier items
+  const handleItemSelect = (sourcingRulesRequired: boolean) => {
     form.resetField('uomId');
     form.resetField('mrpId');
     form.resetField('mrp');
-    setAllowDecimal(allowDecimal);
+    form.resetField('pricedByContent');
     setSupplierUnitsOnly(sourcingRulesRequired);
   };
 
-  // Takes the picked unit's decimals and clears the MRP picked for the previous unit
-  const handleUnitPick = (option: UomOption) => {
-    setAllowDecimal(option.additionals.allowDecimal);
+  // Clears the MRP picked for the previous unit
+  const handleUnitPick = () => {
     form.resetField('mrpId');
     form.resetField('mrp');
   };
@@ -168,6 +185,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           ? {}
           : {
               unitPrice: data.unitPrice as CurrencyValue,
+              pricedByContent: data.pricedByContent,
               confirmation: data.confirmation,
               invoicing: data.invoicing,
             }),
@@ -190,12 +208,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           mode="forSupplier"
           siteId={purchaseOrder.siteId}
           supplierId={purchaseOrder.supplierId}
-          onOptionSelect={(option) =>
-            handleItemSelect(
-              option?.additionals.allowDecimal === true,
-              option?.additionals.sourcingRulesRequired === true,
-            )
-          }
+          onOptionSelect={(option) => handleItemSelect(option?.additionals.sourcingRulesRequired === true)}
         />
         {!inventoryItemId ? (
           <UomSelector name="uomId" label="Unit" disabled />
@@ -208,6 +221,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
             inventoryItemId={inventoryItemId}
             supplierId={purchaseOrder.supplierId}
             selectFirst
+            context={unitPicker}
             onOptionSelect={handleUnitPick}
           />
         ) : (
@@ -218,6 +232,7 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
             label="Unit"
             inventoryItemId={inventoryItemId}
             selectFirst
+            context={unitPicker}
             onOptionSelect={handleUnitPick}
           />
         )}
@@ -250,29 +265,26 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
           label="Quantity"
           type="number"
           placeholder="e.g. 500"
-          integer={!allowDecimal}
+          decimals={decimals}
           positive
-          description={
-            minOrder == null
-              ? undefined
-              : belowMinOrder
-                ? `Below the supplier's minimum order of ${minOrder}`
-                : `Supplier's minimum order: ${minOrder}`
-          }
+          description={orderHint}
         />
         <CurrencyField
           name="unitPrice"
-          label={isForeign ? `Unit Price (${itemCurrency})` : 'Unit Price'}
+          label={isForeign ? `${priceLabel} (${itemCurrency})` : priceLabel}
           currencyCode={itemCurrency}
           placeholder="Enter unit price"
           description={
-            lastOrder && unitPrice?.value === defaults?.unitPrice?.value
+            lastOrder &&
+            unitPrice?.value ===
+              (defaults?.contentPrice ? defaults.contentPrice.unitPrice.value : defaults?.unitPrice?.value)
               ? `No price in force: from last order ${lastOrder.poNumber} of ${fmt.date(lastOrder.orderDate).primary}`
               : undefined
           }
           disabled={toOwnSite}
           disabledTip={OWN_SITE_PRICE_TIP}
         />
+        {pricedByContentField(batchUnit, { disabled: toOwnSite, disabledTip: OWN_SITE_PRICE_TIP })}
         <Switch
           name="isEstimatedPrice"
           label="Estimated price"
@@ -343,3 +355,21 @@ export const AddPurchaseOrderItemDialog: React.FC<AddPurchaseOrderItemDialogProp
     </Form>
   );
 };
+
+// Names the least the supplier sells per order and the step it sells in, and what the quantity typed misses of either
+function orderQuantityHint(
+  quantity: number,
+  { minOrderQuantity, orderMultiple }: Pick<PurchaseOrderItemDefaults, 'minOrderQuantity' | 'orderMultiple'>,
+): string | undefined {
+  if (quantity > 0 && minOrderQuantity !== null && quantity < minOrderQuantity) {
+    return `Below the supplier's minimum order of ${minOrderQuantity}`;
+  }
+  if (quantity > 0 && !isWholeMultiple(quantity, orderMultiple)) {
+    return `The supplier sells in multiples of ${orderMultiple}: ${roundUpToMultiple(quantity, orderMultiple)} is the next`;
+  }
+  const terms = [
+    minOrderQuantity === null ? null : `minimum order ${minOrderQuantity}`,
+    orderMultiple === null ? null : `multiples of ${orderMultiple}`,
+  ].filter((term) => term !== null);
+  return terms.length > 0 ? `The supplier's ${terms.join(', ')}` : undefined;
+}

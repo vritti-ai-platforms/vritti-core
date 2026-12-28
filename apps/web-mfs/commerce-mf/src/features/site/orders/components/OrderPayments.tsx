@@ -13,15 +13,15 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { CreditCard, RefreshCw, Undo2 } from 'lucide-react';
 import { useMemo } from 'react';
 import { useCheckOrderPaymentRefund, useOrderPayments, useRefundOrderPayment } from '@/hooks/site/orders';
-import type { OrderPayment } from '@/schemas/orders';
-import { gatewayName, ORDER_PAYMENT_STATUS } from './order-payment-labels';
+import { OrderDifferenceRefundStatusValues, type OrderPayment } from '@/schemas/orders';
+import { DIFFERENCE_REFUND_STATUS, gatewayName, ORDER_PAYMENT_STATUS } from './order-payment-labels';
 
 interface OrderPaymentsProps {
   orderId: string;
 }
 
 // Every payment of the order's checkout: the one the order was paid with, and any second payment a shopper made, which
-// is refunded automatically. Staff act in two cases: a refund still pending can be checked with the gateway without
+// is refunded automatically. What an order came to less once its goods were weighed is refunded on its own payment. Staff act in two cases: a refund still pending can be checked with the gateway without
 // waiting for its webhook, and a refund the gateway refused can be retried
 export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
   const paymentsQuery = useOrderPayments(orderId);
@@ -83,6 +83,19 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
               {payment.status === 'REFUND_FAILED' && payment.refundFailureMessage && (
                 <p className="mt-1 text-destructive-ink text-xs">{payment.refundFailureMessage}</p>
               )}
+              {payment.differenceRefund && (
+                <div className="mt-1 text-xs">
+                  <p className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+                    Weighed less than usual: {fmt.currency(payment.differenceRefund.amount).primary}
+                    <Badge variant={DIFFERENCE_REFUND_STATUS[payment.differenceRefund.status].variant}>
+                      {DIFFERENCE_REFUND_STATUS[payment.differenceRefund.status].label}
+                    </Badge>
+                  </p>
+                  {payment.differenceRefund.failureMessage && (
+                    <p className="mt-1 text-destructive-ink">{payment.differenceRefund.failureMessage}</p>
+                  )}
+                </div>
+              )}
             </div>
           );
         },
@@ -106,7 +119,9 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
                 id: 'check',
                 icon: RefreshCw,
                 label: 'Check status',
-                hidden: row.original.status !== 'REFUND_PENDING',
+                hidden:
+                  row.original.status !== 'REFUND_PENDING' &&
+                  row.original.differenceRefund?.status !== OrderDifferenceRefundStatusValues.PENDING,
                 disabled: busy,
                 onClick: () => check.mutate({ id: orderId, paymentIntentId: row.original.id }),
               },
@@ -120,7 +135,7 @@ export const OrderPayments = ({ orderId }: OrderPaymentsProps) => {
                 disabled: busy,
                 confirm: {
                   title: 'Try the refund again?',
-                  description: `${fmt.currency(row.original.amount).primary} goes back to the shopper through ${gatewayName(row.original.gatewayCode)}${row.original.providerPaymentId ? ` (${row.original.providerPaymentId})` : ''}. The order keeps the payment it was paid with.`,
+                  description: `${fmt.currency(row.original.differenceRefund ? row.original.differenceRefund.amount : row.original.amount).primary} goes back to the shopper through ${gatewayName(row.original.gatewayCode)}${row.original.providerPaymentId ? ` (${row.original.providerPaymentId})` : ''}. The order keeps the payment it was paid with.`,
                   confirmLabel: 'Retry refund',
                   variant: 'destructive',
                 },

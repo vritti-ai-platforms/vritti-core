@@ -90,12 +90,11 @@ export class SiteLocationsService {
       this.storageTypesService.findLimitsByIds(inputs.storageTypeIds),
       this.itemStorageTypesService.findAllowances(inputs.inventoryItemIds, inputs.storageTypeIds),
     ]);
-    const factors = await this.uomConversionsService.resolveFactors([
-      ...inputs.packUomPairs,
-      ...allowances.map((row) => ({ inventoryItemId: row.inventoryItemId, uomId: row.uomId })),
-    ]);
+    const factors = await this.uomConversionsService.resolveFactors(
+      allowances.map((row) => ({ inventoryItemId: row.inventoryItemId, uomId: row.uomId })),
+    );
     const rules = this.itemStorageTypesService.buildUsageRules(allowances, factors);
-    return this.locationsService.computeFill(inputs, limits, rules, factors);
+    return this.locationsService.computeFill(inputs, limits, rules);
   }
 }
 

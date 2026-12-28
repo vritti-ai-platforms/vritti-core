@@ -8,9 +8,9 @@ import { UpdateInventoryItemStorageTypeDto } from '@commerce/inventory-items/dto
 import { UpdateInventoryItemUomConversionDto } from '@commerce/inventory-items/dto/request/update-inventory-item-uom-conversion.dto';
 import type { CreatedInventoryItemResponseDto } from '@commerce/inventory-items/dto/response/created-inventory-item-response.dto';
 import type { CreatedInventoryItemStorageTypeResponseDto } from '@commerce/inventory-items/dto/response/created-inventory-item-storage-type-response.dto';
+import type { InventoryItemDetailResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-detail-response.dto';
 import type { InventoryItemMrpResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-response.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
-import type { InventoryItemResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-response.dto';
 import type { InventoryItemStorageTypeResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-storage-type-response.dto';
 import type { InventoryItemSupplierTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-supplier-response.dto';
 import type { InventoryItemTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-table-response.dto';
@@ -152,7 +152,7 @@ export class InventoryItemsGatewayController {
   // Returns a single inventory item
   @Get(':id')
   @RequirePermission(ORG_INVENTORY_ITEMS.view)
-  findById(@Param('id') id: string): Promise<InventoryItemResponseDto> {
+  findById(@Param('id') id: string): Promise<InventoryItemDetailResponseDto> {
     this.logger.log(`GET /commerce-api/org/inventory-items/${id}`);
     return this.service.findById(id);
   }

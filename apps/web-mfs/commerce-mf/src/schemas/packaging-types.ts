@@ -1,4 +1,3 @@
-import Decimal from '@vritti/quantum-ui/decimal';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodNumericField } from '@vritti/quantum-ui/zod';
 
@@ -7,7 +6,8 @@ export interface PackagingTypeItemData {
   inventoryItemId: string;
   inventoryItemName: string;
   inventoryItemSku: string;
-  uomSymbol: string | null;
+  uomSymbol: string;
+  uomDecimals: number;
   quantity: number;
 }
 
@@ -27,28 +27,24 @@ export interface PackagingTypeData {
 
 export type PackagingTypesTableResponse = TableResponse<PackagingTypeData>;
 
-const MAX_DECIMALS = 3;
+const SIZE_DECIMALS = 3;
 
-// Checks a figure has no more than three decimals; a blank one is left to the required check
-function hasAllowedDecimals(value: number): boolean {
-  return !Number.isFinite(value) || new Decimal(value).decimalPlaces() <= MAX_DECIMALS;
-}
-
-// A required figure above zero with up to three decimals
-function positiveFigure(label: string) {
+// A required figure above zero with no more decimals than allowed
+function positiveFigure(label: string, decimals: number | undefined) {
   return zodNumericField({
     required: `${label} is required`,
     positive: true,
     positiveMessage: `${label} must be more than 0`,
-  }).refine(hasAllowedDecimals, `Up to ${MAX_DECIMALS} decimal places`);
+    decimals,
+  });
 }
 
 export const packagingTypeFormSchema = z.object({
   code: zodCodeField({ max: 50 }),
   name: z.string({ error: 'Name is required' }).min(1, 'Name is required').max(100),
-  length: positiveFigure('Length'),
-  width: positiveFigure('Width'),
-  height: positiveFigure('Height'),
+  length: positiveFigure('Length', SIZE_DECIMALS),
+  width: positiveFigure('Width', SIZE_DECIMALS),
+  height: positiveFigure('Height', SIZE_DECIMALS),
   isActive: z.boolean(),
 });
 
@@ -74,18 +70,21 @@ export function toPackagingTypeForm(packagingType: PackagingTypeData): Packaging
   };
 }
 
-export const addPackagingTypeItemSchema = z.object({
-  inventoryItemId: z.uuid('Choose a packaging item'),
-  quantity: positiveFigure('Quantity'),
-});
+// The quantity keeps to the decimals of the item's stock unit, unknown until an item is picked
+export function buildAddPackagingTypeItemSchema({ decimals }: { decimals: number | undefined }) {
+  return z.object({
+    inventoryItemId: z.uuid('Choose a packaging item'),
+    quantity: positiveFigure('Quantity', decimals),
+  });
+}
 
-export type AddPackagingTypeItemFormData = z.infer<typeof addPackagingTypeItemSchema>;
+export type AddPackagingTypeItemFormData = z.infer<ReturnType<typeof buildAddPackagingTypeItemSchema>>;
 
-export const updatePackagingTypeItemSchema = z.object({
-  quantity: positiveFigure('Quantity'),
-});
+export function buildUpdatePackagingTypeItemSchema({ decimals }: { decimals: number }) {
+  return z.object({ quantity: positiveFigure('Quantity', decimals) });
+}
 
-export type UpdatePackagingTypeItemFormData = z.infer<typeof updatePackagingTypeItemSchema>;
+export type UpdatePackagingTypeItemFormData = z.infer<ReturnType<typeof buildUpdatePackagingTypeItemSchema>>;
 
 export interface UpdatePackagingTypeItemVars extends UpdatePackagingTypeItemFormData {
   itemId: string;

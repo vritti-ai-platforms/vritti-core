@@ -5,15 +5,18 @@ import { type ColumnDef, DataTable, NumberCell, RowActions, useDataTable } from 
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo } from 'react';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import {
   STOCK_ADJUSTMENT_LINES_TABLE_KEY,
   useRemoveStockAdjustmentLine,
   useStockAdjustmentLinesTable,
 } from '@/hooks/site/stock-adjustments';
+import { piecesText } from '@/schemas/batch-size';
 import type { InventoryTracking, StockAdjustmentData, StockAdjustmentLineData } from '@/schemas/stock-adjustments';
 import { UomFilter } from '@/selectors/uom';
 import { AddChangeLineDialog } from '../../forms/change/AddChangeLineDialog';
 import { EditChangeLineForm } from '../../forms/change/EditChangeLineDialog';
+import { LineQuantity } from '../LineQuantity';
 
 interface ChangeContentProps {
   adjustment: StockAdjustmentData;
@@ -25,6 +28,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
   const queryClient = useQueryClient();
   const addLineDialog = useDialog();
 
+  const batchUnit = useBatchUnit(adjustment.inventoryItemId);
   const uomSymbol = adjustment.inventoryItemUomSymbol;
 
   const stockAdjustmentLinesTableQuery = useStockAdjustmentLinesTable(adjustment.id);
@@ -52,6 +56,9 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
               '—'
             )}{' '}
             {uomSymbol}
+            {row.original.quantPackQty !== null &&
+              batchUnit &&
+              ` · ${piecesText(row.original.quantPackQty, batchUnit.symbol)}`}
           </span>
         ),
         enableSorting: false,
@@ -59,11 +66,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
       {
         accessorKey: 'uomQty',
         header: 'Quantity',
-        cell: ({ row }) => (
-          <span className="font-mono">
-            <NumberCell value={row.original.uomQty} /> {row.original.uomSymbol}
-          </span>
-        ),
+        cell: ({ row }) => <LineQuantity inventoryItemId={adjustment.inventoryItemId} line={row.original} />,
         enableSorting: true,
       },
       ...(isDraft
@@ -118,7 +121,7 @@ export const ChangeContent = ({ adjustment, isDraft, tracking }: ChangeContentPr
           ]
         : []),
     ],
-    [isDraft, uomSymbol, adjustment, tracking, removeLineMutation.mutateAsync],
+    [isDraft, uomSymbol, batchUnit, adjustment, tracking, removeLineMutation.mutateAsync],
   );
 
   const stockAdjustmentLinesTable = useDataTable({

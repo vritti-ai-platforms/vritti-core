@@ -6,6 +6,7 @@ import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/pur
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms.module';
+import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
@@ -21,6 +22,7 @@ import { PurchaseOrderingService } from './services/purchase-ordering.service';
     PurchaseItemAllocationsDomainModule,
     SupplierTermsDomainModule,
     SupplierItemsDomainModule,
+    UomConversionsDomainModule,
     SitePurchasingRulesModule,
     SiteInternalSupplyModule,
   ],

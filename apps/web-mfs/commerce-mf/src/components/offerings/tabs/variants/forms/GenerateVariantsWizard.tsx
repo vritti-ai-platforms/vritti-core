@@ -71,8 +71,8 @@ export const GenerateVariantsWizard: React.FC<GenerateVariantsWizardProps> = ({
   const canAdvance = step === 'values' ? !!salesUomId && expected > 0 : toCreate.length > 0;
 
   // The group reports its whole value list rather than one toggle, so this axis is replaced outright
-  const setDimensionValues = (dimensionId: string, valueIds: string[]) => {
-    setSelected((current) => ({ ...current, [dimensionId]: new Set(valueIds) }));
+  const setDimensionValues = (measureId: string, valueIds: string[]) => {
+    setSelected((current) => ({ ...current, [measureId]: new Set(valueIds) }));
   };
 
   // A variant option with nothing selected is simply not one of this batch's axes — the variants created will not carry it

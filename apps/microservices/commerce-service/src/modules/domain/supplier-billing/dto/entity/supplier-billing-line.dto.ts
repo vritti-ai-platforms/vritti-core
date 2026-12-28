@@ -1,3 +1,4 @@
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { CostCategory, SupplierBillingLineType } from '@/db/schema';
 import type { SupplierBillingLineRow } from '../../repositories/supplier-billing-lines.repository';
@@ -31,6 +32,9 @@ export class SupplierBillingLineDto {
   freePrimaryQty: number | null;
   description: string | null;
   unitPrice: CurrencyAmountDto;
+  // What the line charges for the content of the goods and how much content it invoices; null for a price of the goods
+  contentPrice: ContentPriceViewDto | null;
+  contentQty: number | null;
   discountAmount: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   lineTotal: CurrencyAmountDto;
@@ -71,6 +75,8 @@ export class SupplierBillingLineDto {
     dto.freePrimaryQty = row.freePrimaryQty;
     dto.description = row.description;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice, currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, currencyCode);
+    dto.contentQty = row.contentQty;
     dto.discountAmount = CurrencyAmountDto.from(row.discountAmount, currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, currencyCode);
     dto.lineTotal = CurrencyAmountDto.from(row.lineTotal, currencyCode);

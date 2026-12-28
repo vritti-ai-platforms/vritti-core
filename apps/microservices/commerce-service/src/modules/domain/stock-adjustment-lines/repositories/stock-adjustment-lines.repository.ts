@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { aliasedTable, and, desc, eq, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { aliasedTable, and, desc, eq, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type DisplayUnitRatios,
   displayUnitRatios,
@@ -32,6 +32,7 @@ export type StockAdjustmentLineWithRefs = StockAdjustmentLine & {
   quantLocationPath: string | null;
   quantTotalQuantity: string | null;
   quantReservedQuantity: string | null;
+  quantPackQty: number | null;
   lotNumber: string | null;
   lotManufacturingDate: string | null;
   lotExpiryDate: string | null;
@@ -78,6 +79,7 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
         uomSymbol: uom.symbol,
         primaryUomQty: stockAdjustmentLines.primaryUomQty,
         uomQty: stockAdjustmentLines.uomQty,
+        packQty: stockAdjustmentLines.packQty,
         resolvedQuantId: stockAdjustmentLines.resolvedQuantId,
         isBalanced: stockAdjustmentLines.isBalanced,
         createdAt: stockAdjustmentLines.createdAt,
@@ -92,6 +94,7 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
         quantLocationName: quantLocations.name,
         quantLocationPath: quantLocations.pathBreadcrumb,
         quantTotalQuantity: inventoryItemQuants.quantity,
+        quantPackQty: inventoryItemQuants.packQty,
         quantReservedQuantity: inventoryItemQuants.reservedQuantity,
         lineItemsCount: lineItemsCountSql,
         displayUnitRatios: displayUnitRatios(),
@@ -146,6 +149,29 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
 
   async findByAdjustmentIdAndQuantId(adjustmentId: string, quantId: string): Promise<{ id: string } | undefined> {
     return this.model.findFirst({ where: { stockAdjustmentId: adjustmentId, quantId } });
+  }
+
+  // Returns what a draft lot of the adjustment was measured at with what its lines hold, leaving out one line when given
+  async findLotSize(adjustmentId: string, lotId: string, excludeLineId?: string) {
+    const [lot] = await this.db
+      .select({
+        uomId: stockAdjustmentLots.uomId,
+        uomQty: stockAdjustmentLots.uomQty,
+        primaryUomQty: stockAdjustmentLots.primaryUomQty,
+        placedQuantity: sql<string>`coalesce(sum(${stockAdjustmentLines.primaryUomQty}), 0)`,
+        placedPieces: sql<string>`coalesce(sum(${stockAdjustmentLines.packQty}), 0)`,
+      })
+      .from(stockAdjustmentLots)
+      .leftJoin(
+        stockAdjustmentLines,
+        and(
+          eq(stockAdjustmentLines.stockAdjustmentLotId, stockAdjustmentLots.id),
+          excludeLineId ? ne(stockAdjustmentLines.id, excludeLineId) : undefined,
+        ),
+      )
+      .where(and(eq(stockAdjustmentLots.id, lotId), eq(stockAdjustmentLots.stockAdjustmentId, adjustmentId)))
+      .groupBy(stockAdjustmentLots.id);
+    return lot;
   }
 
   async setResolvedQuant(lineId: string, resolvedQuantId: string): Promise<void> {
@@ -229,6 +255,7 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
         uomSymbol: uom.symbol,
         primaryUomQty: stockAdjustmentLines.primaryUomQty,
         uomQty: stockAdjustmentLines.uomQty,
+        packQty: stockAdjustmentLines.packQty,
         resolvedQuantId: stockAdjustmentLines.resolvedQuantId,
         isBalanced: stockAdjustmentLines.isBalanced,
         createdAt: stockAdjustmentLines.createdAt,
@@ -245,6 +272,7 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
         quantLocationName: quantLocations.name,
         quantLocationPath: quantLocations.pathBreadcrumb,
         quantTotalQuantity: inventoryItemQuants.quantity,
+        quantPackQty: inventoryItemQuants.packQty,
         quantReservedQuantity: inventoryItemQuants.reservedQuantity,
         lineItemsCount: lineItemsCountSql,
         displayUnitRatios: displayUnitRatios(),

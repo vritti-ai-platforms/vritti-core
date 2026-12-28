@@ -4,8 +4,11 @@ import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptio
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
+  amountAtContent,
+  contentInvoiced,
   GoodsReceiptStatusValues,
   type NewSupplierBillingLine,
+  NO_CONTENT_PRICE,
   type SupplierBilling,
   type SupplierBillingLine,
   SupplierBillingLineTypeValues,
@@ -69,7 +72,11 @@ export class SupplierBillingLinesDomainService {
           goodsReceiptLotId: receipt.goodsReceiptLotId,
           invoicedQty: SupplierBillingLinesDomainService.openQtyOf(receipt).toNumber(),
           freeQty: 0,
-          unitPrice: CurrencyAmountDto.from(receipt.poUnitPrice, receipt.poCurrencyCode),
+          unitPrice: CurrencyAmountDto.from(
+            receipt.contentUnitPrice === null ? receipt.poUnitPrice : receipt.contentUnitPrice,
+            receipt.poCurrencyCode,
+          ),
+          pricedByContent: receipt.contentUnitPrice !== null,
         }),
       );
     }
@@ -215,9 +222,10 @@ export class SupplierBillingLinesDomainService {
       });
     }
 
-    const grossAmount = BigInt(
-      new Decimal(unitPrice.toString()).times(invoicedQty).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
-    );
+    const priced = fields.pricedByContent
+      ? this.priceByContent(receipt, unitPrice, invoicedPrimaryQty, primaryPerUnit)
+      : { ...NO_CONTENT_PRICE, contentQty: null, unitPrice, grossAmount: amountOf(unitPrice, invoicedQty) };
+    const { grossAmount, ...price } = priced;
     this.assertDiscountWithinGross(grossAmount, discountAmount);
     return {
       label: receipt.inventoryItemName ?? 'Item',
@@ -234,7 +242,7 @@ export class SupplierBillingLinesDomainService {
         invoicedPrimaryQty: invoicedPrimaryQty.toNumber(),
         freePrimaryQty: freePrimaryQty.toNumber(),
         description: fields.description ?? null,
-        unitPrice,
+        ...price,
         discountAmount,
         taxAmount,
         lineTotal: grossAmount - discountAmount + taxAmount,
@@ -267,6 +275,35 @@ export class SupplierBillingLinesDomainService {
     await this.repository.deleteByInvoice(invoice.id);
     await this.invoicesRepository.syncTotals(invoice.id);
     this.logger.log(`Removed every line from supplier invoice ${invoice.documentNumber}`);
+  }
+
+  // Prices an item line by what its lot holds: the content of what it invoices at the price entered for the content, and
+  // what that makes one of the order line's unit cost
+  private priceByContent(
+    receipt: InvoiceableGoodsReceiptRow,
+    contentUnitPrice: bigint,
+    invoicedPrimaryQty: Decimal,
+    primaryPerUnit: Decimal,
+  ): Pick<PreparedSupplierBillingLine['values'], 'contentUomId' | 'contentUnitPrice' | 'contentQty' | 'unitPrice'> & {
+    grossAmount: bigint;
+  } {
+    const { contentUomId, contentUomDecimals, lotUomQty, lotPrimaryUomQty } = receipt;
+    if (contentUomId === null || contentUomDecimals === null || lotUomQty === null || lotPrimaryUomQty === null) {
+      throw new BadRequestException({
+        label: 'Not Priced by Content',
+        detail: `${receipt.poNumber} prices "${receipt.inventoryItemName}" itself, not its content. Enter the price of one ${receipt.uomSymbol}.`,
+        errors: [{ field: 'unitPrice', message: `Per ${receipt.uomSymbol}` }],
+      });
+    }
+    const size = { uomQty: lotUomQty, primaryUomQty: lotPrimaryUomQty };
+    const { contentQty, amount } = contentInvoiced(contentUnitPrice, invoicedPrimaryQty, size, contentUomDecimals);
+    return {
+      contentUomId,
+      contentUnitPrice,
+      contentQty,
+      unitPrice: amountAtContent(contentUnitPrice, primaryPerUnit, size),
+      grossAmount: amount,
+    };
   }
 
   // Works out a line settling a delivery cost: the amount invoiced for a quantity of what a goods receipt took of
@@ -362,4 +399,8 @@ export class SupplierBillingLinesDomainService {
       .dividedBy(receipt.poPrimaryUomQty)
       .toDecimalPlaces(3, Decimal.ROUND_DOWN);
   }
+}
+
+function amountOf(unitPrice: bigint, quantity: Decimal.Value): bigint {
+  return BigInt(new Decimal(unitPrice.toString()).times(quantity).toFixed(0, Decimal.ROUND_HALF_UP));
 }

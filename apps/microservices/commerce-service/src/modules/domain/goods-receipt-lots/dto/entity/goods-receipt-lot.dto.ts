@@ -9,6 +9,7 @@ export class GoodsReceiptLotDto {
   expiryDate: string;
   resolvedLotId: string | null;
   mrp: CurrencyAmountDto | null;
+  size: { uomId: string; uomQty: number; primaryUomQty: number } | null;
   linesCount: number;
   totalQuantity: number;
   createdAt: string;
@@ -22,6 +23,10 @@ export class GoodsReceiptLotDto {
     dto.expiryDate = row.expiryDate;
     dto.resolvedLotId = row.resolvedLotId;
     dto.mrp = row.mrp === null ? null : CurrencyAmountDto.from(row.mrp, leCurrencyCode);
+    dto.size =
+      row.uomId === null || row.uomQty === null || row.primaryUomQty === null
+        ? null
+        : { uomId: row.uomId, uomQty: row.uomQty, primaryUomQty: row.primaryUomQty };
     dto.linesCount = row.linesCount;
     dto.totalQuantity = row.totalQuantity;
     dto.createdAt = row.createdAt.toISOString();

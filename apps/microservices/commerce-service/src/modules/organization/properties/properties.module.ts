@@ -3,11 +3,18 @@ import { OfferingVariantsDomainModule } from '@domain/offering-variants/offering
 import { PropertiesDomainModule } from '@domain/properties/properties.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
+import { OrgUomModule } from '../uom/uom.module';
 import { OrgPropertiesController } from './properties.controller';
 import { OrgPropertiesService } from './services/org-properties.service';
 
 @Module({
-  imports: [PropertiesDomainModule, OfferingVariantsDomainModule, UomConversionsDomainModule, ActivitiesDomainModule],
+  imports: [
+    PropertiesDomainModule,
+    OfferingVariantsDomainModule,
+    UomConversionsDomainModule,
+    ActivitiesDomainModule,
+    OrgUomModule,
+  ],
   controllers: [OrgPropertiesController],
   providers: [OrgPropertiesService],
 })

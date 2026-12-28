@@ -7,6 +7,7 @@ import type {
   SupplierBillingRow,
 } from '@domain/supplier-billing/repositories/supplier-billing.repository';
 import type { SupplierBillingLineRow } from '@domain/supplier-billing/repositories/supplier-billing-lines.repository';
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { formatISO, parseISO } from 'date-fns';
 import { type ExchangeRatio } from '@/db/schema';
@@ -26,13 +27,20 @@ export class ReceiveWithInvoiceDetailLineDto {
   quantity: number;
   freeQty: number;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
+  // How much content the line is charged for, null for a price of the goods themselves
+  contentQty: number | null;
   discountAmount: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   lotNumber: string | null;
   expiryDate: string | null;
   manufacturingDate: string | null;
   mrp: CurrencyAmountDto;
+  // What the batch was measured at, none for an item whose sizes are all fixed
+  size: { uomQty: number; primaryUomQty: number } | null;
   locationId: string | null;
+  inventoryItemId: string;
   inventoryItemName: string;
   uomSymbol: string;
   isLotTracked: boolean;
@@ -55,19 +63,29 @@ export class ReceiveWithInvoiceDetailLineDto {
     dto.quantity = line.invoicedQty ?? 0;
     dto.freeQty = line.freeQty ?? 0;
     dto.unitPrice = CurrencyAmountDto.from(line.unitPrice, currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(line, currencyCode);
+    dto.contentQty = line.contentQty;
     dto.discountAmount = CurrencyAmountDto.from(line.discountAmount, currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(line.taxAmount, currencyCode);
     dto.lotNumber = receiptLine?.lotNumber ?? null;
     dto.expiryDate = ReceiveWithInvoiceDetailLineDto.dateOf(receiptLine?.lotExpiryDate ?? null);
     dto.manufacturingDate = ReceiveWithInvoiceDetailLineDto.dateOf(receiptLine?.lotManufacturingDate ?? null);
     dto.mrp = CurrencyAmountDto.from(receiptLine?.lotMrp ?? 0n, leCurrencyCode);
+    dto.size = ReceiveWithInvoiceDetailLineDto.sizeOf(receiptLine);
     dto.locationId = receiptLine?.locationId ?? null;
+    dto.inventoryItemId = source.orderLine.inventoryItemId;
     dto.inventoryItemName = source.orderLine.inventoryItemName ?? '';
     dto.uomSymbol = source.orderLine.orderUomSymbol;
     dto.isLotTracked = ReceiveWithInvoiceOpenLineDto.isLotTracked(source.orderLine);
     dto.purchaseId = source.purchase?.id ?? null;
     dto.purchaseNumber = source.purchase?.purchaseNumber ?? null;
     return dto;
+  }
+
+  // Returns what the batch put away was measured at, none for one that was not measured
+  private static sizeOf(line: GoodsReceiptLineRow | undefined): { uomQty: number; primaryUomQty: number } | null {
+    if (!line || line.lotUomQty === null || line.lotPrimaryUomQty === null) return null;
+    return { uomQty: line.lotUomQty, primaryUomQty: line.lotPrimaryUomQty };
   }
 
   // Returns the calendar date of a stored lot date

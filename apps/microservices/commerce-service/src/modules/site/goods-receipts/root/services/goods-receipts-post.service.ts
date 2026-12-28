@@ -46,6 +46,8 @@ import {
   InventoryItemLedgerTypeValues,
   type InventoryItemQuant,
   InventoryTrackingValues,
+  sameBatchSize,
+  takeOfQuant,
 } from '@/db/schema';
 import { TransitLossesService } from '@/modules/site/internal-supply/services/transit-losses.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
@@ -127,7 +129,7 @@ export class GoodsReceiptsPostService {
             landing.costs.map((cost) => ({
               goodsReceiptItemId: cost.item.id,
               purchaseOrderItemId: cost.item.purchaseOrderItemId,
-              acceptedPrimaryQty: cost.acceptedPrimaryQty,
+              acceptedPrimaryQty: cost.orderPrimaryQty,
               exchangeRate: cost.exchangeRate,
             })),
             leCurrencyCode,
@@ -188,6 +190,8 @@ export class GoodsReceiptsPostService {
     for (const cost of costs) {
       const lots = await this.lotsService.findLotsOfItem(cost.item.id);
       await this.assertLotMrpsKept(cost.item, lots, leCurrencyCode);
+      if (receipt.deliverySource !== InboundDeliverySourceValues.SHIPPED)
+        await this.assertLotSizesKept(cost.item, lots);
       lotsByItemId.set(cost.item.id, lots);
     }
     return { costs, lotsByItemId };
@@ -198,7 +202,7 @@ export class GoodsReceiptsPostService {
     await this.purchaseOrderItemsService.applyReceipt(
       costs.map((cost) => ({
         purchaseOrderItemId: cost.item.purchaseOrderItemId,
-        acceptedPrimaryQty: cost.acceptedPrimaryQty,
+        acceptedPrimaryQty: cost.orderPrimaryQty,
         rejectedPrimaryQty: cost.item.rejectedPrimaryQty,
       })),
       'apply',
@@ -228,6 +232,25 @@ export class GoodsReceiptsPostService {
     }
   }
 
+  // Rejects a receipt lot whose batch already exists for the item at another size; a batch has one size, so stock left
+  // of it and stock coming in weigh the same per piece
+  private async assertLotSizesKept(item: GoodsReceiptItemRow, lots: GoodsReceiptLot[]): Promise<void> {
+    for (const lot of lots) {
+      const size = lotSizeOf(lot);
+      if (!size) continue;
+      const existing = await this.inventoryLotsService.findByItemAndNumber(item.inventoryItemId, lot.lotNumber);
+      const kept = existing && (await this.inventoryLotsService.findSize(existing.id));
+      if (!existing || (kept && kept.uomId === size.uomId && sameBatchSize(kept, size))) continue;
+      const keptSize = kept
+        ? `${kept.uomQty} at ${kept.primaryUomQty} ${item.primaryUomSymbol}`
+        : 'without having been measured';
+      throw new ConflictException({
+        label: 'Lot Size Differs',
+        detail: `Lot ${lot.lotNumber} of "${item.inventoryItemName}" is already in stock, received as ${keptSize}. Receive this stock at that size or under a new lot number.`,
+      });
+    }
+  }
+
   // Turns an item's lines into quants with ledger entries and spreads its value over them
   private async landItem(
     receipt: GoodsReceiptRow,
@@ -251,12 +274,35 @@ export class GoodsReceiptsPostService {
     );
 
     const quantityByQuantId = new Map<string, Decimal>();
-    for (const line of lines) {
-      const quantId = await this.landLine(receipt, cost, line, lots, inventoryLotIdByReceiptLotId, leCurrencyCode);
+    // What each line weighs in the item's value: what it holds of the content the order prices, else its quantity
+    const valueWeights = lines.map((line) => this.valueWeightOf(cost.item, line, lots));
+    const totalWeight = Decimal.sum(0, ...valueWeights);
+    const weightByQuantId = new Map<string, Decimal>();
+    for (const [index, line] of lines.entries()) {
+      const weight = valueWeights[index];
+      const unitCost =
+        cost.item.poContentUnitPrice === null || totalWeight.isZero()
+          ? cost.unitCost
+          : BigInt(
+              weight
+                .times(cost.value.toString())
+                .dividedBy(totalWeight)
+                .dividedBy(line.primaryUomQty)
+                .toFixed(0, Decimal.ROUND_HALF_UP),
+            );
+      const quantId = await this.landLine(
+        receipt,
+        { ...cost, unitCost },
+        line,
+        lots,
+        inventoryLotIdByReceiptLotId,
+        leCurrencyCode,
+      );
       quantityByQuantId.set(quantId, (quantityByQuantId.get(quantId) ?? new Decimal(0)).plus(line.primaryUomQty));
+      weightByQuantId.set(quantId, (weightByQuantId.get(quantId) ?? new Decimal(0)).plus(weight));
     }
 
-    await this.allocateItemValue(receipt, cost, quantityByQuantId, leCurrencyCode);
+    await this.allocateItemValue(receipt, cost, weightByQuantId, leCurrencyCode);
     await this.allocateDeliveryCosts(receipt, deliveryCosts, quantityByQuantId, leCurrencyCode);
   }
 
@@ -285,18 +331,18 @@ export class GoodsReceiptsPostService {
     for (const line of lines) {
       const lotId =
         line.goodsReceiptLotId === null ? null : (inventoryLotIdByReceiptLotId.get(line.goodsReceiptLotId) ?? null);
-      let left = new Decimal(line.primaryUomQty);
+      let left = new Decimal(line.packQty ?? line.primaryUomQty);
       for (const transit of transits) {
         if (left.lte(0)) break;
         if (transit.lotId !== lotId) continue;
-        const take = Decimal.min(left, transit.quantity);
+        const { quantity: take, pieces, counted } = takeOfQuant(transit, left, cost.item.primaryUomDecimals);
         if (take.lte(0)) continue;
-        await this.quantsService.adjustQuantScoped(transit.id, { tracking, delta: take.negated().toNumber() });
-        transit.quantity = new Decimal(transit.quantity).minus(take).toNumber();
+        await this.takeFromTransit(transit, tracking, take, pieces);
         const { quant } = await this.quantsService.createQuantScoped({
           inventoryItemId: cost.item.inventoryItemId,
           locationId: line.locationId,
           quantity: take.toNumber(),
+          pieces,
           tracking,
           unitCost: transit.unitCost,
           lotId: transit.lotId,
@@ -308,7 +354,7 @@ export class GoodsReceiptsPostService {
         await this.linesService.linkQuant(line.id, quant.id);
         landedQuantity = landedQuantity.plus(take);
         landedValue = landedValue.plus(take.times(transit.unitCost.toString()));
-        left = left.minus(take);
+        left = left.minus(counted);
       }
       if (left.gt(0)) {
         throw new ConflictException({
@@ -334,30 +380,57 @@ export class GoodsReceiptsPostService {
     transits: InventoryItemQuant[],
     tracking: typeof InventoryTrackingValues.LOT | typeof InventoryTrackingValues.QUANTITY,
   ): Promise<void> {
-    let left = new Decimal(cost.item.writtenOffPrimaryQty);
-    if (left.lte(0)) return;
+    if (cost.item.writtenOffPrimaryQty <= 0) return;
+    const inPieces = transits.some((transit) => transit.packUomId !== null);
+    if (inPieces && !cost.item.orderedInPieces) {
+      throw new ConflictException({
+        label: 'Write Off by the Piece',
+        detail: `"${cost.item.inventoryItemName}" is counted in pieces but ordered in ${cost.item.uomSymbol}, so how many pieces were lost isn't known. Receive every piece and write the lost ones off with a stock adjustment.`,
+      });
+    }
+    let left = new Decimal(inPieces ? cost.item.writtenOffQuantity : cost.item.writtenOffPrimaryQty);
+    let writtenOff = new Decimal(0);
+    let writtenOffPieces = 0;
     for (const transit of transits) {
       if (left.lte(0)) break;
-      const take = Decimal.min(left, transit.quantity);
+      const { quantity: take, pieces, counted } = takeOfQuant(transit, left, cost.item.primaryUomDecimals);
       if (take.lte(0)) continue;
-      await this.quantsService.adjustQuantScoped(transit.id, { tracking, delta: take.negated().toNumber() });
-      transit.quantity = new Decimal(transit.quantity).minus(take).toNumber();
-      left = left.minus(take);
+      await this.takeFromTransit(transit, tracking, take, pieces);
+      writtenOff = writtenOff.plus(take);
+      writtenOffPieces += pieces ?? 0;
+      left = left.minus(counted);
     }
     if (left.gt(0)) {
       throw new ConflictException({
         label: 'Not in Transit',
-        detail: `Only ${new Decimal(cost.item.writtenOffPrimaryQty).minus(left).toString()} of "${cost.item.inventoryItemName}" is still on its way to write off on ${receipt.grNumber}.`,
+        detail: `Only ${new Decimal(inPieces ? cost.item.writtenOffQuantity : cost.item.writtenOffPrimaryQty).minus(left).toString()} of "${cost.item.inventoryItemName}" is still on its way to write off on ${receipt.grNumber}.`,
       });
     }
     await this.ledgerService.createEntry({
       inventoryItemId: cost.item.inventoryItemId,
       type: InventoryItemLedgerTypeValues.ADJUSTMENT,
-      quantity: -cost.item.writtenOffPrimaryQty,
+      quantity: writtenOff.negated().toNumber(),
+      packQty: inPieces ? -writtenOffPieces : null,
       referenceType: InventoryItemLedgerReferenceTypeValues.GOODS_RECEIPT,
       referenceId: receipt.id,
       notes: `Written off in transit on ${receipt.grNumber}: ${receipt.writeOffReason}`,
     });
+  }
+
+  // Takes stock, with its pieces when counted in them, out of a quant in transit and off the copy read of it
+  private async takeFromTransit(
+    transit: InventoryItemQuant,
+    tracking: typeof InventoryTrackingValues.LOT | typeof InventoryTrackingValues.QUANTITY,
+    quantity: Decimal,
+    pieces: number | undefined,
+  ): Promise<void> {
+    await this.quantsService.adjustQuantScoped(transit.id, {
+      tracking,
+      delta: quantity.negated().toNumber(),
+      pieces: pieces === undefined ? undefined : -pieces,
+    });
+    transit.quantity = new Decimal(transit.quantity).minus(quantity).toNumber();
+    if (transit.packQty !== null && pieces !== undefined) transit.packQty -= pieces;
   }
 
   // Finds the inventory lot of each receipt lot, or creates it carrying the receipt lot's MRP, and links the two
@@ -377,6 +450,7 @@ export class GoodsReceiptsPostService {
           expiryDate: lot.expiryDate,
           mrp: lot.mrp,
           mrpCurrencyCode: lot.mrp === null ? null : leCurrencyCode,
+          size: lotSizeOf(lot),
         }));
       await this.lotsService.linkInventoryLot(lot.id, inventoryLot.id);
       inventoryLotIdByReceiptLotId.set(lot.id, inventoryLot.id);
@@ -403,6 +477,7 @@ export class GoodsReceiptsPostService {
       inventoryItemId: cost.item.inventoryItemId,
       locationId: line.locationId,
       quantity: line.primaryUomQty,
+      pieces: line.packQty ?? undefined,
       tracking: cost.item.inventoryItemTracking,
       unitCost: cost.unitCost,
       lotId: lot ? (inventoryLotIdByReceiptLotId.get(lot.id) ?? null) : null,
@@ -422,6 +497,7 @@ export class GoodsReceiptsPostService {
       inventoryItemId: cost.item.inventoryItemId,
       type: InventoryItemLedgerTypeValues.GOODS_RECEIPT,
       quantity: line.primaryUomQty,
+      packQty: line.packQty,
       referenceType: InventoryItemLedgerReferenceTypeValues.GOODS_RECEIPT,
       referenceId: receipt.id,
       notes: receipt.notes,
@@ -429,18 +505,27 @@ export class GoodsReceiptsPostService {
     return quant.id;
   }
 
-  // Splits the item's provisional value over its quants by quantity, summing exactly, and pins each in the junction
+  // What a line weighs in its item's value: the content its lot holds when the order prices the content, else its quantity
+  private valueWeightOf(item: GoodsReceiptItemRow, line: GoodsReceiptLineRow, lots: GoodsReceiptLot[]): Decimal {
+    const quantity = new Decimal(line.primaryUomQty);
+    if (item.poContentUnitPrice === null) return quantity;
+    const lot = lots.find((receiptLot) => receiptLot.id === line.goodsReceiptLotId);
+    const size = lot && lotSizeOf(lot);
+    return size ? quantity.times(size.uomQty).dividedBy(size.primaryUomQty) : quantity;
+  }
+
+  // Splits the item's provisional value over its quants by what each weighs in it, summing exactly, and pins each in the junction
   private async allocateItemValue(
     receipt: GoodsReceiptRow,
     cost: GoodsReceiptItemCost,
-    quantityByQuantId: Map<string, Decimal>,
+    weightByQuantId: Map<string, Decimal>,
     leCurrencyCode: string,
   ): Promise<void> {
-    const quantities = [...quantityByQuantId.entries()];
+    const quantities = [...weightByQuantId.entries()];
     if (quantities.length === 0 || cost.value <= 0n) return;
     const slices = allocateByWeight(
       cost.value,
-      quantities.map(([, quantity]) => quantity.toNumber()),
+      quantities.map(([, weight]) => weight.toNumber()),
     );
 
     await this.quantsService.bookCost(
@@ -506,4 +591,10 @@ export class GoodsReceiptsPostService {
       sourceId: receipt.id,
     };
   }
+}
+
+// Returns what a receipt lot was measured at, none for one that was not
+function lotSizeOf(lot: GoodsReceiptLot): { uomId: string; uomQty: number; primaryUomQty: number } | null {
+  if (lot.uomId === null || lot.uomQty === null || lot.primaryUomQty === null) return null;
+  return { uomId: lot.uomId, uomQty: lot.uomQty, primaryUomQty: lot.primaryUomQty };
 }

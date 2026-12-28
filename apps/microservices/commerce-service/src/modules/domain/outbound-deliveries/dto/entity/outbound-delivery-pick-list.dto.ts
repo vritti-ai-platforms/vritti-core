@@ -14,7 +14,7 @@ export class OutboundDeliveryPickLocationDto {
   locationPath: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
-  // On hand less what is reserved, in the item's stock unit
+  // On hand less what is reserved, in the item's stock unit, or its pieces when counted in them
   availableQuantity: number;
   // The units free to pick here, for an item tracked by serial number; empty otherwise
   serials: OutboundDeliveryPickSerialDto[];
@@ -25,10 +25,11 @@ export class OutboundDeliveryPickComponentDto {
   inventoryItemId: string;
   name: string;
   sku: string;
-  // How much the line needs in the item's stock unit; null when the component's unit has no conversion to it
+  // How much the line needs in the item's stock unit, or its pieces when counted in them; null when the component's unit
+  // does not come to it
   requiredQuantity: number | null;
   uomSymbol: string | null;
-  // The weight of one stock unit in grams; null when the item has none
+  // The weight of one of that unit in grams, the usual one for a piece; null when the item has none
   weight: number | null;
   // Where to pick it, in the order the item's pick strategy takes stock
   locations: OutboundDeliveryPickLocationDto[];
@@ -41,9 +42,12 @@ export class OutboundDeliveryPickDto {
   inventoryItemId: string;
   name: string;
   sku: string | null;
-  // In the item's stock unit
+  // In the item's stock unit, or its pieces when counted in them
   quantity: number;
   uomSymbol: string | null;
+  // What its pieces weigh, in the item's stock unit; null for a pick not counted in pieces
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
   quantId: string;
   locationName: string;
   // The location's full path, e.g. "Main Store › Rack A › Shelf 2"

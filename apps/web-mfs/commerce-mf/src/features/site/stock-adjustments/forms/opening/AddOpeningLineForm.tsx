@@ -1,25 +1,27 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import { useAddOpeningStockAdjustmentLine } from '@/hooks/site/stock-adjustments';
+import { asksForPieces } from '@/schemas/batch-size';
 import { LocationRoleValues } from '@/schemas/locations';
 import {
-  type AddOpeningStockLineFormData,
-  addOpeningStockLineSchema,
+  buildOpeningStockLineSchema,
   type InventoryTracking,
+  type OpeningStockLineFormData,
 } from '@/schemas/stock-adjustments';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { LocationSelector } from '@/selectors/location';
-import { UomSelector } from '@/selectors/uom';
+import { type ItemUomOption, UomSelector } from '@/selectors/uom';
 
 interface AddOpeningLineFormProps {
   adjustmentId: string;
   inventoryItemId: string;
-  primaryUomId: string;
+  defaultUomId: string;
   stockAdjustmentLotId: string | null;
   tracking: InventoryTracking;
   onSuccess: () => void;
@@ -29,21 +31,26 @@ interface AddOpeningLineFormProps {
 export const AddOpeningLineForm = ({
   adjustmentId,
   inventoryItemId,
-  primaryUomId,
+  defaultUomId,
   stockAdjustmentLotId,
   tracking,
   onSuccess,
   onCancel,
 }: AddOpeningLineFormProps) => {
   const isItem = tracking === 'SERIAL' || tracking === 'LOT_SERIAL';
-  const [allowDecimal, setAllowDecimal] = useState(true);
+  // The picked unit, whose decimals the quantity keeps to
+  const unitPicker = useContextState<ItemUomOption>({});
+  const decimals = unitPicker.selectedOption?.additionals.decimals;
   // Serial-tracked items are restricted to the primary UOM at the BE; we submit it directly.
 
-  const form = useForm<AddOpeningStockLineFormData>({
-    resolver: zodResolver(addOpeningStockLineSchema),
+  const batchUnit = useBatchUnit(inventoryItemId);
+  const byPieces = asksForPieces(batchUnit, unitPicker.selectedOption?.value);
+
+  const form = useForm<OpeningStockLineFormData>({
+    resolver: zodResolver(buildOpeningStockLineSchema({ decimals, byPieces })),
     defaultValues: {
       stockAdjustmentLotId: stockAdjustmentLotId ?? undefined,
-      uomId: primaryUomId,
+      uomId: defaultUomId,
       // For tracking='SERIAL', quantity is derived from serials count — start at 0 (server will refresh).
       uomQty: 0,
     },
@@ -61,7 +68,7 @@ export const AddOpeningLineForm = ({
         stockAdjustmentLotId: stockAdjustmentLotId ?? undefined,
         locationId: data.locationId,
         uomId: data.uomId,
-        uomQty: data.uomQty,
+        ...(byPieces ? { pieces: data.pieces } : { uomQty: data.uomQty }),
       })}
     >
       <LocationSelector
@@ -72,14 +79,18 @@ export const AddOpeningLineForm = ({
         inventoryItemId={inventoryItemId}
       />
       <div className="grid grid-cols-2 gap-4">
-        <TextField name="uomQty" label="Quantity" type="number" positive integer={isItem || !allowDecimal} />
+        {byPieces ? (
+          <TextField name="pieces" label="Pieces" type="number" positive integer />
+        ) : (
+          <TextField name="uomQty" label="Quantity" type="number" positive decimals={isItem ? 0 : decimals} />
+        )}
         <UomSelector
           name="uomId"
           label="Unit"
           mode={UomPickerModeValues.ITEM_UNITS}
           inventoryItemId={inventoryItemId}
           disabled={isItem}
-          onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
+          context={unitPicker}
         />
       </div>
 

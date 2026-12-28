@@ -6,10 +6,9 @@ import {
   CostDistributionMethodValues,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
-  type UomMeasure,
-  UomMeasureValues,
 } from './enums';
 import { convertMinorAt, type ExchangeRatio } from './exchange-ratio';
+import { figureUnitsIn, type StandardMeasure, StandardMeasureValues } from './standard-units';
 
 // The most breaks one delivery cost keeps
 export const MAX_DELIVERY_COST_SCALES = 20;
@@ -31,14 +30,40 @@ export function isPerUnitDeliveryCost(calculation: DeliveryCostCalculation): boo
   return calculation !== DeliveryCostCalculationValues.FIXED && calculation !== DeliveryCostCalculationValues.PERCENT;
 }
 
+// What an item lacks when a line of it can't be charged a delivery cost for each one of a unit
+export const MissingCostBasisValues = {
+  WEIGHT: 'WEIGHT',
+  NET_WEIGHT: 'NET_WEIGHT',
+  VOLUME: 'VOLUME',
+  CONVERSION: 'CONVERSION',
+} as const;
+
+export type MissingCostBasis = (typeof MissingCostBasisValues)[keyof typeof MissingCostBasisValues];
+
+// What a line has to have to be charged a delivery cost for each one of a unit; nothing for any other cost
+export function deliveryCostBasisNeeded(calculation: DeliveryCostCalculation): MissingCostBasis | null {
+  switch (calculation) {
+    case DeliveryCostCalculationValues.PER_GROSS_WEIGHT:
+      return MissingCostBasisValues.WEIGHT;
+    case DeliveryCostCalculationValues.PER_NET_WEIGHT:
+      return MissingCostBasisValues.NET_WEIGHT;
+    case DeliveryCostCalculationValues.PER_VOLUME:
+      return MissingCostBasisValues.VOLUME;
+    case DeliveryCostCalculationValues.PER_QUANTITY:
+      return MissingCostBasisValues.CONVERSION;
+    default:
+      return null;
+  }
+}
+
 // What the unit of a delivery cost charged by weight or volume has to measure; nothing for any other cost
-export function deliveryCostMeasure(calculation: DeliveryCostCalculation): UomMeasure | null {
+export function deliveryCostMeasure(calculation: DeliveryCostCalculation): StandardMeasure | null {
   switch (calculation) {
     case DeliveryCostCalculationValues.PER_GROSS_WEIGHT:
     case DeliveryCostCalculationValues.PER_NET_WEIGHT:
-      return UomMeasureValues.WEIGHT;
+      return StandardMeasureValues.WEIGHT;
     case DeliveryCostCalculationValues.PER_VOLUME:
-      return UomMeasureValues.VOLUME;
+      return StandardMeasureValues.VOLUME;
     default:
       return null;
   }
@@ -48,12 +73,12 @@ export function deliveryCostMeasure(calculation: DeliveryCostCalculation): UomMe
 // cost is charged by weight or volume
 export function deliveryCostUnitError(
   calculation: DeliveryCostCalculation,
-  unit: { measure: UomMeasure | null } | undefined,
+  unit: { measure: string | null } | undefined,
 ): string | null {
   if (!unit) return 'Unit not found';
   const measure = deliveryCostMeasure(calculation);
   if (measure === null || unit.measure === measure) return null;
-  return measure === UomMeasureValues.WEIGHT ? 'Pick a unit of weight' : 'Pick a unit of volume';
+  return measure === StandardMeasureValues.WEIGHT ? 'Pick a unit of weight' : 'Pick a unit of volume';
 }
 
 // What an item's line weighs and fills: one stock unit of the item in grams and millilitres, and one of the line's
@@ -68,12 +93,10 @@ export interface LineMeasureFigures {
 }
 
 // A delivery cost's unit as an item meets it: how many stock units of the item one of it comes to — null when the
-// item can't be counted in it — and, for a unit of weight or volume, what it measures and its size in grams or
-// millilitres
+// item can't be counted in it — and what it measures, with its size in its measure's main unit
 export interface DeliveryCostUnit {
   stockUnitsPerUnit: Decimal.Value | null;
-  measure: UomMeasure | null;
-  measureBaseSize: Decimal.Value | null;
+  measure: string | null;
   baseUomQty: number;
   uomQty: number;
 }
@@ -90,9 +113,7 @@ export function deliveryCostUnitQuantity(
   if (calculation === DeliveryCostCalculationValues.PER_QUANTITY) {
     return unit.stockUnitsPerUnit === null ? null : new Decimal(stockQuantity).dividedBy(unit.stockUnitsPerUnit);
   }
-  if (unit.measure === null || unit.measureBaseSize === null || unit.measure !== deliveryCostMeasure(calculation)) {
-    return null;
-  }
+  if (unit.measure === null || unit.measure !== deliveryCostMeasure(calculation)) return null;
   const ofPack = (figure: Decimal.Value | null) =>
     figure === null || figures.stockUnitsPerPack === null
       ? null
@@ -104,7 +125,7 @@ export function deliveryCostUnitQuantity(
         ? figures.netWeight
         : (ofPack(figures.packVolume) ?? figures.volume);
   if (perStockUnit === null) return null;
-  const unitSize = new Decimal(unit.measureBaseSize).times(unit.baseUomQty).dividedBy(unit.uomQty);
+  const unitSize = figureUnitsIn(unit);
   return new Decimal(stockQuantity).times(perStockUnit).dividedBy(unitSize);
 }
 
@@ -117,6 +138,8 @@ export interface DeliveryCostLine {
   unitQuantity: Decimal.Value | null;
 }
 
+// What a line takes of a delivery cost; a cost for each one of a unit has no basis quantity while the line can't be
+// counted in it, and what it comes to is then not known rather than nothing
 export interface DeliveryCostShare {
   lineId: string;
   basisQuantity: string | null;

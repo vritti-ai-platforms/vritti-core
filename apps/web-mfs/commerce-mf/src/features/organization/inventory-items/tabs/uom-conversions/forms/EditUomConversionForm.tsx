@@ -5,20 +5,26 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { figureField, sizeFigureFields } from '@/components/storage/figureFields';
 import { useUpdateInventoryItemUomConversion } from '@/hooks/organization/inventory-items';
+import { UomSizeKindValues } from '@/schemas/batch-size';
 import {
   buildUpdateInventoryItemUomConversionSchema,
+  conversionPayload,
   type InventoryItemUomConversionData,
   type UpdateInventoryItemUomConversionFormData,
 } from '@/schemas/inventory-item-uom-conversions';
-import { BASE_MEASURE_SYMBOLS, MeasureValues, pickMeasureFigures } from '@/schemas/measures';
+import type { InventoryTracking } from '@/schemas/inventory-items';
+import { packFiguresFormData } from '@/schemas/measures';
+import { sizeKindFields } from './sizeKindFields';
 
 interface EditUomConversionFormProps {
   inventoryItemId: string;
   conversion: InventoryItemUomConversionData;
   itemUomSymbol: string;
-  // Whether the item's primary unit takes decimals, so a unit may hold a fraction of it
-  itemUomAllowDecimal: boolean;
+  // How many decimals the item's primary unit takes, so how finely a unit may hold a fraction of it
+  itemUomDecimals: number;
+  tracking: InventoryTracking;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -27,22 +33,26 @@ export const EditUomConversionForm: React.FC<EditUomConversionFormProps> = ({
   inventoryItemId,
   conversion,
   itemUomSymbol,
-  itemUomAllowDecimal,
+  itemUomDecimals,
+  tracking,
   onSuccess,
   onCancel,
 }) => {
   const uomSymbol = conversion.uomSymbol;
   const form = useForm<UpdateInventoryItemUomConversionFormData>({
-    resolver: zodResolver(buildUpdateInventoryItemUomConversionSchema(itemUomAllowDecimal)),
+    resolver: zodResolver(buildUpdateInventoryItemUomConversionSchema(itemUomDecimals)),
     defaultValues: {
       primaryUomQty: conversion.primaryUomQty,
       uomQty: conversion.uomQty,
-      ...pickMeasureFigures(conversion),
+      sizeKind: conversion.sizeKind,
+      tolerancePercent: conversion.tolerancePercent,
+      ...packFiguresFormData(conversion.figures),
     },
   });
 
   const primaryUomQty = useWatch({ control: form.control, name: 'primaryUomQty' });
   const uomQty = useWatch({ control: form.control, name: 'uomQty' });
+  const sizeKind = useWatch({ control: form.control, name: 'sizeKind' });
 
   const updateMutation = useUpdateInventoryItemUomConversion(inventoryItemId, { onSuccess });
 
@@ -51,15 +61,17 @@ export const EditUomConversionForm: React.FC<EditUomConversionFormProps> = ({
       form={form}
       mutation={updateMutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ conversionId: conversion.id, ...data })}
+      transformSubmit={(data) => ({ conversionId: conversion.id, ...conversionPayload(data) })}
     >
       <FormSection title="Conversion" contentClassName="block">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-3">
+          {sizeKindFields(sizeKind, tracking)}
           <div className="grid grid-cols-2 gap-3">
             <TextField name="uomQty" label={`Count of ${uomSymbol}`} type="number" integer positive />
             <TextField name="primaryUomQty" label={`Count of ${itemUomSymbol}`} type="number" integer positive />
           </div>
           <p className="text-sm text-muted-foreground">
+            {sizeKind !== UomSizeKindValues.FIXED && 'Usually '}
             {uomQty} {uomSymbol} = {primaryUomQty} {itemUomSymbol}
           </p>
         </div>
@@ -70,49 +82,10 @@ export const EditUomConversionForm: React.FC<EditUomConversionFormProps> = ({
         description={`Blank weight and volume are worked out from the ${itemUomSymbol} figures; blank dimensions skip the fit check.`}
         contentClassName="block"
       >
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            name="weight"
-            label="Weight"
-            type="number"
-            positive
-            placeholder="Derived"
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.WEIGHT]}
-          />
-          <TextField
-            name="volume"
-            label="Volume"
-            type="number"
-            positive
-            placeholder="Derived"
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.VOLUME]}
-          />
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          <TextField
-            name="length"
-            label="Length"
-            type="number"
-            positive
-            placeholder="None"
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
-          <TextField
-            name="width"
-            label="Width"
-            type="number"
-            positive
-            placeholder="None"
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
-          <TextField
-            name="height"
-            label="Height"
-            type="number"
-            positive
-            placeholder="None"
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
+        <div className="flex flex-col gap-3">
+          {figureField('weight', 'Weight', { placeholder: 'Worked out' })}
+          {figureField('volume', 'Volume', { placeholder: 'Worked out' })}
+          {sizeFigureFields({ placeholder: 'None' })}
         </div>
       </FormSection>
 

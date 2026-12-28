@@ -1,47 +1,23 @@
 import { Logger } from '@nestjs/common';
-import { Args, ID, Int, Mutation, Query, Resolver } from '@nestjs/graphql';
+import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
 import { AuthType, Require } from '@vritti/api-sdk/auth';
 import { SessionTypeValues } from '@/db/schema';
 import { MutationResult } from '../../site-api/inventory-items/graphql/mutation-result.type';
 import { Uom } from './graphql/uom.type';
-import { UomDimension } from './graphql/uom-dimension.type';
-import { CreateUomDimensionInput, UpdateUomDimensionInput } from './graphql/uom-dimension-mutation.input';
-import { UomConnection } from './graphql/uom-feed.type';
+import { UomMeasure } from './graphql/uom-measure.type';
+import { UomMeasureInput } from './graphql/uom-measure-mutation.input';
 import { CreateUomInput, UpdateUomInput } from './graphql/uom-mutation.input';
 import { UomGatewayService } from './services/uom-gateway.service';
 
-// UOM GraphQL for the mobile UOM screens: the keyset units feed + by-id read + CRUD.
+// Units GraphQL for the mobile units screens: the measures and their units, turning standard units on and off, and the
+// organization's own.
 @Resolver()
 export class UomResolver {
   private readonly logger = new Logger(UomResolver.name);
 
   constructor(private readonly uomGatewayService: UomGatewayService) {}
 
-  // Keyset/cursor Relay connection of a dimension's units (base + derived) for the mobile infinite feed.
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Query(() => UomConnection, { name: 'uomsFeed' })
-  async uomsFeed(
-    @Args('dimensionId', { type: () => ID }) dimensionId: string,
-    @Args('first', { type: () => Int, nullable: true }) first?: number,
-    @Args('after', { type: () => String, nullable: true }) after?: string,
-  ): Promise<UomConnection> {
-    this.logger.log('QUERY uomsFeed');
-    return this.uomGatewayService.findForFeed({
-      dimensionId,
-      limit: first ?? undefined,
-      cursor: after ?? undefined,
-    });
-  }
-
-  // Single unit by id — post-update re-fetch + a by-id read source.
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Query(() => Uom, { name: 'uom' })
-  async uom(@Args('id', { type: () => ID }) id: string): Promise<Uom> {
-    this.logger.log('QUERY uom');
-    return this.uomGatewayService.findById(id);
-  }
-
-  // Returns the created entity so the client inserts it into the cached list (no refetch).
+  // Creates a unit of the organization's own
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
   @Mutation(() => Uom, { name: 'createUom' })
   async createUom(@Args('input') input: CreateUomInput): Promise<Uom> {
@@ -50,7 +26,16 @@ export class UomResolver {
     return result.data;
   }
 
-  // Re-reads + returns the entity so Apollo auto-merges by id (the gateway update returns only success).
+  // Creates a measure of the organization's own
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Mutation(() => UomMeasure, { name: 'createUomMeasure' })
+  async createUomMeasure(@Args('input') input: UomMeasureInput): Promise<UomMeasure> {
+    this.logger.log('MUTATION createUomMeasure');
+    const result = await this.uomGatewayService.createMeasure(input);
+    return result.data;
+  }
+
+  // Updates a unit and returns it so the client merges it by id
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
   @Mutation(() => Uom, { name: 'updateUom' })
   async updateUom(@Args('id', { type: () => ID }) id: string, @Args('input') input: UpdateUomInput): Promise<Uom> {
@@ -59,58 +44,70 @@ export class UomResolver {
     return this.uomGatewayService.findById(id);
   }
 
-  // Deletes a unit; the client evicts it from the cache by the id it already holds.
+  // Renames a measure of the organization's own
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Mutation(() => MutationResult, { name: 'updateUomMeasure' })
+  updateUomMeasure(
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input') input: UomMeasureInput,
+  ): Promise<MutationResult> {
+    this.logger.log('MUTATION updateUomMeasure');
+    return this.uomGatewayService.updateMeasure(id, input);
+  }
+
+  // Turns a unit of the standard list on
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Mutation(() => MutationResult, { name: 'turnOnUom' })
+  turnOnUom(@Args('unCode', { type: () => String }) unCode: string): Promise<MutationResult> {
+    this.logger.log('MUTATION turnOnUom');
+    return this.uomGatewayService.turnOn(unCode);
+  }
+
+  // Turns a unit of the standard list off
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Mutation(() => MutationResult, { name: 'turnOffUom' })
+  turnOffUom(@Args('unCode', { type: () => String }) unCode: string): Promise<MutationResult> {
+    this.logger.log('MUTATION turnOffUom');
+    return this.uomGatewayService.turnOff(unCode);
+  }
+
+  // Returns a unit by id
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Query(() => Uom, { name: 'uom' })
+  uom(@Args('id', { type: () => ID }) id: string): Promise<Uom> {
+    this.logger.log('QUERY uom');
+    return this.uomGatewayService.findById(id);
+  }
+
+  // Returns a measure's units, or the packing units
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Query(() => [Uom], { name: 'uoms' })
+  uoms(@Args('measure', { type: () => String, nullable: true }) measure?: string): Promise<Uom[]> {
+    this.logger.log('QUERY uoms');
+    return this.uomGatewayService.list(measure ?? undefined);
+  }
+
+  // Returns the standard list's measures and the organization's own
+  @Require(AuthType.Session, SessionTypeValues.MOBILE)
+  @Query(() => [UomMeasure], { name: 'uomMeasures' })
+  uomMeasures(): Promise<UomMeasure[]> {
+    this.logger.log('QUERY uomMeasures');
+    return this.uomGatewayService.listMeasures();
+  }
+
+  // Deletes a unit of the organization's own
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
   @Mutation(() => MutationResult, { name: 'deleteUom' })
-  async deleteUom(@Args('id', { type: () => ID }) id: string): Promise<MutationResult> {
+  deleteUom(@Args('id', { type: () => ID }) id: string): Promise<MutationResult> {
     this.logger.log('MUTATION deleteUom');
     return this.uomGatewayService.delete(id);
   }
 
-  // Bounded list of dimensions (small enough to skip Relay pagination).
+  // Deletes a measure of the organization's own
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Query(() => [UomDimension], { name: 'uomDimensions' })
-  async uomDimensions(
-    @Args('search', { type: () => String, nullable: true }) search?: string,
-  ): Promise<UomDimension[]> {
-    this.logger.log('QUERY uomDimensions');
-    return this.uomGatewayService.listDimensions(search);
-  }
-
-  // Single dimension by id — the by-id read redirect + the (later) detail screen read from here.
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Query(() => UomDimension, { name: 'uomDimension' })
-  async uomDimension(@Args('id', { type: () => ID }) id: string): Promise<UomDimension> {
-    this.logger.log('QUERY uomDimension');
-    return this.uomGatewayService.findDimensionById(id);
-  }
-
-  // Returns the created entity so the client inserts it into the cached list (no refetch).
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Mutation(() => UomDimension, { name: 'createUomDimension' })
-  async createUomDimension(@Args('input') input: CreateUomDimensionInput): Promise<UomDimension> {
-    this.logger.log('MUTATION createUomDimension');
-    const result = await this.uomGatewayService.createDimension(input);
-    return result.data;
-  }
-
-  // Re-reads + returns the entity so Apollo auto-merges by id (the gateway update returns only success).
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Mutation(() => UomDimension, { name: 'updateUomDimension' })
-  async updateUomDimension(
-    @Args('id', { type: () => ID }) id: string,
-    @Args('input') input: UpdateUomDimensionInput,
-  ): Promise<UomDimension> {
-    this.logger.log('MUTATION updateUomDimension');
-    await this.uomGatewayService.updateDimension(id, input);
-    return this.uomGatewayService.findDimensionById(id);
-  }
-
-  // Deletes a dimension; the client evicts it from the cache by the id it already holds.
-  @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Mutation(() => MutationResult, { name: 'deleteUomDimension' })
-  async deleteUomDimension(@Args('id', { type: () => ID }) id: string): Promise<MutationResult> {
-    this.logger.log('MUTATION deleteUomDimension');
-    return this.uomGatewayService.deleteDimension(id);
+  @Mutation(() => MutationResult, { name: 'deleteUomMeasure' })
+  deleteUomMeasure(@Args('id', { type: () => ID }) id: string): Promise<MutationResult> {
+    this.logger.log('MUTATION deleteUomMeasure');
+    return this.uomGatewayService.deleteMeasure(id);
   }
 }

@@ -1,5 +1,7 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { SupplierBillingHoldResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-response.dto';
+import { BatchSizeDto } from '@commerce/uom/dto/request/batch-size.dto';
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { PurchaseReferenceResponseDto } from './purchase-reference-response.dto';
@@ -41,6 +43,9 @@ export class ReceiveWithInvoiceLineResponseDto {
   })
   purchaseNumber: string | null;
 
+  @ApiProperty({ description: 'Inventory item ID' })
+  inventoryItemId: string;
+
   @ApiProperty({ description: 'Inventory item name' })
   inventoryItemName: string;
 
@@ -58,6 +63,20 @@ export class ReceiveWithInvoiceLineResponseDto {
 
   @ApiProperty({ type: () => CurrencyAmountDto, description: 'Invoiced price per unit, in the invoice currency' })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
+
+  @ApiPropertyOptional({
+    description: 'How much content the line is charged for, for a price of the content',
+    type: Number,
+    nullable: true,
+  })
+  contentQty: number | null;
 
   @ApiProperty({ type: () => CurrencyAmountDto, description: 'Discount on the line; zero when none' })
   discountAmount: CurrencyAmountDto;
@@ -79,6 +98,13 @@ export class ReceiveWithInvoiceLineResponseDto {
     description: "Printed MRP, in the legal entity's currency; zero when none",
   })
   mrp: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => BatchSizeDto,
+    description: 'What the batch was measured at; null for an item whose sizes are all fixed',
+    nullable: true,
+  })
+  size: BatchSizeDto | null;
 
   @ApiPropertyOptional({ type: String, description: 'Site location the goods are put at', nullable: true })
   locationId: string | null;

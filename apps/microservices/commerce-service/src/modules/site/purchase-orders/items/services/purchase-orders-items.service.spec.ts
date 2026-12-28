@@ -26,7 +26,7 @@ function setup(purchaseOrdersAddMrps: boolean) {
     {} as never,
     { findByItemAndUnit: jest.fn().mockResolvedValue(undefined) } as never,
     {} as never,
-    {} as never,
+    { assertQuantitiesFit: jest.fn() } as never,
     { canPurchaseAtSite: jest.fn() } as never,
     { assertSourced: jest.fn() } as never,
     { findOrRecord } as never,

@@ -10,6 +10,8 @@ export const UomConversionFieldsFragment = graphql(`
     uomSymbol
     primaryUomQty
     uomQty
+    sizeKind
+    tolerancePercent
     toPrimaryConversionFactor
     toUomConversionFactor
     canEdit

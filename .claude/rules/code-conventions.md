@@ -44,7 +44,7 @@ import { IsCode } from '@vritti/api-sdk/decorators';
 ```typescript
 import { codeCheck } from '@vritti/api-sdk/drizzle-pg-core';
 
-(table) => [ codeCheck('uom_dimensions_code_chk', table.code) ],
+(table) => [ codeCheck('properties_code_chk', table.code) ],
 (table) => [ codeCheck('feature_permission_code_chk', table.code, { dotted: true }) ],
 ```
 

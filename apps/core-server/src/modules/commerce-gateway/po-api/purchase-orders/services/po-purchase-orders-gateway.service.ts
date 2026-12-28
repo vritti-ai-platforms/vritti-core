@@ -305,6 +305,13 @@ export class PoPurchaseOrdersGatewayService {
       ...dto,
     });
   }
+
+  // Works a purchase order's delivery costs out again after what an item was missing was added
+  workOutDeliveryCostsAgain(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.workOutAgain — id: ${id}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.deliveryCosts.workOutAgain', { id });
+  }
+
   // Names who is paid what a goods receipt took of a delivery cost
   setDeliveryCostReceiptPayee(
     id: string,

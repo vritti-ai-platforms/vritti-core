@@ -5,6 +5,7 @@ import type { PropertiesDomainService } from '@domain/properties/services/proper
 import type { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import type { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { propertyActivitySubject } from '@vritti/commerce-activities';
+import type { OrgUomService } from '../../uom/root/services/org-uom.service';
 import { OrgPropertiesService } from './org-properties.service';
 
 function setup() {
@@ -31,6 +32,7 @@ function setup() {
     } as unknown as PropertiesDomainService,
     { refreshFacetsShowing } as unknown as OfferingVariantsDomainService,
     {} as unknown as UomConversionsDomainService,
+    {} as unknown as OrgUomService,
     { record } as unknown as ActivitiesDomainService,
   );
   return { service, record, refreshFacetsShowing, update, upsertValues };

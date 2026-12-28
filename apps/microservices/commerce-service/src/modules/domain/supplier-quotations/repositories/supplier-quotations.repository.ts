@@ -17,6 +17,7 @@ import {
 } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
+  contentUomSymbolOf,
   inventoryItemMrps,
   inventoryItems,
   type NewSupplierQuotationItem,
@@ -42,6 +43,7 @@ export type SupplierQuotationCounts = {
 };
 
 export type SupplierQuotationItemRow = SupplierQuotationItem & {
+  contentUomSymbol: string | null;
   scales: SupplierPriceScale[];
   inventoryItemName: string;
   uomSymbol: string;
@@ -72,6 +74,9 @@ export type PurchaseQuotationItemRow = {
   uomId: string;
   uomSymbol: string;
   unitPrice: bigint;
+  contentUomId: string | null;
+  contentUnitPrice: bigint | null;
+  contentUomSymbol: string | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   currencyCode: string;
@@ -95,6 +100,9 @@ export type PurchaseQuotationItemTermsRow = {
   uomId: string;
   currencyCode: string;
   unitPrice: bigint;
+  contentUomId: string | null;
+  contentUnitPrice: bigint | null;
+  contentUomSymbol: string | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   scales: SupplierPriceScale[];
@@ -287,6 +295,9 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         uomId: supplierQuotationItems.uomId,
         currencyCode: supplierQuotations.currencyCode,
         unitPrice: supplierQuotationItems.unitPrice,
+        contentUomId: supplierQuotationItems.contentUomId,
+        contentUnitPrice: supplierQuotationItems.contentUnitPrice,
+        contentUomSymbol: contentUomSymbolOf(supplierQuotationItems.contentUomId),
         schemeBuyQty: supplierQuotationItems.schemeBuyQty,
         schemeFreeQty: supplierQuotationItems.schemeFreeQty,
         scales: quotationItemScalesOf(supplierQuotationItems.id),
@@ -374,6 +385,9 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
       uomId: supplierQuotationItems.uomId,
       uomSymbol: uom.symbol,
       unitPrice: supplierQuotationItems.unitPrice,
+      contentUomId: supplierQuotationItems.contentUomId,
+      contentUnitPrice: supplierQuotationItems.contentUnitPrice,
+      contentUomSymbol: contentUomSymbolOf(supplierQuotationItems.contentUomId),
       schemeBuyQty: supplierQuotationItems.schemeBuyQty,
       schemeFreeQty: supplierQuotationItems.schemeFreeQty,
       currencyCode: supplierQuotations.currencyCode,
@@ -408,6 +422,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
     const rows = await this.db
       .select({
         ...getColumns(supplierQuotationItems),
+        contentUomSymbol: contentUomSymbolOf(supplierQuotationItems.contentUomId),
         scales: quotationItemScalesOf(supplierQuotationItems.id),
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
@@ -484,6 +499,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         quotationItemId: item.id,
         fromQty: scale.fromQty,
         unitPrice: BigInt(scale.unitPrice),
+        contentUnitPrice: scale.contentUnitPrice === null ? null : BigInt(scale.contentUnitPrice),
       })),
     );
   }

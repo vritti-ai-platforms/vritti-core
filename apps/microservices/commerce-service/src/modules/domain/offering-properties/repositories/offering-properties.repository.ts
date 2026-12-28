@@ -169,7 +169,7 @@ export class OfferingPropertiesDomainRepository extends PrimaryBaseRepository<ty
       code: properties.code,
       name: properties.name,
       type: properties.type,
-      uomDimensionId: properties.uomDimensionId,
+      measureId: properties.measureId,
       decimalPlaces: properties.decimalPlaces,
       isMultiValued: properties.isMultiValued,
       allowsOtherValues: properties.allowsOtherValues,

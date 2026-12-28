@@ -15,6 +15,9 @@ import type React from 'react';
 import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
+import { enteredUnitPrice, pricedPerSymbol } from '@/schemas/batch-size';
 import {
   buildUpdatePurchaseOrderItemSchema,
   OWN_SITE_PRICE_TIP,
@@ -53,14 +56,15 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
         orderDate: purchaseOrder.orderDate,
         minQty: item.receivedQty,
         toOwnSite,
+        decimals: item.orderUomDecimals,
       }),
-    [purchaseOrder.orderDate, item.receivedQty, toOwnSite],
+    [purchaseOrder.orderDate, item.receivedQty, toOwnSite, item.orderUomDecimals],
   );
   const form = useForm<UpdatePurchaseOrderItemFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       uomQty: item.uomQty,
-      unitPrice: item.sourceUnitPrice ?? item.unitPrice,
+      ...lineEntry(item),
       isEstimatedPrice: item.isEstimatedPrice,
       confirmation: item.confirmation,
       invoicing: item.invoicing,
@@ -83,10 +87,13 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
   const sourceCurrency = item.sourceUnitPrice?.currency;
   const sourceRate = sourceCurrency ? purchaseOrder.conversionRates[sourceCurrency] : undefined;
   const priceCurrency = sourceCurrency ?? purchaseOrder.currencyCode;
-  const [mrpId, isEstimatedPrice, invoicing] = useWatch({
+  const [mrpId, isEstimatedPrice, invoicing, pricedByContent] = useWatch({
     control: form.control,
-    name: ['mrpId', 'isEstimatedPrice', 'invoicing'],
+    name: ['mrpId', 'isEstimatedPrice', 'invoicing', 'pricedByContent'],
   });
+  const batchUnit = useBatchUnit(item.inventoryItemId);
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, undefined);
+  const priceLabel = pricedPer ? `Price per ${pricedPer}` : 'Unit Price';
   const mrpChanged = mrpId !== undefined && mrpId !== item.mrpId;
   const { data: defaults } = binding.useItemDefaults(
     purchaseOrder.id,
@@ -98,7 +105,9 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
   // Prices the line again for a newly picked MRP, when the supplier's price for it is in the line's currency
   useEffect(() => {
     if (!defaults?.unitPrice || defaults.unitPrice.currency !== priceCurrency) return;
-    form.setValue('unitPrice', defaults.unitPrice);
+    const entered = enteredUnitPrice({ unitPrice: defaults.unitPrice, contentPrice: defaults.contentPrice });
+    form.setValue('unitPrice', entered.unitPrice);
+    form.setValue('pricedByContent', entered.pricedByContent);
     form.setValue('schemeBuyQty', defaults.schemeBuyQty ?? undefined);
     form.setValue('schemeFreeQty', defaults.schemeFreeQty ?? undefined);
     form.setValue('hasScheme', defaults.schemeBuyQty != null && defaults.schemeFreeQty != null);
@@ -125,6 +134,7 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
           ? {}
           : {
               unitPrice: data.unitPrice as CurrencyValue | undefined,
+              pricedByContent: data.pricedByContent,
               confirmation: data.confirmation,
               invoicing: data.invoicing,
             }),
@@ -177,15 +187,23 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
       </FormSection>
 
       <FormSection title="Quantity & Price">
-        <TextField name="uomQty" label="Quantity" type="number" placeholder="e.g. 500" />
+        <TextField
+          name="uomQty"
+          label="Quantity"
+          type="number"
+          placeholder="e.g. 500"
+          positive
+          decimals={item.orderUomDecimals}
+        />
         <CurrencyField
           name="unitPrice"
-          label={sourceCurrency ? `Unit Price (${sourceCurrency})` : 'Unit Price'}
+          label={sourceCurrency ? `${priceLabel} (${sourceCurrency})` : priceLabel}
           currencyCode={priceCurrency}
           placeholder="Enter unit price"
           disabled={toOwnSite}
           disabledTip={OWN_SITE_PRICE_TIP}
         />
+        {pricedByContentField(batchUnit, { disabled: toOwnSite, disabledTip: OWN_SITE_PRICE_TIP })}
         <Switch
           name="isEstimatedPrice"
           label="Estimated price"
@@ -267,3 +285,12 @@ export const UpdatePurchaseOrderItemDialog: React.FC<UpdatePurchaseOrderItemDial
     </Form>
   );
 };
+
+// The price the line was agreed at, in the currency it was quoted in
+function lineEntry(
+  item: Pick<PurchaseOrderItemData, 'unitPrice' | 'sourceUnitPrice' | 'contentPrice' | 'sourceContentUnitPrice'>,
+): { unitPrice: CurrencyValue; pricedByContent: boolean } {
+  if (item.sourceContentUnitPrice) return { unitPrice: item.sourceContentUnitPrice, pricedByContent: true };
+  if (item.sourceUnitPrice) return { unitPrice: item.sourceUnitPrice, pricedByContent: false };
+  return enteredUnitPrice(item);
+}

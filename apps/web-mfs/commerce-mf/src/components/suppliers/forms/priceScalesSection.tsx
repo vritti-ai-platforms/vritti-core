@@ -12,6 +12,7 @@ interface PriceScalesSectionOptions {
   onRemove: (index: number) => void;
   // The currency of the price the breaks belong to
   currencyCode: CurrencyCode;
+  priceLabel?: string;
   disabled?: boolean;
 }
 
@@ -22,6 +23,7 @@ export function priceScalesSection({
   onAdd,
   onRemove,
   currencyCode,
+  priceLabel = 'Unit Price',
   disabled = false,
 }: PriceScalesSectionOptions) {
   return (
@@ -36,13 +38,14 @@ export function priceScalesSection({
             name={`scales.${index}.fromQty`}
             label="From Quantity"
             type="number"
+            decimals={3}
             positive
             placeholder="e.g. 100"
             disabled={disabled}
           />
           <CurrencyField
             name={`scales.${index}.unitPrice`}
-            label="Unit Price"
+            label={priceLabel}
             currencyCode={currencyCode}
             disabled={disabled}
           />

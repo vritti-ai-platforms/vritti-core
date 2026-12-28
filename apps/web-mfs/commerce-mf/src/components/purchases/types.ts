@@ -41,6 +41,7 @@ import type {
   PurchaseItemFacets,
   PurchaseItemIdsPayload,
   PurchaseItemListTableResponse,
+  PurchaseItemOrderMultiple,
   PurchaseItemProgressSummary,
   PurchaseItemQuotesTableResponse,
   PurchaseItemRef,
@@ -164,6 +165,11 @@ type ItemTableQuery<T> = (
 export type UsePurchaseItemCounts = ItemQuery<PurchaseItemCounts>;
 export type UsePurchaseItemProgress = ItemQuery<PurchaseItemProgressSummary>;
 export type UsePurchaseItemSiteStock = ItemQuery<PurchaseItemSiteStock | null>;
+export type UsePurchaseItemOrderMultiples = (
+  id: string,
+  itemId: string,
+  supplierId: string | undefined,
+) => { data: PurchaseItemOrderMultiple[] | undefined; isLoading: boolean };
 export type UsePurchaseItemAllocationsTable = ItemTableQuery<PurchaseItemAllocationsTableResponse>;
 export type UsePurchaseItemQuotesTable = ItemTableQuery<PurchaseItemQuotesTableResponse>;
 export type UsePurchaseItemDocumentsTable = ItemTableQuery<PurchaseItemDocumentsTableResponse>;

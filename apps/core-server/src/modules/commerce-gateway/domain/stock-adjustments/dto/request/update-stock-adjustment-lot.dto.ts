@@ -1,7 +1,9 @@
+import { BatchSizeDto } from '@commerce/uom/dto/request/batch-size.dto';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateNested } from 'class-validator';
 
 export class UpdateStockAdjustmentLotDto {
   @Trim()
@@ -30,4 +32,13 @@ export class UpdateStockAdjustmentLotDto {
   @IsOptional()
   @IsCurrency()
   mrp?: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    type: () => BatchSizeDto,
+    description: 'What the batch was measured at; required for an item with a unit whose size varies by batch',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => BatchSizeDto)
+  size?: BatchSizeDto;
 }

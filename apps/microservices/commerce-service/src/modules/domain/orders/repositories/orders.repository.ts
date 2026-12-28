@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { aliasedTable, and, asc, desc, eq, getColumns, inArray, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
@@ -12,6 +12,7 @@ import {
   type InventoryTracking,
   inventoryItemSites,
   inventoryItems,
+  inventoryItemUomConversions,
   type NewB2bOrderTerms,
   type NewOrderItem,
   type NewOrderItemComponent,
@@ -30,7 +31,11 @@ import {
   orders,
   outboundDeliveries,
   outboundDeliveryItems,
+  UomSizeKindValues,
 } from '@/db/schema';
+
+// The unit an item is counted in by the piece, with what one usually comes to
+const pieceSizes = aliasedTable(inventoryItemUomConversions, 'piece_sizes');
 
 // The deliveries carrying lines of the order the outer query reads
 const deliveriesOfOrder = new QueryBuilder()
@@ -81,6 +86,9 @@ export type OrderTableRow = Order &
 
 // An inventory item a site carries, as a line copies it
 export interface SiteInventoryItem {
+  // The unit it is sold in when counted in pieces of its own weight, and what one usually comes to in the stock unit
+  pieceUomId: string | null;
+  usualPieceQty: number | null;
   id: string;
   name: string;
   sku: string;
@@ -192,11 +200,22 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
         sku: inventoryItems.sku,
         uomId: inventoryItems.uomId,
         tracking: inventoryItems.tracking,
+        pieceUomId: pieceSizes.uomId,
+        usualPieceQty: sql<
+          number | null
+        >`round(${pieceSizes.primaryUomQty}::numeric / ${pieceSizes.uomQty}, 3)`.mapWith(Number),
       })
       .from(inventoryItems)
       .innerJoin(
         inventoryItemSites,
         and(eq(inventoryItemSites.inventoryItemId, inventoryItems.id), eq(inventoryItemSites.siteId, siteId)),
+      )
+      .leftJoin(
+        pieceSizes,
+        and(
+          eq(pieceSizes.inventoryItemId, inventoryItems.id),
+          eq(pieceSizes.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+        ),
       )
       .where(inArray(inventoryItems.id, inventoryItemIds));
   }
@@ -219,6 +238,11 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
           inventoryItemId: offeringBom.inventoryItemId,
           uomId: offeringBom.uomId,
           quantity: offeringBom.quantity,
+          usualStockQty: sql<
+            number | null
+          >`round(${offeringBom.quantity} * ${pieceSizes.primaryUomQty} / ${pieceSizes.uomQty}, 3)`.as(
+            'usual_stock_qty',
+          ),
           inventoryItemName: inventoryItems.name,
           inventoryItemSku: inventoryItems.sku,
           sortOrder: offeringBom.sortOrder,
@@ -227,6 +251,14 @@ export class OrdersDomainRepository extends PrimaryBaseRepository<typeof orders>
         .from(orderItems)
         .innerJoin(offeringBom, eq(offeringBom.variantId, orderItems.offeringVariantId))
         .innerJoin(inventoryItems, eq(inventoryItems.id, offeringBom.inventoryItemId))
+        .leftJoin(
+          pieceSizes,
+          and(
+            eq(pieceSizes.inventoryItemId, offeringBom.inventoryItemId),
+            eq(pieceSizes.uomId, offeringBom.uomId),
+            eq(pieceSizes.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+          ),
+        )
         .where(inArray(orderItems.id, orderItemIds)),
     );
   }

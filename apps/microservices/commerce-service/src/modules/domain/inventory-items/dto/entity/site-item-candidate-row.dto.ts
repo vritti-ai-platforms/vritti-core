@@ -8,7 +8,7 @@ export class SiteItemCandidateRowDto {
   type: InventoryItemType;
   categoryName: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
 
   // Maps an item the site does not carry yet, with its category and primary unit, to a DTO
   static from(row: SiteItemCandidateRow): SiteItemCandidateRowDto {
@@ -19,7 +19,7 @@ export class SiteItemCandidateRowDto {
     dto.type = row.type;
     dto.categoryName = row.categoryName;
     dto.uomSymbol = row.uomSymbol;
-    dto.uomAllowDecimal = row.uomAllowDecimal;
+    dto.uomDecimals = row.uomDecimals;
     return dto;
   }
 }

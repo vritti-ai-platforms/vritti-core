@@ -17,12 +17,14 @@ import type { SupplierQuotationCountsDto } from '@domain/supplier-quotations/dto
 import type { SupplierQuotationPostingChangeDto } from '@domain/supplier-quotations/dto/entity/supplier-quotation-posting-change.dto';
 import type { AddSupplierQuotationItemDto } from '@domain/supplier-quotations/dto/request/add-supplier-quotation-item.dto';
 import type { CreateSupplierQuotationDto } from '@domain/supplier-quotations/dto/request/create-supplier-quotation.dto';
+import type { SupplierQuotationItemFieldsDto } from '@domain/supplier-quotations/dto/request/supplier-quotation-item-fields.dto';
 import type { UpdateSupplierQuotationDto } from '@domain/supplier-quotations/dto/request/update-supplier-quotation.dto';
 import type { UpdateSupplierQuotationItemDto } from '@domain/supplier-quotations/dto/request/update-supplier-quotation-item.dto';
 import {
   type QuotationPostingChange,
   SupplierQuotationsDomainService,
 } from '@domain/supplier-quotations/services/supplier-quotations.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
@@ -55,6 +57,7 @@ export class PoQuotationsService {
     private readonly inventoryItems: InventoryItemsDomainService,
     private readonly mrps: InventoryItemMrpsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
+    private readonly uomConversions: UomConversionsDomainService,
   ) {}
 
   // Records a draft quotation in one of the currencies the purchasing organization orders from the supplier in, its order
@@ -73,9 +76,11 @@ export class PoQuotationsService {
   // Adds a line to a draft quotation with the MRP it quotes, if any; the item's MRPs only gain it when the quotation is
   // posted
   async addItem(dto: AddSupplierQuotationItemDto): Promise<SuccessResponseDto> {
-    const { quotationId, inventoryItemId, uomId, ...fields } = dto;
+    const { quotationId, inventoryItemId, uomId, ...entered } = dto;
     const quotation = await this.quotations.requireQuotation(quotationId);
     await this.assertUomAllowed(inventoryItemId, uomId);
+    const fields = await this.uomConversions.priceAtUsualContent(inventoryItemId, uomId, entered);
+    await this.uomConversions.assertQuantitiesFit(PoQuotationsService.quantitiesOf(uomId, fields));
     await this.assertMayChangeSupplierCode(quotation, fields.supplierItemCode);
     const mrp = (await this.quotedMrp(quotation, { inventoryItemId, uomId }, fields.mrp)) ?? null;
     await this.quotations.addItem(
@@ -104,9 +109,11 @@ export class PoQuotationsService {
 
   // Changes a line of a draft quotation
   async updateItem(dto: UpdateSupplierQuotationItemDto): Promise<SuccessResponseDto> {
-    const { quotationId, id, ...fields } = dto;
+    const { quotationId, id, ...entered } = dto;
     const quotation = await this.quotations.requireQuotation(quotationId);
     const item = await this.quotations.requireItem(quotationId, id);
+    const fields = await this.uomConversions.priceAtUsualContent(item.inventoryItemId, item.uomId, entered);
+    await this.uomConversions.assertQuantitiesFit(PoQuotationsService.quantitiesOf(item.uomId, fields));
     await this.assertMayChangeSupplierCode(quotation, fields.supplierItemCode);
     // An MRP the request leaves out stays as it is; null clears it
     const quoted = await this.quotedMrp(quotation, item, fields.mrp);
@@ -178,6 +185,8 @@ export class PoQuotationsService {
           itemLabel: `${item.inventoryItemName} (${item.uomSymbol})`,
           currencyCode: quotation.currencyCode,
           unitPrice: item.unitPrice,
+          contentUomId: item.contentUomId,
+          contentUnitPrice: item.contentUnitPrice,
           mrpId,
           schemeBuyQty: item.schemeBuyQty ?? null,
           schemeFreeQty: item.schemeFreeQty ?? null,
@@ -541,5 +550,21 @@ export class PoQuotationsService {
       detail: `This purchasing organization orders from the supplier in ${orderCurrencies.join(', ')}, not ${currencyCode}.`,
       errors: [{ field: 'currencyCode', message: 'Not one of the order currencies' }],
     });
+  }
+
+  // The quantities a line is entered with, each on its field
+  private static quantitiesOf(
+    uomId: string,
+    fields: Pick<SupplierQuotationItemFieldsDto, 'schemeBuyQty' | 'schemeFreeQty' | 'scales'>,
+  ) {
+    return [
+      { uomId, quantity: fields.schemeBuyQty, field: 'schemeBuyQty' },
+      { uomId, quantity: fields.schemeFreeQty, field: 'schemeFreeQty' },
+      ...(fields.scales ?? []).map((scale, index) => ({
+        uomId,
+        quantity: scale.fromQty,
+        field: `scales.${index}.fromQty`,
+      })),
+    ];
   }
 }

@@ -5,6 +5,7 @@ import {
   check,
   decimal,
   index,
+  integer,
   QueryBuilder,
   timestamp,
   uuid,
@@ -36,6 +37,8 @@ export const inventoryItemQuants = commerceSchema.table(
     supplierId: uuid('supplier_id').references(() => suppliers.id, { onDelete: 'restrict' }),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     reservedQuantity: decimal('reserved_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
+    packQty: integer('pack_qty'),
+    reservedPackQty: integer('reserved_pack_qty').notNull().default(0),
     unitCost: bigint('unit_cost', { mode: 'bigint' }).notNull(),
     costCurrency: varchar('cost_currency', { length: 3 }),
     quantCost: bigint('quant_cost', { mode: 'bigint' }).notNull().default(0n),
@@ -63,6 +66,12 @@ export const inventoryItemQuants = commerceSchema.table(
       .on(table.siteId, table.inventoryItemId)
       .where(sql`${table.quantity} > 0`),
     check('ck_inventory_item_quants_unit_cost_positive', sql`${table.unitCost} > 0`),
+    // Pieces are counted in a named unit, and a quantity is never left without a piece or a piece without a quantity
+    check(
+      'inventory_item_quants_pack_chk',
+      sql`(${table.packUomId} IS NULL) = (${table.packQty} IS NULL)
+        AND (${table.packQty} IS NULL OR (${table.packQty} > 0) = (${table.quantity} > 0))`,
+    ),
     ...siteDocumentPolicies(),
   ],
 );

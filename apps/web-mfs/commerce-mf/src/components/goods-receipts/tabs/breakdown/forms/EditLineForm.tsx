@@ -23,7 +23,9 @@ interface EditLineFormProps {
   inventoryItemId: string;
   line: GoodsReceiptLineData;
   tracking: InventoryTracking;
-  allowDecimal: boolean;
+  decimals: number;
+  // Counted in pieces but received in another unit, so its pieces are asked for and its quantity follows from the batch
+  byPieces: boolean;
   undistributedQty: number;
   onSuccess: () => void;
   onCancel: () => void;
@@ -37,7 +39,8 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
   inventoryItemId,
   line,
   tracking,
-  allowDecimal,
+  decimals,
+  byPieces,
   undistributedQty,
   onSuccess,
   onCancel,
@@ -48,8 +51,8 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
   const maxQty = undistributedQty + line.quantity;
   const minQty = isSerialTracked ? line.lineItemsCount : undefined;
   const schema = useMemo(
-    () => buildGoodsReceiptLineSchema({ allowDecimal, min: minQty, max: maxQty }),
-    [allowDecimal, minQty, maxQty],
+    () => buildGoodsReceiptLineSchema({ decimals, byPieces, min: minQty, max: maxQty }),
+    [decimals, byPieces, minQty, maxQty],
   );
   const form = useForm<GoodsReceiptLineFormData>({
     resolver: zodResolver(schema),
@@ -57,6 +60,7 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
       goodsReceiptLotId: line.goodsReceiptLotId ?? undefined,
       locationId: line.locationId,
       quantity: line.quantity,
+      pieces: line.pieces ?? undefined,
     },
   });
   const mutation = binding.useUpdateLine(goodsReceiptId, itemId, line.id, { onSuccess });
@@ -66,7 +70,10 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
       form={form}
       mutation={mutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ locationId: data.locationId, quantity: data.quantity })}
+      transformSubmit={(data) => ({
+        locationId: data.locationId,
+        ...(byPieces ? { pieces: data.pieces } : { quantity: data.quantity }),
+      })}
     >
       <LocationSelector
         name="locationId"
@@ -77,15 +84,19 @@ export const EditLineForm: React.FC<EditLineFormProps> = ({
         excludeUsedOnGoodsReceiptItemId={itemId}
         goodsReceiptLotId={line.goodsReceiptLotId ?? undefined}
       />
-      <TextField
-        name="quantity"
-        label="Quantity"
-        type="number"
-        positive
-        integer={!allowDecimal}
-        min={minQty}
-        max={maxQty}
-      />
+      {byPieces ? (
+        <TextField name="pieces" label="Pieces" type="number" positive integer />
+      ) : (
+        <TextField
+          name="quantity"
+          label="Quantity"
+          type="number"
+          positive
+          decimals={decimals}
+          min={minQty}
+          max={maxQty}
+        />
+      )}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

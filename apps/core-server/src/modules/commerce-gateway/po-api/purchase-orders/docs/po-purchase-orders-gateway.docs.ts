@@ -621,6 +621,19 @@ export function ApiUpdateDeliveryCost() {
   );
 }
 
+export function ApiWorkOutDeliveryCostsAgain() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Work the delivery costs out again',
+      description:
+        'Works out every delivery cost of an order that is still being changed from what its items weigh, fill and convert to now. Used after a weight, volume or conversion an item was missing has been added.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiResponse({ status: 200, type: SuccessResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
+  );
+}
+
 export function ApiSetDeliveryCostReceiptPayee() {
   return applyDecorators(
     ApiOperation({

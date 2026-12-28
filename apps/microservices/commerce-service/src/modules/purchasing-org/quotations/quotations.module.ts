@@ -4,6 +4,7 @@ import { PurchasingOrgSupplierSettingsDomainModule } from '@domain/purchasing-or
 import { SupplierItemPricesDomainModule } from '@domain/supplier-item-prices/supplier-item-prices.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
 import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
+import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
 import { PoQuotationsController } from './po-quotations.controller';
 import { PoQuotationsService } from './services/po-quotations.service';
@@ -16,6 +17,7 @@ import { PoQuotationsService } from './services/po-quotations.service';
     InventoryItemsDomainModule,
     InventoryItemMrpsDomainModule,
     PurchasingOrgSupplierSettingsDomainModule,
+    UomConversionsDomainModule,
   ],
   controllers: [PoQuotationsController],
   providers: [PoQuotationsService],

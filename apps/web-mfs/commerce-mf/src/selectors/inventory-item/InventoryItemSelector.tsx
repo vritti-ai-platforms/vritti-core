@@ -24,7 +24,7 @@ import { CategoryFilter } from '@/selectors/category';
 import { InventoryItemFreeStockOptionRow } from './InventoryItemFreeStockOptionRow';
 import { InventoryItemStockOptionRow } from './InventoryItemStockOptionRow';
 
-const UNIT_KEYS = 'uomSymbol,allowDecimal' as const;
+const UNIT_KEYS = 'uomSymbol,decimals' as const;
 
 const FREE_STOCK_KEYS = `${UNIT_KEYS},freeStock` as const;
 

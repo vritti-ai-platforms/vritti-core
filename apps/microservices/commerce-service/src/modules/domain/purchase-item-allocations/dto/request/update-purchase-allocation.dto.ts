@@ -1,5 +1,5 @@
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
-import { IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
+import { IsBoolean, IsDateString, IsNumber, IsOptional, IsPositive, IsUUID, Matches, Min } from 'class-validator';
 
 export class UpdatePurchaseAllocationDto {
   @IsUUID('7')
@@ -21,6 +21,11 @@ export class UpdatePurchaseAllocationDto {
   @IsOptional()
   @IsCurrency()
   unitPrice?: CurrencyAmountDto | null;
+
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 3 })

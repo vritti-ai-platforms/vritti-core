@@ -58,8 +58,8 @@ export interface PropertyTableRow {
   name: string;
   description: string | null;
   type: PropertyType;
-  uomDimensionId: string | null;
-  unitGroupName: string | null;
+  measureId: string | null;
+  measureName: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
   allowsOtherValues: boolean;
@@ -92,7 +92,7 @@ export type PropertySelectSort = 'name' | 'code';
 export interface PropertySelectFields {
   code: string;
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   decimalPlaces: number | null;
   isMultiValued: boolean;
 }
@@ -106,13 +106,6 @@ export interface PropertyValueSelectFields {
   code: string;
 }
 
-export const UomDimensionPickerModeValues = {
-  ALL: 'all',
-  PHYSICAL: 'physical',
-} as const;
-export type UomDimensionSelectSource = 'id' | 'name';
-export type UomDimensionSelectSort = 'name';
-
 const propertyName = z.string({ error: 'Name is required' }).min(1, 'Name is required').max(100);
 const propertyDescription = z.string().max(500, 'Description cannot exceed 500 characters');
 const decimalPlaces = zodNumericField({ integer: true, min: 0, max: MAX_PROPERTY_DECIMAL_PLACES });
@@ -125,7 +118,8 @@ export const createPropertySchema = z
     name: propertyName,
     description: propertyDescription,
     isMultiValued: z.boolean().optional(),
-    uomDimensionId: z.uuid().optional(),
+    // The measure's key: a standard measure's code, or an own measure's id
+    measure: z.string().optional(),
     decimalPlaces: decimalPlaces.optional(),
     trueLabel: z.string().max(100).optional(),
     falseLabel: z.string().max(100).optional(),
@@ -151,7 +145,7 @@ export interface CreatePropertyPayload {
   name: string;
   description: string | null;
   isMultiValued?: boolean;
-  uomDimensionId?: string;
+  measure?: string;
   decimalPlaces?: number;
   trueLabel?: string;
   falseLabel?: string;
@@ -167,7 +161,7 @@ export function toCreatePropertyPayload(data: CreatePropertyFormData): CreatePro
   };
   if (data.type === PropertyTypeValues.VALUE_LIST) return { ...base, isMultiValued: data.isMultiValued === true };
   if (data.type === PropertyTypeValues.NUMBER) {
-    return { ...base, uomDimensionId: data.uomDimensionId, decimalPlaces: data.decimalPlaces };
+    return { ...base, measure: data.measure, decimalPlaces: data.decimalPlaces };
   }
   if (data.type === PropertyTypeValues.BOOLEAN) {
     return { ...base, trueLabel: data.trueLabel, falseLabel: data.falseLabel };
@@ -230,10 +224,10 @@ const allowedNumberSchema = z.object({
   uomId: z.uuid('Unit is required').optional(),
 });
 
-// Builds the form schema for the numbers a number property offers; each takes a unit when the property measures in a
-// unit group, and taking only these numbers needs at least one
-export function buildAllowedNumbersSchema(uomDimensionId: string | null) {
-  const entry = uomDimensionId === null ? allowedNumberSchema.omit({ uomId: true }) : allowedNumberSchema.required();
+// Builds the form schema for the numbers a number property offers; each takes a unit when the property has a
+// measure, and taking only these numbers needs at least one
+export function buildAllowedNumbersSchema(measureId: string | null) {
+  const entry = measureId === null ? allowedNumberSchema.omit({ uomId: true }) : allowedNumberSchema.required();
   return z
     .object({ onlyThese: z.boolean(), numbers: z.array(entry) })
     .refine((data) => !data.onlyThese || data.numbers.length > 0, {

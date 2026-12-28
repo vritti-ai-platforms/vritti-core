@@ -72,7 +72,11 @@ function draftFormValues(invoice: ReceiveWithInvoiceDetail): DefaultValues<Recei
       purchaseOrderItemId: line.allocationId === null ? line.purchaseOrderItemId : undefined,
       quantity: line.quantity,
       freeQty: line.freeQty,
-      unitPrice: line.unitPrice,
+      unitPrice: line.contentPrice ? line.contentPrice.unitPrice : line.unitPrice,
+      pricedByContent: line.contentPrice !== null,
+      contentUomSymbol: line.contentPrice?.uomSymbol,
+      contentQty: line.contentQty ?? undefined,
+      size: line.size ?? undefined,
       discountAmount: enteredAmount(line.discountAmount),
       taxAmount: enteredAmount(line.taxAmount),
       lotNumber: line.lotNumber ?? '',
@@ -173,13 +177,16 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       const open = openLinesById.get(line.sourceId);
       return {
         ...line,
+        ...(line.pricedByContent && line.contentUomSymbol && line.unitPrice
+          ? { unitPrice: undefined, contentPrice: { unitPrice: line.unitPrice, uomSymbol: line.contentUomSymbol } }
+          : {}),
         inventoryItemName: open?.inventoryItemName,
         uomSymbol: open?.uomSymbol,
         reference: open && receiveWithInvoiceSourceLabel(open),
       };
     });
   }, [lines, openLines]);
-  const totals = receiveWithInvoiceTotals(lines, currencyCode ?? leCurrencyCode);
+  const totals = receiveWithInvoiceTotals(tableLines, currencyCode ?? leCurrencyCode);
   const isDirty = form.formState.isDirty;
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message;
 
@@ -233,6 +240,8 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
       quantity: line.quantity,
       freeQty: line.freeQty,
       unitPrice: { currency: data.currencyCode, value: line.unitPrice.value },
+      pricedByContent: line.pricedByContent,
+      size: line.size,
       discountAmount: invoiceAmount(line.discountAmount, data.currencyCode),
       taxAmount: invoiceAmount(line.taxAmount, data.currencyCode),
       lotNumber: line.lotNumber || undefined,

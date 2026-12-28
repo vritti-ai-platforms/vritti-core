@@ -148,6 +148,22 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
             type="number"
             value={item.distributedQty}
           />
+          {item.contentPrice && (
+            <DetailField
+              className="px-4 py-2"
+              label={`Content (${item.contentPrice.uomSymbol})`}
+              type="number"
+              value={item.contentQty}
+            />
+          )}
+          {item.contentPrice && (
+            <DetailField
+              className="px-4 py-2"
+              label={`Price per ${item.contentPrice.uomSymbol}`}
+              type="currency"
+              value={item.contentPrice.unitPrice}
+            />
+          )}
         </DetailSection>
       </div>
       {item.flags.length > 0 && <GoodsReceiptItemFlags flags={item.flags} />}
@@ -158,9 +174,10 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
           goodsReceiptId={goodsReceiptId}
           scope={{ kind: 'item', itemId: selection.itemId, inventoryItemId: item.inventoryItemId }}
           tracking={tracking}
+          uomId={item.uomId}
           isDraft={isDraft}
           uomSymbol={item.uomSymbol}
-          allowDecimal={item.uomAllowDecimal}
+          decimals={item.uomDecimals}
           undistributedQty={undistributedQty}
           onSelectLine={
             tracking === InventoryTrackingValues.SERIAL
@@ -178,6 +195,7 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
           binding={binding}
           goodsReceiptId={goodsReceiptId}
           itemId={selection.itemId}
+          inventoryItemId={item.inventoryItemId}
           isDraft={isDraft}
           uomSymbol={item.uomSymbol}
           orderedMrp={item.orderedMrp}

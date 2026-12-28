@@ -24,6 +24,7 @@ import { EnablePurchaseQuotationsDto } from '@commerce/purchases/dto/request/ena
 import { OrderPurchaseAllocationsDto } from '@commerce/purchases/dto/request/order-purchase-allocations.dto';
 import { PurchaseAllocationIdsDto } from '@commerce/purchases/dto/request/purchase-allocation-ids.dto';
 import { PurchaseItemIdsDto } from '@commerce/purchases/dto/request/purchase-item-ids.dto';
+import { PurchaseItemOrderMultiplesQueryDto } from '@commerce/purchases/dto/request/purchase-item-order-multiples-query.dto';
 import { RejectPurchaseDto } from '@commerce/purchases/dto/request/reject-purchase.dto';
 import { ReleaseListedPurchaseItemsDto } from '@commerce/purchases/dto/request/release-listed-purchase-items.dto';
 import { ReleasePurchaseAllocationsDto } from '@commerce/purchases/dto/request/release-purchase-allocations.dto';
@@ -43,6 +44,7 @@ import {
 } from '@commerce/purchases/dto/response/purchase-detail-response.dto';
 import { type PurchaseItemCandidateTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-candidate-table-response.dto';
 import { type PurchaseItemListTableResponseDto } from '@commerce/purchases/dto/response/purchase-item-list-response.dto';
+import { type PurchaseItemOrderMultipleResponseDto } from '@commerce/purchases/dto/response/purchase-item-order-multiple-response.dto';
 import {
   type PurchaseItemComparisonTableResponseDto,
   type PurchaseItemFacetsResponseDto,
@@ -118,6 +120,7 @@ import {
   ApiFindItemById,
   ApiFindItemCounts,
   ApiFindItemFacets,
+  ApiFindItemOrderMultiples,
   ApiFindItemProgress,
   ApiFindItemSiteStock,
   ApiFindProgress,
@@ -778,6 +781,19 @@ export class PoPurchasesGatewayController {
   ): Promise<PurchaseItemSiteStockResponseDto | null> {
     this.logger.log(`GET /commerce-api/po/purchases/${id}/items/${itemId}/site-stock`);
     return this.service.findItemSiteStock(id, itemId);
+  }
+
+  // Returns the step a supplier sells a purchase item in at the item's site, per unit
+  @Get(':id/items/:itemId/order-multiples')
+  @RequirePermission(PO_PURCHASES.view)
+  @ApiFindItemOrderMultiples()
+  findItemOrderMultiples(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Query() query: PurchaseItemOrderMultiplesQueryDto,
+  ): Promise<PurchaseItemOrderMultipleResponseDto[]> {
+    this.logger.log(`GET /commerce-api/po/purchases/${id}/items/${itemId}/order-multiples`);
+    return this.service.findItemOrderMultiples(id, itemId, query.supplierId);
   }
 
   // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back

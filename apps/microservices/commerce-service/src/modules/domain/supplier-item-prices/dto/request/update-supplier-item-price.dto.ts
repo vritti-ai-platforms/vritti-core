@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsNumber,
   IsOptional,
@@ -20,6 +21,11 @@ export class UpdateSupplierItemPriceDto {
   @IsOptional()
   @IsCurrency()
   unitPrice?: CurrencyAmountDto;
+
+  // Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @IsOptional()
   @IsUUID('7')

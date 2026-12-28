@@ -14,6 +14,10 @@ export interface InventoryItemQuantData {
   quantity: number;
   reservedQuantity: number;
   availableQuantity: number;
+  // Whole pieces, for stock counted in pieces of its own weight
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   manufacturingDate: string | null;
   expiryDate: string | null;
   createdAt: string;
@@ -29,6 +33,10 @@ export interface QuantSelectFields {
   quantity: number;
   symbol: string;
   pathBreadcrumb: string | null;
+  // Whole pieces, for stock counted in pieces of its own weight
+  packQty: number | null;
+  packUomId: string | null;
+  packUomSymbol: string | null;
 }
 
 export const QuantPickerModeValues = {

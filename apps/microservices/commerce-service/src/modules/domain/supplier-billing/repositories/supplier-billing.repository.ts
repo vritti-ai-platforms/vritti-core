@@ -1,23 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { SearchState } from '@vritti/api-sdk/conditions';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  asc,
-  eq,
-  exists,
-  getColumns,
-  gt,
-  ilike,
-  inArray,
-  isNotNull,
-  ne,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, eq, exists, getColumns, gt, ilike, isNotNull, ne, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
-  customerBilling,
   GoodsReceiptStatusValues,
   goodsReceiptItems,
   goodsReceipts,

@@ -2,6 +2,13 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import {
+  type BatchSize,
+  type BatchUnit,
+  batchSizeField,
+  type ContentPrice,
+  numericFieldWhen,
+} from '@/schemas/batch-size';
 import type { InboundDeliverySource } from '@/schemas/inbound-deliveries';
 import type { InventoryTracking } from '@/schemas/inventory-items';
 import type { PurchaseRef } from '@/schemas/purchases';
@@ -104,7 +111,7 @@ export interface GoodsReceiptItemData {
   inventoryItemTracking: InventoryTracking;
   uomId: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   primaryUomSymbol: string;
   receivedQty: number;
   rejectedQuantity: number;
@@ -119,6 +126,9 @@ export interface GoodsReceiptItemData {
   expectedFreeQty: number;
   alreadyReceivedQty: number;
   poUnitPrice: CurrencyValue;
+  // For a price of what the goods hold: that price, and how much of it they hold
+  contentPrice: ContentPrice | null;
+  contentQty: number | null;
   orderedMrp: CurrencyValue | null;
   lotsCount: number;
   linesCount: number;
@@ -171,6 +181,8 @@ export interface GoodsReceiptLotData {
   expiryDate: string;
   resolvedLotId: string | null;
   mrp: CurrencyValue | null;
+  // What the batch was measured at, for an item with a unit whose size varies by batch
+  size: (BatchSize & { uomId: string }) | null;
   linesCount: number;
   totalQuantity: number;
   createdAt: string;
@@ -189,6 +201,8 @@ export interface GoodsReceiptLineData {
   quantity: number;
   primaryUomQty: number;
   primaryUomSymbol: string;
+  // Whole pieces, for an item counted in pieces of its own weight
+  pieces: number | null;
   resolvedQuantId: string | null;
   isBalanced: boolean;
   lineItemsCount: number;
@@ -242,6 +256,7 @@ export interface AddGoodsReceiptLotPayload {
   manufacturingDate?: string | null;
   expiryDate: string;
   mrp?: CurrencyValue | null;
+  size?: BatchSize;
 }
 
 export interface UpdateGoodsReceiptLotPayload {
@@ -249,18 +264,21 @@ export interface UpdateGoodsReceiptLotPayload {
   manufacturingDate?: string | null;
   expiryDate?: string;
   mrp?: CurrencyValue | null;
+  size?: BatchSize;
 }
 
 export interface AddGoodsReceiptLinePayload {
   goodsReceiptLotId?: string | null;
   locationId: string;
-  quantity: number;
+  quantity?: number;
+  pieces?: number;
 }
 
 export interface UpdateGoodsReceiptLinePayload {
   goodsReceiptLotId?: string | null;
   locationId?: string;
   quantity?: number;
+  pieces?: number;
 }
 
 export interface AddGoodsReceiptLineItemPayload {
@@ -284,10 +302,10 @@ export const updateGoodsReceiptSchema = z.object({
 export type UpdateGoodsReceiptFormData = z.infer<typeof updateGoodsReceiptSchema>;
 
 // Received counts paid and free goods together; the rejected part of it never reaches stock
-function receivedCountsShape(allowDecimal: boolean) {
+function receivedCountsShape(decimals: number) {
   return {
-    receivedQty: zodNumericField({ required: 'Received quantity is required', positive: true, integer: !allowDecimal }),
-    rejectedQuantity: zodNumericField({ required: 'Rejected quantity is required', min: 0, integer: !allowDecimal }),
+    receivedQty: zodNumericField({ required: 'Received quantity is required', positive: true, decimals }),
+    rejectedQuantity: zodNumericField({ required: 'Rejected quantity is required', min: 0, decimals }),
   };
 }
 
@@ -301,17 +319,17 @@ function enforceRejectedWithinReceived(data: { receivedQty: number; rejectedQuan
   });
 }
 
-// Whole numbers unless the item's unit allows decimals. Stock from another of our sites is never rejected — what was
+// Quantities keep to the decimals of the item's unit. Stock from another of our sites is never rejected — what was
 // lost or damaged on its way is written off instead — and a supplier's delivery writes nothing off; the form shows only
 // the field that applies, the other staying at 0
-export function buildUpdateGoodsReceiptItemSchema({ allowDecimal }: { allowDecimal: boolean }) {
+export function buildUpdateGoodsReceiptItemSchema({ decimals }: { decimals: number }) {
   return z
     .object({
-      ...receivedCountsShape(allowDecimal),
+      ...receivedCountsShape(decimals),
       writtenOffQuantity: zodNumericField({
         required: 'Written-off quantity is required',
         min: 0,
-        integer: !allowDecimal,
+        decimals,
       }),
     })
     .superRefine(enforceRejectedWithinReceived)
@@ -326,28 +344,39 @@ export function buildUpdateGoodsReceiptItemSchema({ allowDecimal }: { allowDecim
 }
 export type UpdateGoodsReceiptItemFormData = z.infer<ReturnType<typeof buildUpdateGoodsReceiptItemSchema>>;
 
-export const goodsReceiptLotSchema = z
-  .object({
-    lotNumber: z.string({ error: 'Lot number is required' }).min(1, 'Lot number is required').max(100),
-    manufacturingDate: z.string().nullable().optional(),
-    expiryDate: z.string({ error: 'Expiry date is required' }).min(1, 'Expiry date is required'),
-    mrp: zodCurrencyField({ positive: true }).optional(),
-  })
-  .refine((data) => !data.manufacturingDate || new Date(data.expiryDate) > new Date(data.manufacturingDate), {
-    message: 'Expiry date must be after manufacturing date',
-    path: ['expiryDate'],
-  });
-export type GoodsReceiptLotFormData = z.infer<typeof goodsReceiptLotSchema>;
+// A batch of an item with a unit whose size varies by batch is measured as well
+export function buildGoodsReceiptLotSchema(unit: BatchUnit | null | undefined) {
+  return z
+    .object({
+      lotNumber: z.string({ error: 'Lot number is required' }).min(1, 'Lot number is required').max(100),
+      manufacturingDate: z.string().nullable().optional(),
+      expiryDate: z.string({ error: 'Expiry date is required' }).min(1, 'Expiry date is required'),
+      mrp: zodCurrencyField({ positive: true }).optional(),
+      size: batchSizeField(unit),
+    })
+    .refine((data) => !data.manufacturingDate || new Date(data.expiryDate) > new Date(data.manufacturingDate), {
+      message: 'Expiry date must be after manufacturing date',
+      path: ['expiryDate'],
+    });
+}
+export type GoodsReceiptLotFormData = z.infer<ReturnType<typeof buildGoodsReceiptLotSchema>>;
 
-// Quantity rules depend on the unit's allowDecimal, the undistributed quantity and the serials already on the line
-export function buildGoodsReceiptLineSchema(options: { allowDecimal: boolean; min?: number; max?: number }) {
+// Quantity rules depend on the unit's decimals, the undistributed quantity and the serials already on the line; an item
+// counted in pieces and received in another unit is asked for its pieces instead
+export function buildGoodsReceiptLineSchema(options: {
+  decimals: number;
+  byPieces: boolean;
+  min?: number;
+  max?: number;
+}) {
   return z.object({
     goodsReceiptLotId: z.uuid().optional(),
     locationId: z.uuid('Location is required'),
-    quantity: zodNumericField({
+    pieces: numericFieldWhen(options.byPieces, { required: 'Pieces are required', positive: true, integer: true }),
+    quantity: numericFieldWhen(!options.byPieces, {
       required: 'Quantity is required',
       positive: true,
-      integer: !options.allowDecimal,
+      decimals: options.decimals,
       ...(options.min != null
         ? { min: options.min, minMessage: `Cannot be less than the ${options.min} serials already on this line.` }
         : {}),

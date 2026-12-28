@@ -1,6 +1,6 @@
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodNumericField } from '@vritti/quantum-ui/zod';
+import { decimalsMessage, fitsDecimals, z, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { PurchaseOrderReceiptStatus, PurchaseOrderStatus } from '@/schemas/purchase-orders';
 import type { PurchaseRef } from '@/schemas/purchases';
 
@@ -99,7 +99,7 @@ export interface InboundDeliveryLineData {
   inventoryItemName: string;
   uomId: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   orderedQty: number;
   poReceivedQty: number;
   quantity: number;
@@ -177,7 +177,7 @@ export interface DeliverablePurchaseOrderItemSelectFields {
   deliverablePrimaryQty: string;
   deliverableQty: number;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
 }
 
 export type ReceivableInboundDeliverySelectSource = 'id' | 'deliveryNumber' | 'displayName';
@@ -196,7 +196,7 @@ export interface DeliverablePurchaseOrderLine {
   inventoryItemName: string;
   poNumber: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   uomQty: number;
   primaryUomQty: number;
   deliverableQty: number;
@@ -267,8 +267,8 @@ export function buildAddInboundDeliveryLinesSchema(
         lines.forEach((line, index) => {
           const picked = findLine(line.purchaseOrderItemId);
           if (!picked) return;
-          if (!picked.allowDecimal && !Number.isInteger(line.quantity)) {
-            ctx.addIssue({ code: 'custom', path: [index, 'quantity'], message: 'Must be a whole number' });
+          if (!fitsDecimals(line.quantity, picked.decimals)) {
+            ctx.addIssue({ code: 'custom', path: [index, 'quantity'], message: decimalsMessage(picked.decimals) });
           } else if (line.quantity > picked.deliverableQty) {
             ctx.addIssue({
               code: 'custom',
@@ -287,17 +287,17 @@ export type AddInboundDeliveryLinesFormData = z.infer<ReturnType<typeof buildAdd
 export function buildUpdateInboundDeliveryLineSchema({
   min,
   max,
-  allowDecimal,
+  decimals,
 }: {
   min: number;
   max: number;
-  allowDecimal: boolean;
+  decimals: number;
 }) {
   return z.object({
     quantity: zodNumericField({
       required: 'Quantity is required',
       positive: true,
-      integer: !allowDecimal,
+      decimals,
       max,
       maxMessage: `Cannot exceed what the purchase order line has open (${max}).`,
       ...(min > 0 ? { min, minMessage: `Cannot be less than already received on this delivery (${min}).` } : {}),

@@ -4,6 +4,8 @@ import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
 import { Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
+import { BatchSizeText } from '@/components/inventory-items/BatchSizeText';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import type { GoodsReceiptItemData, GoodsReceiptLotData } from '@/schemas/goods-receipts';
 import { InventoryTrackingValues } from '@/schemas/inventory-items';
 import type { GoodsReceiptsBinding } from '../../bindings';
@@ -48,6 +50,7 @@ const LotDetailContent: React.FC<LotDetailPanelProps & { item: GoodsReceiptItemD
   lot,
 }) => {
   const confirm = useConfirm();
+  const batchUnit = useBatchUnit(item.inventoryItemId);
   const editLotDialog = useDialog();
   const removeLotMutation = binding.useRemoveLot(goodsReceiptId, item.id, {
     onSuccess: () => onSelectionChange({ kind: 'item', itemId: item.id }),
@@ -106,6 +109,16 @@ const LotDetailContent: React.FC<LotDetailPanelProps & { item: GoodsReceiptItemD
             type="number"
             value={lot.totalQuantity}
           />
+          {lot.size && batchUnit && (
+            <DetailField
+              className="px-4 py-2"
+              label="Measured"
+              type="string"
+              value={
+                <BatchSizeText size={lot.size} uomSymbol={batchUnit.symbol} primarySymbol={batchUnit.primarySymbol} />
+              }
+            />
+          )}
           <DetailField className="px-4 py-2" label="Lines" type="number" value={lot.linesCount} />
         </DetailSection>
       </div>
@@ -115,9 +128,10 @@ const LotDetailContent: React.FC<LotDetailPanelProps & { item: GoodsReceiptItemD
         goodsReceiptId={goodsReceiptId}
         scope={{ kind: 'lot', itemId: selection.itemId, inventoryItemId: item.inventoryItemId, lotId: selection.lotId }}
         tracking={item.inventoryItemTracking}
+        uomId={item.uomId}
         isDraft={isDraft}
         uomSymbol={item.uomSymbol}
-        allowDecimal={item.uomAllowDecimal}
+        decimals={item.uomDecimals}
         undistributedQty={Math.max(item.acceptedQty - item.distributedQty, 0)}
         onSelectLine={
           isSerialTracked
@@ -135,6 +149,7 @@ const LotDetailContent: React.FC<LotDetailPanelProps & { item: GoodsReceiptItemD
         binding={binding}
         goodsReceiptId={goodsReceiptId}
         itemId={selection.itemId}
+        inventoryItemId={item.inventoryItemId}
         lot={lot}
         handle={editLotDialog}
       />

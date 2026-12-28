@@ -99,7 +99,7 @@ export class CatalogStorefrontDomainRepository extends PrimaryBaseRepository<typ
       .crossJoin(sql`jsonb_array_elements(${offeringVariants.properties}) as shown(item)`)
       .crossJoin(sql`jsonb_array_elements(${shown}->'values') as held(item)`)
       .innerJoin(properties, sql`${properties.code} = ${shown}->>'code'`)
-      .leftJoin(uom, and(eq(uom.dimensionId, properties.uomDimensionId), isNull(uom.baseUnitId)))
+      .leftJoin(uom, and(eq(uom.measureId, properties.measureId), isNull(uom.baseUnitId)))
       .where(
         and(
           eq(catalogListings.catalogId, catalogId),

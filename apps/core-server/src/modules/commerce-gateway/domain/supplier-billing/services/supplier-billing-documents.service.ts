@@ -228,7 +228,12 @@ export class SupplierBillingDocumentsService {
       });
       const name =
         line.lineType === SupplierBillingLineTypeValues.ITEM
-          ? [line.inventoryItemName ?? '-', line.lotNumber ? `Batch ${line.lotNumber}` : null]
+          ? [
+              line.inventoryItemName ?? '-',
+              line.lotNumber ? `Batch ${line.lotNumber}` : null,
+              line.contentPrice &&
+                `${line.contentQty} ${line.contentPrice.uomSymbol} at ${amount(line.contentPrice.unitPrice)}`,
+            ]
               .filter(Boolean)
               .join(' · ')
           : (line.description ?? 'Delivery cost');

@@ -49,6 +49,7 @@ export const orders = commerceSchema.table(
     deliveryCharge: bigint('delivery_charge', { mode: 'bigint' }).notNull().default(0n),
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
     totalAmount: bigint('total_amount', { mode: 'bigint' }).notNull().default(0n),
+    refundDueAmount: bigint('refund_due_amount', { mode: 'bigint' }).notNull().default(0n),
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>().notNull().default(UNIT_EXCHANGE_RATIO),
     notes: text('notes'),
@@ -87,6 +88,7 @@ export const orders = commerceSchema.table(
       'orders_b2b_chk',
       sql`(${table.type}::text = 'B2B') = (${table.purchaseOrderId} is not null) and (${table.type}::text = 'B2B') = (${table.channel}::text = 'PURCHASE_ORDER') and (${table.type}::text = 'B2B') = (${table.paymentStatus} is null)`,
     ),
+    check('orders_refund_due_chk', sql`${table.refundDueAmount} >= 0`),
     ...siteDocumentPolicies(),
   ],
 );

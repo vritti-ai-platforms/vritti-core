@@ -9,17 +9,18 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type { AxiosError } from 'axios';
 import { useForm } from 'react-hook-form';
 import {
+  buildSupplierItemPurchasingDataSchema,
   type PurchasingDataScope,
   PurchasingDataScopeValues,
   type SupplierItemPurchasingDataFormData,
   type SupplierItemPurchasingDataRow,
-  supplierItemPurchasingDataSchema,
 } from '@/schemas/suppliers';
 
 // The values a purchasing data form saves; null follows the level below
 export interface PurchasingDataValues {
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
+  orderMultiple: number | null;
 }
 
 interface PurchasingDataFormProps<TPayload> {
@@ -58,7 +59,7 @@ function termsAt(
   };
 }
 
-// A supplier item's lead time and minimum order at the row's site, or the purchasing org's at every site: the values set
+// A supplier item's lead time, minimum order and order multiple at the row's site, or the purchasing org's at every site: the values set
 // there, and what an empty field falls back to
 export function PurchasingDataForm<TPayload>({
   entry,
@@ -85,11 +86,22 @@ export function PurchasingDataForm<TPayload>({
       scopeName: entry.fallbackMinOrderScopeName,
     },
   );
+  // The organization keeps no default for it, so an empty one at every site means any quantity
+  const orderMultiple = termsAt(
+    everySite,
+    { value: entry.orderMultiple, scope: entry.orderMultipleScope },
+    {
+      value: entry.fallbackOrderMultiple,
+      scope: entry.fallbackOrderMultipleScope,
+      scopeName: entry.fallbackOrderMultipleScopeName,
+    },
+  );
   const form = useForm<SupplierItemPurchasingDataFormData>({
-    resolver: zodResolver(supplierItemPurchasingDataSchema),
+    resolver: zodResolver(buildSupplierItemPurchasingDataSchema({ decimals: entry.uomDecimals })),
     defaultValues: {
       leadTimeDays: leadTime.own ?? undefined,
       minOrderQuantity: minOrder.own ?? undefined,
+      orderMultiple: orderMultiple.own ?? undefined,
     },
   });
 
@@ -99,7 +111,11 @@ export function PurchasingDataForm<TPayload>({
       mutation={mutation}
       onCancel={onCancel}
       transformSubmit={(values) =>
-        toPayload({ leadTimeDays: values.leadTimeDays ?? null, minOrderQuantity: values.minOrderQuantity ?? null })
+        toPayload({
+          leadTimeDays: values.leadTimeDays ?? null,
+          minOrderQuantity: values.minOrderQuantity ?? null,
+          orderMultiple: values.orderMultiple ?? null,
+        })
       }
     >
       <FormSection title={everySite ? 'At Every Site' : 'At This Site'}>
@@ -124,6 +140,7 @@ export function PurchasingDataForm<TPayload>({
           label={`Minimum Order (${entry.uomSymbol})`}
           type="number"
           positive
+          decimals={entry.uomDecimals}
           placeholder={minOrder.fallback?.value == null ? 'e.g. 10' : String(minOrder.fallback.value)}
           description={
             !minOrder.fallback
@@ -131,6 +148,19 @@ export function PurchasingDataForm<TPayload>({
               : minOrder.fallback.value === null
                 ? 'Empty means no minimum'
                 : `Empty uses ${minOrder.fallback.value} ${entry.uomSymbol} from ${minOrder.fallback.scopeName}`
+          }
+        />
+        <TextField
+          name="orderMultiple"
+          label={`Order in Multiples of (${entry.uomSymbol})`}
+          type="number"
+          positive
+          decimals={entry.uomDecimals}
+          placeholder={orderMultiple.fallback?.value == null ? 'e.g. 5' : String(orderMultiple.fallback.value)}
+          description={
+            orderMultiple.fallback?.value == null
+              ? 'Empty means any quantity'
+              : `Empty uses ${orderMultiple.fallback.value} ${entry.uomSymbol} from ${orderMultiple.fallback.scopeName}`
           }
         />
       </FormSection>

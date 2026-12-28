@@ -49,10 +49,12 @@ function setup(components: DeliveryItemComponent[]) {
     inventoryItemId,
     type: InventoryItemTypeValues.FINISHED_GOOD,
     uomSymbol: 'pc',
-    allowDecimal: false,
+    decimals: 0,
     pickStrategy: InventoryPickStrategyValues.FIFO,
     tracking: InventoryTrackingValues.QUANTITY,
     weight: null,
+    pieceUomId: null,
+    pieceUomSymbol: null,
   });
   const quant = (inventoryItemId: string) => ({
     quantId: `quant-${inventoryItemId}`,
@@ -63,6 +65,8 @@ function setup(components: DeliveryItemComponent[]) {
     expiryDate: null,
     quantity: 10,
     reservedQuantity: 0,
+    packQty: null,
+    reservedPackQty: 0,
     createdAt: new Date(),
   });
   const quantsRepository = {
@@ -109,6 +113,7 @@ describe('DeliveryAllocationsDomainService allocate', () => {
       inventoryItemId: item,
       quantId: `quant-${item}`,
       quantity,
+      packQty: null,
     });
     expect(createAllocations).toHaveBeenNthCalledWith(1, [row('line-1', 'tea', 6)]);
     expect(createAllocations).toHaveBeenNthCalledWith(2, [row('line-2', 'tea', 1), row('line-2', 'jar', 1)]);
@@ -121,5 +126,68 @@ describe('DeliveryAllocationsDomainService allocate', () => {
 
     expect(setItemAllocatedQuantity).toHaveBeenCalledWith('line-1', 2);
     expect(createAllocations).toHaveBeenCalledWith([]);
+  });
+});
+
+describe('DeliveryAllocationsDomainService weigh', () => {
+  // Cheese wheels of a batch weighing 82.537 kg, some set aside for the delivery
+  function setupWheels(quant: {
+    packQty: number;
+    quantity: number;
+    reservedPackQty: number;
+    reservedQuantity: number;
+  }) {
+    const adjustReserved = jest.fn();
+    const setQuantity = jest.fn();
+    const repository = {
+      findDelivery: jest.fn().mockResolvedValue({ id: 'delivery-1', status: 'PACKING' }),
+      findForUpdate: jest.fn().mockResolvedValue({
+        id: 'allocation-1',
+        inventoryItemId: 'cheese',
+        quantId: 'quant-1',
+        quantity: quant.reservedQuantity,
+        packQty: quant.reservedPackQty,
+        packedAt: null,
+        issuedAt: null,
+      }),
+      setQuantity,
+    } as unknown as DeliveryAllocationsDomainRepository;
+    const quants = {
+      findPickItems: jest.fn().mockResolvedValue([{ inventoryItemId: 'cheese', uomSymbol: 'kg', decimals: 3 }]),
+      findQuantForUpdate: jest.fn().mockResolvedValue({ id: 'quant-1', inventoryItemId: 'cheese', ...quant }),
+      adjustReserved,
+    } as unknown as InventoryItemQuantsDomainRepository;
+    const database = { runInTransaction: (fn: () => Promise<unknown>) => fn() } as unknown as PrimaryDatabaseService;
+    const args = [database, repository, quants] as unknown as ConstructorParameters<
+      typeof DeliveryAllocationsDomainService
+    >;
+    return { service: new DeliveryAllocationsDomainService(...args), adjustReserved, setQuantity };
+  }
+
+  it('leaves the rest of the weight with the pieces still in stock', async () => {
+    const { service, adjustReserved, setQuantity } = setupWheels({
+      packQty: 10,
+      quantity: 82.537,
+      reservedPackQty: 8,
+      reservedQuantity: 66.03,
+    });
+    expect(await service.weigh('delivery-1', 'allocation-1', 66.019)).toBeUndefined();
+    expect(adjustReserved).toHaveBeenCalledWith('quant-1', -0.011);
+    expect(setQuantity).toHaveBeenCalledWith('allocation-1', { quantity: 66.019, packQty: 8 });
+  });
+
+  it('returns what to correct in stock when the last pieces weigh something else', async () => {
+    const { service } = setupWheels({ packQty: 2, quantity: 16.518, reservedPackQty: 2, reservedQuantity: 16.518 });
+    expect(await service.weigh('delivery-1', 'allocation-1', 16.4)).toEqual({
+      quantId: 'quant-1',
+      inventoryItemId: 'cheese',
+      quantity: -0.118,
+    });
+  });
+
+  it('refuses a weight that leaves nothing for the pieces still in stock, or finer than the unit takes', async () => {
+    const wheels = { packQty: 10, quantity: 82.537, reservedPackQty: 8, reservedQuantity: 66.03 };
+    await expect(setupWheels(wheels).service.weigh('delivery-1', 'allocation-1', 82.537)).rejects.toThrow();
+    await expect(setupWheels(wheels).service.weigh('delivery-1', 'allocation-1', 66.0191)).rejects.toThrow();
   });
 });

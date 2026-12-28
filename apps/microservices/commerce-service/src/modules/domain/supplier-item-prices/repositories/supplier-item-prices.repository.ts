@@ -16,6 +16,7 @@ import {
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import {
+  contentUomSymbolOf,
   type InventoryItemMrp,
   inventoryItemMrps,
   inventoryItemSourcingRules,
@@ -40,12 +41,23 @@ import {
 // A price with its quantity breaks, lowest quantity first
 export type PriceWithScales = SupplierItemPrice & { scales: SupplierPriceScale[] };
 
+export type PriceWithScalesRow = PriceWithScales & { contentUomSymbol: string | null };
+
 export type SupplierItemPriceRow = SupplierItemPrice & { mrpAmount: bigint | null };
 
 export type PriceInForceRow = Pick<
   SupplierItemPrice,
-  'siteId' | 'mrpId' | 'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty' | 'validFrom'
+  | 'siteId'
+  | 'mrpId'
+  | 'unitPrice'
+  | 'contentUomId'
+  | 'contentUnitPrice'
+  | 'currencyCode'
+  | 'schemeBuyQty'
+  | 'schemeFreeQty'
+  | 'validFrom'
 > & {
+  contentUomSymbol: string | null;
   scales: SupplierPriceScale[];
   supplierId: string;
   uomId: string;
@@ -73,7 +85,13 @@ export type PriceStratum = PriceScope & { mrpId: string | null };
 
 export type PriceAtSite = { siteId: string; purchasingOrgId: string; mrpId?: string | null };
 
-export type PriceContext = { supplierId: string; inventoryItemId: string; uomId: string };
+export type PriceContext = {
+  supplierId: string;
+  inventoryItemId: string;
+  uomId: string;
+  uomSymbol: string;
+  uomDecimals: number;
+};
 
 export type OrderCurrencies = { currencyCode: string; currencyCodes: string[]; fromOwnSite: boolean };
 
@@ -199,7 +217,11 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
 
   // Resolves the price a site pays in a purchasing organization on a date: the named MRP's (the item's current when none
   // is named) before the one for any MRP, then its own before the one for all its sites
-  async resolvePrice(supplierItemId: string, at: PriceAtSite, onDate?: string): Promise<PriceWithScales | undefined> {
+  async resolvePrice(
+    supplierItemId: string,
+    at: PriceAtSite,
+    onDate?: string,
+  ): Promise<PriceWithScalesRow | undefined> {
     const dateExpr = onDate ? sql`${onDate}::date` : sql`CURRENT_DATE`;
     const [row] = await this.db
       .select(this.withScales())
@@ -232,6 +254,9 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         mrpId: supplierItemPrices.mrpId,
         mrpRank: mrpRank(supplierItemPrices, at.mrpId),
         unitPrice: supplierItemPrices.unitPrice,
+        contentUomId: supplierItemPrices.contentUomId,
+        contentUnitPrice: supplierItemPrices.contentUnitPrice,
+        contentUomSymbol: contentUomSymbolOf(supplierItemPrices.contentUomId),
         currencyCode: supplierItemPrices.currencyCode,
         schemeBuyQty: supplierItemPrices.schemeBuyQty,
         schemeFreeQty: supplierItemPrices.schemeFreeQty,
@@ -389,7 +414,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
   }
 
   // Loads a single price row by id
-  async findPriceById(id: string): Promise<PriceWithScales | undefined> {
+  async findPriceById(id: string): Promise<PriceWithScalesRow | undefined> {
     const [row] = await this.db
       .select(this.withScales())
       .from(supplierItemPrices)
@@ -437,6 +462,7 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         priceId: price.id,
         fromQty: scale.fromQty,
         unitPrice: BigInt(scale.unitPrice),
+        contentUnitPrice: scale.contentUnitPrice === null ? null : BigInt(scale.contentUnitPrice),
       })),
     );
   }
@@ -448,7 +474,11 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
 
   // A price's columns with its quantity breaks beside them
   private withScales() {
-    return { ...getColumns(supplierItemPrices), scales: supplierPriceScalesOf(supplierItemPrices.id) };
+    return {
+      ...getColumns(supplierItemPrices),
+      contentUomSymbol: contentUomSymbolOf(supplierItemPrices.contentUomId),
+      scales: supplierPriceScalesOf(supplierItemPrices.id),
+    };
   }
 
   // Returns true when a price row exists matching the condition
@@ -534,8 +564,11 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         supplierId: supplierItems.supplierId,
         inventoryItemId: supplierItems.inventoryItemId,
         uomId: supplierItems.uomId,
+        uomSymbol: uom.symbol,
+        uomDecimals: uom.decimals,
       })
       .from(supplierItems)
+      .innerJoin(uom, eq(uom.id, supplierItems.uomId))
       .where(eq(supplierItems.id, supplierItemId))
       .limit(1);
     return row;
@@ -603,6 +636,13 @@ export class SupplierItemPricesDomainRepository extends PrimaryBaseRepository<ty
         mrpRank: mrpRank(lastOrderMrp, at.mrpId),
         unitPrice:
           sql<bigint>`coalesce(${purchaseOrderItems.sourceUnitPrice}, ${purchaseOrderItems.unitPrice})`.mapWith(BigInt),
+        contentUomId: purchaseOrderItems.contentUomId,
+        contentUnitPrice: sql<
+          bigint | null
+        >`coalesce(${purchaseOrderItems.sourceContentUnitPrice}, ${purchaseOrderItems.contentUnitPrice})`.mapWith(
+          BigInt,
+        ),
+        contentUomSymbol: contentUomSymbolOf(purchaseOrderItems.contentUomId),
         currencyCode: sql<string>`coalesce(${purchaseOrderItems.sourceCurrencyCode}, ${purchaseOrderItems.currencyCode})`,
         schemeBuyQty: purchaseOrderItems.schemeBuyQty,
         schemeFreeQty: purchaseOrderItems.schemeFreeQty,

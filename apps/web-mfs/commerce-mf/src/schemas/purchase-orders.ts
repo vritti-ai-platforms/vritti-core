@@ -4,6 +4,7 @@ import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ContentPrice } from '@/schemas/batch-size';
 import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goods-receipts';
 import { type OrderContactPayload, orderContactShape } from '@/schemas/order-contacts';
 import type { OrderItemPriceData } from '@/schemas/orders';
@@ -174,6 +175,7 @@ export interface PurchaseOrderItemData extends PurchaseLineControls {
   purchasingBlockedReason: string | null;
   uomId: string;
   orderUomSymbol: string;
+  orderUomDecimals: number;
   mrpId: string | null;
   mrp: CurrencyValue | null;
   uomQty: number;
@@ -201,6 +203,9 @@ export interface PurchaseOrderItemData extends PurchaseLineControls {
   primaryUomUnitPrice: CurrencyValue;
   totalPrice: CurrencyValue;
   sourceUnitPrice: CurrencyValue | null;
+  // Set for a price of the content; the unit price is then what it comes to at the usual content
+  contentPrice: ContentPrice | null;
+  sourceContentUnitPrice: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   hasScheme: boolean;
@@ -245,7 +250,7 @@ export interface PurchaseOrderItemSelectFields {
   invoicedPrimaryQty: string;
   cancelledPrimaryQty: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
 }
 
 export type PurchaseOrdersTableResponse = TableResponse<PurchaseOrderRow>;
@@ -368,7 +373,10 @@ export interface PurchaseOrderItemDefaults extends PurchaseLineControls {
   mrp: CurrencyValue | null;
   supplierItemCode: string | null;
   minOrderQuantity: number | null;
+  // The step the supplier sells the unit in; null for any quantity
+  orderMultiple: number | null;
   unitPrice: CurrencyValue | null;
+  contentPrice: ContentPrice | null;
   // The order the unit price is read from when the supplier's item has no price in force; null otherwise
   unitPriceLastOrder: LastOrderRef | null;
   schemeBuyQty: number | null;
@@ -385,6 +393,7 @@ export interface AddPurchaseOrderItemPayload {
   uomQty: number;
   // Left out on an order to one of our own sites, whose lines the supplying company's catalog prices
   unitPrice?: CurrencyValue;
+  pricedByContent?: boolean;
   isEstimatedPrice: boolean;
   // Left out on an order to one of our own sites, which follows neither
   confirmation?: PurchaseConfirmation;
@@ -401,6 +410,7 @@ export interface UpdatePurchaseOrderItemPayload extends PurchaseOrderItemRef {
   mrpId?: string | null;
   mrp?: CurrencyValue;
   unitPrice?: CurrencyValue;
+  pricedByContent?: boolean;
   isEstimatedPrice: boolean;
   // Left out on an order to one of our own sites, which follows neither
   confirmation?: PurchaseConfirmation;
@@ -533,15 +543,25 @@ const lineControlsShape = {
 };
 
 // A line left without a delivery date is expected at the order date plus the item's lead time at the site
-export function buildAddPurchaseOrderItemSchema(orderDate: string, toOwnSite: boolean) {
+export function buildAddPurchaseOrderItemSchema({
+  orderDate,
+  toOwnSite,
+  decimals,
+}: {
+  orderDate: string;
+  toOwnSite: boolean;
+  // The picked unit's, unknown until its option is loaded
+  decimals: number | undefined;
+}) {
   return z
     .object({
       inventoryItemId: z.uuid('Item is required'),
       uomId: z.uuid('Unit is required'),
       mrpId: z.uuid().nullish(),
       mrp: zodCurrencyField({ positive: true }).optional(),
-      uomQty: zodNumericField({ required: 'Quantity is required', positive: true }),
+      uomQty: zodNumericField({ required: 'Quantity is required', positive: true, decimals }),
       unitPrice: unitPriceField(toOwnSite),
+      pricedByContent: z.boolean(),
       isEstimatedPrice: z.boolean(),
       rateCurrency: zodCurrencyCode().optional(),
       conversionRate: exchangeRateField().optional(),
@@ -572,18 +592,21 @@ export function buildUpdatePurchaseOrderItemSchema(options: {
   orderDate: string;
   minQty?: number;
   toOwnSite: boolean;
+  decimals: number;
 }) {
-  const { orderDate, minQty, toOwnSite } = options;
+  const { orderDate, minQty, toOwnSite, decimals } = options;
   return z
     .object({
       uomQty: zodNumericField({
         required: 'Quantity is required',
         positive: true,
+        decimals,
         ...(minQty != null && minQty > 0
           ? { min: minQty, minMessage: `Cannot be less than received quantity (${minQty}).` }
           : {}),
       }),
       unitPrice: unitPriceField(toOwnSite),
+      pricedByContent: z.boolean(),
       isEstimatedPrice: z.boolean(),
       mrpId: z.uuid().nullish(),
       mrp: zodCurrencyField({ positive: true }).optional(),

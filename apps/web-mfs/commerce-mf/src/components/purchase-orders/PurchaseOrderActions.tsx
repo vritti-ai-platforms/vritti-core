@@ -94,10 +94,12 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const backToDraftMutation = binding.useBackToDraft();
   const completeDeliveryMutation = binding.useCompleteDelivery();
   const deleteMutation = binding.useDelete();
+  const { data: deliveryCosts } = binding.useDeliveryCosts(purchaseOrder.id);
   const downloadPdfMutation = binding.useDownloadPdf({ onSuccess: openPdf });
 
   const { status, poNumber } = purchaseOrder;
   const nextAction = nextPurchaseOrderStatusAction[status];
+  const confirmsOrder = nextAction?.status === PurchaseOrderStatusValues.CONFIRMED;
   const isOpen = OPEN_STATUSES.includes(status);
   const isPricingLocked = purchaseOrder.hasPostedGoodsReceipt;
   const isInApproval = IN_APPROVAL_STATUSES.includes(status);
@@ -196,6 +198,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   };
 
   const isOtherGroup = !purchaseOrder.isCallersGroup;
+  const hasUnknownCosts = deliveryCosts !== undefined && deliveryCosts.missing.length > 0;
 
   const menuItems: MenuItem[] = [
     {
@@ -433,8 +436,14 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           startAdornment={<Send className="size-4" />}
           onClick={handleSend}
           isLoading={sendMutation.isPending}
-          disabled={isOtherGroup || !hasLines}
-          disabledTip={isOtherGroup ? OTHER_GROUP_ORDER_TIP : 'Add line items before sending the purchase order.'}
+          disabled={isOtherGroup || !hasLines || hasUnknownCosts}
+          disabledTip={
+            isOtherGroup
+              ? OTHER_GROUP_ORDER_TIP
+              : hasLines
+                ? "Some delivery costs can't be worked out yet. See the Delivery Costs tab."
+                : 'Add line items before sending the purchase order.'
+          }
         >
           {isInternal ? 'Confirm' : 'Send'}
         </Button>
@@ -446,8 +455,12 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           startAdornment={<CheckCircle2 className="size-4" />}
           onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
           isLoading={updateStatusMutation.isPending}
-          disabled={isOtherGroup}
-          disabledTip={OTHER_GROUP_ORDER_TIP}
+          disabled={isOtherGroup || (confirmsOrder && hasUnknownCosts)}
+          disabledTip={
+            isOtherGroup
+              ? OTHER_GROUP_ORDER_TIP
+              : "Some delivery costs can't be worked out yet. See the Delivery Costs tab."
+          }
         >
           {nextAction.label}
         </Button>

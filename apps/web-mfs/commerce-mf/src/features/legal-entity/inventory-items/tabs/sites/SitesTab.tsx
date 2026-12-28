@@ -29,19 +29,13 @@ interface SitesTabProps {
   itemName: string;
   uomSymbol: string;
   // Whether the item's primary unit can be split; levels are whole numbers when it cannot
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   tracking: InventoryTracking;
 }
 
 // The legal entity's sites with how each carries the item: the stock each holds by location, what it is worth, and where
 // it sits against the site's levels; a site that does not carry it can have it added from its row
-export const SitesTab: React.FC<SitesTabProps> = ({
-  inventoryItemId,
-  itemName,
-  uomSymbol,
-  uomAllowDecimal,
-  tracking,
-}) => {
+export const SitesTab: React.FC<SitesTabProps> = ({ inventoryItemId, itemName, uomSymbol, uomDecimals, tracking }) => {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const siteItemsTableQuery = useSiteItemsTable(inventoryItemId);
@@ -154,7 +148,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({
                       inventoryItemId={inventoryItemId}
                       siteId={row.original.siteId}
                       uomSymbol={uomSymbol}
-                      allowDecimal={uomAllowDecimal}
+                      decimals={uomDecimals}
                       tracking={tracking}
                       onSuccess={close}
                       onCancel={close}
@@ -177,7 +171,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({
                       inventoryItemId={inventoryItemId}
                       row={row.original}
                       uomSymbol={uomSymbol}
-                      allowDecimal={uomAllowDecimal}
+                      decimals={uomDecimals}
                       onSuccess={close}
                       onCancel={close}
                     />
@@ -210,7 +204,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({
       itemName,
       tracking,
       uomSymbol,
-      uomAllowDecimal,
+      uomDecimals,
       unblockMutation,
       removeMutation.mutateAsync,
     ],
@@ -282,7 +276,7 @@ export const SitesTab: React.FC<SitesTabProps> = ({
           <AddToLeSiteForm
             inventoryItemId={inventoryItemId}
             uomSymbol={uomSymbol}
-            allowDecimal={uomAllowDecimal}
+            decimals={uomDecimals}
             tracking={tracking}
             onSuccess={close}
             onCancel={close}

@@ -1,3 +1,4 @@
+import { BatchSizeResponseDto } from '@commerce/uom/dto/response/batch-size-response.dto';
 import { DisplayUomQuantityResponseDto } from '@commerce/uom/dto/response/display-uom-quantity-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -24,6 +25,20 @@ export class InventoryItemLotResponseDto {
   @ApiProperty() stockedQuantity: number;
   @ApiProperty() reservedQuantity: number;
   @ApiProperty() availableQuantity: number;
+
+  @ApiPropertyOptional({
+    description: 'Pieces held, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  packQty: number | null;
+
+  @ApiPropertyOptional({
+    type: () => BatchSizeResponseDto,
+    description: 'What the batch was measured at; null for an item whose sizes are all fixed',
+    nullable: true,
+  })
+  size: BatchSizeResponseDto | null;
   @ApiProperty() createdAt: string;
   @ApiProperty() updatedAt: string;
 

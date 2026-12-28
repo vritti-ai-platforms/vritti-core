@@ -10,7 +10,7 @@ import type { ReplenishmentDto } from '@domain/inventory-item-sites/dto/request/
 import type { SiteItemRefDto } from '@domain/inventory-item-sites/dto/request/site-item-ref.dto';
 import { InventoryItemSitesDomainService } from '@domain/inventory-item-sites/services/inventory-item-sites.service';
 import type { LegalEntityValuation } from '@domain/inventory-item-sites/services/starting-valuation';
-import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
+import type { InventoryItemDetailDto } from '@domain/inventory-items/dto/entity/inventory-item-detail.dto';
 import type { SiteInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/site-inventory-item-counts.dto';
 import type { SiteItemCandidateRowDto } from '@domain/inventory-items/dto/entity/site-item-candidate-row.dto';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
@@ -100,7 +100,7 @@ export class SiteInventoryItemsService {
   }
 
   // Returns a single master inventory item by ID (shared detail)
-  findById(id: string): Promise<InventoryItemDto> {
+  findById(id: string): Promise<InventoryItemDetailDto> {
     return this.inventoryItemsService.findById(id);
   }
 

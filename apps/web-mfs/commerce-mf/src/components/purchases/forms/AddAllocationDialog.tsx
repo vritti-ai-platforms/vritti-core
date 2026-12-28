@@ -15,7 +15,10 @@ import type React from 'react';
 import { useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { FreeQtyPreview } from '@/components/FreeQtyPreview';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import { useItemUnits } from '@/components/inventory-items/useItemUnits';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
+import { pricedPerSymbol } from '@/schemas/batch-size';
 import {
   type AddPurchaseAllocationFormData,
   buildAddPurchaseAllocationSchema,
@@ -24,7 +27,7 @@ import {
 } from '@/schemas/purchases';
 import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppliers';
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
-import { chargedUnitPrice } from '@/selectors/supplier/SupplierPriceOptionRow';
+import { chargedPriceEntry } from '@/selectors/supplier/SupplierPriceOptionRow';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { ProcessingPurchasesBinding } from '../bindings';
 import { AllocationSchedulePreview } from '../schedule/AllocationSchedulePreview';
@@ -79,6 +82,20 @@ function supplierItemPrice(option: PricedSupplierPickerOption | null): SupplierI
   return option ? option.additionals.itemPrice : null;
 }
 
+// Whether an entered price is what the supplier's price charges, for the goods or for their content alike
+function isChargedPrice(
+  price: SupplierItemPrice,
+  entered: { currency: CurrencyCode; value: string | number },
+  pricedByContent: boolean,
+): boolean {
+  const charged = chargedPriceEntry(price);
+  return (
+    charged.pricedByContent === pricedByContent &&
+    charged.unitPrice.currency === entered.currency &&
+    String(charged.unitPrice.value) === String(entered.value)
+  );
+}
+
 // The free-goods scheme a supplier's price carries, if any
 function priceScheme(price: SupplierItemPrice): FreeGoodsScheme | null {
   if (price.schemeBuyQty === null || price.schemeFreeQty === null) return null;
@@ -114,15 +131,19 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   const uomIds = supplierUnitsOnly || isInternal ? selectedSupplier?.soldUomIds : undefined;
   // The item's units it may be bought in, which the form's rules and caps work with
   const units = useItemUnits(item.inventoryItemId, uomIds);
+  const { data: orderMultiples } = binding.processing.usePurchaseItemOrderMultiples(
+    purchase.id,
+    item.id,
+    selectedSupplier?.id,
+  );
+  const limit = allocationLimit(item.primaryQty, item.allocatedPrimaryQty, orderMultiples);
   const form = useForm<AddPurchaseAllocationFormData>({
     resolver: zodResolver(
-      buildAddPurchaseAllocationSchema(
-        { units: units.allowedUnits, primaryUnitId: units.primaryUnitId },
-        allocationLimit(units, item.primaryQty, item.allocatedPrimaryQty),
-      ),
+      buildAddPurchaseAllocationSchema({ units: units.allowedUnits, primaryUnitId: units.primaryUnitId }, limit),
     ),
     defaultValues: {
       hasScheme: false,
+      pricedByContent: false,
       ...(item.preferredSupplierId ? { supplierId: item.preferredSupplierId } : {}),
       ...(item.defaultOrderDate ? { orderDate: item.defaultOrderDate } : {}),
     },
@@ -136,25 +157,29 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   const caps = allocationCaps(units, {
     uomId,
     primaryQty,
-    neededPrimaryQty: item.primaryQty,
-    otherPrimaryQty: item.allocatedPrimaryQty,
+    limit,
     scheme: { hasScheme, schemeBuyQty, schemeFreeQty },
   });
 
   // What the price is per, and — while it is still the picker's — the order it is read from when the supplier has no
   // price in force
   const pickedPrice = supplierItemPrice(supplierPicker.selectedOption);
-  const enteredUnitPrice = useWatch({ control: form.control, name: 'unitPrice' });
+  const [enteredUnitPrice, pricedByContent] = useWatch({
+    control: form.control,
+    name: ['unitPrice', 'pricedByContent'],
+  });
+  const batchUnit = useBatchUnit(item.inventoryItemId);
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, caps.anchor?.symbol);
   const fromLastOrder =
     pickedPrice?.lastOrder &&
     enteredUnitPrice &&
     pickedPrice.uomId === uomId &&
-    String(chargedUnitPrice(pickedPrice).value) === String(enteredUnitPrice.value)
+    isChargedPrice(pickedPrice, enteredUnitPrice, pricedByContent)
       ? pickedPrice.lastOrder
       : null;
   const fmt = useFormatters();
   const priceNote = [
-    caps.anchor ? `Per ${caps.anchor.symbol}` : null,
+    pricedPer ? `Per ${pricedPer}` : null,
     fromLastOrder
       ? `No price in force: from last order ${fromLastOrder.poNumber} of ${fmt.date(fromLastOrder.orderDate).primary}`
       : null,
@@ -178,13 +203,20 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     form.setValue('schemeFreeQty', scheme.freeQty, DIRTY);
   };
 
+  const clearPrice = () => {
+    form.resetField('unitPrice');
+    form.resetField('pricedByContent');
+  };
+
   // What the picker last filled the price with, which a price still equal to it is taken to be
-  const lastPickerPrice = useRef<SupplierItemPrice['unitPrice'] | null>(null);
+  const lastPickerPrice = useRef<SupplierItemPrice | null>(null);
 
   // Takes the supplier's price at the quantity ordered, and the scheme it carries when no scheme is set
   const fillFromPrice = (price: SupplierItemPrice) => {
-    lastPickerPrice.current = chargedUnitPrice(price);
-    form.setValue('unitPrice', chargedUnitPrice(price), DIRTY);
+    const charged = chargedPriceEntry(price);
+    lastPickerPrice.current = price;
+    form.setValue('unitPrice', charged.unitPrice, DIRTY);
+    form.setValue('pricedByContent', charged.pricedByContent, DIRTY);
     const scheme = priceScheme(price);
     if (scheme && !form.getValues('hasScheme')) setScheme(scheme);
   };
@@ -194,7 +226,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   // orders in its own units instead. A site of ours is unpriced and keeps the unit while it offers it. The preferred
   // supplier the form starts on comes through here too, as the picker loads it
   const handleSupplierSelect = (option: PricedSupplierPickerOption | null) => {
-    form.resetField('unitPrice');
+    clearPrice();
     setScheme(null);
     if (option?.additionals.supplyingSite) {
       if (!option.additionals.soldUomIds?.includes(form.getValues('uomId'))) form.resetField('uomId');
@@ -218,33 +250,30 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
     if (!price || price.uomId !== form.getValues('uomId')) return;
     const entered = form.getValues('unitPrice');
     const last = lastPickerPrice.current;
-    const wasPickerPrice =
-      !!entered && !!last && entered.currency === last.currency && String(entered.value) === String(last.value);
+    const wasPickerPrice = !!entered && !!last && isChargedPrice(last, entered, form.getValues('pricedByContent'));
     if (entered?.value && !wasPickerPrice) return;
     fillFromPrice(price);
   };
 
   // A new order date prices the picker on that day: the old day's price is cleared and the picker's refills it
   const handleOrderDateChange = () => {
-    form.resetField('unitPrice');
+    clearPrice();
   };
 
   // The price to send: none when it is still the picker's price for the unit ordered in, so the server prices the
   // allocation on its order date and keeps it following that date
   const enteredPrice = (data: AddPurchaseAllocationFormData) => {
-    if (!data.unitPrice?.value) return undefined;
+    if (!data.unitPrice?.value) return {};
+    const entered = { unitPrice: data.unitPrice, pricedByContent: data.pricedByContent };
     const price = supplierItemPrice(supplierPicker.selectedOption);
-    if (!price || price.uomId !== data.uomId) return data.unitPrice;
-    const charged = chargedUnitPrice(price);
-    const isPickerPrice =
-      charged.currency === data.unitPrice.currency && String(charged.value) === String(data.unitPrice.value);
-    return isPickerPrice ? undefined : data.unitPrice;
+    if (!price || price.uomId !== data.uomId) return entered;
+    return isChargedPrice(price, data.unitPrice, data.pricedByContent) ? {} : entered;
   };
 
   // Orders in another unit, which the picker then prices in: the old unit's price is cleared (the supplier's price in
   // the new unit refills it once the picker has it) and the scheme is counted in the new unit
   const handleUnitChange = (unit: QuantityUnit, previousUnit: QuantityUnit | undefined) => {
-    form.resetField('unitPrice');
+    clearPrice();
     if (hasScheme) setScheme(schemeInUnit({ buyQty: schemeBuyQty, freeQty: schemeFreeQty }, previousUnit, unit));
   };
 
@@ -270,7 +299,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         supplierId: data.supplierId,
         uomId: data.uomId,
         primaryQty: data.primaryQty,
-        unitPrice: isInternal ? undefined : enteredPrice(data),
+        ...(isInternal ? {} : enteredPrice(data)),
         schemeBuyQty: data.hasScheme && !isInternal ? data.schemeBuyQty : undefined,
         schemeFreeQty: data.hasScheme && !isInternal ? data.schemeFreeQty : undefined,
         orderDate: data.orderDate || undefined,
@@ -372,6 +401,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
             description={priceNote}
           />
         )}
+        {!isInternal && batchUnit && <div className="sm:col-span-2">{pricedByContentField(batchUnit)}</div>}
       </FormSection>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

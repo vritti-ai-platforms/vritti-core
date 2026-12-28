@@ -193,6 +193,10 @@ export const purchaseOrderItems = commerceSchema.table(
       .default(0),
     primaryUomUnitPrice: bigint('primary_uom_unit_price', { mode: 'bigint' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
+    contentUomQty: decimal('content_uom_qty', { precision: 12, scale: 3, mode: 'number' }),
+    contentPrimaryUomQty: decimal('content_primary_uom_qty', { precision: 12, scale: 3, mode: 'number' }),
     isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
     confirmation: purchaseConfirmationEnum('confirmation').notNull().default('NONE'),
     invoicing: purchaseInvoicingEnum('invoicing').notNull().default('SUPPLIER_INVOICE'),
@@ -204,6 +208,7 @@ export const purchaseOrderItems = commerceSchema.table(
     // The supplier item's own price when it is in another currency than the PO; unit_price is its conversion
     sourceCurrencyCode: varchar('source_currency_code', { length: 3 }),
     sourceUnitPrice: bigint('source_unit_price', { mode: 'bigint' }),
+    sourceContentUnitPrice: bigint('source_content_unit_price', { mode: 'bigint' }),
   },
   (table) => [
     unique('uq_purchase_order_items_po_item_price')
@@ -213,10 +218,16 @@ export const purchaseOrderItems = commerceSchema.table(
         table.uomId,
         table.mrpId,
         table.unitPrice,
+        table.contentUnitPrice,
         table.schemeBuyQty,
         table.schemeFreeQty,
       )
       .nullsNotDistinct(),
+    check(
+      'purchase_order_items_content_price_chk',
+      sql`(${table.contentUomId} IS NULL AND ${table.contentUnitPrice} IS NULL AND ${table.contentUomQty} IS NULL AND ${table.contentPrimaryUomQty} IS NULL AND ${table.sourceContentUnitPrice} IS NULL)
+        OR (${table.contentUomId} IS NOT NULL AND ${table.contentUnitPrice} > 0 AND ${table.contentUomQty} > 0 AND ${table.contentPrimaryUomQty} > 0)`,
+    ),
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
     // What is on order for one item across sites (siteOnOrderByItem narrowed to an item) starts from its lines
     index('idx_purchase_order_items_item').on(table.inventoryItemId),

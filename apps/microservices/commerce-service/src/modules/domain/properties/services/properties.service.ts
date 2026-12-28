@@ -30,7 +30,7 @@ import type { PropertyValuesChangeDto } from '../dto/entity/property-values-chan
 import type { CreatePropertyDto } from '../dto/request/create-property.dto';
 import type { UpdatePropertyDto } from '../dto/request/update-property.dto';
 import type { PropertyListValueInputDto, UpsertPropertyValuesDto } from '../dto/request/upsert-property-values.dto';
-import { PropertiesDomainRepository, type PropertyUnitGroup } from '../repositories/properties.repository';
+import { PropertiesDomainRepository } from '../repositories/properties.repository';
 import { PropertyAllowedNumbersDomainRepository } from '../repositories/property-allowed-numbers.repository';
 import { PropertyValuesDomainRepository } from '../repositories/property-values.repository';
 
@@ -61,9 +61,12 @@ export class PropertiesDomainService {
   ) {}
 
   // Creates a property of the organization
-  async create(data: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
+  async create(
+    data: Omit<CreatePropertyDto, 'measure'>,
+    unitGroup: { id: string; name: string } | null,
+  ): Promise<CreateResponseDto<CreatedPropertyDto>> {
     await this.assertKeysFree(data.name, data.code);
-    const unitGroup = await this.requireUnitGroup(data);
+    this.assertMeasureFits(data.type, unitGroup !== null);
     const decimalPlaces = this.decimalPlacesOf(data);
     this.assertMultiValuedFits(data.type, data.isMultiValued);
     const booleanLabels = this.booleanLabelsOf(data);
@@ -74,7 +77,7 @@ export class PropertiesDomainService {
       name: data.name,
       description: data.description,
       type: data.type,
-      uomDimensionId: unitGroup?.id,
+      measureId: unitGroup?.id,
       decimalPlaces,
       isMultiValued: data.isMultiValued,
       trueLabel: booleanLabels?.trueLabel,
@@ -92,7 +95,7 @@ export class PropertiesDomainService {
         id: property.id,
         code: property.code,
         type: property.type,
-        unitGroup: unitGroup ? { id: unitGroup.id, name: unitGroup.name } : null,
+        unitGroup,
       },
     };
   }
@@ -293,7 +296,7 @@ export class PropertiesDomainService {
         allowed: {
           code: properties.code,
           type: properties.type,
-          uomDimensionId: properties.uomDimensionId,
+          measureId: properties.measureId,
           decimalPlaces: properties.decimalPlaces,
           isMultiValued: properties.isMultiValued,
           allowsOtherValues: properties.allowsOtherValues,
@@ -418,25 +421,13 @@ export class PropertiesDomainService {
   }
 
   // Returns the physical unit group a number property measures in, refusing one on any other type
-  private async requireUnitGroup(data: CreatePropertyDto): Promise<PropertyUnitGroup | undefined> {
-    if (data.uomDimensionId === undefined) return undefined;
-    if (data.type !== PropertyTypeValues.NUMBER) {
-      throw new BadRequestException({
-        label: 'Unit Group Not Allowed',
-        detail: 'Only a number property measures in a unit group.',
-        errors: [{ field: 'uomDimensionId', message: 'Only for number properties' }],
-      });
-    }
-    const unitGroup = await this.repository.findUnitGroup(data.uomDimensionId);
-    if (!unitGroup) throw new NotFoundException('Unit group not found.');
-    if (!unitGroup.isPhysical) {
-      throw new BadRequestException({
-        label: 'Unit Group Not Physical',
-        detail: `${unitGroup.name} has no single base unit, so its units cannot be compared. Pick a physical unit group.`,
-        errors: [{ field: 'uomDimensionId', message: 'Pick a physical unit group' }],
-      });
-    }
-    return unitGroup;
+  private assertMeasureFits(type: PropertyType, hasMeasure: boolean): void {
+    if (!hasMeasure || type === PropertyTypeValues.NUMBER) return;
+    throw new BadRequestException({
+      label: 'Measure Not Allowed',
+      detail: 'Only a number property has a measure.',
+      errors: [{ field: 'measure', message: 'Only for number properties' }],
+    });
   }
 
   // Returns a new property's decimal places: required on a number, refused on any other type
@@ -615,19 +606,19 @@ export class PropertiesDomainService {
         errors: [{ field, message: `At most ${pluralize('decimal place', property.decimalPlaces, true)}` }],
       });
     }
-    if ((property.uomDimensionId !== null) !== (input.unit !== null)) {
+    if ((property.measureId !== null) !== (input.unit !== null)) {
       throw new BadRequestException({
         label: input.unit ? 'Unit Not Allowed' : 'Unit Required',
         detail: input.unit
           ? `"${property.name}" is a plain number with no unit.`
-          : `Pick the unit of "${property.name}"${property.unitGroupName ? `, one of ${property.unitGroupName}` : ''}.`,
+          : `Pick the unit of "${property.name}"${property.measureName ? `, one of ${property.measureName}` : ''}.`,
         errors: [{ field, message: input.unit ? 'No unit on this property' : 'Unit is required' }],
       });
     }
-    if (input.unit && input.unit.dimensionId !== property.uomDimensionId) {
+    if (input.unit && input.unit.measureId !== property.measureId) {
       throw new BadRequestException({
         label: 'Wrong Unit',
-        detail: `Pick a unit of ${property.unitGroupName}, the unit group "${property.name}" measures in.`,
+        detail: `Pick a unit of ${property.measureName}, the measure of "${property.name}".`,
         errors: [{ field, message: 'Not a unit of this property' }],
       });
     }
@@ -635,7 +626,13 @@ export class PropertiesDomainService {
       type: PropertyTypeValues.NUMBER,
       number: figure.toFixed(),
       uomId: input.unit ? input.unit.id : null,
-      baseNumber: (input.unit ? figure.times(input.unit.baseUnits).toDecimalPlaces(6) : figure).toFixed(),
+      baseNumber: (input.unit
+        ? figure
+            .plus(input.unit.baseOffset ?? 0)
+            .times(input.unit.baseUnits)
+            .toDecimalPlaces(6)
+        : figure
+      ).toFixed(),
     };
   }
 }

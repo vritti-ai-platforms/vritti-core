@@ -30,7 +30,7 @@ export interface ValuedProperty {
   propertyId: string;
   name: string;
   type: PropertyType;
-  uomDimensionId: string | null;
+  measureId: string | null;
   allowsOtherValues: boolean;
   allowedNumberCount: number;
   trueLabel: string | null;
@@ -58,11 +58,11 @@ export function PropertyValuesForm<TVariables>({
   toVariables,
   onCancel,
 }: PropertyValuesFormProps<TVariables>) {
-  const { type, uomDimensionId, allowsOtherValues } = property;
+  const { type, measureId, allowsOtherValues } = property;
   const offersNumbers = property.allowedNumberCount > 0;
   const shape = useMemo(
-    () => ({ type, uomDimensionId, takesSeveral, offersNumbers, allowsOtherValues }),
-    [type, uomDimensionId, takesSeveral, offersNumbers, allowsOtherValues],
+    () => ({ type, measureId, takesSeveral, offersNumbers, allowsOtherValues }),
+    [type, measureId, takesSeveral, offersNumbers, allowsOtherValues],
   );
   const schema = useMemo(() => buildPropertyValuesSchema(shape), [shape]);
   const form = useForm<PropertyValuesFormData>({
@@ -140,9 +140,7 @@ export function PropertyValuesForm<TVariables>({
                 label={offersNumbers ? 'Another Number' : property.name}
                 placeholder="e.g. 1.5"
               />
-              {uomDimensionId !== null && (
-                <UomSelector name={`numbers.${index}.uomId`} label="Unit" dimensionId={uomDimensionId} />
-              )}
+              {measureId !== null && <UomSelector name={`numbers.${index}.uomId`} label="Unit" measureId={measureId} />}
               <Button
                 type="button"
                 variant="ghost"

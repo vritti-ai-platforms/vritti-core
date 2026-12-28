@@ -33,7 +33,7 @@ core-server and commerce-service, and nx `^build` for commerce-mf).
 
 ## Rules
 
-- **Actions** are `'<record type in snake_case>.<verb in past tense>'` (`purchase.items_added`, `uom_dimension.made_physical`)
+- **Actions** are `'<record type in snake_case>.<verb in past tense>'` (`purchase.items_added`, `uom.turned_on`)
   — the platform's check constraint refuses an action that doesn't start with its record type. Use the `…Values` const,
   never a string literal.
 - **Params** carry what the message needs and nothing the record can be asked for later; references are `ActivityRef`

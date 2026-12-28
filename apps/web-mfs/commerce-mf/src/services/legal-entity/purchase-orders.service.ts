@@ -292,6 +292,13 @@ export function updatePurchaseOrderDeliveryCost({
     .then((r) => r.data);
 }
 
+// Works a purchase order's delivery costs out again, with the weights, volumes and conversions its items have now
+export function workOutDeliveryCostsAgain(id: string): Promise<SuccessResponse> {
+  return axios
+    .post<SuccessResponse>(`commerce-api/le/purchase-orders/${id}/delivery-costs/work-out-again`)
+    .then((r) => r.data);
+}
+
 // Names who is paid what a goods receipt took of a delivery cost
 export function setDeliveryCostReceiptPayee({
   id,

@@ -10,7 +10,7 @@ const size = {
   code: 'size',
   name: 'Size',
   type: PropertyTypeValues.VALUE_LIST,
-  uomDimensionId: null,
+  measureId: null,
   decimalPlaces: null,
   isMultiValued: false,
   allowsOtherValues: true,

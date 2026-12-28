@@ -10,21 +10,16 @@ const qtyField = zodNumericField({ required: 'Value is required', positive: true
 const ratioOneSideIsOne = (v: { primaryUomQty: number; uomQty: number }) => v.primaryUomQty === 1 || v.uomQty === 1;
 const RATIO_RULE = { message: 'One side of the ratio must be 1 (e.g. 1:10 or 50:1).', path: ['uomQty'] };
 
-// CREATE — pick the alternative UOM + the ratio pair. UPDATE — ratio only (the UOM can't change).
-export const createUomConversionSchema = z
-  .object({
-    uomId: z.string().min(1, 'Select a unit').uuid('Select a unit'),
-    primaryUomQty: qtyField,
-    uomQty: qtyField,
-  })
-  .refine(ratioOneSideIsOne, RATIO_RULE);
+// Pick the alternative UOM + the ratio pair; an edit changes the ratio only. The usual size of a unit measured on every
+// batch takes any two numbers, as 10 wheels = 103 kg
+export function buildUomConversionSchema({ measuredByBatch }: { measuredByBatch: boolean }) {
+  return z
+    .object({
+      uomId: z.string().min(1, 'Select a unit').uuid('Select a unit'),
+      primaryUomQty: qtyField,
+      uomQty: qtyField,
+    })
+    .refine((values) => measuredByBatch || ratioOneSideIsOne(values), RATIO_RULE);
+}
 
-export const updateUomConversionSchema = z
-  .object({
-    primaryUomQty: qtyField,
-    uomQty: qtyField,
-  })
-  .refine(ratioOneSideIsOne, RATIO_RULE);
-
-export type CreateUomConversionFormValues = z.infer<typeof createUomConversionSchema>;
-export type UpdateUomConversionFormValues = z.infer<typeof updateUomConversionSchema>;
+export type CreateUomConversionFormValues = z.infer<ReturnType<typeof buildUomConversionSchema>>;

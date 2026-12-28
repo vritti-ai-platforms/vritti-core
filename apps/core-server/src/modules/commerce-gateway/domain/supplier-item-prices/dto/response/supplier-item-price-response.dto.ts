@@ -1,3 +1,4 @@
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -7,6 +8,13 @@ export class PriceScaleResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'The unit price from that quantity up' })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => CurrencyAmountDto,
+    description: 'What the content costs from that quantity up, for a price of the content',
+    nullable: true,
+  })
+  contentUnitPrice: CurrencyAmountDto | null;
 }
 
 export class SupplierItemPriceResponseDto {
@@ -28,6 +36,13 @@ export class SupplierItemPriceResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price for this validity window' })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
 
   @ApiPropertyOptional({ description: 'Free-goods scheme buy qty', nullable: true })
   schemeBuyQty: number | null;

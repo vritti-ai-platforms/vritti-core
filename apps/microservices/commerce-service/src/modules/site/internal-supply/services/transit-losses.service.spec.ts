@@ -87,7 +87,7 @@ function setup(supplyingLegalEntityId: string) {
     } as unknown as CustomerBillingDomainService,
     { create: createCreditNote } as unknown as SalesCreditNotesDomainService,
     {
-      findItemRows: jest.fn().mockResolvedValue([{ id: 'di-1', purchaseOrderItemId: 'poi-1' }]),
+      findItemRows: jest.fn().mockResolvedValue([{ id: 'di-1', purchaseOrderItemId: 'poi-1', packUomId: null }]),
     } as unknown as OutboundDeliveriesDomainService,
     { findLegalEntityFiscalYearStart: jest.fn().mockResolvedValue(4) } as unknown as PartiesDomainService,
     { runAtSite } as unknown as SiteWorkspacesDomainService,

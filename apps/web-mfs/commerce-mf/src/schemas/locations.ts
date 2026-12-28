@@ -135,6 +135,10 @@ export interface LocationItemRow {
   uomSymbol: string;
   totalQuantity: number;
   availableQuantity: number;
+  // Whole pieces, for stock counted in pieces of its own weight
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   totalValue: CurrencyValue | null;
   batchCount: number;
   display: Record<'totalQuantity' | 'availableQuantity', DisplayQuantity | null>;
@@ -146,6 +150,9 @@ export interface LocationItemQuantRow {
   expiryDate: string | null;
   quantity: number;
   availableQuantity: number;
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   unitCost: CurrencyValue | null;
   quantValue: CurrencyValue | null;
   display: Record<'quantity' | 'availableQuantity', DisplayQuantity | null>;

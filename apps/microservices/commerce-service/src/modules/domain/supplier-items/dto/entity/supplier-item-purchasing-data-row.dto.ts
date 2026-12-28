@@ -26,6 +26,7 @@ export class SupplierItemPurchasingDataRowDto {
   inventoryItemName: string;
   uomId: string;
   uomSymbol: string;
+  uomDecimals: number;
   // The item's display unit, and the price in force in it; the same as unitPrice when the supplier sells in that unit
   displayUomId: string;
   displayUomSymbol: string;
@@ -41,14 +42,19 @@ export class SupplierItemPurchasingDataRowDto {
   leadTimeScope: PurchasingDataScope;
   minOrderQuantity: number | null;
   minOrderScope: PurchasingDataScope;
+  // The step the supplier sells in; no organization default
+  orderMultiple: number | null;
+  orderMultipleScope: PurchasingDataScope;
   // What each value falls back to when the site sets none, and the scope that comes from
   fallbackLeadTimeDays: number | null;
   fallbackMinOrderQuantity: number | null;
   fallbackLeadTimeScope: PurchasingDataScope;
   fallbackMinOrderScope: PurchasingDataScope;
+  fallbackOrderMultiple: number | null;
+  fallbackOrderMultipleScope: PurchasingDataScope;
   hasOwnValues: boolean;
 
-  // One of the supplier's items at one site with the lead time and minimum order in force there, the scope each comes
+  // One of the supplier's items at one site with the lead time, minimum order and order multiple in force there, the scope each comes
   // from and what each falls back to, and its price also per the item's display unit
   static fromRow(row: PurchasingDataRow, unitFactor: ItemUnitFactor): SupplierItemPurchasingDataRowDto {
     const dto = new SupplierItemPurchasingDataRowDto();
@@ -60,6 +66,7 @@ export class SupplierItemPurchasingDataRowDto {
     dto.inventoryItemName = row.inventoryItemName;
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
+    dto.uomDecimals = row.uomDecimals;
     dto.displayUomId = row.displayUomId;
     dto.displayUomSymbol = row.displayUomSymbol;
     dto.supplierItemCode = row.supplierItemCode;
@@ -71,10 +78,14 @@ export class SupplierItemPurchasingDataRowDto {
     dto.leadTimeScope = row.leadTimeScope;
     dto.minOrderQuantity = row.minOrderQuantity;
     dto.minOrderScope = row.minOrderScope;
+    dto.orderMultiple = row.orderMultiple;
+    dto.orderMultipleScope = row.orderMultipleScope;
     dto.fallbackLeadTimeDays = row.fallbackLeadTimeDays;
     dto.fallbackMinOrderQuantity = row.fallbackMinOrderQuantity;
     dto.fallbackLeadTimeScope = row.fallbackLeadTimeScope;
     dto.fallbackMinOrderScope = row.fallbackMinOrderScope;
+    dto.fallbackOrderMultiple = row.fallbackOrderMultiple;
+    dto.fallbackOrderMultipleScope = row.fallbackOrderMultipleScope;
     dto.hasOwnValues = row.hasOwnValues;
     return dto;
   }

@@ -37,8 +37,8 @@ export class PurchaseItemViewResponseDto extends PurchaseItemResponseDto {
   @ApiProperty({ description: "The item's tax class" })
   taxClassName: string;
 
-  @ApiProperty({ description: "Whether the item's primary unit can be counted in fractions" })
-  primaryUomAllowDecimal: boolean;
+  @ApiProperty({ description: "How many decimals a quantity in the item's stock unit may have" })
+  primaryUomDecimals: number;
 
   @ApiProperty({
     type: [PurchaseItemProblemResponseDto],

@@ -4,20 +4,18 @@ import type { NormalizedRefund } from '@domain/gateways/gateway-transport';
 import { PaymentIntentDto } from '@domain/payment-intents/dto/entity/payment-intent.dto';
 import { PaymentIntentsDomainRepository } from '@domain/payment-intents/repositories/payment-intents.repository';
 import { PaymentIntentsDomainService } from '@domain/payment-intents/services/payment-intents.service';
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import { PaymentEventTypeValues, type PaymentIntent, PaymentIntentStatusValues } from '@/db/schema';
 import { PaymentIntentsEventsService } from '../../events/services/payment-intents-events.service';
 import type { IntentWithEvents } from '../../intent-with-events';
 import type { RefundPaymentIntentDto } from '../dto/request/refund-payment-intent.dto';
+import { refusalReason } from '../refund-refusal';
+import { PaymentIntentsPartRefundsService } from './payment-intents-part-refunds.service';
 
 // What a refund can be asked for: a received payment, or one whose last refund failed
 const REFUNDABLE = [PaymentIntentStatusValues.SUCCEEDED, PaymentIntentStatusValues.REFUND_FAILED];
-
-// Client errors that can clear on their own (auth or context glitches, timeouts, throttling): the refund is worth
-// asking again, so they do not mark it failed
-const TRANSIENT_CLIENT_STATUSES = new Set([401, 403, 408, 425, 429]);
 
 // A refund's state in the gateways' words, as `refund` answers it
 const REFUND_STATUS_WORD = { REFUND_PENDING: 'pending', REFUNDED: 'processed' } as const;
@@ -36,9 +34,10 @@ export class PaymentIntentsRefundsService {
     private readonly intentsService: PaymentIntentsDomainService,
     private readonly eventsService: PaymentIntentsEventsService,
     private readonly configs: GatewayConfigsDomainService,
+    private readonly partRefunds: PaymentIntentsPartRefundsService,
   ) {}
 
-  // Asks the gateway to refund a received payment in full. The intent becomes REFUND_PENDING (REFUNDED when the gateway
+  // Asks the gateway to refund a received payment in full, less any part of it already refunded. The intent becomes REFUND_PENDING (REFUNDED when the gateway
   // settles it at once) until the gateway's refund webhook, or `syncRefund`, says processed or failed. A refund the
   // gateway refuses outright — or cannot make at all — marks the intent REFUND_FAILED with the reason before the
   // refusal is thrown on, so it is never left looking as if a refund were under way; a failed refund may be asked
@@ -60,6 +59,13 @@ export class PaymentIntentsRefundsService {
         detail: 'Only a received payment, or one whose refund failed, can be refunded.',
       });
     }
+    const refundedInParts = await this.partRefunds.findRefundedAmount(intent.id);
+    if (refundedInParts >= intent.amount) {
+      throw new BadRequestException({
+        label: 'Nothing To Refund',
+        detail: 'All of this payment has already been refunded in parts.',
+      });
+    }
     const transport = this.registry.resolve(intent.gatewayCode);
     if (!transport.refundPayment) {
       const detail = `Refunds through ${intent.gatewayCode} are not supported yet.`;
@@ -72,7 +78,7 @@ export class PaymentIntentsRefundsService {
       result = await transport.refundPayment(credentials, {
         providerPaymentId: intent.providerPaymentId,
         providerOrderId: intent.providerOrderId,
-        amount: intent.amount,
+        amount: intent.amount - refundedInParts,
         refundId: refundIdFor(intent.id),
       });
     } catch (error: unknown) {
@@ -102,7 +108,8 @@ export class PaymentIntentsRefundsService {
     return result;
   }
 
-  // Applies a refund the gateway reported (its webhook, or `syncRefund`) to the intent whose payment it refunds:
+  // Applies a refund the gateway reported (its webhook, or `syncRefund`) to the intent whose payment it refunds, or to
+  // the part of it asked for:
   // processed → REFUNDED, failed → REFUND_FAILED, pending → REFUND_PENDING (a refund made in the gateway's dashboard).
   // Null when no intent of this platform owns the payment
   async applyRefund(refund: NormalizedRefund): Promise<IntentWithEvents | null> {
@@ -111,11 +118,15 @@ export class PaymentIntentsRefundsService {
     const result = await this.database.runInTransaction(async (): Promise<IntentWithEvents> => {
       const intent = await this.intentsService.lock(found.id);
       const unchanged = { intent: PaymentIntentDto.from(intent), events: [] };
+      if (intent.refundReference !== refund.providerRefundId && (await this.partRefunds.apply(intent, refund))) {
+        return unchanged;
+      }
       // Another refund of the same payment than the one asked for is applied only when none was asked for
       if (intent.refundReference && intent.refundReference !== refund.providerRefundId) return unchanged;
       // A refund of part of the payment (made in the gateway's dashboard) does not return the payment: the intent
       // stays as it is rather than read as refunded in full
-      if (refund.amount !== null && refund.amount < intent.amount) {
+      const owed = intent.amount - (await this.partRefunds.findRefundedAmount(intent.id));
+      if (refund.amount !== null && refund.amount < owed) {
         this.logger.warn(
           `Refund ${refund.providerRefundId} returns ${refund.amount} of intent ${intent.id}'s ${intent.amount} — a partial refund, left unrecorded`,
         );
@@ -214,15 +225,4 @@ export class PaymentIntentsRefundsService {
 // digits and underscores a gateway takes. New on every attempt, so a retry after a failed refund is a new refund
 function refundIdFor(intentId: string): string {
   return `rf_${intentId.replaceAll('-', '').slice(0, 26)}_${Date.now().toString(36)}`;
-}
-
-// Why a refund was refused for good, or null when the failure may pass (the gateway unreachable or erroring, a
-// throttle, an auth glitch) and the refund should simply be asked again
-function refusalReason(error: unknown): string | null {
-  if (!(error instanceof HttpException)) return null;
-  const status = error.getStatus();
-  if (status < 400 || status >= 500 || TRANSIENT_CLIENT_STATUSES.has(status)) return null;
-  const response = error.getResponse();
-  const detail = typeof response === 'object' && response !== null ? (response as { detail?: unknown }).detail : null;
-  return typeof detail === 'string' && detail ? detail : error.message;
 }

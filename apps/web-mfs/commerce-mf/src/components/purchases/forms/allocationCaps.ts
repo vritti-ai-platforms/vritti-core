@@ -1,15 +1,19 @@
 import Decimal from '@vritti/quantum-ui/decimal';
 import { type QuantityUnit, unitSize } from '@vritti/quantum-ui/QuantityField';
 import type { ItemUnits } from '@/components/inventory-items/useItemUnits';
-import { type AllocationLimit, type AllocationSchemeInput, allocationMax } from '@/schemas/purchases';
+import {
+  type AllocationLimit,
+  type AllocationSchemeInput,
+  allocationMax,
+  type PurchaseItemOrderMultiple,
+} from '@/schemas/purchases';
 import { computeFreeQty } from '@/utils/freeQty';
 
 interface AllocationCapsOptions {
   uomId: string | undefined;
   primaryQty: number | undefined;
-  neededPrimaryQty: number;
-  // What the item's other allocations cover, free goods included
-  otherPrimaryQty: number;
+  // What bounds the allocation, from allocationLimit
+  limit: AllocationLimit;
   // The scheme being entered, whose free goods count toward the need
   scheme: AllocationSchemeInput;
 }
@@ -26,12 +30,12 @@ export interface AllocationCaps {
 }
 
 // Works out what an allocation may take in the unit it reads in: the most of that unit whose paid quantity and the free
-// goods its scheme brings reach what the item still needs beyond its other allocations — whole units for a pack, exact
-// where the unit takes decimals — in that unit and the primary unit, the primary quantity that fills it, the entered
+// goods its scheme brings reach what the item still needs beyond its other allocations — whole units for a pack, at the
+// decimals the unit takes otherwise, up to the supplier's next order multiple — in that unit and the primary unit, the primary quantity that fills it, the entered
 // quantity in that unit and the free goods it brings
 export function allocationCaps(
   units: ItemUnits,
-  { uomId, primaryQty, neededPrimaryQty, otherPrimaryQty, scheme }: AllocationCapsOptions,
+  { uomId, primaryQty, limit, scheme }: AllocationCapsOptions,
 ): AllocationCaps {
   const anchor = units.unitById(uomId ?? units.defaultUnitId);
   if (!anchor) {
@@ -44,12 +48,7 @@ export function allocationCaps(
       freePrimaryQty: 0,
     };
   }
-  const max = allocationMax(
-    anchor,
-    units.primaryUnitId,
-    allocationLimit(units, neededPrimaryQty, otherPrimaryQty),
-    scheme,
-  );
+  const max = allocationMax(anchor, units.primaryUnitId, limit, scheme);
   const uomQty =
     primaryQty == null ? undefined : new Decimal(primaryQty).div(unitSize(anchor)).toDecimalPlaces(3).toNumber();
   const freeQty = computeFreeQty(uomQty, scheme.schemeBuyQty, scheme.schemeFreeQty, scheme.hasScheme);
@@ -63,12 +62,16 @@ export function allocationCaps(
   };
 }
 
-// What bounds an allocation of the item: what it still needs beyond its other allocations, and whether its primary unit
-// takes decimals — for the form's schema and its caps alike
-export function allocationLimit(units: ItemUnits, neededPrimaryQty: number, otherPrimaryQty: number): AllocationLimit {
+// What bounds an allocation of the item: what it still needs beyond what its other allocations cover, free goods
+// included, and the step its supplier sells each unit in — for the form's schema and its caps alike
+export function allocationLimit(
+  neededPrimaryQty: number,
+  otherPrimaryQty: number,
+  orderMultiples: PurchaseItemOrderMultiple[] | undefined,
+): AllocationLimit {
   return {
     leftPrimaryQty: Decimal.max(0, new Decimal(neededPrimaryQty).minus(otherPrimaryQty)).toNumber(),
-    allowDecimal: units.allowDecimal,
+    orderMultiples: orderMultiples ?? [],
   };
 }
 

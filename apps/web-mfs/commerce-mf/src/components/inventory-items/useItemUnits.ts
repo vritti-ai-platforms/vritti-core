@@ -14,7 +14,6 @@ export interface ItemUnits {
   displayUnitId: string | undefined;
   // The item's display unit where it is allowed, else the smallest unit allowed
   defaultUnitId: string | undefined;
-  allowDecimal: boolean;
   cascade: boolean;
   loading: boolean;
   // One of the units allowed
@@ -30,7 +29,6 @@ export const NO_ITEM_UNITS: ItemUnits = {
   primaryUnitId: '',
   displayUnitId: undefined,
   defaultUnitId: undefined,
-  allowDecimal: false,
   cascade: false,
   loading: true,
   unitById: () => undefined,
@@ -50,6 +48,7 @@ export function useItemUnits(inventoryItemId: string | undefined, uomIds?: strin
       primaryUomQty: unit.primaryUomQty,
       uomQty: unit.uomQty,
       isPack: unit.isPack,
+      decimals: unit.decimals,
     }));
     const units = itemUnits.filter((unit) => unit.id === primaryUnitId || isAllowed(unit));
     const allowedUnits = itemUnits.filter(isAllowed);
@@ -64,7 +63,6 @@ export function useItemUnits(inventoryItemId: string | undefined, uomIds?: strin
       primaryUnitId,
       displayUnitId: data?.displayUomId,
       defaultUnitId: defaultUnit?.id,
-      allowDecimal: data?.primaryUomAllowDecimal ?? false,
       cascade: data?.cascadeUnits ?? false,
       loading: isLoading,
       unitById: (uomId) => allowedUnits.find((unit) => unit.id === uomId),

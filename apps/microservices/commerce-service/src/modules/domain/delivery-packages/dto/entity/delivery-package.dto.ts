@@ -8,6 +8,9 @@ export interface PackedStockSource {
   lotNumber: string | null;
   serialNumber: string | null;
   uomSymbol: string | null;
+  quantity: number;
+  packQty: number | null;
+  packUomSymbol: string | null;
 }
 
 export interface MaterialSource {
@@ -25,6 +28,8 @@ export class DeliveryPackageItemDto {
   serialNumber: string | null;
   quantity: number;
   uomSymbol: string | null;
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
 
   // Maps a packed row and the pick it came from to a DTO
   static from(item: DeliveryPackageItem, pick: PackedStockSource | undefined): DeliveryPackageItemDto {
@@ -37,7 +42,12 @@ export class DeliveryPackageItemDto {
     dto.lotNumber = pick?.lotNumber ?? null;
     dto.serialNumber = pick?.serialNumber ?? null;
     dto.quantity = item.quantity;
-    dto.uomSymbol = pick?.uomSymbol ?? null;
+    dto.uomSymbol = pick?.packUomSymbol ?? pick?.uomSymbol ?? null;
+    // A pick of several pieces may sit in several packages, each holding its share of what they weigh
+    dto.weighedQuantity = pick?.packQty
+      ? new Decimal(pick.quantity).times(item.quantity).dividedBy(pick.packQty).toDecimalPlaces(3).toNumber()
+      : null;
+    dto.weighedUomSymbol = pick?.packQty ? pick.uomSymbol : null;
     return dto;
   }
 }
@@ -49,7 +59,7 @@ export class DeliveryPackageMaterialDto {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
-  allowDecimal: boolean;
+  decimals: number;
   fromType: boolean;
   sourceLocationId: string | null;
   sourceLocationName: string | null;
@@ -63,7 +73,7 @@ export class DeliveryPackageMaterialDto {
     dto.sku = row.sku;
     dto.quantity = row.quantity;
     dto.uomSymbol = row.uomSymbol;
-    dto.allowDecimal = row.allowDecimal ?? false;
+    dto.decimals = row.decimals ?? 0;
     dto.fromType = row.fromType;
     dto.sourceLocationId = source?.locationId ?? null;
     dto.sourceLocationName = source?.locationName ?? null;

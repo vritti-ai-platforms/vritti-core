@@ -1,5 +1,6 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
+import type { ContentPrice } from '@/schemas/batch-size';
 
 export interface ReceiveWithInvoiceTableLine {
   inventoryItemName?: string;
@@ -9,6 +10,9 @@ export interface ReceiveWithInvoiceTableLine {
   quantity: number;
   freeQty: number;
   unitPrice?: CurrencyValue;
+  // For a price of what the goods hold: that price, and how much of it the line has
+  contentPrice?: ContentPrice | null;
+  contentQty?: number | null;
   discountAmount?: CurrencyValue | null;
   taxAmount?: CurrencyValue | null;
   lotNumber?: string | null;
@@ -27,8 +31,9 @@ function amountOf(amount: CurrencyValue | null | undefined): Decimal {
   return new Decimal(amount?.value || 0);
 }
 
-// A line's invoiced amount before discount and tax: quantity times unit price
+// A line's invoiced amount before discount and tax: its quantity, or how much of the content it has, times its price
 function grossOf(line: ReceiveWithInvoiceTableLine): Decimal {
+  if (line.contentPrice) return amountOf(line.contentPrice.unitPrice).times(line.contentQty ?? 0);
   return amountOf(line.unitPrice).times(line.quantity);
 }
 

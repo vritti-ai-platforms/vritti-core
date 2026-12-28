@@ -22,7 +22,9 @@ import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../../bindings';
 import { ChangeConversionRateDialog } from '../../forms/ChangeConversionRateDialog';
 import { linesLockedReason } from '../line-items/LineItemsTab';
+import { CostAmountField } from './CostAmountField';
 import { AddDeliveryCostDialog, ChangeReceiptPayeeDialog, EditDeliveryCostDialog } from './DeliveryCostDialogs';
+import { MissingCostBasisAlert } from './MissingCostBasisAlert';
 
 interface DeliveryCostsTabProps {
   binding: PurchaseOrdersBinding;
@@ -37,7 +39,9 @@ function notCountedText(cost: PurchaseOrderDeliveryCost): string {
   if (cost.calculation === DeliveryCostCalculationValues.PER_QUANTITY) return `Cannot be counted in ${cost.uomSymbol}`;
   return cost.calculation === DeliveryCostCalculationValues.PER_VOLUME
     ? 'The item has no volume'
-    : 'The item has no weight';
+    : cost.calculation === DeliveryCostCalculationValues.PER_NET_WEIGHT
+      ? 'The item has no net weight'
+      : 'The item has no weight';
 }
 
 // Where a cost on the order came from, in a few words
@@ -85,15 +89,22 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
 
   return (
     <div className="flex flex-col gap-6">
+      {data && data.missing.length > 0 && (
+        <MissingCostBasisAlert
+          binding={binding}
+          purchaseOrderId={purchaseOrder.id}
+          missing={data.missing}
+          lockedReason={lockedReason}
+        />
+      )}
       {data && (
         <Card>
           <CardContent className="grid grid-cols-2 gap-6 pt-6 md:grid-cols-4">
             <DetailField label="Goods" type="currency" value={data.goodsAmount} />
-            <DetailField label="Freight" type="currency" value={data.freightAmount} />
-            <DetailField label="Customs" type="currency" value={data.customsAmount} />
-            <DetailField
+            <CostAmountField label="Freight" value={data.freightAmount} />
+            <CostAmountField label="Customs" value={data.customsAmount} />
+            <CostAmountField
               label="Total"
-              type="currency"
               value={data.totalAmount}
               exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)}
             />
@@ -138,7 +149,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                   </span>
                 </div>
                 <div className="flex items-start gap-6">
-                  <DetailField label="On the Order" type="currency" value={cost.value} />
+                  <CostAmountField label="On the Order" value={cost.value} />
                   <DetailField label="Received" type="currency" value={cost.receivedValue} />
                   <DetailField label="Invoiced" type="currency" value={cost.invoicedValue} />
                   {!binding.receiveOnly && (
@@ -205,7 +216,11 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                               : `${fmt.number(line.basisQuantity).primary} ${cost.uomSymbol}`}
                           </span>
                         )}
-                        <span className="font-mono">{fmt.currency(line.value).primary}</span>
+                        {line.value === null ? (
+                          <span className="text-muted-foreground">Not known yet</span>
+                        ) : (
+                          <span className="font-mono">{fmt.currency(line.value).primary}</span>
+                        )}
                       </span>
                     </li>
                   ))}

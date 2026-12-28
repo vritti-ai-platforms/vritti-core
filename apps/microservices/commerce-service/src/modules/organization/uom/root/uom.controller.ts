@@ -1,9 +1,10 @@
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
 import { CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
+import { StandardUnitDto } from '@domain/uom/dto/request/standard-unit.dto';
+import { UomListQueryDto } from '@domain/uom/dto/request/uom-list-query.dto';
 import { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
-import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OrgUomService } from './services/org-uom.service';
 
@@ -13,62 +14,52 @@ export class UomController {
 
   constructor(private readonly orgUomService: OrgUomService) {}
 
-  // Creates a new UOM
+  // Creates a unit of the organization's own
   @MessagePattern({ cmd: 'org.uom.create' })
-  async create(@Payload() dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
-    this.logger.log(`uom.create — name: ${dto.name}, symbol: ${dto.symbol}`);
+  create(@Payload() dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
+    this.logger.log(`org.uom.create — name: ${dto.name}, symbol: ${dto.symbol}`);
     return this.orgUomService.create(dto);
   }
 
-  // Updates a UOM by ID
+  // Updates a unit by ID
   @MessagePattern({ cmd: 'org.uom.update' })
-  async update(@Payload() dto: UpdateUomDto): Promise<SuccessResponseDto> {
-    this.logger.log(`uom.update — id: ${dto.id}`);
+  update(@Payload() dto: UpdateUomDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.uom.update — id: ${dto.id}`);
     return this.orgUomService.update(dto);
   }
 
-  // Finds a UOM by ID
+  // Turns a unit of the standard list on
+  @MessagePattern({ cmd: 'org.uom.turnOn' })
+  turnOn(@Payload() dto: StandardUnitDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.uom.turnOn — unCode: ${dto.unCode}`);
+    return this.orgUomService.turnOn(dto.unCode);
+  }
+
+  // Turns a unit of the standard list off
+  @MessagePattern({ cmd: 'org.uom.turnOff' })
+  turnOff(@Payload() dto: StandardUnitDto): Promise<SuccessResponseDto> {
+    this.logger.log(`org.uom.turnOff — unCode: ${dto.unCode}`);
+    return this.orgUomService.turnOff(dto.unCode);
+  }
+
+  // Finds a unit by ID
   @MessagePattern({ cmd: 'org.uom.findById' })
-  async findById(@Payload() data: { id: string }): Promise<UomDto> {
-    this.logger.log(`uom.findById — id: ${data.id}`);
+  findById(@Payload() data: { id: string }): Promise<UomDto> {
+    this.logger.log(`org.uom.findById — id: ${data.id}`);
     return this.orgUomService.findById(data.id);
   }
 
-  // Returns paginated UOMs for the data table (scoped to a dimension)
-  @MessagePattern({ cmd: 'org.uom.table' })
-  async table(@Payload() state: TableState & { dimensionId: string }): Promise<{ result: UomDto[]; count: number }> {
-    this.logger.log(`uom.table — dimensionId: ${state.dimensionId}`);
-    return this.orgUomService.findForTable(state);
+  // Returns a measure's units, or the packing units: those the organization has and those it can turn on
+  @MessagePattern({ cmd: 'org.uom.list' })
+  list(@Payload() query: UomListQueryDto): Promise<UomDto[]> {
+    this.logger.log(`org.uom.list — measure: ${query.measure}`);
+    return this.orgUomService.list(query.measure);
   }
 
-  // Returns a keyset/cursor Relay connection of a dimension's units for the mobile infinite feed
-  @MessagePattern({ cmd: 'org.uom.feed' })
-  async feed(@Payload() data: { dimensionId: string; limit?: number; cursor?: string }): Promise<{
-    edges: { cursor: string; node: UomDto }[];
-    pageInfo: { hasNextPage: boolean; endCursor: string | null };
-  }> {
-    this.logger.log(`uom.feed — dimensionId: ${data.dimensionId}`);
-    return this.orgUomService.findForFeed(data);
-  }
-
-  // Returns base units, optionally filtered by search
-  @MessagePattern({ cmd: 'org.uom.base' })
-  async base(@Payload() data: { search?: string }): Promise<UomDto[]> {
-    this.logger.log('uom.base');
-    return this.orgUomService.findBaseUnits(data.search);
-  }
-
-  // Returns derived units for a given base unit
-  @MessagePattern({ cmd: 'org.uom.derived' })
-  async derived(@Payload() data: { baseUnitId: string }): Promise<UomDto[]> {
-    this.logger.log(`uom.derived — baseUnitId: ${data.baseUnitId}`);
-    return this.orgUomService.findDerivedUnits(data.baseUnitId);
-  }
-
-  // Deletes a UOM by ID
+  // Deletes a unit of the organization's own by ID
   @MessagePattern({ cmd: 'org.uom.delete' })
-  async delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
-    this.logger.log(`uom.delete — id: ${data.id}`);
+  delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
+    this.logger.log(`org.uom.delete — id: ${data.id}`);
     return this.orgUomService.delete(data.id);
   }
 }

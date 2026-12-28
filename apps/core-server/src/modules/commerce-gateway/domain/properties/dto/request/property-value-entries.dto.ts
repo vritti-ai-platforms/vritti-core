@@ -51,7 +51,7 @@ export class PropertyValueEntriesDto {
 
   @ApiPropertyOptional({
     description:
-      'NUMBER: the figures held as typed, each with its unit where the property measures in a unit group; refused when the property takes only the numbers it offers',
+      'NUMBER: the figures held as typed, each with its unit where the property has a measure; refused when the property takes only the numbers it offers',
     type: [NumberPropertyValueEntryDto],
   })
   @IsOptional()

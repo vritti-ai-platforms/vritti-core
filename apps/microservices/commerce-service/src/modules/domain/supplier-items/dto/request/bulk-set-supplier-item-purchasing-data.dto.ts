@@ -40,4 +40,11 @@ export class BulkSetSupplierItemPurchasingDataDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   minOrderQuantity?: number | null;
+
+  // The step the supplier sells in: every order is a whole number of these
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 3 })
+  @IsPositive()
+  orderMultiple?: number | null;
 }

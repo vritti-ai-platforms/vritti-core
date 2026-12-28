@@ -43,6 +43,12 @@ export const QuantDetailSheet = forwardRef<BottomSheetRef, QuantDetailSheetProps
             <Row label="Quantity" value={`${quant.quantity}${uom}`} />
             <Row label="Reserved" value={String(quant.reservedQuantity)} />
             <Row label="Available" value={`${quant.availableQuantity}${uom}`} />
+            {quant.packQty !== null && quant.availablePackQty !== null ? (
+              <>
+                <Row label="Pieces" value={`${quant.packQty} ${quant.packUomSymbol}`} />
+                <Row label="Pieces Available" value={`${quant.availablePackQty} ${quant.packUomSymbol}`} />
+              </>
+            ) : null}
             <Row label="Created" value={fmt.dateTime(quant.createdAt).primary} />
           </>
         ) : null}

@@ -369,12 +369,15 @@ export class PurchaseOrdersDomainService {
       });
     }
     if (status === PurchaseOrderStatusValues.CANCELLED) this.assertCancellable(po);
+    if (status === PurchaseOrderStatusValues.CONFIRMED) {
+      await this.deliveryCostsService.requireWorkedOut(po, 'Cannot Confirm');
+    }
     await this.repository.update(po.id, { status });
     this.logger.log(`PO ${po.poNumber} status → ${status}`);
     return { success: true, message: `Purchase order "${po.poNumber}" status updated to ${status}.` };
   }
 
-  // Asks to send a draft PO with a priced total, copying its supplier's terms again: it waits for approval when the
+  // Asks to send a draft PO with a priced total and known delivery costs, copying its supplier's terms again: it waits for approval when the
   // terms' approval applies to its total in the threshold's currency and is sent otherwise, clearing its last approval
   // and rejection, in the caller's transaction; returns the status it reached. A PO to one of our sites needs no price
   // within its legal entity and is confirmed instead of sent — its order is placed at once — expecting an invoice only
@@ -393,6 +396,7 @@ export class PurchaseOrdersDomainService {
         detail: `Add priced line items before sending "${po.poNumber}".`,
       });
     }
+    await this.deliveryCostsService.requireWorkedOut(po, 'Cannot Send');
     const amount = this.approvalAmountOf(po, enrollment.approvalCurrencyCode, leCurrencyCode);
     const status = this.requiresApproval(enrollment, amount)
       ? PurchaseOrderStatusValues.PENDING_APPROVAL
@@ -422,6 +426,7 @@ export class PurchaseOrdersDomainService {
     internal: { invoiceExpected: boolean } | null,
   ): Promise<PurchaseOrderStatus> {
     this.assertInStatus(po, PurchaseOrderStatusValues.APPROVED, 'Cannot Send');
+    await this.deliveryCostsService.requireWorkedOut(po, 'Cannot Send');
     const status = internal ? PurchaseOrderStatusValues.CONFIRMED : PurchaseOrderStatusValues.SENT;
     await this.repository.update(po.id, { status, ...(internal ? { invoiceExpected: internal.invoiceExpected } : {}) });
     this.logger.log(`PO ${po.poNumber} approved → ${status}`);

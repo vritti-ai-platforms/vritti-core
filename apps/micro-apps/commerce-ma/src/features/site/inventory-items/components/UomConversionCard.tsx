@@ -3,7 +3,7 @@ import { Card } from '@vritti/quantum-ui-native/Card';
 import { DynamicIcon } from '@vritti/quantum-ui-native/DynamicIcon';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { View } from 'react-native';
-import type { UomConversion } from '../../../../types/uom-conversions';
+import { type UomConversion, UomSizeKindValues } from '../../../../types/uom-conversions';
 
 const EDIT_ICON = { sfSymbol: 'pencil', materialSymbol: 'edit' } as const;
 const TRASH_ICON = { sfSymbol: 'trash', materialSymbol: 'delete' } as const;
@@ -61,9 +61,18 @@ export function UomConversionCard({ conversion, primaryUomSymbol, onEdit, onDele
       <View className="flex-row items-center gap-3 px-4 pb-3 pt-3">
         <Text className="text-xs uppercase tracking-wider text-muted-foreground">Conversion</Text>
         <Text className="flex-1 text-right font-mono text-base text-foreground" numberOfLines={1}>
-          1 {conversion.uomSymbol} = {conversion.toPrimaryConversionFactor} {primaryUomSymbol ?? '—'}
+          {conversion.sizeKind === UomSizeKindValues.FIXED
+            ? `1 ${conversion.uomSymbol} = ${conversion.toPrimaryConversionFactor} ${primaryUomSymbol ?? '—'}`
+            : `${conversion.uomQty} ${conversion.uomSymbol} = ${conversion.primaryUomQty} ${primaryUomSymbol ?? '—'}`}
         </Text>
       </View>
+      {conversion.sizeKind !== UomSizeKindValues.FIXED ? (
+        <Text className="px-4 pb-3 text-right text-xs text-muted-foreground">
+          {conversion.tolerancePercent === null
+            ? 'Usual size, measured on every batch'
+            : `Usual size, measured on every batch, up to ${conversion.tolerancePercent}% off`}
+        </Text>
+      ) : null}
     </Card>
   );
 }

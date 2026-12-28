@@ -1,6 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  getColumns,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { alias, QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type DeliveryAllocation,
@@ -21,9 +33,13 @@ import {
   outboundDeliveryItems,
   uom,
 } from '@/db/schema';
+import type { StockAmount } from '../counted-stock';
+
+// An allocation with how many decimals its item's stock unit takes
+export type DeliveryAllocationRow = DeliveryAllocation & { stockDecimals: number };
 
 // What one unit of a delivery line is made of: a shop line's bill of materials as copied onto its order line, or for a
-// line of a PO the item itself, one stock unit per unit
+// line of a PO the item itself, one of the unit its quantities are in per unit
 export interface DeliveryItemComponent {
   deliveryItemId: string;
   inventoryItemId: string;
@@ -44,6 +60,9 @@ export interface PickAllocationRow {
   uomSymbol: string | null;
   quantId: string;
   quantity: number;
+  packQty: number | null;
+  // The unit its pieces are counted in; null for stock not counted in pieces
+  packUomSymbol: string | null;
   locationId: string;
   locationName: string | null;
   locationPath: string | null;
@@ -64,9 +83,12 @@ export interface ShippedStockRow {
   deliveryItemId: string;
   inventoryItemId: string;
   uomId: string;
+  uomSymbol: string;
+  packUomId: string | null;
   tracking: InventoryTracking;
   quantId: string;
   quantity: number;
+  packQty: number | null;
   lotId: string | null;
   supplierId: string | null;
   unitCost: bigint;
@@ -81,6 +103,9 @@ export interface NotPackedRow {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
+  // What the pick weighs, for one counted in pieces: its quantities are then pieces
+  weighedQuantity: number | null;
+  weighedUomSymbol: string | null;
   locationName: string | null;
   locationPath: string | null;
   zoneName: string | null;
@@ -91,6 +116,9 @@ export interface NotPackedRow {
   packedQuantity: number;
   leftQuantity: number;
 }
+
+// The unit the quant joined beside it counts its pieces in
+const packUom = alias(uom, 'pack_uom');
 
 // The deepest zone on the path of the location joined beside it, itself when it is one
 const zone = alias(locations, 'zone');
@@ -108,12 +136,14 @@ const nearestZoneId = new QueryBuilder()
   .orderBy(sql`commerce.nlevel(${zoneCandidate.path}) desc`)
   .limit(1);
 
-// How much of the allocation joined beside it sits in packages, and how much of it is still to pack
+// What the allocation joined beside it is packed by — its pieces when counted in them, else its quantity — how much of
+// that sits in packages, and how much is still to pack
+const allocationCounted = sql`coalesce(${deliveryAllocations.packQty}, ${deliveryAllocations.quantity})`;
 const allocationPacked = sql`coalesce((${new QueryBuilder()
   .select({ packed: sql`sum(${deliveryPackageItems.quantity})` })
   .from(deliveryPackageItems)
   .where(eq(deliveryPackageItems.deliveryAllocationId, deliveryAllocations.id))}), 0)`;
-const allocationLeft = sql`(${deliveryAllocations.quantity} - ${allocationPacked})`;
+const allocationLeft = sql`(${allocationCounted} - ${allocationPacked})`;
 const notPackedPackedQuantity = sql<number>`${allocationPacked}`.mapWith(Number).as('packed_quantity');
 export const notPackedLeftQuantity = sql<number>`${allocationLeft}`.mapWith(Number).as('left_quantity');
 
@@ -196,12 +226,13 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
     await this.db.update(deliveryAllocations).set({ quantId, packedAt: null }).where(eq(deliveryAllocations.id, id));
   }
 
-  // Points an allocation at another quant, and another unit for a serial-tracked item. The new stock has not been
+  // Points an allocation at another quant, and another unit for a serial-tracked item, holding what its pieces weigh
+  // there. The new stock has not been
   // checked, so the allocation is no longer verified
-  async move(id: string, quantId: string, serialId: string | null): Promise<void> {
+  async move(id: string, quantId: string, serialId: string | null, amount: StockAmount): Promise<void> {
     await this.db
       .update(deliveryAllocations)
-      .set({ quantId, serialId, verifiedAt: null })
+      .set({ quantId, serialId, verifiedAt: null, quantity: amount.quantity, packQty: amount.packQty })
       .where(eq(deliveryAllocations.id, id));
   }
 
@@ -211,8 +242,11 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
   }
 
   // Changes how much an allocation holds, when only part of it goes out with the delivery
-  async setQuantity(id: string, quantity: number): Promise<void> {
-    await this.db.update(deliveryAllocations).set({ quantity }).where(eq(deliveryAllocations.id, id));
+  async setQuantity(id: string, amount: StockAmount): Promise<void> {
+    await this.db
+      .update(deliveryAllocations)
+      .set({ quantity: amount.quantity, packQty: amount.packQty })
+      .where(eq(deliveryAllocations.id, id));
   }
 
   // The delivery's row, none when out of reach
@@ -250,7 +284,7 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: sql<string>`${inventoryItems.id}`.as('inventory_item_id'),
         inventoryItemName: sql<string>`${inventoryItems.name}`.as('inventory_item_name'),
         inventoryItemSku: sql<string>`${inventoryItems.sku}`.as('inventory_item_sku'),
-        uomId: sql<string>`${inventoryItems.uomId}`.as('uom_id'),
+        uomId: sql<string>`coalesce(${outboundDeliveryItems.packUomId}, ${inventoryItems.uomId})`.as('uom_id'),
         quantity: sql<number>`1`.as('quantity'),
       })
       .from(outboundDeliveryItems)
@@ -270,8 +304,13 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
   }
 
   // The delivery's allocations: held, packed or already off the shelf
-  findAllocations(deliveryId: string): Promise<DeliveryAllocation[]> {
-    return this.db.select().from(deliveryAllocations).where(eq(deliveryAllocations.outboundDeliveryId, deliveryId));
+  findAllocations(deliveryId: string): Promise<DeliveryAllocationRow[]> {
+    return this.db
+      .select({ ...getColumns(deliveryAllocations), stockDecimals: uom.decimals })
+      .from(deliveryAllocations)
+      .innerJoin(inventoryItems, eq(inventoryItems.id, deliveryAllocations.inventoryItemId))
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
+      .where(eq(deliveryAllocations.outboundDeliveryId, deliveryId));
   }
 
   // One allocation of the delivery, held for the caller's transaction
@@ -323,15 +362,19 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
         deliveryItemId: sql<string>`${deliveryAllocations.outboundDeliveryItemId}`,
         inventoryItemId: deliveryAllocations.inventoryItemId,
         uomId: inventoryItems.uomId,
+        uomSymbol: uom.symbol,
+        packUomId: inventoryItemQuants.packUomId,
         tracking: inventoryItems.tracking,
         quantId: deliveryAllocations.quantId,
         quantity: deliveryAllocations.quantity,
+        packQty: deliveryAllocations.packQty,
         lotId: inventoryItemQuants.lotId,
         supplierId: inventoryItemQuants.supplierId,
         unitCost: inventoryItemQuants.unitCost,
       })
       .from(deliveryAllocations)
       .innerJoin(inventoryItems, eq(inventoryItems.id, deliveryAllocations.inventoryItemId))
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId))
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, deliveryAllocations.quantId))
       .where(
         and(
@@ -356,6 +399,8 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
         uomSymbol: uom.symbol,
         quantId: deliveryAllocations.quantId,
         quantity: deliveryAllocations.quantity,
+        packQty: deliveryAllocations.packQty,
+        packUomSymbol: packUom.symbol,
         locationId: inventoryItemQuants.locationId,
         locationName: locations.name,
         locationPath: locations.pathBreadcrumb,
@@ -374,6 +419,7 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
       .innerJoin(inventoryItems, eq(deliveryAllocations.inventoryItemId, inventoryItems.id))
       .leftJoin(uom, eq(inventoryItems.uomId, uom.id))
       .innerJoin(inventoryItemQuants, eq(deliveryAllocations.quantId, inventoryItemQuants.id))
+      .leftJoin(packUom, eq(packUom.id, inventoryItemQuants.packUomId))
       .leftJoin(locations, eq(inventoryItemQuants.locationId, locations.id))
       .leftJoin(zone, eq(zone.id, sql`(${nearestZoneId})`))
       .leftJoin(inventoryItemLots, eq(inventoryItemQuants.lotId, inventoryItemLots.id))
@@ -396,14 +442,22 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: deliveryAllocations.inventoryItemId,
         name: inventoryItems.name,
         sku: inventoryItems.sku,
-        uomSymbol: uom.symbol,
+        uomSymbol: sql<string | null>`coalesce(${packUom.symbol}, ${uom.symbol})`,
+        weighedQuantity: sql<
+          number | null
+        >`case when ${deliveryAllocations.packQty} is not null then ${deliveryAllocations.quantity} end`.mapWith(
+          Number,
+        ),
+        weighedUomSymbol: sql<
+          string | null
+        >`case when ${deliveryAllocations.packQty} is not null then ${uom.symbol} end`,
         locationName: locations.name,
         locationPath: locations.pathBreadcrumb,
         zoneName: zone.name,
         lotNumber: inventoryItemLots.lotNumber,
         serialId: deliveryAllocations.serialId,
         serialNumber: inventoryItemSerials.serialNumber,
-        quantity: deliveryAllocations.quantity,
+        quantity: sql<number>`${allocationCounted}`.mapWith(Number),
         packedQuantity: notPackedPackedQuantity,
         leftQuantity: notPackedLeftQuantity,
       },
@@ -416,6 +470,7 @@ export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<t
         { table: inventoryItems, on: eq(deliveryAllocations.inventoryItemId, inventoryItems.id), type: 'inner' },
         { table: uom, on: eq(inventoryItems.uomId, uom.id), type: 'left' },
         { table: inventoryItemQuants, on: eq(deliveryAllocations.quantId, inventoryItemQuants.id), type: 'inner' },
+        { table: packUom, on: eq(packUom.id, inventoryItemQuants.packUomId), type: 'left' },
         { table: locations, on: eq(inventoryItemQuants.locationId, locations.id), type: 'left' },
         { table: zone, on: eq(zone.id, sql`(${nearestZoneId})`), type: 'left' },
         { table: inventoryItemLots, on: eq(inventoryItemQuants.lotId, inventoryItemLots.id), type: 'left' },

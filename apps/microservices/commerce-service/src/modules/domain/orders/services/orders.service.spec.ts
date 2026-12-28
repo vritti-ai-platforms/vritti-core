@@ -43,6 +43,7 @@ function staffOrder(overrides: Partial<OrderWithState> = {}): OrderWithState {
     serviceCharge: 0n,
     deliveryCharge: 5000n,
     discountAmount: 1000n,
+    refundDueAmount: 0n,
     totalAmount: 4000n,
     currencyCode: 'INR',
     exchangeRate: { fromUnits: 1, toUnits: 1 },
@@ -93,6 +94,8 @@ function line(overrides: Partial<OrderItem> = {}): OrderItem {
 }
 
 const TEA: SiteInventoryItem = {
+  pieceUomId: null,
+  usualPieceQty: null,
   id: 'item-1',
   name: 'Tea 500g',
   sku: 'TEA-500',
@@ -100,6 +103,8 @@ const TEA: SiteInventoryItem = {
   tracking: 'QUANTITY',
 };
 const SUGAR: SiteInventoryItem = {
+  pieceUomId: null,
+  usualPieceQty: null,
   id: 'item-2',
   name: 'Sugar 1kg',
   sku: 'SUGAR-1KG',

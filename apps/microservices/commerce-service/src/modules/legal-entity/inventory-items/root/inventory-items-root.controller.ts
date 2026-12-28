@@ -1,6 +1,7 @@
 import type { InventoryItemMrpDto } from '@domain/inventory-item-mrps/dto/entity/inventory-item-mrp.dto';
 import { InventoryItemMrpsDomainService } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
+import type { InventoryItemDetailDto } from '@domain/inventory-items/dto/entity/inventory-item-detail.dto';
 import type { LegalEntityInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/legal-entity-inventory-item-counts.dto';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { Controller, Logger } from '@nestjs/common';
@@ -18,7 +19,7 @@ export class LeInventoryItemsController {
 
   // One master item, read-only from a legal entity
   @MessagePattern({ cmd: 'le.inventoryItems.findById' })
-  async findById(@Payload() data: { id: string }): Promise<InventoryItemDto> {
+  async findById(@Payload() data: { id: string }): Promise<InventoryItemDetailDto> {
     this.logger.log(`inventoryItems.findById — id: ${data.id}`);
     return this.service.findById(data.id);
   }

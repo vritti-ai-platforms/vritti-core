@@ -134,3 +134,18 @@ export function materialSummary(fmt: Formatters, materials: OutboundDeliveryPack
     .map((material) => `${amountText(fmt, material.quantity, material.uomSymbol)} × ${material.name}`)
     .join(', ');
 }
+
+// An amount in its unit, with what it weighs for stock counted in pieces, such as "8 wheel (66.019 kg)"
+export function amountWithWeight(
+  fmt: Formatters,
+  amount: {
+    quantity: number;
+    uomSymbol: string | null;
+    weighedQuantity: number | null;
+    weighedUomSymbol: string | null;
+  },
+): string {
+  const counted = amountText(fmt, amount.quantity, amount.uomSymbol);
+  if (amount.weighedQuantity === null) return counted;
+  return `${counted} (${amountText(fmt, amount.weighedQuantity, amount.weighedUomSymbol)})`;
+}

@@ -14,6 +14,7 @@ import type { ReleasePurchaseAllocationsDto } from '@domain/purchases/dto/reques
 import type { ReleasePurchaseItemsDto } from '@domain/purchases/dto/request/release-purchase-items.dto';
 import { type PurchaseRow, PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
+import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { Injectable, Logger } from '@nestjs/common';
@@ -24,7 +25,14 @@ import _ from '@vritti/api-sdk/lodash';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsSiteContext } from '@vritti/platform/tenancy';
-import { allowsUnpriced, PurchaseOrderStatusValues, receivedDirectly, SiteItemStatusValues } from '@/db/schema';
+import {
+  allowsUnpriced,
+  isWholeMultiple,
+  PurchaseOrderStatusValues,
+  receivedDirectly,
+  roundUpToMultiple,
+  SiteItemStatusValues,
+} from '@/db/schema';
 import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
 import {
   type DraftOrderRef,
@@ -90,6 +98,7 @@ export class PurchasesItemsReleaseService {
     private readonly allocationsService: PurchaseItemAllocationsDomainService,
     private readonly scheduleLinesService: PurchaseOrderScheduleLinesDomainService,
     private readonly supplierTermsService: SupplierTermsDomainService,
+    private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierQuotationsService: SupplierQuotationsDomainService,
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly purchasingRulesService: PurchasingRulesService,
@@ -99,7 +108,7 @@ export class PurchasesItemsReleaseService {
 
   // Releases fully allocated items of an open purchase for ordering: each item's allocations still to release, refused
   // whole naming each item that cannot be released and why — its suppliers are orderable at the item's site on their
-  // purchasing-org terms and enrolled in the site's legal entity, the site carries and buys the item from them, it has the
+  // purchasing-org terms, sell it in the quantity allocated and are enrolled in the site's legal entity, the site carries and buys the item from them, it has the
   // quotations the purchase requires and every allocation is priced unless its supplier's invoice prices it, or the
   // catalog of the company of one of our own sites does, which then has to give it a price. In one
   // transaction the allocations are stamped released and those of suppliers that order on purchase orders (our own sites
@@ -550,13 +559,22 @@ export class PurchasesItemsReleaseService {
     const supplyingSites = _.uniq(
       allocations.flatMap((allocation) => (allocation.supplyingSiteId === null ? [] : [allocation.supplyingSiteId])),
     );
-    const [terms, blocked, unsourced, quoting, supplied] = await Promise.all([
+    const [terms, itemTerms, blocked, unsourced, quoting, supplied] = await Promise.all([
       Promise.all(
         supplierSites.map((allocation) =>
           this.supplierTermsService.findPurchasingSnapshot(allocation.supplierId, allocation.siteId, {
             purchasingOrganizationId: purchase.purchasingOrganizationId,
             legalEntityId: context.sites.find((site) => site.siteId === allocation.siteId)?.legalEntityId,
           }),
+        ),
+      ),
+      Promise.all(
+        supplierSites.map(({ supplierId, siteId }) =>
+          this.supplierItemsService.findTermsAtSite(
+            supplierId,
+            { siteId, purchasingOrgId: purchase.purchasingOrganizationId },
+            allocations.filter((allocation) => allocation.supplierId === supplierId && allocation.siteId === siteId),
+          ),
         ),
       ),
       Promise.all(
@@ -614,6 +632,9 @@ export class PurchasesItemsReleaseService {
     const termsOf = new Map(
       supplierSites.map((allocation, index) => [termsKey(allocation.supplierId, allocation.siteId), terms[index]]),
     );
+    const itemTermsOf = new Map(
+      supplierSites.map((allocation, index) => [termsKey(allocation.supplierId, allocation.siteId), itemTerms[index]]),
+    );
     const unsourcedOf = new Map(
       supplierSites.map((allocation, index) => [termsKey(allocation.supplierId, allocation.siteId), unsourced[index]]),
     );
@@ -670,6 +691,15 @@ export class PurchasesItemsReleaseService {
       }
       if (supplierTerms && allocation.unitPrice === null && !allowsUnpriced(supplierTerms.purchaseWay)) {
         problem.messages.push(`Unpriced for ${allocation.supplierName}`);
+      }
+      const orderMultiple = itemTermsOf
+        .get(termsKey(allocation.supplierId, item.siteId))
+        ?.get(SupplierItemsDomainService.termsKey(allocation))?.orderMultiple;
+      if (orderMultiple && !isWholeMultiple(allocation.uomQty, orderMultiple)) {
+        const next = roundUpToMultiple(allocation.uomQty, orderMultiple);
+        problem.messages.push(
+          `${allocation.supplierName} sells it in multiples of ${orderMultiple} ${allocation.uomSymbol}: allocate ${next} ${allocation.uomSymbol} instead of ${allocation.uomQty}`,
+        );
       }
       const refusal = saleRefusals.get(allocation.id);
       if (refusal) problem.messages.push(`${allocation.supplierName}: ${refusal}`);

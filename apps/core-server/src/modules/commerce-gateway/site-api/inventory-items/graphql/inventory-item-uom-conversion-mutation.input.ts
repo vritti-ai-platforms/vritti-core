@@ -1,5 +1,6 @@
-import { Field, InputType, Int } from '@nestjs/graphql';
-import { IsInt, IsUUID, Min } from 'class-validator';
+import { Field, Float, InputType, Int } from '@nestjs/graphql';
+import { IsIn, IsInt, IsNumber, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { UOM_SIZE_KINDS, type UomSizeKind } from '../../../domain/inventory-items/constants/uom-size-kinds';
 
 // Mirror create-/update-inventory-item-uom-conversion.dto.ts so the resolver forwards an input straight to
 // gateway.createUomConversion/updateUomConversion.
@@ -18,6 +19,18 @@ export class CreateInventoryItemUomConversionInput {
   @IsInt()
   @Min(1)
   uomQty: number;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(UOM_SIZE_KINDS)
+  sizeKind?: UomSizeKind;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Up to 2 decimal places' })
+  @Min(0)
+  @Max(100)
+  tolerancePercent?: number | null;
 }
 
 @InputType()
@@ -31,4 +44,16 @@ export class UpdateInventoryItemUomConversionInput {
   @IsInt()
   @Min(1)
   uomQty: number;
+
+  @Field(() => String, { nullable: true })
+  @IsOptional()
+  @IsIn(UOM_SIZE_KINDS)
+  sizeKind?: UomSizeKind;
+
+  @Field(() => Float, { nullable: true })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 }, { message: 'Up to 2 decimal places' })
+  @Min(0)
+  @Max(100)
+  tolerancePercent?: number | null;
 }

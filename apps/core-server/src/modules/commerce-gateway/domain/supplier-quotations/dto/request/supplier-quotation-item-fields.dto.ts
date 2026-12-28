@@ -2,7 +2,17 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Trim } from '@vritti/api-sdk/decorators';
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsNumber, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
 import { PriceScaleDto } from '../../../supplier-item-prices/dto/request/price-scale.dto';
 
 export class SupplierQuotationItemFieldsDto {
@@ -20,6 +30,15 @@ export class SupplierQuotationItemFieldsDto {
   @ApiProperty({ type: CurrencyAmountDto, description: "Quoted price in the supplier item's unit and currency" })
   @IsCurrency()
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    description:
+      'Whether the price, breaks included, is for what the goods hold (a kilogram of fat) instead of the goods themselves; only for an item with a unit measuring its content',
+    default: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricedByContent?: boolean;
 
   @ApiPropertyOptional({
     type: CurrencyAmountDto,

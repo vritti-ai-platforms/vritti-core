@@ -23,6 +23,19 @@ export class InventoryItemQuantResponseDto {
   @ApiProperty() quantity: number;
   @ApiProperty() reservedQuantity: number;
   @ApiProperty() availableQuantity: number;
+
+  @ApiPropertyOptional({
+    description: 'Pieces held, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  packQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Pieces still free', type: Number, nullable: true })
+  availablePackQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Symbol of the unit the pieces are counted in', type: String, nullable: true })
+  packUomSymbol: string | null;
   @ApiPropertyOptional({ nullable: true }) locationName: string | null;
   @ApiPropertyOptional({ nullable: true }) locationPath: string | null;
   @ApiPropertyOptional({ nullable: true }) lotNumber: string | null;

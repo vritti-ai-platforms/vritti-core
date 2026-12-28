@@ -17,6 +17,7 @@ import { ChangeDeliveryAllocationDto } from '@domain/outbound-deliveries/dto/req
 import { RemoveOutboundDeliveryPackagingDto } from '@domain/outbound-deliveries/dto/request/remove-outbound-delivery-packaging.dto';
 import { UnverifyDeliveryAllocationDto } from '@domain/outbound-deliveries/dto/request/unverify-delivery-allocation.dto';
 import { VerifyDeliveryAllocationDto } from '@domain/outbound-deliveries/dto/request/verify-delivery-allocation.dto';
+import { WeighDeliveryAllocationDto } from '@domain/outbound-deliveries/dto/request/weigh-delivery-allocation.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -51,6 +52,17 @@ export class OutboundDeliveriesPackingController {
   ): Promise<OutboundDeliveryPickListDto> {
     this.logger.log(`outboundDeliveries.changeAllocation — id: ${dto.id}, allocation: ${dto.allocationId}`);
     await this.stockService.changeAllocation(dto, currencyCode);
+    return this.service.pickList(dto.id);
+  }
+
+  // Sets what a pick of pieces weighs, and answers with the pick list as it now reads
+  @MessagePattern({ cmd: 'site.outboundDeliveries.weighAllocation' })
+  async weighAllocation(
+    @Payload() dto: WeighDeliveryAllocationDto,
+    @RpcLeCurrencyCode() currencyCode: string,
+  ): Promise<OutboundDeliveryPickListDto> {
+    this.logger.log(`outboundDeliveries.weighAllocation — id: ${dto.id}, allocation: ${dto.allocationId}`);
+    await this.stockService.weighAllocation(dto, currencyCode);
     return this.service.pickList(dto.id);
   }
 

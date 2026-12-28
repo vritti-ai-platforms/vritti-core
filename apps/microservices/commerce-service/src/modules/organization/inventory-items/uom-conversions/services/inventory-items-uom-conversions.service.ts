@@ -24,6 +24,7 @@ export class InventoryItemsUomConversionsService {
       baseUnitId: uomEntity.baseUnitId,
       name: uomEntity.name,
       symbol: uomEntity.symbol,
+      decimals: uomEntity.decimals,
     });
   }
 

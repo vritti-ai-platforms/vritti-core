@@ -43,6 +43,7 @@ export { usePurchaseItemCounts } from './usePurchaseItemCounts';
 export { usePurchaseItemDocumentsTable } from './usePurchaseItemDocumentsTable';
 export { usePurchaseItemFacets } from './usePurchaseItemFacets';
 export { usePurchaseItemListTable } from './usePurchaseItemListTable';
+export { usePurchaseItemOrderMultiples } from './usePurchaseItemOrderMultiples';
 export { usePurchaseItemProgress } from './usePurchaseItemProgress';
 export { usePurchaseItemQuotesTable } from './usePurchaseItemQuotesTable';
 export { usePurchaseItemSiteStock } from './usePurchaseItemSiteStock';

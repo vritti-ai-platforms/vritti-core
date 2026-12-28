@@ -16,7 +16,6 @@ import {
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias, type PgTable, QueryBuilder } from '@vritti/api-sdk/drizzle-pg-core';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import {
   type FindForSelectConfig,
   type SelectAdditionalDefinitions,
@@ -31,6 +30,7 @@ import {
   mrpRank,
   type NewSupplierItem,
   type NewSupplierItemPurchasingData,
+  type OrderQuantityTerms,
   parties,
   preferredInForce,
   preferredSiteCount,
@@ -93,7 +93,7 @@ function purchasingDataValueSql(column: AnyPgColumn, purchasingOrgId: SQL, siteI
 export function termInForce(
   siteValue: SQL | AnyPgColumn,
   everySiteValue: SQL | AnyPgColumn,
-  orgDefault: AnyPgColumn,
+  orgDefault: SQL | AnyPgColumn,
 ): SQL {
   return sql`coalesce(${siteValue}, ${everySiteValue}, ${orgDefault})`;
 }
@@ -109,7 +109,7 @@ export function termScope(siteValue: SQL | AnyPgColumn, everySiteValue: SQL | An
 
 // One of the supplier item's values in a purchasing org, field by field, in termInForce's order; with no site the
 // purchasing org's for every site, else the organization default
-function inForceSql<T>(column: AnyPgColumn, orgDefault: AnyPgColumn, purchasingOrgId: SQL, siteId?: SQL): SQL<T> {
+function inForceSql<T>(column: AnyPgColumn, orgDefault: SQL | AnyPgColumn, purchasingOrgId: SQL, siteId?: SQL): SQL<T> {
   const siteValue = siteId ? purchasingDataValueSql(column, purchasingOrgId, siteId) : sql`null`;
   return sql<T>`${termInForce(siteValue, purchasingDataValueSql(column, purchasingOrgId, null), orgDefault)}`;
 }
@@ -127,6 +127,12 @@ export function itemTermsInForce(purchasingOrgId: SQL, siteId?: SQL) {
     minOrderQuantity: inForceSql<number | null>(
       supplierItemPurchasingData.minOrderQuantity,
       supplierItems.minOrderQuantity,
+      purchasingOrgId,
+      siteId,
+    ).mapWith((value: unknown) => (value == null ? null : Number(value))),
+    orderMultiple: inForceSql<number | null>(
+      supplierItemPurchasingData.orderMultiple,
+      sql`null`,
       purchasingOrgId,
       siteId,
     ).mapWith((value: unknown) => (value == null ? null : Number(value))),
@@ -187,6 +193,7 @@ function sourcingRuleTermsSelect(at: PurchasingTermsAt) {
     siteValidTo: inventoryItemSourcingRules.validTo,
     inForceLeadTimeDays: inForce.leadTimeDays,
     inForceMinOrderQuantity: inForce.minOrderQuantity,
+    inForceOrderMultiple: inForce.orderMultiple,
     currentUnitPrice: currentPriceSql(purchasingOrgId, siteId),
     currentCurrencyCode: currentPriceColumnSql<string>('currencyCode', purchasingOrgId, siteId),
     currentSchemeBuyQty: currentPriceColumnSql('schemeBuyQty', purchasingOrgId, siteId, {
@@ -213,7 +220,7 @@ const displayUom = alias(uom, 'display_uom');
 
 // Whether the purchasing data table's site holds a value of the item's own
 export function purchasingDataSetHere(): SQL<boolean> {
-  return sql<boolean>`(${sitePurchasingData.leadTimeDays} is not null or ${sitePurchasingData.minOrderQuantity} is not null)`;
+  return sql<boolean>`(${sitePurchasingData.leadTimeDays} is not null or ${sitePurchasingData.minOrderQuantity} is not null or ${sitePurchasingData.orderMultiple} is not null)`;
 }
 
 export type SupplierItemTableRow = SupplierItem & {
@@ -245,6 +252,7 @@ export type PurchasingDataRow = {
   inventoryItemName: string;
   uomId: string;
   uomSymbol: string;
+  uomDecimals: number;
   displayUomId: string;
   displayUomSymbol: string;
   supplierItemCode: string | null;
@@ -256,10 +264,14 @@ export type PurchasingDataRow = {
   leadTimeScope: PurchasingDataScope;
   minOrderQuantity: number | null;
   minOrderScope: PurchasingDataScope;
+  orderMultiple: number | null;
+  orderMultipleScope: PurchasingDataScope;
   fallbackLeadTimeDays: number | null;
   fallbackMinOrderQuantity: number | null;
   fallbackLeadTimeScope: PurchasingDataScope;
   fallbackMinOrderScope: PurchasingDataScope;
+  fallbackOrderMultiple: number | null;
+  fallbackOrderMultipleScope: PurchasingDataScope;
   hasOwnValues: boolean;
 };
 
@@ -273,7 +285,7 @@ export type PurchasingDataAt = { siteId: string; purchasingOrgId: string };
 // defaults
 export type SiteTermsAt = { siteId: string; purchasingOrgId: string | null };
 
-export type SupplierItemTerms = { leadTimeDays: number | null; minOrderQuantity: number | null };
+export type SupplierItemTerms = { leadTimeDays: number | null } & OrderQuantityTerms;
 
 export type InventoryItemSupplierRow = SupplierItem &
   SupplierSourcingRuleTermsRow & { supplierName: string; supplierCode: string; uomSymbol: string; siteCount: number };
@@ -591,37 +603,44 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     return row as SupplierItem | undefined;
   }
 
-  // Rejects a fractional minimum order for a unit that is only sold whole
-  async assertMinOrderFitsUnit(uomId: string, minOrderQuantity: number | null | undefined): Promise<void> {
-    if (minOrderQuantity == null || Number.isInteger(minOrderQuantity)) return;
-    const [unit] = await this.db
-      .select({ symbol: uom.symbol, allowDecimal: uom.allowDecimal })
+  // The units the supplier items are sold in, each with the decimals it takes
+  findUnitsOf(supplierItemIds: string[]): Promise<{ symbol: string; decimals: number }[]> {
+    return this.db
+      .selectDistinct({ symbol: uom.symbol, decimals: uom.decimals })
+      .from(supplierItems)
+      .innerJoin(uom, eq(supplierItems.uomId, uom.id))
+      .where(inArray(supplierItems.id, supplierItemIds));
+  }
+
+  // The unit's symbol and the decimals it takes
+  async findUnit(uomId: string): Promise<{ symbol: string; decimals: number } | undefined> {
+    const [row] = await this.db
+      .select({ symbol: uom.symbol, decimals: uom.decimals })
       .from(uom)
       .where(eq(uom.id, uomId))
       .limit(1);
-    if (!unit || unit.allowDecimal) return;
-    throw new BadRequestException({
-      label: 'Whole Units Only',
-      detail: `${unit.symbol} is sold in whole units, so the minimum order must be a whole number.`,
-      errors: [{ field: 'minOrderQuantity', message: `Whole ${unit.symbol} only` }],
-    });
+    return row;
   }
 
-  // Rejects a fractional minimum order when any of the supplier items is sold in a whole-only unit
-  async assertMinOrderFitsUnits(supplierItemIds: string[], minOrderQuantity: number | null | undefined): Promise<void> {
-    if (minOrderQuantity == null || Number.isInteger(minOrderQuantity)) return;
-    const rows = await this.db
-      .selectDistinct({ symbol: uom.symbol })
+  // The minimum order and order multiple in force for each supplier item in the purchasing org, at a site or (null) for
+  // every site
+  findOrderTerms(
+    supplierItemIds: string[],
+    purchasingOrgId: string,
+    siteId: string | null,
+  ): Promise<({ inventoryItemName: string; uomSymbol: string } & OrderQuantityTerms)[]> {
+    const inForce = itemTermsInForce(purchasingOrgParam(purchasingOrgId), siteId ? siteParam(siteId) : undefined);
+    return this.db
+      .select({
+        inventoryItemName: inventoryItems.name,
+        uomSymbol: uom.symbol,
+        minOrderQuantity: inForce.minOrderQuantity,
+        orderMultiple: inForce.orderMultiple,
+      })
       .from(supplierItems)
-      .innerJoin(uom, eq(supplierItems.uomId, uom.id))
-      .where(and(inArray(supplierItems.id, supplierItemIds), eq(uom.allowDecimal, false)));
-    if (rows.length === 0) return;
-    const symbols = rows.map((row) => row.symbol).join(', ');
-    throw new BadRequestException({
-      label: 'Whole Units Only',
-      detail: `Some selected items are sold in whole units (${symbols}), so the minimum order must be a whole number.`,
-      errors: [{ field: 'minOrderQuantity', message: `Whole ${symbols} only` }],
-    });
+      .innerJoin(inventoryItems, eq(inventoryItems.id, supplierItems.inventoryItemId))
+      .innerJoin(uom, eq(uom.id, supplierItems.uomId))
+      .where(inArray(supplierItems.id, supplierItemIds));
   }
 
   async findUomSymbol(uomId: string): Promise<string> {
@@ -666,6 +685,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         inventoryItemName: inventoryItems.name,
         uomId: supplierItems.uomId,
         uomSymbol: uom.symbol,
+        uomDecimals: uom.decimals,
         displayUomId: inventoryItems.displayUomId,
         displayUomSymbol: displayUom.symbol,
         supplierItemCode: supplierItems.supplierItemCode,
@@ -683,6 +703,10 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
           toNumber,
         ),
         minOrderScope: termScope(site.minOrderQuantity, every.minOrderQuantity),
+        orderMultiple: sql<number | null>`${termInForce(site.orderMultiple, every.orderMultiple, sql`null`)}`.mapWith(
+          toNumber,
+        ),
+        orderMultipleScope: termScope(site.orderMultiple, every.orderMultiple),
         // What an empty value at the site falls back to: the purchasing org's for every site, else the default
         fallbackLeadTimeDays: sql<
           number | null
@@ -692,6 +716,8 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         >`${termInForce(sql`null`, every.minOrderQuantity, supplierItems.minOrderQuantity)}`.mapWith(toNumber),
         fallbackLeadTimeScope: termScope(sql`null`, every.leadTimeDays),
         fallbackMinOrderScope: termScope(sql`null`, every.minOrderQuantity),
+        fallbackOrderMultiple: sql<number | null>`${every.orderMultiple}`.mapWith(toNumber),
+        fallbackOrderMultipleScope: termScope(sql`null`, every.orderMultiple),
         hasOwnValues: purchasingDataSetHere(),
       },
       joins: [
@@ -764,6 +790,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomId: supplierItems.uomId,
         leadTimeDays: inForce.leadTimeDays,
         minOrderQuantity: inForce.minOrderQuantity,
+        orderMultiple: inForce.orderMultiple,
       })
       .from(supplierItems)
       .leftJoin(inventoryItemSourcingRules, this.sourcingRuleAt(siteId))
@@ -786,6 +813,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         uomId: supplierItems.uomId,
         leadTimeDays: inForce.leadTimeDays,
         minOrderQuantity: inForce.minOrderQuantity,
+        orderMultiple: inForce.orderMultiple,
       })
       .from(supplierItems)
       .leftJoin(inventoryItemSourcingRules, this.sourcingRuleAt(siteId))
@@ -832,7 +860,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   async upsertPurchasingData(
     data: Pick<
       NewSupplierItemPurchasingData,
-      'supplierItemId' | 'purchasingOrganizationId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'
+      'supplierItemId' | 'purchasingOrganizationId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity' | 'orderMultiple'
     > & { purchasingOrganizationId: string },
   ): Promise<void> {
     const existing = await this.findPurchasingData(
@@ -843,7 +871,11 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     if (existing) {
       await this.db
         .update(supplierItemPurchasingData)
-        .set({ leadTimeDays: data.leadTimeDays, minOrderQuantity: data.minOrderQuantity })
+        .set({
+          leadTimeDays: data.leadTimeDays,
+          minOrderQuantity: data.minOrderQuantity,
+          orderMultiple: data.orderMultiple,
+        })
         .where(eq(supplierItemPurchasingData.id, existing.id));
       return;
     }
@@ -869,7 +901,7 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     supplierItemIds: string[],
     purchasingOrgId: string,
     siteId: string | null,
-    data: Pick<Partial<NewSupplierItemPurchasingData>, 'leadTimeDays' | 'minOrderQuantity'>,
+    data: Pick<Partial<NewSupplierItemPurchasingData>, 'leadTimeDays' | 'minOrderQuantity' | 'orderMultiple'>,
   ): Promise<void> {
     if (supplierItemIds.length === 0) return;
     await this.db
@@ -880,7 +912,10 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Inserts purchasing data rows
   async insertPurchasingData(
-    rows: (Pick<NewSupplierItemPurchasingData, 'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity'> & {
+    rows: (Pick<
+      NewSupplierItemPurchasingData,
+      'supplierItemId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity' | 'orderMultiple'
+    > & {
       purchasingOrganizationId: string;
     })[],
   ): Promise<void> {

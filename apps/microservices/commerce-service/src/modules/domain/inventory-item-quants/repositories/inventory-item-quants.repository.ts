@@ -14,6 +14,7 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
+import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SelectPageOptions } from '@vritti/api-sdk/select';
 import {
@@ -29,6 +30,7 @@ import {
   inventoryItemSerials,
   inventoryItemSites,
   inventoryItems,
+  inventoryItemUomConversions,
   inventoryStockLevels,
   LocationRoleValues,
   locations,
@@ -36,6 +38,8 @@ import {
   quantOnHand,
   type SerialStatus,
   SerialStatusValues,
+  UomSizeKindValues,
+  unitByBatchSymbol,
   uom,
 } from '@/db/schema';
 
@@ -45,19 +49,27 @@ export type InventoryItemQuantWithRefs = InventoryItemQuant & {
   lotNumber: string | null;
   manufacturingDate: string | null;
   expiryDate: string | null;
+  // The unit its pieces are counted in, for an item counted in pieces of its own weight
+  packUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
+
+// The unit an item counts its pieces in
+const pieceUom = alias(uom, 'piece_uom');
 
 // What picking needs to know of a stock item: its unit and the order its stock is taken in
 export interface PickItemRow {
   inventoryItemId: string;
   type: InventoryItemType;
-  uomSymbol: string | null;
-  allowDecimal: boolean | null;
+  uomSymbol: string;
+  decimals: number;
   pickStrategy: InventoryPickStrategy;
   tracking: InventoryTracking;
   // Grams per stock unit
   weight: number | null;
+  // The unit its batches are counted in piece by piece, each batch at its own weight; null for any other item
+  pieceUomId: string | null;
+  pieceUomSymbol: string | null;
 }
 
 // One quant an item can be picked from, with where it is and the lot it belongs to
@@ -73,6 +85,9 @@ export interface PickQuantRow {
   supplierId: string | null;
   quantity: number;
   reservedQuantity: number;
+  // How many pieces it holds and has reserved, for stock counted in pieces of its own weight
+  packQty: number | null;
+  reservedPackQty: number;
   unitCost: bigint;
   createdAt: Date;
 }
@@ -90,6 +105,10 @@ export interface LocationItemRow {
   valuedPerBatch: boolean | null;
   costCurrency: string | null;
   batchCount: number;
+  // Pieces held and still free, for an item counted in pieces of its own weight
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 }
 
@@ -99,6 +118,9 @@ export interface LocationItemQuantRow {
   expiryDate: string | null;
   quantity: number;
   reservedQuantity: number;
+  packQty: number | null;
+  reservedPackQty: number;
+  packUomSymbol: string | null;
   unitCost: bigint;
   costCurrency: string | null;
   quantValue: bigint;
@@ -145,6 +167,10 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         lotId: inventoryItemQuants.lotId,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        packUomId: inventoryItemQuants.packUomId,
+        packQty: inventoryItemQuants.packQty,
+        reservedPackQty: inventoryItemQuants.reservedPackQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         unitCost: inventoryItemQuants.unitCost,
         costCurrency: inventoryItemQuants.costCurrency,
         quantCost: inventoryItemQuants.quantCost,
@@ -185,6 +211,10 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         lotId: inventoryItemQuants.lotId,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        packUomId: inventoryItemQuants.packUomId,
+        packQty: inventoryItemQuants.packQty,
+        reservedPackQty: inventoryItemQuants.reservedPackQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         unitCost: inventoryItemQuants.unitCost,
         costCurrency: inventoryItemQuants.costCurrency,
         quantCost: inventoryItemQuants.quantCost,
@@ -225,6 +255,10 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         lotId: inventoryItemQuants.lotId,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        packUomId: inventoryItemQuants.packUomId,
+        packQty: inventoryItemQuants.packQty,
+        reservedPackQty: inventoryItemQuants.reservedPackQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         unitCost: inventoryItemQuants.unitCost,
         costCurrency: inventoryItemQuants.costCurrency,
         quantCost: inventoryItemQuants.quantCost,
@@ -246,11 +280,13 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     });
   }
 
-  async updateQuantity(id: string, delta: number): Promise<InventoryItemQuant> {
+  // Moves a quant's quantity, and its pieces with it when it is counted in them
+  async updateQuantity(id: string, delta: number, piecesDelta?: number): Promise<InventoryItemQuant> {
     const results = await this.db
       .update(inventoryItemQuants)
       .set({
         quantity: sql`${inventoryItemQuants.quantity} + ${delta}::decimal`,
+        ...(piecesDelta === undefined ? {} : { packQty: sql`${inventoryItemQuants.packQty} + ${piecesDelta}::int` }),
       })
       .where(eq(inventoryItemQuants.id, id))
       .returning();
@@ -258,11 +294,32 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return results[0] as InventoryItemQuant;
   }
 
-  // Moves how much of the quant is set aside for orders: up when stock is held, down when it is freed or leaves
-  async adjustReserved(id: string, delta: number): Promise<void> {
+  // Returns the unit the item's batches are counted in piece by piece, none when it has no such unit
+  async findPieceUnitId(inventoryItemId: string): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ uomId: inventoryItemUomConversions.uomId })
+      .from(inventoryItemUomConversions)
+      .where(
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, inventoryItemId),
+          eq(inventoryItemUomConversions.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+        ),
+      )
+      .limit(1);
+    return row?.uomId;
+  }
+
+  // Moves how much of the quant is set aside for orders, with its pieces when it is counted in them: up when stock is
+  // held, down when it is freed or leaves
+  async adjustReserved(id: string, delta: number, piecesDelta?: number): Promise<void> {
     await this.db
       .update(inventoryItemQuants)
-      .set({ reservedQuantity: sql`GREATEST(0, ${inventoryItemQuants.reservedQuantity} + ${delta}::decimal)` })
+      .set({
+        reservedQuantity: sql`GREATEST(0, ${inventoryItemQuants.reservedQuantity} + ${delta}::decimal)`,
+        ...(piecesDelta === undefined
+          ? {}
+          : { reservedPackQty: sql`GREATEST(0, ${inventoryItemQuants.reservedPackQty} + ${piecesDelta}::int)` }),
+      })
       .where(eq(inventoryItemQuants.id, id));
   }
 
@@ -361,14 +418,15 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
     return tracking;
   }
 
-  // Finds the quant a receipt merges into: same item, location, lot, supplier and unit cost; a null lot or supplier
-  // matches only a quant without one
+  // Finds the quant a receipt merges into: same item, location, lot, supplier, unit cost and unit its pieces are counted
+  // in; a null lot, supplier or piece unit matches only a quant without one
   async findByItemLocationLotSupplierCost(
     inventoryItemId: string,
     locationId: string,
     lotId: string | null,
     supplierId: string | null,
     unitCost: bigint,
+    packUomId: string | null,
   ): Promise<InventoryItemQuant | undefined> {
     const condition = and(
       eq(inventoryItemQuants.inventoryItemId, inventoryItemId),
@@ -376,6 +434,7 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       eq(inventoryItemQuants.unitCost, unitCost),
       lotId != null ? eq(inventoryItemQuants.lotId, lotId) : isNull(inventoryItemQuants.lotId),
       supplierId != null ? eq(inventoryItemQuants.supplierId, supplierId) : isNull(inventoryItemQuants.supplierId),
+      packUomId != null ? eq(inventoryItemQuants.packUomId, packUomId) : isNull(inventoryItemQuants.packUomId),
     );
     const [row] = await this.db.select().from(inventoryItemQuants).where(condition).limit(1);
     return row;
@@ -574,13 +633,23 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: inventoryItems.id,
         type: inventoryItems.type,
         uomSymbol: uom.symbol,
-        allowDecimal: uom.allowDecimal,
+        decimals: uom.decimals,
         pickStrategy: inventoryItems.pickStrategy,
         tracking: inventoryItems.tracking,
         weight: inventoryItems.weight,
+        pieceUomId: inventoryItemUomConversions.uomId,
+        pieceUomSymbol: pieceUom.symbol,
       })
       .from(inventoryItems)
-      .leftJoin(uom, eq(inventoryItems.uomId, uom.id))
+      .innerJoin(uom, eq(inventoryItems.uomId, uom.id))
+      .leftJoin(
+        inventoryItemUomConversions,
+        and(
+          eq(inventoryItemUomConversions.inventoryItemId, inventoryItems.id),
+          eq(inventoryItemUomConversions.sizeKind, UomSizeKindValues.PIECES_BY_BATCH),
+        ),
+      )
+      .leftJoin(pieceUom, eq(pieceUom.id, inventoryItemUomConversions.uomId))
       .where(inArray(inventoryItems.id, inventoryItemIds));
   }
 
@@ -603,6 +672,8 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         supplierId: inventoryItemQuants.supplierId,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        packQty: inventoryItemQuants.packQty,
+        reservedPackQty: inventoryItemQuants.reservedPackQty,
         unitCost: inventoryItemQuants.unitCost,
         createdAt: inventoryItemQuants.createdAt,
       })
@@ -668,6 +739,11 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         valuedPerBatch: inventoryItemSites.valuedPerBatch,
         costCurrency: sql<string | null>`MAX(${inventoryItemQuants.costCurrency})`,
         batchCount: sql<number>`COUNT(*)`.mapWith(Number),
+        packQty: sql<number | null>`SUM(${inventoryItemQuants.packQty})`.mapWith(Number),
+        availablePackQty: sql<
+          number | null
+        >`SUM(${inventoryItemQuants.packQty} - ${inventoryItemQuants.reservedPackQty})`.mapWith(Number),
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         displayUnitRatios: displayUnitRatios(),
       },
       joins: [
@@ -707,6 +783,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         expiryDate: inventoryItemLots.expiryDate,
         quantity: inventoryItemQuants.quantity,
         reservedQuantity: inventoryItemQuants.reservedQuantity,
+        packQty: inventoryItemQuants.packQty,
+        reservedPackQty: inventoryItemQuants.reservedPackQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         unitCost: inventoryItemQuants.unitCost,
         costCurrency: inventoryItemQuants.costCurrency,
         quantValue: inventoryItemQuants.quantValue,
@@ -731,6 +810,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
       expiryDate: r.expiryDate,
       quantity: Number(r.quantity ?? 0),
       reservedQuantity: Number(r.reservedQuantity ?? 0),
+      packQty: r.packQty,
+      reservedPackQty: r.reservedPackQty,
+      packUomSymbol: r.packUomSymbol,
       unitCost: BigInt(r.unitCost as unknown as string),
       costCurrency: r.costCurrency,
       quantValue: BigInt(r.quantValue as unknown as string),
@@ -790,6 +872,9 @@ export class InventoryItemQuantsDomainRepository extends PrimaryBaseRepository<t
         allowed: {
           quantity: inventoryItemQuants.quantity,
           symbol: uom.symbol,
+          packQty: inventoryItemQuants.packQty,
+          packUomId: inventoryItemQuants.packUomId,
+          packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
           pathBreadcrumb: locations.pathBreadcrumb,
         },
       },

@@ -22,6 +22,7 @@ const item = (overrides: Partial<DeliverablePurchaseOrderItem> = {}): Deliverabl
   supplierId: 'sup-1',
   siteId: 'site-1',
   inventoryItemName: 'Paracetamol',
+  uomId: 'uom-strip',
   uomQty: 10,
   primaryUomQty: 100,
   remainingPrimaryQty: 100,

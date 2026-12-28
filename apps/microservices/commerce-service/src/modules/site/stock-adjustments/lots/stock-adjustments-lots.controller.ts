@@ -24,6 +24,7 @@ export class StockAdjustmentsLotsController {
       manufacturingDate: dto.manufacturingDate,
       expiryDate: dto.expiryDate,
       mrp: dto.mrp !== undefined ? (dto.mrp === null ? null : BigInt(dto.mrp)) : undefined,
+      size: dto.size,
     });
   }
 
@@ -35,6 +36,7 @@ export class StockAdjustmentsLotsController {
       manufacturingDate: dto.manufacturingDate,
       expiryDate: dto.expiryDate,
       mrp: dto.mrp !== undefined ? (dto.mrp === null ? null : BigInt(dto.mrp)) : undefined,
+      size: dto.size,
     });
   }
 

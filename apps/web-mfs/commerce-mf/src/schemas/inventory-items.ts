@@ -2,7 +2,7 @@ import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
-import type { MeasureFigures } from './measures';
+import type { ItemFigureEntries, ItemFiguresFormData, MeasureFigures } from './measures';
 import type { ReplenishmentMethod, SiteItemStatus } from './site-items';
 
 const INVENTORY_ITEM_TYPES = ['RAW_MATERIAL', 'SEMI_FINISHED', 'FINISHED_GOOD', 'PACKAGING', 'CONSUMABLE'] as const;
@@ -38,8 +38,7 @@ export const updateOrgInventoryItemSchema = z.object({
 
 export type CreateOrgInventoryItemFormData = z.infer<typeof createOrgInventoryItemSchema>;
 export type UpdateOrgInventoryItemFormData = z.infer<typeof updateOrgInventoryItemSchema>;
-export type UpdateOrgInventoryItemPayload = UpdateOrgInventoryItemFormData &
-  Partial<MeasureFigures> & { netWeight?: number | null };
+export type UpdateOrgInventoryItemPayload = UpdateOrgInventoryItemFormData & Partial<ItemFiguresFormData>;
 export type SiteStockTableResponse = TableResponse<SiteStockTableItemData>;
 export type InventoryItemTableResponse = TableResponse<InventoryItemData>;
 
@@ -145,8 +144,8 @@ export interface InventoryItemData extends MeasureFigures {
   description: string | null;
   uomId: string;
   uomSymbol: string;
-  // Whether the item's primary unit can be counted in fractions
-  uomAllowDecimal: boolean;
+  // How many decimals a quantity in the item's stock unit may have
+  uomDecimals: number;
   displayUomId: string;
   displayUomSymbol: string;
   // Whether quantities break down through every pack between the display and primary unit
@@ -158,6 +157,11 @@ export interface InventoryItemData extends MeasureFigures {
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+// An inventory item as its page shows it, its figures as they were entered
+export interface InventoryItemDetailData extends InventoryItemData {
+  figures: ItemFigureEntries;
 }
 
 // Where a site's on-hand quantity of an item sits: against its levels with a reorder point, only whether there is any
@@ -292,7 +296,7 @@ export type InventoryItemSelectSort = 'name' | 'sku';
 
 export interface InventoryItemUnitFields {
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   tracking: InventoryTracking;
 }
 
@@ -424,6 +428,9 @@ export interface InventoryItemLedgerData {
   id: string;
   type: InventoryItemLedgerType;
   quantity: number;
+  // Whole pieces moved, for stock counted in pieces of its own weight
+  packQty: number | null;
+  packUomSymbol: string | null;
   balanceAfter: number;
   referenceType: string | null;
   referenceId: string | null;

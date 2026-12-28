@@ -12,8 +12,11 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
 import { priceScalesSection } from '@/components/suppliers/forms/priceScalesSection';
 import { useAddSupplierItemPrice } from '@/hooks/purchasing-org/suppliers';
+import { pricedPerSymbol } from '@/schemas/batch-size';
 import {
   type AddSupplierItemPriceFormData,
   type AddSupplierItemPricePayload,
@@ -57,6 +60,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
     resolver: zodResolver(addSupplierItemPriceSchema),
     defaultValues: {
       note: '',
+      pricedByContent: false,
       scales: [],
       appliesTo: prefill?.siteId ? PriceAppliesToValues.ONE_SITE : PriceAppliesToValues.EVERY_SITE,
       ...(prefill?.supplierItemId ? { supplierItemId: prefill.supplierItemId } : {}),
@@ -71,6 +75,10 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
   // The supplier item picked, whose item and unit its MRP is for
   const itemPicker = useContextState<PlainSupplierItemOption>({});
   const item = itemPicker.selectedOption?.additionals;
+  const batchUnit = useBatchUnit(item?.inventoryItemId);
+  const pricedByContent = useWatch({ control: form.control, name: 'pricedByContent' });
+  const pricedPer = pricedPerSymbol(batchUnit, pricedByContent, item?.symbol);
+  const priceLabel = pricedPer ? `Price per ${pricedPer}` : 'Unit Price';
 
   // A price is in one of the supplier's currencies, and its MRP is one printed in that currency
   const currency = useWatch({ control: form.control, name: 'unitPrice' })?.currency ?? currencyCode;
@@ -100,6 +108,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
         data: {
           siteId: data.appliesTo === PriceAppliesToValues.ONE_SITE ? data.siteId : undefined,
           unitPrice: data.unitPrice as AddSupplierItemPricePayload['unitPrice'],
+          pricedByContent: data.pricedByContent,
           mrpId: data.mrpId,
           schemeBuyQty: data.schemeBuyQty ?? undefined,
           schemeFreeQty: data.schemeFreeQty ?? undefined,
@@ -118,11 +127,15 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             mode="plain"
             supplierId={supplierId}
             context={itemPicker}
-            onOptionSelect={() => form.resetField('mrpId')}
+            onOptionSelect={() => {
+              form.resetField('mrpId');
+              form.resetField('pricedByContent');
+            }}
           />
+          {pricedByContentField(batchUnit)}
           <CurrencyField
             name="unitPrice"
-            label="Unit Price"
+            label={priceLabel}
             currencies={currencyCodes}
             defaultCurrencyCode={currencyCode}
             onChange={followPriceCurrency}
@@ -164,6 +177,7 @@ export const AddPriceDialog: React.FC<AddPriceDialogProps> = ({
             onAdd: () => scales.append({ fromQty: null, unitPrice: undefined }),
             onRemove: scales.remove,
             currencyCode: currency,
+            priceLabel,
           })}
           <FormSection title="Note" contentClassName="block">
             <TextArea name="note" label="Note" placeholder="e.g. Quotation ref, negotiated terms" />

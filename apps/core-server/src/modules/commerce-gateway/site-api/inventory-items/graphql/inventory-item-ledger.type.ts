@@ -1,4 +1,4 @@
-import { Field, Float, ID, ObjectType } from '@nestjs/graphql';
+import { Field, Float, ID, Int, ObjectType } from '@nestjs/graphql';
 
 // One stock movement journal entry for an inventory item (read-only).
 @ObjectType()
@@ -11,6 +11,13 @@ export class InventoryItemLedgerEntry {
 
   @Field(() => Float)
   quantity: number;
+
+  // Pieces, for an item counted in pieces of its own weight
+  @Field(() => Int, { nullable: true })
+  packQty: number | null;
+
+  @Field(() => String, { nullable: true })
+  packUomSymbol: string | null;
 
   @Field(() => Float, { nullable: true })
   balanceAfter: number | null;

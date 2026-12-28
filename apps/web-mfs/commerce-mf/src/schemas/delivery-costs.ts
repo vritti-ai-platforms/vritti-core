@@ -1,7 +1,7 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
-import { type UomMeasure, UomMeasureValues } from './uom-dimensions';
+import { type StandardMeasure, StandardMeasureValues } from './uom-measures';
 
 export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', CUSTOMS: 'CUSTOMS' } as const;
 export type DeliveryCostCategory = (typeof DeliveryCostCategoryValues)[keyof typeof DeliveryCostCategoryValues];
@@ -41,13 +41,13 @@ export function isPerUnitDeliveryCost(calculation: DeliveryCostCalculation | und
 }
 
 // What the unit of a cost charged by weight or volume has to measure; nothing for a cost per quantity
-export function deliveryCostMeasure(calculation: DeliveryCostCalculation | undefined): UomMeasure | undefined {
-  if (calculation === DeliveryCostCalculationValues.PER_VOLUME) return UomMeasureValues.VOLUME;
+export function deliveryCostMeasure(calculation: DeliveryCostCalculation | undefined): StandardMeasure | undefined {
+  if (calculation === DeliveryCostCalculationValues.PER_VOLUME) return StandardMeasureValues.VOLUME;
   if (
     calculation === DeliveryCostCalculationValues.PER_GROSS_WEIGHT ||
     calculation === DeliveryCostCalculationValues.PER_NET_WEIGHT
   ) {
-    return UomMeasureValues.WEIGHT;
+    return StandardMeasureValues.WEIGHT;
   }
   return undefined;
 }
@@ -115,7 +115,8 @@ export interface DeliveryCostLineShare {
   purchaseOrderItemId: string;
   itemName: string;
   basisQuantity: number | null;
-  value: CurrencyValue;
+  // Null while its quantity can't be worked out
+  value: CurrencyValue | null;
 }
 
 export interface DeliveryCostReceipt {
@@ -139,19 +140,42 @@ export interface PurchaseOrderDeliveryCost extends DeliveryCostRule {
   pendingRateCurrencyCode: CurrencyCode | null;
   fromSupplierTerms: boolean;
   isChanged: boolean;
-  value: CurrencyValue;
+  // Null while it can't be worked out or the order has no rate from its currency
+  value: CurrencyValue | null;
   receivedValue: CurrencyValue;
   invoicedValue: CurrencyValue;
   lines: DeliveryCostLineShare[];
   receipts: DeliveryCostReceipt[];
 }
 
+// What an item is missing for a cost charged by weight, volume or a unit to be worked out
+export const MissingCostBasisValues = {
+  WEIGHT: 'WEIGHT',
+  NET_WEIGHT: 'NET_WEIGHT',
+  VOLUME: 'VOLUME',
+  CONVERSION: 'CONVERSION',
+} as const;
+export type MissingCostBasis = (typeof MissingCostBasisValues)[keyof typeof MissingCostBasisValues];
+
+export interface MissingDeliveryCostBasis {
+  inventoryItemId: string;
+  itemName: string;
+  basis: MissingCostBasis;
+  // The cost's unit, where the item has no conversion to it
+  uomSymbol: string | null;
+  // Whether it was added since, so the costs only have to be worked out again
+  isNowKnown: boolean;
+}
+
 export interface PurchaseOrderDeliveryCosts {
   goodsAmount: CurrencyValue;
-  freightAmount: CurrencyValue;
-  customsAmount: CurrencyValue;
-  totalAmount: CurrencyValue;
+  // Null while one of its costs is not known
+  freightAmount: CurrencyValue | null;
+  customsAmount: CurrencyValue | null;
+  totalAmount: CurrencyValue | null;
   costs: PurchaseOrderDeliveryCost[];
+  // The order can't be sent or confirmed until this is empty
+  missing: MissingDeliveryCostBasis[];
 }
 
 // What goods receipts took of freight or customs that an invoice can settle
@@ -213,7 +237,7 @@ function checkRule(rule: RuleFormValues, ctx: z.RefinementCtx): void {
 // A delivery cost's breaks as its form holds them; a break just added holds nothing yet
 const scalesField = z.array(
   z.object({
-    fromQuantity: zodNumericField({ nullable: true, positive: true }).optional(),
+    fromQuantity: zodNumericField({ nullable: true, positive: true, decimals: 3 }).optional(),
     fromValue: zodCurrencyField({ optional: true, positive: true }),
     amount: zodCurrencyField({ optional: true, positive: true }),
     percent: zodNumericField({ nullable: true, positive: true, max: 100, maxMessage: 'At most 100' }).optional(),

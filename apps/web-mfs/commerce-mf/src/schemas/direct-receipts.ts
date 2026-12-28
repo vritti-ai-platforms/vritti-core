@@ -1,6 +1,7 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import Decimal from '@vritti/quantum-ui/decimal';
 import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ContentPrice } from './batch-size';
 import { type PurchaseExchangeRate, purchaseExchangeRatesShape } from './purchases';
 
 // A released allocation of a supplier received directly that a direct receipt may still receive, its quantities in the
@@ -21,6 +22,7 @@ export interface DirectReceiptOpenLine {
   openPrimaryQty: number;
   neededBy: string | null;
   unitPrice: CurrencyValue;
+  contentPrice: ContentPrice | null;
   isPriced: boolean;
   // Why receiving it is refused: the site has blocked buying its item; null when it may be received
   receiveBlockedReason: string | null;
@@ -42,6 +44,8 @@ export interface DirectReceiptLinePayload {
   allocationId: string;
   uomQty: number;
   unitPrice?: CurrencyValue;
+  // Whether the unit price is for what the goods hold
+  pricedByContent?: boolean;
 }
 
 export interface CreateDirectReceiptPayload {
@@ -62,8 +66,10 @@ export interface CreatedDirectReceipt {
 
 const directReceiptLineShape = {
   allocationId: z.uuid('Item is required'),
-  uomQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true }),
+  uomQty: zodNumericField({ required: 'Quantity is required', positive: true, nonZero: true, decimals: 3 }),
   unitPrice: zodCurrencyField({ optional: true }),
+  pricedByContent: z.boolean(),
+  contentUomSymbol: z.string().optional(),
 };
 
 // `findOpenLine` resolves the picked allocation, so the quantity stays within what is open of it and an unpriced one

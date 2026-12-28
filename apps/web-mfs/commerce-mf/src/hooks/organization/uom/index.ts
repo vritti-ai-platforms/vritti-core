@@ -1,5 +1,7 @@
-export { UOM_TABLE_KEY } from './keys';
+export { UOM_KEY } from './keys';
 export { useCreateUom } from './useCreateUom';
 export { useDeleteUom } from './useDeleteUom';
-export { useUomTable } from './useUomTable';
+export { useTurnOffUom } from './useTurnOffUom';
+export { useTurnOnUom } from './useTurnOnUom';
+export { useUoms } from './useUoms';
 export { useUpdateUom } from './useUpdateUom';

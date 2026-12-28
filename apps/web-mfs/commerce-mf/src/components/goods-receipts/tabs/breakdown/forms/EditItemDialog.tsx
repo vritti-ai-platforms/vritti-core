@@ -28,10 +28,7 @@ interface EditItemFormProps {
 // Recounts an item: what was received of its purchase order line and what of it was rejected — or, from another of our
 // sites, what of it was lost or damaged on its way and is written off
 const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, item, shipped, onSuccess, onCancel }) => {
-  const schema = useMemo(
-    () => buildUpdateGoodsReceiptItemSchema({ allowDecimal: item.uomAllowDecimal }),
-    [item.uomAllowDecimal],
-  );
+  const schema = useMemo(() => buildUpdateGoodsReceiptItemSchema({ decimals: item.uomDecimals }), [item.uomDecimals]);
   const form = useForm<UpdateGoodsReceiptItemFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -56,7 +53,7 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
           label="Received"
           description="Paid and free goods together"
           type="number"
-          integer={!item.uomAllowDecimal}
+          decimals={item.uomDecimals}
           positive
         />
         {shipped ? (
@@ -65,7 +62,7 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
             label="Written Off"
             description="Part that was lost or damaged on the way; it is written off when you post"
             type="number"
-            integer={!item.uomAllowDecimal}
+            decimals={item.uomDecimals}
           />
         ) : (
           <TextField
@@ -73,7 +70,7 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
             label="Rejected"
             description="Part of the received goods that arrived damaged or unusable"
             type="number"
-            integer={!item.uomAllowDecimal}
+            decimals={item.uomDecimals}
           />
         )}
       </div>

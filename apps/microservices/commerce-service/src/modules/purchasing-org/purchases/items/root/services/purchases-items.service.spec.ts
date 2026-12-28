@@ -26,7 +26,7 @@ function candidate(overrides: Partial<PurchaseCandidateRow> = {}): PurchaseCandi
     name: 'Paracetamol 650mg',
     uomId: 'u-tab',
     displayUomId: 'u-strip',
-    uomAllowDecimal: false,
+    uomDecimals: 0,
     siteItemStatus: 'ACTIVE',
     replenishment: 'REORDER_POINT',
     reorderPoint: 360,
@@ -95,7 +95,8 @@ function setup(
       rows.map((row) => ({
         inventoryItemId: row.id,
         name: row.name,
-        uomAllowDecimal: row.uomAllowDecimal,
+        uomSymbol: 'tab',
+        uomDecimals: row.uomDecimals,
         siteItemStatus: row.siteItemStatus,
       })),
     ),
@@ -271,9 +272,16 @@ describe('PurchasesItemsService.bulkCreate', () => {
           inventoryItemId: 'item-1',
           inventoryItemName: 'Paracetamol 650mg',
           primaryQty: 500,
+          primaryUomSymbol: 'tab',
           purchasingGroupId: 'pg-ph',
         },
-        { inventoryItemId: 'item-2', inventoryItemName: 'Dettol', primaryQty: 10, purchasingGroupId: 'pg-fm' },
+        {
+          inventoryItemId: 'item-2',
+          inventoryItemName: 'Dettol',
+          primaryQty: 10,
+          primaryUomSymbol: 'tab',
+          purchasingGroupId: 'pg-fm',
+        },
       ],
       { neededBy: null, defaultOrderDate: null },
     );
@@ -345,7 +353,7 @@ describe('PurchasesItemsService.bulkCreate', () => {
       response: expect.objectContaining({
         label: 'Items Need Attention',
         errors: [
-          { field: 'items.item-1', message: 'Whole units only' },
+          { field: 'items.item-1', message: 'Whole tab only' },
           { field: 'items.item-2', message: 'Purchasing blocked' },
           { field: 'items.item-3', message: 'Already on this purchase for this site' },
           { field: 'items.item-4', message: 'Not carried at this site' },

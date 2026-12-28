@@ -3,9 +3,10 @@ import { storedScales, unitPriceAt, unitPriceRange } from './price-scales';
 // 10.00 a strip, 9.00 from 100 strips, 8.50 from 500
 const price = {
   unitPrice: 1000n,
+  contentUnitPrice: null,
   scales: [
-    { fromQty: 100, unitPrice: '900' },
-    { fromQty: 500, unitPrice: '850' },
+    { fromQty: 100, unitPrice: '900', contentUnitPrice: null },
+    { fromQty: 500, unitPrice: '850', contentUnitPrice: null },
   ],
 };
 
@@ -21,14 +22,17 @@ describe('unitPriceAt', () => {
   });
 
   it('charges a price with no breaks the same at any quantity', () => {
-    expect(unitPriceAt({ unitPrice: 1000n, scales: [] }, 5000)).toBe(1000n);
+    expect(unitPriceAt({ unitPrice: 1000n, contentUnitPrice: null, scales: [] }, 5000)).toBe(1000n);
   });
 });
 
 describe('unitPriceRange', () => {
   it('spans the price and its breaks', () => {
     expect(unitPriceRange(price)).toEqual({ lowest: 850n, highest: 1000n });
-    expect(unitPriceRange({ unitPrice: 1000n, scales: [] })).toEqual({ lowest: 1000n, highest: 1000n });
+    expect(unitPriceRange({ unitPrice: 1000n, contentUnitPrice: null, scales: [] })).toEqual({
+      lowest: 1000n,
+      highest: 1000n,
+    });
   });
 });
 

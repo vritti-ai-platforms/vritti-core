@@ -170,7 +170,11 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
       inventoryItemName: open?.inventoryItemName,
       purchaseNumber: open?.purchaseNumber,
       uomSymbol: open?.uomSymbol,
-      unitPrice: open?.isPriced ? open.unitPrice : line.unitPrice,
+      ...(open?.isPriced
+        ? { unitPrice: open.unitPrice, contentPrice: open.contentPrice }
+        : line.pricedByContent && line.contentUomSymbol && line.unitPrice
+          ? { unitPrice: undefined, contentPrice: { unitPrice: line.unitPrice, uomSymbol: line.contentUomSymbol } }
+          : { unitPrice: line.unitPrice, contentPrice: null }),
     };
   });
   const linesError = form.formState.errors.lines?.message ?? form.formState.errors.lines?.root?.message;
@@ -191,7 +195,14 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
 
   // Adds every open allocation not on the receipt yet at all that is left of it
   const handleAddAll = () => {
-    append(receivable.map((open) => ({ allocationId: open.allocationId, uomQty: open.openQty, unitPrice: undefined })));
+    append(
+      receivable.map((open) => ({
+        allocationId: open.allocationId,
+        uomQty: open.openQty,
+        unitPrice: undefined,
+        pricedByContent: false,
+      })),
+    );
     form.clearErrors('lines');
   };
 
@@ -210,7 +221,9 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
     lines: data.lines.map((line) => ({
       allocationId: line.allocationId,
       uomQty: line.uomQty,
-      unitPrice: openLinesById.get(line.allocationId)?.isPriced ? undefined : line.unitPrice,
+      ...(openLinesById.get(line.allocationId)?.isPriced
+        ? {}
+        : { unitPrice: line.unitPrice, pricedByContent: line.pricedByContent }),
     })),
   });
 

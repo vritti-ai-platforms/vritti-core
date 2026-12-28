@@ -1,3 +1,4 @@
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -72,6 +73,13 @@ export class ReceiveWithInvoiceOpenLineResponseDto {
     description: 'Price per unit; zero when an allocation is unpriced and the invoice sets it',
   })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
 
   @ApiProperty({ description: 'Whether it has a price' })
   isPriced: boolean;

@@ -1,13 +1,9 @@
-import { Field, ID, Int, ObjectType } from '@nestjs/graphql';
+import { Field, Float, ID, Int, ObjectType } from '@nestjs/graphql';
 
-// Mirrors UomResponseDto — a unit of measure within a dimension, for the mobile units screen.
 @ObjectType()
-export class Uom {
+export class UomOwnTwin {
   @Field(() => ID)
   id: string;
-
-  @Field(() => ID)
-  dimensionId: string;
 
   @Field(() => String)
   name: string;
@@ -15,24 +11,59 @@ export class Uom {
   @Field(() => String)
   symbol: string;
 
+  @Field(() => Boolean)
+  sameSize: boolean;
+}
+
+// Mirrors UomResponseDto — a unit the organization has, or one of the standard list it can turn on. Its sizes go past
+// what a GraphQL Int holds.
+@ObjectType()
+export class Uom {
+  @Field(() => ID, { nullable: true })
+  id: string | null;
+
+  @Field(() => String, { nullable: true })
+  unCode: string | null;
+
+  @Field(() => ID, { nullable: true })
+  measureId: string | null;
+
+  @Field(() => String)
+  name: string;
+
+  @Field(() => String)
+  symbol: string;
+
+  @Field(() => Boolean)
+  isStandard: boolean;
+
+  @Field(() => Boolean)
+  isOn: boolean;
+
+  @Field(() => Boolean)
+  isMain: boolean;
+
   @Field(() => ID, { nullable: true })
   baseUnitId: string | null;
 
   @Field(() => String, { nullable: true })
-  baseUnitSymbol: string | null;
+  baseSymbol: string | null;
 
-  @Field(() => Int)
+  @Field(() => Float)
   baseUomQty: number;
 
-  @Field(() => Int)
+  @Field(() => Float)
   uomQty: number;
 
-  @Field(() => Boolean)
-  canEdit: boolean;
+  @Field(() => Float, { nullable: true })
+  baseOffset: number | null;
+
+  @Field(() => Int)
+  decimals: number;
 
   @Field(() => Boolean)
-  canDelete: boolean;
+  isUsed: boolean;
 
-  @Field(() => String)
-  createdAt: string;
+  @Field(() => UomOwnTwin, { nullable: true })
+  ownTwin: UomOwnTwin | null;
 }

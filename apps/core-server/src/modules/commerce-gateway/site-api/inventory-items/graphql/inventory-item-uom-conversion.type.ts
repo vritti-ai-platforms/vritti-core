@@ -27,6 +27,14 @@ export class InventoryItemUomConversion {
   @Field(() => Int)
   uomQty: number;
 
+  // FIXED, or measured for each batch (PIECES_BY_BATCH, CONTENT_BY_BATCH)
+  @Field(() => String)
+  sizeKind: string;
+
+  // How far, in percent, a batch may be from this size
+  @Field(() => Float, { nullable: true })
+  tolerancePercent: number | null;
+
   // Derived: 1 alt-UOM unit = factor primary units (primaryUomQty / uomQty).
   @Field(() => Float)
   toPrimaryConversionFactor: number;

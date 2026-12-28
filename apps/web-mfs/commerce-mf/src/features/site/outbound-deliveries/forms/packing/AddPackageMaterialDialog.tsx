@@ -7,6 +7,7 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Typography } from '@vritti/quantum-ui/Typography';
+import { decimalsMessage } from '@vritti/quantum-ui/zod';
 import type { AxiosError } from 'axios';
 import { ListPlus, PackageSearch } from 'lucide-react';
 import type React from 'react';
@@ -96,8 +97,7 @@ const MaterialQuantityCell: React.FC<{ row: MaterialCandidateRowRef }> = ({ row 
   const issueText: Record<MaterialQuantityIssue, string> = {
     needed: 'Quantity needed',
     notPositive: 'Enter a quantity above 0',
-    wholeOnly: 'Whole units only',
-    tooPrecise: 'Up to 3 decimal places',
+    tooPrecise: decimalsMessage(item.decimals),
     aboveFree: `Only ${amountText(fmt, item.freeStock, item.uomSymbol)} free`,
   };
 
@@ -108,8 +108,7 @@ const MaterialQuantityCell: React.FC<{ row: MaterialCandidateRowRef }> = ({ row 
         aria-label={`${item.name} quantity`}
         placeholder="Qty"
         positive
-        integer={!item.allowDecimal}
-        step={item.allowDecimal ? '0.001' : '1'}
+        decimals={item.decimals}
         endAdornment={item.uomSymbol}
         className="font-mono"
         value={quantity ?? ''}

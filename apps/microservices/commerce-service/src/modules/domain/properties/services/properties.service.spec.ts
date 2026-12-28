@@ -16,7 +16,7 @@ function property(overrides: Partial<PropertySource>): PropertySource {
     name: 'Weight',
     description: null,
     type: PropertyTypeValues.NUMBER,
-    uomDimensionId: 'weight-group',
+    measureId: 'weight-group',
     decimalPlaces: 2,
     isMultiValued: false,
     allowsOtherValues: true,
@@ -26,7 +26,7 @@ function property(overrides: Partial<PropertySource>): PropertySource {
     sortOrder: 0,
     createdAt: new Date(0),
     updatedAt: new Date(0),
-    unitGroupName: 'Weight',
+    measureName: 'Weight',
     valueCount: 0,
     allowedNumberCount: 0,
     categoryCount: 0,
@@ -50,8 +50,8 @@ function listValue(overrides: Partial<PropertyValueSource>): PropertyValueSource
   };
 }
 
-const kg = { id: 'kg', dimensionId: 'weight-group', baseUnits: new Decimal(1) };
-const g = { id: 'g', dimensionId: 'weight-group', baseUnits: new Decimal('0.001') };
+const kg = { id: 'kg', measureId: 'weight-group', baseUnits: new Decimal(1), baseOffset: null };
+const g = { id: 'g', measureId: 'weight-group', baseUnits: new Decimal('0.001'), baseOffset: null };
 
 function setup(
   found: PropertySource,
@@ -122,7 +122,7 @@ describe('PropertiesDomainService holdValues', () => {
     const { service } = setup(property({}));
     await expect(
       service.holdValues('p1', [
-        { type: PropertyTypeValues.NUMBER, number: '2', unit: { ...kg, dimensionId: 'length-group' } },
+        { type: PropertyTypeValues.NUMBER, number: '2', unit: { ...kg, measureId: 'length-group' } },
       ]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Wrong Unit' }) });
   });
@@ -146,14 +146,14 @@ describe('PropertiesDomainService holdValues', () => {
   });
 
   it('refuses a date that does not exist', async () => {
-    const { service } = setup(property({ type: PropertyTypeValues.DATE, uomDimensionId: null, decimalPlaces: null }));
+    const { service } = setup(property({ type: PropertyTypeValues.DATE, measureId: null, decimalPlaces: null }));
     await expect(
       service.holdValues('p1', [{ type: PropertyTypeValues.DATE, date: '2026-02-30' }]),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Invalid Date' }) });
   });
 
   it('refuses a list entry of another property', async () => {
-    const list = property({ type: PropertyTypeValues.VALUE_LIST, uomDimensionId: null, decimalPlaces: null });
+    const list = property({ type: PropertyTypeValues.VALUE_LIST, measureId: null, decimalPlaces: null });
     const { service } = setup(list, [listValue({ id: 'v1' })]);
     await expect(
       service.holdValues('p1', [{ type: PropertyTypeValues.VALUE_LIST, valueId: 'other' }]),
@@ -200,7 +200,7 @@ describe('PropertiesDomainService setAllowedNumbers', () => {
 });
 
 describe('PropertiesDomainService upsertValues', () => {
-  const list = property({ type: PropertyTypeValues.VALUE_LIST, uomDimensionId: null, decimalPlaces: null });
+  const list = property({ type: PropertyTypeValues.VALUE_LIST, measureId: null, decimalPlaces: null });
 
   it('renames, adds and removes values, reporting each', async () => {
     const { service, createValues, updateValue, deleteValues } = setup(list, [

@@ -8,25 +8,23 @@ export type UomSelectorProps = Omit<SelectProps, 'optionsQuery' | 'optionsDataKe
 const DEFAULT_FIELD_KEYS = {
   valueKey: 'id',
   labelKey: 'name',
-  additionalKeys: 'allowDecimal',
-  groupIdKey: 'dimensionId',
+  additionalKeys: 'decimals',
+  groupIdKey: 'measureId',
 } as const;
 
 // GraphQL options query — forwards the shared SelectOptionsInput to the server's `uomOptions` resolver,
-// which reuses the existing UOM `.select()`. Entity params (dimensionId / baseOnly / derivedOnly) are
+// which reuses the existing UOM `.select()`. Entity params (measureId / kind) are
 // declared as query variables and passed through by the consumer via `params={{ ... }}`.
 const UOM_OPTIONS = gql`
   query UomOptions(
     $input: SelectOptionsInput
-    $dimensionId: ID
-    $baseOnly: Boolean
-    $derivedOnly: Boolean
+    $measureId: ID
+    $kind: String
   ) {
     uomOptions(
       input: $input
-      dimensionId: $dimensionId
-      baseOnly: $baseOnly
-      derivedOnly: $derivedOnly
+      measureId: $measureId
+      kind: $kind
     ) {
       options {
         value
@@ -44,7 +42,7 @@ const UOM_OPTIONS = gql`
   }
 `;
 
-// Pre-configured Select for unit of measure selection, grouped by dimension.
+// Pre-configured Select for unit of measure selection, grouped by measure.
 export const UomSelector = forwardRef<View, UomSelectorProps>(({ fieldKeys, ...props }, ref) => (
   <Select
     ref={ref}

@@ -30,7 +30,7 @@ export const STAFF_PAYMENT_STATUSES: readonly OrderPaymentStatus[] = [
 
 // Prices one line: the unit price times the quantity, and the tax on that at the rate, each rounded half up to a minor
 // unit
-export function lineAmounts(unitPrice: bigint, quantity: number, taxRate: number): OrderLineAmounts {
+export function lineAmounts(unitPrice: bigint, quantity: Decimal.Value, taxRate: number): OrderLineAmounts {
   const subtotal = BigInt(
     new Decimal(unitPrice.toString()).times(quantity).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
   );
@@ -50,4 +50,15 @@ export function orderTotals(lines: OrderLineAmounts[], charges: OrderCharges): O
     taxAmount,
     totalAmount: subtotal + taxAmount + charges.serviceCharge + charges.deliveryCharge - charges.discountAmount,
   };
+}
+
+// Returns how many usual pieces a line sold by the piece is charged for when each piece has its own weight: what its
+// pieces weigh over what one usually does. A price already paid is never raised, so there it is at most the pieces
+export function weighedQuantity(
+  pieces: Decimal.Value,
+  weight: { actual: Decimal.Value; usualPiece: Decimal.Value },
+  paidAhead: boolean,
+): Decimal {
+  const quantity = new Decimal(weight.actual).dividedBy(weight.usualPiece);
+  return paidAhead ? Decimal.min(quantity, pieces) : quantity;
 }

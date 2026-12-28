@@ -1,5 +1,5 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { boolean, decimal, index, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
+import { boolean, decimal, index, integer, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { goodsReceiptItems } from './goods-receipt-items';
@@ -23,6 +23,7 @@ export const goodsReceiptLines = commerceSchema.table(
       .references(() => locations.id),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     primaryUomQty: decimal('primary_uom_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
+    packQty: integer('pack_qty'),
     resolvedQuantId: uuid('resolved_quant_id').references(() => inventoryItemQuants.id, { onDelete: 'set null' }),
     isBalanced: boolean('is_balanced').notNull().default(true),
     metadata: jsonb('metadata').notNull().default({}),

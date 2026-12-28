@@ -55,7 +55,9 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms, issuePrices = new M
     findTransferTermsOrThrow: jest.fn().mockResolvedValue(deliveryTerms),
     findItemRows: jest
       .fn()
-      .mockResolvedValue([{ id: 'delivery-line-1', purchaseOrderItemId: 'po-line-1', purchaseOrderId: 'po-1' }]),
+      .mockResolvedValue([
+        { id: 'delivery-line-1', purchaseOrderItemId: 'po-line-1', purchaseOrderId: 'po-1', packUomId: null },
+      ]),
   };
   const allocationsRepository = {
     findShippedStock: jest.fn().mockResolvedValue([
@@ -69,6 +71,7 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms, issuePrices = new M
         lotId: 'lot-1',
         supplierId: 'sup-1',
         unitCost: 100n,
+        packQty: null,
       },
       {
         deliveryItemId: 'delivery-line-1',
@@ -80,6 +83,7 @@ function setup(deliveryTerms: OutboundDeliveryTransferTerms, issuePrices = new M
         lotId: 'lot-2',
         supplierId: 'sup-1',
         unitCost: 130n,
+        packQty: null,
       },
     ]),
   };
@@ -188,8 +192,8 @@ describe('InternalShipmentsService.ship', () => {
       { purchaseOrderItemId: 'po-line-1', quantity: 3, primaryUomQty: 30 },
     ]);
     expect(inboundLines.addLineQuants).toHaveBeenCalledWith([
-      { inboundDeliveryLineId: 'inbound-line-1', transitQuantId: 'transit-1', quantity: 20 },
-      { inboundDeliveryLineId: 'inbound-line-1', transitQuantId: 'transit-2', quantity: 10 },
+      { inboundDeliveryLineId: 'inbound-line-1', transitQuantId: 'transit-1', quantity: 20, packQty: null },
+      { inboundDeliveryLineId: 'inbound-line-1', transitQuantId: 'transit-2', quantity: 10, packQty: null },
     ]);
     expect(customerBilling.createForB2bDelivery).not.toHaveBeenCalled();
   });

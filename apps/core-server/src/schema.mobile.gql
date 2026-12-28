@@ -300,47 +300,40 @@ type CostCategory {
   canDelete: Boolean!
 }
 
-type Uom {
+type UomOwnTwin {
   id: ID!
-  dimensionId: ID!
   name: String!
   symbol: String!
-  baseUnitId: ID
-  baseUnitSymbol: String
-  baseUomQty: Int!
-  uomQty: Int!
-  canEdit: Boolean!
-  canDelete: Boolean!
-  createdAt: String!
+  sameSize: Boolean!
 }
 
-type UomDimension {
-  id: ID!
-  code: String!
+type Uom {
+  id: ID
+  unCode: String
+  measureId: ID
   name: String!
-  description: String
-  isPhysical: Boolean!
-  measure: String
-  measureBaseSize: Float
-  canEdit: Boolean
-  canDelete: Boolean
-  createdAt: String!
-  updatedAt: String!
+  symbol: String!
+  isStandard: Boolean!
+  isOn: Boolean!
+  isMain: Boolean!
+  baseUnitId: ID
+  baseSymbol: String
+  baseUomQty: Float!
+  uomQty: Float!
+  baseOffset: Float
+  decimals: Int!
+  isUsed: Boolean!
+  ownTwin: UomOwnTwin
 }
 
-type UomPageInfo {
-  hasNextPage: Boolean!
-  endCursor: String
-}
-
-type UomEdge {
-  cursor: String!
-  node: Uom!
-}
-
-type UomConnection {
-  edges: [UomEdge!]!
-  pageInfo: UomPageInfo!
+type UomMeasure {
+  key: ID!
+  id: ID
+  standardCode: String
+  name: String!
+  mainUnitSymbol: String
+  unitsOn: Int!
+  canDelete: Boolean!
 }
 
 type SelectOption {
@@ -410,6 +403,8 @@ type InventoryItemLedgerEntry {
   id: ID!
   type: String!
   quantity: Float!
+  packQty: Int
+  packUomSymbol: String
   balanceAfter: Float
   referenceType: String
   referenceId: ID
@@ -466,6 +461,9 @@ type InventoryItemQuant {
   quantity: Float!
   reservedQuantity: Float!
   availableQuantity: Float!
+  packQty: Int
+  availablePackQty: Int
+  packUomSymbol: String
   manufacturingDate: String
   expiryDate: String
   createdAt: String!
@@ -553,6 +551,8 @@ type InventoryItemUomConversion {
   uomSymbol: String!
   primaryUomQty: Int!
   uomQty: Int!
+  sizeKind: String!
+  tolerancePercent: Float
   toPrimaryConversionFactor: Float!
   toUomConversionFactor: Float!
   canEdit: Boolean!
@@ -854,10 +854,9 @@ enum CheckoutStatus {
 
 type Query {
   costCategories(search: String): [CostCategory!]!
-  uomsFeed(dimensionId: ID!, first: Int, after: String): UomConnection!
   uom(id: ID!): Uom!
-  uomDimensions(search: String): [UomDimension!]!
-  uomDimension(id: ID!): UomDimension!
+  uoms(measure: String): [Uom!]!
+  uomMeasures: [UomMeasure!]!
   goodsReceiptsFeed(first: Int, after: String, search: FeedSearchInput): GoodsReceiptConnection!
   goodsReceipt(id: ID!): GoodsReceipt!
   inventoryItemLedger(inventoryItemId: ID!, first: Int, after: String): InventoryItemLedgerConnection!
@@ -888,7 +887,7 @@ type Query {
   purchaseOrderItemsOptions(purchaseOrderId: String!, input: SelectOptionsInput): SelectOptions!
   supplierItemsOptions(supplierId: String, purchaseOrderId: String, excludeOnGoodsReceiptId: String, input: SelectOptionsInput): SelectOptions!
   locationsOptions(input: SelectOptionsInput, locationRoles: String, inventoryItemId: ID, excludeUsedOnGoodsReceiptItemId: ID, goodsReceiptLotId: ID): SelectOptions!
-  uomOptions(input: SelectOptionsInput, dimensionId: ID, baseOnly: Boolean, derivedOnly: Boolean): SelectOptions!
+  uomOptions(input: SelectOptionsInput, measureId: ID, kind: String): SelectOptions!
   suppliersOptions(input: SelectOptionsInput): SelectOptions!
   paymentTermsOptions(input: SelectOptionsInput): SelectOptions!
   taxClassesOptions(input: SelectOptionsInput): SelectOptions!
@@ -936,11 +935,13 @@ type Mutation {
   updateCostCategory(id: ID!, input: UpdateCostCategoryInput!): CostCategory!
   deleteCostCategory(id: ID!): MutationResult!
   createUom(input: CreateUomInput!): Uom!
+  createUomMeasure(input: UomMeasureInput!): UomMeasure!
   updateUom(id: ID!, input: UpdateUomInput!): Uom!
+  updateUomMeasure(id: ID!, input: UomMeasureInput!): MutationResult!
+  turnOnUom(unCode: String!): MutationResult!
+  turnOffUom(unCode: String!): MutationResult!
   deleteUom(id: ID!): MutationResult!
-  createUomDimension(input: CreateUomDimensionInput!): UomDimension!
-  updateUomDimension(id: ID!, input: UpdateUomDimensionInput!): UomDimension!
-  deleteUomDimension(id: ID!): MutationResult!
+  deleteUomMeasure(id: ID!): MutationResult!
   createInventoryItemLocation(inventoryItemId: ID!, input: CreateInventoryItemLocationInput!): InventoryItemLocation!
   updateInventoryItemLocation(id: ID!, input: UpdateInventoryItemLocationInput!): MutationResult!
   deleteInventoryItemLocation(id: ID!): MutationResult!
@@ -970,39 +971,27 @@ input UpdateCostCategoryInput {
 }
 
 input CreateUomInput {
-  dimensionId: ID!
+  measure: String
   name: String!
   symbol: String!
+  unCode: String
   baseUnitId: ID
   baseUomQty: Int
   uomQty: Int
-  allowDecimal: Boolean!
+  decimals: Int!
+}
+
+input UomMeasureInput {
+  name: String!
 }
 
 input UpdateUomInput {
   name: String
   symbol: String
+  unCode: String
   baseUomQty: Int
   uomQty: Int
-  allowDecimal: Boolean
-}
-
-input CreateUomDimensionInput {
-  code: String!
-  name: String!
-  description: String
-  isPhysical: Boolean
-  measure: String
-  measureBaseSize: Float
-}
-
-input UpdateUomDimensionInput {
-  code: String
-  name: String
-  description: String
-  isPhysical: Boolean
-  measure: String
-  measureBaseSize: Float
+  decimals: Int
 }
 
 input CreateInventoryItemLocationInput {
@@ -1018,11 +1007,15 @@ input CreateInventoryItemUomConversionInput {
   uomId: String!
   primaryUomQty: Int!
   uomQty: Int!
+  sizeKind: String
+  tolerancePercent: Float
 }
 
 input UpdateInventoryItemUomConversionInput {
   primaryUomQty: Int!
   uomQty: Int!
+  sizeKind: String
+  tolerancePercent: Float
 }
 
 input CreateInventoryItemInput {

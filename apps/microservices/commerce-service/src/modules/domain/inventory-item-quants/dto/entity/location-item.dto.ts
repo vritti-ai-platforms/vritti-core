@@ -12,6 +12,9 @@ export class LocationItemDto {
   availableQuantity: number;
   totalValue: CurrencyAmountDto | null;
   batchCount: number;
+  packQty: number | null;
+  availablePackQty: number | null;
+  packUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 
   // Maps a grouped per-item row. availableQuantity = total − reserved; totalValue is the quantity at the site's
@@ -31,6 +34,9 @@ export class LocationItemDto {
         : BigInt(new Decimal(row.totalQuantity).times(row.valuationPrice.toString()).toFixed(0, Decimal.ROUND_HALF_UP));
     dto.totalValue = row.costCurrency ? CurrencyAmountDto.from(value, row.costCurrency) : null;
     dto.batchCount = row.batchCount;
+    dto.packQty = row.packQty;
+    dto.availablePackQty = row.availablePackQty;
+    dto.packUomSymbol = row.packUomSymbol;
     dto.displayUnitRatios = row.displayUnitRatios;
     return dto;
   }

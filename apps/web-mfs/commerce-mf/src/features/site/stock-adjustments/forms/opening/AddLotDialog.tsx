@@ -6,21 +6,28 @@ import { useDialog } from '@vritti/quantum-ui/hooks';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { ClipboardMinus } from 'lucide-react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
+import { batchSizeFields } from '@/components/inventory-items/batchSizeFields';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import { useAddStockAdjustmentLot } from '@/hooks/site/stock-adjustments';
-import { type AddStockAdjustmentLotFormData, addStockAdjustmentLotSchema } from '@/schemas/stock-adjustments';
+import { type AddStockAdjustmentLotFormData, buildStockAdjustmentLotSchema } from '@/schemas/stock-adjustments';
 
 const AddLotForm = ({
   adjustmentId,
+  inventoryItemId,
   onSuccess,
   onCancel,
 }: {
   adjustmentId: string;
+  inventoryItemId: string;
   onSuccess: () => void;
   onCancel: () => void;
 }) => {
+  const batchUnit = useBatchUnit(inventoryItemId);
+  const schema = useMemo(() => buildStockAdjustmentLotSchema(batchUnit), [batchUnit]);
   const form = useForm<AddStockAdjustmentLotFormData>({
-    resolver: zodResolver(addStockAdjustmentLotSchema),
+    resolver: zodResolver(schema),
     defaultValues: { lotNumber: '' },
   });
 
@@ -41,17 +48,21 @@ const AddLotForm = ({
         lotNumber: data.lotNumber,
         manufacturingDate: data.manufacturingDate,
         expiryDate: data.expiryDate,
+        size: batchUnit ? data.size : undefined,
       })}
     >
       <TextField name="lotNumber" label="Lot Number" placeholder="e.g. ABC-2024-001" />
       <DatePicker name="manufacturingDate" label="Manufacturing Date" maxDate={mfgMaxDate} />
       <DatePicker name="expiryDate" label="Expiry Date" minDate={expiryMinDate} />
+      {batchSizeFields(batchUnit)}
 
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel
         </Button>
-        <Button type="submit">Add Lot</Button>
+        <Button type="submit" disabled={batchUnit === undefined}>
+          Add Lot
+        </Button>
       </DialogActions>
     </Form>
   );
@@ -59,9 +70,11 @@ const AddLotForm = ({
 
 export const AddLotDialog = ({
   adjustmentId,
+  inventoryItemId,
   handle,
 }: {
   adjustmentId: string;
+  inventoryItemId: string;
   handle: ReturnType<typeof useDialog>;
 }) => (
   <Dialog
@@ -69,6 +82,8 @@ export const AddLotDialog = ({
     icon={ClipboardMinus}
     title="Add Lot"
     description="Add a new lot to this adjustment. Lines under this lot will share its lot number, manufacturing date, and expiry."
-    content={(close) => <AddLotForm adjustmentId={adjustmentId} onSuccess={close} onCancel={close} />}
+    content={(close) => (
+      <AddLotForm adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} onSuccess={close} onCancel={close} />
+    )}
   />
 );

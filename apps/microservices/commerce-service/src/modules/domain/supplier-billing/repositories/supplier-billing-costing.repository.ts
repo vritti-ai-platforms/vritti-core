@@ -8,14 +8,17 @@ import {
   type ExchangeRatio,
   goodsReceiptItems,
   goodsReceiptLines,
+  goodsReceiptLots,
   inventoryItemCosts,
   inventoryItemQuantCosts,
   inventoryItemQuants,
+  lotPricedByContent,
   purchaseOrderDeliveryCostReceipts,
   purchaseOrderDeliveryCosts,
   purchaseOrderItemDeliveryCosts,
   purchaseOrderItems,
   purchaseOrders,
+  receiptLineOrderQty,
   SupplierBillingLineTypeValues,
   supplierBilling,
   supplierBillingLines,
@@ -26,16 +29,19 @@ const quantLines = alias(goodsReceiptLines, 'quant_lines');
 
 export type CostingSlice = {
   supplierBillingLineId: string;
-  invoicedQty: number;
   invoicedPrimaryQty: number;
   freePrimaryQty: number;
-  unitPrice: bigint;
-  discountAmount: bigint;
+  // What the line invoices net of its discount and before tax
+  netAmount: bigint;
   currencyCode: string;
   exchangeRate: ExchangeRatio;
   orderedPrimaryQty: number;
   orderedFreePrimaryQty: number;
   orderedTotalPrice: bigint;
+  // What the order charges for the content of the lot received, with what the lot holds; null when it prices the goods
+  contentUnitPrice: bigint | null;
+  lotUomQty: number | null;
+  lotPrimaryUomQty: number | null;
   orderCurrencyCode: string;
   receiptExchangeRate: ExchangeRatio;
   invoicedReceiptPrimaryQty: number;
@@ -99,23 +105,26 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
     const rows = await this.db
       .select({
         supplierBillingLineId: supplierBillingLines.id,
-        invoicedQty: supplierBillingLines.invoicedQty,
         invoicedPrimaryQty: supplierBillingLines.invoicedPrimaryQty,
         freePrimaryQty: supplierBillingLines.freePrimaryQty,
-        unitPrice: supplierBillingLines.unitPrice,
-        discountAmount: supplierBillingLines.discountAmount,
         currencyCode: supplierBilling.currencyCode,
+        netAmount: sql<bigint>`${supplierBillingLines.lineTotal} - ${supplierBillingLines.taxAmount}`.mapWith(BigInt),
         exchangeRate: supplierBilling.exchangeRate,
         orderedPrimaryQty: purchaseOrderItems.primaryUomQty,
         orderedFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
         orderedTotalPrice: purchaseOrderItems.totalPrice,
+        contentUnitPrice: sql<
+          bigint | null
+        >`case when ${lotPricedByContent()} then ${purchaseOrderItems.contentUnitPrice} end`.mapWith(BigInt),
+        lotUomQty: goodsReceiptLots.uomQty,
+        lotPrimaryUomQty: goodsReceiptLots.primaryUomQty,
         orderCurrencyCode: purchaseOrderItems.currencyCode,
         receiptExchangeRate: sql<ExchangeRatio>`${goodsReceiptItems.exchangeRate}`,
         invoicedReceiptPrimaryQty: sql<number>`(${this.db
-          .select({ total: sql`coalesce(sum(${lotLines.primaryUomQty}), 0)` })
+          .select({ total: sql`coalesce(sum(${receiptLineOrderQty(lotLines, purchaseOrderItems)}), 0)` })
           .from(lotLines)
           .where(invoicedReceipt(lotLines))})`.mapWith(Number),
-        receivedPrimaryQty: goodsReceiptLines.primaryUomQty,
+        receivedPrimaryQty: receiptLineOrderQty(goodsReceiptLines, purchaseOrderItems).mapWith(Number),
         quantId: inventoryItemQuants.id,
         quantQuantity: inventoryItemQuants.quantity,
         quantInflowQty: this.inflow(goodsReceiptLines.resolvedQuantId),
@@ -126,6 +135,7 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
       .innerJoin(goodsReceiptLines, invoicedReceipt(goodsReceiptLines))
       .innerJoin(goodsReceiptItems, eq(goodsReceiptItems.id, goodsReceiptLines.goodsReceiptItemId))
+      .leftJoin(goodsReceiptLots, eq(goodsReceiptLots.id, goodsReceiptLines.goodsReceiptLotId))
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, goodsReceiptLines.resolvedQuantId))
       .where(
         and(

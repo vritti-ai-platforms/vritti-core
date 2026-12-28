@@ -1,15 +1,15 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useAddPackagingTypeItem } from '@/hooks/organization/packaging-types';
 import { InventoryItemTypeValues } from '@/schemas/inventory-items';
-import { type AddPackagingTypeItemFormData, addPackagingTypeItemSchema } from '@/schemas/packaging-types';
-import { InventoryItemSelector } from '@/selectors/inventory-item';
+import { type AddPackagingTypeItemFormData, buildAddPackagingTypeItemSchema } from '@/schemas/packaging-types';
+import { type InventoryItemOption, InventoryItemSelector } from '@/selectors/inventory-item';
 
 interface AddPackagingTypeItemDialogProps {
   packagingTypeId: string;
@@ -22,9 +22,11 @@ export const AddPackagingTypeItemDialog: React.FC<AddPackagingTypeItemDialogProp
   onSuccess,
   onCancel,
 }) => {
-  const [unit, setUnit] = useState<{ symbol: string; allowDecimal: boolean } | null>(null);
+  // The picked item, whose stock unit the quantity is in
+  const itemPicker = useContextState<InventoryItemOption>({});
+  const unit = itemPicker.selectedOption?.additionals;
   const form = useForm<AddPackagingTypeItemFormData>({
-    resolver: zodResolver(addPackagingTypeItemSchema),
+    resolver: zodResolver(buildAddPackagingTypeItemSchema({ decimals: unit?.decimals })),
   });
   const addMutation = useAddPackagingTypeItem(packagingTypeId, { onSuccess });
 
@@ -36,21 +38,16 @@ export const AddPackagingTypeItemDialog: React.FC<AddPackagingTypeItemDialogProp
         placeholder="Select packaging item"
         types={[InventoryItemTypeValues.PACKAGING]}
         description="Inventory items of type Packaging. Serial-tracked items can't be used."
-        onOptionSelect={(option) =>
-          setUnit(
-            option ? { symbol: option.additionals.uomSymbol, allowDecimal: option.additionals.allowDecimal } : null,
-          )
-        }
+        context={itemPicker}
       />
       <TextField
         name="quantity"
         label="Quantity"
         type="number"
         positive
-        integer={unit ? !unit.allowDecimal : false}
-        step="0.001"
+        decimals={unit?.decimals}
         placeholder="e.g. 1"
-        endAdornment={unit?.symbol}
+        endAdornment={unit?.uomSymbol}
         description="How much one package uses, in the item's stock unit."
       />
       <DialogActions>

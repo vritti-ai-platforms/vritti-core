@@ -1,4 +1,5 @@
 import { PurchaseLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -91,6 +92,9 @@ export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDt
   @ApiProperty({ description: 'Symbol of the unit the line is ordered in' })
   orderUomSymbol: string;
 
+  @ApiProperty({ description: 'How many decimals a quantity in the ordering unit may have', example: 0 })
+  orderUomDecimals: number;
+
   @ApiPropertyOptional({ description: 'The MRP printed on what the line orders', type: String, nullable: true })
   mrpId: string | null;
 
@@ -145,6 +149,13 @@ export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDt
   @ApiProperty({ type: CurrencyAmountDto, description: 'Unit price in the PO currency' })
   unitPrice: CurrencyAmountDto;
 
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
+
   @ApiProperty({ description: 'Whether the unit price is an estimate the invoice replaces' })
   isEstimatedPrice: boolean;
 
@@ -177,6 +188,13 @@ export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDt
       "The supplier item's own price when it is in another currency than the PO; unitPrice is its conversion",
   })
   sourceUnitPrice: CurrencyAmountDto | null;
+
+  @ApiPropertyOptional({
+    type: () => CurrencyAmountDto,
+    description: "What the supplier quoted for the content in its own currency; null when that is the PO's or none was",
+    nullable: true,
+  })
+  sourceContentUnitPrice: CurrencyAmountDto | null;
 
   @ApiPropertyOptional({ description: 'Free-goods scheme buy qty (e.g. 9 in "9+1").', nullable: true })
   schemeBuyQty: number | null;

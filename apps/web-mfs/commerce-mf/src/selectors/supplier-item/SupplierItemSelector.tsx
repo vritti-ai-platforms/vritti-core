@@ -26,9 +26,9 @@ export type SupplierItemInputs = {
 };
 
 const ADDITIONAL_KEYS =
-  'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,allowDecimal,inventoryItemId,uomId,minOrderQuantity' as const;
+  'symbol,unitPrice,currencyCode,schemeBuyQty,schemeFreeQty,hasScheme,decimals,inventoryItemId,uomId,minOrderQuantity' as const;
 
-const PLAIN_ADDITIONAL_KEYS = 'symbol,allowDecimal,inventoryItemId,uomId' as const;
+const PLAIN_ADDITIONAL_KEYS = 'symbol,decimals,inventoryItemId,uomId' as const;
 
 export type SupplierItemOption = SelectedOption<SupplierItemSelectFields, typeof ADDITIONAL_KEYS>;
 

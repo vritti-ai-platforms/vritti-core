@@ -9,17 +9,16 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Plus, Ruler, Trash2, Warehouse } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
-import { DimensionsText, MeasureText } from '@/components/storage/MeasureText';
+import { FigureText, SizeText } from '@/components/storage/FigureText';
 import { useDeleteInventoryItemStorageType, useInventoryItemStorageTypes } from '@/hooks/organization/inventory-items';
 import type { InventoryItemStorageTypeData } from '@/schemas/inventory-item-storage-types';
-import type { InventoryItemData } from '@/schemas/inventory-items';
-import { MeasureValues } from '@/schemas/measures';
+import type { InventoryItemDetailData } from '@/schemas/inventory-items';
 import { AddItemStorageTypeForm } from './forms/AddItemStorageTypeForm';
 import { EditItemStorageTypeForm } from './forms/EditItemStorageTypeForm';
 import { EditStorageFiguresForm } from './forms/EditStorageFiguresForm';
 
 interface StorageTabProps {
-  item: InventoryItemData;
+  item: InventoryItemDetailData;
 }
 
 export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
@@ -49,26 +48,10 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-            <DetailField
-              label="Weight"
-              type="string"
-              value={<MeasureText value={item.weight} measure={MeasureValues.WEIGHT} inBaseUnits />}
-            />
-            <DetailField
-              label="Net Weight"
-              type="string"
-              value={<MeasureText value={item.netWeight} measure={MeasureValues.WEIGHT} inBaseUnits />}
-            />
-            <DetailField
-              label="Volume"
-              type="string"
-              value={<MeasureText value={item.volume} measure={MeasureValues.VOLUME} inBaseUnits />}
-            />
-            <DetailField
-              label="L × W × H"
-              type="string"
-              value={<DimensionsText length={item.length} width={item.width} height={item.height} inBaseUnits />}
-            />
+            <DetailField label="Weight" type="string" value={<FigureText entry={item.figures.weight} />} />
+            <DetailField label="Net Weight" type="string" value={<FigureText entry={item.figures.netWeight} />} />
+            <DetailField label="Volume" type="string" value={<FigureText entry={item.figures.volume} />} />
+            <DetailField label="L × W × H" type="string" value={<SizeText size={item.figures.size} />} />
           </div>
         </CardContent>
       </Card>
@@ -79,7 +62,7 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
         handle={editFiguresDialog}
         icon={Ruler}
         title={`Edit Figures per ${unit}`}
-        description="Weight with packaging and net weight without it in g, volume in ml and dimensions in mm. Leave a figure blank when it isn't known."
+        description="Weight is with the packaging, net weight is without it. Leave a figure blank when it isn't known."
         content={(close) => <EditStorageFiguresForm item={item} onSuccess={close} onCancel={close} />}
       />
     </div>
@@ -87,7 +70,7 @@ export const StorageTab: React.FC<StorageTabProps> = ({ item }) => {
 };
 
 interface AllowedStorageTypesSectionProps {
-  item: InventoryItemData;
+  item: InventoryItemDetailData;
 }
 
 const AllowedStorageTypesSection: React.FC<AllowedStorageTypesSectionProps> = ({ item }) => {

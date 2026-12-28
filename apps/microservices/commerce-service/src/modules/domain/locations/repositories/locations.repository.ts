@@ -386,9 +386,8 @@ export class LocationsDomainRepository extends PrimaryBaseRepository<typeof loca
       .select({
         locationId: inventoryItemQuants.locationId,
         inventoryItemId: inventoryItemQuants.inventoryItemId,
-        packUomId: inventoryItemQuants.packUomId,
+        packQty: inventoryItemQuants.packQty,
         quantity: inventoryItemQuants.quantity,
-        primaryUomId: inventoryItems.uomId,
         primaryWeight: inventoryItems.weight,
         primaryVolume: inventoryItems.volume,
         packWeight: inventoryItemUomConversions.weight,

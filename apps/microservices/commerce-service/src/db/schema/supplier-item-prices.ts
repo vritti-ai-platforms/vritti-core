@@ -24,12 +24,15 @@ import { supplierPriceSourceEnum } from './enums';
 import { inventoryItemMrps, mrpStratum } from './inventory-item-mrps';
 import { supplierQuotations } from './supplier-quotations';
 import { supplierItems } from './suppliers';
+import { uom } from './uom';
 
 // One quantity break of a price as code reads it beside its price: ordering at least this much of the unit brings the
 // unit price to this, in minor units of the price's currency written as text; lowest quantity first
 export interface SupplierPriceScale {
   fromQty: number;
   unitPrice: string;
+  // What the content costs from this quantity up, for a price agreed for the content; else null
+  contentUnitPrice: string | null;
 }
 
 export const supplierItemPrices = commerceSchema.table(
@@ -44,6 +47,8 @@ export const supplierItemPrices = commerceSchema.table(
       // A priced supplier item cannot be deleted: its price history is never dropped with it
       .references(() => supplierItems.id, { onDelete: 'restrict' }),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
     // One of the supplier's currencies; each price carries its own, so a supplier can requote an item in another
     currencyCode: varchar('currency_code', { length: 3 }).notNull(),
     mrpId: uuid('mrp_id').references(() => inventoryItemMrps.id, { onDelete: 'restrict' }),
@@ -71,6 +76,10 @@ export const supplierItemPrices = commerceSchema.table(
     uniqueIndex('uq_supplier_item_prices_open')
       .on(table.supplierItemId, table.purchasingOrganizationId, siteStratum(table.siteId), mrpStratum(table.mrpId))
       .where(sql`${table.validTo} IS NULL`),
+    check(
+      'supplier_item_prices_content_price_chk',
+      sql`(${table.contentUomId} IS NULL) = (${table.contentUnitPrice} IS NULL) AND (${table.contentUnitPrice} IS NULL OR ${table.contentUnitPrice} > 0)`,
+    ),
     index('idx_supplier_item_prices_item').on(table.supplierItemId, table.validFrom),
     index('idx_supplier_item_prices_purchasing_org').on(table.purchasingOrganizationId),
     index('idx_supplier_item_prices_site').on(table.siteId),
@@ -92,6 +101,7 @@ export const supplierItemPriceScales = commerceSchema.table(
       .references(() => supplierItemPrices.id, { onDelete: 'cascade' }),
     fromQty: decimal('from_qty', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
+    contentUnitPrice: bigint('content_unit_price', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -111,7 +121,7 @@ export type NewSupplierItemPriceScale = typeof supplierItemPriceScales.$inferIns
 export function supplierPriceScalesOf(priceId: AnyPgColumn): SQL<SupplierPriceScale[]> {
   // Nested so the columns keep their table names: drizzle writes the columns a select field names directly without
   // them when the query reads one table, which would turn the outer id into the breaks' own
-  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierItemPriceScales.fromQty}, 'unitPrice', ${supplierItemPriceScales.unitPrice}::text) order by ${supplierItemPriceScales.fromQty}), '[]'::jsonb) from ${supplierItemPriceScales} where ${supplierItemPriceScales.priceId} = ${priceId}`;
+  const breaks = sql`select coalesce(jsonb_agg(jsonb_build_object('fromQty', ${supplierItemPriceScales.fromQty}, 'unitPrice', ${supplierItemPriceScales.unitPrice}::text, 'contentUnitPrice', ${supplierItemPriceScales.contentUnitPrice}::text) order by ${supplierItemPriceScales.fromQty}), '[]'::jsonb) from ${supplierItemPriceScales} where ${supplierItemPriceScales.priceId} = ${priceId}`;
   return sql<SupplierPriceScale[]>`(${breaks})`;
 }
 

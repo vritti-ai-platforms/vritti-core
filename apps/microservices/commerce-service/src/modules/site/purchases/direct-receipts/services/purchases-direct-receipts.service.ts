@@ -164,28 +164,23 @@ export class PurchasesDirectReceiptsService {
         detail: `"${allocation.purchaseNumber}" is no longer receiving, so "${allocation.inventoryItemName}" cannot be received on it.`,
       });
     }
-    const quantity =
-      line.uomQty !== undefined
-        ? {
-            uomQty: line.uomQty,
-            primaryUomQty: await this.uomConversionsService.toPrimaryUomQuantity(
-              allocation.inventoryItemId,
-              allocation.uomId,
-              line.uomQty,
-            ),
-          }
-        : {
-            uomQty: new Decimal(line.primaryQty ?? 0)
-              .times(allocation.uomQty)
-              .dividedBy(allocation.primaryUomQty)
-              .toDecimalPlaces(3, Decimal.ROUND_HALF_UP)
-              .toNumber(),
-            primaryUomQty: line.primaryQty ?? 0,
-          };
+    const { uomQty, field } = this.receivedIn(line, allocation);
+    const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
+      allocation.inventoryItemId,
+      allocation.uomId,
+      uomQty,
+      field,
+    );
     const currencyCode = line.unitPrice?.currency ?? allocation.currencyCode;
-    const unitPrice = line.unitPrice
-      ? majorToMinor(line.unitPrice.value, line.unitPrice.currency, 'unitPrice')
+    const entered = await this.uomConversionsService.priceAtUsualContent(
+      allocation.inventoryItemId,
+      allocation.uomId,
+      line,
+    );
+    const unitPrice = entered.unitPrice
+      ? majorToMinor(entered.unitPrice.value, entered.unitPrice.currency, 'unitPrice')
       : allocation.unitPrice;
+    const [allocatedContentPrice] = await this.uomConversionsService.findContentPrices([allocation]);
     if (unitPrice === null) {
       throw new BadRequestException({
         label: 'Price Required',
@@ -193,7 +188,25 @@ export class PurchasesDirectReceiptsService {
         errors: [{ field: 'lines', message: 'Price required' }],
       });
     }
-    return { allocation, ...quantity, unitPrice, currencyCode };
+    const contentPrice = entered.unitPrice ? entered.contentPrice : allocatedContentPrice;
+    return { allocation, uomQty, primaryUomQty, unitPrice, contentPrice, currencyCode };
+  }
+
+  // What a line received in the allocation's unit, from whichever of the two quantities it gives
+  private receivedIn(
+    line: DirectReceiptLineDto,
+    allocation: OrderingAllocationRow,
+  ): { uomQty: number; field: 'uomQty' | 'primaryQty' } {
+    if (line.uomQty !== undefined) return { uomQty: line.uomQty, field: 'uomQty' };
+    if (line.primaryQty === undefined) {
+      throw new BadRequestException({
+        label: 'Quantity Required',
+        detail: `Enter how much of "${allocation.inventoryItemName}" was received.`,
+        errors: [{ field: 'uomQty', message: 'Quantity is required' }],
+      });
+    }
+    const uomQty = new Decimal(line.primaryQty).times(allocation.uomQty).dividedBy(allocation.primaryUomQty);
+    return { uomQty: uomQty.toNumber(), field: 'primaryQty' };
   }
 
   // Whether an allocation's purchase is open and still receiving

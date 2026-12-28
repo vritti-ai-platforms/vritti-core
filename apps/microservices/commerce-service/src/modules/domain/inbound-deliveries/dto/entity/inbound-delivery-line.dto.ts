@@ -14,7 +14,7 @@ export class InboundDeliveryLineDto {
   inventoryItemName: string;
   uomId: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   orderedQty: number;
   poReceivedQty: number;
   quantity: number;
@@ -44,7 +44,7 @@ export class InboundDeliveryLineDto {
     dto.inventoryItemName = row.inventoryItemName ?? '';
     dto.uomId = row.uomId;
     dto.uomSymbol = row.uomSymbol;
-    dto.allowDecimal = row.allowDecimal;
+    dto.decimals = row.decimals;
     dto.orderedQty = inLineUnit(
       new Decimal(row.poPrimaryUomQty).plus(row.poFreePrimaryQty).minus(row.poCancelledPrimaryQty),
     );

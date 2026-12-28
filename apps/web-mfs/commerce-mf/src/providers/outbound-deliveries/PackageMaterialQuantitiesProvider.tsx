@@ -1,5 +1,5 @@
-import Decimal from '@vritti/quantum-ui/decimal';
 import { createStore, type StoreApi, useStore } from '@vritti/quantum-ui/store';
+import { fitsDecimals } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { createContext, useContext, useState } from 'react';
 import type { PackageMaterialCandidateRow } from '@/schemas/outbound-deliveries';
@@ -16,9 +16,7 @@ interface PackageMaterialQuantitiesState {
 
 type PackageMaterialQuantitiesStore = StoreApi<PackageMaterialQuantitiesState>;
 
-export type MaterialQuantityIssue = 'needed' | 'notPositive' | 'wholeOnly' | 'tooPrecise' | 'aboveFree';
-
-const MAX_DECIMALS = 3;
+export type MaterialQuantityIssue = 'needed' | 'notPositive' | 'tooPrecise' | 'aboveFree';
 
 // Why a ticked material's quantity cannot be added as it stands, or null when it can
 export function materialQuantityIssue(
@@ -27,8 +25,7 @@ export function materialQuantityIssue(
 ): MaterialQuantityIssue | null {
   if (quantity === undefined || Number.isNaN(quantity)) return 'needed';
   if (quantity <= 0) return 'notPositive';
-  if (!row.allowDecimal && !Number.isInteger(quantity)) return 'wholeOnly';
-  if (new Decimal(quantity).decimalPlaces() > MAX_DECIMALS) return 'tooPrecise';
+  if (!fitsDecimals(quantity, row.decimals)) return 'tooPrecise';
   if (quantity > row.freeStock) return 'aboveFree';
   return null;
 }

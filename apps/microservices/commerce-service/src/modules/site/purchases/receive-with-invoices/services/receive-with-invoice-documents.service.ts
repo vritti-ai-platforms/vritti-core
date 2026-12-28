@@ -18,6 +18,7 @@ import {
   type PreparedSupplierBillingLine,
   SupplierBillingLinesDomainService,
 } from '@domain/supplier-billing/services/supplier-billing-lines.service';
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { ConflictException } from '@vritti/api-sdk/exceptions';
@@ -51,6 +52,9 @@ export interface ReceiveWithInvoiceLinePlan {
   primaryPerUnit: Decimal;
   locationId: string;
   lot: ReceiveWithInvoiceLot | null;
+  // What its batch was measured at, for an item whose size varies by batch, and its pieces when counted in them
+  size: MeasuredBatchDto | null;
+  pieces: number | null;
 }
 
 export interface ReceiveWithInvoicePlan {
@@ -203,8 +207,14 @@ export class ReceiveWithInvoiceDocumentsService {
       if (!item) continue;
       const context = await this.goodsReceiptItemsService.findDraftContextOrThrow(goodsReceiptId, item.id);
       const lotId = planned.lot
-        ? (await this.lotsService.addLot(context, { goodsReceiptId, itemId: item.id, ...planned.lot }, leCurrencyCode))
-            .data.id
+        ? (
+            await this.lotsService.addLot(
+              context,
+              { goodsReceiptId, itemId: item.id, ...planned.lot },
+              planned.size,
+              leCurrencyCode,
+            )
+          ).data.id
         : null;
       await this.receiptLinesService.addLine(
         context,
@@ -213,9 +223,12 @@ export class ReceiveWithInvoiceDocumentsService {
           itemId: item.id,
           goodsReceiptLotId: lotId,
           locationId: planned.locationId,
-          quantity: new Decimal(planned.line.quantity).plus(planned.line.freeQty).toNumber(),
         },
-        this.receivedPrimaryQtyOf([planned]),
+        {
+          quantity: this.receivedQtyOf([planned]),
+          primaryUomQty: this.receivedPrimaryQtyOf([planned]),
+          pieces: planned.pieces,
+        },
       );
       invoiceLines.push(
         await this.invoiceLinesService.prepare(
@@ -228,6 +241,7 @@ export class ReceiveWithInvoiceDocumentsService {
             invoicedQty: planned.line.quantity,
             freeQty: planned.line.freeQty,
             unitPrice: planned.line.unitPrice,
+            pricedByContent: planned.line.pricedByContent,
             discountAmount: planned.line.discountAmount,
             taxAmount: planned.line.taxAmount,
           },
@@ -245,10 +259,12 @@ export class ReceiveWithInvoiceDocumentsService {
       .toNumber();
   }
 
-  // Sums what invoice lines receive in primary units, each part rounded as its invoice line invoices it
+  // Sums what invoice lines receive in primary units: what a batch counted in pieces weighed, else each part rounded as
+  // its invoice line invoices it
   private receivedPrimaryQtyOf(lines: ReceiveWithInvoiceLinePlan[]): number {
     return lines
       .reduce((total, planned) => {
+        if (planned.size && planned.pieces !== null) return total.plus(planned.size.primaryUomQty);
         const invoiced = planned.primaryPerUnit.times(planned.line.quantity).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
         const free = planned.primaryPerUnit.times(planned.line.freeQty).toDecimalPlaces(3, Decimal.ROUND_HALF_UP);
         return total.plus(invoiced).plus(free);

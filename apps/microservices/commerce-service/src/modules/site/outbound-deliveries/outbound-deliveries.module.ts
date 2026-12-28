@@ -13,6 +13,7 @@ import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversi
 import { Module } from '@nestjs/common';
 import { SiteInternalSupplyModule } from '@/modules/site/internal-supply/internal-supply.module';
 import { SiteStockAdjustmentsModule } from '../stock-adjustments/stock-adjustments.module';
+import { OrderDifferenceRefundsService } from './goods-issue/services/order-difference-refunds.service';
 import { OutboundDeliveryGoodsIssueService } from './goods-issue/services/outbound-delivery-goods-issue.service';
 import { ShopBillingService } from './goods-issue/services/shop-billing.service';
 import { OutboundDeliveriesPackingController } from './packing/outbound-deliveries-packing.controller';
@@ -59,12 +60,13 @@ import { OutboundDeliveriesShippingService } from './shipping/services/outbound-
     // Goods issue
     OutboundDeliveryGoodsIssueService,
     ShopBillingService,
+    OrderDifferenceRefundsService,
     // Shipping
     OutboundDeliveriesShippingService,
     // Shipments
     OutboundDeliveriesShipmentsService,
     ShipmentStatusConsumer,
   ],
-  exports: [OutboundDeliveriesStockService],
+  exports: [OutboundDeliveriesStockService, OrderDifferenceRefundsService],
 })
 export class SiteOutboundDeliveriesModule {}

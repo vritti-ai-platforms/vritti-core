@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { PriceElementSourceValues, UomMeasureValues } from '@/db/schema';
+import { figureUnitsIn, PriceElementSourceValues, StandardMeasureValues } from '@/db/schema';
 import {
   type EngineBuyer,
   type EngineElement,
@@ -284,12 +284,11 @@ export class CatalogPricingDomainService {
   private static measuresIn(units: MeasureUnitRow[], held: HeldPerSalesUnit): LineMeasures {
     const measures = CatalogPricingDomainService.noMeasures();
     for (const unit of units) {
-      // One of the unit in grams or millilitres: the dimension's base unit's size, times the unit's own size in it
-      const size = new Decimal(unit.measureBaseSize).times(unit.baseUomQty).div(unit.uomQty);
+      const size = figureUnitsIn(unit);
       const set = (measure: keyof LineMeasures, figure: Decimal | undefined) => {
         if (figure !== undefined) measures[measure].set(unit.uomId, figure.div(size).toString());
       };
-      if (unit.measure === UomMeasureValues.WEIGHT) {
+      if (unit.measure === StandardMeasureValues.WEIGHT) {
         set(LineMeasureValues.GROSS_WEIGHT, held.grossWeight);
         set(LineMeasureValues.NET_WEIGHT, held.netWeight);
       } else {

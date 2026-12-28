@@ -4,6 +4,7 @@ export * from './payment-allocations';
 export * from './payment-events';
 export * from './payment-gateway-configs';
 export * from './payment-intents';
+export * from './payment-part-refunds';
 export * from './payments-schema';
 export * from './payout-accounts';
 export * from './payout-channel-bank-accounts';

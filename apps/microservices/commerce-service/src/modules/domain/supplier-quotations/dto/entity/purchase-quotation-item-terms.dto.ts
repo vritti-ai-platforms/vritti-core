@@ -10,6 +10,9 @@ export class PurchaseQuotationItemTermsDto {
   uomId: string;
   currencyCode: string;
   unitPrice: bigint;
+  // What the quoted price charges for the content, null for a price of the goods themselves
+  contentUomId: string | null;
+  contentUnitPrice: bigint | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   // The quoted price's quantity breaks, lowest quantity first
@@ -26,6 +29,8 @@ export class PurchaseQuotationItemTermsDto {
     dto.uomId = row.uomId;
     dto.currencyCode = row.currencyCode;
     dto.unitPrice = row.unitPrice;
+    dto.contentUomId = row.contentUomId;
+    dto.contentUnitPrice = row.contentUnitPrice;
     dto.schemeBuyQty = row.schemeBuyQty;
     dto.schemeFreeQty = row.schemeFreeQty;
     dto.scales = row.scales;

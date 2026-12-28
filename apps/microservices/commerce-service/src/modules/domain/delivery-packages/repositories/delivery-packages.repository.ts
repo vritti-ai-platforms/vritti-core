@@ -31,7 +31,7 @@ export interface DeliveryPackageMaterialRow {
   sku: string | null;
   quantity: number;
   uomSymbol: string | null;
-  allowDecimal: boolean | null;
+  decimals: number | null;
   fromType: boolean;
 }
 
@@ -179,7 +179,7 @@ export class DeliveryPackagesDomainRepository extends PrimaryBaseRepository<type
         sku: inventoryItems.sku,
         quantity: deliveryPackageMaterials.quantity,
         uomSymbol: uom.symbol,
-        allowDecimal: uom.allowDecimal,
+        decimals: uom.decimals,
         fromType: deliveryPackageMaterials.fromType,
       })
       .from(deliveryPackageMaterials)

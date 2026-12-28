@@ -1,35 +1,47 @@
+import { Trim } from '@vritti/api-sdk/decorators';
 import {
-  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
+  Min,
 } from 'class-validator';
-import { MAX_UOM_QTY } from '@/db/schema';
+import { MAX_UOM_DECIMALS, MAX_UOM_QTY } from '@/db/schema';
 
 export class CreateUomDto {
-  @IsUUID('7')
-  dimensionId: string;
+  // The measure's key: a standard code, or an own measure's id; none for a packing unit
+  @IsOptional()
+  @IsString()
+  @MaxLength(40)
+  measure?: string;
 
+  @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   name: string;
 
+  @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(10)
   symbol: string;
 
   @IsOptional()
+  @Matches(/^[A-Z0-9]{2,3}$/, { message: 'Two or three letters or numbers' })
+  unCode?: string;
+
+  // The packing unit a packing unit of a fixed size counts in; a measure's units are always sized in its main unit
+  @IsOptional()
   @IsUUID('7')
   baseUnitId?: string;
 
-  // Integer pair: `uomQty` units of THIS UOM = `baseUomQty` units of the dimension base UOM.
+  // `uomQty` of this unit = `baseUomQty` of the unit it is sized in
   @IsOptional()
   @IsInt()
   @IsPositive()
@@ -42,6 +54,8 @@ export class CreateUomDto {
   @Max(MAX_UOM_QTY)
   uomQty?: number;
 
-  @IsBoolean()
-  allowDecimal: boolean;
+  @IsInt()
+  @Min(0)
+  @Max(MAX_UOM_DECIMALS)
+  decimals: number;
 }

@@ -34,8 +34,8 @@ export class InventoryItemResponseDto {
   @ApiProperty()
   uomSymbol: string;
 
-  @ApiProperty({ description: "Whether the item's primary unit can be counted in fractions" })
-  uomAllowDecimal: boolean;
+  @ApiProperty({ description: "How many decimals a quantity in the item's stock unit may have" })
+  uomDecimals: number;
 
   @ApiProperty({ description: 'Unit the item is displayed in; its primary unit until changed' })
   displayUomId: string;

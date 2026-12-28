@@ -15,6 +15,8 @@ import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import { isBefore, parseISO } from 'date-fns';
 import {
+  amountAtContent,
+  type ContentPrice,
   computeFreeQty,
   convertMinorAt,
   type ExchangeRatio,
@@ -77,11 +79,22 @@ export interface NewPurchaseOrderLine {
   priceSource: LinePriceSource;
 }
 
+// What an order line charges for its item's content, with the item's usual content when it was ordered
+export type LineContentPrice = Omit<ContentPrice, 'symbol'>;
+
+// A line's price for one of its unit, and what it charges for the content when it was agreed for that
+interface LinePrice {
+  unitPrice: bigint;
+  contentPrice: LineContentPrice | null;
+}
+
 export interface OrderedPurchaseOrderLine {
   inventoryItemId: string;
   uomId: string;
   mrpId: string | null;
   unitPrice: bigint | CurrencyAmountDto;
+  // What it charges for the content in the PO's currency, null for a price of the goods themselves
+  contentPrice: LineContentPrice | null;
   // Where the price came from; null when the line carries none, or it is not known
   priceSource: LinePriceSource | null;
   scheme: FreeGoodsScheme;
@@ -113,6 +126,17 @@ export interface CatalogLinePrice {
   stockUnitPrice: bigint;
   priceSteps: FrozenPriceStep[];
 }
+
+type LineAmounts = Pick<
+  PurchaseOrderItem,
+  | 'unitPrice'
+  | 'totalPrice'
+  | 'primaryUomUnitPrice'
+  | 'contentUomId'
+  | 'contentUnitPrice'
+  | 'contentUomQty'
+  | 'contentPrimaryUomQty'
+>;
 
 @Injectable()
 export class PurchaseOrderItemsDomainService {
@@ -148,7 +172,7 @@ export class PurchaseOrderItemsDomainService {
   // supplier's code and name for the item; its confirmation and invoicing are the supplier's unless given
   async addItem(
     po: PurchaseOrderLinesContext,
-    dto: AddPurchaseOrderItemDto,
+    dto: AddPurchaseOrderItemDto & { contentPrice: LineContentPrice | null },
     line: NewPurchaseOrderLine,
   ): Promise<PurchaseOrderItem> {
     this.assertLinesEditable(po);
@@ -157,19 +181,23 @@ export class PurchaseOrderItemsDomainService {
     const quotedCurrency = dto.unitPrice.currency;
     const quotedPrice = majorToMinor(dto.unitPrice.value, quotedCurrency as CurrencyCode, 'unitPrice');
     const isQuotedInPoCurrency = quotedCurrency === po.currencyCode;
-    const unitPrice = isQuotedInPoCurrency
-      ? quotedPrice
-      : convertMinorAt(
-          quotedPrice,
+    const quoted: LinePrice = { unitPrice: quotedPrice, contentPrice: dto.contentPrice };
+    const price = isQuotedInPoCurrency
+      ? quoted
+      : this.convertPrice(
+          quoted,
           quotedCurrency,
           po.currencyCode,
+          dto.uomQty,
+          line.primaryUomQty,
           this.conversionRateOrThrow(po, quotedCurrency, line.supplierCurrencies),
         );
     await this.assertNotOnPurchaseOrder(po.id, {
       inventoryItemId: line.inventoryItemId,
       uomId: line.uomId,
       mrpId: line.mrpId,
-      unitPrice,
+      unitPrice: price.unitPrice,
+      contentUnitPrice: contentUnitPriceOf(price),
       schemeBuyQty: line.scheme.buyQty,
       schemeFreeQty: line.scheme.freeQty,
     });
@@ -188,12 +216,13 @@ export class PurchaseOrderItemsDomainService {
       mrpId: line.mrpId,
       uomQty: dto.uomQty,
       primaryUomQty: line.primaryUomQty,
-      ...this.lineAmounts(unitPrice, dto.uomQty, line.primaryUomQty),
+      ...this.lineAmounts(price, dto.uomQty, line.primaryUomQty),
       isEstimatedPrice: dto.isEstimatedPrice ?? false,
       priceSource: line.priceSource,
       currencyCode: po.currencyCode,
       sourceCurrencyCode: isQuotedInPoCurrency ? null : quotedCurrency,
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
+      sourceContentUnitPrice: isQuotedInPoCurrency ? null : contentUnitPriceOf(quoted),
       ...this.schemeColumns(line.scheme, dto.uomQty, line.primaryUomQty),
     });
     await this.scheduleLinesService.addManual(created.id, {
@@ -223,12 +252,16 @@ export class PurchaseOrderItemsDomainService {
     const grownIds = new Set<string>();
 
     for (const line of lines) {
-      const unitPrice = this.orderedUnitPrice(po, line.unitPrice);
+      const price: LinePrice = {
+        unitPrice: this.orderedUnitPrice(po, line.unitPrice),
+        contentPrice: line.contentPrice,
+      };
       const key = this.lineKey({
         inventoryItemId: line.inventoryItemId,
         uomId: line.uomId,
         mrpId: line.mrpId,
-        unitPrice,
+        unitPrice: price.unitPrice,
+        contentUnitPrice: contentUnitPriceOf(price),
         schemeBuyQty: line.scheme.buyQty,
         schemeFreeQty: line.scheme.freeQty,
       });
@@ -253,11 +286,12 @@ export class PurchaseOrderItemsDomainService {
         mrpId: line.mrpId,
         uomQty: scheduled.uomQty,
         primaryUomQty: scheduled.primaryUomQty,
-        ...this.lineAmounts(unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
+        ...this.lineAmounts(price, scheduled.uomQty, scheduled.primaryUomQty),
         priceSource: line.priceSource,
         currencyCode: po.currencyCode,
         sourceCurrencyCode: null,
         sourceUnitPrice: null,
+        sourceContentUnitPrice: null,
         ...this.schemeColumns(line.scheme, scheduled.uomQty, scheduled.primaryUomQty),
       });
       await this.scheduleLinesService.addForAllocations(created.id, line.scheduleLines);
@@ -275,7 +309,7 @@ export class PurchaseOrderItemsDomainService {
   // the quantity they schedule
   async updateItem(
     po: PurchaseOrderLinesContext,
-    dto: UpdatePurchaseOrderItemDto,
+    dto: UpdatePurchaseOrderItemDto & { contentPrice: LineContentPrice | null },
     line: ChangedPurchaseOrderLine,
   ): Promise<SuccessResponseDto> {
     this.assertLinesEditable(po);
@@ -300,19 +334,28 @@ export class PurchaseOrderItemsDomainService {
       ? majorToMinor(dto.unitPrice.value, quotedCurrency as CurrencyCode, 'unitPrice')
       : (item.sourceUnitPrice ?? item.unitPrice);
     const isQuotedInPoCurrency = quotedCurrency === po.currencyCode;
-    const unitPrice = isQuotedInPoCurrency
-      ? quotedPrice
-      : convertMinorAt(
-          quotedPrice,
+    // A price kept as it is stays for the content, unless the line now orders another item
+    const keptContent = inventoryItemId === item.inventoryItemId ? quotedContentPriceOf(item) : null;
+    const quoted: LinePrice = {
+      unitPrice: quotedPrice,
+      contentPrice: dto.unitPrice ? dto.contentPrice : keptContent,
+    };
+    const price = isQuotedInPoCurrency
+      ? quoted
+      : this.convertPrice(
+          quoted,
           quotedCurrency,
           po.currencyCode,
+          uomQty,
+          line.primaryUomQty,
           this.conversionRateOrThrow(po, quotedCurrency, line.supplierCurrencies),
         );
     const key: PurchaseOrderLineKey = {
       inventoryItemId,
       uomId: item.uomId,
       mrpId: line.mrpId,
-      unitPrice,
+      unitPrice: price.unitPrice,
+      contentUnitPrice: contentUnitPriceOf(price),
       schemeBuyQty: line.scheme.buyQty,
       schemeFreeQty: line.scheme.freeQty,
     };
@@ -338,12 +381,16 @@ export class PurchaseOrderItemsDomainService {
       isTaxDateOverridden: isTaxDateChanged ? !dto.followPoTaxDate : item.isTaxDateOverridden,
       uomQty,
       primaryUomQty: line.primaryUomQty,
-      ...this.lineAmounts(unitPrice, uomQty, line.primaryUomQty),
+      ...this.lineAmounts(price, uomQty, line.primaryUomQty),
       isEstimatedPrice: dto.isEstimatedPrice ?? item.isEstimatedPrice,
       // A price changed here is one entered by hand
-      priceSource: unitPrice === item.unitPrice ? item.priceSource : LinePriceSourceValues.MANUAL,
+      priceSource:
+        price.unitPrice === item.unitPrice && contentUnitPriceOf(price) === item.contentUnitPrice
+          ? item.priceSource
+          : LinePriceSourceValues.MANUAL,
       sourceCurrencyCode: isQuotedInPoCurrency ? null : quotedCurrency,
       sourceUnitPrice: isQuotedInPoCurrency ? null : quotedPrice,
+      sourceContentUnitPrice: isQuotedInPoCurrency ? null : contentUnitPriceOf(quoted),
       ...this.schemeColumns(line.scheme, uomQty, line.primaryUomQty),
     });
     if (scheduleLines.length === 1) {
@@ -377,13 +424,15 @@ export class PurchaseOrderItemsDomainService {
     );
 
     for (const line of quotedInCurrency) {
-      const unitPrice = convertMinorAt(line.sourceUnitPrice, currencyCode, po.currencyCode, rate);
-      const totalPrice = new Decimal(unitPrice.toString()).times(line.uomQty).toDecimalPlaces(0);
-      await this.repository.update(line.id, {
-        unitPrice,
-        totalPrice: BigInt(totalPrice.toFixed(0)),
-        primaryUomUnitPrice: BigInt(totalPrice.dividedBy(line.primaryUomQty).toFixed(0)),
-      });
+      const price = this.convertPrice(
+        { unitPrice: line.sourceUnitPrice, contentPrice: quotedContentPriceOf(line) },
+        currencyCode,
+        po.currencyCode,
+        line.uomQty,
+        line.primaryUomQty,
+        rate,
+      );
+      await this.repository.update(line.id, this.lineAmounts(price, line.uomQty, line.primaryUomQty));
     }
     return quotedInCurrency.length;
   }
@@ -510,7 +559,11 @@ export class PurchaseOrderItemsDomainService {
       expectedDeliveryDate: scheduled.deliveryDate,
       uomQty: scheduled.uomQty,
       primaryUomQty: scheduled.primaryUomQty,
-      ...this.lineAmounts(line.unitPrice, scheduled.uomQty, scheduled.primaryUomQty),
+      ...this.lineAmounts(
+        { unitPrice: line.unitPrice, contentPrice: contentPriceOf(line) },
+        scheduled.uomQty,
+        scheduled.primaryUomQty,
+      ),
       ...scheme,
       cancelledPrimaryQty: scheduledCancel.plus(cancelledFree).toNumber(),
     });
@@ -663,7 +716,7 @@ export class PurchaseOrderItemsDomainService {
   private stockUnitAmounts(
     line: Pick<PurchaseOrderItem, 'uomQty' | 'primaryUomQty'>,
     stockUnitPrice: bigint,
-  ): Pick<PurchaseOrderItem, 'unitPrice' | 'totalPrice' | 'primaryUomUnitPrice'> {
+  ): LineAmounts & Pick<PurchaseOrderItem, 'sourceContentUnitPrice'> {
     const unitPrice = BigInt(
       new Decimal(stockUnitPrice.toString())
         .times(line.primaryUomQty)
@@ -671,21 +724,48 @@ export class PurchaseOrderItemsDomainService {
         .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
         .toFixed(0),
     );
-    return this.lineAmounts(unitPrice, line.uomQty, line.primaryUomQty);
+    return {
+      ...this.lineAmounts({ unitPrice, contentPrice: null }, line.uomQty, line.primaryUomQty),
+      sourceContentUnitPrice: null,
+    };
   }
 
-  // Prices a line in the PO currency: its total and its price per primary unit
-  private lineAmounts(
-    unitPrice: bigint,
-    uomQty: number,
-    primaryUomQty: number,
-  ): Pick<PurchaseOrderItem, 'unitPrice' | 'totalPrice' | 'primaryUomUnitPrice'> {
-    const totalPrice = new Decimal(unitPrice.toString()).times(uomQty).toDecimalPlaces(0);
+  // Prices a line in the PO currency: its total and its price per primary unit. One priced by content costs what its
+  // quantity usually holds, so its total never comes from the rounded price of a unit
+  private lineAmounts({ unitPrice, contentPrice }: LinePrice, uomQty: number, primaryUomQty: number): LineAmounts {
+    const totalPrice = contentPrice
+      ? amountAtContent(contentPrice.unitPrice, primaryUomQty, contentPrice)
+      : BigInt(new Decimal(unitPrice.toString()).times(uomQty).toFixed(0));
     return {
       unitPrice,
-      totalPrice: BigInt(totalPrice.toFixed(0)),
-      primaryUomUnitPrice: BigInt(totalPrice.dividedBy(primaryUomQty).toFixed(0)),
+      totalPrice,
+      primaryUomUnitPrice: BigInt(new Decimal(totalPrice.toString()).dividedBy(primaryUomQty).toFixed(0)),
+      contentUomId: contentPrice ? contentPrice.uomId : null,
+      contentUnitPrice: contentPrice ? contentPrice.unitPrice : null,
+      contentUomQty: contentPrice ? new Decimal(contentPrice.uomQty).toNumber() : null,
+      contentPrimaryUomQty: contentPrice ? new Decimal(contentPrice.primaryUomQty).toNumber() : null,
     };
+  }
+
+  // Converts a price quoted in another currency; one for the content is converted for the content, and gives the price of
+  // a unit from it
+  private convertPrice(
+    quoted: LinePrice,
+    fromCurrency: string,
+    toCurrency: string,
+    uomQty: number,
+    primaryUomQty: number,
+    rate: ExchangeRatio,
+  ): LinePrice {
+    if (!quoted.contentPrice) {
+      return { unitPrice: convertMinorAt(quoted.unitPrice, fromCurrency, toCurrency, rate), contentPrice: null };
+    }
+    const contentPrice = {
+      ...quoted.contentPrice,
+      unitPrice: convertMinorAt(quoted.contentPrice.unitPrice, fromCurrency, toCurrency, rate),
+    };
+    const perUnit = new Decimal(primaryUomQty).dividedBy(uomQty);
+    return { unitPrice: amountAtContent(contentPrice.unitPrice, perUnit, contentPrice), contentPrice };
   }
 
   // Returns a line's scheme columns with the free primary quantity the scheme earns on its units
@@ -816,6 +896,7 @@ export class PurchaseOrderItemsDomainService {
       line.uomId,
       line.mrpId ?? '',
       line.unitPrice.toString(),
+      line.contentUnitPrice === null ? '' : line.contentUnitPrice.toString(),
       quantityKey(line.schemeBuyQty),
       quantityKey(line.schemeFreeQty),
     ].join('|');
@@ -869,4 +950,30 @@ export class PurchaseOrderItemsDomainService {
       errors: [{ field: 'conversionRate', message: `1 ${currencyCode} in ${po.currencyCode}` }],
     });
   }
+}
+
+function contentUnitPriceOf(price: LinePrice): bigint | null {
+  return price.contentPrice ? price.contentPrice.unitPrice : null;
+}
+
+// What an order line charges for its item's content, with the usual content it was ordered at; null for a price of the
+// goods themselves
+export function contentPriceOf(line: PurchaseOrderItem): LineContentPrice | null {
+  const { contentUomId, contentUnitPrice, contentUomQty, contentPrimaryUomQty } = line;
+  if (contentUomId === null || contentUnitPrice === null || contentUomQty === null || contentPrimaryUomQty === null) {
+    return null;
+  }
+  return {
+    uomId: contentUomId,
+    unitPrice: contentUnitPrice,
+    uomQty: contentUomQty,
+    primaryUomQty: contentPrimaryUomQty,
+  };
+}
+
+// The same in the currency the supplier quoted the line in
+function quotedContentPriceOf(line: PurchaseOrderItem): LineContentPrice | null {
+  const contentPrice = contentPriceOf(line);
+  if (!contentPrice || line.sourceContentUnitPrice === null) return contentPrice;
+  return { ...contentPrice, unitPrice: line.sourceContentUnitPrice };
 }

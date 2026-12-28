@@ -18,6 +18,8 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import {
   CostSourceTypeValues,
   type DeliveryAllocation,
+  decimalsMessage,
+  fitsDecimals,
   InventoryItemLedgerReferenceTypeValues,
   type InventoryItemLedgerType,
   InventoryItemLedgerTypeValues,
@@ -30,21 +32,22 @@ import {
   type NewDeliveryAllocation,
   OPEN_OUTBOUND_DELIVERY_STATUSES,
   OutboundDeliveryStatusValues,
+  overDecimals,
   SerialStatusValues,
 } from '@/db/schema';
-import { inPickOrder, isSerialTracked, planDeliveryStock, type StockTake } from '../delivery-stock-plan';
+import { countedOf, movedPieces, partOf, piecesTogether, restOf, type StockAmount } from '../counted-stock';
+import { freeAmount, inPickOrder, isSerialTracked, planDeliveryStock, type StockTake } from '../delivery-stock-plan';
 import {
+  type DeliveryAllocationRow,
   DeliveryAllocationsDomainRepository,
   type PickAllocationRow,
 } from '../repositories/delivery-allocations.repository';
 
 // Stock an order held and gave up without sending it
-export interface ReleasedStock {
+export interface ReleasedStock extends StockAmount {
   allocationId: string;
   inventoryItemId: string;
   quantId: string;
-  // In the item's stock unit
-  quantity: number;
   serialId: string | null;
 }
 
@@ -62,6 +65,7 @@ export interface PackOutcome {
 export interface AreaPart {
   allocationId: string;
   locationId: string;
+  // Its pieces when the allocation is counted in them, else its quantity
   quantity: number;
 }
 
@@ -87,11 +91,15 @@ export interface PickedMaterialStockPlan extends MaterialStockPlan {
   quantity: number;
 }
 
+// Stock moved between two locations of the site
+type StockMove = StockAmount & { inventoryItemId: string };
+
 // Stock a delivery moved on or off the shelf at a site, with what its batch carried for it
 interface ValuedMove {
   inventoryItemId: string;
   siteId: string;
   quantity: number;
+  packQty: number | null;
   batchValue: bigint;
 }
 
@@ -102,6 +110,13 @@ const RESTOCK_ROLES: readonly LocationRole[] = [LocationRoleValues.STORAGE, Loca
 // The stock an order sets aside, from the moment it is placed until it leaves the store or is freed. It crosses what
 // was ordered, what each line is made of and where that stock sits, so it is composed here rather than inside any
 // one of them. Every method runs in the caller's transaction, under the store the order belongs to
+// How much more or less a batch in one place weighs than its stock says
+export interface WeightCorrection {
+  quantId: string;
+  inventoryItemId: string;
+  quantity: number;
+}
+
 @Injectable()
 export class DeliveryAllocationsDomainService {
   private readonly logger = new Logger(DeliveryAllocationsDomainService.name);
@@ -165,6 +180,7 @@ export class DeliveryAllocationsDomainService {
           deliveryItemId: component.deliveryItemId,
           inventoryItemId: component.inventoryItemId,
           quantity: component.quantity,
+          uomId: component.uomId,
           factor: factors.get(component.inventoryItemId, component.uomId),
         })),
         pickItemById,
@@ -181,7 +197,7 @@ export class DeliveryAllocationsDomainService {
         );
         const rows: NewDeliveryAllocation[] = [];
         for (const take of line.takes) {
-          await this.quantsRepository.adjustReserved(take.quantId, take.quantity);
+          await this.quantsRepository.adjustReserved(take.quantId, take.quantity, movedPieces(take, 1));
           const base = {
             outboundDeliveryId: deliveryId,
             outboundDeliveryItemId: line.itemId,
@@ -189,7 +205,7 @@ export class DeliveryAllocationsDomainService {
             quantId: take.quantId,
           };
           if (!serialQuantIds.includes(take.quantId)) {
-            rows.push({ ...base, quantity: take.quantity });
+            rows.push({ ...base, quantity: take.quantity, packQty: take.packQty });
             continue;
           }
           // One row for each unit, so the order names the exact units set aside for it
@@ -257,17 +273,17 @@ export class DeliveryAllocationsDomainService {
       // With packages a row counts as checked for what went into them; without, all of a verified row
       const inPackages = packages?.packed;
       const checkedOf = (row: DeliveryAllocation) =>
-        inPackages ? new Decimal(inPackages.get(row.id) ?? 0) : new Decimal(row.verifiedAt ? row.quantity : 0);
+        inPackages ? new Decimal(inPackages.get(row.id) ?? 0) : row.verifiedAt ? countedOf(row) : new Decimal(0);
       const isChecked = (row: DeliveryAllocation) => (inPackages ? checkedOf(row).greaterThan(0) : !!row.verifiedAt);
 
-      const packed: { row: DeliveryAllocation; quantity: number }[] = [];
+      const packed: { row: DeliveryAllocationRow; amount: StockAmount }[] = [];
       const freedSerialIds: string[] = [];
       const freedRowIds: string[] = [];
       const damaged: ReleasedStock[] = [];
       const trims: PackOutcome['trims'] = [];
-      const free = async (row: DeliveryAllocation, quantity: number) => {
-        await this.quantsRepository.adjustReserved(row.quantId, -quantity);
-        if (quantity < row.quantity) return;
+      const free = async (row: DeliveryAllocationRow, amount: StockAmount) => {
+        await this.quantsRepository.adjustReserved(row.quantId, -amount.quantity, movedPieces(amount, -1));
+        if (countedOf(amount).lessThan(countedOf(row))) return;
         freedRowIds.push(row.id);
         if (row.serialId) freedSerialIds.push(row.serialId);
       };
@@ -278,7 +294,7 @@ export class DeliveryAllocationsDomainService {
         if (ownHeld.length === 0 || item.allocatedQuantity === 0) continue;
 
         // What one unit of the line takes of each stock item, read back from what was set aside for the line
-        const sum = (list: typeof own) => list.reduce((total, row) => total.plus(row.quantity), new Decimal(0));
+        const sum = (list: typeof own) => list.reduce((total, row) => total.plus(countedOf(row)), new Decimal(0));
         const sumChecked = (list: typeof own) =>
           list.reduce((total, row) => total.plus(checkedOf(row)), new Decimal(0));
         const components = [...new Set(own.map((row) => row.inventoryItemId))].map((inventoryItemId) => {
@@ -311,22 +327,23 @@ export class DeliveryAllocationsDomainService {
           for (const row of component.verified) {
             const checked = checkedOf(row);
             const take = Decimal.max(0, Decimal.min(left, checked)).toNumber();
+            const amount = partOf(row, take, row.stockDecimals);
             left = left.minus(take);
             if (take > 0) {
-              if (take < row.quantity) await this.repository.setQuantity(row.id, take);
-              packed.push({ row, quantity: take });
+              if (countedOf(row).greaterThan(take)) await this.repository.setQuantity(row.id, amount);
+              packed.push({ row, amount });
             }
-            if (take < row.quantity) await free(row, new Decimal(row.quantity).minus(take).toNumber());
+            if (countedOf(row).greaterThan(take)) await free(row, restOf(row, amount));
             // A package keeps no more of a row than goes out; a row freed whole takes its package rows with it
             if (inPackages && take > 0 && checked.greaterThan(take)) trims.push({ allocationId: row.id, keep: take });
             // Only the part of a row never put in a package can be damaged
-            const unchecked = new Decimal(row.quantity).minus(checked);
-            if (unchecked.greaterThan(0) && damagedAllocationIds.includes(row.id)) {
-              damaged.push({ ...toReleased(row), quantity: unchecked.toNumber() });
+            const unchecked = restOf(row, partOf(row, checked, row.stockDecimals));
+            if (countedOf(unchecked).greaterThan(0) && damagedAllocationIds.includes(row.id)) {
+              damaged.push({ ...toReleased(row), ...unchecked });
             }
           }
           for (const row of component.unverified) {
-            await free(row, row.quantity);
+            await free(row, row);
             if (damagedAllocationIds.includes(row.id)) damaged.push(toReleased(row));
           }
         }
@@ -349,15 +366,16 @@ export class DeliveryAllocationsDomainService {
       }
       // Packaging added to the whole delivery is not checked pick by pick: it goes out with the delivery. Package material
       // is issued already, so it is not among the held rows
-      packed.push(...held.filter((row) => !row.outboundDeliveryItemId).map((row) => ({ row, quantity: row.quantity })));
+      packed.push(...held.filter((row) => !row.outboundDeliveryItemId).map((row) => ({ row, amount: row })));
 
       const packedAt = new Date();
-      const moved: { inventoryItemId: string; quantity: number }[] = [];
-      for (const { row, quantity } of packed) {
+      const moved: StockMove[] = [];
+      for (const { row, amount } of packed) {
         const quantId = shippingLocationId
-          ? await this.moveToLocation(deliveryId, row, quantity, shippingLocationId)
+          ? await this.moveToLocation(deliveryId, row, amount, shippingLocationId)
           : row.quantId;
-        if (quantId !== row.quantId) moved.push({ inventoryItemId: row.inventoryItemId, quantity });
+        if (quantId !== row.quantId)
+          moved.push({ inventoryItemId: row.inventoryItemId, quantity: amount.quantity, packQty: amount.packQty });
         await this.repository.pack(row.id, quantId, packedAt);
       }
 
@@ -372,7 +390,7 @@ export class DeliveryAllocationsDomainService {
       return {
         damaged,
         trims,
-        packed: packed.map(({ row, quantity }) => ({ allocationId: row.id, quantity })),
+        packed: packed.map(({ row, amount }) => ({ allocationId: row.id, quantity: countedOf(amount).toNumber() })),
       };
     });
   }
@@ -391,14 +409,14 @@ export class DeliveryAllocationsDomainService {
       }
 
       const placed: AreaRow[] = [];
-      const moved = new Map<string, { inventoryItemId: string; quantity: number }[]>();
+      const moved = new Map<string, StockMove[]>();
       for (const [allocationId, areas] of areasOf) {
         const row = rows.find((candidate) => candidate.id === allocationId);
         if (!row || !row.packedAt || row.issuedAt) {
           throw new NotFoundException('The packed stock of this delivery changed while it was being moved. Try again.');
         }
         const total = [...areas.values()].reduce((sum, quantity) => sum.plus(quantity), new Decimal(0));
-        if (!total.equals(row.quantity) || (row.serialId && areas.size > 1)) {
+        if (!total.equals(countedOf(row)) || (row.serialId && areas.size > 1)) {
           throw new ConflictException({
             label: 'Packages Changed',
             detail: 'What the packages hold no longer matches the packed stock. Check the packages and try again.',
@@ -406,15 +424,18 @@ export class DeliveryAllocationsDomainService {
         }
 
         let first = true;
-        for (const [locationId, quantity] of areas) {
-          const quantId = await this.moveToLocation(deliveryId, row, quantity.toNumber(), locationId);
+        let left: StockAmount = row;
+        for (const [locationId, counted] of areas) {
+          const amount = partOf(left, counted, row.stockDecimals);
+          left = restOf(left, amount);
+          const quantId = await this.moveToLocation(deliveryId, row, amount, locationId);
           if (quantId !== row.quantId) {
             const into = moved.get(locationId) ?? [];
-            into.push({ inventoryItemId: row.inventoryItemId, quantity: quantity.toNumber() });
+            into.push({ inventoryItemId: row.inventoryItemId, ...amount });
             moved.set(locationId, into);
           }
           if (first) {
-            if (areas.size > 1) await this.repository.setQuantity(row.id, quantity.toNumber());
+            if (areas.size > 1) await this.repository.setQuantity(row.id, amount);
             await this.repository.pack(row.id, quantId, row.packedAt);
             placed.push({ allocationId, locationId, rowId: row.id });
             first = false;
@@ -427,7 +448,7 @@ export class DeliveryAllocationsDomainService {
               inventoryItemId: row.inventoryItemId,
               quantId,
               serialId: row.serialId,
-              quantity: quantity.toNumber(),
+              ...amount,
               verifiedAt: row.verifiedAt,
               packedAt: row.packedAt,
             },
@@ -453,10 +474,12 @@ export class DeliveryAllocationsDomainService {
     return this.database.runInTransaction(async () => {
       const rows = await this.repository.findAllocations(deliveryId);
       const packed = rows.filter((row) => row.packedAt && !row.issuedAt);
-      const moved: { inventoryItemId: string; quantity: number }[] = [];
+      const moved: StockMove[] = [];
       for (const row of packed) {
-        const quantId = locationId ? await this.moveToLocation(deliveryId, row, row.quantity, locationId) : row.quantId;
-        if (quantId !== row.quantId) moved.push({ inventoryItemId: row.inventoryItemId, quantity: row.quantity });
+        const quantId = locationId ? await this.moveToLocation(deliveryId, row, row, locationId) : row.quantId;
+        if (quantId !== row.quantId) {
+          moved.push({ inventoryItemId: row.inventoryItemId, quantity: row.quantity, packQty: row.packQty });
+        }
         await this.repository.unpack(row.id, quantId);
       }
 
@@ -482,9 +505,10 @@ export class DeliveryAllocationsDomainService {
         const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(row.quantId, {
           tracking: InventoryTrackingValues.QUANTITY,
           delta: -row.quantity,
+          pieces: movedPieces(row, -1),
         });
         left.push({ ...row, siteId: quant.siteId, batchValue: -valueDelta });
-        await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
+        await this.quantsRepository.adjustReserved(row.quantId, -row.quantity, movedPieces(row, -1));
       }
       await this.quantsRepository.setSerialStatus(
         packed.flatMap((row) => (row.serialId ? [row.serialId] : [])),
@@ -505,12 +529,13 @@ export class DeliveryAllocationsDomainService {
       const issued: ValuedMove[] = [];
       for (const row of rows) {
         if (!row.issuedAt) {
-          await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
+          await this.quantsRepository.adjustReserved(row.quantId, -row.quantity, movedPieces(row, -1));
           continue;
         }
         const { quant, valueDelta } = await this.quantsService.adjustQuantScoped(row.quantId, {
           tracking: InventoryTrackingValues.QUANTITY,
           delta: row.quantity,
+          pieces: movedPieces(row, 1),
         });
         issued.push({ ...row, siteId: quant.siteId, batchValue: valueDelta });
       }
@@ -567,6 +592,7 @@ export class DeliveryAllocationsDomainService {
         });
       }
 
+      let amount: StockAmount = { quantity: row.quantity, packQty: row.packQty };
       if (row.serialId) {
         const unit = target.serialId ? await this.quantsRepository.findSerialForUpdate(target.serialId) : undefined;
         if (
@@ -585,20 +611,77 @@ export class DeliveryAllocationsDomainService {
         await this.quantsRepository.setSerialStatus([unit.id], SerialStatusValues.RESERVED);
       } else {
         if (quant.id === row.quantId) return undefined;
-        if (new Decimal(quant.quantity).minus(quant.reservedQuantity).lessThan(row.quantity)) {
+        const free = freeAmount(quant);
+        if ((free.packQty === null) !== (row.packQty === null) || countedOf(free).lessThan(countedOf(row))) {
           throw new ConflictException({
             label: 'Not Enough Stock',
             detail: 'That location no longer has enough free stock. Choose another.',
             errors: [{ field: 'target', message: 'Not enough free stock' }],
           });
         }
+        const [pickItem] = await this.quantsRepository.findPickItems([row.inventoryItemId]);
+        if (!pickItem) throw new NotFoundException('Inventory item not found.');
+        // The same pieces of another batch weigh what that batch weighs
+        amount = partOf(free, countedOf(row), pickItem.decimals);
       }
 
-      await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
-      await this.quantsRepository.adjustReserved(quant.id, row.quantity);
-      await this.repository.move(row.id, quant.id, row.serialId ? (target.serialId ?? null) : null);
+      await this.quantsRepository.adjustReserved(row.quantId, -row.quantity, movedPieces(row, -1));
+      await this.quantsRepository.adjustReserved(quant.id, amount.quantity, movedPieces(amount, 1));
+      await this.repository.move(row.id, quant.id, row.serialId ? (target.serialId ?? null) : null, amount);
       this.logger.log(`Delivery ${deliveryId} — allocation ${row.id} moved to quant ${quant.id}`);
       return toReleased(row);
+    });
+  }
+
+  // Sets what a pick of pieces weighs, before it is packed. Whatever it is off from what was set aside is weight of the
+  // pieces left with its batch; when none are left the batch itself weighs that much more or less, which is returned for
+  // the caller to correct in stock
+  async weigh(deliveryId: string, allocationId: string, quantity: number): Promise<WeightCorrection | undefined> {
+    return this.database.runInTransaction(async () => {
+      const delivery = await this.repository.findDelivery(deliveryId);
+      if (!delivery) throw new NotFoundException('Delivery not found.');
+      const row = await this.repository.findForUpdate(deliveryId, allocationId);
+      if (!row) throw new NotFoundException('This stock is no longer set aside for the delivery.');
+      if (row.packedAt || row.issuedAt || !OPEN_OUTBOUND_DELIVERY_STATUSES.includes(delivery.status)) {
+        throw new BadRequestException({
+          label: 'Already Packed',
+          detail: 'This stock is packed, so what it weighs can no longer change.',
+        });
+      }
+      if (row.packQty === null) {
+        throw new BadRequestException({
+          label: 'Not Counted in Pieces',
+          detail: 'Only stock counted in pieces that each weigh their own is weighed as it is picked.',
+        });
+      }
+      const [pickItem] = await this.quantsRepository.findPickItems([row.inventoryItemId]);
+      const quant = await this.quantsRepository.findQuantForUpdate(row.quantId);
+      if (!pickItem || !quant) throw new NotFoundException('Stock not found.');
+      const errors = overDecimals([{ field: 'quantity', quantity }], {
+        symbol: pickItem.uomSymbol,
+        decimals: pickItem.decimals,
+      });
+      if (errors.length > 0) {
+        throw new BadRequestException({ label: 'Too Many Decimals', detail: `${errors[0].message}.`, errors });
+      }
+
+      const difference = new Decimal(quantity).minus(row.quantity);
+      if (difference.isZero()) return undefined;
+      const free = freeAmount(quant);
+      const piecesLeft = free.packQty === null ? 0 : free.packQty;
+      if (piecesLeft > 0 && difference.gte(free.quantity)) {
+        throw new BadRequestException({
+          label: 'More Than the Batch Weighs',
+          detail: `That leaves nothing for the ${pluralize('piece', piecesLeft, true)} still in stock. Check the weight, or count the stock first.`,
+          errors: [{ field: 'quantity', message: 'More than the batch weighs' }],
+        });
+      }
+      await this.quantsRepository.adjustReserved(quant.id, difference.toNumber());
+      await this.repository.setQuantity(row.id, { quantity, packQty: row.packQty });
+      this.logger.log(`Delivery ${deliveryId} — allocation ${row.id} weighed ${quantity}, was ${row.quantity}`);
+      return piecesLeft > 0
+        ? undefined
+        : { quantId: quant.id, inventoryItemId: row.inventoryItemId, quantity: difference.toNumber() };
     });
   }
 
@@ -735,7 +818,7 @@ export class DeliveryAllocationsDomainService {
       );
       if (restock.to === 'waste') wasted.push({ ...toReleased(row), quantity: part.toNumber() });
       if (part.equals(row.quantity)) emptied.push(row.id);
-      else await this.repository.setQuantity(row.id, new Decimal(row.quantity).minus(part).toNumber());
+      else await this.repository.setQuantity(row.id, restOf(row, { quantity: part.toNumber(), packQty: null }));
     }
     await this.repository.deleteByIds(emptied);
     await this.writeValuedLedger(deliveryId, InventoryItemLedgerTypeValues.ORDER_CANCEL, returned);
@@ -749,7 +832,7 @@ export class DeliveryAllocationsDomainService {
     if (!isPackagingItem(pickItem)) {
       throw new BadRequestException({
         label: 'Not Packaging',
-        detail: 'Choose an item of type Packaging that is not tracked by serial number.',
+        detail: 'Choose an item of type Packaging that is not tracked by serial number or counted in pieces by batch.',
         errors: [{ field: 'inventoryItemId', message: 'Not a packaging item' }],
       });
     }
@@ -866,8 +949,11 @@ export class DeliveryAllocationsDomainService {
         invalid.push({ field: `items.${index}.inventoryItemId`, message: 'Not a packaging item' });
         return [];
       }
-      if (!pickItem.allowDecimal && !Number.isInteger(item.quantity)) {
-        invalid.push({ field: `items.${index}.quantity`, message: 'Whole units only' });
+      if (!fitsDecimals(item.quantity, pickItem.decimals)) {
+        invalid.push({
+          field: `items.${index}.quantity`,
+          message: decimalsMessage(pickItem.uomSymbol, pickItem.decimals),
+        });
         return [];
       }
       return [{ item, index, pickItem }];
@@ -915,7 +1001,7 @@ export class DeliveryAllocationsDomainService {
     ]);
     // Packaging is not packed pick by pick, so a scan never lands on it
     const held = allocations.filter((row) => row.outboundDeliveryItemId && !row.packedAt && !row.issuedAt);
-    const unpacked = (row: PickAllocationRow) => new Decimal(row.quantity).minus(packed.get(row.id) ?? 0);
+    const unpacked = (row: PickAllocationRow) => countedOf(row).minus(packed.get(row.id) ?? 0);
 
     const code = by.code?.trim();
     const row = code
@@ -947,6 +1033,13 @@ export class DeliveryAllocationsDomainService {
         });
       }
       quantity = new Decimal(by.quantity);
+      if (row.packQty !== null && !quantity.isInteger()) {
+        throw new BadRequestException({
+          label: 'Whole Pieces Only',
+          detail: `${row.inventoryItemName} is packed by the piece.`,
+          errors: [{ field: 'quantity', message: 'Enter a whole number' }],
+        });
+      }
     } else if (!row.serialId) {
       // One unit of the line's worth of this item, read back from what was set aside for the line
       const item = items.find((line) => line.id === row.outboundDeliveryItemId);
@@ -956,7 +1049,7 @@ export class DeliveryAllocationsDomainService {
       );
       const perUnit = item?.allocatedQuantity
         ? ofComponent
-            .reduce((total, pick) => total.plus(pick.quantity), new Decimal(0))
+            .reduce((total, pick) => total.plus(countedOf(pick)), new Decimal(0))
             .dividedBy(item.allocatedQuantity)
             .toDecimalPlaces(3)
         : left;
@@ -985,7 +1078,7 @@ export class DeliveryAllocationsDomainService {
           detail: 'This packaging is packed with the delivery, so it can no longer be removed.',
         });
       }
-      await this.quantsRepository.adjustReserved(row.quantId, -row.quantity);
+      await this.quantsRepository.adjustReserved(row.quantId, -row.quantity, movedPieces(row, -1));
       await this.repository.deleteByIds([row.id]);
       this.logger.log(`Delivery ${deliveryId} — packaging ${row.id} removed`);
     });
@@ -994,8 +1087,8 @@ export class DeliveryAllocationsDomainService {
   // Moves so much of an allocation's stock to another location, still held for the delivery, answering with its new quant
   private async moveToLocation(
     deliveryId: string,
-    row: DeliveryAllocation,
-    quantity: number,
+    row: Pick<DeliveryAllocation, 'quantId' | 'serialId'>,
+    amount: StockAmount,
     locationId: string,
   ): Promise<string> {
     const source = await this.quantsRepository.findQuantForUpdate(row.quantId);
@@ -1004,11 +1097,12 @@ export class DeliveryAllocationsDomainService {
 
     await this.quantsService.adjustQuantScoped(source.id, {
       tracking: InventoryTrackingValues.QUANTITY,
-      delta: -quantity,
+      delta: -amount.quantity,
+      pieces: movedPieces(amount, -1),
     });
-    await this.quantsRepository.adjustReserved(source.id, -quantity);
-    const quantId = await this.createQuantLike(deliveryId, source, quantity, locationId);
-    await this.quantsRepository.adjustReserved(quantId, quantity);
+    await this.quantsRepository.adjustReserved(source.id, -amount.quantity, movedPieces(amount, -1));
+    const quantId = await this.createQuantLike(deliveryId, source, amount, locationId);
+    await this.quantsRepository.adjustReserved(quantId, amount.quantity, movedPieces(amount, 1));
     if (row.serialId) await this.quantsRepository.moveSerials([row.serialId], quantId);
     return quantId;
   }
@@ -1021,12 +1115,12 @@ export class DeliveryAllocationsDomainService {
     quantity: number,
     locationId: string | null,
   ): Promise<ValuedMove> {
-    const move = { inventoryItemId: row.inventoryItemId, quantity };
+    const move = { inventoryItemId: row.inventoryItemId, quantity, packQty: null };
     if (locationId) {
       const origin = await this.quantsRepository.findQuantForUpdate(row.quantId);
       if (!origin) throw new NotFoundException('The stock this material came from was not found.');
       if (origin.locationId !== locationId) {
-        await this.createQuantLike(deliveryId, origin, quantity, locationId);
+        await this.createQuantLike(deliveryId, origin, move, locationId);
         return { ...move, siteId: origin.siteId, batchValue: valueAt(quantity, origin.unitCost) };
       }
     }
@@ -1038,18 +1132,20 @@ export class DeliveryAllocationsDomainService {
   }
 
   // Adds so much stock at a location with a source quant's lot, supplier, unit cost and currency, answering with its quant.
-  // Created as plain quantity: the units of a serial-tracked item move with their stock instead of being made anew
+  // Created as plain quantity, or as its lot's pieces when counted in them: the units of a serial-tracked item move with
+  // their stock instead of being made anew
   private async createQuantLike(
     deliveryId: string,
     source: InventoryItemQuant,
-    quantity: number,
+    amount: StockAmount,
     locationId: string,
   ): Promise<string> {
     const { quant } = await this.quantsService.createQuantScoped({
       inventoryItemId: source.inventoryItemId,
       locationId,
-      tracking: InventoryTrackingValues.QUANTITY,
-      quantity,
+      tracking: amount.packQty === null ? InventoryTrackingValues.QUANTITY : InventoryTrackingValues.LOT,
+      quantity: amount.quantity,
+      pieces: movedPieces(amount, 1),
       unitCost: source.unitCost,
       lotId: source.lotId,
       supplierId: source.supplierId,
@@ -1064,16 +1160,18 @@ export class DeliveryAllocationsDomainService {
   private async writeLedger(
     deliveryId: string,
     type: InventoryItemLedgerType,
-    moves: { inventoryItemId: string; quantity: number }[],
+    moves: StockMove[],
     sign: 1 | -1,
   ): Promise<void> {
     for (const itemMoves of Object.values(_.groupBy(moves, 'inventoryItemId'))) {
+      const pieces = piecesTogether(itemMoves);
       await this.ledgerService.createEntry({
         inventoryItemId: itemMoves[0].inventoryItemId,
         type,
         quantity: Decimal.sum(0, ...itemMoves.map((move) => move.quantity))
           .times(sign)
           .toNumber(),
+        packQty: pieces === null ? null : pieces * sign,
         referenceType: InventoryItemLedgerReferenceTypeValues.ORDER,
         referenceId: deliveryId,
       });
@@ -1091,6 +1189,7 @@ export class DeliveryAllocationsDomainService {
     for (const itemMoves of Object.values(_.groupBy(moves, 'inventoryItemId'))) {
       const [{ inventoryItemId, siteId }] = itemMoves;
       const total = Decimal.sum(0, ...itemMoves.map((move) => move.quantity));
+      const pieces = piecesTogether(itemMoves);
       const batchValue = itemMoves.reduce((sum, move) => sum + move.batchValue, 0n);
       const source = {
         inventoryItemId,
@@ -1105,6 +1204,7 @@ export class DeliveryAllocationsDomainService {
         inventoryItemId,
         type,
         quantity: (leaves ? total.negated() : total).toNumber(),
+        packQty: pieces !== null && leaves ? -pieces : pieces,
         value: leaves ? -value : value,
         referenceType: InventoryItemLedgerReferenceTypeValues.ORDER,
         referenceId: deliveryId,
@@ -1124,13 +1224,19 @@ function toReleased(row: DeliveryAllocation): ReleasedStock {
     inventoryItemId: row.inventoryItemId,
     quantId: row.quantId,
     quantity: row.quantity,
+    packQty: row.packQty,
     serialId: row.serialId,
   };
 }
 
-// Tells whether an item can be packaging material: of type Packaging and not tracked by serial number
+// Tells whether an item can be packaging material: of type Packaging, not tracked by serial number nor counted in
+// pieces of their own weight
 function isPackagingItem(pickItem: PickItemRow): boolean {
-  return pickItem.type === InventoryItemTypeValues.PACKAGING && !isSerialTracked(pickItem.tracking);
+  return (
+    pickItem.type === InventoryItemTypeValues.PACKAGING &&
+    !isSerialTracked(pickItem.tracking) &&
+    pickItem.pieceUomId === null
+  );
 }
 
 // Takes so much of a packaging item from its quants in pick order, answering with what free stock could not cover
@@ -1146,7 +1252,12 @@ function planPackagingStock(
     const taken = Decimal.min(left, new Decimal(quant.quantity).minus(quant.reservedQuantity));
     if (taken.lessThanOrEqualTo(0)) continue;
     left = left.minus(taken);
-    takes.push({ inventoryItemId: pickItem.inventoryItemId, quantId: quant.quantId, quantity: taken.toNumber() });
+    takes.push({
+      inventoryItemId: pickItem.inventoryItemId,
+      quantId: quant.quantId,
+      quantity: taken.toNumber(),
+      packQty: null,
+    });
   }
   return { takes, missing: left };
 }

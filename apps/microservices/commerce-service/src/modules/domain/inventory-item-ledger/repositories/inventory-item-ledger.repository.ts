@@ -8,10 +8,13 @@ import {
   inventoryItemLedger,
   inventoryItems,
   type NewInventoryItemLedgerEntry,
+  UomSizeKindValues,
+  unitByBatchSymbol,
 } from '@/db/schema';
 
 export type InventoryItemLedgerRow = InventoryItemLedgerEntry & {
   inventoryItemName: string;
+  packUomSymbol: string | null;
   displayUnitRatios: DisplayUnitRatios;
 };
 
@@ -40,6 +43,8 @@ export class InventoryItemLedgerDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: inventoryItemLedger.inventoryItemId,
         type: inventoryItemLedger.type,
         quantity: inventoryItemLedger.quantity,
+        packQty: inventoryItemLedger.packQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         referenceType: inventoryItemLedger.referenceType,
         referenceId: inventoryItemLedger.referenceId,
         notes: inventoryItemLedger.notes,
@@ -68,6 +73,8 @@ export class InventoryItemLedgerDomainRepository extends PrimaryBaseRepository<t
         inventoryItemId: inventoryItemLedger.inventoryItemId,
         type: inventoryItemLedger.type,
         quantity: inventoryItemLedger.quantity,
+        packQty: inventoryItemLedger.packQty,
+        packUomSymbol: unitByBatchSymbol(inventoryItems.id, UomSizeKindValues.PIECES_BY_BATCH),
         referenceType: inventoryItemLedger.referenceType,
         referenceId: inventoryItemLedger.referenceId,
         notes: inventoryItemLedger.notes,

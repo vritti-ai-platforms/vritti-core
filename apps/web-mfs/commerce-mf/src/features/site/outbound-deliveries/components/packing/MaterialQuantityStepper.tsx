@@ -5,6 +5,7 @@ import Decimal from '@vritti/quantum-ui/decimal';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { toast } from '@vritti/quantum-ui/Sonner';
 import { TextField } from '@vritti/quantum-ui/TextField';
+import { decimalsMessage, fitsDecimals } from '@vritti/quantum-ui/zod';
 import { Minus, Plus } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
@@ -22,8 +23,8 @@ interface MaterialQuantityStepperProps {
 
 const STEP = 1;
 
-// One packaging material's quantity: − and + step by one, and the amount between them can be typed, in whole units
-// unless the material's unit allows decimals. A typed amount is saved on blur or Enter: more goes straight in, less asks
+// One packaging material's quantity: − and + step by one, and the amount between them can be typed, with no more
+// decimals than the material's unit takes. A typed amount is saved on blur or Enter: more goes straight in, less asks
 // where the rest goes, and anything that isn't a valid amount goes back to the saved quantity
 export const MaterialQuantityStepper: React.FC<MaterialQuantityStepperProps> = ({
   material,
@@ -46,13 +47,15 @@ export const MaterialQuantityStepper: React.FC<MaterialQuantityStepperProps> = (
       return;
     }
     const typed = new Decimal(draft);
-    if (!material.allowDecimal && !typed.isInteger()) {
-      toast.error('Whole Units Only', { description: `${material.name} is counted in whole units.` });
+    if (!fitsDecimals(draft, material.decimals)) {
+      toast.error('Quantity Not Changed', {
+        description: `${material.name}: ${decimalsMessage(material.decimals).toLowerCase()}.`,
+      });
       return;
     }
     if (typed.lessThanOrEqualTo(0)) {
       toast.error('Quantity Too Low', {
-        description: `Keep at least ${material.allowDecimal ? 'some' : '1'}; use Remove to take it all out.`,
+        description: `Keep at least ${material.decimals === 0 ? '1' : 'some'}; use Remove to take it all out.`,
       });
       return;
     }
@@ -86,8 +89,7 @@ export const MaterialQuantityStepper: React.FC<MaterialQuantityStepperProps> = (
             type="number"
             aria-label={`${material.name} quantity`}
             positive
-            integer={!material.allowDecimal}
-            step={material.allowDecimal ? '0.001' : '1'}
+            decimals={material.decimals}
             endAdornment={material.uomSymbol}
             className="font-mono"
             value={draft ?? material.quantity}

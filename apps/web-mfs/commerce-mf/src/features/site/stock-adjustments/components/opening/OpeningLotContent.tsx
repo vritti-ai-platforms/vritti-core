@@ -16,6 +16,7 @@ export const OpeningLotContent = ({ adjustment, isDraft }: OpeningLotContentProp
     <PageContent>
       <LotSidePanel
         adjustmentId={adjustment.id}
+        inventoryItemId={adjustment.inventoryItemId}
         isDraft={isDraft}
         selectedLotId={selectedLotId}
         onSelectLot={setSelectedLotId}

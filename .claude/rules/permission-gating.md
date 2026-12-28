@@ -70,7 +70,7 @@ import { PermissionGate, PermissionLockIcon } from '@vritti/quantum-ui/Permissio
     <Empty icon={<PermissionLockIcon reason={reason} />} title={title} description={tip} />
   )}
 >
-  <UomDimensionsPage />
+  <UomMeasures />
 </PermissionGate>
 ```
 
@@ -99,27 +99,23 @@ lives in the consumer's hook. So a guarded list/table GET would still fire and *
 `view` permission too — self-gate `enabled`, and return only the query result (no `granted`/`locked` in the response).
 
 ```ts
-// hooks/uom/useUomTable.ts
-import { usePermission } from '@vritti/quantum-ui/PermissionGate';
-import { UOM } from '@vritti/commerce-permissions/uom';
-
-export function useUomTable(dimensionId: string | null, options?: Omit<UseQueryOptions<…>, 'queryKey' | 'queryFn'>) {
-  // The table endpoint is guarded by uom.view — self-gate so a locked/denied user never fires the request
-  const { available } = usePermission(UOM.view);
-  return useQuery<…>({
-    queryKey: [...UOM_TABLE_KEY, dimensionId],
-    queryFn: () => getUomTable(dimensionId as string),
-    ...options,
-    enabled: !!dimensionId && available && (options?.enabled ?? true),
+// hooks/organization/tax-groups/useTaxGroupRatesTable.ts
+export function useTaxGroupRatesTable(taxGroupId: string, context: TaxGroupRatesContext) {
+  // The table endpoint is guarded by the rates view permission — self-gate so a locked/denied user never fires it
+  const { available } = usePermission(ORG_TAX_GROUPS.rates.view);
+  return useQuery<TaxGroupRatesTableResponse, AxiosError>({
+    queryKey: [...TAX_GROUP_RATES_TABLE_KEY(taxGroupId), context],
+    queryFn: () => getTaxGroupRatesTable(taxGroupId, context),
+    enabled: available,
   });
 }
 ```
 
 ```tsx
-// UomTable.tsx — call site stays clean: no usePermission, no enabled wiring
-const uomTableQuery = useUomTable(dimensionId);                     // fetch self-gated
-const uomTable = useDataTable({ columns, query: uomTableQuery, … });
-<DataTable table={uomTable} permission={UOM.view} … />               // display gated by the prop
+// The call site stays clean: no usePermission, no enabled wiring
+const ratesQuery = useTaxGroupRatesTable(taxGroupId, context);                // fetch self-gated
+const table = useDataTable({ columns, query: ratesQuery, … });
+<DataTable table={table} permission={ORG_TAX_GROUPS.rates.view} … />           // display gated by the prop
 ```
 
 So the fetch gate lives in the hook and the display gate lives in `DataTable` — both from the same code, zero

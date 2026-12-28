@@ -1,4 +1,5 @@
 import type { InventoryItemDto } from '@domain/inventory-items/dto/entity/inventory-item.dto';
+import type { InventoryItemDetailDto } from '@domain/inventory-items/dto/entity/inventory-item-detail.dto';
 import type { OrgInventoryItemCountsDto } from '@domain/inventory-items/dto/entity/org-inventory-item-counts.dto';
 import { UpdateInventoryItemDto } from '@domain/inventory-items/dto/request/update-inventory-item.dto';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
@@ -36,7 +37,7 @@ export class InventoryItemsRootController {
 
   // Returns a single master inventory item by ID
   @MessagePattern({ cmd: 'org.inventoryItems.findById' })
-  async findById(@Payload() data: { id: string }): Promise<InventoryItemDto> {
+  async findById(@Payload() data: { id: string }): Promise<InventoryItemDetailDto> {
     this.logger.log(`inventoryItems.findById — id: ${data.id}`);
     return this.service.findById(data.id);
   }

@@ -18,7 +18,7 @@ import { INVENTORY_ITEM_PURCHASING_DATA_KEY } from './keys';
 
 type Options<TVars> = Omit<UseMutationOptions<SuccessResponse, AxiosError, TVars>, 'mutationFn'>;
 
-// Sets the site's own lead time and minimum order for one of the item's supplier items
+// Sets the site's own lead time and order quantities for one of the item's supplier items
 export function useSetPurchasingData(
   inventoryItemId: string,
   supplierItemId: string,
@@ -35,7 +35,7 @@ export function useSetPurchasingData(
   });
 }
 
-// Fetches the item's supplier items with their price, lead time and minimum order at the site in the table's purchasing
+// Fetches the item's supplier items with their price, lead time and order quantities at the site in the table's purchasing
 // org; self-gated on the purchasing data view permission
 export function usePurchasingDataTable(inventoryItemId: string) {
   const { available } = usePermission(SITE_INVENTORY_ITEMS.purchasingData.view);
@@ -46,7 +46,7 @@ export function usePurchasingDataTable(inventoryItemId: string) {
   });
 }
 
-// Removes the site's own lead time and minimum order for one of the item's supplier items
+// Removes the site's own lead time and order quantities for one of the item's supplier items
 export function useDeletePurchasingData(
   inventoryItemId: string,
   supplierItemId: string,

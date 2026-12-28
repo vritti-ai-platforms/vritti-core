@@ -33,6 +33,8 @@ export interface InboundDeliveryLineLot {
   expiryDate: string;
   mrp: bigint | null;
   mrpCurrencyCode: string | null;
+  // What of the lot is on its way, for an item counted in pieces: their unit, how many, and what they weigh
+  size: { uomId: string; uomQty: number; primaryUomQty: number } | null;
 }
 
 export type InboundDeliveryLineRow = InboundDeliveryLine & {
@@ -44,7 +46,7 @@ export type InboundDeliveryLineRow = InboundDeliveryLine & {
   inventoryItemName: string | null;
   uomId: string;
   uomSymbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   poUomQty: number;
   poPrimaryUomQty: number;
   poFreePrimaryQty: number;
@@ -182,26 +184,34 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
   }
 
   // The lots the stock in transit of each line of a shipped delivery is in, once per line
-  findLineLots(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineLot[]> {
-    if (inboundDeliveryLineIds.length === 0) return Promise.resolve([]);
-    return this.db
-      .selectDistinct({
+  async findLineLots(inboundDeliveryLineIds: string[]): Promise<InboundDeliveryLineLot[]> {
+    if (inboundDeliveryLineIds.length === 0) return [];
+    const rows = await this.db
+      .select({
         inboundDeliveryLineId: inboundDeliveryLineQuants.inboundDeliveryLineId,
         lotNumber: inventoryItemLots.lotNumber,
         manufacturingDate: inventoryItemLots.manufacturingDate,
         expiryDate: inventoryItemLots.expiryDate,
         mrp: inventoryItemLots.mrp,
         mrpCurrencyCode: inventoryItemLots.mrpCurrencyCode,
+        uomId: inventoryItemQuants.packUomId,
+        uomQty: sql<number>`sum(${inboundDeliveryLineQuants.packQty})`.mapWith(Number),
+        primaryUomQty: sql<number>`sum(${inboundDeliveryLineQuants.quantity})`.mapWith(Number),
       })
       .from(inboundDeliveryLineQuants)
       .innerJoin(inventoryItemQuants, eq(inventoryItemQuants.id, inboundDeliveryLineQuants.transitQuantId))
       .innerJoin(inventoryItemLots, eq(inventoryItemLots.id, inventoryItemQuants.lotId))
       .where(inArray(inboundDeliveryLineQuants.inboundDeliveryLineId, inboundDeliveryLineIds))
+      .groupBy(inboundDeliveryLineQuants.inboundDeliveryLineId, inventoryItemLots.id, inventoryItemQuants.packUomId)
       .orderBy(
         inboundDeliveryLineQuants.inboundDeliveryLineId,
         inventoryItemLots.expiryDate,
         inventoryItemLots.lotNumber,
       );
+    return rows.map(({ uomId, uomQty, primaryUomQty, ...lot }) => ({
+      ...lot,
+      size: uomId === null ? null : { uomId, uomQty, primaryUomQty },
+    }));
   }
 
   insertMany(rows: NewInboundDeliveryLine[]): Promise<InboundDeliveryLine[]> {
@@ -220,7 +230,7 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
       inventoryItemName: inventoryItems.name,
       uomId: purchaseOrderItems.uomId,
       uomSymbol: uom.symbol,
-      allowDecimal: uom.allowDecimal,
+      decimals: uom.decimals,
       poUomQty: purchaseOrderItems.uomQty,
       poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
       poFreePrimaryQty: purchaseOrderItems.freePrimaryQty,

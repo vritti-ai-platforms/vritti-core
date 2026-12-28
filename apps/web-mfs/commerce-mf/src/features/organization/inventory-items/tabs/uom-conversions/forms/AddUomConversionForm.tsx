@@ -1,26 +1,32 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { figureField, sizeFigureFields } from '@/components/storage/figureFields';
 import { useCreateInventoryItemUomConversion } from '@/hooks/organization/inventory-items';
+import { UomSizeKindValues } from '@/schemas/batch-size';
 import {
   buildCreateInventoryItemUomConversionSchema,
   type CreateInventoryItemUomConversionFormData,
+  conversionPayload,
 } from '@/schemas/inventory-item-uom-conversions';
-import { BASE_MEASURE_SYMBOLS, EMPTY_MEASURE_FIGURES, MeasureValues } from '@/schemas/measures';
+import type { InventoryTracking } from '@/schemas/inventory-items';
+import { EMPTY_PACK_FIGURES } from '@/schemas/measures';
 import { UomKindValues } from '@/schemas/uom';
-import { UomSelector } from '@/selectors/uom';
+import { type UomOption, UomSelector } from '@/selectors/uom';
+import { sizeKindFields } from './sizeKindFields';
 
 interface AddUomConversionFormProps {
   inventoryItemId: string;
   itemUomId: string;
   itemUomSymbol: string;
-  // Whether the item's primary unit takes decimals, so a unit may hold a fraction of it
-  itemUomAllowDecimal: boolean;
+  // How many decimals the item's primary unit takes, so how finely a unit may hold a fraction of it
+  itemUomDecimals: number;
+  tracking: InventoryTracking;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -29,35 +35,45 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
   inventoryItemId,
   itemUomId,
   itemUomSymbol,
-  itemUomAllowDecimal,
+  itemUomDecimals,
+  tracking,
   onSuccess,
   onCancel,
 }) => {
-  const [selectedUomSymbol, setSelectedUomSymbol] = useState<string | null>(null);
-
   const form = useForm<CreateInventoryItemUomConversionFormData>({
-    resolver: zodResolver(buildCreateInventoryItemUomConversionSchema(itemUomAllowDecimal)),
-    defaultValues: { primaryUomQty: 1, uomQty: 1, ...EMPTY_MEASURE_FIGURES },
+    resolver: zodResolver(buildCreateInventoryItemUomConversionSchema(itemUomDecimals)),
+    defaultValues: {
+      primaryUomQty: 1,
+      uomQty: 1,
+      sizeKind: UomSizeKindValues.FIXED,
+      tolerancePercent: null,
+      ...EMPTY_PACK_FIGURES,
+    },
   });
 
   const primaryUomQty = useWatch({ control: form.control, name: 'primaryUomQty' });
   const uomQty = useWatch({ control: form.control, name: 'uomQty' });
+  const sizeKind = useWatch({ control: form.control, name: 'sizeKind' });
   const uomId = useWatch({ control: form.control, name: 'uomId' });
+
+  const unitPicker = useContextState<UomOption>({});
+  const selectedUomSymbol = unitPicker.selectedOption?.additionals.symbol;
 
   const createMutation = useCreateInventoryItemUomConversion(inventoryItemId, { onSuccess });
 
   const showPreview = !!uomId && !!selectedUomSymbol;
 
   return (
-    <Form form={form} mutation={createMutation} onCancel={onCancel}>
+    <Form form={form} mutation={createMutation} onCancel={onCancel} transformSubmit={conversionPayload}>
       <UomSelector
         name="uomId"
         label="UOM"
         placeholder="Select unit of measure"
         kind={UomKindValues.BASE}
         excludeId={itemUomId}
-        onOptionSelect={(option) => setSelectedUomSymbol(option?.additionals.symbol ?? null)}
+        context={unitPicker}
       />
+      {sizeKindFields(sizeKind, tracking)}
       <div className="flex flex-col gap-1">
         <div className="grid grid-cols-2 gap-3">
           <TextField
@@ -79,6 +95,7 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         </div>
         {showPreview && (
           <p className="text-sm text-muted-foreground">
+            {sizeKind !== UomSizeKindValues.FIXED && 'Usually '}
             {uomQty} {selectedUomSymbol} = {primaryUomQty} {itemUomSymbol}
           </p>
         )}
@@ -88,54 +105,10 @@ export const AddUomConversionForm: React.FC<AddUomConversionFormProps> = ({
         description={`Blank weight and volume are worked out from the ${itemUomSymbol} figures; blank dimensions skip the fit check.`}
         contentClassName="block"
       >
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            name="weight"
-            label="Weight"
-            type="number"
-            positive
-            placeholder="Derived"
-            disabled={!uomId}
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.WEIGHT]}
-          />
-          <TextField
-            name="volume"
-            label="Volume"
-            type="number"
-            positive
-            placeholder="Derived"
-            disabled={!uomId}
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.VOLUME]}
-          />
-        </div>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          <TextField
-            name="length"
-            label="Length"
-            type="number"
-            positive
-            placeholder="None"
-            disabled={!uomId}
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
-          <TextField
-            name="width"
-            label="Width"
-            type="number"
-            positive
-            placeholder="None"
-            disabled={!uomId}
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
-          <TextField
-            name="height"
-            label="Height"
-            type="number"
-            positive
-            placeholder="None"
-            disabled={!uomId}
-            endAdornment={BASE_MEASURE_SYMBOLS[MeasureValues.LENGTH]}
-          />
+        <div className="flex flex-col gap-3">
+          {figureField('weight', 'Weight', { placeholder: 'Worked out', disabled: !uomId })}
+          {figureField('volume', 'Volume', { placeholder: 'Worked out', disabled: !uomId })}
+          {sizeFigureFields({ placeholder: 'None', disabled: !uomId })}
         </div>
       </FormSection>
       <DialogActions>

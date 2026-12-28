@@ -5,7 +5,7 @@ export class PackageMaterialCandidateRowDto {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
-  allowDecimal: boolean;
+  decimals: number;
   freeStock: number;
   inPackage: number;
 
@@ -16,7 +16,7 @@ export class PackageMaterialCandidateRowDto {
     dto.name = row.name;
     dto.sku = row.sku;
     dto.uomSymbol = row.uomSymbol;
-    dto.allowDecimal = row.allowDecimal ?? false;
+    dto.decimals = row.decimals ?? 0;
     dto.freeStock = row.freeStock;
     dto.inPackage = row.inPackage;
     return dto;

@@ -5,6 +5,7 @@ import {
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { PaymentIntentsEventsService } from '@/modules/organization/payment-intents/events/services/payment-intents-events.service';
+import { PaymentIntentsPartRefundsService } from '@/modules/organization/payment-intents/refunds/services/payment-intents-part-refunds.service';
 import { PaymentIntentsRefundsService } from '@/modules/organization/payment-intents/refunds/services/payment-intents-refunds.service';
 import { PaymentIntentsRootService } from '@/modules/organization/payment-intents/root/services/payment-intents-root.service';
 
@@ -27,6 +28,7 @@ export class PaymentJobsService implements OnModuleInit, OnModuleDestroy {
     private readonly eventsService: PaymentIntentsEventsService,
     private readonly rootService: PaymentIntentsRootService,
     private readonly refundsService: PaymentIntentsRefundsService,
+    private readonly partRefundsService: PaymentIntentsPartRefundsService,
   ) {}
 
   // Starts the sweeps on their timers; a test process boots none
@@ -62,7 +64,7 @@ export class PaymentJobsService implements OnModuleInit, OnModuleDestroy {
     );
   }
 
-  // Asks the gateway after each refund it accepted but never confirmed
+  // Asks the gateway after each refund, of a whole payment or a part, it has not confirmed
   syncPendingRefunds(): Promise<void> {
     return this.runExclusive('refund-sync', () =>
       this.forEachOrganization('refund-sync', 'refunds', async () => {
@@ -74,6 +76,7 @@ export class PaymentJobsService implements OnModuleInit, OnModuleDestroy {
             this.logger.warn(`Refund sync of intent ${intent.id} failed: ${describe(error)}`);
           }
         }
+        await this.partRefundsService.syncPending(BATCH_SIZE);
       }),
     );
   }

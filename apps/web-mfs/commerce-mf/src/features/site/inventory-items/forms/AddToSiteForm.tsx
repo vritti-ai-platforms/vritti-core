@@ -36,7 +36,7 @@ interface AddToSiteFormProps {
 export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, onCancel }) => {
   // The item's primary unit and tracking: the row's, or the picked option's once one is picked
   const [unit, setUnit] = useState(
-    item && { uomSymbol: item.uomSymbol, allowDecimal: item.uomAllowDecimal, tracking: item.tracking },
+    item && { uomSymbol: item.uomSymbol, decimals: item.uomDecimals, tracking: item.tracking },
   );
   const defaultPriceControl = useSiteValuationDefault().data?.defaultPriceControl;
   const form = useForm<AddToSiteFormValues, unknown, AddToSiteFormData>({
@@ -46,7 +46,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
           {
             safetyStock: values.safetyStock,
             reorderPoint: values.reorderPoint,
-            allowDecimal: unit?.allowDecimal ?? false,
+            decimals: unit?.decimals,
           },
           defaultPriceControl,
         ),
@@ -72,10 +72,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
   return (
     <Form
       form={form}
-      schema={buildAddToSiteSchema(
-        { safetyStock, reorderPoint, allowDecimal: unit?.allowDecimal ?? false },
-        defaultPriceControl,
-      )}
+      schema={buildAddToSiteSchema({ safetyStock, reorderPoint, decimals: unit?.decimals }, defaultPriceControl)}
       mutation={addMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({
@@ -93,7 +90,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             <InventoryItemSelector
               name="inventoryItemId"
               notAtSiteId={siteId}
-              fieldKeys={{ descriptionKey: 'sku', additionalKeys: 'uomSymbol,allowDecimal,tracking' }}
+              fieldKeys={{ descriptionKey: 'sku', additionalKeys: 'uomSymbol,decimals,tracking' }}
               renderOption={({ option, selected, onSelect }) => (
                 <SingleSelectRow
                   name={option.label}
@@ -119,7 +116,7 @@ export const AddToSiteForm: React.FC<AddToSiteFormProps> = ({ item, onSuccess, o
             inventoryItemId,
             replenishment,
             uomSymbol: unit.uomSymbol,
-            bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal: unit.allowDecimal }),
+            bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, decimals: unit.decimals }),
             preview: (
               <StockLevelsFormPreview
                 control={form.control}

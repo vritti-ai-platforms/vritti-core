@@ -1,3 +1,4 @@
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -49,6 +50,13 @@ export class DirectReceiptOpenLineResponseDto {
     description: "The allocation's price per unit; zero when unpriced and the receipt line must set it",
   })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
 
   @ApiProperty({ description: 'Whether the allocation has a price' })
   isPriced: boolean;

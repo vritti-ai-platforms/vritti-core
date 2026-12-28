@@ -41,6 +41,7 @@ import type {
   UseUpdatePurchaseOrderStatus,
   UseUpdatePurchaseOrderSupplierContact,
   UseUpdatePurchaseOrderTaxDate,
+  UseWorkOutDeliveryCostsAgain,
 } from './types';
 
 export interface PurchaseOrderSuppliersBinding {
@@ -93,6 +94,7 @@ export interface PurchaseOrdersBinding {
   useDeliveryCosts: UsePurchaseOrderDeliveryCosts;
   useAddDeliveryCost: UseAddPurchaseOrderDeliveryCost;
   useUpdateDeliveryCost: UseUpdatePurchaseOrderDeliveryCost;
+  useWorkOutDeliveryCostsAgain: UseWorkOutDeliveryCostsAgain;
   useSetDeliveryCostReceiptPayee: UseSetDeliveryCostReceiptPayee;
   useRemoveDeliveryCost: UseRemovePurchaseOrderDeliveryCost;
   useRemoveScheduleLine: UsePurchaseOrderScheduleLineAction;

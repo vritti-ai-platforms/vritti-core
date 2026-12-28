@@ -3,9 +3,11 @@ import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import { type TableState } from '@vritti/api-sdk/data-table';
 import { and, ilike } from '@vritti/api-sdk/drizzle-orm';
 import { type SelectOptionsQueryDto, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
-import { type InventoryItemLot, inventoryItemLots } from '@/db/schema';
+import { type InventoryItemLot, type InventoryItemLotUomSize, inventoryItemLots } from '@/db/schema';
 import { InventoryItemLotDto } from '../dto/entity/inventory-item-lot.dto';
 import { InventoryItemLotsDomainRepository } from '../repositories/inventory-item-lots.repository';
+
+type BatchMeasure = Pick<InventoryItemLotUomSize, 'uomId' | 'uomQty' | 'primaryUomQty'>;
 
 @Injectable()
 export class InventoryItemLotsDomainService {
@@ -17,16 +19,17 @@ export class InventoryItemLotsDomainService {
 
   constructor(private readonly repository: InventoryItemLotsDomainRepository) {}
 
-  // Creates a new inventory lot. Used by the publish flow when resolving draft adjustment lots.
-  createLot(data: {
+  // Creates a new inventory lot with what it was measured at, when it was, in the caller's transaction
+  async createLot(data: {
     inventoryItemId: string;
     lotNumber: string;
     manufacturingDate?: string | null;
     expiryDate: string;
     mrp?: bigint | null;
     mrpCurrencyCode?: string | null;
+    size?: BatchMeasure | null;
   }): Promise<InventoryItemLot> {
-    return this.repository.createLot({
+    const lot = await this.repository.createLot({
       inventoryItemId: data.inventoryItemId,
       lotNumber: data.lotNumber,
       manufacturingDate: data.manufacturingDate,
@@ -34,6 +37,8 @@ export class InventoryItemLotsDomainService {
       mrp: data.mrp,
       mrpCurrencyCode: data.mrpCurrencyCode,
     });
+    if (data.size) await this.repository.createSize({ lotId: lot.id, ...data.size });
+    return lot;
   }
 
   async findLotsForTable(
@@ -82,6 +87,11 @@ export class InventoryItemLotsDomainService {
       mrp: params.mrp ?? null,
       mrpCurrencyCode: params.mrpCurrencyCode ?? null,
     });
+  }
+
+  // Returns what a batch was measured at, if it was
+  findSize(lotId: string): Promise<InventoryItemLotUomSize | undefined> {
+    return this.repository.findSize(lotId);
   }
 
   // Returns the inventory lot for an item if one already exists with this lot number.

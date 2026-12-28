@@ -13,8 +13,11 @@ export class PackagingTypeItemResponseDto {
   @ApiProperty({ description: 'Inventory item SKU', example: 'PKG-BOX-S' })
   inventoryItemSku: string;
 
-  @ApiProperty({ description: 'Symbol of the item’s stock unit; null when it has none', type: String, nullable: true })
-  uomSymbol: string | null;
+  @ApiProperty({ description: 'Symbol of the item’s stock unit', example: 'pcs' })
+  uomSymbol: string;
+
+  @ApiProperty({ description: 'How many decimals a quantity in the stock unit may have', example: 0 })
+  uomDecimals: number;
 
   @ApiProperty({ description: 'How much of the item one package uses, in its stock unit', example: 1 })
   quantity: number;

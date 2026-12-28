@@ -42,6 +42,7 @@ import type {
   UnpackOutboundDeliveryPackageItemVars,
   UpdateOutboundDeliveryPackageMaterialVars,
   VerifyOutboundDeliveryPickPayload,
+  WeighOutboundDeliveryPickVars,
 } from '@/schemas/outbound-deliveries';
 
 // Returns a delivery with its lines and the order or PO each is for
@@ -164,6 +165,19 @@ export function changeOutboundDeliveryPick({
       `commerce-api/site/outbound-deliveries/${id}/allocations/${allocationId}/change`,
       payload,
     )
+    .then((r) => r.data);
+}
+
+// Sets what a pick counted in pieces weighs
+export function weighOutboundDeliveryPick({
+  id,
+  allocationId,
+  quantity,
+}: WeighOutboundDeliveryPickVars): Promise<OutboundDeliveryPickList> {
+  return axios
+    .post<OutboundDeliveryPickList>(`commerce-api/site/outbound-deliveries/${id}/allocations/${allocationId}/weigh`, {
+      quantity,
+    })
     .then((r) => r.data);
 }
 

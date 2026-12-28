@@ -6,6 +6,8 @@ export const LedgerEntryFieldsFragment = graphql(`
     id
     type
     quantity
+    packQty
+    packUomSymbol
     balanceAfter
     referenceType
     referenceId

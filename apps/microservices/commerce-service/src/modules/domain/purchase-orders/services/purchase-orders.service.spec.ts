@@ -19,7 +19,10 @@ const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderL
   ...counters,
 });
 
-function serviceWith(repository: Partial<Record<keyof PurchaseOrdersDomainRepository, jest.Mock>>) {
+function serviceWith(
+  repository: Partial<Record<keyof PurchaseOrdersDomainRepository, jest.Mock>>,
+  deliveryCosts: Partial<Record<keyof PurchaseOrderDeliveryCostsDomainService, jest.Mock>> = {},
+) {
   return new PurchaseOrdersDomainService(
     {
       findSupplyingSiteId: jest.fn().mockResolvedValue(null),
@@ -29,6 +32,8 @@ function serviceWith(repository: Partial<Record<keyof PurchaseOrdersDomainReposi
       copySupplierTerms: jest.fn(),
       reset: jest.fn(),
       sync: jest.fn(),
+      requireWorkedOut: jest.fn(),
+      ...deliveryCosts,
     } as unknown as PurchaseOrderDeliveryCostsDomainService,
   );
 }
@@ -396,6 +401,16 @@ describe('PurchaseOrdersDomainService approval workflow', () => {
     await service.backToDraft(po({ status: 'APPROVED' }));
     expect(update).toHaveBeenCalledWith('po-1', { status: 'DRAFT', approvedBy: null, approvedAt: null });
     await expect(service.backToDraft(po({ status: 'PENDING_APPROVAL' }))).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('neither sends nor confirms an order whose delivery costs are not known', async () => {
+    const update = jest.fn();
+    const refusal = new Error('not known');
+    const service = serviceWith({ update }, { requireWorkedOut: jest.fn().mockRejectedValue(refusal) });
+    await expect(service.requestSend(po(), enrollment(), 'user-1', undefined, null)).rejects.toBe(refusal);
+    await expect(service.sendApproved(po({ status: 'APPROVED' }), null)).rejects.toBe(refusal);
+    await expect(service.changeStatus(po({ status: 'SENT' }), 'CONFIRMED')).rejects.toBe(refusal);
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('refuses sending through a status change', async () => {

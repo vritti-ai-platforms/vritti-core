@@ -33,6 +33,7 @@ import { orderItems } from './orders';
 import { parties, partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
 import { purchaseOrderItems } from './purchase-orders';
+import { uom } from './uom';
 
 // The statuses of a delivery whose stock has not left the site yet
 export const OPEN_OUTBOUND_DELIVERY_STATUSES: readonly OutboundDeliveryStatus[] = [
@@ -121,6 +122,7 @@ export const outboundDeliveryItems = commerceSchema.table(
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id, { onDelete: 'restrict' }),
     name: varchar('name', { length: 500 }).notNull(),
     code: varchar('code', { length: 200 }),
+    packUomId: uuid('pack_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
     quantity: decimal('quantity', { precision: 12, scale: 3, mode: 'number' }).notNull(),
     allocatedQuantity: decimal('allocated_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),
     fulfilledQuantity: decimal('fulfilled_quantity', { precision: 12, scale: 3, mode: 'number' }).notNull().default(0),

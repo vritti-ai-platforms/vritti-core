@@ -4,6 +4,7 @@ import type { UpdateInventoryItemStorageTypeDto } from '@domain/inventory-item-s
 import { InventoryItemStorageTypesDomainService } from '@domain/inventory-item-storage-types/services/inventory-item-storage-types.service';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { StorageTypesDomainService } from '@domain/storage-types/services/storage-types.service';
+import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 
@@ -17,6 +18,7 @@ export class InventoryItemsStorageTypesService {
     private readonly inventoryItemsService: InventoryItemsDomainService,
     private readonly storageTypesService: StorageTypesDomainService,
     private readonly itemStorageTypesService: InventoryItemStorageTypesDomainService,
+    private readonly uomConversionsService: UomConversionsDomainService,
   ) {}
 
   // Allows the item in a storage type
@@ -25,6 +27,9 @@ export class InventoryItemsStorageTypesService {
     this.logger.log(`create — inventoryItemId=${inventoryItemId}, storageTypeId=${data.storageTypeId}`);
     const { allowedUomIds } = await this.inventoryItemsService.findAllowedUomIds(inventoryItemId);
     await this.storageTypesService.requireAssignable(data.storageTypeId, 'storageTypeId');
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: data.uomId, quantity: data.maxQuantity, field: 'maxQuantity' },
+    ]);
     return this.itemStorageTypesService.create({ inventoryItemId, allowedUomIds }, data);
   }
 
@@ -33,6 +38,14 @@ export class InventoryItemsStorageTypesService {
     const { inventoryItemId, id, ...data } = dto;
     this.logger.log(`update — inventoryItemId=${inventoryItemId}, id=${id}`);
     const { allowedUomIds } = await this.inventoryItemsService.findAllowedUomIds(inventoryItemId);
+    const existing = await this.itemStorageTypesService.requireOfItem(inventoryItemId, id);
+    await this.uomConversionsService.assertQuantitiesFit([
+      {
+        uomId: data.uomId ?? existing.uomId,
+        quantity: data.maxQuantity ?? existing.maxQuantity,
+        field: 'maxQuantity',
+      },
+    ]);
     return this.itemStorageTypesService.update({ inventoryItemId, allowedUomIds }, id, data);
   }
 

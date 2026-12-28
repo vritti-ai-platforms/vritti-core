@@ -5,10 +5,17 @@ export const relations = defineRelations(schema, (r) => ({
   paymentIntents: {
     allocations: r.many.paymentAllocations(),
     events: r.many.paymentEvents(),
+    partRefunds: r.many.paymentPartRefunds(),
   },
   paymentEvents: {
     intent: r.one.paymentIntents({
       from: r.paymentEvents.intentId,
+      to: r.paymentIntents.id,
+    }),
+  },
+  paymentPartRefunds: {
+    intent: r.one.paymentIntents({
+      from: r.paymentPartRefunds.intentId,
       to: r.paymentIntents.id,
     }),
   },

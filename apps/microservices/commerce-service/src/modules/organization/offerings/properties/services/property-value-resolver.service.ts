@@ -46,7 +46,10 @@ export class PropertyValueResolverService {
       numbers.flatMap((entry) => (entry.uomId === undefined ? [] : [entry.uomId])),
     );
     return new Map(
-      [...sizes].map(([id, unit]) => [id, { id, dimensionId: unit.dimensionId, baseUnits: unit.baseUnits }]),
+      [...sizes].map(([id, unit]) => [
+        id,
+        { id, measureId: unit.measureId, baseUnits: unit.baseUnits, baseOffset: unit.baseOffset },
+      ]),
     );
   }
 

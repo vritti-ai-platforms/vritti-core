@@ -20,9 +20,8 @@ import {
   supplierItems,
   supplierPoEnrollments,
   suppliers,
-  type UomMeasure,
   uom,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 import type { SupplierDeliveryCostView } from '../dto/entity/supplier-delivery-cost.dto';
 
@@ -136,8 +135,7 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
         stockUnitsPerCostUnit: sql<
           string | null
         >`case when ${supplierDeliveryCosts.uomId} is null then null else ${stockUnitsPerUnit(item, uom)} end`,
-        costUnitMeasure: uomDimensions.measure,
-        costUnitMeasureBaseSize: uomDimensions.measureBaseSize,
+        costUnitMeasure: uomMeasures.standardCode,
         costUnitBaseUomQty: uom.baseUomQty,
         costUnitUomQty: uom.uomQty,
         weight: inventoryItems.weight,
@@ -158,7 +156,7 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
         ),
       )
       .leftJoin(uom, eq(uom.id, supplierDeliveryCosts.uomId))
-      .leftJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .leftJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
       .leftJoin(supplierItems, eq(supplierItems.id, supplierDeliveryCosts.supplierItemId))
       .leftJoin(
         supplierPoEnrollments,
@@ -189,7 +187,6 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
           : {
               stockUnitsPerUnit: row.stockUnitsPerCostUnit,
               measure: row.costUnitMeasure,
-              measureBaseSize: row.costUnitMeasureBaseSize,
               baseUomQty: row.costUnitBaseUomQty,
               uomQty: row.costUnitUomQty,
             },
@@ -226,12 +223,12 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
     return count > 0;
   }
 
-  // What a unit measures, weight or volume or neither; nothing when the organization has no such unit
-  async findUnitMeasure(uomId: string): Promise<{ measure: UomMeasure | null } | undefined> {
+  // A unit's symbol, decimals and the standard measure it belongs to, if any; nothing when the organization has no such unit
+  async findCostUnit(uomId: string): Promise<{ symbol: string; decimals: number; measure: string | null } | undefined> {
     const [unit] = await this.db
-      .select({ measure: uomDimensions.measure })
+      .select({ symbol: uom.symbol, decimals: uom.decimals, measure: uomMeasures.standardCode })
       .from(uom)
-      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .leftJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
       .where(eq(uom.id, uomId))
       .limit(1);
     return unit;

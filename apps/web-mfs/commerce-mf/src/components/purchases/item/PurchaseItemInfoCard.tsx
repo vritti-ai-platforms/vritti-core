@@ -1,5 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import type React from 'react';
 import { type PurchaseItemView, purchaseItemSourceConfig } from '@/schemas/purchases';
 
@@ -21,7 +22,7 @@ export const PurchaseItemInfoCard: React.FC<PurchaseItemInfoCardProps> = ({ item
       <DetailField
         label="Primary Unit"
         type="string"
-        value={`${item.primaryUomSymbol}${item.primaryUomAllowDecimal ? '' : ' · whole units'}`}
+        value={`${item.primaryUomSymbol}${item.primaryUomDecimals === 0 ? ' · whole units' : ` · ${pluralize('decimal', item.primaryUomDecimals, true)}`}`}
       />
       <DetailField label="Source" type="string" value={purchaseItemSourceConfig[item.source].label} />
       <DetailField label="Notes" type="string" value={item.notes} className="col-span-full" />

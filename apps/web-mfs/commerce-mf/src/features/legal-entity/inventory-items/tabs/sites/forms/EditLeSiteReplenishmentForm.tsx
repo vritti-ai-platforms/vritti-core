@@ -21,7 +21,7 @@ interface EditLeSiteReplenishmentFormProps {
   row: SiteItemRowData;
   uomSymbol: string;
   // Whether the item's primary unit can be split; levels are whole numbers when it cannot
-  allowDecimal: boolean;
+  decimals: number;
   onSuccess: () => void;
   onCancel: () => void;
 }
@@ -31,14 +31,14 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
   inventoryItemId,
   row,
   uomSymbol,
-  allowDecimal,
+  decimals,
   onSuccess,
   onCancel,
 }) => {
   const form = useForm<ReplenishmentFormValues, unknown, ReplenishmentFormData>({
     resolver: (values, context, options) =>
       zodResolver(
-        buildReplenishmentSchema({ safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, allowDecimal }),
+        buildReplenishmentSchema({ safetyStock: values.safetyStock, reorderPoint: values.reorderPoint, decimals }),
       )(values, context, options),
     defaultValues: {
       replenishment: row.replenishment ?? ReplenishmentMethodValues.REORDER_POINT,
@@ -57,7 +57,7 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
   return (
     <Form
       form={form}
-      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, allowDecimal })}
+      schema={buildReplenishmentSchema({ safetyStock, reorderPoint, decimals })}
       mutation={updateMutation}
       onCancel={onCancel}
       transformSubmit={(data) => ({ siteId: row.siteId, data })}
@@ -67,7 +67,7 @@ export const EditLeSiteReplenishmentForm: React.FC<EditLeSiteReplenishmentFormPr
           inventoryItemId,
           replenishment,
           uomSymbol,
-          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, allowDecimal }),
+          bounds: replenishmentLevelBounds({ safetyStock, reorderPoint, decimals }),
           preview: (
             <StockLevelsFormPreview
               control={form.control}

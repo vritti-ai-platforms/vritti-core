@@ -72,14 +72,25 @@ describe('SupplierItemsDomainService.findSourcing', () => {
   });
 });
 
-function rulesSetup(options: { withOwnPurchasingData?: string[] } = {}) {
+type OrderTerms = { minOrderQuantity: number | null; orderMultiple: number | null };
+
+function rulesSetup(options: { withOwnPurchasingData?: string[]; inForce?: OrderTerms } = {}) {
   const repository = {
     findSupplierItemsOf: jest
       .fn()
       .mockImplementation((_supplierId: string, ids: string[]) =>
         Promise.resolve(ids.map((id) => ({ id, inventoryItemId: id.replace('si', 'item') }))),
       ),
-    assertMinOrderFitsUnits: jest.fn(),
+    findUnitsOf: jest.fn().mockResolvedValue([{ symbol: 'tab', decimals: 0 }]),
+    findOrderTerms: jest.fn().mockResolvedValue([
+      {
+        inventoryItemName: 'Paracetamol',
+        uomSymbol: 'tab',
+        minOrderQuantity: null,
+        orderMultiple: null,
+        ...options.inForce,
+      },
+    ]),
     findItemIdsWithPurchasingData: jest.fn().mockResolvedValue(options.withOwnPurchasingData ?? []),
     updatePurchasingData: jest.fn(),
     insertPurchasingData: jest.fn(),
@@ -136,7 +147,7 @@ describe('SupplierItemsDomainService purchasing data', () => {
       },
       'po-1',
     );
-    const values = { leadTimeDays: 4, minOrderQuantity: undefined };
+    const values = { leadTimeDays: 4, minOrderQuantity: undefined, orderMultiple: undefined };
     expect(repository.findItemIdsWithPurchasingData).toHaveBeenCalledWith(['si-1', 'si-2'], 'po-1', 'site-1');
     expect(repository.findItemIdsWithPurchasingData).toHaveBeenCalledWith(['si-1'], 'po-1', null);
     expect(repository.updatePurchasingData).toHaveBeenCalledWith(['si-1'], 'po-1', 'site-1', values);
@@ -144,6 +155,44 @@ describe('SupplierItemsDomainService purchasing data', () => {
       { supplierItemId: 'si-2', purchasingOrganizationId: 'po-1', siteId: 'site-1', ...values },
     ]);
     expect(result.message).toBe('Purchasing data saved for 3 items.');
+  });
+
+  it('refuses a minimum order or multiple with more decimals than the unit takes, each on its field', async () => {
+    const { service, repository } = rulesSetup();
+    await expect(
+      service.bulkSetPurchasingData(
+        {
+          supplierId: 'sup-1',
+          targets: [{ supplierItemId: 'si-1', siteId: null }],
+          minOrderQuantity: 1.5,
+          orderMultiple: 0.5,
+        },
+        'po-1',
+      ),
+    ).rejects.toMatchObject({
+      response: expect.objectContaining({
+        errors: [
+          { field: 'minOrderQuantity', message: 'Whole tab only' },
+          { field: 'orderMultiple', message: 'Whole tab only' },
+        ],
+      }),
+    });
+    expect(repository.insertPurchasingData).not.toHaveBeenCalled();
+  });
+
+  it('refuses a minimum order in force that is not a whole number of the multiples in force', async () => {
+    const set = (inForce: OrderTerms) =>
+      rulesSetup({ inForce }).service.bulkSetPurchasingData(
+        { supplierId: 'sup-1', targets: [{ supplierItemId: 'si-1', siteId: null }], orderMultiple: 40 },
+        'po-1',
+      );
+    await expect(set({ minOrderQuantity: 50, orderMultiple: 40 })).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Minimum Is Not a Multiple',
+        errors: [{ field: 'minOrderQuantity', message: 'Must be a multiple of 40 tab' }],
+      }),
+    });
+    await expect(set({ minOrderQuantity: 80, orderMultiple: 40 })).resolves.toMatchObject({ success: true });
   });
 
   it('refuses setting nothing', async () => {
@@ -243,7 +292,7 @@ describe('SupplierItemsDomainService items of one of our own sites', () => {
       findSupplierById: jest.fn().mockResolvedValue({ id: 'supplier-1', supplyingSiteId }),
       findItemBySupplierInventoryItemAndUom: jest.fn().mockResolvedValue(undefined),
       findSupplierItemById: jest.fn().mockResolvedValue({ id: 'si-1', supplierId: 'supplier-1', uomId: 'strip' }),
-      assertMinOrderFitsUnit: jest.fn(),
+      findUnit: jest.fn().mockResolvedValue({ symbol: 'strip', decimals: 0 }),
       findUomSymbol: jest.fn().mockResolvedValue('strip'),
       createSupplierItem: jest.fn().mockResolvedValue({ id: 'si-1' }),
       updateSupplierItem: jest.fn(),

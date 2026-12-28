@@ -1,7 +1,8 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
-import { type PriceScale, priceScalesField } from '@/schemas/suppliers';
+import type { ContentPrice } from '@/schemas/batch-size';
+import { type PriceScale, type PriceScaleInput, priceScalesField } from '@/schemas/suppliers';
 
 export const QuotationStatusValues = {
   DRAFT: 'DRAFT',
@@ -65,6 +66,7 @@ const quotationItemFields = {
   mrp: zodCurrencyField({ optional: true, positive: true }).optional(),
   mrpId: z.uuid().nullish(),
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
+  pricedByContent: z.boolean(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   scales: priceScalesField,
@@ -124,6 +126,8 @@ export interface QuotationItemData {
   supplierItemCode: string | null;
   uomSymbol: string;
   unitPrice: CurrencyValue;
+  // Set for a price of the content; the unit price is then what it comes to at the usual content
+  contentPrice: ContentPrice | null;
   mrpId: string | null;
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
@@ -270,10 +274,11 @@ export interface CreateQuotationPayload {
 export interface QuotationItemPayload {
   supplierItemCode?: string | null;
   unitPrice: CurrencyValue;
+  pricedByContent: boolean;
   mrp?: CurrencyValue | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
-  scales: PriceScale[];
+  scales: PriceScaleInput[];
 }
 
 export interface AddQuotationItemVars extends QuotationItemPayload {

@@ -19,6 +19,11 @@ export const webhookEventStatusEnum = paymentsSchema.enum('webhook_event_status'
   'FAILED',
 ]);
 export const paymentChannelTypeEnum = paymentsSchema.enum('payment_channel_type', ['APP', 'POS', 'B2B']);
+export const paymentPartRefundStatusEnum = paymentsSchema.enum('payment_part_refund_status', [
+  'PENDING',
+  'REFUNDED',
+  'FAILED',
+]);
 export const paymentEventStatusEnum = paymentsSchema.enum('payment_event_status', ['PENDING', 'ACKED']);
 export const paymentGatewayConfigKindEnum = paymentsSchema.enum('payment_gateway_config_kind', ['PLATFORM', 'ORG']);
 export const paymentCheckoutModeEnum = paymentsSchema.enum('payment_checkout_mode', ['HOSTED', 'MODAL']);
@@ -26,6 +31,7 @@ export const paymentCheckoutModeEnum = paymentsSchema.enum('payment_checkout_mod
 export type PaymentIntentStatus = (typeof paymentIntentStatusEnum.enumValues)[number];
 export type WebhookEventStatus = (typeof webhookEventStatusEnum.enumValues)[number];
 export type PaymentChannelType = (typeof paymentChannelTypeEnum.enumValues)[number];
+export type PaymentPartRefundStatus = (typeof paymentPartRefundStatusEnum.enumValues)[number];
 export type PaymentEventStatus = (typeof paymentEventStatusEnum.enumValues)[number];
 export type PaymentGatewayConfigKind = (typeof paymentGatewayConfigKindEnum.enumValues)[number];
 export type PaymentCheckoutMode = (typeof paymentCheckoutModeEnum.enumValues)[number];
@@ -52,6 +58,11 @@ export const PaymentChannelTypeValues = {
   APP: 'APP' as const,
   POS: 'POS' as const,
   B2B: 'B2B' as const,
+};
+export const PaymentPartRefundStatusValues = {
+  PENDING: 'PENDING' as const,
+  REFUNDED: 'REFUNDED' as const,
+  FAILED: 'FAILED' as const,
 };
 export const PaymentEventStatusValues = {
   PENDING: 'PENDING' as const,

@@ -15,6 +15,7 @@ import {
   type RefundLookup,
   type RefundRequest,
   type RefundResult,
+  type RefundSearch,
   type VerifyCredentialsResult,
 } from '../gateway-transport';
 import { EASEBUZZ_CURRENCY, toPaise, toRupees } from './easebuzz-amount';
@@ -273,14 +274,15 @@ export class EasebuzzTransport implements PaymentGatewayTransport {
   }
 
   // Refunds a captured payment in full or in part. Easebuzz refunds a split payment without being told the split,
-  // and refuses a second refund under the same refund id — so a repeat of the same refund is harmless
+  // and refuses a second refund under the same refund id — so a repeat of the same refund is harmless. A refund of a
+  // part goes under the id asked, as two parts of one payment can be of the same amount
   async refundPayment(
     credentials: Record<string, string>,
-    { providerPaymentId, amount }: RefundRequest,
+    { providerPaymentId, amount, refundId: askedId, part }: RefundRequest,
   ): Promise<RefundResult> {
     const auth = this.auth(credentials);
     const refundAmount = toRupees(amount);
-    const refundId = `rf${providerPaymentId}${amount}`.replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+    const refundId = (part ? askedId : `rf${providerPaymentId}${amount}`).replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
     const response = await this.http.postForm<EasebuzzRefundResponse>(
       auth.environment,
       'dashboard',
@@ -306,28 +308,19 @@ export class EasebuzzTransport implements PaymentGatewayTransport {
   // Reads one refund back — POST /refund/v1/retrieve lists the refunds raised on a payment — for a refund whose
   // notification never arrived. A refund Easebuzz does not list yet is answered as still pending
   async fetchRefund(credentials: Record<string, string>, lookup: RefundLookup): Promise<NormalizedRefund> {
-    const auth = this.auth(credentials);
-    const response = await this.http.postForm<EasebuzzRefundStatusResponse>(
-      auth.environment,
-      'dashboard',
-      '/refund/v1/retrieve',
-      {
-        key: auth.key,
-        easebuzz_id: lookup.providerPaymentId,
-        hash: refundStatusHash(auth.key, lookup.providerPaymentId, auth.salt),
-      },
-    );
-    const refund = (response.refunds ?? []).find(
+    const refund = (await this.listRefunds(credentials, lookup.providerPaymentId)).find(
       (entry) => entry.refund_id === lookup.providerRefundId || entry.merchant_refund_id === lookup.providerRefundId,
     );
-    const status = (refund?.refund_status && REFUND_STATUSES[refund.refund_status.toLowerCase()]) || 'pending';
-    return {
-      providerRefundId: lookup.providerRefundId,
-      providerPaymentId: lookup.providerPaymentId,
-      amount: refund?.refund_amount === undefined ? null : toPaise(refund.refund_amount),
-      status,
-      errorDescription: status === 'failed' ? 'Easebuzz could not process the refund.' : null,
-    };
+    return normalizeRefund(refund, lookup.providerRefundId, lookup.providerPaymentId);
+  }
+
+  // Finds one refund by the merchant's id, null when Easebuzz does not list it
+  async findRefund(credentials: Record<string, string>, search: RefundSearch): Promise<NormalizedRefund | null> {
+    const merchantRefundId = search.refundId.replace(/[^A-Za-z0-9]/g, '').slice(0, 40);
+    const refund = (await this.listRefunds(credentials, search.providerPaymentId)).find(
+      (entry) => entry.merchant_refund_id === merchantRefundId,
+    );
+    return refund?.refund_id ? normalizeRefund(refund, refund.refund_id, search.providerPaymentId) : null;
   }
 
   // The hosted callback is completed by reading the transaction back, never by what the browser posted
@@ -380,6 +373,25 @@ export class EasebuzzTransport implements PaymentGatewayTransport {
       ...udfs,
       hash: requestHash(fields, auth.salt),
     };
+  }
+
+  // Lists the refunds raised on a payment — POST /refund/v1/retrieve
+  private async listRefunds(
+    credentials: Record<string, string>,
+    providerPaymentId: string,
+  ): Promise<EasebuzzRefundEntry[]> {
+    const auth = this.auth(credentials);
+    const response = await this.http.postForm<EasebuzzRefundStatusResponse>(
+      auth.environment,
+      'dashboard',
+      '/refund/v1/retrieve',
+      {
+        key: auth.key,
+        easebuzz_id: providerPaymentId,
+        hash: refundStatusHash(auth.key, providerPaymentId, auth.salt),
+      },
+    );
+    return response.refunds ?? [];
   }
 
   private normalizePayment(fields: EasebuzzTransactionFields): NormalizedPayment {
@@ -534,4 +546,20 @@ function parseForm(rawBody: string): Record<string, string> {
 function redactHash(fields: EasebuzzTransactionFields): Record<string, string | undefined> {
   const { hash: _hash, ...rest } = fields;
   return rest;
+}
+
+// An Easebuzz refund onto the gateway-neutral shape; one it does not list yet is still pending
+function normalizeRefund(
+  refund: EasebuzzRefundEntry | undefined,
+  providerRefundId: string,
+  providerPaymentId: string,
+): NormalizedRefund {
+  const status = (refund?.refund_status && REFUND_STATUSES[refund.refund_status.toLowerCase()]) || 'pending';
+  return {
+    providerRefundId,
+    providerPaymentId,
+    amount: refund?.refund_amount === undefined ? null : toPaise(refund.refund_amount),
+    status,
+    errorDescription: status === 'failed' ? 'Easebuzz could not process the refund.' : null,
+  };
 }

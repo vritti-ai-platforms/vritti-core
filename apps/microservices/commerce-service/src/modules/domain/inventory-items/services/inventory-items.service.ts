@@ -27,15 +27,20 @@ import {
   selectPageOptions,
 } from '@vritti/api-sdk/select';
 import {
+  figureUnitIds,
+  type ItemFigures,
   inventoryItemSites,
   inventoryItems,
+  itemFigureEntries,
   SiteItemStatusValues,
   siteItemStockValue,
   siteStockStatusMatchesSql,
   stockStatusCondition,
   stockStatusReadsOnOrder,
+  storedItemFigures,
 } from '@/db/schema';
 import { InventoryItemDto } from '../dto/entity/inventory-item.dto';
+import { InventoryItemDetailDto } from '../dto/entity/inventory-item-detail.dto';
 import { LegalEntityInventoryItemCountsDto } from '../dto/entity/legal-entity-inventory-item-counts.dto';
 import { OrgInventoryItemCountsDto } from '../dto/entity/org-inventory-item-counts.dto';
 import { PackageMaterialCandidateRowDto } from '../dto/entity/package-material-candidate-row.dto';
@@ -201,8 +206,9 @@ export class InventoryItemsDomainService {
       }
     }
 
-    const weight = data.weight === undefined ? existing.weight : data.weight;
-    const netWeight = data.netWeight === undefined ? existing.netWeight : data.netWeight;
+    const figures = await this.storedFigures(data);
+    const weight = figures.weight === undefined ? existing.weight : figures.weight;
+    const netWeight = figures.netWeight === undefined ? existing.netWeight : figures.netWeight;
     if (weight !== null && netWeight !== null && netWeight > weight) {
       throw new BadRequestException({
         label: 'Net Weight Above Gross',
@@ -211,7 +217,7 @@ export class InventoryItemsDomainService {
       });
     }
 
-    const updated = await this.repository.update(id, { ...data, displayUomId });
+    const updated = await this.repository.update(id, { ...data, ...figures, displayUomId });
     this.logger.log(`Updated inventory item: ${updated.name} (${updated.sku})`);
     return {
       success: true,
@@ -219,12 +225,15 @@ export class InventoryItemsDomainService {
     };
   }
 
-  // Returns a single inventory item with UOM symbol and canDelete
-  async findById(id: string): Promise<InventoryItemDto> {
+  // Returns a single inventory item with its units, what it weighs and measures as entered, and whether it can be deleted
+  async findById(id: string): Promise<InventoryItemDetailDto> {
     const entity = await this.repository.findByIdWithUomAndCategory(id);
     if (!entity) throw new NotFoundException('Inventory item not found.');
-    const referencedIds = await this.repository.findReferencedIds([id]);
-    return InventoryItemDto.from(entity, !referencedIds.has(id));
+    const [referencedIds, units] = await Promise.all([
+      this.repository.findReferencedIds([id]),
+      this.repository.findFigureUnits(figureUnitIds([entity])),
+    ]);
+    return InventoryItemDetailDto.fromDetail(entity, itemFigureEntries(entity, units), !referencedIds.has(id));
   }
 
   // Returns paginated, filtered, and sorted inventory items for the data table
@@ -507,7 +516,7 @@ export class InventoryItemsDomainService {
   async findAllowedUomIds(inventoryItemId: string): Promise<{
     name: string;
     uomId: string;
-    uomAllowDecimal: boolean;
+    uomDecimals: number;
     displayUomId: string;
     cascadeUnits: boolean;
     allowedUomIds: string[];
@@ -518,7 +527,7 @@ export class InventoryItemsDomainService {
     return {
       name: entity.name,
       uomId: entity.uomId,
-      uomAllowDecimal: entity.uomAllowDecimal,
+      uomDecimals: entity.uomDecimals,
       displayUomId: entity.displayUomId,
       cascadeUnits: entity.cascadeUnits,
       allowedUomIds,
@@ -599,5 +608,17 @@ export class InventoryItemsDomainService {
         }),
       })),
     };
+  }
+
+  // What an item was entered to weigh and measure as it is kept, or a refusal naming what is wrong with it
+  private async storedFigures(entered: Partial<ItemFigures>): Promise<Partial<ItemFigures>> {
+    const units = await this.repository.findFigureUnits(figureUnitIds([entered]));
+    const { figures, errors } = storedItemFigures(entered, units);
+    if (errors.length === 0) return figures;
+    throw new BadRequestException({
+      label: 'Check the Figures',
+      detail: "Some of what the item weighs or measures can't be kept as entered.",
+      errors,
+    });
   }
 }

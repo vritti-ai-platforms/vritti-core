@@ -4,6 +4,9 @@ export interface LedgerEntry {
   id: string;
   type: string;
   quantity: number;
+  // Whole pieces moved, for stock counted in pieces of its own weight
+  packQty: number | null;
+  packUomSymbol: string | null;
   balanceAfter: number | null;
   referenceType: string | null;
   referenceId: string | null;

@@ -1,5 +1,6 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 
@@ -194,6 +195,20 @@ export class SupplierBillingLineResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Invoiced price per unit, or the charge amount' })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
+
+  @ApiPropertyOptional({
+    description: 'How much content the goods hold, for a price of the content',
+    type: Number,
+    nullable: true,
+  })
+  contentQty: number | null;
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Discount on the line' })
   discountAmount: CurrencyAmountDto;

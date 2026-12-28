@@ -1,31 +1,39 @@
+import { Trim } from '@vritti/api-sdk/decorators';
 import {
-  IsBoolean,
   IsInt,
   IsNotEmpty,
   IsOptional,
   IsPositive,
   IsString,
   IsUUID,
+  Matches,
   Max,
   MaxLength,
+  Min,
 } from 'class-validator';
-import { MAX_UOM_QTY } from '@/db/schema';
+import { MAX_UOM_DECIMALS, MAX_UOM_QTY } from '@/db/schema';
 
 export class UpdateUomDto {
   @IsUUID('7')
   id: string;
 
   @IsOptional()
+  @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   name?: string;
 
   @IsOptional()
+  @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
   @MaxLength(10)
   symbol?: string;
+
+  @IsOptional()
+  @Matches(/^[A-Z0-9]{2,3}$/, { message: 'Two or three letters or numbers' })
+  unCode?: string | null;
 
   @IsOptional()
   @IsInt()
@@ -40,6 +48,8 @@ export class UpdateUomDto {
   uomQty?: number;
 
   @IsOptional()
-  @IsBoolean()
-  allowDecimal?: boolean;
+  @IsInt()
+  @Min(0)
+  @Max(MAX_UOM_DECIMALS)
+  decimals?: number;
 }

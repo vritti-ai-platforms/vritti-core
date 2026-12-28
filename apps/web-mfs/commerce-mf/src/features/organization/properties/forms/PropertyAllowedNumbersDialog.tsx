@@ -25,8 +25,8 @@ export const PropertyAllowedNumbersDialog: React.FC<PropertyAllowedNumbersDialog
   onCancel,
 }) => {
   const { data: property } = useProperty(propertyId);
-  const { uomDimensionId } = property;
-  const schema = useMemo(() => buildAllowedNumbersSchema(uomDimensionId), [uomDimensionId]);
+  const { measureId } = property;
+  const schema = useMemo(() => buildAllowedNumbersSchema(measureId), [measureId]);
   const form = useForm<AllowedNumbersFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -55,9 +55,7 @@ export const PropertyAllowedNumbersDialog: React.FC<PropertyAllowedNumbersDialog
         {numberFields.fields.map((field, index) => (
           <div key={field._key} className="flex items-start gap-2">
             <TextField name={`numbers.${index}.number`} label={property.name} placeholder="e.g. 250" />
-            {uomDimensionId !== null && (
-              <UomSelector name={`numbers.${index}.uomId`} label="Unit" dimensionId={uomDimensionId} />
-            )}
+            {measureId !== null && <UomSelector name={`numbers.${index}.uomId`} label="Unit" measureId={measureId} />}
             <Button
               type="button"
               variant="ghost"

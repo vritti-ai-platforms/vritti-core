@@ -7,6 +7,7 @@
     "typeCheck": true,
     "assets": [
       { "include": "db/migrations/**/*", "outDir": "dist", "watchAssets": false },
+      { "include": "db/schema/*.json", "outDir": "dist", "watchAssets": true },
       { "include": "db/objects/**/*", "outDir": "dist", "watchAssets": false }
     ]
   }

@@ -101,6 +101,14 @@ export class OfferingBomDomainRepository extends PrimaryBaseRepository<typeof of
     return row;
   }
 
+  // The units named, each with the decimals it takes
+  findUnits(uomIds: string[]): Promise<{ id: string; symbol: string; decimals: number }[]> {
+    return this.db
+      .select({ id: uom.id, symbol: uom.symbol, decimals: uom.decimals })
+      .from(uom)
+      .where(inArray(uom.id, uomIds));
+  }
+
   async countLines(variantId: string): Promise<number> {
     const [row] = await this.db
       .select({ n: sql<number>`count(*)::int` })

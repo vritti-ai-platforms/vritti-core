@@ -297,6 +297,8 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 unitPrice,
                 isEstimatedPrice,
                 sourceUnitPrice,
+                contentPrice,
+                sourceContentUnitPrice,
                 primaryUomUnitPrice,
                 uomQty,
                 primaryUomQty,
@@ -329,6 +331,11 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                       </Badge>
                     </Tooltip>
                   )}
+                  {contentPrice && (
+                    <span className="text-xs text-muted-foreground">
+                      {`${fmt.currency(contentPrice.unitPrice).primary} per ${contentPrice.uomSymbol}`}
+                    </span>
+                  )}
                   {isCrossUom && (
                     <span className="text-xs text-muted-foreground">
                       {`${fmt.currency(primaryUomUnitPrice).primary} / ${primaryUomSymbol}`}
@@ -336,7 +343,7 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                   )}
                   {sourceUnitPrice && (
                     <span className="text-xs text-muted-foreground">
-                      Quoted {fmt.currency(sourceUnitPrice).primary}
+                      Quoted {fmt.currency(sourceContentUnitPrice ? sourceContentUnitPrice : sourceUnitPrice).primary}
                     </span>
                   )}
                   {priceSource && (

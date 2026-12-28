@@ -8,12 +8,16 @@ export const MAX_PRICE_SCALES = 20;
 // A price with its quantity breaks: the unit price below the first break, and each break's from its quantity up
 export interface ScaledPrice {
   unitPrice: bigint;
+  // What the content costs below the first break, for a price agreed for the content; else null
+  contentUnitPrice: bigint | null;
   scales: SupplierPriceScale[];
 }
 
 export interface ScaleInput {
   fromQty: number;
   unitPrice: CurrencyAmountDto;
+  // What was entered for the content, for a price agreed for the content
+  contentUnitPrice?: bigint;
 }
 
 interface FieldError {
@@ -24,9 +28,20 @@ interface FieldError {
 // What one unit costs when this much is ordered, in the supplier item's unit: the price of the highest break the
 // quantity reaches, else the price itself (SAP's from-scale)
 export function unitPriceAt(price: ScaledPrice, quantity: Decimal.Value): bigint {
-  const ordered = new Decimal(quantity);
-  const reached = price.scales.filter((scale) => ordered.greaterThanOrEqualTo(scale.fromQty)).at(-1);
+  const reached = breakReached(price, quantity);
   return reached ? BigInt(reached.unitPrice) : price.unitPrice;
+}
+
+// What the content costs when this much of the supplier item's unit is ordered, null for a price of the goods themselves
+export function contentUnitPriceAt(price: ScaledPrice, quantity: Decimal.Value): bigint | null {
+  const reached = breakReached(price, quantity);
+  if (!reached) return price.contentUnitPrice;
+  return reached.contentUnitPrice === null ? null : BigInt(reached.contentUnitPrice);
+}
+
+function breakReached(price: ScaledPrice, quantity: Decimal.Value): SupplierPriceScale | undefined {
+  const ordered = new Decimal(quantity);
+  return price.scales.filter((scale) => ordered.greaterThanOrEqualTo(scale.fromQty)).at(-1);
 }
 
 // The lowest and highest unit price a price charges across its breaks; the same when it has none
@@ -74,7 +89,13 @@ export function storedScales(
       errors.push({ field: `${field}.unitPrice`, message: 'Must be above zero' });
       return [];
     }
-    return [{ fromQty: scale.fromQty, unitPrice: unitPrice.toString() }];
+    return [
+      {
+        fromQty: scale.fromQty,
+        unitPrice: unitPrice.toString(),
+        contentUnitPrice: scale.contentUnitPrice === undefined ? null : scale.contentUnitPrice.toString(),
+      },
+    ];
   });
   return { scales: scales.sort((a, b) => new Decimal(a.fromQty).comparedTo(b.fromQty)), errors };
 }

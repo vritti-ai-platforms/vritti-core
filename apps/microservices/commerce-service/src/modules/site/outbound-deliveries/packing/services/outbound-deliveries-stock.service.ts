@@ -17,6 +17,7 @@ import {
   UndoOutboundDeliveryPackingStockValues,
 } from '@domain/outbound-deliveries/dto/request/undo-outbound-delivery-packing.dto';
 import type { UndoOutboundDeliveryPickListDto } from '@domain/outbound-deliveries/dto/request/undo-outbound-delivery-pick-list.dto';
+import type { WeighDeliveryAllocationDto } from '@domain/outbound-deliveries/dto/request/weigh-delivery-allocation.dto';
 import { OutboundDeliveryActionValues } from '@domain/outbound-deliveries/outbound-delivery-flow';
 import { OutboundDeliveriesDomainService } from '@domain/outbound-deliveries/services/outbound-deliveries.service';
 import { Injectable } from '@nestjs/common';
@@ -32,6 +33,7 @@ import {
   type OutboundDeliveryStatus,
   OutboundDeliveryStatusValues,
 } from '@/db/schema';
+import { OrderDifferenceRefundsService } from '../../goods-issue/services/order-difference-refunds.service';
 import { OutboundDeliveryGoodsIssueService } from '../../goods-issue/services/outbound-delivery-goods-issue.service';
 import { OutboundDeliveriesDamageService } from './outbound-deliveries-damage.service';
 
@@ -52,6 +54,7 @@ export class OutboundDeliveriesStockService {
     private readonly packagesService: DeliveryPackagesDomainService,
     private readonly damageService: OutboundDeliveriesDamageService,
     private readonly goodsIssueService: OutboundDeliveryGoodsIssueService,
+    private readonly refundsService: OrderDifferenceRefundsService,
   ) {}
 
   // Moves the delivery's status. Starting to pack sets aside whatever stock it still lacks, so the pick list shows all
@@ -64,7 +67,7 @@ export class OutboundDeliveriesStockService {
     damagedPicks: DamagedOutboundDeliveryPickDto[] = [],
     leCurrencyCode = '',
   ): Promise<OutboundDeliveryDto> {
-    return this.database.runInTransaction(async () => {
+    const updated = await this.database.runInTransaction(async () => {
       if (status === OutboundDeliveryStatusValues.PACKING) await this.allocationsService.allocate(id);
       if (status === OutboundDeliveryStatusValues.SHIPPED) {
         await this.pack(id, damagedPicks, leCurrencyCode, await this.packagesService.findAllByDeliveryId(id));
@@ -75,6 +78,8 @@ export class OutboundDeliveriesStockService {
         await this.goodsIssueService.record(delivery, null, siteAddress);
       return this.deliveriesService.toDto(await this.deliveriesService.findRowOrThrow(id));
     });
+    if (status === OutboundDeliveryStatusValues.SHIPPED) await this.refundsService.refundOwed(id);
+    return updated;
   }
 
   // Moves the shipment's status. Marking it packed (pickup pending) moves its stock to the shipping location named for
@@ -89,7 +94,7 @@ export class OutboundDeliveriesStockService {
     shippingLocationId?: string,
     packageLocations?: DeliveryPackageLocationDto[],
   ): Promise<OutboundDeliveryDto> {
-    return this.database.runInTransaction(async () => {
+    const updated = await this.database.runInTransaction(async () => {
       const before = await this.deliveriesService.findRowOrThrow(id);
       const delivery = await this.deliveriesService.updateShipmentStatus(id, shipmentStatus);
       if (shipmentStatus === DeliveryShipmentStatusValues.PICKUP_PENDING) {
@@ -108,6 +113,8 @@ export class OutboundDeliveriesStockService {
         await this.goodsIssueService.recordDelivered(delivery);
       return this.deliveriesService.toDto(await this.deliveriesService.findRowOrThrow(id));
     });
+    if (shipmentStatus === DeliveryShipmentStatusValues.IN_TRANSIT) await this.refundsService.refundOwed(id);
+    return updated;
   }
 
   // Sets the shipment status the courier reports on its booking. Once the courier has the parcel its packed stock is out
@@ -119,7 +126,7 @@ export class OutboundDeliveriesStockService {
     shipmentId: string,
     siteAddress: Address,
   ): Promise<boolean> {
-    return this.database.runInTransaction(async () => {
+    const changed = await this.database.runInTransaction(async () => {
       const before = await this.deliveriesService.findRowOrThrow(id);
       const delivery = await this.deliveriesService.applyCourierStatus(id, shipmentStatus);
       if (!delivery) return false;
@@ -131,6 +138,8 @@ export class OutboundDeliveriesStockService {
         await this.goodsIssueService.recordDelivered(delivery);
       return true;
     });
+    if (changed) await this.refundsService.refundOwed(id);
+    return changed;
   }
 
   // Calls off a delivery that has not left, in the caller's transaction: its package material goes where each return
@@ -182,6 +191,14 @@ export class OutboundDeliveriesStockService {
       if (dto.damaged && released) {
         await this.damageService.writeOff(dto.id, [{ ...released, note: dto.note }], leCurrencyCode);
       }
+    });
+  }
+
+  // Sets what a pick of pieces weighs, correcting the stock when they were the last of their batch there
+  async weighAllocation(dto: WeighDeliveryAllocationDto, leCurrencyCode: string): Promise<void> {
+    return this.database.runInTransaction(async () => {
+      const correction = await this.allocationsService.weigh(dto.id, dto.allocationId, dto.quantity);
+      if (correction) await this.damageService.correctWeight(dto.id, correction, leCurrencyCode);
     });
   }
 

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, IsUUID } from 'class-validator';
+import { IsInt, IsNumber, IsOptional, IsUUID } from 'class-validator';
 
 export class UpdateOpeningStockAdjustmentLineDto {
   @ApiPropertyOptional({ description: 'Storage location ID' })
@@ -16,6 +16,14 @@ export class UpdateOpeningStockAdjustmentLineDto {
   @IsOptional()
   @IsNumber()
   uomQty?: number;
+
+  @ApiPropertyOptional({
+    description: 'How many whole pieces, for an item counted in pieces of its own weight and entered in another unit',
+    type: Number,
+  })
+  @IsOptional()
+  @IsInt()
+  pieces?: number;
 
   @ApiPropertyOptional({ description: 'UOM the line quantity is expressed in' })
   @IsOptional()

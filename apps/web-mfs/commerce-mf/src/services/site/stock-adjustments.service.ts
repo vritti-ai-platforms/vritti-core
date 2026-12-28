@@ -1,6 +1,7 @@
 import axios from '@vritti/quantum-ui/axios';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
+import type { BatchSize } from '@/schemas/batch-size';
 import type {
   CreatedStockAdjustmentLot,
   StockAdjustmentCounts,
@@ -32,12 +33,14 @@ export interface AddStockAdjustmentLotPayload {
   lotNumber: string;
   manufacturingDate?: string | null;
   expiryDate?: string | null;
+  size?: BatchSize;
 }
 
 export interface UpdateStockAdjustmentLotPayload {
   lotNumber?: string;
   manufacturingDate?: string | null;
   expiryDate?: string | null;
+  size?: BatchSize;
 }
 
 export interface AddStockAdjustmentLinePayload {
@@ -45,7 +48,8 @@ export interface AddStockAdjustmentLinePayload {
   locationId?: string | null;
   quantId?: string | null;
   uomId: string;
-  uomQty: number;
+  uomQty?: number;
+  pieces?: number;
 }
 
 export interface UpdateStockAdjustmentLinePayload {
@@ -54,6 +58,7 @@ export interface UpdateStockAdjustmentLinePayload {
   quantId?: string | null;
   uomId?: string;
   uomQty?: number;
+  pieces?: number;
 }
 
 export interface AddStockAdjustmentLineItemPayload {

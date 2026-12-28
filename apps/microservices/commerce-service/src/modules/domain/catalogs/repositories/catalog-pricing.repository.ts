@@ -1,19 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import {
-  and,
-  asc,
-  count,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  type SQL,
-  sql,
-} from '@vritti/api-sdk/drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNull, lte, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   catalogListings,
@@ -31,10 +18,10 @@ import {
   priceSearchSequenceSteps,
   pricingSchemeExclusions,
   pricingSchemeSteps,
+  StandardMeasureValues,
   stockUnitsPerUnit,
-  type UomMeasure,
   uom,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 import type { EngineElement, EngineExclusion, EngineRecord, EngineStep } from '../pricing/price-engine';
 
@@ -72,12 +59,10 @@ export interface VariantUnitSizeRow {
   stockUnitsPerUnit: string | null;
 }
 
-// A unit of the organization's weights or volumes: what it measures and the sizes that say how many grams or
-// millilitres one of it comes to
+// A unit of weight or volume: which of the two it measures and its size in that measure's main unit
 export interface MeasureUnitRow {
   uomId: string;
-  measure: UomMeasure;
-  measureBaseSize: string;
+  measure: string;
   baseUomQty: number;
   uomQty: number;
 }
@@ -319,19 +304,19 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
     const rows = await this.db
       .select({
         uomId: uom.id,
-        measure: uomDimensions.measure,
-        measureBaseSize: uomDimensions.measureBaseSize,
+        measure: uomMeasures.standardCode,
         baseUomQty: uom.baseUomQty,
         uomQty: uom.uomQty,
       })
       .from(uom)
-      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
-      .where(and(inArray(uom.id, uomIds), isNotNull(uomDimensions.measure)));
-    return rows.flatMap((row) =>
-      row.measure === null || row.measureBaseSize === null
-        ? []
-        : [{ ...row, measure: row.measure, measureBaseSize: row.measureBaseSize }],
-    );
+      .innerJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
+      .where(
+        and(
+          inArray(uom.id, uomIds),
+          inArray(uomMeasures.standardCode, [StandardMeasureValues.WEIGHT, StandardMeasureValues.VOLUME]),
+        ),
+      );
+    return rows.flatMap((row) => (row.measure === null ? [] : [{ ...row, measure: row.measure }]));
   }
 
   // The variants a catalog has on sale that are made of one of the given items and nothing else

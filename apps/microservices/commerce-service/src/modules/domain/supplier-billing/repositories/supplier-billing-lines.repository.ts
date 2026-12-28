@@ -3,6 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { aliasedTable, and, asc, eq, exists, getColumns, gt, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type CostCategory,
+  contentUomSymbolOf,
   goodsReceiptItems,
   goodsReceiptLots,
   goodsReceipts,
@@ -37,6 +38,7 @@ export type SupplierBillingLineRow = SupplierBillingLine & {
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: bigint | null;
+  contentUomSymbol: string | null;
   // What a line settling a delivery cost settles: freight or customs
   deliveryCostCategory: CostCategory | null;
 };
@@ -87,6 +89,7 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         lotNumber: goodsReceiptLots.lotNumber,
         expiryDate: goodsReceiptLots.expiryDate,
         mrp: goodsReceiptLots.mrp,
+        contentUomSymbol: contentUomSymbolOf(supplierBillingLines.contentUomId),
       },
       joins: [
         { table: inventoryItems, on: eq(inventoryItems.id, supplierBillingLines.inventoryItemId) },

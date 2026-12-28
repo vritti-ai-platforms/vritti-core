@@ -1,13 +1,31 @@
 import { Injectable } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
-import type { DisplayUnitRatios } from '@/db/schema';
+import { type CurrencyAmountDto, type CurrencyCode, majorToMinor, minorToMajor } from '@vritti/api-sdk/money';
+import {
+  amountAtContent,
+  type BatchSize,
+  batchSizeDifference,
+  type ContentPrice,
+  type ContentPriceColumns,
+  type DisplayUnitRatios,
+  decimalsMessage,
+  fitsDecimals,
+  type HeldPieces,
+  isBatchSizeAllowed,
+  overDecimals,
+  quantityOfPieces,
+  stockUnitsPerPiece,
+} from '@/db/schema';
 import type { BaseUnitSizeDto } from '../dto/entity/base-unit-size.dto';
 import { type DisplayQuantityPartDto, DisplayUomQuantityDto } from '../dto/entity/display-uom-quantity.dto';
+import type { MeasuredBatchDto } from '../dto/entity/measured-batch.dto';
+import type { UnitByBatchDto } from '../dto/entity/unit-by-batch.dto';
 import type { UnitRatioDto } from '../dto/entity/unit-ratio.dto';
 import { UomFactorLookup } from '../dto/entity/uom-factor-lookup.dto';
 import {
+  type ContentUnit,
   type ConversionPair,
   UomConversionsDomainRepository,
   type UomRow,
@@ -21,13 +39,38 @@ type ItemConversion = { uomId: string } & ConversionPair;
 
 type StockRatio = ConversionPair & { isPack: boolean };
 
+// A quantity of a batch counted in pieces: in the unit it is recorded in, in the stock unit, and its pieces
+export type CountedPieces = { quantity: number; primaryUomQty: number; pieces: number };
+
+// An entered price with its quantity breaks, for the goods in their unit or, priced by content, for what they hold
+export interface EnteredPrice {
+  pricedByContent?: boolean;
+  unitPrice?: CurrencyAmountDto | null;
+  scales?: { fromQty: number; unitPrice: CurrencyAmountDto }[];
+}
+
+// An entered price with what was entered for the content, null for a price of the goods themselves
+export type PricedAtUsualContent<TPrice> = TPrice & { contentPrice: ContentPrice | null };
+
+type BatchSizeEntry = { uomQty: number; primaryUomQty: number };
+
 @Injectable()
 export class UomConversionsDomainService {
   constructor(private readonly repository: UomConversionsDomainRepository) {}
 
-  async toPrimaryUomQuantity(inventoryItemId: string, uomId: string, qty: number): Promise<number> {
-    const factor = await this.resolveFactor(inventoryItemId, uomId);
-    return roundQty(new Decimal(qty).times(factor));
+  // Turns an entered quantity into the item's stock unit, refusing one with more decimals than its unit takes or that
+  // the stock unit cannot hold exactly; `field` is the form field the refusal is shown on
+  async toPrimaryUomQuantity(inventoryItemId: string, uomId: string, qty: number, field = 'quantity'): Promise<number> {
+    const [factor, stockUomId] = await Promise.all([
+      this.resolveFactor(inventoryItemId, uomId),
+      this.repository.findInventoryItemPrimaryUomId(inventoryItemId),
+    ]);
+    if (!stockUomId) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
+    const units = await this.repository.findUoms([uomId, stockUomId]);
+    const primaryQty = new Decimal(qty).times(factor);
+    this.assertFit(units.get(uomId), qty, field);
+    this.assertFit(units.get(stockUomId), primaryQty, field);
+    return primaryQty.toNumber();
   }
 
   // Expresses a primary-unit quantity in the item's display unit, exactly and as whole display units plus the primary
@@ -92,7 +135,7 @@ export class UomConversionsDomainService {
           const unit = uomRows.get(uomId);
           const ratio = stockRatio(uomId, primaryUomId, itemConversions, uomRows);
           if (!unit || !ratio) return [];
-          return [{ uomId, name: unit.name, symbol: unit.symbol, ...ratio }];
+          return [{ uomId, name: unit.name, symbol: unit.symbol, decimals: unit.decimals, ...ratio }];
         });
         return [inventoryItemId, units];
       }),
@@ -106,6 +149,191 @@ export class UomConversionsDomainService {
     return this.findUnitRatios(inventoryItemId, primaryUomId, uomIds);
   }
 
+  // Returns the unit of an item whose size is measured batch by batch, none when every size is fixed
+  findUnitByBatch(inventoryItemId: string): Promise<UnitByBatchDto | null> {
+    return this.repository.findUnitByBatch(inventoryItemId);
+  }
+
+  // Returns the unit each of the items given is counted in by the piece, by item; items counted in no pieces are left out
+  findPieceUnits(inventoryItemIds: string[]): Promise<Map<string, { uomId: string; symbol: string }>> {
+    return this.repository.findPieceUnits(inventoryItemIds);
+  }
+
+  // Returns what a batch was measured at as it is kept, none for an item whose sizes are all fixed; refuses a missing
+  // measurement, one its units can't hold and one further from the usual size than the item allows
+  async measureBatch(inventoryItemId: string, entered: BatchSizeEntry | null): Promise<MeasuredBatchDto | null> {
+    const unit = await this.repository.findUnitByBatch(inventoryItemId);
+    if (!unit) {
+      if (!entered) return null;
+      throw new ValidationException({
+        label: 'Not Measured by Batch',
+        detail: "None of this item's units varies by batch, so its batches take no size.",
+        errors: [{ field: 'size.uomQty', message: 'Not measured by batch' }],
+      });
+    }
+    const stockUomId = await this.repository.findInventoryItemPrimaryUomId(inventoryItemId);
+    if (!stockUomId) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
+    const stockUnit = (await this.repository.findUoms([stockUomId])).get(stockUomId);
+    if (!stockUnit) throw new NotFoundException(`UOM ${stockUomId} not found.`);
+    if (!entered) {
+      throw new ValidationException({
+        label: 'Batch Not Measured',
+        detail: `Measure the batch: its size in ${unit.symbol} and what that comes to in ${stockUnit.symbol}.`,
+        errors: [{ field: 'size.primaryUomQty', message: `Enter the ${stockUnit.symbol}` }],
+      });
+    }
+    const errors = [
+      ...overDecimals([{ field: 'size.uomQty', quantity: entered.uomQty }], unit),
+      ...overDecimals([{ field: 'size.primaryUomQty', quantity: entered.primaryUomQty }], stockUnit),
+    ];
+    if (errors.length > 0) throw new ValidationException({ label: 'Too Many Decimals', errors });
+    if (!isBatchSizeAllowed(entered, unit, unit.tolerancePercent)) {
+      const sizeOf = (size: BatchSize) =>
+        `${stockUnitsPerPiece(size).toDecimalPlaces(3).toString()} ${stockUnit.symbol}`;
+      throw new ValidationException({
+        label: 'Too Far From the Usual Size',
+        detail: `1 ${unit.symbol} of this batch comes to ${sizeOf(entered)}; it is usually ${sizeOf(unit)}. That is ${batchSizeDifference(entered, unit).toDecimalPlaces(2).toString()}% away and the item allows ${unit.tolerancePercent}%.`,
+        errors: [{ field: 'size.primaryUomQty', message: `More than ${unit.tolerancePercent}% from the usual size` }],
+      });
+    }
+    return { uomId: unit.uomId, uomQty: entered.uomQty, primaryUomQty: entered.primaryUomQty };
+  }
+
+  // Works out a quantity of a batch counted in pieces: entered in the piece unit it is the pieces, and in any other unit
+  // the pieces are given and the batch's size makes the quantity. Taking every piece held takes all that is left
+  async countPieces(
+    inventoryItemId: string,
+    entry: { uomId: string; quantity?: number; pieces?: number; field: string },
+    size: MeasuredBatchDto,
+    held?: HeldPieces,
+  ): Promise<CountedPieces> {
+    const inPieces = entry.uomId === size.uomId;
+    const pieces = inPieces ? entry.quantity : entry.pieces;
+    const field = inPieces ? entry.field : 'pieces';
+    if (pieces === undefined || !Number.isInteger(pieces) || pieces <= 0) {
+      throw new ValidationException({
+        label: 'Pieces Required',
+        detail: 'This item is counted in pieces of its own weight. Enter how many whole pieces there are.',
+        errors: [{ field, message: 'Enter a whole number of pieces' }],
+      });
+    }
+    if (held && new Decimal(pieces).gt(held.pieces)) {
+      throw new ValidationException({
+        label: 'More Than the Batch Has',
+        detail: `Only ${held.pieces} of the batch are left.`,
+        errors: [{ field, message: `At most ${held.pieces}` }],
+      });
+    }
+    const [factor, stockUomId] = await Promise.all([
+      inPieces ? null : this.resolveFactor(inventoryItemId, entry.uomId),
+      this.repository.findInventoryItemPrimaryUomId(inventoryItemId),
+    ]);
+    if (!stockUomId) throw new NotFoundException(`Inventory item ${inventoryItemId} not found.`);
+    const units = await this.repository.findUoms([entry.uomId, stockUomId]);
+    const stockUnit = units.get(stockUomId);
+    if (!stockUnit) throw new NotFoundException(`UOM ${stockUomId} not found.`);
+    const primaryQty = quantityOfPieces(pieces, size, stockUnit.decimals, held);
+    const quantity = factor ? primaryQty.dividedBy(factor) : new Decimal(pieces);
+    this.assertFit(units.get(entry.uomId), quantity, entry.field);
+    return { quantity: quantity.toNumber(), primaryUomQty: primaryQty.toNumber(), pieces };
+  }
+
+  // Turns a price entered for an item's content into the price of its unit at the usual content, keeping what was entered
+  // beside it, breaks included; a price of the goods themselves stays as entered
+  async priceAtUsualContent<TPrice extends EnteredPrice>(
+    inventoryItemId: string,
+    uomId: string,
+    entered: TPrice,
+  ): Promise<PricedAtUsualContent<TPrice>> {
+    const { unitPrice } = entered;
+    if (!entered.pricedByContent) return { ...entered, contentPrice: null };
+    if (!unitPrice) {
+      throw new ValidationException({
+        label: 'Price Required',
+        detail: 'Enter the price of the content.',
+        errors: [{ field: 'unitPrice', message: 'Enter the price' }],
+      });
+    }
+    const [content, factor] = await Promise.all([
+      this.findContentUnits([inventoryItemId]).then((units) => units.get(inventoryItemId)),
+      this.resolveFactor(inventoryItemId, uomId),
+    ]);
+    if (!content) {
+      throw new ValidationException({
+        label: 'Not Priced by Content',
+        detail: 'This item has no unit measuring its content. Add one under Units, or price the item itself.',
+        errors: [{ field: 'pricedByContent', message: 'The item has no unit for its content' }],
+      });
+    }
+    const atUsual = (price: CurrencyAmountDto, field: string) => {
+      const currency = price.currency as CurrencyCode;
+      const contentUnitPrice = majorToMinor(price.value, currency, field);
+      const goodsPrice = amountAtContent(contentUnitPrice, factor, content);
+      if (goodsPrice <= 0n) {
+        throw new ValidationException({
+          label: 'Price Too Low',
+          detail: 'At the usual content one unit of the item would cost nothing.',
+          errors: [{ field, message: 'Comes to nothing for one unit' }],
+        });
+      }
+      return {
+        contentUnitPrice,
+        unitPrice: { currency: price.currency, value: minorToMajor(goodsPrice, currency) },
+      };
+    };
+    const main = atUsual(unitPrice, 'unitPrice');
+    return {
+      ...entered,
+      unitPrice: main.unitPrice,
+      scales: entered.scales?.map((scale, index) => ({
+        fromQty: scale.fromQty,
+        ...atUsual(scale.unitPrice, `scales.${index}.unitPrice`),
+      })),
+      contentPrice: { ...content, unitPrice: main.contentUnitPrice },
+    };
+  }
+
+  // Returns the unit each of the items given is priced in by its content, by item; items with none are left out
+  findContentUnits(inventoryItemIds: string[]): Promise<Map<string, ContentUnit>> {
+    return this.repository.findContentUnits([...new Set(inventoryItemIds)]);
+  }
+
+  // Returns the content price each line is ordered at, in order: its price with its item's usual content, null for a line
+  // priced by the goods themselves
+  async findContentPrices(
+    lines: (ContentPriceColumns & { inventoryItemId: string })[],
+  ): Promise<(ContentPrice | null)[]> {
+    const units = await this.findContentUnits(
+      lines.filter((line) => line.contentUnitPrice !== null).map((line) => line.inventoryItemId),
+    );
+    return lines.map((line) => {
+      if (line.contentUnitPrice === null) return null;
+      const unit = units.get(line.inventoryItemId);
+      if (!unit || unit.uomId !== line.contentUomId) {
+        throw new BadRequestException({
+          label: 'Not Priced by Content',
+          detail: 'A line is priced by content its item no longer measures. Enter its price again.',
+        });
+      }
+      return { ...unit, unitPrice: line.contentUnitPrice };
+    });
+  }
+
+  // Refuses entered quantities with more decimals than their units take, naming every one on its own field
+  async assertQuantitiesFit(
+    entries: { uomId: string; quantity: number | null | undefined; field: string }[],
+  ): Promise<void> {
+    const entered = entries.filter((entry) => entry.quantity !== null && entry.quantity !== undefined);
+    const fractional = entered.filter((entry) => !Number.isInteger(entry.quantity));
+    if (fractional.length === 0) return;
+    const units = await this.repository.findUoms([...new Set(fractional.map((entry) => entry.uomId))]);
+    const errors = fractional.flatMap(({ uomId, quantity, field }) => {
+      const unit = units.get(uomId);
+      return unit ? overDecimals([{ field, quantity }], unit) : [];
+    });
+    if (errors.length > 0) throw new ValidationException({ label: 'Too Many Decimals', errors });
+  }
+
   // Returns each unit's symbol, unit group and size in the base unit of its group, keyed by unit
   async findBaseUnitSizes(uomIds: string[]): Promise<Map<string, BaseUnitSizeDto>> {
     const units = await this.repository.findUoms([...new Set(uomIds)]);
@@ -114,8 +342,9 @@ export class UomConversionsDomainService {
         id,
         {
           symbol: unit.symbol,
-          dimensionId: unit.dimensionId,
-          allowDecimal: unit.allowDecimal,
+          measureId: unit.measureId,
+          decimals: unit.decimals,
+          baseOffset: unit.baseOffset,
           baseUnits: new Decimal(unit.baseUomQty).dividedBy(unit.uomQty),
         },
       ]),
@@ -146,6 +375,12 @@ export class UomConversionsDomainService {
       if (ratio) factors.set(UomFactorLookup.key(inventoryItemId, uomId), pairToFactor(ratio));
     }
     return new UomFactorLookup(factors);
+  }
+
+  private assertFit(unit: UomRow | undefined, quantity: Decimal.Value, field: string): void {
+    if (!unit || fitsDecimals(quantity, unit.decimals)) return;
+    const message = decimalsMessage(unit.symbol, unit.decimals);
+    throw new ValidationException({ label: 'Too Many Decimals', detail: `${message}.`, errors: [{ field, message }] });
   }
 
   // Resolves primary units per unit for one (item, unit) pair, or refuses a unit the item can't convert
@@ -181,11 +416,11 @@ function stockRatio(
 
   const unit = uomRows.get(uomId);
   const stockUnit = uomRows.get(stockUomId);
-  if (!unit || !stockUnit) return null;
+  if (!unit || !stockUnit || unit.baseOffset !== null) return null;
 
   if (unitGroup(unit, uomId) === unitGroup(stockUnit, stockUomId)) {
     const ratio = ratioWithinGroup(unit, stockUnit);
-    return comesExactly(ratio, stockUnit.allowDecimal) ? { ...ratio, isPack: false } : null;
+    return comesExactly(ratio, stockUnit.decimals) ? { ...ratio, isPack: false } : null;
   }
 
   const ratio = ratioThroughGroupConversion(uomId, unit, stockUnit, conversions, uomRows);
@@ -209,7 +444,7 @@ function ratioThroughGroupConversion(
     const convertedUnit = uomRows.get(conversion.uomId);
     if (!convertedUnit) continue;
     const ratio = throughConversion(ratioWithinGroup(unit, convertedUnit), conversion);
-    if (comesExactly(ratio, stockUnit.allowDecimal)) return ratio;
+    if (comesExactly(ratio, stockUnit.decimals)) return ratio;
   }
   return null;
 }
@@ -250,10 +485,9 @@ function greatestCommonDivisor(a: Decimal, b: Decimal): Decimal {
   return b.isZero() ? a : greatestCommonDivisor(b, a.mod(b));
 }
 
-// Returns whether one unit comes to the stock unit to 3 decimals, or whole where the stock unit takes no decimals
-function comesExactly(ratio: ConversionPair, stockAllowsDecimal: boolean): boolean {
-  const size = pairToFactor(ratio);
-  return stockAllowsDecimal ? size.toDecimalPlaces(QTY_DP).eq(size) : size.isInteger();
+// Returns whether one unit comes to the stock unit exactly at the decimals that unit takes
+function comesExactly(ratio: ConversionPair, stockDecimals: number): boolean {
+  return new Decimal(ratio.primaryUomQty).times(Decimal.pow(10, stockDecimals)).mod(ratio.uomQty).isZero();
 }
 
 // Returns a unit's group: the base unit it derives from, or itself when it is a base unit
@@ -299,7 +533,7 @@ function pairToFactor(pair: ConversionPair): Decimal {
 }
 
 // factor = (target.baseUomQty × inventoryItemPrimary.uomQty) / (target.uomQty × inventoryItemPrimary.baseUomQty)
-// Reduces to target.baseUomQty/uomQty when inventory item primary is the dimension's base (baseUomQty=uomQty=1).
+// Reduces to target.baseUomQty/uomQty when inventory item primary is the measure's main unit (baseUomQty=uomQty=1).
 function globalPairToInventoryItemFactor(targetUom: UnitRatio, inventoryItemPrimaryUom: UnitRatio): Decimal {
   return new Decimal(targetUom.baseUomQty)
     .times(inventoryItemPrimaryUom.uomQty)

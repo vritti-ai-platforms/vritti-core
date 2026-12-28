@@ -70,7 +70,7 @@ export class OfferingPropertyResponseDto {
   type: PropertyType;
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
-  uomDimensionId: string | null;
+  measureId: string | null;
 
   @ApiProperty({ type: Number, nullable: true })
   decimalPlaces: number | null;

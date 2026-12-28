@@ -11,8 +11,8 @@ import type { InventoryItemSiteResponseDto } from '@commerce/inventory-item-site
 import type { ValuationDefaultResponseDto } from '@commerce/inventory-item-sites/dto/response/valuation-default-response.dto';
 import { AddInventoryItemSupplierDto } from '@commerce/inventory-items/dto/request/add-inventory-item-supplier.dto';
 import { InventoryItemSiteParamsDto } from '@commerce/inventory-items/dto/request/inventory-item-site-params.dto';
+import type { InventoryItemDetailResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-detail-response.dto';
 import type { InventoryItemMrpTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-mrp-table-response.dto';
-import type { InventoryItemResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-response.dto';
 import type { InventoryItemSupplierTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-supplier-response.dto';
 import type { InventoryItemTableResponseDto } from '@commerce/inventory-items/dto/response/inventory-item-table-response.dto';
 import type { LegalEntityInventoryItemCountsResponseDto } from '@commerce/inventory-items/dto/response/legal-entity-inventory-item-counts-response.dto';
@@ -124,7 +124,7 @@ export class LeInventoryItemsGatewayController {
   // Returns one master item, read-only from a legal entity
   @Get(':id')
   @RequirePermission(LE_INVENTORY_ITEMS.view)
-  findById(@Param('id') id: string): Promise<InventoryItemResponseDto> {
+  findById(@Param('id') id: string): Promise<InventoryItemDetailResponseDto> {
     this.logger.log(`GET /commerce-api/le/inventory-items/${id}`);
     return this.service.findById(id);
   }

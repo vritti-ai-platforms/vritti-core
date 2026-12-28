@@ -17,6 +17,7 @@ import {
 import type { SupplierItemTerms } from '@domain/supplier-items/repositories/supplier-items.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable, Logger } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -89,6 +90,10 @@ export class PurchaseOrdersItemsService {
       [{ inventoryItemId: dto.inventoryItemId, uomId: dto.uomId, onDate: dto.expectedDeliveryDate }],
       'inventoryItemId',
     );
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: dto.uomId, quantity: dto.schemeBuyQty, field: 'schemeBuyQty' },
+      { uomId: dto.uomId, quantity: dto.schemeFreeQty, field: 'schemeFreeQty' },
+    ]);
     const supplierItem = await this.supplierItemsService.findByItemAndUnit(
       po.supplierId,
       dto.inventoryItemId,
@@ -97,7 +102,7 @@ export class PurchaseOrdersItemsService {
     const mrpId = await this.lineMrpId(po, dto, dto);
     if (po.supplyingSiteId !== null) await this.assertOnceOnInternal(po, { ...dto, mrpId });
     const [primaryUomQty, price, terms, supplier] = await Promise.all([
-      this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty),
+      this.uomConversionsService.toPrimaryUomQuantity(dto.inventoryItemId, dto.uomId, dto.uomQty, 'uomQty'),
       supplierItem && po.purchasingOrganizationId
         ? this.supplierItemPricesService.resolvePriceForOrderLine(
             supplierItem.id,
@@ -113,10 +118,11 @@ export class PurchaseOrdersItemsService {
       this.supplierTerms(po),
     ]);
     const leadTimeDays = terms.get(SupplierItemsDomainService.termsKey(dto))?.leadTimeDays ?? 0;
+    const priced = await this.uomConversionsService.priceAtUsualContent(dto.inventoryItemId, dto.uomId, dto);
 
     const line = await this.database.runInTransaction(async () => {
       const pricedPo = await this.withConversionRate(po, dto.unitPrice.currency, dto.conversionRate);
-      const created = await this.itemsService.addItem(pricedPo, dto, {
+      const created = await this.itemsService.addItem(pricedPo, priced, {
         inventoryItemId: dto.inventoryItemId,
         uomId: dto.uomId,
         mrpId,
@@ -130,7 +136,7 @@ export class PurchaseOrdersItemsService {
           hasScheme: dto.hasScheme ?? (price?.schemeBuyQty != null && price?.schemeFreeQty != null),
         },
         supplierCurrencies: supplier.currencyCodes,
-        priceSource: PurchaseOrdersItemsService.priceSourceOf(dto.unitPrice, price),
+        priceSource: PurchaseOrdersItemsService.priceSourceOf(dto, price),
       });
       await this.purchaseOrdersService.syncTotalAmount(po.id);
       await this.priceInternalDraft(po, internalSupply, workspace);
@@ -155,10 +161,15 @@ export class PurchaseOrdersItemsService {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     const item = await this.itemsService.findOnPurchaseOrderOrThrow(po.id, dto.itemId);
     const inventoryItemId = dto.inventoryItemId ?? item.inventoryItemId;
+    await this.uomConversionsService.assertQuantitiesFit([
+      { uomId: item.uomId, quantity: dto.schemeBuyQty, field: 'schemeBuyQty' },
+      { uomId: item.uomId, quantity: dto.schemeFreeQty, field: 'schemeFreeQty' },
+    ]);
     const primaryUomQty = await this.uomConversionsService.toPrimaryUomQuantity(
       inventoryItemId,
       item.uomId,
       dto.uomQty ?? item.uomQty,
+      'uomQty',
     );
     if (inventoryItemId !== item.inventoryItemId) {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([inventoryItemId], 'inventoryItemId', po.siteId);
@@ -166,6 +177,7 @@ export class PurchaseOrdersItemsService {
       await this.inventoryItemSitesRepository.canPurchaseAtSite([inventoryItemId], 'uomQty', po.siteId);
     }
     const supplier = await this.supplierTerms(po);
+    const priced = await this.uomConversionsService.priceAtUsualContent(inventoryItemId, item.uomId, dto);
     const mrpId =
       dto.mrpId !== undefined || dto.mrp !== undefined || inventoryItemId !== item.inventoryItemId
         ? await this.lineMrpId(po, { inventoryItemId, uomId: item.uomId }, dto)
@@ -175,7 +187,7 @@ export class PurchaseOrdersItemsService {
       const pricedPo = dto.unitPrice
         ? await this.withConversionRate(po, dto.unitPrice.currency, dto.conversionRate)
         : po;
-      const result = await this.itemsService.updateItem(pricedPo, dto, {
+      const result = await this.itemsService.updateItem(pricedPo, priced, {
         mrpId,
         primaryUomQty,
         scheme: {
@@ -300,7 +312,9 @@ export class PurchaseOrdersItemsService {
       mrp: mrp ? CurrencyAmountDto.from(mrp.amount, mrp.currencyCode) : null,
       supplierItemCode: supplierItem?.supplierItemCode ?? null,
       minOrderQuantity: lineTerms?.minOrderQuantity ?? null,
+      orderMultiple: lineTerms?.orderMultiple ?? null,
       unitPrice: price ? CurrencyAmountDto.from(price.unitPrice, price.currencyCode) : null,
+      contentPrice: price ? ContentPriceViewDto.from(price, price.currencyCode) : null,
       unitPriceLastOrder: price ? price.lastOrder : null,
       schemeBuyQty: price?.schemeBuyQty ?? null,
       schemeFreeQty: price?.schemeFreeQty ?? null,
@@ -326,10 +340,19 @@ export class PurchaseOrdersItemsService {
 
   // Where a new line's entered price came from: still what the supplier's item is priced at — its price in force, at
   // any of its quantity breaks, or the site's last order of it — else entered by hand
-  private static priceSourceOf(entered: CurrencyAmountDto, price: OrderLinePrice | undefined): LinePriceSource {
+  private static priceSourceOf(
+    { unitPrice: entered, pricedByContent }: Pick<AddPurchaseOrderLineDto, 'unitPrice' | 'pricedByContent'>,
+    price: OrderLinePrice | undefined,
+  ): LinePriceSource {
     if (!price || entered.currency !== price.currencyCode) return LinePriceSourceValues.MANUAL;
+    if ((price.contentUnitPrice !== null) !== (pricedByContent === true)) return LinePriceSourceValues.MANUAL;
     const amount = majorToMinor(entered.value, entered.currency as CurrencyCode, 'unitPrice');
-    const listed = [price.unitPrice, ...price.scales.map((scale) => BigInt(scale.unitPrice))];
+    const listed = pricedByContent
+      ? [
+          price.contentUnitPrice,
+          ...price.scales.map((scale) => scale.contentUnitPrice && BigInt(scale.contentUnitPrice)),
+        ]
+      : [price.unitPrice, ...price.scales.map((scale) => BigInt(scale.unitPrice))];
     if (!listed.includes(amount)) return LinePriceSourceValues.MANUAL;
     return price.lastOrder ? LinePriceSourceValues.LAST_ORDER : LinePriceSourceValues.PRICE_LIST;
   }

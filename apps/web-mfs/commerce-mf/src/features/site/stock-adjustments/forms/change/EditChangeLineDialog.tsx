@@ -1,23 +1,27 @@
 import { Button } from '@vritti/quantum-ui/Button';
+import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { Dialog, DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { ClipboardMinus } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useMemo } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
 import { useUpdateChangeStockAdjustmentLine } from '@/hooks/site/stock-adjustments';
+import { asksForPieces } from '@/schemas/batch-size';
 import {
   buildUpdateChangeLineSchema,
+  type ChangeQuantityRules,
+  changeQuantityPayload,
   type InventoryTracking,
   type StockAdjustmentLineData,
   type StockAdjustmentType,
   StockAdjustmentTypeValues,
   type UpdateChangeLineFormData,
 } from '@/schemas/stock-adjustments';
-import { UomPickerModeValues } from '@/schemas/uom';
-import { UomSelector } from '@/selectors/uom';
+import type { ItemUomOption } from '@/selectors/uom';
+import { changeQuantityFields } from './changeQuantityFields';
 
 // Edit allows changing quantity + UOM; quant binding cannot change after creation.
 export const EditChangeLineForm = ({
@@ -39,14 +43,24 @@ export const EditChangeLineForm = ({
 }) => {
   const isItem = tracking === 'SERIAL' || tracking === 'LOT_SERIAL';
   const isCorrection = adjustmentType === StockAdjustmentTypeValues.CORRECTION;
-  const [allowDecimal, setAllowDecimal] = useState(true);
+  // The picked unit, whose decimals the quantity keeps to
+  const unitPicker = useContextState<ItemUomOption>({});
+  const uomId = unitPicker.selectedOption?.value;
+  const decimals = unitPicker.selectedOption?.additionals.decimals;
+  const batchUnit = useBatchUnit(inventoryItemId);
+  const byPieces = line.packQty !== null && asksForPieces(batchUnit, uomId);
 
-  const resolver = useMemo(() => zodResolver(buildUpdateChangeLineSchema({ isCorrection })), [isCorrection]);
+  const rules = useMemo<ChangeQuantityRules>(
+    () => ({ isCorrection, decimals, maxPieces: line.quantPackQty ?? undefined, byPieces }),
+    [isCorrection, decimals, line.quantPackQty, byPieces],
+  );
+  const resolver = useMemo(() => zodResolver(buildUpdateChangeLineSchema(rules)), [rules]);
 
   const form = useForm<UpdateChangeLineFormData>({
     resolver,
-    defaultValues: { uomQty: line.uomQty ?? 0, uomId: line.uomId },
+    defaultValues: { uomQty: line.uomQty, pieces: line.packQty ?? undefined, uomId: line.uomId },
   });
+  const pieces = useWatch({ control: form.control, name: 'pieces' });
 
   const mutation = useUpdateChangeStockAdjustmentLine(adjustmentId, line.id, { onSuccess });
 
@@ -55,35 +69,14 @@ export const EditChangeLineForm = ({
       form={form}
       mutation={mutation}
       onCancel={onCancel}
-      transformSubmit={(data) => ({ uomQty: data.uomQty, uomId: data.uomId })}
+      transformSubmit={(data) => ({ ...changeQuantityPayload(data, byPieces), uomId: data.uomId })}
     >
       <p className="text-sm">
         <span className="text-muted-foreground">Quant:</span> {line.quantLotNumber ? `${line.quantLotNumber} @ ` : ''}
         {line.quantLocationName ?? '—'}
       </p>
       {!isItem ? (
-        <>
-          <div className="grid grid-cols-2 gap-4">
-            <TextField
-              name="uomQty"
-              label="Quantity"
-              type="number"
-              positive={!isCorrection}
-              nonZero={!isCorrection}
-              integer={!allowDecimal}
-            />
-            <UomSelector
-              name="uomId"
-              label="Unit"
-              mode={UomPickerModeValues.ITEM_UNITS}
-              inventoryItemId={inventoryItemId}
-              onOptionSelect={(option) => setAllowDecimal(option?.additionals.allowDecimal ?? true)}
-            />
-          </div>
-          {isCorrection && (
-            <p className="text-xs text-muted-foreground">Positive quantity adds to the quant; negative deducts.</p>
-          )}
-        </>
+        changeQuantityFields({ inventoryItemId, rules, pieces, unitPicker, unitLocked: false })
       ) : (
         <p className="text-xs text-muted-foreground">
           Quantity is derived from the number of serials picked ({line.lineItemsCount}).

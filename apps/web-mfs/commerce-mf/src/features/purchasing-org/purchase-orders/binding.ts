@@ -42,6 +42,7 @@ import {
   useUpdatePurchaseOrderStatus,
   useUpdatePurchaseOrderSupplierContact,
   useUpdatePurchaseOrderTaxDate,
+  useWorkOutDeliveryCostsAgain,
 } from '@/hooks/purchasing-org/purchase-orders';
 import { SupplierFilter, SupplierSelector } from '@/selectors/supplier';
 
@@ -81,6 +82,7 @@ export const binding: PurchaseOrdersBinding = {
   useDeliveryCosts: usePurchaseOrderDeliveryCosts,
   useAddDeliveryCost: useAddPurchaseOrderDeliveryCost,
   useUpdateDeliveryCost: useUpdatePurchaseOrderDeliveryCost,
+  useWorkOutDeliveryCostsAgain,
   useSetDeliveryCostReceiptPayee,
   useRemoveDeliveryCost: useRemovePurchaseOrderDeliveryCost,
   useRemoveScheduleLine: useRemovePurchaseOrderScheduleLine,

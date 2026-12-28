@@ -6,6 +6,7 @@ import { ScrollText } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { INVENTORY_ITEM_LEDGER_KEY, useInventoryItemLedgerTable } from '@/hooks/site/inventory-items';
+import { piecesText } from '@/schemas/batch-size';
 import type { InventoryItemLedgerData, InventoryItemLedgerType } from '@/schemas/inventory-items';
 
 interface LedgerTabProps {
@@ -59,6 +60,11 @@ export const LedgerTab: React.FC<LedgerTabProps> = ({ inventoryItemId, uomSymbol
             <span className={`font-mono ${q > 0 ? 'text-success-ink' : q < 0 ? 'text-destructive-ink' : ''}`}>
               {q > 0 ? '+' : ''}
               {fmt.quantity(row.original.display.quantity).primary}
+              {row.original.packQty !== null && row.original.packUomSymbol !== null && (
+                <span className="block font-sans text-xs text-muted-foreground">
+                  {piecesText(row.original.packQty, row.original.packUomSymbol)}
+                </span>
+              )}
             </span>
           );
         },

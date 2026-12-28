@@ -37,6 +37,13 @@ export class PoPurchaseOrdersDeliveryCostsController {
     return this.service.setReceiptPayee(dto);
   }
 
+  // Works a purchase order's delivery costs out again
+  @MessagePattern({ cmd: 'po.purchaseOrders.deliveryCosts.workOutAgain' })
+  workOutAgain(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.deliveryCosts.workOutAgain — id: ${data.id}`);
+    return this.service.workOutAgain(data.id);
+  }
+
   // Returns a purchase order's delivery costs
   @MessagePattern({ cmd: 'po.purchaseOrders.deliveryCosts' })
   find(@Payload() data: { id: string }): Promise<PurchaseOrderDeliveryCostsDto> {

@@ -47,6 +47,18 @@ export function chargedUnitPrice(price: SupplierItemPrice): SupplierItemPrice['u
   return price.quantityUnitPrice ? price.quantityUnitPrice : price.unitPrice;
 }
 
+// The price a form takes from a supplier's price, at the quantity the picker asked for: what the content costs for a
+// price of the content
+export function chargedPriceEntry(price: SupplierItemPrice): Pick<SupplierItemPrice, 'unitPrice'> & {
+  pricedByContent: boolean;
+} {
+  if (!price.contentPrice) return { unitPrice: chargedUnitPrice(price), pricedByContent: false };
+  return {
+    unitPrice: price.quantityContentUnitPrice ? price.quantityContentUnitPrice : price.contentPrice.unitPrice,
+    pricedByContent: true,
+  };
+}
+
 type SupplierPriceOptionRowProps = SingleSelectOptionRenderProps<
   SelectOption<
     Pick<
@@ -128,6 +140,12 @@ export function SupplierPriceOptionRow({
             <span className="block font-mono text-sm tabular-nums">
               {fmt.currency(chargedUnitPrice(price)).primary} / {price.uomSymbol}
             </span>
+            {price.contentPrice && (
+              <span className="block text-xs text-muted-foreground">
+                <span className="font-mono">{fmt.currency(chargedPriceEntry(price).unitPrice).primary}</span>
+                {` per ${price.contentPrice.uomSymbol}`}
+              </span>
+            )}
             <span className="block text-xs text-muted-foreground">
               {price.lowestUnitPrice.value !== price.highestUnitPrice.value && (
                 <span className="font-mono">

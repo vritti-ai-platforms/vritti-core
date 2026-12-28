@@ -1,7 +1,8 @@
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
-import { z, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import { z, zodCurrencyField } from '@vritti/quantum-ui/zod';
+import { type BatchUnit, batchSizeField, type MeasuredBatchSize, numericFieldWhen } from './batch-size';
 import type { InventoryTracking } from './inventory-items';
 
 export const StockAdjustmentTypeValues = {
@@ -55,6 +56,8 @@ export interface StockAdjustmentLotData {
   manufacturingDate: string | null;
   expiryDate: string | null;
   resolvedLotId: string | null;
+  // What the batch was measured at, for an item with a unit whose size varies by batch
+  size: MeasuredBatchSize | null;
   linesCount: number;
   totalQuantity: number;
   createdAt: string;
@@ -83,6 +86,8 @@ export interface StockAdjustmentLineData {
   quantTotalQuantity: number | null;
   quantReservedQuantity: number | null;
   quantAvailableQuantity: number | null;
+  // The pieces the source stock holds, when counted in them
+  quantPackQty: number | null;
 
   uomId: string;
   uomName: string;
@@ -90,6 +95,8 @@ export interface StockAdjustmentLineData {
 
   uomQty: number;
   primaryUomQty: number;
+  // Its pieces, for an item counted in pieces of its own weight; 0 changes the weight alone
+  packQty: number | null;
   resolvedQuantId: string | null;
   isBalanced: boolean;
   lineItemsCount: number;
@@ -182,49 +189,103 @@ export const updateStockAdjustmentSchema = z.object({
 });
 export type UpdateStockAdjustmentFormData = z.infer<typeof updateStockAdjustmentSchema>;
 
-export const addStockAdjustmentLotSchema = z
-  .object({
-    lotNumber: z.string().min(1, 'Lot number is required').max(100),
-    manufacturingDate: z.string().nullable().optional(),
-    expiryDate: z.string({ error: 'Expiry date is required' }).min(1, 'Expiry date is required'),
-  })
-  .refine((data) => !data.manufacturingDate || new Date(data.expiryDate) > new Date(data.manufacturingDate), {
-    message: 'Expiry date must be after manufacturing date',
-    path: ['expiryDate'],
-  });
-export type AddStockAdjustmentLotFormData = z.infer<typeof addStockAdjustmentLotSchema>;
+// A batch of an item with a unit whose size varies by batch is measured as well
+export function buildStockAdjustmentLotSchema(unit: BatchUnit | null | undefined) {
+  return z
+    .object({
+      lotNumber: z.string().min(1, 'Lot number is required').max(100),
+      manufacturingDate: z.string().nullable().optional(),
+      expiryDate: z.string({ error: 'Expiry date is required' }).min(1, 'Expiry date is required'),
+      size: batchSizeField(unit),
+    })
+    .refine((data) => !data.manufacturingDate || new Date(data.expiryDate) > new Date(data.manufacturingDate), {
+      message: 'Expiry date must be after manufacturing date',
+      path: ['expiryDate'],
+    });
+}
+export type AddStockAdjustmentLotFormData = z.infer<ReturnType<typeof buildStockAdjustmentLotSchema>>;
 
-export const addOpeningStockLineSchema = z.object({
-  stockAdjustmentLotId: z.uuid().optional(), // null for tracking='QUANTITY'
-  locationId: z.uuid('Location is required'),
-  uomId: z.uuid('UOM is required'),
-  uomQty: zodNumericField({ required: 'Quantity is required', positive: true }),
-});
-export type AddOpeningStockLineFormData = z.infer<typeof addOpeningStockLineSchema>;
-
-// Deduct/CORRECTION lines (change intent).
-// Deduct/CORRECTION lines (change intent). Factory because validation depends on adjustment type (CORRECTION allows
-// negative/zero) and the source quant's available qty (maxQty).
-export function buildAddChangeLineSchema(opts: { isCorrection: boolean; maxQty?: number }) {
+// The quantity keeps to the decimals of the unit picked, unknown until its option is loaded; an item counted in pieces
+// and entered in another unit is asked for its pieces instead
+export function buildOpeningStockLineSchema(opts: { decimals: number | undefined; byPieces: boolean }) {
   return z.object({
-    quantId: z.uuid('Quant is required'),
+    stockAdjustmentLotId: z.uuid().optional(), // null for tracking='QUANTITY'
+    locationId: z.uuid('Location is required'),
     uomId: z.uuid('UOM is required'),
-    uomQty: opts.isCorrection
-      ? zodNumericField({ required: 'Quantity is required', nonZero: true })
-      : zodNumericField({ required: 'Quantity is required', positive: true, max: opts.maxQty }),
+    uomQty: numericFieldWhen(!opts.byPieces, {
+      required: 'Quantity is required',
+      positive: true,
+      decimals: opts.decimals,
+    }),
+    pieces: numericFieldWhen(opts.byPieces, { required: 'Pieces are required', positive: true, integer: true }),
   });
+}
+export type OpeningStockLineFormData = z.infer<ReturnType<typeof buildOpeningStockLineSchema>>;
+
+export interface ChangeQuantityRules {
+  // A correction may add or take; every other type only takes
+  isCorrection: boolean;
+  // The picked unit's decimals, unknown until its option is loaded
+  decimals: number | undefined;
+  // What the source stock holds, in the picked unit and in pieces
+  maxQty?: number;
+  maxPieces?: number;
+  // Stock counted in pieces and entered in another unit: its pieces are asked for, and its quantity only when none moves
+  byPieces: boolean;
+}
+
+// The quantity a change line moves, signed for a correction
+function changedQuantityField(asked: boolean, { isCorrection, decimals, maxQty }: ChangeQuantityRules) {
+  return numericFieldWhen(asked, {
+    required: 'Quantity is required',
+    decimals,
+    ...(isCorrection ? { nonZero: true } : { positive: true, max: maxQty }),
+  });
+}
+
+function changeQuantityShape(rules: ChangeQuantityRules) {
+  return {
+    pieces: numericFieldWhen(rules.byPieces, {
+      required: 'Pieces are required',
+      integer: true,
+      ...(rules.isCorrection ? {} : { min: 0, max: rules.maxPieces }),
+    }),
+    uomQty: changedQuantityField(!rules.byPieces, rules),
+    uomId: z.uuid('UOM is required'),
+  };
+}
+
+// Requires the quantity of a line that moves no piece, as it changes the weight alone
+function enforceWeightChange(rules: ChangeQuantityRules) {
+  return (data: { pieces?: number; uomQty?: number }, ctx: z.RefinementCtx) => {
+    if (!rules.byPieces || data.pieces !== 0) return;
+    const checked = changedQuantityField(true, rules).safeParse(data.uomQty);
+    for (const issue of checked.error?.issues ?? []) {
+      ctx.addIssue({ code: 'custom', path: ['uomQty'], message: issue.message });
+    }
+  };
+}
+
+export function buildAddChangeLineSchema(rules: ChangeQuantityRules) {
+  return z
+    .object({ quantId: z.uuid('Quant is required'), ...changeQuantityShape(rules) })
+    .superRefine(enforceWeightChange(rules));
 }
 export type AddChangeLineFormData = z.infer<ReturnType<typeof buildAddChangeLineSchema>>;
 
-export function buildUpdateChangeLineSchema(opts: { isCorrection: boolean }) {
-  return z.object({
-    uomQty: opts.isCorrection
-      ? zodNumericField({ required: 'Quantity is required' })
-      : zodNumericField({ required: 'Quantity is required', positive: true }),
-    uomId: z.uuid('UOM is required'),
-  });
+export function buildUpdateChangeLineSchema(rules: ChangeQuantityRules) {
+  return z.object(changeQuantityShape(rules)).superRefine(enforceWeightChange(rules));
 }
 export type UpdateChangeLineFormData = z.infer<ReturnType<typeof buildUpdateChangeLineSchema>>;
+
+// What a change line sends: its quantity, its pieces, or no piece and the weight that changes alone
+export function changeQuantityPayload(
+  data: { uomQty?: number; pieces?: number },
+  byPieces: boolean,
+): { uomQty?: number; pieces?: number } {
+  if (!byPieces) return { uomQty: data.uomQty };
+  return data.pieces === 0 ? { pieces: 0, uomQty: data.uomQty } : { pieces: data.pieces };
+}
 
 export const addStockAdjustmentLineItemSchema = z.object({
   serialNumber: z.string({ error: 'Serial number is required' }).min(1, 'Serial number is required').max(100),

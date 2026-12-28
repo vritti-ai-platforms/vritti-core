@@ -63,9 +63,9 @@ describe('InventoryItemSitesDomainService.replenishmentOf', () => {
   const service = new InventoryItemSitesDomainService({} as InventoryItemSitesDomainRepository);
 
   // The field errors a refused replenishment names
-  function refusal(levels: ReorderPointReplenishmentDto, allowsDecimal = true) {
+  function refusal(levels: ReorderPointReplenishmentDto, decimals = 3) {
     try {
-      service.replenishmentOf(levels, allowsDecimal);
+      service.replenishmentOf(levels, decimals);
     } catch (error) {
       expect(error).toBeInstanceOf(BadRequestException);
       return (error as BadRequestException).getResponse();
@@ -74,7 +74,7 @@ describe('InventoryItemSitesDomainService.replenishmentOf', () => {
   }
 
   it('keeps no levels for manual replenishment', () => {
-    expect(service.replenishmentOf({ replenishment: 'MANUAL' }, true)).toEqual({
+    expect(service.replenishmentOf({ replenishment: 'MANUAL' }, 3)).toEqual({
       replenishment: 'MANUAL',
       safetyStock: null,
       reorderPoint: null,
@@ -83,17 +83,17 @@ describe('InventoryItemSitesDomainService.replenishmentOf', () => {
   });
 
   it('keeps the given levels for a reorder point, a safety stock of 0 as 0', () => {
-    expect(service.replenishmentOf(reorder(), true)).toEqual({
+    expect(service.replenishmentOf(reorder(), 3)).toEqual({
       replenishment: 'REORDER_POINT',
       safetyStock: 10,
       reorderPoint: 20,
       maxStock: 60,
     });
-    expect(service.replenishmentOf(reorder({ safetyStock: 0 }), true)).toMatchObject({ safetyStock: 0 });
+    expect(service.replenishmentOf(reorder({ safetyStock: 0 }), 3)).toMatchObject({ safetyStock: 0 });
   });
 
   it('accepts a safety stock equal to the reorder point', () => {
-    expect(service.replenishmentOf(reorder({ safetyStock: 20 }), true)).toMatchObject({ safetyStock: 20 });
+    expect(service.replenishmentOf(reorder({ safetyStock: 20 }), 3)).toMatchObject({ safetyStock: 20 });
   });
 
   it('refuses a safety stock above the reorder point', () => {
@@ -111,18 +111,18 @@ describe('InventoryItemSitesDomainService.replenishmentOf', () => {
   it('refuses a maximum below the reorder point, and takes one equal to it', () => {
     const belowReorder = { field: 'maxStock', message: 'Must be at least the reorder point ({{qty:20}})' };
     expect(refusal(reorder({ maxStock: 15 }))).toMatchObject({ errors: [belowReorder] });
-    expect(service.replenishmentOf(reorder({ maxStock: 20 }), true)).toMatchObject({ maxStock: 20 });
+    expect(service.replenishmentOf(reorder({ maxStock: 20 }), 3)).toMatchObject({ maxStock: 20 });
   });
 
   it('refuses fractional levels in a unit that cannot be split, and keeps them to 3 places in one that can', () => {
-    expect(refusal(reorder({ safetyStock: 0.5, reorderPoint: 20.5, maxStock: 60.25 }), false)).toMatchObject({
+    expect(refusal(reorder({ safetyStock: 0.5, reorderPoint: 20.5, maxStock: 60.25 }), 0)).toMatchObject({
       errors: [
-        { field: 'safetyStock', message: 'Must come to a whole number of {{primaryUnit}}' },
-        { field: 'reorderPoint', message: 'Must come to a whole number of {{primaryUnit}}' },
-        { field: 'maxStock', message: 'Must come to a whole number of {{primaryUnit}}' },
+        { field: 'safetyStock', message: 'Whole {{primaryUnit}} only' },
+        { field: 'reorderPoint', message: 'Whole {{primaryUnit}} only' },
+        { field: 'maxStock', message: 'Whole {{primaryUnit}} only' },
       ],
     });
-    expect(service.replenishmentOf(reorder({ safetyStock: 0.125, reorderPoint: 20.5 }), true)).toMatchObject({
+    expect(service.replenishmentOf(reorder({ safetyStock: 0.125, reorderPoint: 20.5 }), 3)).toMatchObject({
       safetyStock: 0.125,
       reorderPoint: 20.5,
     });
@@ -219,7 +219,7 @@ describe('InventoryItemSitesDomainService.delete', () => {
 });
 
 describe('InventoryItemSitesDomainService bulk actions', () => {
-  const tablet = { uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT' as const, atSite: false };
+  const tablet = { uomSymbol: 'tab', uomDecimals: 0, tracking: 'LOT' as const, atSite: false };
   const legalEntity = { defaultPriceControl: 'MOVING_AVERAGE', currencyCode: 'INR' } as const;
 
   // A service over a repository that finds the given items to add and blocks or unblocks the given number of rows
@@ -242,7 +242,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
     const { service, repository } = serviceWith({
       found: [
         { ...tablet, inventoryItemId: 'a' },
-        { ...tablet, inventoryItemId: 'b', uomAllowDecimal: true },
+        { ...tablet, inventoryItemId: 'b', uomDecimals: 3 },
       ],
     });
     await expect(
@@ -344,7 +344,7 @@ describe('InventoryItemSitesDomainService bulk actions', () => {
       ),
     ).rejects.toMatchObject({
       response: expect.objectContaining({
-        errors: [{ field: 'items.a', message: 'Reorder point: Must come to a whole number of tab' }],
+        errors: [{ field: 'items.a', message: 'Reorder point: Whole tab only' }],
       }),
     });
     expect(repository.createMany).not.toHaveBeenCalled();
@@ -418,8 +418,8 @@ describe('InventoryItemSitesDomainService bulk add valuation', () => {
   it('names each item that lacks the standard price its legal entity values new items at', async () => {
     const repository = {
       findItemsToAdd: jest.fn().mockResolvedValue([
-        { inventoryItemId: 'a', uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT', atSite: false },
-        { inventoryItemId: 'b', uomSymbol: 'tab', uomAllowDecimal: false, tracking: 'LOT', atSite: false },
+        { inventoryItemId: 'a', uomSymbol: 'tab', uomDecimals: 0, tracking: 'LOT', atSite: false },
+        { inventoryItemId: 'b', uomSymbol: 'tab', uomDecimals: 0, tracking: 'LOT', atSite: false },
       ]),
       createMany: jest.fn().mockImplementation((rows: unknown[]) => Promise.resolve(rows)),
     };

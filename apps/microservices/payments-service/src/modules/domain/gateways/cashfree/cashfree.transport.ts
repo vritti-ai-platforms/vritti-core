@@ -15,6 +15,7 @@ import {
   type RefundLookup,
   type RefundRequest,
   type RefundResult,
+  type RefundSearch,
   type VerifyCredentialsResult,
 } from '../gateway-transport';
 import { pickOrderPayment } from '../order-payment-pick';
@@ -259,6 +260,17 @@ export class CashfreeTransport implements PaymentGatewayTransport {
       };
     }
     return normalizeRefund(refund, lookup.providerPaymentId);
+  }
+
+  // Finds one refund by the merchant's id, null when Cashfree never took it — GET /orders/{order_id}/refunds/{refund_id}
+  async findRefund(credentials: Record<string, string>, search: RefundSearch): Promise<NormalizedRefund | null> {
+    const orderId = requireOrderId(search.providerOrderId);
+    const refund = await this.http.get<CashfreeRefund>(
+      this.auth(credentials),
+      `/orders/${encodeURIComponent(orderId)}/refunds/${encodeURIComponent(search.refundId)}`,
+      { tolerate: [404] },
+    );
+    return refund ? normalizeRefund(refund, search.providerPaymentId) : null;
   }
 
   // Cashfree reads a payment only under its order, which this call is not given; its payments arrive by webhook

@@ -4,8 +4,9 @@ import type { PropertyTypeValues } from '@/db/schema';
 // A unit a number was entered in, with how many of its group's base unit one of it is
 export interface PropertyValueUnit {
   id: string;
-  dimensionId: string;
+  measureId: string | null;
   baseUnits: Decimal;
+  baseOffset: number | null;
 }
 
 // One value entered for a property, before it is checked against the property

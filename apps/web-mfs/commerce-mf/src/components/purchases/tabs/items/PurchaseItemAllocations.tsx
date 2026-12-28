@@ -21,6 +21,7 @@ interface PurchaseItemAllocationsProps {
   purchase: PurchaseDetail;
   item: Pick<
     PurchaseItemTableRow,
+    | 'id'
     | 'inventoryItemId'
     | 'siteId'
     | 'inventoryItemName'
@@ -74,6 +75,11 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                 ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
                 : unpricedText(allocation.supplyPrice, `/ ${allocation.uomSymbol}`)}
             </span>
+            {allocation.contentPrice && (
+              <span className="text-sm text-muted-foreground">
+                {`${fmt.currency(allocation.contentPrice.unitPrice).primary} per ${allocation.contentPrice.uomSymbol}`}
+              </span>
+            )}
             {allocation.supplyPrice && allocation.supplyPrice.kind !== InternalSupplyPriceKindValues.NONE && (
               <Badge variant="outline">{SUPPLY_PRICE_LABEL[allocation.supplyPrice.kind]}</Badge>
             )}

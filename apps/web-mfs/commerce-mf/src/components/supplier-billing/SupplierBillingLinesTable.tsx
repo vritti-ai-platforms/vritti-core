@@ -15,6 +15,7 @@ import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { ListPlus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import {
   editBlockedTip,
   SUPPLIER_BILLING_LINE_TYPE_LABELS,
@@ -108,7 +109,9 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
       {
         accessorKey: 'unitPrice',
         header: 'Unit Price',
-        cell: ({ row }) => <CurrencyCell value={row.original.unitPrice} />,
+        cell: ({ row }) => (
+          <UnitPriceText unitPrice={row.original.unitPrice} contentPrice={row.original.contentPrice} />
+        ),
       },
       {
         accessorKey: 'discountAmount',

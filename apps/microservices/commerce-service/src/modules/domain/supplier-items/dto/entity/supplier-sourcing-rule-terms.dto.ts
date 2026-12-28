@@ -8,6 +8,7 @@ export type SupplierSourcingRuleTermsRow = {
   siteValidTo: string | null;
   inForceLeadTimeDays: number;
   inForceMinOrderQuantity: number | null;
+  inForceOrderMultiple: number | null;
   currentUnitPrice: bigint | null;
   currentCurrencyCode: string | null;
   currentSchemeBuyQty: number | null;
@@ -22,6 +23,7 @@ export class SupplierSourcingRuleTermsDto {
   validTo: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
+  orderMultiple: number | null;
   unitPrice: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
@@ -36,6 +38,7 @@ export class SupplierSourcingRuleTermsDto {
     dto.validTo = row.siteValidTo ?? null;
     dto.leadTimeDays = row.inForceLeadTimeDays;
     dto.minOrderQuantity = row.inForceMinOrderQuantity ?? null;
+    dto.orderMultiple = row.inForceOrderMultiple;
     dto.unitPrice = row.currentCurrencyCode
       ? CurrencyAmountDto.from(row.currentUnitPrice, row.currentCurrencyCode)
       : null;

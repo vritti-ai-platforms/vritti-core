@@ -13,12 +13,19 @@ import { AddLotDialog } from '../../forms/opening/AddLotDialog';
 
 interface LotSidePanelProps {
   adjustmentId: string;
+  inventoryItemId: string;
   isDraft: boolean;
   selectedLotId: string | null;
   onSelectLot: (lotId: string | null) => void;
 }
 
-export const LotSidePanel = ({ adjustmentId, isDraft, selectedLotId, onSelectLot }: LotSidePanelProps) => {
+export const LotSidePanel = ({
+  adjustmentId,
+  inventoryItemId,
+  isDraft,
+  selectedLotId,
+  onSelectLot,
+}: LotSidePanelProps) => {
   const { data: lots = [], isLoading } = useStockAdjustmentLots(adjustmentId);
   const addLotDialog = useDialog();
   const fmt = useFormatters();
@@ -78,7 +85,7 @@ export const LotSidePanel = ({ adjustmentId, isDraft, selectedLotId, onSelectLot
         </div>
       </PageContentPanel>
 
-      <AddLotDialog adjustmentId={adjustmentId} handle={addLotDialog} />
+      <AddLotDialog adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} handle={addLotDialog} />
     </>
   );
 };

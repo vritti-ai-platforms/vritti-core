@@ -21,6 +21,7 @@ import {
   allocationProgress,
   allocationPurchaseWay,
   allocationScheduled,
+  contentUomSymbolOf,
   type InventoryTracking,
   inventoryItemSites,
   inventoryItems,
@@ -46,6 +47,7 @@ import {
 const primaryUom = aliasedTable(uom, 'primary_uom');
 
 export type PurchaseAllocationRow = PurchaseItemAllocation & {
+  contentUomSymbol: string | null;
   supplierName: string;
   supplyingSiteId: string | null;
   inventoryItemId: string;
@@ -63,6 +65,7 @@ export type PurchaseAllocationRow = PurchaseItemAllocation & {
 };
 
 export type OrderingAllocationRow = PurchaseItemAllocation & {
+  contentUomSymbol: string | null;
   supplierName: string;
   purchaseId: string;
   purchaseNumber: string;
@@ -217,6 +220,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     return this.findAllWithSelect<OrderingAllocationRow>({
       select: {
         ...getColumns(purchaseItemAllocations),
+        contentUomSymbol: contentUomSymbolOf(purchaseItemAllocations.contentUomId),
         supplierName: parties.displayName,
         purchaseId: purchases.id,
         purchaseNumber: purchases.purchaseNumber,
@@ -322,6 +326,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
   private selection() {
     return {
       ...getColumns(purchaseItemAllocations),
+      contentUomSymbol: contentUomSymbolOf(purchaseItemAllocations.contentUomId),
       supplierName: parties.displayName,
       supplyingSiteId: suppliers.supplyingSiteId,
       inventoryItemId: inventoryItems.id,

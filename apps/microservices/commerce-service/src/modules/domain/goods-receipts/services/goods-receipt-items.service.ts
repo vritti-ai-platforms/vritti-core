@@ -30,7 +30,10 @@ import type { GoodsReceiptRow } from '../repositories/goods-receipts.repository'
 export interface GoodsReceiptItemCost {
   item: GoodsReceiptItemRow;
   acceptedQty: number;
+  // What came into stock, in the stock unit: what counted pieces weighed
   acceptedPrimaryQty: number;
+  // What it counts for on its order line: a piece counts as the order says whatever it weighs
+  orderPrimaryQty: number;
   unitCost: bigint;
   value: bigint;
   // What its order's currency is worth in the legal entity's as the receipt values it
@@ -171,15 +174,29 @@ export class GoodsReceiptItemsDomainService {
       );
       const expectedPrimaryQty = new Decimal(item.poPrimaryUomQty).plus(item.poFreePrimaryQty);
       const acceptedQty = new Decimal(item.receivedQty).minus(item.rejectedQuantity);
-      const acceptedPrimaryQty = new Decimal(item.receivedPrimaryQty).minus(item.rejectedPrimaryQty);
+      const receivedPrimaryQty =
+        item.weighedPrimaryQty === null
+          ? new Decimal(item.receivedPrimaryQty)
+          : new Decimal(item.weighedPrimaryQty).plus(item.rejectedPrimaryQty).plus(item.writtenOffPrimaryQty);
+      const acceptedPrimaryQty = receivedPrimaryQty.minus(item.rejectedPrimaryQty);
+      // Ordered by the piece, a piece costs what the order says whatever it weighs
+      const received = item.orderedInPieces ? acceptedQty : acceptedPrimaryQty;
+      const expected = item.orderedInPieces
+        ? expectedPrimaryQty.times(item.orderedQty).dividedBy(item.poPrimaryUomQty)
+        : expectedPrimaryQty;
+      const byContent = this.valueByContent(item, leCurrencyCode, exchangeRate);
+      const value = byContent ? byContent : lineTotal.times(received).dividedBy(expected);
+      const unitCost =
+        (item.orderedInPieces || byContent) && acceptedPrimaryQty.gt(0)
+          ? value.dividedBy(acceptedPrimaryQty)
+          : lineTotal.dividedBy(expectedPrimaryQty);
       return {
         item,
         acceptedQty: acceptedQty.toNumber(),
         acceptedPrimaryQty: acceptedPrimaryQty.toNumber(),
-        unitCost: BigInt(lineTotal.dividedBy(expectedPrimaryQty).toFixed(0, Decimal.ROUND_HALF_UP)),
-        value: BigInt(
-          lineTotal.times(acceptedPrimaryQty).dividedBy(expectedPrimaryQty).toFixed(0, Decimal.ROUND_HALF_UP),
-        ),
+        orderPrimaryQty: new Decimal(item.receivedPrimaryQty).minus(item.rejectedPrimaryQty).toNumber(),
+        unitCost: BigInt(unitCost.toFixed(0, Decimal.ROUND_HALF_UP)),
+        value: BigInt(value.toFixed(0, Decimal.ROUND_HALF_UP)),
         exchangeRate,
       };
     });
@@ -253,6 +270,25 @@ export class GoodsReceiptItemsDomainService {
       detail: `Only ${receivedQty} were received, so no more than that can be rejected.`,
       errors: [{ field: 'rejectedQuantity', message: 'More than received' }],
     });
+  }
+
+  // Values an item whose order prices its content by what the lots put away hold, spread over the free goods as the order's
+  // total is; null when the order prices the goods or no lot is put away yet
+  private valueByContent(
+    item: GoodsReceiptItemRow,
+    leCurrencyCode: string,
+    exchangeRate: ExchangeRatio,
+  ): Decimal | null {
+    if (item.poContentUnitPrice === null || item.contentQty === null || item.contentQty === 0) return null;
+    const amount = new Decimal(item.poContentUnitPrice.toString()).times(item.contentQty);
+    const converted = convertMinorAt(
+      BigInt(amount.toFixed(0, Decimal.ROUND_HALF_UP)),
+      item.poCurrencyCode,
+      leCurrencyCode,
+      exchangeRate,
+    );
+    const expectedPrimaryQty = new Decimal(item.poPrimaryUomQty).plus(item.poFreePrimaryQty);
+    return new Decimal(converted.toString()).times(item.poPrimaryUomQty).dividedBy(expectedPrimaryQty);
   }
 
   private static takesReceiptDayRate(item: GoodsReceiptItemRow, leCurrencyCode: string): boolean {

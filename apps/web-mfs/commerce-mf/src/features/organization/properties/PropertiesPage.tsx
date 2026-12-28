@@ -76,7 +76,7 @@ export const PropertiesPage = () => {
         cell: ({ row }) => (
           <span className="inline-flex flex-wrap items-center gap-1">
             <Badge variant="outline">{PROPERTY_TYPE_LABELS[row.original.type]}</Badge>
-            {row.original.unitGroupName !== null && <Badge variant="secondary">{row.original.unitGroupName}</Badge>}
+            {row.original.measureName !== null && <Badge variant="secondary">{row.original.measureName}</Badge>}
             {row.original.isMultiValued && <Badge variant="secondary">Several values</Badge>}
           </span>
         ),

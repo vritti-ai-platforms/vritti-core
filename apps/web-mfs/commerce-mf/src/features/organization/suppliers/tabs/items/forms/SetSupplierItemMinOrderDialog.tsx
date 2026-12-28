@@ -39,6 +39,7 @@ export const SetSupplierItemMinOrderDialog: React.FC<SetSupplierItemMinOrderDial
         label="Min Order Qty"
         type="number"
         positive
+        decimals={3}
         placeholder="e.g. 10"
         description="The least the supplier sells per order, in each item's own unit; items sold in whole units need a whole number. Leave blank to clear it."
       />

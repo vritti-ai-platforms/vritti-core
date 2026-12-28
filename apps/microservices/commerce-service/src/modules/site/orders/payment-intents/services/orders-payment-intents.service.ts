@@ -10,16 +10,37 @@ import {
   type PaymentIntentDto,
   type PaymentIntentStatus,
   PaymentIntentStatusValues,
+  type PaymentPartRefundDto,
+  type PaymentPartRefundStatus,
+  PaymentPartRefundStatusValues,
 } from '@/common/clients/payments.types';
 import { PaymentsClientService } from '@/common/clients/payments-client.service';
 import type { Order } from '@/db/schema';
+import { OrderDifferenceRefundsService } from '@/modules/site/outbound-deliveries/goods-issue/services/order-difference-refunds.service';
 import { OrderTabCountsDto } from '../../root/dto/entity/order-tab-counts.dto';
-import { isRefundableStatus, OrderPaymentDto, type OrderPaymentRefundCheckDto } from '../dto/entity/order-payment.dto';
+import {
+  differenceOwed,
+  isRefundableStatus,
+  OrderPaymentDto,
+  type OrderPaymentRefundCheckDto,
+} from '../dto/entity/order-payment.dto';
 
 const REFUND_CHECK_MESSAGE: Partial<Record<PaymentIntentStatus, string>> = {
   REFUNDED: 'The gateway has refunded this payment.',
   REFUND_FAILED: 'The gateway could not refund this payment. Retry the refund.',
   REFUND_PENDING: 'The refund is still pending at the gateway.',
+};
+
+const DIFFERENCE_CHECK: Record<PaymentPartRefundStatus, { message: string; status: PaymentIntentStatus }> = {
+  REFUNDED: { message: 'The gateway has refunded the difference.', status: PaymentIntentStatusValues.REFUNDED },
+  FAILED: {
+    message: 'The gateway could not refund the difference. Retry the refund.',
+    status: PaymentIntentStatusValues.REFUND_FAILED,
+  },
+  PENDING: {
+    message: 'The refund is still pending at the gateway.',
+    status: PaymentIntentStatusValues.REFUND_PENDING,
+  },
 };
 
 const REFUSED_REFUND_DETAIL: Partial<Record<PaymentIntentStatus, string>> = {
@@ -36,13 +57,17 @@ export class OrdersPaymentIntentsService {
     private readonly ordersService: OrdersDomainService,
     private readonly ordersRepository: OrdersDomainRepository,
     private readonly payments: PaymentsClientService,
+    private readonly differenceRefunds: OrderDifferenceRefundsService,
   ) {}
 
-  // Retries the refund of a payment of the order's checkout that no order uses, after the gateway refused it
+  // Retries a refund the gateway refused: of a payment of the order's checkout that no order uses, or of what the order
+  // came to less on the payment it was paid with
   async refund(dto: OrderPaymentIntentDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const order = await this.requireOrder(dto.id);
     const intent = await this.requireIntent(order, dto.paymentIntentId, headers);
     if (intent.id === order.paymentIntentId) {
+      const owed = differenceOwed(order, await this.differenceRefunds.find(order, intent.id));
+      if (owed !== null) return this.refundDifference(order, intent.id, owed);
       throw new ConflictException({
         label: 'Payment Used By Order',
         detail: 'This order was paid with this payment. Cancel the order to refund it.',
@@ -63,6 +88,10 @@ export class OrdersPaymentIntentsService {
   async checkRefund(dto: OrderPaymentIntentDto, headers: NatsHeaders): Promise<OrderPaymentRefundCheckDto> {
     const order = await this.requireOrder(dto.id);
     const intent = await this.requireIntent(order, dto.paymentIntentId, headers);
+    if (intent.id === order.paymentIntentId) {
+      const difference = await this.differenceRefunds.check(order, intent.id);
+      if (difference) return { success: true, ...DIFFERENCE_CHECK[difference.status] };
+    }
     if (intent.status !== PaymentIntentStatusValues.REFUND_PENDING) {
       throw new ConflictException({
         label: 'Nothing To Check',
@@ -83,8 +112,8 @@ export class OrdersPaymentIntentsService {
   // Lists the payments of the order's checkout, each marked whether the order uses it and whether staff may refund it
   async list(id: string, headers: NatsHeaders): Promise<OrderPaymentDto[]> {
     const order = await this.requireOrder(id);
-    const intents = await this.orderIntents(order, headers);
-    return intents.map((intent) => OrderPaymentDto.from(intent, order));
+    const [intents, difference] = await Promise.all([this.orderIntents(order, headers), this.findDifference(order)]);
+    return intents.map((intent) => OrderPaymentDto.from(intent, order, difference));
   }
 
   // Counts an order's items, recorded payments and its checkout's gateway payments, one per tab
@@ -92,6 +121,23 @@ export class OrdersPaymentIntentsService {
     const [counts, order] = await Promise.all([this.ordersService.findCounts(id), this.requireOrder(id)]);
     const intents = await this.orderIntents(order, headers);
     return OrderTabCountsDto.from(counts, intents.length);
+  }
+
+  // Asks again for the refund of what the order came to less
+  private async refundDifference(order: Order, paymentIntentId: string, amount: bigint): Promise<SuccessResponseDto> {
+    const refund = await this.differenceRefunds.refund(order, paymentIntentId, amount);
+    if (refund.status === PaymentPartRefundStatusValues.FAILED) {
+      throw new ConflictException({
+        label: 'Refund Refused',
+        detail: refund.failureMessage ?? 'The gateway refused the refund.',
+      });
+    }
+    return { success: true, message: 'Refund retried.' };
+  }
+
+  // Returns the refund of what the order came to less on the payment it was paid with, null when it has none
+  private async findDifference(order: Order): Promise<PaymentPartRefundDto | null> {
+    return order.paymentIntentId === null ? null : this.differenceRefunds.find(order, order.paymentIntentId);
   }
 
   // Returns the order, refused when the site in context holds no such order

@@ -1,28 +1,38 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { CostCategory, CostDistributionMethod, DeliveryCostCalculation } from '@/db/schema';
+import type { CostCategory, CostDistributionMethod, DeliveryCostCalculation, MissingCostBasis } from '@/db/schema';
 import type {
   DeliveryCostReceiptView,
   DeliveryCostShareView,
   DeliveryCostView,
 } from '../../repositories/purchase-order-delivery-costs.repository';
 
-// What one line takes of a delivery cost; a cost charged per quantity counts the line in its unit, and takes nothing
-// of a line whose item can't be counted in it
+// What one line takes of a delivery cost; a cost charged per quantity counts the line in its unit; the value is
+// null, not yet known, while its item can't be counted in it
 export class DeliveryCostLineShareDto {
   purchaseOrderItemId: string;
   itemName: string;
   basisQuantity: number | null;
-  value: CurrencyAmountDto;
+  value: CurrencyAmountDto | null;
 
-  static from(share: DeliveryCostShareView, currencyCode: string): DeliveryCostLineShareDto {
+  static from(share: DeliveryCostShareView, isKnown: boolean, currencyCode: string): DeliveryCostLineShareDto {
     const dto = new DeliveryCostLineShareDto();
     dto.purchaseOrderItemId = share.purchaseOrderItemId;
     dto.itemName = share.itemName;
     dto.basisQuantity = share.basisQuantity === null ? null : Number(share.basisQuantity);
-    dto.value = CurrencyAmountDto.from(share.value, currencyCode);
+    dto.value = isKnown ? CurrencyAmountDto.from(share.value, currencyCode) : null;
     return dto;
   }
+}
+
+// What an item on the order lacks for its delivery costs to be worked out; once the item has it the order only has to
+// be worked out again
+export class MissingDeliveryCostBasisDto {
+  inventoryItemId: string;
+  itemName: string;
+  basis: MissingCostBasis;
+  uomSymbol: string | null;
+  isNowKnown: boolean;
 }
 
 // What a goods receipt took of a delivery cost: owed to who is paid until an invoice settles it
@@ -79,7 +89,8 @@ export class PurchaseOrderDeliveryCostDto {
   // Whether it came from the supplier's terms, and whether it was changed on the order since
   fromSupplierTerms: boolean;
   isChanged: boolean;
-  value: CurrencyAmountDto;
+  // Null while it can't be worked out: a line's item can't be counted in its unit, or there is no rate for its currency
+  value: CurrencyAmountDto | null;
   receivedValue: CurrencyAmountDto;
   invoicedValue: CurrencyAmountDto;
   lines: DeliveryCostLineShareDto[];
@@ -89,6 +100,7 @@ export class PurchaseOrderDeliveryCostDto {
     cost: DeliveryCostView,
     shares: DeliveryCostShareView[],
     receipts: DeliveryCostReceiptView[],
+    uncountedLineIds: Set<string>,
     currencyCode: string,
   ): PurchaseOrderDeliveryCostDto {
     const dto = new PurchaseOrderDeliveryCostDto();
@@ -114,7 +126,8 @@ export class PurchaseOrderDeliveryCostDto {
     dto.payeeSupplierName = cost.payeeSupplierName;
     dto.fromSupplierTerms = cost.supplierDeliveryCostId !== null;
     dto.isChanged = cost.isChanged;
-    dto.value = CurrencyAmountDto.from(cost.value, currencyCode);
+    dto.value =
+      uncountedLineIds.size === 0 && !cost.isRatePending ? CurrencyAmountDto.from(cost.value, currencyCode) : null;
     dto.receivedValue = CurrencyAmountDto.from(
       receipts.reduce((total, receipt) => total + receipt.value, 0n),
       currencyCode,
@@ -123,17 +136,21 @@ export class PurchaseOrderDeliveryCostDto {
       receipts.reduce((total, receipt) => total + DeliveryCostReceiptDto.settledOf(receipt), 0n),
       currencyCode,
     );
-    dto.lines = shares.map((share) => DeliveryCostLineShareDto.from(share, currencyCode));
+    dto.lines = shares.map((share) =>
+      DeliveryCostLineShareDto.from(share, !uncountedLineIds.has(share.purchaseOrderItemId), currencyCode),
+    );
     dto.receipts = receipts.map((receipt) => DeliveryCostReceiptDto.from(receipt, currencyCode));
     return dto;
   }
 }
 
-// An order's goods, its freight and customs apart from them, and all three together
+// An order's goods, its freight and customs apart from them, and all three together; an amount is null while part of it
+// can't be worked out
 export class PurchaseOrderDeliveryCostsDto {
   goodsAmount: CurrencyAmountDto;
-  freightAmount: CurrencyAmountDto;
-  customsAmount: CurrencyAmountDto;
-  totalAmount: CurrencyAmountDto;
+  freightAmount: CurrencyAmountDto | null;
+  customsAmount: CurrencyAmountDto | null;
+  totalAmount: CurrencyAmountDto | null;
+  missing: MissingDeliveryCostBasisDto[];
   costs: PurchaseOrderDeliveryCostDto[];
 }

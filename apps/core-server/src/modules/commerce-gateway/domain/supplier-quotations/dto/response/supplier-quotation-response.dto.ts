@@ -1,3 +1,4 @@
+import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
@@ -120,6 +121,13 @@ export class SupplierQuotationItemResponseDto {
 
   @ApiProperty({ type: CurrencyAmountDto, description: 'Quoted price' })
   unitPrice: CurrencyAmountDto;
+
+  @ApiPropertyOptional({
+    type: () => ContentPriceResponseDto,
+    description: 'What the price charges for the content; null for a price of the goods themselves',
+    nullable: true,
+  })
+  contentPrice: ContentPriceResponseDto | null;
 
   @ApiPropertyOptional({
     description: "The item's recorded MRP equal to the quoted one; null when it has none yet or the line quotes no MRP",

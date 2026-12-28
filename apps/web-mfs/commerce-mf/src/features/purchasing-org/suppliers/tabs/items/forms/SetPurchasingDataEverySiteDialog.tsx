@@ -15,8 +15,8 @@ interface SetPurchasingDataEverySiteDialogProps {
   onCancel: () => void;
 }
 
-// Sets the purchasing org's lead time, minimum order or both for the picked items at every site; an empty field is left
-// as it is
+// Sets the purchasing org's lead time, minimum order or order multiple for the picked items at every site; an empty
+// field is left as it is
 export const SetPurchasingDataEverySiteDialog: React.FC<SetPurchasingDataEverySiteDialogProps> = ({
   supplierId,
   supplierItemIds,
@@ -37,6 +37,7 @@ export const SetPurchasingDataEverySiteDialog: React.FC<SetPurchasingDataEverySi
         targets: supplierItemIds.map((supplierItemId) => ({ supplierItemId, siteId: null })),
         leadTimeDays: data.leadTimeDays,
         minOrderQuantity: data.minOrderQuantity,
+        orderMultiple: data.orderMultiple,
       })}
     >
       <TextField
@@ -54,7 +55,17 @@ export const SetPurchasingDataEverySiteDialog: React.FC<SetPurchasingDataEverySi
         label="Minimum Order"
         type="number"
         positive
+        decimals={3}
         placeholder="e.g. 10"
+        description="Empty leaves it as it is"
+      />
+      <TextField
+        name="orderMultiple"
+        label="Order in Multiples of"
+        type="number"
+        positive
+        decimals={3}
+        placeholder="e.g. 5"
         description="Empty leaves it as it is"
       />
       <DialogActions>

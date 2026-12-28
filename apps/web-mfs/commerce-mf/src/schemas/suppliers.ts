@@ -1,6 +1,8 @@
 import type { CurrencyCode, CurrencyValue } from '@vritti/quantum-ui/currency';
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
+import type { ContentPrice } from '@/schemas/batch-size';
+import { isWholeMultiple, roundUpToMultiple } from '@/utils/orderMultiple';
 import type { SupplierPickerDeliveryCost } from './delivery-costs';
 
 // Whether a supplier is another business or a site of ours, as the supplier tables filter by it
@@ -52,31 +54,44 @@ const clearableLeadTimeDaysField = zodNumericField({
   nullable: true,
 }).optional();
 
-export const addSupplierItemSchema = z.object({
-  inventoryItemId: z.uuid('Inventory item is required'),
-  supplierItemCode: z.string().max(100),
-  supplierItemName: z.string().max(255),
-  uomId: z.uuid('Unit of measure is required'),
-  minOrderQuantity: zodNumericField({ positive: true }).optional(),
-  defaultLeadTimeDays: leadTimeDaysField.optional(),
-});
+// What a supplier item's form checks its minimum order against: the decimals of the unit picked, unknown until one is
+interface OrderUnitRules {
+  decimals: number | undefined;
+}
+
+function supplierItemShape({ decimals }: OrderUnitRules) {
+  return {
+    supplierItemCode: z.string().max(100),
+    supplierItemName: z.string().max(255),
+    uomId: z.uuid('Unit of measure is required'),
+    minOrderQuantity: zodNumericField({ positive: true, decimals }).optional(),
+    defaultLeadTimeDays: leadTimeDaysField.optional(),
+  };
+}
+
+export function buildAddSupplierItemSchema(rules: OrderUnitRules) {
+  return z.object({ inventoryItemId: z.uuid('Inventory item is required'), ...supplierItemShape(rules) });
+}
 
 // Adds a supplier to an inventory item: the same terms as adding the item from the supplier, with the supplier and the
 // sites that buy it picked
-export const addInventoryItemSupplierSchema = addSupplierItemSchema
-  .omit({ inventoryItemId: true })
-  .extend({ supplierId: z.uuid('Supplier is required') });
+export function buildAddInventoryItemSupplierSchema(rules: OrderUnitRules) {
+  return z.object({ supplierId: z.uuid('Supplier is required'), ...supplierItemShape(rules) });
+}
 
-export const updateSupplierItemSchema = z.object({
-  supplierItemCode: z.string().max(100),
-  supplierItemName: z.string().max(255),
-  uomId: z.uuid('Unit of measure is required'),
-  minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
-  defaultLeadTimeDays: clearableLeadTimeDaysField,
-});
+export function buildUpdateSupplierItemSchema({ decimals }: OrderUnitRules) {
+  return z.object({
+    supplierItemCode: z.string().max(100),
+    supplierItemName: z.string().max(255),
+    uomId: z.uuid('Unit of measure is required'),
+    minOrderQuantity: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
+    defaultLeadTimeDays: clearableLeadTimeDaysField,
+  });
+}
 
+// Set for several items at once, each in its own unit, so it takes the most decimals any unit does; the server checks each
 export const setSupplierItemMinOrderSchema = z.object({
-  minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
+  minOrderQuantity: zodNumericField({ positive: true, nullable: true, decimals: 3 }).optional(),
 });
 
 export type SetSupplierItemMinOrderFormData = z.infer<typeof setSupplierItemMinOrderSchema>;
@@ -89,9 +104,9 @@ export type SetSupplierItemDefaultLeadTimeFormData = z.infer<typeof setSupplierI
 
 export type CreateSupplierFormData = z.infer<typeof createSupplierSchema>;
 export type UpdateSupplierFormData = z.infer<typeof updateSupplierSchema>;
-export type AddSupplierItemFormData = z.infer<typeof addSupplierItemSchema>;
-export type AddInventoryItemSupplierFormData = z.infer<typeof addInventoryItemSupplierSchema>;
-export type UpdateSupplierItemFormData = z.infer<typeof updateSupplierItemSchema>;
+export type AddSupplierItemFormData = z.infer<ReturnType<typeof buildAddSupplierItemSchema>>;
+export type AddInventoryItemSupplierFormData = z.infer<ReturnType<typeof buildAddInventoryItemSupplierSchema>>;
+export type UpdateSupplierItemFormData = z.infer<ReturnType<typeof buildUpdateSupplierItemSchema>>;
 
 interface CreateSupplierMasterFields {
   notes: string | null;
@@ -328,7 +343,12 @@ export const PRICE_SOURCE_LABELS: Record<SupplierPriceSource, string> = {
 export interface PriceScale {
   fromQty: number;
   unitPrice: CurrencyValue;
+  // What the content costs from this quantity, for a price of the content; else null
+  contentUnitPrice: CurrencyValue | null;
 }
+
+// A quantity break as entered, per unit of whatever its price is for
+export type PriceScaleInput = Pick<PriceScale, 'fromQty' | 'unitPrice'>;
 
 export interface SupplierItemPriceRow {
   id: string;
@@ -338,6 +358,8 @@ export interface SupplierItemPriceRow {
   siteName: string | null;
   siteCode: string | null;
   unitPrice: CurrencyValue;
+  // Set for a price of the content; the unit price is then what it comes to at the usual content
+  contentPrice: ContentPrice | null;
   mrpId: string | null;
   mrp: CurrencyValue | null;
   schemeBuyQty: number | null;
@@ -358,6 +380,7 @@ export interface PriceTimelineSpan {
   from: string;
   to: string | null;
   unitPrice: CurrencyValue;
+  contentPrice: ContentPrice | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   scales: PriceScale[];
@@ -448,6 +471,7 @@ export interface SupplierItemPriceHistory {
 const supplierItemPriceFields = {
   siteId: z.uuid().optional(),
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
+  pricedByContent: z.boolean(),
   mrpId: z.uuid().optional(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
@@ -467,7 +491,7 @@ const validToAfterValidFrom = {
 export const priceScalesField = z
   .array(
     z.object({
-      fromQty: zodNumericField({ nullable: true, positive: true }),
+      fromQty: zodNumericField({ nullable: true, positive: true, decimals: 3 }),
       unitPrice: zodCurrencyField({ required: 'Price is required', positive: true }),
     }),
   )
@@ -481,11 +505,19 @@ export const priceScalesField = z
     });
   });
 
+// A price's breaks as its form holds them, each at the price that was entered
+export function enteredScales(scales: PriceScale[]): PriceScaleInput[] {
+  return scales.map(({ fromQty, unitPrice, contentUnitPrice }) => ({
+    fromQty,
+    unitPrice: contentUnitPrice === null ? unitPrice : contentUnitPrice,
+  }));
+}
+
 // The breaks a price form holds, as the API takes them
 export function priceScalesPayload(
   scales: { fromQty: number | null; unitPrice?: CurrencyValue }[],
   currency: CurrencyCode,
-): PriceScale[] {
+): PriceScaleInput[] {
   return scales.flatMap((scale) =>
     scale.fromQty !== null && scale.unitPrice
       ? [{ fromQty: scale.fromQty, unitPrice: { ...scale.unitPrice, currency } }]
@@ -517,6 +549,7 @@ export const addSupplierItemPriceSchema = z
 
 export const updateSupplierItemPriceSchema = z.object({
   unitPrice: zodCurrencyField({ required: 'Unit price is required', positive: true }),
+  pricedByContent: z.boolean(),
   mrpId: z.uuid().optional(),
   schemeBuyQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
   schemeFreeQty: zodNumericField({ integer: true, positive: true, nullable: true }).optional(),
@@ -560,6 +593,7 @@ export interface SupplierItemPurchasingDataRow {
   inventoryItemName: string;
   uomId: string;
   uomSymbol: string;
+  uomDecimals: number;
   // The item's display unit
   displayUomId: string;
   displayUomSymbol: string;
@@ -579,6 +613,10 @@ export interface SupplierItemPurchasingDataRow {
   minOrderQuantity: number | null;
   minOrderScope: PurchasingDataScope;
   minOrderScopeName: string;
+  // The step the supplier sells in; null for any quantity
+  orderMultiple: number | null;
+  orderMultipleScope: PurchasingDataScope;
+  orderMultipleScopeName: string;
   // What each value falls back to when the site sets none, and where that comes from
   fallbackLeadTimeDays: number | null;
   fallbackLeadTimeScope: PurchasingDataScope;
@@ -586,17 +624,21 @@ export interface SupplierItemPurchasingDataRow {
   fallbackMinOrderQuantity: number | null;
   fallbackMinOrderScope: PurchasingDataScope;
   fallbackMinOrderScopeName: string;
+  fallbackOrderMultiple: number | null;
+  fallbackOrderMultipleScope: PurchasingDataScope;
+  fallbackOrderMultipleScopeName: string;
   hasOwnValues: boolean;
 }
 
 export type SupplierItemPurchasingDataTableResponse = TableResponse<SupplierItemPurchasingDataRow>;
 
-// The site's own lead time and minimum order for a supplier item in a purchasing org serving it; null follows the
+// The site's own lead time, minimum order and order multiple for a supplier item in a purchasing org serving it; null follows the
 // purchasing org's for every site
 export interface SetSitePurchasingDataPayload {
   purchasingOrganizationId: string;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
+  orderMultiple: number | null;
 }
 
 export interface DeleteSitePurchasingDataPayload {
@@ -613,6 +655,7 @@ export interface BulkSetSupplierItemPurchasingDataPayload {
   targets: PurchasingDataTarget[];
   leadTimeDays?: number | null;
   minOrderQuantity?: number | null;
+  orderMultiple?: number | null;
 }
 
 export interface DeleteSupplierItemPurchasingDataPayload {
@@ -620,43 +663,80 @@ export interface DeleteSupplierItemPurchasingDataPayload {
 }
 
 export const setPurchasingDataLeadTimeSchema = z.object({ leadTimeDays: leadTimeDaysField });
-export const setPurchasingDataMinOrderSchema = z.object({ minOrderQuantity: zodNumericField({ positive: true }) });
+
+// The most decimals any unit takes, for quantities entered for several items at once; the server checks each item's unit
+const MOST_DECIMALS = 3;
+
+const bulkOrderQuantity = zodNumericField({ positive: true, decimals: MOST_DECIMALS }).optional();
+
+// Rejects a minimum order that is not a whole number of the order multiples set beside it
+function enforceMinimumInMultiples(
+  data: { minOrderQuantity?: number | null; orderMultiple?: number | null },
+  ctx: z.RefinementCtx,
+) {
+  const { minOrderQuantity, orderMultiple } = data;
+  if (!minOrderQuantity || !orderMultiple || isWholeMultiple(minOrderQuantity, orderMultiple)) return;
+  ctx.addIssue({
+    code: 'custom',
+    path: ['minOrderQuantity'],
+    message: `Must be a multiple of ${orderMultiple}: ${roundUpToMultiple(minOrderQuantity, orderMultiple)} is the next`,
+  });
+}
+
+export const setPurchasingDataOrderQuantitiesSchema = z
+  .object({ minOrderQuantity: bulkOrderQuantity, orderMultiple: bulkOrderQuantity })
+  .refine((data) => data.minOrderQuantity !== undefined || data.orderMultiple !== undefined, {
+    message: 'Set a minimum order or an order multiple',
+    path: ['minOrderQuantity'],
+  })
+  .superRefine(enforceMinimumInMultiples);
 
 export type SetPurchasingDataLeadTimeFormData = z.infer<typeof setPurchasingDataLeadTimeSchema>;
-export type SetPurchasingDataMinOrderFormData = z.infer<typeof setPurchasingDataMinOrderSchema>;
+export type SetPurchasingDataOrderQuantitiesFormData = z.infer<typeof setPurchasingDataOrderQuantitiesSchema>;
 
 export const setPurchasingDataEverySiteSchema = z
   .object({
     leadTimeDays: leadTimeDaysField.optional(),
-    minOrderQuantity: zodNumericField({ positive: true }).optional(),
+    minOrderQuantity: bulkOrderQuantity,
+    orderMultiple: bulkOrderQuantity,
   })
-  .refine((data) => data.leadTimeDays !== undefined || data.minOrderQuantity !== undefined, {
-    message: 'Set a lead time or a minimum order',
-    path: ['leadTimeDays'],
-  });
+  .refine(
+    (data) =>
+      data.leadTimeDays !== undefined || data.minOrderQuantity !== undefined || data.orderMultiple !== undefined,
+    { message: 'Set a lead time, a minimum order or an order multiple', path: ['leadTimeDays'] },
+  )
+  .superRefine(enforceMinimumInMultiples);
 
 export type SetPurchasingDataEverySiteFormData = z.infer<typeof setPurchasingDataEverySiteSchema>;
 
-export const supplierItemPurchasingDataSchema = z.object({
-  leadTimeDays: clearableLeadTimeDaysField,
-  minOrderQuantity: zodNumericField({ positive: true, nullable: true }).optional(),
-});
+// A supplier item's own terms, its quantities at the decimals the unit it is sold in takes
+export function buildSupplierItemPurchasingDataSchema({ decimals }: { decimals: number }) {
+  return z
+    .object({
+      leadTimeDays: clearableLeadTimeDaysField,
+      minOrderQuantity: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
+      orderMultiple: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
+    })
+    .superRefine(enforceMinimumInMultiples);
+}
 
-export type SupplierItemPurchasingDataFormData = z.infer<typeof supplierItemPurchasingDataSchema>;
+export type SupplierItemPurchasingDataFormData = z.infer<ReturnType<typeof buildSupplierItemPurchasingDataSchema>>;
 
 export interface SetSupplierItemPurchasingDataPayload {
   siteId?: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
+  orderMultiple: number | null;
 }
 
 export interface AddSupplierItemPricePayload {
   siteId?: string;
   unitPrice: CurrencyValue;
+  pricedByContent: boolean;
   mrpId?: string;
   schemeBuyQty?: number;
   schemeFreeQty?: number;
-  scales?: PriceScale[];
+  scales?: PriceScaleInput[];
   validFrom: string;
   validTo?: string | null;
   note?: string;
@@ -664,10 +744,11 @@ export interface AddSupplierItemPricePayload {
 
 export interface UpdateSupplierItemPricePayload {
   unitPrice?: CurrencyValue;
+  pricedByContent?: boolean;
   mrpId?: string | null;
   schemeBuyQty?: number | null;
   schemeFreeQty?: number | null;
-  scales?: PriceScale[];
+  scales?: PriceScaleInput[];
   validTo?: string | null;
 }
 
@@ -697,14 +778,18 @@ const pickerAmount = z.object({ currency: zodCurrencyCode(), value: z.string() }
 // and highest price across them, and what one unit costs at the quantity asked for (null when none was)
 export const supplierItemPriceSchema = z.object({
   unitPrice: pickerAmount,
+  contentPrice: z.object({ unitPrice: pickerAmount, uomSymbol: z.string() }).nullable(),
   uomId: z.string(),
   uomSymbol: z.string(),
   schemeBuyQty: z.number().nullable(),
   schemeFreeQty: z.number().nullable(),
-  scales: z.array(z.object({ fromQty: z.number(), unitPrice: pickerAmount })),
+  scales: z.array(
+    z.object({ fromQty: z.number(), unitPrice: pickerAmount, contentUnitPrice: pickerAmount.nullable() }),
+  ),
   lowestUnitPrice: pickerAmount,
   highestUnitPrice: pickerAmount,
   quantityUnitPrice: pickerAmount.nullable(),
+  quantityContentUnitPrice: pickerAmount.nullable(),
   // The purchase order the price is read from when the supplier has no price in force and this is what the site
   // last ordered the item at; null for a price in force
   lastOrder: z.object({ purchaseOrderId: z.string(), poNumber: z.string(), orderDate: z.string() }).nullable(),
@@ -773,7 +858,7 @@ export interface SupplierItemSelectFields {
   inventoryItemId: string;
   uomId: string;
   symbol: string;
-  allowDecimal: boolean;
+  decimals: number;
   minOrderQuantity: number | null;
   unitPrice: string | null;
   currencyCode: CurrencyCode | null;

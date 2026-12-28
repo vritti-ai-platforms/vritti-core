@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, desc, eq, getColumns, gte, inArray, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, desc, eq, getColumns, gte, inArray, isNull, lte, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type CostCategory,
+  type DeliveryCostCalculation,
+  DeliveryCostCalculationValues,
   type DeliveryCostScale,
   type DeliveryCostUnit,
   deliveryCostScalesOf,
@@ -37,9 +39,8 @@ import {
   supplierItems,
   supplierPoEnrollments,
   suppliers,
-  type UomMeasure,
   uom,
-  uomDimensions,
+  uomMeasures,
 } from '@/db/schema';
 
 // What of an order decides the delivery costs it takes from its supplier's terms
@@ -85,6 +86,17 @@ export type DeliveryCostShareView = {
   itemName: string;
   basisQuantity: string | null;
   value: bigint;
+};
+
+// A line an order's delivery cost can't be worked out on, as its item can't be counted in the cost's unit
+export type UncountedLine = {
+  deliveryCostId: string;
+  purchaseOrderItemId: string;
+  inventoryItemId: string;
+  itemName: string;
+  calculation: DeliveryCostCalculation;
+  uomId: string | null;
+  uomSymbol: string | null;
 };
 
 export type DeliveryCostReceiptView = Pick<
@@ -382,15 +394,14 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
         lineId: purchaseOrderItems.id,
         uomId: costUnit.id,
         stockUnitsPerUnit: stockUnitsPerUnit({ id: inventoryItems.id, uomId: inventoryItems.uomId }, costUnit),
-        measure: uomDimensions.measure,
-        measureBaseSize: uomDimensions.measureBaseSize,
+        measure: uomMeasures.standardCode,
         baseUomQty: costUnit.baseUomQty,
         uomQty: costUnit.uomQty,
       })
       .from(purchaseOrderItems)
       .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
       .innerJoin(costUnit, inArray(costUnit.id, uomIds))
-      .innerJoin(uomDimensions, eq(uomDimensions.id, costUnit.dimensionId))
+      .leftJoin(uomMeasures, eq(uomMeasures.id, costUnit.measureId))
       .where(eq(purchaseOrderItems.purchaseOrderId, purchaseOrderId));
   }
 
@@ -432,6 +443,37 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
       .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
       .where(eq(purchaseOrderItemDeliveryCosts.purchaseOrderId, purchaseOrderId))
       .orderBy(purchaseOrderItems.id);
+  }
+
+  // The lines an order's delivery costs for each one of a unit could not be worked out on
+  findUncountedLines(purchaseOrderId: string): Promise<UncountedLine[]> {
+    return this.db
+      .select({
+        deliveryCostId: purchaseOrderItemDeliveryCosts.deliveryCostId,
+        purchaseOrderItemId: purchaseOrderItemDeliveryCosts.purchaseOrderItemId,
+        inventoryItemId: inventoryItems.id,
+        itemName: inventoryItems.name,
+        calculation: purchaseOrderDeliveryCosts.calculation,
+        uomId: purchaseOrderDeliveryCosts.uomId,
+        uomSymbol: costUnit.symbol,
+      })
+      .from(purchaseOrderItemDeliveryCosts)
+      .innerJoin(
+        purchaseOrderDeliveryCosts,
+        eq(purchaseOrderDeliveryCosts.id, purchaseOrderItemDeliveryCosts.deliveryCostId),
+      )
+      .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, purchaseOrderItemDeliveryCosts.purchaseOrderItemId))
+      .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
+      .leftJoin(costUnit, eq(costUnit.id, purchaseOrderDeliveryCosts.uomId))
+      .where(
+        and(
+          eq(purchaseOrderItemDeliveryCosts.purchaseOrderId, purchaseOrderId),
+          isNull(purchaseOrderItemDeliveryCosts.basisQuantity),
+          ne(purchaseOrderDeliveryCosts.calculation, DeliveryCostCalculationValues.FIXED),
+          ne(purchaseOrderDeliveryCosts.calculation, DeliveryCostCalculationValues.PERCENT),
+        ),
+      )
+      .orderBy(inventoryItems.name, purchaseOrderItems.id);
   }
 
   // What goods receipts took of an order's delivery costs and what invoices have settled of it
@@ -503,12 +545,12 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
     return (await this.db.$count(suppliers, eq(suppliers.id, supplierId))) > 0;
   }
 
-  // What a unit measures, weight or volume or neither; nothing when the organization has no such unit
-  async findUnitMeasure(uomId: string): Promise<{ measure: UomMeasure | null } | undefined> {
+  // The standard measure a unit belongs to, if any; nothing when the organization has no such unit
+  async findUnitMeasure(uomId: string): Promise<{ measure: string | null } | undefined> {
     const [unit] = await this.db
-      .select({ measure: uomDimensions.measure })
+      .select({ measure: uomMeasures.standardCode })
       .from(uom)
-      .innerJoin(uomDimensions, eq(uomDimensions.id, uom.dimensionId))
+      .leftJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
       .where(eq(uom.id, uomId))
       .limit(1);
     return unit;

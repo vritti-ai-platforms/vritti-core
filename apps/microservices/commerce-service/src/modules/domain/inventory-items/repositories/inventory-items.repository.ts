@@ -25,6 +25,7 @@ import {
   deliveryPackageMaterials,
   deliveryPackages,
   displayUnitRatios,
+  type FigureUnit,
   type InventoryItem,
   type InventoryItemType,
   InventoryItemTypeValues,
@@ -81,11 +82,12 @@ import {
   suppliesItem,
   taxClasses,
   uom,
+  uomMeasures,
 } from '@/db/schema';
 
 export type InventoryItemNames = {
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
   displayUomSymbol: string;
   categoryName: string;
   taxClassName: string;
@@ -148,7 +150,7 @@ export type PurchaseCandidateRow = TableRow &
 export type SiteItemCandidateRow = Pick<InventoryItem, 'id' | 'name' | 'sku' | 'type'> & {
   categoryName: string;
   uomSymbol: string;
-  uomAllowDecimal: boolean;
+  uomDecimals: number;
 };
 
 export type PackageMaterialCandidateRow = {
@@ -156,7 +158,7 @@ export type PackageMaterialCandidateRow = {
   name: string;
   sku: string | null;
   uomSymbol: string | null;
-  allowDecimal: boolean | null;
+  decimals: number | null;
   freeStock: number;
   inPackage: number;
 };
@@ -386,7 +388,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   async findAllWithUom(options?: { where?: SQL; orderBy?: SQL[]; limit?: number; offset?: number }): Promise<{
     result: (typeof inventoryItems.$inferSelect & {
       uomSymbol: string;
-      uomAllowDecimal: boolean;
+      uomDecimals: number;
       displayUomSymbol: string;
       categoryName: string;
       taxClassName: string;
@@ -397,7 +399,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       select: {
         ...inventoryItems,
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
         displayUomSymbol: displayUomSymbol(),
         categoryName: sql<string>`(
           SELECT c.name
@@ -422,7 +424,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   async findKeysetWithUom(options: { where?: SQL; orderBy: SQL[]; limit: number }): Promise<{
     rows: (typeof inventoryItems.$inferSelect & {
       uomSymbol: string;
-      uomAllowDecimal: boolean;
+      uomDecimals: number;
       displayUomSymbol: string;
       categoryName: string;
       taxClassName: string;
@@ -433,7 +435,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       select: {
         ...inventoryItems,
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
         displayUomSymbol: displayUomSymbol(),
         categoryName: sql<string>`(
           SELECT c.name
@@ -457,7 +459,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   async findByIdWithUomAndCategory(id: string): Promise<
     | (typeof inventoryItems.$inferSelect & {
         uomSymbol: string;
-        uomAllowDecimal: boolean;
+        uomDecimals: number;
         displayUomSymbol: string;
         categoryName: string;
         taxClassName: string;
@@ -468,7 +470,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       .select({
         ...getColumns(inventoryItems),
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
         displayUomSymbol: displayUomSymbol(),
         categoryName: categories.name,
         taxClassName: taxClasses.name,
@@ -481,6 +483,24 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       .limit(1);
 
     return row ?? null;
+  }
+
+  // Returns the units figures are entered in, by id, with what each measures and its size
+  async findFigureUnits(uomIds: string[]): Promise<Map<string, FigureUnit>> {
+    if (uomIds.length === 0) return new Map();
+    const units = await this.db
+      .select({
+        id: uom.id,
+        symbol: uom.symbol,
+        measure: uomMeasures.standardCode,
+        baseUomQty: uom.baseUomQty,
+        uomQty: uom.uomQty,
+        baseOffset: uom.baseOffset,
+      })
+      .from(uom)
+      .leftJoin(uomMeasures, eq(uomMeasures.id, uom.measureId))
+      .where(inArray(uom.id, uomIds));
+    return new Map(units.map((unit) => [unit.id, unit]));
   }
 
   // Counts the rows each tab of the org's item detail page lists, throwing when the item is out of reach
@@ -586,8 +606,8 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         .select({ symbol: uom.symbol })
         .from(uom)
         .where(eq(uom.id, inventoryItems.uomId))})`,
-      uomAllowDecimal: sql<boolean>`(${this.db
-        .select({ allowDecimal: uom.allowDecimal })
+      uomDecimals: sql<number>`(${this.db
+        .select({ decimals: uom.decimals })
         .from(uom)
         .where(eq(uom.id, inventoryItems.uomId))})`,
       displayUomSymbol: displayUomSymbol(),
@@ -709,7 +729,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         type: inventoryItems.type,
         categoryName: categories.name,
         uomSymbol: uom.symbol,
-        uomAllowDecimal: uom.allowDecimal,
+        uomDecimals: uom.decimals,
       },
       joins: [
         { table: uom, on: eq(uom.id, inventoryItems.uomId), type: 'inner' },
@@ -736,7 +756,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
         name: inventoryItems.name,
         sku: inventoryItems.sku,
         uomSymbol: uom.symbol,
-        allowDecimal: uom.allowDecimal,
+        decimals: uom.decimals,
         freeStock: packageMaterialFreeStock,
         inPackage: packageMaterialInPackage,
       },
@@ -760,9 +780,9 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
   }
 
   // Returns a unit's symbol and whether it can be counted in fractions
-  async findUnit(uomId: string): Promise<Pick<InventoryItemNames, 'uomSymbol' | 'uomAllowDecimal'>> {
+  async findUnit(uomId: string): Promise<Pick<InventoryItemNames, 'uomSymbol' | 'uomDecimals'>> {
     const [row] = await this.db
-      .select({ uomSymbol: uom.symbol, uomAllowDecimal: uom.allowDecimal })
+      .select({ uomSymbol: uom.symbol, uomDecimals: uom.decimals })
       .from(uom)
       .where(eq(uom.id, uomId));
     return row;
@@ -854,7 +874,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
       .from(inventoryItemUomConversions)
       .innerJoin(uom, eq(uom.id, inventoryItemUomConversions.uomId))
       .innerJoin(primaryUom, eq(primaryUom.id, primaryUomId))
-      .where(and(eq(inventoryItemUomConversions.inventoryItemId, id), inexactConversion(primaryUom.allowDecimal)));
+      .where(and(eq(inventoryItemUomConversions.inventoryItemId, id), inexactConversion(primaryUom.decimals)));
     return rows.map((row) => row.symbol);
   }
 
@@ -901,7 +921,7 @@ export class InventoryItemsDomainRepository extends PrimaryBaseRepository<typeof
 
   // The primary unit and the tracking every inventory item picker may return
   private unitFields() {
-    return { uomSymbol: uom.symbol, allowDecimal: uom.allowDecimal, tracking: inventoryItems.tracking };
+    return { uomSymbol: uom.symbol, decimals: uom.decimals, tracking: inventoryItems.tracking };
   }
 
   // excludeOnSupplierId leaves out the items the supplier has in every unit they allow, notAtSiteId those the site

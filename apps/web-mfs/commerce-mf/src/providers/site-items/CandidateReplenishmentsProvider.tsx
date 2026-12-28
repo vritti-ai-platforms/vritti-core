@@ -52,7 +52,7 @@ export function checkCandidate(
   const result = buildReplenishmentSchema({
     safetyStock: entry.safetyStock,
     reorderPoint: entry.reorderPoint,
-    allowDecimal: row.uomAllowDecimal,
+    decimals: row.uomDecimals,
   }).safeParse(entry);
   const priceIssue = startingPriceIssue(entry.valuationPrice, defaultPriceControl);
   if (result.success && !priceIssue) {

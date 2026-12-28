@@ -28,6 +28,16 @@ export class InventoryItemLedgerResponseDto {
   @ApiProperty()
   quantity: number;
 
+  @ApiPropertyOptional({
+    description: 'Pieces moved, for an item counted in pieces of its own weight',
+    type: Number,
+    nullable: true,
+  })
+  packQty: number | null;
+
+  @ApiPropertyOptional({ description: 'Symbol of the unit the pieces are counted in', type: String, nullable: true })
+  packUomSymbol: string | null;
+
   @ApiProperty()
   balanceAfter: number;
 

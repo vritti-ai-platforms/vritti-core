@@ -11,8 +11,14 @@ import { Select, type SelectOption } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
+import { batchSizeFields } from '@/components/inventory-items/batchSizeFields';
+import { useBatchUnit } from '@/components/inventory-items/useBatchUnit';
+import { useItemUnits } from '@/components/inventory-items/useItemUnits';
+import { pricedByContentField } from '@/components/prices/pricedByContentField';
+import { UnitPriceText } from '@/components/prices/UnitPriceText';
+import { type BatchUnit, contentOfQuantity } from '@/schemas/batch-size';
 import {
   buildReceiveWithInvoiceLineSchema,
   type ReceiveWithInvoiceLineFormData,
@@ -53,16 +59,27 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
     () => new Map(openLines.map((open) => [receiveWithInvoiceSourceId(open), open])),
     [openLines],
   );
+  // The picked item's unit whose size varies by batch, known only once its units load
+  const batchUnitRef = useRef<BatchUnit | null | undefined>(undefined);
   const schema = useMemo(
-    () => buildReceiveWithInvoiceLineSchema({ findOpenLine: (id) => openLinesById.get(id), mrpRequired: canSetMrp }),
+    () =>
+      buildReceiveWithInvoiceLineSchema({
+        findOpenLine: (id) => openLinesById.get(id),
+        findBatchUnit: () => batchUnitRef.current,
+        mrpRequired: canSetMrp,
+      }),
     [openLinesById, canSetMrp],
   );
   const form = useForm<ReceiveWithInvoiceLineFormValues, unknown, ReceiveWithInvoiceLineFormData>({
     resolver: zodResolver(schema),
-    defaultValues: line ?? { freeQty: 0, lotNumber: '' },
+    defaultValues: line ?? { freeQty: 0, lotNumber: '', pricedByContent: false },
   });
   const sourceId = useWatch({ control: form.control, name: 'sourceId' });
   const picked = sourceId ? openLinesById.get(sourceId) : undefined;
+  const pricedByContent = useWatch({ control: form.control, name: 'pricedByContent' });
+  const batchUnit = useBatchUnit(picked?.inventoryItemId);
+  batchUnitRef.current = batchUnit;
+  const { unitById } = useItemUnits(picked?.inventoryItemId);
 
   const options = useMemo<SelectOption[]>(
     () =>
@@ -87,9 +104,18 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
     const open = option ? openLinesById.get(String(option.value)) : undefined;
     if (!open || line) return;
     if (!form.getFieldState('quantity').isDirty) form.setValue('quantity', open.openQty);
+    form.resetField('size');
+    form.setValue('pricedByContent', open.contentPrice !== null);
     if (open.isPriced && open.unitPrice.currency === currencyCode && !form.getFieldState('unitPrice').isDirty) {
-      form.setValue('unitPrice', open.unitPrice);
+      form.setValue('unitPrice', open.contentPrice ? open.contentPrice.unitPrice : open.unitPrice);
     }
+  };
+
+  // How much of what the goods hold the line has, for a price of it
+  const contentOf = (data: ReceiveWithInvoiceLineFormData): number | undefined => {
+    const itemUnit = unitById(picked?.uomId);
+    if (!data.pricedByContent || !data.size || !batchUnit || !itemUnit) return undefined;
+    return contentOfQuantity(data.quantity, itemUnit, data.size, batchUnit.decimals);
   };
 
   const unit = picked ? ` (${picked.uomSymbol})` : '';
@@ -102,6 +128,9 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
         if (!open) return onSave(data);
         onSave({
           ...data,
+          size: batchUnit ? data.size : undefined,
+          contentQty: contentOf(data),
+          contentUomSymbol: data.pricedByContent ? batchUnit?.symbol : undefined,
           allocationId: open.allocationId ?? undefined,
           purchaseOrderItemId: open.allocationId === null ? open.purchaseOrderItemId : undefined,
         });
@@ -137,18 +166,36 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
           <DetailField className="px-4 py-2" label={`Received${unit}`} type="number" value={picked.receivedQty} />
           <DetailField className="px-4 py-2" label={`Left to Receive${unit}`} type="number" value={picked.openQty} />
           {picked.isPriced && (
-            <DetailField className="px-4 py-2" label="Sourced Unit Price" type="currency" value={picked.unitPrice} />
+            <DetailField
+              className="px-4 py-2"
+              label="Sourced Unit Price"
+              type="string"
+              value={<UnitPriceText unitPrice={picked.unitPrice} contentPrice={picked.contentPrice} />}
+            />
           )}
         </DetailSection>
       )}
 
       <FormSection title="Quantity" description="In the allocation's unit; free goods come on top of what is invoiced">
-        <TextField name="quantity" label={`Quantity${unit}`} type="number" positive nonZero placeholder="e.g. 20" />
-        <TextField name="freeQty" label={`Free${unit}`} type="number" positive placeholder="e.g. 2" />
+        <TextField
+          name="quantity"
+          label={`Quantity${unit}`}
+          type="number"
+          decimals={3}
+          positive
+          nonZero
+          placeholder="e.g. 20"
+        />
+        <TextField name="freeQty" label={`Free${unit}`} type="number" decimals={3} positive placeholder="e.g. 2" />
       </FormSection>
 
       <FormSection title="Amounts">
-        <CurrencyField name="unitPrice" label="Unit Price" currencyCode={currencyCode} />
+        {picked && !picked.isPriced && pricedByContentField(batchUnit)}
+        <CurrencyField
+          name="unitPrice"
+          label={pricedByContent && batchUnit ? `Price per ${batchUnit.symbol}` : 'Unit Price'}
+          currencyCode={currencyCode}
+        />
         <CurrencyField name="discountAmount" label="Discount" currencyCode={currencyCode} />
         <CurrencyField name="taxAmount" label="Tax" currencyCode={currencyCode} />
       </FormSection>
@@ -164,6 +211,7 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
             currencyCode={leCurrencyCode}
             permission={binding.mrpEditPermission}
           />
+          {batchSizeFields(batchUnit)}
         </FormSection>
       )}
 
@@ -181,7 +229,9 @@ export const ReceiveWithInvoiceLineDialog: React.FC<ReceiveWithInvoiceLineDialog
         <Button type="button" variant="outline" data-cancel>
           Cancel
         </Button>
-        <Button type="submit">{line ? 'Save Line' : 'Add Line'}</Button>
+        <Button type="submit" disabled={!!picked && batchUnit === undefined}>
+          {line ? 'Save Line' : 'Add Line'}
+        </Button>
       </DialogActions>
     </Form>
   );

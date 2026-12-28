@@ -1,9 +1,16 @@
+import type { MeasuredBatchDto } from '@domain/uom-conversions/dto/entity/measured-batch.dto';
 import { Injectable, Logger } from '@nestjs/common';
-import { BadRequestException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationException,
+} from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   type InventoryTracking,
   InventoryTrackingValues,
+  type StockAdjustmentLot,
   type StockAdjustmentStatus,
   StockAdjustmentStatusValues,
   type StockAdjustmentType,
@@ -30,6 +37,7 @@ export class StockAdjustmentLotsDomainService {
   async addLot(
     adjustment: AdjustmentContext,
     data: { lotNumber: string; manufacturingDate?: string | null; expiryDate: string; mrp?: bigint | null },
+    size: MeasuredBatchDto | null,
   ): Promise<CreateResponseDto<{ id: string; lotNumber: string }>> {
     if (adjustment.status !== StockAdjustmentStatusValues.DRAFT) {
       throw new BadRequestException('Lots can only be added to DRAFT adjustments.');
@@ -69,6 +77,7 @@ export class StockAdjustmentLotsDomainService {
       manufacturingDate: data.manufacturingDate,
       expiryDate: data.expiryDate,
       mrp: data.mrp,
+      ...size,
     });
 
     this.logger.log(`Added lot ${lotNumber} to adjustment ${adjustment.id}`);
@@ -84,6 +93,7 @@ export class StockAdjustmentLotsDomainService {
     adjustment: { id: string; status: StockAdjustmentStatus },
     lotId: string,
     data: { lotNumber?: string; manufacturingDate?: string | null; expiryDate?: string; mrp?: bigint | null },
+    size: MeasuredBatchDto | undefined,
   ): Promise<StockAdjustmentLotDto> {
     if (adjustment.status !== StockAdjustmentStatusValues.DRAFT) {
       throw new BadRequestException('Lots can only be updated on DRAFT adjustments.');
@@ -112,7 +122,11 @@ export class StockAdjustmentLotsDomainService {
     const effectiveExpiryDate = data.expiryDate !== undefined ? data.expiryDate : existing.expiryDate;
     this.validateDateOrder(effectiveMfgDate, effectiveExpiryDate);
 
-    await this.repository.update(lotId, data);
+    const lots = await this.repository.findByAdjustmentId(adjustment.id);
+    const hasLines = lots.some((lot) => lot.id === lotId && lot.linesCount > 0);
+    if (size && hasLines) this.assertSizeKept(existing, size);
+
+    await this.repository.update(lotId, { ...data, ...size });
 
     const rowsWithStats = await this.repository.findByAdjustmentId(adjustment.id);
     const refreshed = rowsWithStats.find((r) => r.id === lotId);
@@ -151,6 +165,17 @@ export class StockAdjustmentLotsDomainService {
     await this.repository.delete(lotId);
     this.logger.log(`Deleted lot ${existing.lotNumber} from adjustment ${adjustment.id}`);
     return { success: true, message: `Lot "${existing.lotNumber}" deleted successfully.` };
+  }
+
+  // Rejects another size for a lot whose lines hold pieces of the size it has
+  private assertSizeKept(lot: StockAdjustmentLot, size: MeasuredBatchDto): void {
+    const { uomQty, primaryUomQty } = lot;
+    if (uomQty === size.uomQty && primaryUomQty === size.primaryUomQty) return;
+    throw new ConflictException({
+      label: 'Lot Has Lines',
+      detail: `Lot "${lot.lotNumber}" is already on lines worked out from its size. Remove those lines first.`,
+      errors: [{ field: 'size.primaryUomQty', message: 'Remove its lines first' }],
+    });
   }
 
   private async ensureLotBelongsToAdjustment(adjustmentId: string, lotId: string) {

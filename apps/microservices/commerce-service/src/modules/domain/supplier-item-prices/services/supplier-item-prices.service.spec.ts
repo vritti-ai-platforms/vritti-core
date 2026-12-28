@@ -159,7 +159,8 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
     supplierItemId: 'si-1',
     unitPrice: { currency: 'INR', value: '12.50' },
     validFrom: '2026-12-01',
-  } as AddSupplierItemPriceDto;
+    contentPrice: null,
+  } as AddSupplierItemPriceDto & { contentPrice: null };
 
   function setup(
     options: { currencies?: { currencyCode: string; currencyCodes: string[] }; fromOwnSite?: boolean } = {},
@@ -169,7 +170,13 @@ describe('SupplierItemPricesDomainService.addPrice', () => {
       Promise.resolve({ id: 'price-new', createdAt: new Date('2026-11-30T00:00:00Z'), ...row }),
     );
     const repository = {
-      findPriceContext: jest.fn().mockResolvedValue({ supplierId: 'sup-1', inventoryItemId: 'item-1', uomId: 'strip' }),
+      findPriceContext: jest.fn().mockResolvedValue({
+        supplierId: 'sup-1',
+        inventoryItemId: 'item-1',
+        uomId: 'strip',
+        uomSymbol: 'strip',
+        uomDecimals: 0,
+      }),
       findOrderCurrencies: jest
         .fn()
         .mockResolvedValue(currencies && { ...currencies, fromOwnSite: options.fromOwnSite === true }),
@@ -260,7 +267,13 @@ describe('SupplierItemPricesDomainService.findPriceHistory', () => {
 
   function setup(rows: Record<string, unknown>[]) {
     const repository = {
-      findPriceContext: jest.fn().mockResolvedValue({ supplierId: 'sup-1', inventoryItemId: 'item-1', uomId: 'strip' }),
+      findPriceContext: jest.fn().mockResolvedValue({
+        supplierId: 'sup-1',
+        inventoryItemId: 'item-1',
+        uomId: 'strip',
+        uomSymbol: 'strip',
+        uomDecimals: 0,
+      }),
       findPriceHistory: jest.fn().mockResolvedValue(rows),
     };
     return { service: serviceWith(repository), repository };
@@ -412,10 +425,12 @@ describe('SupplierItemPricesDomainService.postQuotationPrices', () => {
     itemLabel: 'Cocoa Powder (pack)',
     currencyCode: 'INR',
     unitPrice: 15800n,
+    contentUomId: null,
+    contentUnitPrice: null,
     mrpId: null,
     schemeBuyQty: null,
     schemeFreeQty: null,
-    scales: [{ fromQty: 100, unitPrice: '15000' }],
+    scales: [{ fromQty: 100, unitPrice: '15000', contentUnitPrice: null }],
   };
   const scope = { purchasingOrgId: 'po-1', siteId: 'site-1' };
 

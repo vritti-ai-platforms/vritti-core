@@ -4,7 +4,7 @@ import { CursorCodec, type KeysetOrderBy, KeysetProcessor, type TableState } fro
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, asc, desc, eq, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } from '@vritti/api-sdk/select';
 import {
   CostCategoryValues,
@@ -50,6 +50,8 @@ export type CreateQuantParams = {
   sourceType?: CostSourceType;
   sourceId?: string;
   skipCostBaseline?: boolean;
+  // How many pieces the quantity is, for an item counted in pieces of its own weight
+  pieces?: number;
 };
 
 export type QuantCostAllocation = {
@@ -58,7 +60,12 @@ export type QuantCostAllocation = {
 };
 
 export type AdjustQuantParams =
-  | { tracking: typeof InventoryTrackingValues.QUANTITY | typeof InventoryTrackingValues.LOT; delta: number }
+  | {
+      tracking: typeof InventoryTrackingValues.QUANTITY | typeof InventoryTrackingValues.LOT;
+      delta: number;
+      // How many pieces the change is, signed, for a quant counted in pieces
+      pieces?: number;
+    }
   | { tracking: typeof InventoryTrackingValues.SERIAL | typeof InventoryTrackingValues.LOT_SERIAL; serials: string[] };
 
 @Injectable()
@@ -172,6 +179,7 @@ export class InventoryItemQuantsDomainService {
       const lotId = params.lotId ?? null;
 
       const supplierId = params.supplierId ?? null;
+      const packUomId = await this.pieceUnitOf(params);
 
       // Merge only into a quant with the SAME supplier and unit cost — either differing ⇒ separate segment.
       const existing = await this.repository.findByItemLocationLotSupplierCost(
@@ -180,6 +188,7 @@ export class InventoryItemQuantsDomainService {
         lotId,
         supplierId,
         params.unitCost,
+        packUomId,
       );
 
       // GR post passes skipCostBaseline: the allocation pass sets quant_cost/value exactly.
@@ -187,7 +196,7 @@ export class InventoryItemQuantsDomainService {
 
       let quant: InventoryItemQuant;
       if (existing) {
-        quant = await this.repository.updateQuantity(existing.id, params.quantity);
+        quant = await this.repository.updateQuantity(existing.id, params.quantity, params.pieces);
         if (baseline > 0n) {
           quant = await this.repository.addQuantCostValue(existing.id, baseline, baseline);
         }
@@ -198,6 +207,8 @@ export class InventoryItemQuantsDomainService {
           lotId,
           supplierId,
           quantity: params.quantity,
+          packUomId,
+          packQty: params.pieces,
           unitCost: params.unitCost,
           costCurrency: params.costCurrency,
           sourceType: params.sourceType,
@@ -284,7 +295,8 @@ export class InventoryItemQuantsDomainService {
       switch (params.tracking) {
         case InventoryTrackingValues.QUANTITY:
         case InventoryTrackingValues.LOT: {
-          const moved = await this.repository.updateQuantity(quantId, params.delta);
+          const moved = await this.repository.updateQuantity(quantId, params.delta, params.pieces);
+          this.assertPiecesMoved(moved, params.pieces);
           let quant = moved;
           // Outflow: decrement value (clears to 0 on final depletion). Inflow (rare): add baseline.
           if (params.delta < 0) {
@@ -494,6 +506,32 @@ export class InventoryItemQuantsDomainService {
   // Removes the costs the given sources booked with their allocations, in the caller's transaction
   async removeCostsBySources(sourceType: CostSourceType, sourceIds: string[]): Promise<void> {
     await this.costsRepository.deleteBySources(sourceType, sourceIds);
+  }
+
+  // Returns the unit new stock is counted in piece by piece, refusing it without its pieces and pieces it has no unit for
+  private async pieceUnitOf(params: CreateQuantParams): Promise<string | null> {
+    const pieceUnitId =
+      params.tracking === InventoryTrackingValues.LOT
+        ? await this.repository.findPieceUnitId(params.inventoryItemId)
+        : undefined;
+    if ((pieceUnitId !== undefined) === (params.pieces !== undefined)) return pieceUnitId ?? null;
+    throw new ConflictException({
+      label: 'Pieces Not Counted',
+      detail: pieceUnitId
+        ? 'This item is counted in pieces of its own weight, so its stock needs how many pieces it is.'
+        : 'This item is not counted in pieces.',
+    });
+  }
+
+  // Refuses a change that would leave a quant counted in pieces with a wrong count; the transaction takes it back
+  private assertPiecesMoved(quant: InventoryItemQuant, pieces: number | undefined): void {
+    if ((quant.packUomId !== null) === (pieces !== undefined)) return;
+    throw new ConflictException({
+      label: 'Pieces Not Counted',
+      detail: quant.packUomId
+        ? 'This stock is counted in pieces of its own weight, so the change needs how many pieces it is.'
+        : 'This stock is not counted in pieces.',
+    });
   }
 
   // Rounds unit_cost × qty to whole minor units (ROUND_HALF_UP).

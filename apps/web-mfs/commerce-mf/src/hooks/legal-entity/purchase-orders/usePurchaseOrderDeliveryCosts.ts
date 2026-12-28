@@ -17,6 +17,7 @@ import {
   removePurchaseOrderDeliveryCost,
   setDeliveryCostReceiptPayee,
   updatePurchaseOrderDeliveryCost,
+  workOutDeliveryCostsAgain,
 } from '@/services/legal-entity/purchase-orders.service';
 import { PURCHASE_ORDER_DELIVERY_COSTS_KEY } from './keys';
 
@@ -53,6 +54,21 @@ export function useUpdatePurchaseOrderDeliveryCost(
   return useMutation<SuccessResponse, AxiosError, UpdatePurchaseOrderDeliveryCostVars>({
     ...options,
     mutationFn: updatePurchaseOrderDeliveryCost,
+    onSuccess: (...args) => {
+      invalidateWrites(queryClient, [Tables.purchaseOrderDeliveryCosts]);
+      options?.onSuccess?.(...args);
+    },
+  });
+}
+
+// Works a purchase order's delivery costs out again with what its items weigh and measure now
+export function useWorkOutDeliveryCostsAgain(
+  options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, string>, 'mutationFn'>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation<SuccessResponse, AxiosError, string>({
+    ...options,
+    mutationFn: workOutDeliveryCostsAgain,
     onSuccess: (...args) => {
       invalidateWrites(queryClient, [Tables.purchaseOrderDeliveryCosts]);
       options?.onSuccess?.(...args);

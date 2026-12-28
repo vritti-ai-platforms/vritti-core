@@ -43,7 +43,7 @@ import type { UpdateOrderChargesDto } from '../dto/request/update-order-charges.
 import type { UpdateOrderItemDto } from '../dto/request/update-order-item.dto';
 import { type OrderEditLock, OrderEditLockValues, orderChargesLock, orderItemsLock } from '../order-editing';
 import { CANCELLED_STATUSES, HANDED_OVER_STATUSES, isOpenToStaff, ORDER_STATUS_TRANSITIONS } from '../order-flow';
-import { lineAmounts, orderTotals } from '../order-totals';
+import { lineAmounts, type OrderLineAmounts, orderTotals } from '../order-totals';
 import { OrdersDomainRepository, type OrderWithState, type SiteInventoryItem } from '../repositories/orders.repository';
 
 @Injectable()
@@ -277,8 +277,9 @@ export class OrdersDomainService {
         lineIds.map(({ lineId, item }) => ({
           orderItemId: lineId,
           inventoryItemId: item.id,
-          uomId: item.uomId,
+          uomId: item.pieceUomId === null ? item.uomId : item.pieceUomId,
           quantity: 1,
+          usualStockQty: item.usualPieceQty,
           inventoryItemName: item.name,
           inventoryItemSku: item.sku,
         })),
@@ -392,6 +393,38 @@ export class OrdersDomainService {
       Object.assign(patch, this.deliveredPatch(order));
     }
     if (Object.keys(patch).length > 0) await this.repository.update(order.id, patch);
+  }
+
+  // Brings an order's lines to what they came to by the weight that left, in the caller's transaction: each line and the
+  // order's total move by the difference given. What an order already paid through the gateway comes to less is owed
+  // back to its customer
+  async applyWeighedAmounts(orderId: string, differences: Map<string, OrderLineAmounts>): Promise<void> {
+    const order = await this.requireOrder(orderId);
+    for (const item of await this.repository.findItemsByOrderId(order.id)) {
+      const difference = differences.get(item.id);
+      if (!difference) continue;
+      await this.repository.updateItem(item.id, {
+        subtotal: item.subtotal + difference.subtotal,
+        taxAmount: item.taxAmount + difference.taxAmount,
+        total: item.total + difference.total,
+      });
+    }
+    await this.applyTotals(order);
+    const lighter = [...differences.values()].reduce((sum, difference) => sum - difference.total, 0n);
+    if (order.paymentIntentId === null || lighter <= 0n) return;
+    await this.repository.update(order.id, { refundDueAmount: order.refundDueAmount + lighter });
+  }
+
+  // Records where the refund of what a paid order came to less stands, in the gateway's words: taken, or refused with the
+  // money still owed
+  async recordPartRefund(orderId: string, refund: { amount: bigint; refused: boolean }): Promise<void> {
+    const order = await this.requireOrder(orderId);
+    await this.repository.update(order.id, {
+      paymentStatus: refund.refused
+        ? OrderPaymentStatusValues.REFUND_FAILED
+        : OrderPaymentStatusValues.PARTIALLY_REFUNDED,
+      refundDueAmount: refund.refused ? refund.amount : 0n,
+    });
   }
 
   // Records that the customer has what the order's delivery brought: the moment, and the money collected at the door

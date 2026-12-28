@@ -16,6 +16,7 @@ import {
   buildPurchaseOrderEmailText,
   ESTIMATED_PRICE_NOTE,
   itemLabel,
+  itemTerms,
   NO_INVOICE_TOTAL,
   type PurchaseOrderEmailData,
   type SupplierEmailData,
@@ -159,7 +160,13 @@ export class PurchaseOrderDocumentsService {
       withoutInvoice,
       totalAmount: withoutInvoice ? null : po.totalAmount,
       items: withoutInvoice
-        ? items.map((item) => ({ ...item, unitPrice: null, totalPrice: null, isEstimatedPrice: false }))
+        ? items.map((item) => ({
+            ...item,
+            unitPrice: null,
+            contentPrice: null,
+            totalPrice: null,
+            isEstimatedPrice: false,
+          }))
         : items,
     };
   }
@@ -361,8 +368,8 @@ export class PurchaseOrderDocumentsService {
       });
 
       const textY = rowY + 7;
-      const mrpText = item.mrp ? ` (MRP ${formatAmount(item.mrp)})` : '';
-      const itemName = truncate(itemLabel(item), colDesc - 16 - font.widthOfTextAtSize(mrpText, 9), 9, font) + mrpText;
+      const terms = itemTerms(item);
+      const itemName = truncate(itemLabel(item), colDesc - 16 - font.widthOfTextAtSize(terms, 9), 9, font) + terms;
       page.drawText(String(index + 1), { x: MARGIN + 8, y: textY, size: 9, font, color: BLACK });
       page.drawText(itemName, { x: MARGIN + colNum + 8, y: textY, size: 9, font, color: BLACK });
 

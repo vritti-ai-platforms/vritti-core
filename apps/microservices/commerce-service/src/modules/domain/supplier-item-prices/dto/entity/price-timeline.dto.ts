@@ -1,7 +1,8 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SupplierPriceSource } from '@/db/schema';
+import { ContentPriceViewDto } from '../../../uom-conversions/dto/entity/content-price-view.dto';
 import type { PriceSpan } from '../../price-timeline';
-import type { PriceWithScales } from '../../repositories/supplier-item-prices.repository';
+import type { PriceWithScalesRow } from '../../repositories/supplier-item-prices.repository';
 import { PriceScaleViewDto } from './supplier-item-price.dto';
 
 // A stretch of days one price is the one a line pays: the most specific in force then
@@ -10,6 +11,8 @@ export class PriceTimelineSpanDto {
   from: string;
   to: string | null;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;
   // The price's quantity breaks, lowest quantity first
@@ -26,12 +29,13 @@ export class PriceTimelineSpanDto {
   siteId: string | null;
   quotationId: string | null;
 
-  static from(span: PriceSpan, price: PriceWithScales): PriceTimelineSpanDto {
+  static from(span: PriceSpan, price: PriceWithScalesRow): PriceTimelineSpanDto {
     const dto = new PriceTimelineSpanDto();
     dto.priceId = span.priceId;
     dto.from = span.from;
     dto.to = span.to;
     dto.unitPrice = CurrencyAmountDto.from(price.unitPrice, price.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(price, price.currencyCode);
     dto.schemeBuyQty = price.schemeBuyQty;
     dto.schemeFreeQty = price.schemeFreeQty;
     dto.scales = price.scales.map((scale) => PriceScaleViewDto.from(scale, price.currencyCode));

@@ -1,6 +1,6 @@
 import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCodeField } from '@vritti/quantum-ui/zod';
-import { type UomMeasure, UomMeasureValues } from './uom-dimensions';
+import { type StandardMeasure, StandardMeasureValues } from './uom-measures';
 
 export const PriceElementKindValues = {
   PRICE: 'PRICE',
@@ -46,30 +46,30 @@ export type PriceScaleBasis = (typeof PriceScaleBasisValues)[keyof typeof PriceS
 
 // The kind of unit an amount of a calculation is per: any unit for an amount per unit, a unit of the organization's
 // weights or volumes for an amount per weight or volume; none for a percent or a fixed amount
-export function unitOfCalculation(calculation: PriceCalculation | undefined): 'ANY' | UomMeasure | undefined {
+export function unitOfCalculation(calculation: PriceCalculation | undefined): 'ANY' | StandardMeasure | undefined {
   switch (calculation) {
     case PriceCalculationValues.AMOUNT_PER_UNIT:
       return 'ANY';
     case PriceCalculationValues.AMOUNT_PER_GROSS_WEIGHT:
     case PriceCalculationValues.AMOUNT_PER_NET_WEIGHT:
-      return UomMeasureValues.WEIGHT;
+      return StandardMeasureValues.WEIGHT;
     case PriceCalculationValues.AMOUNT_PER_VOLUME:
-      return UomMeasureValues.VOLUME;
+      return StandardMeasureValues.VOLUME;
     default:
       return undefined;
   }
 }
 
 // The kind of unit the scales of a scale basis are counted in; none without scales and for scales by value
-export function unitOfScaleBasis(scaleBasis: PriceScaleBasis | undefined): 'ANY' | UomMeasure | undefined {
+export function unitOfScaleBasis(scaleBasis: PriceScaleBasis | undefined): 'ANY' | StandardMeasure | undefined {
   switch (scaleBasis) {
     case PriceScaleBasisValues.QUANTITY:
       return 'ANY';
     case PriceScaleBasisValues.GROSS_WEIGHT:
     case PriceScaleBasisValues.NET_WEIGHT:
-      return UomMeasureValues.WEIGHT;
+      return StandardMeasureValues.WEIGHT;
     case PriceScaleBasisValues.VOLUME:
-      return UomMeasureValues.VOLUME;
+      return StandardMeasureValues.VOLUME;
     default:
       return undefined;
   }

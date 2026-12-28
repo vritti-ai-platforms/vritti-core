@@ -613,7 +613,7 @@ const openTransferDelivery = and(
 );
 
 // What open deliveries to our other sites still need set aside: each line's quantity not yet set aside, in its item's
-// stock unit
+// stock unit, pieces at what the order says one comes to
 const unallocatedTransferLines = () =>
   new QueryBuilder()
     .select(
@@ -622,11 +622,12 @@ const unallocatedTransferLines = () =>
         siteId: sql`${outboundDeliveries.siteId}`,
         onPo: sql`0`,
         requested: sql`0`,
-        committed: sql`${outboundDeliveryItems.quantity} - ${outboundDeliveryItems.allocatedQuantity}`,
+        committed: sql`(${outboundDeliveryItems.quantity} - ${outboundDeliveryItems.allocatedQuantity}) * case when ${outboundDeliveryItems.packUomId} is null then 1 else ${purchaseOrderItems.primaryUomQty} / ${purchaseOrderItems.uomQty} end`,
       }),
     )
     .from(outboundDeliveries)
     .innerJoin(outboundDeliveryItems, eq(outboundDeliveryItems.outboundDeliveryId, outboundDeliveries.id))
+    .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, outboundDeliveryItems.purchaseOrderItemId))
     .where(openTransferDelivery);
 
 // What open deliveries to our other sites hold set aside and has not yet left the site, held or packed

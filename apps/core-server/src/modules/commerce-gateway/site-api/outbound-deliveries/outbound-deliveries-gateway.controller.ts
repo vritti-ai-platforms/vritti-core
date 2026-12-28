@@ -19,6 +19,7 @@ import { UpdateDeliveryPackageMaterialDto } from '@commerce/outbound-deliveries/
 import { UpdateOutboundDeliveryShipmentStatusDto } from '@commerce/outbound-deliveries/dto/request/update-outbound-delivery-shipment-status.dto';
 import { UpdateOutboundDeliveryStatusDto } from '@commerce/outbound-deliveries/dto/request/update-outbound-delivery-status.dto';
 import { VerifyDeliveryAllocationDto } from '@commerce/outbound-deliveries/dto/request/verify-delivery-allocation.dto';
+import { WeighDeliveryAllocationDto } from '@commerce/outbound-deliveries/dto/request/weigh-delivery-allocation.dto';
 import type { CreatedDeliveryPackageMaterialResponseDto } from '@commerce/outbound-deliveries/dto/response/created-delivery-package-material-response.dto';
 import type { CreatedDeliveryPackageResponseDto } from '@commerce/outbound-deliveries/dto/response/created-delivery-package-response.dto';
 import type { OutboundDeliveryNotPackedTableResponseDto } from '@commerce/outbound-deliveries/dto/response/outbound-delivery-not-packed-table-response.dto';
@@ -234,6 +235,19 @@ export class OutboundDeliveriesGatewayController {
     @Body() dto: ChangeDeliveryAllocationDto,
   ): Promise<OutboundDeliveryPickListResponseDto> {
     return this.service.changeAllocation(id, allocationId, dto);
+  }
+
+  // Sets what a pick counted in pieces weighs, before it is packed
+  @Post(':id/allocations/:allocationId/weigh')
+  @RequirePermission(SITE_OUTBOUND_DELIVERIES.edit)
+  @HttpCode(HttpStatus.OK)
+  weighAllocation(
+    @Param('id') id: string,
+    @Param('allocationId') allocationId: string,
+    @Body() dto: WeighDeliveryAllocationDto,
+  ): Promise<OutboundDeliveryPickListResponseDto> {
+    this.logger.log(`POST /commerce-api/site/outbound-deliveries/${id}/allocations/${allocationId}/weigh`);
+    return this.service.weighAllocation(id, allocationId, dto);
   }
 
   // Marks one pick of the delivery checked while packing: by the code scanned off the stock, or by naming the pick

@@ -25,6 +25,26 @@ export type AppLegalEntity = {
   sortOrder: Scalars['Int']['output'];
 };
 
+export type AppSalesChannel = {
+  __typename?: 'AppSalesChannel';
+  code: Scalars['String']['output'];
+  /** The sites that deliver what this channel sells */
+  deliveringSiteIds: Array<Scalars['String']['output']>;
+  id: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type AppSalesOrganization = {
+  __typename?: 'AppSalesOrganization';
+  channels: Array<AppSalesChannel>;
+  code: Scalars['String']['output'];
+  id: Scalars['String']['output'];
+  /** The legal entity that sells through it */
+  legalEntityId: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+};
+
 export type AppSite = {
   __typename?: 'AppSite';
   code: Scalars['String']['output'];
@@ -54,8 +74,10 @@ export type Cart = {
   /** Each gateway the cart can be paid through, with its logo. */
   gatewayLogos: Array<CartGatewayLogo>;
   itemCount: Scalars['Int']['output'];
+  selectedSiteId?: Maybe<Scalars['ID']['output']>;
   sites: Array<CartSite>;
   subtotal: Money;
+  unassignedItems: Array<CartItem>;
 };
 
 export type CartCheckout = {
@@ -103,19 +125,18 @@ export type CartSite = {
 
 export type CatalogListing = {
   __typename?: 'CatalogListing';
-  attributes: Array<VariantFacet>;
   code: Scalars['String']['output'];
-  dimensions: Array<VariantFacet>;
   id: Scalars['ID']['output'];
   name: Scalars['String']['output'];
   price: Money;
+  properties: Array<ListingProperty>;
 };
 
 export type CatalogListingDetail = {
   __typename?: 'CatalogListingDetail';
-  /** Only axes and values an available sibling carries — never an option the shop cannot fulfil */
-  axes: Array<VariantAxis>;
   listing: CatalogListing;
+  /** Only options and values an available sibling has — never one the shop cannot fulfil */
+  variantOptions: Array<VariantOption>;
 };
 
 export type CatalogListings = {
@@ -223,24 +244,20 @@ export type CreateInventoryItemLocationInput = {
 
 export type CreateInventoryItemUomConversionInput = {
   primaryUomQty: Scalars['Int']['input'];
+  sizeKind?: InputMaybe<Scalars['String']['input']>;
+  tolerancePercent?: InputMaybe<Scalars['Float']['input']>;
   uomId: Scalars['String']['input'];
   uomQty: Scalars['Int']['input'];
 };
 
-export type CreateUomDimensionInput = {
-  code: Scalars['String']['input'];
-  description?: InputMaybe<Scalars['String']['input']>;
-  isPhysical?: InputMaybe<Scalars['Boolean']['input']>;
-  name: Scalars['String']['input'];
-};
-
 export type CreateUomInput = {
-  allowDecimal: Scalars['Boolean']['input'];
   baseUnitId?: InputMaybe<Scalars['ID']['input']>;
   baseUomQty?: InputMaybe<Scalars['Int']['input']>;
-  dimensionId: Scalars['ID']['input'];
+  decimals: Scalars['Int']['input'];
+  measure?: InputMaybe<Scalars['String']['input']>;
   name: Scalars['String']['input'];
   symbol: Scalars['String']['input'];
+  unCode?: InputMaybe<Scalars['String']['input']>;
   uomQty?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -275,11 +292,6 @@ export type FeedSortInput = {
   direction: Scalars['String']['input'];
   field: Scalars['String']['input'];
 };
-
-export enum FilterKind {
-  Attribute = 'ATTRIBUTE',
-  Dimension = 'DIMENSION',
-}
 
 export type GoodsReceipt = {
   __typename?: 'GoodsReceipt';
@@ -376,6 +388,8 @@ export type InventoryItemLedgerEntry = {
   createdAt: Scalars['String']['output'];
   id: Scalars['ID']['output'];
   notes?: Maybe<Scalars['String']['output']>;
+  packQty?: Maybe<Scalars['Int']['output']>;
+  packUomSymbol?: Maybe<Scalars['String']['output']>;
   quantity: Scalars['Float']['output'];
   referenceId?: Maybe<Scalars['ID']['output']>;
   referenceType?: Maybe<Scalars['String']['output']>;
@@ -424,6 +438,7 @@ export type InventoryItemPageInfo = {
 
 export type InventoryItemQuant = {
   __typename?: 'InventoryItemQuant';
+  availablePackQty?: Maybe<Scalars['Int']['output']>;
   availableQuantity: Scalars['Float']['output'];
   createdAt: Scalars['String']['output'];
   expiryDate?: Maybe<Scalars['String']['output']>;
@@ -434,6 +449,8 @@ export type InventoryItemQuant = {
   lotId?: Maybe<Scalars['ID']['output']>;
   lotNumber?: Maybe<Scalars['String']['output']>;
   manufacturingDate?: Maybe<Scalars['String']['output']>;
+  packQty?: Maybe<Scalars['Int']['output']>;
+  packUomSymbol?: Maybe<Scalars['String']['output']>;
   quantity: Scalars['Float']['output'];
   reservedQuantity: Scalars['Float']['output'];
 };
@@ -526,8 +543,10 @@ export type InventoryItemUomConversion = {
   id: Scalars['ID']['output'];
   inventoryItemId: Scalars['ID']['output'];
   primaryUomQty: Scalars['Int']['output'];
+  sizeKind: Scalars['String']['output'];
   toPrimaryConversionFactor: Scalars['Float']['output'];
   toUomConversionFactor: Scalars['Float']['output'];
+  tolerancePercent?: Maybe<Scalars['Float']['output']>;
   uomId: Scalars['ID']['output'];
   uomName: Scalars['String']['output'];
   uomQty: Scalars['Int']['output'];
@@ -535,22 +554,44 @@ export type InventoryItemUomConversion = {
   updatedAt: Scalars['String']['output'];
 };
 
+/** One property the listings can be filtered by, with the control its type calls for */
 export type ListingFilter = {
   __typename?: 'ListingFilter';
   code: Scalars['String']['output'];
-  /** Ordering and presentation only — both kinds filter identically */
-  kind: FilterKind;
+  /** Whether products come in several values of it; these filters come first */
+  isVariant: Scalars['Boolean']['output'];
+  /** NUMBER or DATE: the largest or latest value on sale */
+  max?: Maybe<Scalars['String']['output']>;
+  /** NUMBER or DATE: the smallest or earliest value on sale */
+  min?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
   sortOrder: Scalars['Int']['output'];
+  /** VALUE_LIST: pick values. NUMBER: a range or values. BOOLEAN: yes or no. DATE: a date range. */
+  type: PropertyType;
+  /** NUMBER in a unit group: the unit min, max and a range sent back are in */
+  unit?: Maybe<PropertyUnit>;
   values: Array<ListingFilterValue>;
 };
 
 export type ListingFilterValue = {
   __typename?: 'ListingFilterValue';
-  code: Scalars['String']['output'];
-  /** Listings carrying this value. Zero renders disabled rather than hidden. */
+  /** Listings showing this value. Zero renders disabled rather than hidden. */
   count: Scalars['Int']['output'];
+  /** What FilterInput.values names this value by */
+  key: Scalars['String']['output'];
+  label: Scalars['String']['output'];
+};
+
+/** One property a listing shows, with the value or values it has */
+export type ListingProperty = {
+  __typename?: 'ListingProperty';
+  code: Scalars['String']['output'];
+  /** Whether the product comes in several values of it, one per variant */
+  isVariant: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+  type: PropertyType;
+  values: Array<PropertyValue>;
 };
 
 export type LookupOrganization = {
@@ -607,24 +648,26 @@ export type Mutation = {
   createInventoryItemLocation: InventoryItemLocation;
   createInventoryItemUomConversion: InventoryItemUomConversion;
   createUom: Uom;
-  createUomDimension: UomDimension;
+  createUomMeasure: UomMeasure;
   deleteCostCategory: MutationResult;
   deleteInventoryItem: MutationResult;
   deleteInventoryItemLocation: MutationResult;
   deleteInventoryItemUomConversion: MutationResult;
   deleteUom: MutationResult;
-  deleteUomDimension: MutationResult;
+  deleteUomMeasure: MutationResult;
   mobileLogin: MobileAuthSession;
   mobileLogout: MessageResponse;
   mobileRefreshTokens: MobileTokens;
   revokeAllSessions: MessageResponse;
   revokeSession: MessageResponse;
+  turnOffUom: MutationResult;
+  turnOnUom: MutationResult;
   updateCostCategory: CostCategory;
   updateInventoryItem: InventoryItem;
   updateInventoryItemLocation: MutationResult;
   updateInventoryItemUomConversion: MutationResult;
   updateUom: Uom;
-  updateUomDimension: UomDimension;
+  updateUomMeasure: MutationResult;
 };
 
 export type MutationChangePasswordArgs = {
@@ -653,8 +696,8 @@ export type MutationCreateUomArgs = {
   input: CreateUomInput;
 };
 
-export type MutationCreateUomDimensionArgs = {
-  input: CreateUomDimensionInput;
+export type MutationCreateUomMeasureArgs = {
+  input: UomMeasureInput;
 };
 
 export type MutationDeleteCostCategoryArgs = {
@@ -677,7 +720,7 @@ export type MutationDeleteUomArgs = {
   id: Scalars['ID']['input'];
 };
 
-export type MutationDeleteUomDimensionArgs = {
+export type MutationDeleteUomMeasureArgs = {
   id: Scalars['ID']['input'];
 };
 
@@ -691,6 +734,14 @@ export type MutationMobileRefreshTokensArgs = {
 
 export type MutationRevokeSessionArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+export type MutationTurnOffUomArgs = {
+  unCode: Scalars['String']['input'];
+};
+
+export type MutationTurnOnUomArgs = {
+  unCode: Scalars['String']['input'];
 };
 
 export type MutationUpdateCostCategoryArgs = {
@@ -718,9 +769,9 @@ export type MutationUpdateUomArgs = {
   input: UpdateUomInput;
 };
 
-export type MutationUpdateUomDimensionArgs = {
+export type MutationUpdateUomMeasureArgs = {
   id: Scalars['ID']['input'];
-  input: UpdateUomDimensionInput;
+  input: UomMeasureInput;
 };
 
 export type MutationResult = {
@@ -746,11 +797,13 @@ export type PartyAddress = {
   __typename?: 'PartyAddress';
   city?: Maybe<Scalars['String']['output']>;
   countryCode: Scalars['String']['output'];
+  dependentLocality?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   isDefault: Scalars['Boolean']['output'];
   line1: Scalars['String']['output'];
   line2?: Maybe<Scalars['String']['output']>;
   postalCode?: Maybe<Scalars['String']['output']>;
+  /** The region as the country's list stores it */
   region?: Maybe<Scalars['String']['output']>;
 };
 
@@ -843,12 +896,44 @@ export type Profile = {
   timezone: Scalars['String']['output'];
 };
 
+export enum PropertyType {
+  Boolean = 'BOOLEAN',
+  Date = 'DATE',
+  Number = 'NUMBER',
+  Text = 'TEXT',
+  ValueList = 'VALUE_LIST',
+}
+
+export type PropertyUnit = {
+  __typename?: 'PropertyUnit';
+  name: Scalars['String']['output'];
+  symbol: Scalars['String']['output'];
+};
+
+/** One value of a property. The typed fields are set for the property type they belong to. */
+export type PropertyValue = {
+  __typename?: 'PropertyValue';
+  /** NUMBER: its size in the base unit of its unit group */
+  baseNumber?: Maybe<Scalars['String']['output']>;
+  /** BOOLEAN: yes or no */
+  boolean?: Maybe<Scalars['Boolean']['output']>;
+  /** DATE: the date, YYYY-MM-DD */
+  date?: Maybe<Scalars['String']['output']>;
+  /** What a filter names the value by: a list entry's code, a number's size in the base unit of its unit group, true or false, or the date */
+  key: Scalars['String']['output'];
+  /** The value as shown, e.g. 250 g */
+  label: Scalars['String']['output'];
+  /** NUMBER: the figure as entered, a decimal string */
+  number?: Maybe<Scalars['String']['output']>;
+  /** NUMBER in a unit group: the unit it was entered in */
+  unit?: Maybe<PropertyUnit>;
+};
+
 export type Query = {
   __typename?: 'Query';
   categoriesOptions: SelectOptions;
   costCategories: Array<CostCategory>;
   costCategoriesOptions: SelectOptions;
-  customersOptions: SelectOptions;
   goodsReceipt: GoodsReceipt;
   goodsReceiptsFeed: GoodsReceiptConnection;
   inventoryItem: InventoryItem;
@@ -876,10 +961,9 @@ export type Query = {
   taxClassesOptions: SelectOptions;
   taxGroupsOptions: SelectOptions;
   uom: Uom;
-  uomDimension: UomDimension;
-  uomDimensions: Array<UomDimension>;
+  uomMeasures: Array<UomMeasure>;
   uomOptions: SelectOptions;
-  uomsFeed: UomConnection;
+  uoms: Array<Uom>;
   usersOptions: SelectOptions;
 };
 
@@ -892,10 +976,6 @@ export type QueryCostCategoriesArgs = {
 };
 
 export type QueryCostCategoriesOptionsArgs = {
-  input?: InputMaybe<SelectOptionsInput>;
-};
-
-export type QueryCustomersOptionsArgs = {
   input?: InputMaybe<SelectOptionsInput>;
 };
 
@@ -1030,25 +1110,14 @@ export type QueryUomArgs = {
   id: Scalars['ID']['input'];
 };
 
-export type QueryUomDimensionArgs = {
-  id: Scalars['ID']['input'];
-};
-
-export type QueryUomDimensionsArgs = {
-  search?: InputMaybe<Scalars['String']['input']>;
-};
-
 export type QueryUomOptionsArgs = {
-  baseOnly?: InputMaybe<Scalars['Boolean']['input']>;
-  derivedOnly?: InputMaybe<Scalars['Boolean']['input']>;
-  dimensionId?: InputMaybe<Scalars['ID']['input']>;
   input?: InputMaybe<SelectOptionsInput>;
+  kind?: InputMaybe<Scalars['String']['input']>;
+  measureId?: InputMaybe<Scalars['ID']['input']>;
 };
 
-export type QueryUomsFeedArgs = {
-  after?: InputMaybe<Scalars['String']['input']>;
-  dimensionId: Scalars['ID']['input'];
-  first?: InputMaybe<Scalars['Int']['input']>;
+export type QueryUomsArgs = {
+  measure?: InputMaybe<Scalars['String']['input']>;
 };
 
 export type QueryUsersOptionsArgs = {
@@ -1118,48 +1187,45 @@ export type SupplierUnitPrice = {
 
 export type Uom = {
   __typename?: 'Uom';
+  baseOffset?: Maybe<Scalars['Float']['output']>;
+  baseSymbol?: Maybe<Scalars['String']['output']>;
   baseUnitId?: Maybe<Scalars['ID']['output']>;
-  baseUnitSymbol?: Maybe<Scalars['String']['output']>;
-  baseUomQty: Scalars['Int']['output'];
-  canDelete: Scalars['Boolean']['output'];
-  canEdit: Scalars['Boolean']['output'];
-  createdAt: Scalars['String']['output'];
-  dimensionId: Scalars['ID']['output'];
-  id: Scalars['ID']['output'];
+  baseUomQty: Scalars['Float']['output'];
+  decimals: Scalars['Int']['output'];
+  id?: Maybe<Scalars['ID']['output']>;
+  isMain: Scalars['Boolean']['output'];
+  isOn: Scalars['Boolean']['output'];
+  isStandard: Scalars['Boolean']['output'];
+  isUsed: Scalars['Boolean']['output'];
+  measureId?: Maybe<Scalars['ID']['output']>;
   name: Scalars['String']['output'];
+  ownTwin?: Maybe<UomOwnTwin>;
   symbol: Scalars['String']['output'];
-  uomQty: Scalars['Int']['output'];
+  unCode?: Maybe<Scalars['String']['output']>;
+  uomQty: Scalars['Float']['output'];
 };
 
-export type UomConnection = {
-  __typename?: 'UomConnection';
-  edges: Array<UomEdge>;
-  pageInfo: UomPageInfo;
-};
-
-export type UomDimension = {
-  __typename?: 'UomDimension';
-  canDelete?: Maybe<Scalars['Boolean']['output']>;
-  canEdit?: Maybe<Scalars['Boolean']['output']>;
-  code: Scalars['String']['output'];
-  createdAt: Scalars['String']['output'];
-  description?: Maybe<Scalars['String']['output']>;
-  id: Scalars['ID']['output'];
-  isPhysical: Scalars['Boolean']['output'];
+export type UomMeasure = {
+  __typename?: 'UomMeasure';
+  canDelete: Scalars['Boolean']['output'];
+  id?: Maybe<Scalars['ID']['output']>;
+  key: Scalars['ID']['output'];
+  mainUnitSymbol?: Maybe<Scalars['String']['output']>;
   name: Scalars['String']['output'];
-  updatedAt: Scalars['String']['output'];
+  standardCode?: Maybe<Scalars['String']['output']>;
+  unitsOn: Scalars['Int']['output'];
 };
 
-export type UomEdge = {
-  __typename?: 'UomEdge';
-  cursor: Scalars['String']['output'];
-  node: Uom;
+export type UomMeasureInput = {
+  name: Scalars['String']['input'];
 };
 
-export type UomPageInfo = {
-  __typename?: 'UomPageInfo';
-  endCursor?: Maybe<Scalars['String']['output']>;
-  hasNextPage: Scalars['Boolean']['output'];
+export type UomOwnTwin = {
+  __typename?: 'UomOwnTwin';
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  sameSize: Scalars['Boolean']['output'];
+  symbol: Scalars['String']['output'];
 };
 
 export type UpdateCostCategoryInput = {
@@ -1185,21 +1251,17 @@ export type UpdateInventoryItemLocationInput = {
 
 export type UpdateInventoryItemUomConversionInput = {
   primaryUomQty: Scalars['Int']['input'];
+  sizeKind?: InputMaybe<Scalars['String']['input']>;
+  tolerancePercent?: InputMaybe<Scalars['Float']['input']>;
   uomQty: Scalars['Int']['input'];
 };
 
-export type UpdateUomDimensionInput = {
-  code?: InputMaybe<Scalars['String']['input']>;
-  description?: InputMaybe<Scalars['String']['input']>;
-  isPhysical?: InputMaybe<Scalars['Boolean']['input']>;
-  name?: InputMaybe<Scalars['String']['input']>;
-};
-
 export type UpdateUomInput = {
-  allowDecimal?: InputMaybe<Scalars['Boolean']['input']>;
   baseUomQty?: InputMaybe<Scalars['Int']['input']>;
+  decimals?: InputMaybe<Scalars['Int']['input']>;
   name?: InputMaybe<Scalars['String']['input']>;
   symbol?: InputMaybe<Scalars['String']['input']>;
+  unCode?: InputMaybe<Scalars['String']['input']>;
   uomQty?: InputMaybe<Scalars['Int']['input']>;
 };
 
@@ -1212,34 +1274,22 @@ export type UserSession = {
   sessionId: Scalars['ID']['output'];
 };
 
-export type VariantAxis = {
-  __typename?: 'VariantAxis';
-  /** The dimension code, e.g. pack-size */
-  code: Scalars['String']['output'];
-  name: Scalars['String']['output'];
-  options: Array<VariantOption>;
-  sortOrder: Scalars['Int']['output'];
-};
-
-export type VariantFacet = {
-  __typename?: 'VariantFacet';
-  code: Scalars['String']['output'];
-  label: Scalars['String']['output'];
-  values: Array<VariantFacetValue>;
-};
-
-export type VariantFacetValue = {
-  __typename?: 'VariantFacetValue';
-  code: Scalars['String']['output'];
-  value: Scalars['String']['output'];
-};
-
+/** One property a product comes in several values of, e.g. Pack Size */
 export type VariantOption = {
   __typename?: 'VariantOption';
+  /** The property code, e.g. pack-size */
   code: Scalars['String']['output'];
   name: Scalars['String']['output'];
+  sortOrder: Scalars['Int']['output'];
+  type: PropertyType;
+  values: Array<VariantOptionValue>;
+};
+
+export type VariantOptionValue = {
+  __typename?: 'VariantOptionValue';
   selected: Scalars['Boolean']['output'];
-  /** The sibling this option leads to, holding every other axis where it is. Null when that combination is not sold here — render it disabled rather than hiding it, or the range looks smaller than it is. */
+  value: PropertyValue;
+  /** The sibling that has this value while holding every other option where it is. Null when that combination is not sold here — render it disabled rather than hiding it, or the range looks smaller than it is. */
   variantCode?: Maybe<Scalars['String']['output']>;
 };
 

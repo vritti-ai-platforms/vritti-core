@@ -21,6 +21,7 @@ interface LotsTableProps {
   binding: GoodsReceiptsBinding;
   goodsReceiptId: string;
   itemId: string;
+  inventoryItemId: string;
   isDraft: boolean;
   uomSymbol: string;
   orderedMrp: CurrencyValue | null;
@@ -32,6 +33,7 @@ export const LotsTable: React.FC<LotsTableProps> = ({
   binding,
   goodsReceiptId,
   itemId,
+  inventoryItemId,
   isDraft,
   uomSymbol,
   orderedMrp,
@@ -131,6 +133,7 @@ export const LotsTable: React.FC<LotsTableProps> = ({
         binding={binding}
         goodsReceiptId={goodsReceiptId}
         itemId={itemId}
+        inventoryItemId={inventoryItemId}
         orderedMrp={orderedMrp}
         handle={addLotDialog}
       />

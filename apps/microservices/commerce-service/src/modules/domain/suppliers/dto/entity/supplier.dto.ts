@@ -84,6 +84,7 @@ export class InventoryItemSupplierDto {
   validTo: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
+  orderMultiple: number | null;
   unitPrice: CurrencyAmountDto | null;
   schemeBuyQty: number | null;
   schemeFreeQty: number | null;

@@ -1,9 +1,10 @@
 import { sql } from '@vritti/api-sdk/drizzle-orm';
-import { bigint, check, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
+import { bigint, check, decimal, index, timestamp, unique, uuid, varchar } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { inventoryItemLots } from './inventory-item-lots';
 import { stockAdjustments } from './stock-adjustments';
+import { uom } from './uom';
 
 export const stockAdjustmentLots = commerceSchema.table(
   'stock_adjustment_lots',
@@ -19,6 +20,9 @@ export const stockAdjustmentLots = commerceSchema.table(
     expiryDate: timestamp('expiry_date', { withTimezone: true, mode: 'string' }).notNull(),
     resolvedLotId: uuid('resolved_lot_id').references(() => inventoryItemLots.id, { onDelete: 'set null' }),
     mrp: bigint('mrp', { mode: 'bigint' }),
+    uomId: uuid('uom_id').references(() => uom.id, { onDelete: 'restrict' }),
+    uomQty: decimal('uom_qty', { precision: 12, scale: 3, mode: 'number' }),
+    primaryUomQty: decimal('primary_uom_qty', { precision: 12, scale: 3, mode: 'number' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -32,6 +36,12 @@ export const stockAdjustmentLots = commerceSchema.table(
     check(
       'ck_stock_adjustment_lots_expiry_after_mfg',
       sql`${table.manufacturingDate} IS NULL OR ${table.expiryDate} > ${table.manufacturingDate}`,
+    ),
+    // What the batch was measured at is given whole or not at all
+    check(
+      'stock_adjustment_lots_size_chk',
+      sql`(${table.uomId} IS NULL AND ${table.uomQty} IS NULL AND ${table.primaryUomQty} IS NULL)
+        OR (${table.uomId} IS NOT NULL AND ${table.uomQty} > 0 AND ${table.primaryUomQty} > 0)`,
     ),
     ...scopeFromOwnerPolicies({ owner: stockAdjustments, fk: table.stockAdjustmentId, ownerIs: 'siteDocument' }),
   ],

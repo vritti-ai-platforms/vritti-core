@@ -19,7 +19,7 @@ import {
 import { type CommandOptions, useSupplierCommand } from './command';
 import { PO_SUPPLIER_ITEMS_TABLE_KEY } from './keys';
 
-// Sets a supplier item's own lead time and minimum order in the purchasing organization
+// Sets a supplier item's own lead time and order quantities in the purchasing organization
 export function useSetSupplierItem(
   supplierId: string,
   itemId: string,
@@ -42,7 +42,7 @@ export function useSupplierItemsTable(supplierId: string) {
   });
 }
 
-// Sets the supplier's items' own lead time or minimum order, for every site or one site
+// Sets the supplier's items' own lead time or order quantities, for every site or one site
 export function useBulkSetSupplierItems(
   supplierId: string,
   options?: CommandOptions<SuccessResponse, BulkSetSupplierItemPurchasingDataPayload>,

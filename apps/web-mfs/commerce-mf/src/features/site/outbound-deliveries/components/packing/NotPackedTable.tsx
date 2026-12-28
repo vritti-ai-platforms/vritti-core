@@ -3,7 +3,7 @@ import { SITE_OUTBOUND_DELIVERIES } from '@vritti/commerce-permissions/outbound-
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { ArrowLeftRight, PartyPopper, ScanBarcode } from 'lucide-react';
+import { ArrowLeftRight, PartyPopper, Scale, ScanBarcode } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
@@ -20,6 +20,7 @@ import {
   outboundDeliveryPickLocations,
 } from '@/schemas/outbound-deliveries';
 import { ChangeOutboundDeliveryPickDialog } from '../../forms/packing/ChangeOutboundDeliveryPickDialog';
+import { WeighOutboundDeliveryPickDialog } from '../../forms/packing/WeighOutboundDeliveryPickDialog';
 import { amountText } from '../outbound-delivery-packing';
 
 interface NotPackedTableProps {
@@ -109,6 +110,11 @@ export const NotPackedTable: React.FC<NotPackedTableProps> = ({
           <span className="tabular-nums">
             {amountText(fmt, row.original.leftQuantity, row.original.uomSymbol)}
             <span className="text-muted-foreground"> of {fmt.number(row.original.quantity).primary}</span>
+            {row.original.weighedQuantity !== null && (
+              <Typography variant="caption" intent="muted">
+                {amountText(fmt, row.original.weighedQuantity, row.original.weighedUomSymbol)}
+              </Typography>
+            )}
           </span>
         ),
       },
@@ -137,6 +143,25 @@ export const NotPackedTable: React.FC<NotPackedTableProps> = ({
                   onClick: () =>
                     target &&
                     verifyMutation.mutate({ id: deliveryId, allocationId: entry.allocationId, packageId: target.id }),
+                },
+                {
+                  id: 'weigh',
+                  icon: Scale,
+                  label: 'Weigh',
+                  permission: SITE_OUTBOUND_DELIVERIES.edit,
+                  hidden: entry.weighedQuantity === null,
+                  dialog: {
+                    title: `Weigh ${entry.name}`,
+                    description: `${amountText(fmt, entry.quantity, entry.uomSymbol)}${entry.lotNumber ? ` of lot ${entry.lotNumber}` : ''}`,
+                    content: (close) => (
+                      <WeighOutboundDeliveryPickDialog
+                        deliveryId={deliveryId}
+                        pick={entry}
+                        onSuccess={close}
+                        onCancel={close}
+                      />
+                    ),
+                  },
                 },
                 {
                   id: 'change',

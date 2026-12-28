@@ -14,13 +14,17 @@ import { type TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
 import { and, eq, gte, inArray, isNull, lte, or, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { addDays, format, formatISO, parseISO, subDays } from 'date-fns';
 import {
+  type ContentPrice,
+  type ContentPriceColumns,
   type NewSupplierItemPrice,
+  NO_CONTENT_PRICE,
+  overDecimals,
   type SupplierItemPrice,
   type SupplierPriceScale,
   type SupplierPriceSource,
@@ -59,13 +63,14 @@ import {
   type PriceStartingOnRow,
   type PriceStratum,
   type PriceWithScales,
+  type PriceWithScalesRow,
   type RankedPrice,
   SupplierItemPricesDomainRepository,
 } from '../repositories/supplier-item-prices.repository';
 import { type ScaleInput, storedScales } from './price-scales';
 
 // One quoted line as it lands in a stratum, already resolved to the supplier's item
-export interface QuotationPriceLine {
+export interface QuotationPriceLine extends ContentPriceColumns {
   supplierItemId: string;
   itemLabel: string;
   currencyCode: string;
@@ -92,13 +97,14 @@ export interface PostedQuotationPrice {
 // `lastOrder` then names the order
 export type OrderLinePrice = Pick<
   SupplierItemPrice,
-  'unitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty'
+  'unitPrice' | 'contentUomId' | 'contentUnitPrice' | 'currencyCode' | 'schemeBuyQty' | 'schemeFreeQty'
 > & {
+  contentUomSymbol: string | null;
   scales: SupplierPriceScale[];
   lastOrder: LastOrderRefDto | null;
 };
 
-export interface AddSupplierItemPriceInput {
+export interface AddSupplierItemPriceInput extends ContentPriceColumns {
   unitPrice: bigint;
   // One of the supplier's currencies
   currencyCode: string;
@@ -160,15 +166,20 @@ export class SupplierItemPricesDomainService {
 
   // Adds a validity-dated price of a purchasing organization, for all its sites or for one and for one MRP or any,
   // delimiting the open row of that stratum (SAP ME11)
-  async addPrice(dto: AddSupplierItemPriceDto, scope: PriceScope): Promise<CreateResponseDto<SupplierItemPriceDto>> {
+  async addPrice(
+    dto: AddSupplierItemPriceDto & { contentPrice: ContentPrice | null },
+    scope: PriceScope,
+  ): Promise<CreateResponseDto<SupplierItemPriceDto>> {
     const stratum: PriceStratum = { ...scope, mrpId: dto.mrpId ?? null };
     const context = await this.requirePriceContext(dto.supplierItemId);
+    SupplierItemPricesDomainService.assertQuantitiesFit(context, dto);
     const currencies = await this.requireOrderCurrencies(context.supplierId, stratum.purchasingOrgId);
     SupplierItemPricesDomainService.assertSupplierCurrency(currencies, dto.unitPrice.currency, 'unitPrice');
     if (dto.mrpId) await this.assertMrpMatches(dto.mrpId, context, dto.unitPrice.currency);
     const data: AddSupplierItemPriceInput = {
       unitPrice: majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice'),
       currencyCode: dto.unitPrice.currency,
+      ...SupplierItemPricesDomainService.contentColumns(dto.contentPrice),
       schemeBuyQty: dto.schemeBuyQty,
       schemeFreeQty: dto.schemeFreeQty,
       scales: SupplierItemPricesDomainService.scalesOf(dto.scales, dto.unitPrice.currency),
@@ -177,12 +188,19 @@ export class SupplierItemPricesDomainService {
       note: dto.note,
     };
     const row = await this.applyPriceInsert(stratum, dto.supplierItemId, data);
-    return { success: true, message: 'Price added successfully.', data: SupplierItemPriceDto.from(row) };
+    return {
+      success: true,
+      message: 'Price added successfully.',
+      data: SupplierItemPriceDto.from({ ...row, contentUomSymbol: dto.contentPrice ? dto.contentPrice.symbol : null }),
+    };
   }
 
   // Updates a price row — only the end date of one in force, unless the caller may change it; its MRP is part of what
   // the price is for, so it stays
-  async updatePrice(dto: UpdateSupplierItemPriceDto, may: PriceChangeRights = {}): Promise<SuccessResponseDto> {
+  async updatePrice(
+    dto: UpdateSupplierItemPriceDto & { contentPrice: ContentPrice | null },
+    may: PriceChangeRights = {},
+  ): Promise<SuccessResponseDto> {
     const existing = await this.repository.findPriceById(dto.id);
     if (!existing) throw new NotFoundException('Price not found.');
     SupplierItemPricesDomainService.assertNotFromQuotation(existing);
@@ -216,6 +234,7 @@ export class SupplierItemPricesDomainService {
 
     const update: Partial<NewSupplierItemPrice> = {};
     const context = await this.requirePriceContext(existing.supplierItemId);
+    SupplierItemPricesDomainService.assertQuantitiesFit(context, dto);
     if (dto.unitPrice !== undefined) {
       SupplierItemPricesDomainService.assertSupplierCurrency(
         await this.requireOrderCurrencies(context.supplierId, existing.purchasingOrganizationId),
@@ -224,7 +243,9 @@ export class SupplierItemPricesDomainService {
       );
       update.unitPrice = majorToMinor(dto.unitPrice.value, dto.unitPrice.currency, 'unitPrice');
       update.currencyCode = dto.unitPrice.currency;
+      Object.assign(update, SupplierItemPricesDomainService.contentColumns(dto.contentPrice));
     }
+    SupplierItemPricesDomainService.assertBreaksPricedAlike(existing, dto);
     if (update.currencyCode && existing.mrpId) {
       await this.assertMrpMatches(existing.mrpId, context, update.currencyCode);
     }
@@ -285,6 +306,19 @@ export class SupplierItemPricesDomainService {
       });
     }
     return posted;
+  }
+
+  // Returns the item and unit a supplier item is priced in
+  async findPricedUnit(supplierItemId: string): Promise<{ inventoryItemId: string; uomId: string }> {
+    const { inventoryItemId, uomId } = await this.requirePriceContext(supplierItemId);
+    return { inventoryItemId, uomId };
+  }
+
+  // Returns the item and unit a price is for
+  async findUnitOfPrice(id: string): Promise<{ inventoryItemId: string; uomId: string }> {
+    const price = await this.repository.findPriceById(id);
+    if (!price) throw new NotFoundException('Price not found.');
+    return this.findPricedUnit(price.supplierItemId);
   }
 
   // Returns a single price row as a DTO, or null when it does not exist
@@ -692,6 +726,8 @@ export class SupplierItemPricesDomainService {
       siteId: stratum.siteId,
       supplierItemId,
       unitPrice: data.unitPrice,
+      contentUomId: data.contentUomId,
+      contentUnitPrice: data.contentUnitPrice,
       currencyCode: data.currencyCode,
       mrpId: stratum.mrpId,
       schemeBuyQty: data.schemeBuyQty,
@@ -737,6 +773,8 @@ export class SupplierItemPricesDomainService {
       siteId: stratum.siteId,
       supplierItemId: line.supplierItemId,
       unitPrice: line.unitPrice,
+      contentUomId: line.contentUomId,
+      contentUnitPrice: line.contentUnitPrice,
       currencyCode: line.currencyCode,
       mrpId: stratum.mrpId,
       schemeBuyQty: line.schemeBuyQty,
@@ -748,6 +786,36 @@ export class SupplierItemPricesDomainService {
     });
     await this.repository.setScales(row, line.scales);
     return row;
+  }
+
+  // A price's columns for what it charges for the content, both empty for a price of the goods themselves
+  private static contentColumns(contentPrice: ContentPrice | null): ContentPriceColumns {
+    return contentPrice
+      ? { contentUomId: contentPrice.uomId, contentUnitPrice: contentPrice.unitPrice }
+      : NO_CONTENT_PRICE;
+  }
+
+  // Refuses leaving a price for the content with quantity breaks for the goods, or the other way round
+  private static assertBreaksPricedAlike(
+    existing: Pick<PriceWithScales, 'contentUnitPrice' | 'scales'>,
+    dto: { unitPrice?: unknown; scales?: unknown[]; contentPrice: ContentPrice | null },
+  ): void {
+    const byContent = existing.contentUnitPrice !== null;
+    const isBasisChange = dto.unitPrice !== undefined && (dto.contentPrice !== null) !== byContent;
+    if (isBasisChange && dto.scales === undefined && existing.scales.length > 0) {
+      throw new BadRequestException({
+        label: 'Quantity Breaks Priced Differently',
+        detail: 'The price and its quantity breaks are for the same thing. Give the breaks again with the new price.',
+        errors: [{ field: 'scales', message: 'Give them again' }],
+      });
+    }
+    if (byContent && dto.scales !== undefined && dto.scales.length > 0 && dto.unitPrice === undefined) {
+      throw new BadRequestException({
+        label: 'Price Required',
+        detail: 'This price is for the content. Give it again with its quantity breaks.',
+        errors: [{ field: 'unitPrice', message: 'Give it with the breaks' }],
+      });
+    }
   }
 
   // Returns the earlier of two end dates, an open end being the latest
@@ -792,6 +860,25 @@ export class SupplierItemPricesDomainService {
         errors: [{ field, message: "Not one of the supplier's currencies" }],
       });
     }
+  }
+
+  // Refuses scheme quantities and quantity breaks with more decimals than the supplier item's unit takes
+  private static assertQuantitiesFit(
+    { uomSymbol, uomDecimals }: PriceContext,
+    entered: Pick<UpdateSupplierItemPriceDto, 'schemeBuyQty' | 'schemeFreeQty' | 'scales'>,
+  ): void {
+    const errors = overDecimals(
+      [
+        { field: 'schemeBuyQty', quantity: entered.schemeBuyQty },
+        { field: 'schemeFreeQty', quantity: entered.schemeFreeQty },
+        ...(entered.scales ?? []).map((scale, index) => ({
+          field: `scales.${index}.fromQty`,
+          quantity: scale.fromQty,
+        })),
+      ],
+      { symbol: uomSymbol, decimals: uomDecimals },
+    );
+    if (errors.length > 0) throw new ValidationException({ label: 'Too Many Decimals', errors });
   }
 
   private async requirePriceContext(supplierItemId: string): Promise<PriceContext> {
@@ -873,7 +960,7 @@ export class SupplierItemPricesDomainService {
   // One price line: its prices placed by how specific each is, and the one it pays on the as-of day
   private static timelineRow(
     line: PriceTimelineLineRow,
-    prices: PriceWithScales[],
+    prices: PriceWithScalesRow[],
     rank: (price: SupplierItemPrice) => number,
     asOf: string,
   ): PriceTimelineRowDto {

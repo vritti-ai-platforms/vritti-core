@@ -48,3 +48,4 @@ export { useUpdateOutboundDeliveryPackageMaterial } from './useUpdateOutboundDel
 export { useUpdateOutboundDeliveryShipmentStatus } from './useUpdateOutboundDeliveryShipmentStatus';
 export { useUpdateOutboundDeliveryStatus } from './useUpdateOutboundDeliveryStatus';
 export { useVerifyOutboundDeliveryPick } from './useVerifyOutboundDeliveryPick';
+export * from './useWeighOutboundDeliveryPick';

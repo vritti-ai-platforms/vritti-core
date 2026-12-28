@@ -1,4 +1,5 @@
 import type { OrderingAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
+import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import { InventoryTrackingValues } from '@/db/schema';
@@ -19,6 +20,8 @@ export class DirectReceiptOpenLineDto {
   openPrimaryQty: number;
   neededBy: string | null;
   unitPrice: CurrencyAmountDto;
+  // What the price charges for the content, null for a price of the goods themselves
+  contentPrice: ContentPriceViewDto | null;
   isPriced: boolean;
   // Why receiving it is refused: the site has blocked buying its item; null when it may be received
   receiveBlockedReason: string | null;
@@ -47,6 +50,7 @@ export class DirectReceiptOpenLineDto {
     dto.openPrimaryQty = openPrimaryQty.toNumber();
     dto.neededBy = row.neededBy;
     dto.unitPrice = CurrencyAmountDto.from(row.unitPrice ?? 0n, row.currencyCode);
+    dto.contentPrice = ContentPriceViewDto.from(row, row.currencyCode);
     dto.isPriced = row.unitPrice !== null;
     dto.receiveBlockedReason = row.purchasingBlockedReason;
     return dto;

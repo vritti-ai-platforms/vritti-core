@@ -4,17 +4,17 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, getColumns, inArray, isNotNull, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { QueryBuilder, unionAll } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  contentUomSymbolOf,
   inventoryItemMrps,
   inventoryItems,
   parties,
-  type SupplierItemPrice,
   supplierItemPrices,
   supplierItems,
   supplierPriceScalesOf,
   suppliers,
   uom,
 } from '@/db/schema';
-import type { PriceWithScales } from './supplier-item-prices.repository';
+import type { PriceWithScalesRow } from './supplier-item-prices.repository';
 
 // Whose price lines a timeline reads: one item's (every supplier's) or one supplier's (every item's)
 export type PriceTimelineOf = { inventoryItemId: string } | { supplierId: string };
@@ -222,10 +222,14 @@ export class PriceTimelineRepository extends PrimaryBaseRepository<typeof suppli
   }
 
   // Returns the prices the supplier items pay at the site that the timeline shows (its window and as-of day)
-  findShownPrices(supplierItemIds: string[], at: PriceTimelineAt, shown: TimelineDays): Promise<PriceWithScales[]> {
+  findShownPrices(supplierItemIds: string[], at: PriceTimelineAt, shown: TimelineDays): Promise<PriceWithScalesRow[]> {
     if (supplierItemIds.length === 0) return Promise.resolve([]);
     return this.db
-      .select({ ...getColumns(supplierItemPrices), scales: supplierPriceScalesOf(supplierItemPrices.id) })
+      .select({
+        ...getColumns(supplierItemPrices),
+        scales: supplierPriceScalesOf(supplierItemPrices.id),
+        contentUomSymbol: contentUomSymbolOf(supplierItemPrices.contentUomId),
+      })
       .from(supplierItemPrices)
       .where(and(inArray(supplierItemPrices.supplierItemId, supplierItemIds), paidAt(at), shownBy(shown)))
       .orderBy(supplierItemPrices.validFrom);

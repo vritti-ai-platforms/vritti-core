@@ -33,7 +33,7 @@ import { SiteFilter } from '@/selectors/site';
 import { PurchasingDataDialog } from './forms/PurchasingDataDialog';
 import { SetPurchasingDataEverySiteDialog } from './forms/SetPurchasingDataEverySiteDialog';
 import { SetPurchasingDataLeadTimeDialog } from './forms/SetPurchasingDataLeadTimeDialog';
-import { SetPurchasingDataMinOrderDialog } from './forms/SetPurchasingDataMinOrderDialog';
+import { SetPurchasingDataOrderQuantitiesDialog } from './forms/SetPurchasingDataOrderQuantitiesDialog';
 
 const SET_HERE_OPTIONS = Object.values(PurchasingDataSetHereValues).map((value) => ({
   value,
@@ -53,7 +53,8 @@ const everySiteTargetOf = (entry: SupplierItemPurchasingDataRow): PurchasingData
 // Whether the purchasing org sets a value for every site: the site falls back to it
 const setsEverySite = (entry: SupplierItemPurchasingDataRow) =>
   entry.fallbackLeadTimeScope === PurchasingDataScopeValues.PURCHASING_ORG ||
-  entry.fallbackMinOrderScope === PurchasingDataScopeValues.PURCHASING_ORG;
+  entry.fallbackMinOrderScope === PurchasingDataScopeValues.PURCHASING_ORG ||
+  entry.fallbackOrderMultipleScope === PurchasingDataScopeValues.PURCHASING_ORG;
 
 interface ItemsTabProps {
   supplierId: string;
@@ -65,7 +66,7 @@ interface PickedItems {
   clear: () => void;
 }
 
-// Lists the supplier's items with the lead time and minimum order in force at the picked site, each with the scope it
+// Lists the supplier's items with the lead time, minimum order and order multiple in force at the picked site, each with the scope it
 // comes from: the site's own, the purchasing org's for every site, or the organization's default
 export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
   const queryClient = useQueryClient();
@@ -73,7 +74,7 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
   const confirm = useConfirm();
   // each bulk dialog opens for the items ticked then, and clears the selection once it saves
   const leadTimeDialog = useDataDialog<PickedItems>();
-  const minOrderDialog = useDataDialog<PickedItems>();
+  const orderQuantitiesDialog = useDataDialog<PickedItems>();
   const everySiteDialog = useDataDialog<PickedItems>();
   const itemsQuery = useSupplierItemsTable(supplierId);
   const deleteMutation = useDeleteSupplierItems(supplierId);
@@ -158,6 +159,37 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
         ],
       },
       {
+        id: 'orderMultiple',
+        header: 'Order in Multiples of',
+        columns: [
+          {
+            accessorKey: 'orderMultiple',
+            header: 'Quantity',
+            size: 120,
+            enableSorting: false,
+            cell: ({ row }) => (
+              <ScopedValue scope={row.original.orderMultipleScope} isSet={row.original.orderMultiple !== null}>
+                {row.original.orderMultiple !== null &&
+                  `${fmt.number(row.original.orderMultiple).primary} ${row.original.uomSymbol}`}
+              </ScopedValue>
+            ),
+          },
+          {
+            accessorKey: 'orderMultipleScope',
+            header: 'Scope',
+            size: 180,
+            enableSorting: false,
+            cell: ({ row }) => (
+              <ScopeBadge
+                scope={row.original.orderMultipleScope}
+                name={row.original.orderMultipleScopeName}
+                isSet={row.original.orderMultiple !== null}
+              />
+            ),
+          },
+        ],
+      },
+      {
         id: 'actions',
         header: '',
         enableSorting: false,
@@ -212,9 +244,9 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
               variant="outline"
               permission={PO_SUPPLIERS.items.edit}
               startAdornment={<Boxes className="size-4" />}
-              onClick={() => openBulk(minOrderDialog.open, selection.rows, selection.clear)}
+              onClick={() => openBulk(orderQuantitiesDialog.open, selection.rows, selection.clear)}
             >
-              Set Min Order
+              Set Order Quantities
             </Button>
             <Button
               size="sm"
@@ -237,7 +269,7 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
                 void confirm({
                   title: `Remove ${pluralize('item', selection.count, true)} at this site?`,
                   description:
-                    "Their lead time and minimum order at this site are removed; the purchasing org's or the organization's apply.",
+                    "Their lead time and order quantities at this site are removed; the purchasing org's or the organization's apply.",
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                   onConfirm: () =>
@@ -262,7 +294,7 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
                 void confirm({
                   title: `Remove ${pluralize('item', selection.count, true)} for every site?`,
                   description:
-                    "The purchasing org's lead time and minimum order for every site are removed; sites that set none of their own fall back to the organization's.",
+                    "The purchasing org's lead time and order quantities for every site are removed; sites that set none of their own fall back to the organization's.",
                   confirmLabel: 'Remove',
                   variant: 'destructive',
                   onConfirm: () =>
@@ -299,12 +331,12 @@ export const ItemsTab: React.FC<ItemsTabProps> = ({ supplierId }) => {
         )}
       />
       <Dialog
-        handle={minOrderDialog}
+        handle={orderQuantitiesDialog}
         icon={Boxes}
-        title="Set Min Order"
+        title="Set Order Quantities"
         description="For the picked items at this site."
         render={(close, picked) => (
-          <SetPurchasingDataMinOrderDialog
+          <SetPurchasingDataOrderQuantitiesDialog
             supplierId={supplierId}
             targets={picked.targets}
             onSuccess={bulkDone(close, picked)}
@@ -350,8 +382,8 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
           dialog: {
             title: entry.hasOwnValues ? 'Edit Purchasing Data' : 'Override Purchasing Data',
             description: entry.hasOwnValues
-              ? `${entry.inventoryItemName}'s own lead time and minimum order at this site.`
-              : `Give ${entry.inventoryItemName} its own lead time and minimum order at this site.`,
+              ? `${entry.inventoryItemName}'s own lead time and order quantities at this site.`
+              : `Give ${entry.inventoryItemName} its own lead time and order quantities at this site.`,
             content: (close) => (
               <PurchasingDataDialog supplierId={supplierId} entry={entry} onSuccess={close} onCancel={close} />
             ),
@@ -364,7 +396,7 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
           permission: PO_SUPPLIERS.items.edit,
           dialog: {
             title: 'Set for Every Site',
-            description: `${entry.inventoryItemName}'s lead time and minimum order at every site of the purchasing org that sets none of its own.`,
+            description: `${entry.inventoryItemName}'s lead time and order quantities at every site of the purchasing org that sets none of its own.`,
             content: (close) => (
               <PurchasingDataDialog
                 supplierId={supplierId}
@@ -387,7 +419,7 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
           confirm: {
             title: `Remove ${entry.inventoryItemName} at this site?`,
             description:
-              "Its lead time and minimum order at this site are removed; the purchasing org's or the organization's apply.",
+              "Its lead time and order quantities at this site are removed; the purchasing org's or the organization's apply.",
             confirmLabel: 'Remove',
             variant: 'destructive',
           },
@@ -404,7 +436,7 @@ const ItemRowActions: React.FC<ItemRowActionsProps> = ({ supplierId, entry }) =>
           confirm: {
             title: `Remove ${entry.inventoryItemName} for every site?`,
             description:
-              "The purchasing org's lead time and minimum order for every site are removed; sites that set none of their own fall back to the organization's.",
+              "The purchasing org's lead time and order quantities for every site are removed; sites that set none of their own fall back to the organization's.",
             confirmLabel: 'Remove',
             variant: 'destructive',
           },
