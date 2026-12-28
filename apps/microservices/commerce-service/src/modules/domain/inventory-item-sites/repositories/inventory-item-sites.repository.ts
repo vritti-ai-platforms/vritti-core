@@ -84,7 +84,10 @@ export type InventoryItemSiteWithGroup = InventoryItemSite & PurchasingGroupName
 // The name and code of the purchasing group the site item read buys through
 const siteItemGroup = purchasingGroupNamesSql(inventoryItemSites.purchasingGroupId);
 
-export type ItemSiteStockRow = InventoryItemSiteWithGroup & {
+// What a stock read shows of the site item; its valuation price is money only the item's valuation shows, in its currency
+const { valuationPrice: _valuationPrice, ...stockSiteItemColumns } = getColumns(inventoryItemSites);
+
+export type ItemSiteStockRow = Omit<InventoryItemSiteWithGroup, 'valuationPrice'> & {
   onHand: number;
   stockValue: bigint;
   stockStatus: StockStatus;
@@ -236,7 +239,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
   findStockBySite(inventoryItemId: string, filter: SQL | undefined): Promise<ItemSiteStockRow[]> {
     return this.db
       .select({
-        ...getColumns(inventoryItemSites),
+        ...stockSiteItemColumns,
         ...siteItemGroup,
         onHand: sql<number>`${siteStockOnHand}`.mapWith(Number),
         stockValue: sql<bigint>`${siteItemStockValue}`.mapWith(BigInt),
@@ -342,7 +345,7 @@ export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<ty
     const stock = itemStockAtSite(inventoryItemSites.inventoryItemId, inventoryItemSites.siteId);
     const [row] = await this.db
       .select({
-        ...getColumns(inventoryItemSites),
+        ...stockSiteItemColumns,
         ...siteItemGroup,
         onHand: sql<number>`${stock.onHand}`.mapWith(Number),
         stockValue: sql<bigint>`${siteItemStockValue}`.mapWith(BigInt),
