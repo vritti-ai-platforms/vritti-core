@@ -3,13 +3,12 @@ import {
   PURCHASE_CONFIRMATION_LABELS,
   PURCHASE_INVOICING_LABELS,
   PURCHASE_ORDERING_LABELS,
-  PurchaseAllocationStateValues,
   PurchaseConfirmationValues,
   PurchaseInvoicingValues,
-  type PurchaseItemListRow,
   PurchaseOrderingValues,
   type PurchaseWay,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
+import { PurchaseAllocationStateValues, type PurchaseItemListRow } from '@/schemas/purchases';
 
 // Whether goods are ordered before anything arrives; stock from one of our own sites always is
 function ordersFirst(way: PurchaseWay): boolean {

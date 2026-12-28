@@ -8,12 +8,12 @@ import {
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
   type PurchaseControls,
-  type PurchaseFlowStep,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseOrdering,
   PurchaseOrderingValues,
-} from './purchases';
+} from './purchase-controls';
+import type { PurchaseFlowStep } from './purchases';
 import type { SupplierPartyType, SupplyingSite } from './suppliers';
 
 export const IncotermValues = {

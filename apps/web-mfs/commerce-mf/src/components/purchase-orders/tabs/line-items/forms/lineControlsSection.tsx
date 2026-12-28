@@ -7,7 +7,7 @@ import {
   PurchaseInvoicingValues,
   type PurchaseOrdering,
   PurchaseOrderingValues,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
 
 const OWN_SITE_TIP = 'A site of ours ships against the order, with nothing to confirm or invoice';
 

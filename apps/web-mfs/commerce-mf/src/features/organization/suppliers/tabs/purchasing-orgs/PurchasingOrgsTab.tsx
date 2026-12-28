@@ -22,7 +22,7 @@ import {
   PURCHASE_INVOICING_OPTIONS,
   PURCHASE_ORDERING_LABELS,
   PURCHASE_ORDERING_OPTIONS,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import { PaymentTermFilter } from '@/selectors/payment-term';
 import { EditPoEnrollmentForm } from './forms/EditPoEnrollmentForm';

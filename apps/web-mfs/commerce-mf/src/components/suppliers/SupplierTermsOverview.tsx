@@ -7,7 +7,7 @@ import {
   PURCHASE_INVOICING_LABELS,
   PURCHASE_ORDERING_LABELS,
   type PurchaseControls,
-} from '@/schemas/purchases';
+} from '@/schemas/purchase-controls';
 import type { SupplierPoEnrollment } from '@/schemas/supplier-po-enrollments';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 import { PurchasingFlow } from './PurchasingFlow';
