@@ -15,6 +15,11 @@ import {
   pricedSupplierParams,
   SupplierPriceOptionRow,
 } from './SupplierPriceOptionRow';
+import {
+  type PricedSupplierFilterInputs,
+  pricedSupplierPickerHeader,
+  SUPPLIER_PICKER_HEADER,
+} from './supplierPickerHeader';
 
 const ADDITIONAL_KEYS = 'partyId,currencyCode,currencyCodes,paymentTermName,purchasingBlocked,supplyingSite' as const;
 
@@ -35,7 +40,7 @@ type LeSupplierInputs = {
   purchasingOrganizationId?: string;
 };
 
-export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> =
+export type SupplierSelectorProps<TKeys extends string = never, TClearable extends boolean = false> = (
   | (SelectorProps<
       LeSupplierSelectFields,
       TKeys,
@@ -77,7 +82,8 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
       TClearable,
       SupplierSelectSort
     > &
-      LeSupplierInputs & {
+      LeSupplierInputs &
+      PricedSupplierFilterInputs & {
         mode: typeof SupplierPickerModeValues.PRICED;
         siteId: string;
         pricedItemId: string;
@@ -88,7 +94,11 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
         pricedOnDate?: string;
         // When the item is needed: each option also says the day it must be ordered by, by its lead time
         neededBy?: string;
-      });
+      })
+) & {
+  // Each mode brings its own filters
+  header?: never;
+};
 
 // The params every mode sends
 function leParams({ activeOnly, forPurchaseId, siteId }: LeSupplierInputs) {
@@ -168,7 +178,8 @@ function pricedDefaults(
 }
 
 // A legal entity's supplier picker; form pickers offer only active suppliers. In priced mode each option shows what the
-// supplier charges for the item in the picker's unit at the site; in item mode it offers the suppliers that sell an item
+// supplier charges for the item in the picker's unit at the site; in item mode it offers the suppliers that sell an item.
+// Each mode brings its own filters
 export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SupplierSelectorProps<TKeys, TClearable>,
 ) {
@@ -185,6 +196,9 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       pricedUomId,
       pricedUomSymbol,
       pricedQuantity,
+      suppliersMustSupplyItem,
+      onPricedUomChange,
+      pricedUomSupplierId,
       pricedOnDate,
       fieldKeys,
       ...rest
@@ -211,6 +225,13 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
           fieldKeys,
         )}
         {...rest}
+        header={pricedSupplierPickerHeader({
+          pricedItemId,
+          pricedUomId,
+          suppliersMustSupplyItem,
+          onPricedUomChange,
+          pricedUomSupplierId,
+        })}
         optionsEndpoint={purchasingOrganizationId ? 'commerce-api/select-api/suppliers' : undefined}
         params={{
           mode,
@@ -237,6 +258,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         searchable
         {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
         {...rest}
+        header={SUPPLIER_PICKER_HEADER}
         optionsEndpoint="commerce-api/select-api/suppliers"
         params={{ mode }}
       />
@@ -257,6 +279,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         searchable
         {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
         {...rest}
+        header={SUPPLIER_PICKER_HEADER}
         optionsEndpoint="commerce-api/select-api/suppliers"
         params={{ mode, inventoryItemId, ...(activeOnly ? { activeOnly: true } : {}) }}
       />
@@ -276,6 +299,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
       searchable
       {...selectorProps(PLAIN_DEFAULTS, fieldKeys)}
       {...rest}
+      header={SUPPLIER_PICKER_HEADER}
       optionsEndpoint="commerce-api/select-api/suppliers"
       params={{
         mode: SupplierPickerModeValues.PLAIN,

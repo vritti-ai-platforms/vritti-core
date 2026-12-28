@@ -49,20 +49,18 @@ class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
+
+  @ApiPropertyOptional({ description: 'Only suppliers that are one of our own sites, never the site itself' })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  internalOnly?: boolean;
 }
 
 export class SiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {
   @ApiProperty({ enum: [SiteSupplierSelectModeValues.PLAIN] })
   @Equals(SiteSupplierSelectModeValues.PLAIN)
   mode: typeof SiteSupplierSelectModeValues.PLAIN;
-
-  @ApiPropertyOptional({
-    description: 'Only internal suppliers — other sites of ours, which supply by stock transfer; never the site itself',
-  })
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  internalOnly?: boolean;
 }
 
 export class PricedSiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {

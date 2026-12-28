@@ -90,6 +90,7 @@ export class PurchasingPickersService {
       case SupplierSelectModeValues.ENROLLABLE:
         return this.suppliersService.findForSelect(query, {
           activeOnly: true,
+          internalOnly: query.internalOnly,
           notEnrolledIn: PurchasingPickersService.enrollingWorkspace(workspace),
         });
       case SupplierSelectModeValues.PRICED:
@@ -98,6 +99,7 @@ export class PurchasingPickersService {
         return this.suppliersService.findForSelect(query, {
           inventoryItemId: query.inventoryItemId,
           activeOnly: query.activeOnly,
+          internalOnly: query.internalOnly,
         });
       default:
         return this.findPlainSuppliers(query, sites);
@@ -228,6 +230,7 @@ export class PurchasingPickersService {
     return {
       purchasingOrganizationId: query.purchasingOrganizationId,
       activeOnly: query.activeOnly,
+      internalOnly: query.internalOnly,
       inventoryItemId: query.inventoryItemId,
       enrolledAtSiteId: query.enrolledAtSiteId,
       buyerLegalEntityId: sites.find((site) => site.siteId === query.enrolledAtSiteId)?.legalEntityId,

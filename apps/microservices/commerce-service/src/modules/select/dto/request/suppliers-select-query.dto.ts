@@ -21,7 +21,16 @@ export const SupplierSelectModeValues = {
   ENROLLABLE: 'enrollable',
 } as const;
 
-class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
+// What every supplier picker can be narrowed by
+class SupplierOptionsQueryDto extends SelectOptionsQueryDto {
+  // Only suppliers that are one of our own sites
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  internalOnly?: boolean;
+}
+
+class SupplierSelectFiltersDto extends SupplierOptionsQueryDto {
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
@@ -100,7 +109,7 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 }
 
 // The suppliers that sell an inventory item: those with a supplier item for it, in any unit
-export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export class ItemSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @Equals(SupplierSelectModeValues.ITEM)
   mode: typeof SupplierSelectModeValues.ITEM;
 
@@ -115,7 +124,7 @@ export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
 
 // The organization's active suppliers the request's workspace — a purchasing organization or a legal entity — has not
 // enrolled yet
-export class EnrollableSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export class EnrollableSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @Equals(SupplierSelectModeValues.ENROLLABLE)
   mode: typeof SupplierSelectModeValues.ENROLLABLE;
 }

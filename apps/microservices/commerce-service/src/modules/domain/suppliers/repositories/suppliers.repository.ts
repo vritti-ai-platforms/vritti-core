@@ -69,6 +69,8 @@ export type SupplierSelectFilters = {
   // none is named, else none
   purchasingOrganizationId?: string;
   activeOnly?: boolean;
+  // Lists only our own sites; a supplier already picked is still found
+  internalOnly?: boolean;
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
@@ -166,7 +168,10 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
         },
       },
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
-      conditions: this.supplierConditions(filters),
+      conditions: [
+        ...this.supplierConditions(filters),
+        ...(filters.internalOnly && !query.values ? [isNotNull(suppliers.supplyingSiteId)] : []),
+      ],
       searchKeys: ['displayName', 'code'],
       orderBy: { default: 'displayName', allowed: { displayName: parties.displayName, code: suppliers.code } },
     };

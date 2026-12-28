@@ -31,17 +31,17 @@ class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
   @IsOptional()
   @IsUUID('7')
   forPurchaseId?: string;
+
+  // Only suppliers that are one of our own sites
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  internalOnly?: boolean;
 }
 
 export class SiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {
   @Equals(SiteSupplierSelectModeValues.PLAIN)
   mode: typeof SiteSupplierSelectModeValues.PLAIN;
-
-  // Only internal suppliers — other sites of ours, which supply by stock transfer
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  internalOnly?: boolean;
 }
 
 export class PricedSiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {

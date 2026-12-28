@@ -54,6 +54,19 @@ describe('PurchasingPickersService.findSuppliers, enrollable', () => {
   });
 });
 
+describe('PurchasingPickersService.findSuppliers, only our own sites', () => {
+  it.each([
+    [SupplierSelectModeValues.PLAIN, {}],
+    [SupplierSelectModeValues.ITEM, { inventoryItemId: 'item-1' }],
+    [SupplierSelectModeValues.ENROLLABLE, {}],
+  ])('narrows the %s mode', async (mode, inputs) => {
+    const { service, findForSelect } = setup();
+    const internal = { mode, internalOnly: true, ...inputs } as never;
+    await service.findSuppliers(internal, [], { purchasingOrgId: 'porg-1', legalEntityId: '', siteId: '' });
+    expect(findForSelect).toHaveBeenCalledWith(internal, expect.objectContaining({ internalOnly: true }));
+  });
+});
+
 describe('PurchasingPickersService.findSuppliers, priced', () => {
   const context = (siteId: string) => ({ siteId }) as SiteTaxContextDto;
   const priced = {
@@ -63,6 +76,7 @@ describe('PurchasingPickersService.findSuppliers, priced', () => {
     pricedItemId: 'item-1',
     pricedUomId: 'uom-strip',
     additionalKeys: 'itemPrice,itemPriceNote',
+    internalOnly: true,
     siteTaxContexts: [context('site-kondapur'), context('site-medchal'), context('site-benz')],
   } as unknown as PricedSuppliersSelectQueryDto;
 
@@ -100,7 +114,7 @@ describe('PurchasingPickersService.findSuppliers, priced', () => {
     });
     expect(findForPricedSelect).toHaveBeenCalledWith(
       priced,
-      expect.objectContaining({ supplyingSiteIds: ['site-medchal'] }),
+      expect.objectContaining({ supplyingSiteIds: ['site-medchal'], internalOnly: true }),
     );
     expect(findCatalogPrices).toHaveBeenCalledWith(
       expect.objectContaining({ supplyingSites: [context('site-medchal')], receivingSite: context('site-kondapur') }),

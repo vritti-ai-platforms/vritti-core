@@ -22,7 +22,16 @@ export const SupplierSelectModeValues = {
   ENROLLABLE: 'enrollable',
 } as const;
 
-class SupplierSelectFiltersDto extends SelectOptionsQueryDto {
+// What every supplier picker can be narrowed by
+class SupplierOptionsQueryDto extends SelectOptionsQueryDto {
+  @ApiPropertyOptional({ description: 'Only suppliers that are one of our own sites' })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  internalOnly?: boolean;
+}
+
+class SupplierSelectFiltersDto extends SupplierOptionsQueryDto {
   @ApiPropertyOptional({ description: 'Only active suppliers' })
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -140,7 +149,7 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   onDate?: string;
 }
 
-export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export class ItemSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @ApiProperty({ enum: [SupplierSelectModeValues.ITEM] })
   @Equals(SupplierSelectModeValues.ITEM)
   mode: typeof SupplierSelectModeValues.ITEM;
@@ -159,7 +168,7 @@ export class ItemSuppliersSelectQueryDto extends SelectOptionsQueryDto {
 }
 
 // The organization's active suppliers the request's workspace has not enrolled yet
-export class EnrollableSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+export class EnrollableSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @ApiProperty({ enum: [SupplierSelectModeValues.ENROLLABLE] })
   @Equals(SupplierSelectModeValues.ENROLLABLE)
   mode: typeof SupplierSelectModeValues.ENROLLABLE;

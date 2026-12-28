@@ -36,10 +36,7 @@ export class SiteSupplierSelectService {
 
   // Lists the suppliers by the picker's filters
   private async findPlainForSelect(at: PriceAtSite, query: SiteSupplierSelectQueryDto): Promise<SelectQueryResult> {
-    return this.supplierTermsService.findSuppliersForSelect(query, {
-      ...(await this.supplierFilters(at, query)),
-      internalOnly: query.internalOnly,
-    });
+    return this.supplierTermsService.findSuppliersForSelect(query, await this.supplierFilters(at, query));
   }
 
   // Lists the suppliers for an item, adding each one's price today at the site and its lead time for the item, each only
@@ -75,6 +72,7 @@ export class SiteSupplierSelectService {
     return {
       purchasingOrgId,
       activeOnly: query.activeOnly,
+      internalOnly: query.internalOnly,
       supplyingInventoryItemIds: picker.itemIds,
       onlySupplying: picker.onlySupplying,
       sourcingRuleSiteId: siteId,

@@ -7,8 +7,7 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import type { QuantityUnit } from '@vritti/quantum-ui/QuantityField';
-import { type FilterResult, SelectOptionRow } from '@vritti/quantum-ui/Select';
-import { Switch, SwitchFilter } from '@vritti/quantum-ui/Switch';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import type { FilterCondition } from '@vritti/quantum-ui/types/conditions';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -26,7 +25,6 @@ import {
 import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppliers';
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
 import { chargedUnitPrice } from '@/selectors/supplier/SupplierPriceOptionRow';
-import { UomFilter } from '@/selectors/uom';
 import { computeFreeQty } from '@/utils/freeQty';
 import type { ProcessingPurchasesBinding } from '../bindings';
 import { AllocationSchedulePreview } from '../schedule/AllocationSchedulePreview';
@@ -251,8 +249,8 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
   };
 
   // The picker's Unit filter is the unit ordered in: picking one there orders in it
-  const handlePickerUnitChange = (result: FilterResult | null) => {
-    const unit = result ? units.unitById(String(result.value)) : undefined;
+  const handlePickerUnitChange = (pickedUomId: string) => {
+    const unit = units.unitById(pickedUomId);
     if (!unit || unit.id === uomId) return;
     form.setValue('uomId', unit.id, DIRTY);
     if (form.formState.isSubmitted) void form.trigger('primaryQty');
@@ -311,30 +309,9 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
           }
           siteId={item.siteId}
           purchasingOrganizationId={purchase.purchasingOrganizationId}
-          header={
-            <div className="flex flex-wrap items-center gap-2 px-3 pb-2">
-              <SwitchFilter
-                name="onlySupplying"
-                label="Supplies this item"
-                mode="context"
-                disabled={item.sourcingRulesRequired}
-                disabledTip="This site buys this item only from suppliers the legal entity set it up for."
-              />
-              {uomId && (
-                <UomFilter
-                  name="pricedUomId"
-                  label="Unit"
-                  inventoryItemId={item.inventoryItemId}
-                  supplierId={supplierUnitsOnly ? selectedSupplier?.id : undefined}
-                  fieldKeys={{ labelKey: 'symbol', descriptionKey: 'name' }}
-                  renderOption={(row) => <SelectOptionRow {...row} />}
-                  value={uomId}
-                  onChange={handlePickerUnitChange}
-                  clearable={false}
-                />
-              )}
-            </div>
-          }
+          suppliersMustSupplyItem={item.sourcingRulesRequired}
+          onPricedUomChange={handlePickerUnitChange}
+          pricedUomSupplierId={supplierUnitsOnly ? selectedSupplier?.id : undefined}
           onOptionSelect={handleSupplierSelect}
           onSelectionRefresh={handleSupplierRepriced}
         />
