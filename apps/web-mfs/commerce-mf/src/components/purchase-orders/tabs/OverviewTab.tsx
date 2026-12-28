@@ -4,7 +4,11 @@ import { DetailField } from '@vritti/quantum-ui/DetailField';
 import { useWorkspaceCurrency, useWorkspaceTimeZone } from '@vritti/quantum-ui/hooks';
 import type React from 'react';
 import { PURCHASE_ORDERING_LABELS } from '@/schemas/purchase-controls';
-import { type PurchaseOrderDetail, PurchaseOrderStatusValues } from '@/schemas/purchase-orders';
+import {
+  type PurchaseOrderDetail,
+  PurchaseOrderStatusValues,
+  PurchaseOrderSupplyCostKindValues,
+} from '@/schemas/purchase-orders';
 import { rateOfRatio } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
 import {
@@ -20,12 +24,16 @@ interface OverviewTabProps {
   showSite: boolean;
 }
 
-// The order's header: who it is with, how far it is received and invoiced, when, its total and, in another currency than
+// The order's header: who it is with, how far it is received and invoiced, when, its total — at the supplying
+// site's cost where no invoice follows — and, in another currency than
 // the legal entity's, its rate; who asked to send and approved it, and why it was last rejected while back in draft;
 // and whom and where it goes to at the supplier
 export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder, showSite }) => {
   const leCurrencyCode = useWorkspaceCurrency();
   const timeZone = useWorkspaceTimeZone(purchaseOrder.siteId) ?? undefined;
+  const { data: supplyCost, isLoading: isCostLoading } = binding.useSupplyCost(purchaseOrder.id, {
+    enabled: purchaseOrder.supplyingSiteId !== null,
+  });
   const isForeignCurrency = purchaseOrder.currencyCode !== leCurrencyCode;
   const isRejectedDraft =
     purchaseOrder.status === PurchaseOrderStatusValues.DRAFT && purchaseOrder.rejectionReason !== null;
@@ -65,12 +73,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({ binding, purchaseOrder
             />
             <DetailField label="Order Date" type="date" value={purchaseOrder.orderDate} />
             <DetailField label="Tax Date" type="date" value={purchaseOrder.taxDate} />
-            <DetailField
-              label="Total Amount"
-              type="currency"
-              value={purchaseOrder.totalAmount}
-              exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)}
-            />
+            {supplyCost?.kind === PurchaseOrderSupplyCostKindValues.COST ? (
+              <DetailField label="Total at Cost Price, No Invoice" type="currency" value={supplyCost.totalCost} />
+            ) : supplyCost?.kind === PurchaseOrderSupplyCostKindValues.NOT_SHOWN ? (
+              <DetailField label="Total Amount" type="string" value="No invoice" />
+            ) : (
+              <DetailField
+                label="Total Amount"
+                type="currency"
+                value={isCostLoading ? null : purchaseOrder.totalAmount}
+                exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)}
+              />
+            )}
             {isForeignCurrency && (
               <DetailField
                 label={`1 ${purchaseOrder.currencyCode} in ${leCurrencyCode}`}

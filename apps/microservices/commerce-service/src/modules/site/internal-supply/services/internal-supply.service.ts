@@ -39,6 +39,12 @@ import {
 } from '@/db/schema';
 
 import type { InternalCatalogPriceDto } from '../dto/entity/internal-catalog-price.dto';
+import { type InternalSupplyPriceDto, InternalSupplyPriceKindValues } from '../dto/entity/internal-supply-price.dto';
+import {
+  type PurchaseOrderLineCostDto,
+  type PurchaseOrderSupplyCostDto,
+  PurchaseOrderSupplyCostKindValues,
+} from '../dto/entity/purchase-order-supply-cost.dto';
 import type { InternalCatalogPricesQueryDto } from '../dto/request/internal-catalog-prices-query.dto';
 
 // What a PO line still orders, in its item's stock unit
@@ -101,6 +107,34 @@ export interface InternalOrderRequest extends InternalSupplyRequest {
   currencyCode: string;
   onDate: string;
 }
+
+// An order to price for showing: also how much of its unit it is, and whether it is already on its way to an order
+export interface InternalSupplyPriceRequest extends InternalOrderRequest {
+  uomQty: number;
+  released: boolean;
+}
+
+// How an order to one of our sites prices: with no invoice and so no price, not at all and why, or at a price for one
+// stock unit before tax
+type InternalOrderPricing =
+  | { kind: 'noInvoice' }
+  | { kind: 'refused'; refusal: string }
+  | { kind: 'priced'; stockUnitPrice: bigint };
+
+// The price of one stock unit when a quantity of stock comes to an amount, rounded once
+function stockUnitPriceOf(netValue: bigint, stock: Decimal): bigint {
+  return BigInt(new Decimal(netValue.toString()).dividedBy(stock).toFixed(0, Decimal.ROUND_HALF_UP));
+}
+
+// What a quantity of stock comes to at a price for one stock unit
+function stockValueAt(stockUnitPrice: bigint, stock: Decimal.Value): bigint {
+  return BigInt(new Decimal(stockUnitPrice.toString()).times(stock).toFixed(0, Decimal.ROUND_HALF_UP));
+}
+
+const noSupplyPrice = (reason: string): InternalSupplyPriceDto => ({
+  kind: InternalSupplyPriceKindValues.NONE,
+  reason,
+});
 
 // What a catalog charges for the items asked for: the product each is sold as, and its price for the stock asked for or
 // why it has none
@@ -333,7 +367,115 @@ export class InternalSupplyService {
   // invoice follows, both sites have to be able to trade and the supplying company's catalog has to sell the item, in
   // that quantity, at a price on the day. One pricing per pair of sites and day
   async findPriceRefusals(orders: InternalOrderRequest[], contexts: SiteTaxContextDto[]): Promise<(string | null)[]> {
-    const refusals = orders.map((): string | null => null);
+    const pricings = await this.priceOrders(orders, contexts);
+    return pricings.map((pricing) => (pricing.kind === 'refused' ? pricing.refusal : null));
+  }
+
+  // What one unit of each order from one of our sites comes to, in the order asked: the catalog's price on the order's
+  // day where an invoice follows, unless it is released and so priced on its PO, and otherwise what the supplying site
+  // values the item at. Only a purchasing organization reads both
+  async findSupplyPrices(
+    requests: InternalSupplyPriceRequest[],
+    contexts: SiteTaxContextDto[],
+    workspace: BuyingWorkspace,
+  ): Promise<InternalSupplyPriceDto[]> {
+    if (!workspace.purchasingOrgId) {
+      return requests.map(() => noSupplyPrice('Shown to the purchasing organization'));
+    }
+    const prices = requests.map(() => noSupplyPrice('Priced on its order'));
+    const indexed = requests.map((request, index) => ({ index, request, sites: this.sitesOf(request, contexts) }));
+    const [invoiced, moved] = _.partition(indexed, ({ sites }) => invoiceFollows(sites));
+    const unitPriceOf = (request: InternalSupplyPriceRequest, stockUnitPrice: bigint, currencyCode: string) =>
+      CurrencyAmountDto.from(
+        stockValueAt(stockUnitPrice, request.stockQuantity.dividedBy(request.uomQty)),
+        currencyCode,
+      );
+    for (const ofSite of Object.values(_.groupBy(moved, 'request.supplyingSiteId'))) {
+      const { supplyingSite } = ofSite[0].sites;
+      const costs = await this.valuationService.findPrices(
+        supplyingSite.siteId,
+        ofSite.map(({ request }) => request.inventoryItemId),
+      );
+      for (const { index, request } of ofSite) {
+        const cost = costs.get(request.inventoryItemId);
+        prices[index] =
+          cost === undefined
+            ? noSupplyPrice(`${supplyingSite.name} has no cost price yet`)
+            : {
+                kind: InternalSupplyPriceKindValues.COST,
+                unitPrice: unitPriceOf(request, cost, supplyingSite.currencyCode),
+              };
+      }
+    }
+    const open = invoiced.filter(({ request }) => !request.released);
+    const pricings = await this.priceOrders(
+      open.map(({ request }) => request),
+      contexts,
+    );
+    for (const [position, { index, request, sites }] of open.entries()) {
+      const pricing = pricings[position];
+      if (pricing.kind === 'refused') prices[index] = noSupplyPrice(pricing.refusal);
+      if (pricing.kind === 'priced') {
+        prices[index] = {
+          kind: InternalSupplyPriceKindValues.CATALOG,
+          unitPrice: unitPriceOf(request, pricing.stockUnitPrice, sites.supplyingSite.currencyCode),
+        };
+      }
+    }
+    return prices;
+  }
+
+  // What a PO's lines cost the site of ours that supplies them, at what that site values each item at today, when no
+  // invoice follows; the goods still move at its cost on the day they ship. A PO to an outside supplier, or one an
+  // invoice follows, stands at its own prices, and a site is told only that the cost is not shown to it
+  async findPurchaseOrderCost(
+    purchaseOrderId: string,
+    sites: InternalSupplySites | undefined,
+    readsCost: boolean,
+  ): Promise<PurchaseOrderSupplyCostDto> {
+    const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
+    if (po.supplyingSiteId === null || !sites) return { kind: PurchaseOrderSupplyCostKindValues.PRICED };
+    this.assertSitesOf(po, sites);
+    if (invoiceFollows(sites)) return { kind: PurchaseOrderSupplyCostKindValues.PRICED };
+    if (!readsCost) return { kind: PurchaseOrderSupplyCostKindValues.NOT_SHOWN };
+    const { supplyingSite } = sites;
+    const rows = await this.purchaseOrderItemsService.findRowsByPurchaseOrderIds([po.id]);
+    const costs = await this.valuationService.findPrices(
+      supplyingSite.siteId,
+      rows.map((row) => row.inventoryItemId),
+    );
+    const amount = (minor: bigint) => CurrencyAmountDto.from(minor, supplyingSite.currencyCode);
+    let total: bigint | null = 0n;
+    const lines = rows.map((row): PurchaseOrderLineCostDto => {
+      const cost = costs.get(row.inventoryItemId);
+      if (cost === undefined) {
+        total = null;
+        return { purchaseOrderItemId: row.id, cost: null };
+      }
+      const lineTotal = stockValueAt(cost, row.primaryUomQty);
+      if (total !== null) total += lineTotal;
+      return {
+        purchaseOrderItemId: row.id,
+        cost: {
+          unitCost: amount(stockValueAt(cost, new Decimal(row.primaryUomQty).dividedBy(row.uomQty))),
+          totalCost: amount(lineTotal),
+        },
+      };
+    });
+    return {
+      kind: PurchaseOrderSupplyCostKindValues.COST,
+      lines,
+      totalCost: total === null ? null : amount(total),
+    };
+  }
+
+  // Prices orders to our sites by the supplying companies' catalogs, in the order asked, one pricing per pair of sites
+  // and day for everything asked of an item between them
+  private async priceOrders(
+    orders: InternalOrderRequest[],
+    contexts: SiteTaxContextDto[],
+  ): Promise<InternalOrderPricing[]> {
+    const pricings = orders.map((): InternalOrderPricing => ({ kind: 'noInvoice' }));
     const indexed = orders.map((order, index) => ({ index, order }));
     const groups = _.groupBy(
       indexed,
@@ -355,13 +497,14 @@ export class InternalSupplyService {
           ? await this.quoteFromCatalog(sites, first.onDate, [...stockOf.keys()], (id) => stockOf.get(id))
           : null;
       for (const { index, order } of group) {
-        if (untradable !== null) refusals[index] = untradable.detail;
-        else if (!supplyingSite.internalSupply) refusals[index] = noSalesArea(supplyingSite);
-        else if (!quote) refusals[index] = noCatalog(supplyingSite);
-        else refusals[index] = this.orderRefusal(order, supplyingSite, quote);
+        if (untradable !== null) pricings[index] = { kind: 'refused', refusal: untradable.detail };
+        else if (!supplyingSite.internalSupply) {
+          pricings[index] = { kind: 'refused', refusal: noSalesArea(supplyingSite) };
+        } else if (!quote) pricings[index] = { kind: 'refused', refusal: noCatalog(supplyingSite) };
+        else pricings[index] = this.orderPricing(order, supplyingSite, quote);
       }
     }
-    return refusals;
+    return pricings;
   }
 
   // The two sites of a supply among the site contexts sent with the request, refusing one that was not sent
@@ -434,12 +577,7 @@ export class InternalSupplyService {
       sold.set(inventoryItemId, {
         variant,
         steps: quoted.price.steps,
-        stockUnitPrice: BigInt(
-          new Decimal(quoted.price.netValue.toString())
-            .dividedBy(quoted.stock)
-            .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-            .toFixed(0),
-        ),
+        stockUnitPrice: stockUnitPriceOf(quoted.price.netValue, quoted.stock),
       });
     }
     if (unpriced.length > 0) {
@@ -529,23 +667,27 @@ export class InternalSupplyService {
     };
   }
 
-  // Why a quote does not price an item as it is to be ordered, or null when it does
-  private orderRefusal(
+  // What a quote prices an item at as it is to be ordered, or why it does not
+  private orderPricing(
     order: InternalOrderRequest,
     supplyingSite: SiteTaxContextDto,
     { catalogName, listed, quotes }: InternalQuote,
-  ): string | null {
+  ): InternalOrderPricing {
+    const refused = (refusal: string): InternalOrderPricing => ({ kind: 'refused', refusal });
     if (order.currencyCode !== supplyingSite.currencyCode) {
-      return `Ordered in ${order.currencyCode}, but ${supplyingSite.name} sells in ${supplyingSite.currencyCode}`;
+      return refused(
+        `Ordered in ${order.currencyCode}, but ${supplyingSite.name} sells in ${supplyingSite.currencyCode}`,
+      );
     }
     const variant = listed.get(order.inventoryItemId);
-    if (!variant) return notOnSale(catalogName);
+    if (!variant) return refused(notOnSale(catalogName));
     if (!countableIn(order.stockQuantity, variant)) {
-      return `"${catalogName}" sells it by ${variant.stockUnitsPerSalesUnit} at a time`;
+      return refused(`"${catalogName}" sells it by ${variant.stockUnitsPerSalesUnit} at a time`);
     }
     const quoted = quotes.get(order.inventoryItemId);
-    if (!quoted) return `No price in "${catalogName}"`;
-    return quoted.price.priced ? null : `No price in "${catalogName}": ${quoted.price.reason}`;
+    if (!quoted) return refused(`No price in "${catalogName}"`);
+    if (!quoted.price.priced) return refused(`No price in "${catalogName}": ${quoted.price.reason}`);
+    return { kind: 'priced', stockUnitPrice: stockUnitPriceOf(quoted.price.netValue, quoted.stock) };
   }
 
   // Opens the delivery the supplying site sends a confirmed PO to it on, and sets its stock aside, in the caller's

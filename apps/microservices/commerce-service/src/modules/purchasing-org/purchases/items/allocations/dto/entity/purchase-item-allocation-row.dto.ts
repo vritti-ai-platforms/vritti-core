@@ -2,6 +2,7 @@ import type { PurchaseAllocationRow } from '@domain/purchase-item-allocations/re
 import type { OrderBySchedule } from '@domain/purchase-items/dto/entity/purchase-item-table-row.dto';
 import type { DisplayUomQuantityDto } from '@domain/uom-conversions/dto/entity/display-uom-quantity.dto';
 import { PurchaseSourcingAllocationDto } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-sourcing-allocation.dto';
+import type { InternalSupplyPriceDto } from '@/modules/site/internal-supply/dto/entity/internal-supply-price.dto';
 
 export class PurchaseItemAllocationRowDisplayDto {
   primaryUomQty: DisplayUomQuantityDto | null;
@@ -29,11 +30,12 @@ export class PurchaseItemAllocationRowDto extends PurchaseSourcingAllocationDto 
     row: PurchaseAllocationRow,
     schedule: OrderBySchedule,
     isEditable: boolean,
+    supplyPrice: InternalSupplyPriceDto | null,
     display: PurchaseItemAllocationRowDisplayDto,
   ): PurchaseItemAllocationRowDto {
     const dto = Object.assign(
       new PurchaseItemAllocationRowDto(),
-      PurchaseSourcingAllocationDto.fromAllocation(row, isEditable),
+      PurchaseSourcingAllocationDto.fromAllocation(row, isEditable, supplyPrice),
     );
     dto.orderBy = schedule.orderBy;
     dto.lateToOrder = schedule.lateToOrder;

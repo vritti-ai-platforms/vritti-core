@@ -4,11 +4,17 @@ import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Typography } from '@vritti/quantum-ui/Typography';
 import { Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
-import type { PurchaseDetail, PurchaseItemTableRow, PurchaseSourcingAllocation } from '@/schemas/purchases';
-import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
+import type {
+  InternalSupplyPrice,
+  PurchaseDetail,
+  PurchaseItemTableRow,
+  PurchaseSourcingAllocation,
+} from '@/schemas/purchases';
+import { InternalSupplyPriceKindValues, LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
 import type { ProcessingPurchasesBinding } from '../../bindings';
 import { EditAllocationDialog } from '../../forms/EditAllocationDialog';
 import { allocationState, releasedAllocationTip } from '../../purchaseState';
+import { SUPPLY_PRICE_LABEL } from '../../supplyPrice';
 
 interface PurchaseItemAllocationsProps {
   binding: ProcessingPurchasesBinding;
@@ -37,6 +43,11 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
   readOnly,
 }) => {
   const fmt = useFormatters();
+  const unpricedText = (supplyPrice: InternalSupplyPrice | null, perUnit: string) => {
+    if (supplyPrice === null) return 'Priced on the supplier invoice';
+    if (supplyPrice.kind === InternalSupplyPriceKindValues.NONE) return supplyPrice.reason;
+    return `${fmt.currency(supplyPrice.unitPrice).primary} ${perUnit}`;
+  };
   const removeMutation = binding.processing.useRemoveAllocation();
   const lockTip = releasedAllocationTip(purchase);
   if (allocations.length === 0) {
@@ -61,10 +72,11 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
             <span className="font-mono text-sm text-muted-foreground">
               {allocation.isPriced
                 ? `${fmt.currency(allocation.unitPrice).primary} / ${allocation.uomSymbol}`
-                : allocation.supplyingSite
-                  ? 'Catalog price, if invoiced'
-                  : 'Priced on the supplier invoice'}
+                : unpricedText(allocation.supplyPrice, `/ ${allocation.uomSymbol}`)}
             </span>
+            {allocation.supplyPrice && allocation.supplyPrice.kind !== InternalSupplyPriceKindValues.NONE && (
+              <Badge variant="outline">{SUPPLY_PRICE_LABEL[allocation.supplyPrice.kind]}</Badge>
+            )}
             {allocation.priceSource && (
               <Badge variant="outline">{LINE_PRICE_SOURCE_LABEL[allocation.priceSource]}</Badge>
             )}

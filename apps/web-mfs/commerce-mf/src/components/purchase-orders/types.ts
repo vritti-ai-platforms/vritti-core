@@ -25,6 +25,7 @@ import type {
   PurchaseOrderProblemsResponse,
   PurchaseOrderScheduleLine,
   PurchaseOrderScheduleLineRef,
+  PurchaseOrderSupplyCost,
   PurchaseOrdersTableResponse,
   RejectPurchaseOrderPayload,
   SendPurchaseOrderEmailPayload,
@@ -75,6 +76,10 @@ export type UsePurchaseOrderInboundDeliveriesTable = (id: string) => {
   isLoading: boolean;
 };
 export type UsePurchaseOrderProblems = (id: string) => { data: PurchaseOrderProblemsResponse | undefined };
+export type UsePurchaseOrderSupplyCost = (
+  id: string,
+  options: { enabled: boolean },
+) => { data: PurchaseOrderSupplyCost | undefined; isLoading: boolean };
 export type UsePurchaseOrderScheduleLines = (
   id: string,
   itemId: string,

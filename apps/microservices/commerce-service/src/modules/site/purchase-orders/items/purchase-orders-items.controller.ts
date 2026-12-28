@@ -3,7 +3,9 @@ import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/se
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
+import type { PurchaseOrderSupplyCostDto } from '@/modules/site/internal-supply/dto/entity/purchase-order-supply-cost.dto';
 import type { PurchaseOrderItemWithDisplayDto } from './dto/entity/purchase-order-item-with-display.dto';
+import { PurchaseOrderSupplyCostQueryDto } from './dto/request/purchase-order-supply-cost-query.dto';
 import { PurchaseOrdersItemsService } from './services/purchase-orders-items.service';
 
 @Controller()
@@ -23,6 +25,13 @@ export class PurchaseOrdersItemsController {
     this.logger.log(`site.purchaseOrders.itemsTable — id: ${data.id}`);
     const { id, ...state } = data;
     return this.service.findForTable(id, state);
+  }
+
+  // Returns that a transfer's cost is not shown to a site, or that the purchase order's own prices stand
+  @MessagePattern({ cmd: 'site.purchaseOrders.supplyCost' })
+  supplyCost(@Payload() dto: PurchaseOrderSupplyCostQueryDto): Promise<PurchaseOrderSupplyCostDto> {
+    this.logger.log(`site.purchaseOrders.supplyCost — id: ${dto.id}`);
+    return this.service.findSupplyCost(dto, { readsCost: false });
   }
 
   // Returns every line of a purchase order

@@ -26,6 +26,7 @@ import type {
   UsePurchaseOrderProblems,
   UsePurchaseOrderScheduleLineAction,
   UsePurchaseOrderScheduleLines,
+  UsePurchaseOrderSupplyCost,
   UsePurchaseOrdersTable,
   UseRejectPurchaseOrder,
   UseRemovePurchaseOrderDeliveryCost,
@@ -82,6 +83,7 @@ export interface PurchaseOrdersBinding {
   useGoodsReceiptsTable: UsePurchaseOrderGoodsReceiptsTable;
   useInboundDeliveriesTable: UsePurchaseOrderInboundDeliveriesTable;
   useProblems: UsePurchaseOrderProblems;
+  useSupplyCost: UsePurchaseOrderSupplyCost;
   useScheduleLines: UsePurchaseOrderScheduleLines;
 
   useCreate: UseCreatePurchaseOrder;

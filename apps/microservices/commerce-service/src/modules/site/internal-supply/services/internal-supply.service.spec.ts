@@ -525,9 +525,83 @@ describe('InternalSupplyService, what one of our sites may supply', () => {
     );
   });
 
+  it('prices what is to be ordered by the catalog, or at cost where no invoice follows', async () => {
+    const { service, valuation } = setup();
+    const strips = { uomQty: 2, released: false };
+    const prices = await service.findSupplyPrices(
+      [
+        { ...order(buyer.siteId), ...strips },
+        { ...order(neighbour.siteId), ...strips },
+        { ...order(buyer.siteId), ...strips, released: true },
+        { ...order(neighbour.siteId), ...strips, inventoryItemId: 'item-unvalued' },
+      ],
+      [buyer, neighbour, warehouse()],
+      PURCHASING,
+    );
+    // 24.20 for 20 tablets is 12.10 a strip of 10; the warehouse values a tablet at 1.10
+    expect(prices).toEqual([
+      { kind: 'CATALOG', unitPrice: { currency: 'INR', value: '12.10' } },
+      { kind: 'COST', unitPrice: { currency: 'INR', value: '11.00' } },
+      { kind: 'NONE', reason: 'Priced on its order' },
+      { kind: 'NONE', reason: 'Medchal Warehouse has no cost price yet' },
+    ]);
+    expect(valuation.findPrices).toHaveBeenCalledWith('site-medchal', ['item-1', 'item-unvalued']);
+  });
+
+  it('says why the catalog gives no price, and tells a site nothing', async () => {
+    const asked = { ...order(buyer.siteId), uomQty: 2, released: false };
+    const contexts = [buyer, warehouse()];
+    await expect(setup({ priced: false }).service.findSupplyPrices([asked], contexts, PURCHASING)).resolves.toEqual([
+      { kind: 'NONE', reason: 'No price in "Intercompany": No Cost found for this item.' },
+    ]);
+    const { service, catalogs, valuation } = setup();
+    await expect(service.findSupplyPrices([asked], [], COMPANY)).resolves.toEqual([
+      { kind: 'NONE', reason: 'Shown to the purchasing organization' },
+    ]);
+    expect(catalogs.findForChannel).not.toHaveBeenCalled();
+    expect(valuation.findPrices).not.toHaveBeenCalled();
+  });
+
   it('refuses a site whose details were not sent', async () => {
     await expect(setup().service.findSaleRefusals([request(buyer.siteId)], [warehouse()])).rejects.toMatchObject({
       response: { label: 'Site Details Missing' },
     });
+  });
+});
+
+describe('InternalSupplyService.findPurchaseOrderCost', () => {
+  const transfer = { receivingSite: site({ registrationId: 'reg-ts' }), supplyingSite: warehouse() };
+
+  it('costs a transfer with no invoice at what the supplying site values it at', async () => {
+    const { service } = setup();
+    await expect(service.findPurchaseOrderCost('po-1', transfer, true)).resolves.toEqual({
+      kind: 'COST',
+      lines: [
+        {
+          purchaseOrderItemId: 'po-line-1',
+          cost: { unitCost: { currency: 'INR', value: '11.00' }, totalCost: { currency: 'INR', value: '22.00' } },
+        },
+      ],
+      totalCost: { currency: 'INR', value: '22.00' },
+    });
+  });
+
+  it('gives no total while an item has no cost', async () => {
+    const { service, valuation } = setup();
+    valuation.findPrices.mockResolvedValue(new Map());
+    await expect(service.findPurchaseOrderCost('po-1', transfer, true)).resolves.toEqual({
+      kind: 'COST',
+      lines: [{ purchaseOrderItemId: 'po-line-1', cost: null }],
+      totalCost: null,
+    });
+  });
+
+  it("keeps the order's prices where an invoice follows, and the cost from a site", async () => {
+    const { service, valuation } = setup();
+    const invoiced = { receivingSite: site(), supplyingSite: warehouse() };
+    await expect(service.findPurchaseOrderCost('po-1', invoiced, true)).resolves.toEqual({ kind: 'PRICED' });
+    await expect(service.findPurchaseOrderCost('po-1', undefined, true)).resolves.toEqual({ kind: 'PRICED' });
+    await expect(service.findPurchaseOrderCost('po-1', transfer, false)).resolves.toEqual({ kind: 'NOT_SHOWN' });
+    expect(valuation.findPrices).not.toHaveBeenCalled();
   });
 });

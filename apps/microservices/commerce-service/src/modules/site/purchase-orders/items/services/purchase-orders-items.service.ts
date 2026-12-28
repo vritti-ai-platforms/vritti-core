@@ -32,6 +32,7 @@ import {
   LinePriceSourceValues,
   PurchaseOrderStatusValues,
 } from '@/db/schema';
+import type { PurchaseOrderSupplyCostDto } from '@/modules/site/internal-supply/dto/entity/purchase-order-supply-cost.dto';
 import {
   type BuyingWorkspace,
   InternalSupplyService,
@@ -47,6 +48,7 @@ import type {
   RemovePurchaseOrderLineDto,
   UpdatePurchaseOrderLineDto,
 } from '../dto/request/purchase-order-line-writes.dto';
+import type { PurchaseOrderSupplyCostQueryDto } from '../dto/request/purchase-order-supply-cost-query.dto';
 
 @Injectable()
 export class PurchaseOrdersItemsService {
@@ -230,6 +232,14 @@ export class PurchaseOrdersItemsService {
       }),
       count,
     };
+  }
+
+  // What a PO's goods cost the site of ours that supplies them when no invoice follows, or that its own prices stand
+  findSupplyCost(
+    { id, internalSupply }: PurchaseOrderSupplyCostQueryDto,
+    { readsCost }: { readsCost: boolean },
+  ): Promise<PurchaseOrderSupplyCostDto> {
+    return this.internalSupplyService.findPurchaseOrderCost(id, internalSupply, readsCost);
   }
 
   // What a new line of an item starts with on the PO: the supplier's unit for it at the site unless one is given, the

@@ -382,8 +382,21 @@ export interface PurchaseAllocation {
   invoicedPrimaryQty: number;
 }
 
+export const InternalSupplyPriceKindValues = { CATALOG: 'CATALOG', COST: 'COST', NONE: 'NONE' } as const;
+
+// What one unit comes to from one of our own sites: its catalog's price, which releasing sets, its cost where no invoice
+// follows, or why there is neither
+export type InternalSupplyPrice =
+  | {
+      kind: typeof InternalSupplyPriceKindValues.CATALOG | typeof InternalSupplyPriceKindValues.COST;
+      unitPrice: CurrencyValue;
+    }
+  | { kind: typeof InternalSupplyPriceKindValues.NONE; reason: string };
+
 export interface PurchaseSourcingAllocation extends PurchaseAllocation {
   isEditable: boolean;
+  // Null for a supplier that is not one of our own sites
+  supplyPrice: InternalSupplyPrice | null;
 }
 
 export interface PurchaseItemSupplierProgress {

@@ -292,6 +292,26 @@ export interface PurchaseOrderProblemsResponse {
   lines: PurchaseOrderLineProblems[];
 }
 
+export const PurchaseOrderSupplyCostKindValues = { PRICED: 'PRICED', COST: 'COST', NOT_SHOWN: 'NOT_SHOWN' } as const;
+
+export interface PurchaseOrderLineCost {
+  purchaseOrderItemId: string;
+  // Null while the supplying site has not valued the item
+  cost: { unitCost: CurrencyValue; totalCost: CurrencyValue } | null;
+}
+
+// What an order's goods cost the site of ours that supplies them when no invoice follows, that the order's own prices
+// stand, or that the cost is not shown to the workspace
+export type PurchaseOrderSupplyCost =
+  | { kind: typeof PurchaseOrderSupplyCostKindValues.PRICED }
+  | { kind: typeof PurchaseOrderSupplyCostKindValues.NOT_SHOWN }
+  | {
+      kind: typeof PurchaseOrderSupplyCostKindValues.COST;
+      lines: PurchaseOrderLineCost[];
+      // Null while any line has no cost
+      totalCost: CurrencyValue | null;
+    };
+
 export interface CreatePurchaseOrderPayload {
   // A legal entity names the purchasing org the order is raised in; a purchasing org raises its own
   purchasingOrganizationId?: string;

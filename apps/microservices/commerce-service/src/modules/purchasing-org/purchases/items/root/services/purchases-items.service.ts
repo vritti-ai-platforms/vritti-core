@@ -45,7 +45,10 @@ import { SiteItemStatusValues } from '@/db/schema';
 import { toSiteStockDisplay, upToMaxOf } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasesQuotationsService } from '../../../quotations/services/purchases-quotations.service';
-import { PurchasesAllocationsService } from '../../allocations/services/purchases-allocations.service';
+import {
+  PurchasesAllocationsService,
+  type SupplyPriceScope,
+} from '../../allocations/services/purchases-allocations.service';
 import type { PurchaseItemCandidateRowDto } from '../dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '../dto/entity/purchase-item-detail.dto';
 import { PurchaseItemQuoteDto } from '../dto/entity/purchase-item-quote.dto';
@@ -390,12 +393,13 @@ export class PurchasesItemsService {
     id: string,
     state: TableState,
     sites: NatsSiteContext[],
+    supply: SupplyPriceScope,
   ): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const page = await this.itemsService.findForTable(purchase, this.quotingScopeOf(), state);
     const itemIds = page.result.map((item) => item.id);
     const [allocations, quotations, schedules] = await Promise.all([
-      this.describeAllocations(purchase, itemIds),
+      this.describeAllocations(purchase, page.result, sites, supply),
       this.purchaseQuotationsService.findForItems(purchase, itemIds),
       this.purchasesAllocationsService.findItemOrderBys(
         purchase,
@@ -760,16 +764,21 @@ export class PurchasesItemsService {
     };
   }
 
-  // Shapes the allocations of the given items with their supplier, where each stands and whether it may change
+  // Shapes the allocations of the given items with their supplier, where each stands, whether it may change and what one
+  // of our sites asks for it
   private async describeAllocations(
     purchase: PurchaseRow,
-    purchaseItemIds: string[],
+    items: Pick<PurchaseItemRow, 'id' | 'siteId' | 'defaultOrderDate'>[],
+    sites: NatsSiteContext[],
+    supply: SupplyPriceScope,
   ): Promise<PurchaseSourcingAllocationDto[]> {
-    const allocations = await this.allocationsService.findByItemIds(purchaseItemIds);
-    return allocations.map((allocation) =>
+    const allocations = await this.allocationsService.findByItemIds(items.map((item) => item.id));
+    const supplyPrices = await this.purchasesAllocationsService.findSupplyPrices(allocations, items, sites, supply);
+    return allocations.map((allocation, index) =>
       PurchaseSourcingAllocationDto.fromAllocation(
         allocation,
         this.allocationsService.isEditable(purchase, allocation),
+        supplyPrices[index],
       ),
     );
   }

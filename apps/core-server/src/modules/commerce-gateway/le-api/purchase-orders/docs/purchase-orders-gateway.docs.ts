@@ -29,10 +29,23 @@ import { PurchaseOrderItemTableResponseDto } from '@commerce/purchase-orders/dto
 import { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
 import { PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
+import {
+  PurchaseOrderCostNotShownResponseDto,
+  PurchaseOrderOwnPricesResponseDto,
+  PurchaseOrderTransferCostResponseDto,
+} from '@commerce/purchase-orders/dto/response/purchase-order-supply-cost-response.dto';
 import { PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
 import { SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
 import { applyDecorators } from '@nestjs/common';
-import { ApiBody, ApiOperation, ApiParam, ApiProduces, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiExtraModels,
+  ApiOperation,
+  ApiParam,
+  ApiProduces,
+  ApiResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
 
 export function ApiGetTable() {
@@ -150,6 +163,34 @@ export function ApiFindProblems() {
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiResponse({ status: 200, description: 'Problems retrieved.', type: PurchaseOrderProblemsResponseDto }),
+    ApiResponse({ status: 404, description: 'Purchase order not found.' }),
+  );
+}
+
+export function ApiFindSupplyCost() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get what a purchase order's goods cost the supplying site",
+      description:
+        "For an order to one of our own sites that no invoice follows, returns what that site values each line at today, with the total; the goods still move at the cost on the day they ship. Says so instead when the order's own prices stand, or when the workspace may not read the cost.",
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiExtraModels(
+      PurchaseOrderOwnPricesResponseDto,
+      PurchaseOrderCostNotShownResponseDto,
+      PurchaseOrderTransferCostResponseDto,
+    ),
+    ApiResponse({
+      status: 200,
+      description: 'Supply cost retrieved.',
+      schema: {
+        oneOf: [
+          { $ref: getSchemaPath(PurchaseOrderOwnPricesResponseDto) },
+          { $ref: getSchemaPath(PurchaseOrderCostNotShownResponseDto) },
+          { $ref: getSchemaPath(PurchaseOrderTransferCostResponseDto) },
+        ],
+      },
+    }),
     ApiResponse({ status: 404, description: 'Purchase order not found.' }),
   );
 }

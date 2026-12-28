@@ -6,6 +6,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import type { NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import type { PurchaseOrderSupplyCostDto } from '@/modules/site/internal-supply/dto/entity/purchase-order-supply-cost.dto';
 import type { PurchaseOrderItemDefaultsDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-with-display.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-item-defaults-query.dto';
@@ -14,6 +15,7 @@ import {
   RemovePurchaseOrderLineDto,
   UpdatePurchaseOrderLineDto,
 } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-line-writes.dto';
+import { PurchaseOrderSupplyCostQueryDto } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-supply-cost-query.dto';
 import { PurchaseOrdersItemsService } from '@/modules/site/purchase-orders/items/services/purchase-orders-items.service';
 
 @Controller()
@@ -53,6 +55,13 @@ export class LePurchaseOrdersItemsController {
     this.logger.log(`le.purchaseOrders.itemsTable — id: ${data.id}`);
     const { id, ...state } = data;
     return this.service.findForTable(id, state);
+  }
+
+  // Returns what the supplying site of ours values a transfer's goods at, or that the purchase order's own prices stand
+  @MessagePattern({ cmd: 'le.purchaseOrders.supplyCost' })
+  supplyCost(@Payload() dto: PurchaseOrderSupplyCostQueryDto): Promise<PurchaseOrderSupplyCostDto> {
+    this.logger.log(`le.purchaseOrders.supplyCost — id: ${dto.id}`);
+    return this.service.findSupplyCost(dto, { readsCost: true });
   }
 
   // What a new line of an item starts with on a purchase order: the supplier's unit, price, scheme and delivery

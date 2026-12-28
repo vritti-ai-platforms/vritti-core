@@ -237,6 +237,13 @@ on the catalog and price tables, with the sales orgs our sites supply each other
 cost comes from the supplying site's valuation, which it reads as one of its sites. A legal entity sends such an order
 at the prices its lines hold and can't change its items.
 
+**What screens show for one of our own sites**: nothing is stored on an allocation to it, and an order no invoice follows
+keeps no price. `InternalSupplyService.findSupplyPrices` works out what an allocation shows (the catalog's price on its
+order day, or the supplying site's valuation price where no invoice follows) and `findPurchaseOrderCost` what an order's
+lines and total cost (`GET …/purchase-orders/:id/supply-cost`). Both only show: the goods move at the supplying site's
+cost on the day they ship. A purchasing organization or legal entity reads that cost; the receiving site is told there is
+no invoice, never given wider access.
+
 **Payment term**: required on every supplier's buying terms. An order to one of our own sites carries none within one
 company; from another company it carries the receiving site's own (`supplier_po_enrollment_site_terms`) or else the
 buying terms', from the moment it is made (`SupplierEffectiveTermsDto.paymentTermOf`). A legal

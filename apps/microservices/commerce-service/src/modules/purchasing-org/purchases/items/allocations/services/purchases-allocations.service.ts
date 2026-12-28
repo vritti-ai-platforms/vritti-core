@@ -1,6 +1,7 @@
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
 import type { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import type { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
+import type { PurchaseAllocationRow } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import { PurchaseItemAllocationsDomainRepository } from '@domain/purchase-item-allocations/repositories/purchase-item-allocations.repository';
 import {
   type AllocationContext,
@@ -49,7 +50,11 @@ import {
   type PurchaseItemAllocation,
   type Supplier,
 } from '@/db/schema';
-import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
+import type { InternalSupplyPriceDto } from '@/modules/site/internal-supply/dto/entity/internal-supply-price.dto';
+import {
+  type BuyingWorkspace,
+  InternalSupplyService,
+} from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import { PurchaseItemAllocationRowDto } from '../dto/entity/purchase-item-allocation-row.dto';
@@ -66,6 +71,12 @@ interface QuotedAllocationLine {
 export interface DefaultOrderDateChange {
   item: PurchaseItem;
   defaultOrderDate: string | null;
+}
+
+// What pricing an allocation to one of our sites needs: the sites' tax contexts and the workspace asking
+export interface SupplyPriceScope {
+  siteTaxContexts: SiteTaxContextDto[];
+  workspace: BuyingWorkspace;
 }
 
 type DatedItem = Pick<PurchaseItem, 'siteId' | 'defaultOrderDate'>;
@@ -564,13 +575,14 @@ export class PurchasesAllocationsService {
     return moves.length;
   }
 
-  // Returns one page of a purchase item's allocations, each with its supplier, where it stands and whether it may still
-  // change
+  // Returns one page of a purchase item's allocations, each with its supplier, where it stands, whether it may still
+  // change and what one of our sites asks for it
   async findForItemTable(
     id: string,
     itemId: string,
     state: TableState,
     sites: NatsSiteContext[],
+    supply: SupplyPriceScope,
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const [page, ratios, item] = await Promise.all([
@@ -584,12 +596,14 @@ export class PurchasesAllocationsService {
       page.result.map((row) => ({ ...row, released: row.releasedAt !== null })),
       sites,
     );
+    const supplyPrices = await this.findSupplyPrices(page.result, [item], sites, supply);
     return {
       result: page.result.map((row, index) =>
         PurchaseItemAllocationRowDto.fromRow(
           row,
           schedules[index],
           this.allocationsService.isEditable(purchase, row),
+          supplyPrices[index],
           this.uomConversionsService.toDisplayUomQuantities(
             {
               primaryUomQty: row.primaryUomQty,
@@ -603,6 +617,42 @@ export class PurchasesAllocationsService {
       ),
       count: page.count,
     };
+  }
+
+  // What one unit of each allocation of the given items comes to from one of our sites, in the order given: its catalog's
+  // price on the allocation's order day or its cost; null for an allocation to any other supplier
+  async findSupplyPrices(
+    allocations: PurchaseAllocationRow[],
+    items: Pick<PurchaseItem, 'id' | 'siteId' | 'defaultOrderDate'>[],
+    sites: NatsSiteContext[],
+    { siteTaxContexts, workspace }: SupplyPriceScope,
+  ): Promise<(InternalSupplyPriceDto | null)[]> {
+    const itemsById = _.keyBy(items, 'id');
+    const own = allocations.flatMap((row) => {
+      if (row.supplyingSiteId === null) return [];
+      const item = itemsById[row.purchaseItemId];
+      return [
+        {
+          allocationId: row.id,
+          receivingSiteId: item.siteId,
+          supplyingSiteId: row.supplyingSiteId,
+          inventoryItemId: row.inventoryItemId,
+          stockQuantity: new Decimal(row.primaryUomQty),
+          uomQty: row.uomQty,
+          currencyCode: row.currencyCode,
+          onDate: this.orderDayAt(
+            row.orderDate === null ? item : { ...item, defaultOrderDate: row.orderDate },
+            sites,
+            'siteId',
+          ),
+          released: row.releasedAt !== null,
+        },
+      ];
+    });
+    if (own.length === 0) return allocations.map(() => null);
+    const prices = await this.internalSupplyService.findSupplyPrices(own, siteTaxContexts, workspace);
+    const priceOf = new Map(own.map(({ allocationId }, index) => [allocationId, prices[index]]));
+    return allocations.map((row) => priceOf.get(row.id) ?? null);
   }
 
   // When each purchase item must be ordered by, in the order given: each supplier it is allocated to by that supplier's

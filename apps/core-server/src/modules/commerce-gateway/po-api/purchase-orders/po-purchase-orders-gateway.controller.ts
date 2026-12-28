@@ -27,6 +27,7 @@ import { type PurchaseOrderItemTableResponseDto } from '@commerce/purchase-order
 import { type PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
 import { type PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import { type PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
+import type { PurchaseOrderSupplyCostResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-supply-cost-response.dto';
 import { type PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
 import { type PurchaseOrderBillingSummaryResponseDto } from '@commerce/supplier-billing/dto/response/purchase-order-billing-summary-response.dto';
 import { type SupplierBillingTableResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-table-response.dto';
@@ -77,6 +78,7 @@ import {
   ApiFindPurchaseOrderBillingSummary,
   ApiFindPurchaseOrderCounts,
   ApiFindScheduleLines,
+  ApiFindSupplyCost,
   ApiGetTable,
   ApiReject,
   ApiRemoveDeliveryCost,
@@ -260,6 +262,18 @@ export class PoPurchaseOrdersGatewayController {
   findProblems(@Param('id', new ParseUUIDPipe()) id: string): Promise<PurchaseOrderProblemsResponseDto> {
     this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/problems`);
     return this.service.findProblems(id);
+  }
+
+  // Returns what a purchase order's goods cost the site of ours that supplies them when no invoice follows
+  @Get(':id/supply-cost')
+  @RequirePermission(PO_PURCHASE_ORDERS.view)
+  @ApiFindSupplyCost()
+  findSupplyCost(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @OrgId() orgId: string,
+  ): Promise<PurchaseOrderSupplyCostResponseDto> {
+    this.logger.log(`GET /commerce-api/po/purchase-orders/${id}/supply-cost`);
+    return this.service.findSupplyCost(id, orgId);
   }
 
   // Rolls the purchase order's invoices up into counts and the share of the due quantity invoiced

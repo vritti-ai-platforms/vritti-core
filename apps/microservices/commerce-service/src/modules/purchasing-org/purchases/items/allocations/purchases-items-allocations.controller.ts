@@ -1,11 +1,12 @@
 import { CreatePurchaseAllocationsFromQuotationDto } from '@domain/purchase-item-allocations/dto/request/create-purchase-allocations-from-quotation.dto';
 import { UpdatePurchaseAllocationDto } from '@domain/purchase-item-allocations/dto/request/update-purchase-allocation.dto';
+import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { type NatsSiteContext } from '@vritti/platform/tenancy';
-import { RpcSiteContexts } from '@vritti/platform/tenancy/nats';
+import { type NatsHeaders, type NatsSiteContext } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { PurchaseItemAllocationRowDto } from '@/modules/purchasing-org/purchases/items/allocations/dto/entity/purchase-item-allocation-row.dto';
 import { AllocatePurchaseItemDto } from './dto/request/allocate-purchase-item.dto';
 import { AllocateToPreferredDto } from './dto/request/allocate-to-preferred.dto';
@@ -66,12 +67,13 @@ export class PurchasesItemsAllocationsController {
   // Returns one page of a purchase item's allocations, each with its supplier and where it stands
   @MessagePattern({ cmd: 'po.purchases.items.allocations.table' })
   table(
-    @Payload() data: { id: string; itemId: string } & TableState,
+    @Payload() data: { id: string; itemId: string; siteTaxContexts: SiteTaxContextDto[] } & TableState,
     @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
-    const { id, itemId, ...state } = data;
+    const { id, itemId, siteTaxContexts, ...state } = data;
     this.logger.log(`po.purchases.items.allocations.table — id: ${id}, item: ${itemId}`);
-    return this.service.findForItemTable(id, itemId, state, sites);
+    return this.service.findForItemTable(id, itemId, state, sites, { siteTaxContexts, workspace: headers });
   }
 
   // Removes an allocation of an unreleased item

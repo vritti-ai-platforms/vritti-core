@@ -39,6 +39,7 @@ import {
   PurchaseOrderStatusValues,
 } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import type { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
+import type { PurchaseOrderSupplyCostResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-supply-cost-response.dto';
 import {
   PurchaseOrderDocumentsService,
   type PurchaseOrderPdf,
@@ -376,6 +377,17 @@ export class LePurchaseOrdersGatewayService {
   findProblems(id: string): Promise<PurchaseOrderProblemsResponseDto> {
     this.logger.log(`le.purchaseOrders.problems — id: ${id}`);
     return this.nats.send('commerce', 'le.purchaseOrders.problems', { id });
+  }
+
+  // Returns what a purchase order's goods cost the site of ours that supplies them when no invoice follows, or that its
+  // own prices stand
+  async findSupplyCost(id: string, orgId: string): Promise<PurchaseOrderSupplyCostResponseDto> {
+    this.logger.log(`le.purchaseOrders.supplyCost — id: ${id}`);
+    const { internalSupply } = await this.internalSupplyOf(id, orgId);
+    return this.nats.send('commerce', 'le.purchaseOrders.supplyCost', {
+      id,
+      ...(internalSupply ? { internalSupply } : {}),
+    });
   }
 
   // Rolls a purchase order's invoices up into counts and the share of the due quantity invoiced

@@ -478,7 +478,7 @@ export class PoPurchasesGatewayService {
     const { result, count } = await this.nats.send<{ result: UnnamedComparisonRow[]; count: number }>(
       'commerce',
       'po.purchases.items.findComparison',
-      { id, ...state },
+      { id, ...state, siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseId: id }) },
     );
     const items = await this.ownerNames.withSiteNames(
       orgId,
@@ -510,7 +510,12 @@ export class PoPurchasesGatewayService {
     const { result, count } = await this.nats.send<{ result: UnnamedAllocationRow[]; count: number }>(
       'commerce',
       'po.purchases.items.allocations.table',
-      { id, itemId, ...state },
+      {
+        id,
+        itemId,
+        ...state,
+        siteTaxContexts: await this.siteTaxContextsOf(orgId, { purchaseItemIds: [itemId] }),
+      },
     );
     return { result: await this.ownerNames.withSupplyingSites(orgId, result), count, state, activeViewId };
   }
@@ -702,7 +707,7 @@ export class PoPurchasesGatewayService {
   // commerce-service checks and prices what our own sites supply by; none while no site of ours is a supplier
   private async siteTaxContextsOf(
     orgId: string,
-    of: { purchaseItemIds: string[] } | { allocationIds: string[] },
+    of: { purchaseId: string } | { purchaseItemIds: string[] } | { allocationIds: string[] },
   ): Promise<SiteTaxContext[]> {
     const { receivingSiteIds, supplyingSiteIds } = await this.nats.send<{
       receivingSiteIds: string[];

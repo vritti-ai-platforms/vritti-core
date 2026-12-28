@@ -17,6 +17,7 @@ import {
   usePurchaseOrderItemsTable,
   usePurchaseOrderProblems,
   usePurchaseOrderScheduleLines,
+  usePurchaseOrderSupplyCost,
   usePurchaseOrdersTable,
 } from '@/hooks/site/purchase-orders';
 import { SiteSupplierSelector } from '@/selectors/site-supplier';
@@ -54,6 +55,7 @@ export const binding: PurchaseOrdersBinding = {
   useGoodsReceiptsTable: usePurchaseOrderGoodsReceiptsTable,
   useInboundDeliveriesTable: usePurchaseOrderInboundDeliveriesTable,
   useProblems: usePurchaseOrderProblems,
+  useSupplyCost: usePurchaseOrderSupplyCost,
   useScheduleLines: usePurchaseOrderScheduleLines,
 
   useCreate: readOnlyMutation(),

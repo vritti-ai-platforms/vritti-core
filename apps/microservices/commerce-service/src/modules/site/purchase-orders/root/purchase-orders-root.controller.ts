@@ -1,6 +1,7 @@
 import type { PurchaseOrderDto } from '@domain/purchase-orders/dto/entity/purchase-order.dto';
 import type { PurchaseOrderCountsDto } from '@domain/purchase-orders/dto/entity/purchase-order-counts.dto';
 import type { PurchaseOrderDetailDto } from '@domain/purchase-orders/dto/entity/purchase-order-detail.dto';
+import type { PurchaseOrderSupplySitesDto } from '@domain/purchase-orders/dto/entity/purchase-order-supply-sites.dto';
 import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/purchase-orders.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -32,6 +33,14 @@ export class PurchaseOrdersRootController {
   findById(@Payload() data: { id: string }, @RpcNatsHeaders() headers: NatsHeaders): Promise<PurchaseOrderDetailDto> {
     this.logger.log(`site.purchaseOrders.findById — id: ${data.id}`);
     return this.service.findById(data.id, headers.userId || null);
+  }
+
+  // Returns the site a purchase order is for and, when its supplier is one of our sites, the site that supplies it
+  @MessagePattern({ cmd: 'site.purchaseOrders.findSupplySites' })
+  async findSupplySites(@Payload() data: { id: string }): Promise<PurchaseOrderSupplySitesDto> {
+    this.logger.log(`site.purchaseOrders.findSupplySites — id: ${data.id}`);
+    const po = await this.purchaseOrdersService.findDetailOrThrow(data.id);
+    return { siteId: po.siteId, supplyingSiteId: po.supplyingSiteId, currencyCode: po.currencyCode };
   }
 
   // Returns one page of the site's purchase orders

@@ -172,6 +172,7 @@ function setup(
   const findSaleRefusals = jest.fn((requests: unknown[]) =>
     Promise.resolve(requests.map(() => (options.notSold ? options.notSold : null))),
   );
+  const findSupplyPrices = jest.fn().mockResolvedValue([{ kind: 'NONE', reason: 'Priced on its order' }]);
   const service = new PurchasesAllocationsService(
     { runInTransaction: (fn: () => Promise<unknown>) => fn() } as unknown as PrimaryDatabaseService,
     {
@@ -214,7 +215,7 @@ function setup(
       todayAt: () => '2026-12-15',
       assertOrderDateNotAhead: PurchaseOrderingService.prototype.assertOrderDateNotAhead,
     } as unknown as PurchaseOrderingService,
-    { findSaleRefusals } as unknown as InternalSupplyService,
+    { findSaleRefusals, findSupplyPrices } as unknown as InternalSupplyService,
   );
   return {
     service,
@@ -226,6 +227,7 @@ function setup(
     resolvePriceForOrderLine,
     suppliersService,
     findSaleRefusals,
+    findSupplyPrices,
   };
 }
 
@@ -660,5 +662,48 @@ describe('PurchasesAllocationsService.followDefaultOrderDate', () => {
     );
     expect(moved).toBe(0);
     expect(released.allocationsRepository.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('PurchasesAllocationsService.findSupplyPrices', () => {
+  const supply = { siteTaxContexts: [], workspace: { purchasingOrgId: 'po-org-1' } };
+  const allocation = (overrides: object) => ({
+    purchaseItemId: 'pi-1',
+    inventoryItemId: 'item-1',
+    supplyingSiteId: null,
+    uomQty: 10,
+    primaryUomQty: 100,
+    currencyCode: 'INR',
+    orderDate: null,
+    releasedAt: null,
+    ...overrides,
+  });
+
+  it('asks only for allocations to our own sites, each on its order day', async () => {
+    const { service, item, findSupplyPrices } = setup();
+    const prices = await service.findSupplyPrices(
+      [
+        allocation({ id: 'a-outside' }),
+        allocation({ id: 'a-own', supplyingSiteId: 'site-wh', orderDate: '2026-12-10' }),
+      ] as never,
+      [{ ...item, siteId: 'site-3', defaultOrderDate: '2026-12-01' }] as never,
+      sites,
+      supply,
+    );
+    expect(prices).toEqual([null, { kind: 'NONE', reason: 'Priced on its order' }]);
+    expect(findSupplyPrices).toHaveBeenCalledTimes(1);
+    expect(findSupplyPrices).toHaveBeenCalledWith(
+      [expect.objectContaining({ receivingSiteId: 'site-3', supplyingSiteId: 'site-wh', onDate: '2026-12-10' })],
+      [],
+      supply.workspace,
+    );
+  });
+
+  it('asks nothing when no allocation is to one of our sites', async () => {
+    const { service, item, findSupplyPrices } = setup();
+    await expect(
+      service.findSupplyPrices([allocation({ id: 'a-outside' })] as never, [item] as never, sites, supply),
+    ).resolves.toEqual([null]);
+    expect(findSupplyPrices).not.toHaveBeenCalled();
   });
 });

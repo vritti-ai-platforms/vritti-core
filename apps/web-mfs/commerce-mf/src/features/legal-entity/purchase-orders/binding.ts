@@ -26,6 +26,7 @@ import {
   usePurchaseOrderItemsTable,
   usePurchaseOrderProblems,
   usePurchaseOrderScheduleLines,
+  usePurchaseOrderSupplyCost,
   usePurchaseOrdersTable,
   useRejectPurchaseOrder,
   useRemovePurchaseOrderDeliveryCost,
@@ -76,6 +77,7 @@ export const binding: PurchaseOrdersBinding = {
   useGoodsReceiptsTable: usePurchaseOrderGoodsReceiptsTable,
   useInboundDeliveriesTable: usePurchaseOrderInboundDeliveriesTable,
   useProblems: usePurchaseOrderProblems,
+  useSupplyCost: usePurchaseOrderSupplyCost,
   useScheduleLines: usePurchaseOrderScheduleLines,
 
   useCreate: useCreatePurchaseOrder,

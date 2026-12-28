@@ -15,6 +15,7 @@ import type {
 import type { PurchaseOrderProblemsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-problems-response.dto';
 import { type PurchaseOrderResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-response.dto';
 import type { PurchaseOrderScheduleLineResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-schedule-line-response.dto';
+import type { PurchaseOrderSupplyCostResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-supply-cost-response.dto';
 import type { PurchaseOrderTableResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-table-response.dto';
 import {
   PurchaseOrderDocumentsService,
@@ -32,6 +33,7 @@ import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OwnerNameService } from '@/owner-names/owner-name.service';
+import { SiteTaxContextService } from '@/owner-names/site-tax-context.service';
 
 @Injectable()
 export class PurchaseOrdersGatewayService {
@@ -39,6 +41,7 @@ export class PurchaseOrdersGatewayService {
 
   constructor(
     private readonly nats: NatsClientService,
+    private readonly siteTaxContexts: SiteTaxContextService,
     private readonly tableStateService: TableStateService,
     private readonly documents: PurchaseOrderDocumentsService,
     private readonly ownerNames: OwnerNameService,
@@ -161,6 +164,23 @@ export class PurchaseOrdersGatewayService {
   findProblems(id: string): Promise<PurchaseOrderProblemsResponseDto> {
     this.logger.log(`site.purchaseOrders.problems — id: ${id}`);
     return this.nats.send('commerce', 'site.purchaseOrders.problems', { id });
+  }
+
+  // Returns what a purchase order's goods cost the site of ours that supplies them when no invoice follows, or that its
+  // own prices stand
+  async findSupplyCost(id: string, orgId: string): Promise<PurchaseOrderSupplyCostResponseDto> {
+    this.logger.log(`site.purchaseOrders.supplyCost — id: ${id}`);
+    const po = await this.nats.send<{ siteId: string; supplyingSiteId: string | null }>(
+      'commerce',
+      'site.purchaseOrders.findSupplySites',
+      { id },
+    );
+    if (po.supplyingSiteId === null) return this.nats.send('commerce', 'site.purchaseOrders.supplyCost', { id });
+    const contexts = await this.siteTaxContexts.require(orgId, [po.siteId, po.supplyingSiteId]);
+    return this.nats.send('commerce', 'site.purchaseOrders.supplyCost', {
+      id,
+      internalSupply: { receivingSite: contexts.get(po.siteId), supplyingSite: contexts.get(po.supplyingSiteId) },
+    });
   }
 
   // Rolls a purchase order's invoices up into counts and the share of the due quantity invoiced

@@ -5,6 +5,7 @@ import { BulkSetPurchaseItemsDefaultOrderDateDto } from '@domain/purchase-items/
 import { BulkSetPurchaseItemsNeededByDto } from '@domain/purchase-items/dto/request/bulk-set-purchase-items-needed-by.dto';
 import { CreatePurchaseItemDto } from '@domain/purchase-items/dto/request/create-purchase-item.dto';
 import { UpdatePurchaseItemDto } from '@domain/purchase-items/dto/request/update-purchase-item.dto';
+import type { SiteTaxContextDto } from '@domain/site-workspaces/dto/request/site-tax-context.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
@@ -137,12 +138,13 @@ export class PurchasesItemsController {
   // Returns one page of a purchase's items, each with the quotation lines that quote it and its allocations
   @MessagePattern({ cmd: 'po.purchases.items.findComparison' })
   findComparison(
-    @Payload() data: { id: string } & TableState,
+    @Payload() data: { id: string; siteTaxContexts: SiteTaxContextDto[] } & TableState,
     @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
-    const { id, ...state } = data;
+    const { id, siteTaxContexts, ...state } = data;
     this.logger.log(`po.purchases.items.findComparison — id: ${id}`);
-    return this.service.findComparison(id, state, sites);
+    return this.service.findComparison(id, state, sites, { siteTaxContexts, workspace: headers });
   }
 
   // Counts what a purchase item's page lists

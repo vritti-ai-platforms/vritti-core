@@ -30,6 +30,7 @@ import type {
   PurchaseItemViewDto,
 } from '@/modules/purchasing-org/purchases/items/root/dto/entity/purchase-item-view.dto';
 import { PurchasesItemsService } from '@/modules/purchasing-org/purchases/items/root/services/purchases-items.service';
+import type { BuyingWorkspace } from '@/modules/site/internal-supply/services/internal-supply.service';
 
 @Injectable()
 export class SitePurchasesItemsService {
@@ -160,14 +161,19 @@ export class SitePurchasesItemsService {
     return this.purchasingOrgItemsService.findCandidatesAtSite(purchase, site, null, state);
   }
 
-  // Returns one page of an item's allocations to suppliers, as the purchasing organization made them
+  // Returns one page of an item's allocations to suppliers, as the purchasing organization made them; what one of our
+  // sites asks for them is told only to the purchasing organization
   findAllocationsTable(
     id: string,
     itemId: string,
     state: TableState,
     sites: NatsSiteContext[],
+    workspace: BuyingWorkspace,
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
-    return this.purchasingOrgAllocationsService.findForItemTable(id, itemId, state, sites);
+    return this.purchasingOrgAllocationsService.findForItemTable(id, itemId, state, sites, {
+      siteTaxContexts: [],
+      workspace,
+    });
   }
 
   // Returns one page of the document lines that move an item: its PO lines and the deliveries, receipts and invoices on

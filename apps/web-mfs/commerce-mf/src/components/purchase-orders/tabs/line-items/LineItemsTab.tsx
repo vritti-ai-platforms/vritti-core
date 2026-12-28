@@ -32,6 +32,7 @@ import {
   type PurchaseOrderItemData,
   type PurchaseOrderProblem,
   type PurchaseOrderStatus,
+  PurchaseOrderSupplyCostKindValues,
   purchaseOrderStatusConfig,
 } from '@/schemas/purchase-orders';
 import { LINE_PRICE_SOURCE_LABEL } from '@/schemas/purchases';
@@ -118,6 +119,9 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
   const featurePaths = useFeaturePaths();
   const itemsTableQuery = binding.useItemsTable(purchaseOrderId);
   const { data: problems } = binding.useProblems(purchaseOrderId);
+  const { data: supplyCost, isLoading: isCostLoading } = binding.useSupplyCost(purchaseOrderId, {
+    enabled: purchaseOrder.supplyingSiteId !== null,
+  });
   const removeItemMutation = binding.useRemoveItem();
   const isOnlyLine = itemsTableQuery.data?.count === 1;
 
@@ -125,6 +129,15 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
     () => new Map(problems?.lines.map((line) => [line.purchaseOrderItemId, line.problems])),
     [problems],
   );
+
+  const costByLine = useMemo(
+    () =>
+      supplyCost?.kind === PurchaseOrderSupplyCostKindValues.COST
+        ? new Map(supplyCost.lines.map((line) => [line.purchaseOrderItemId, line.cost]))
+        : null,
+    [supplyCost],
+  );
+  const isCostHidden = supplyCost?.kind === PurchaseOrderSupplyCostKindValues.NOT_SHOWN;
 
   // Opens a receipt in the goods receipts feature and an invoice on its own page, which invoices the order's supplier
   const openProblemDocument = useCallback(
@@ -290,6 +303,21 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 primaryUomSymbol,
                 priceSource,
               } = row.original;
+              if (isCostLoading) return <CurrencyCell value={null} />;
+              if (isCostHidden) return <span className="text-xs text-muted-foreground">No invoice</span>;
+              if (costByLine) {
+                const cost = costByLine.get(row.original.id);
+                return cost ? (
+                  <Tooltip content="What the supplying site values it at today. The goods move at its cost on the day they ship.">
+                    <span className="flex w-fit flex-col">
+                      <CurrencyCell value={cost.unitCost} />
+                      <span className="text-xs text-muted-foreground">Cost price, no invoice</span>
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <span className="text-xs text-muted-foreground">No cost price yet</span>
+                );
+              }
               const isCrossUom = primaryUomQty !== uomQty;
               return (
                 <span className="flex flex-col font-mono">
@@ -324,9 +352,13 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
             accessorKey: 'totalPrice',
             header: 'Total',
             size: 130,
-            cell: ({ row }) => (
-              <CurrencyCell value={row.original.totalPrice} exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)} />
-            ),
+            cell: ({ row }) => {
+              if (isCostLoading || isCostHidden) return <CurrencyCell value={null} />;
+              if (costByLine) return <CurrencyCell value={costByLine.get(row.original.id)?.totalCost} />;
+              return (
+                <CurrencyCell value={row.original.totalPrice} exchangeRate={rateOfRatio(purchaseOrder.exchangeRate)} />
+              );
+            },
           },
         ],
       },
@@ -490,6 +522,9 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
       isOnlyLine,
       fmt,
       problemsByLine,
+      costByLine,
+      isCostLoading,
+      isCostHidden,
       openProblemDocument,
       purchaseOrderId,
       removeItemMutation.mutateAsync,

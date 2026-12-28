@@ -10,6 +10,7 @@ import type {
   PurchaseOrderItemsTableResponse,
   PurchaseOrderProblemsResponse,
   PurchaseOrderScheduleLine,
+  PurchaseOrderSupplyCost,
   PurchaseOrdersTableResponse,
 } from '@/schemas/purchase-orders';
 
@@ -59,6 +60,11 @@ export function getPurchaseOrderProblems(id: string): Promise<PurchaseOrderProbl
   return axios
     .get<PurchaseOrderProblemsResponse>(`commerce-api/site/purchase-orders/${id}/problems`)
     .then((r) => r.data);
+}
+
+// Fetches what a purchase order's goods cost the site of ours that supplies them when no invoice follows
+export function getPurchaseOrderSupplyCost(id: string): Promise<PurchaseOrderSupplyCost> {
+  return axios.get<PurchaseOrderSupplyCost>(`commerce-api/site/purchase-orders/${id}/supply-cost`).then((r) => r.data);
 }
 
 // Downloads the purchase order as a PDF

@@ -18,3 +18,4 @@ export const PURCHASE_ORDER_PROBLEMS_KEY = (id: string) => [...PURCHASE_ORDER_KE
 export const PURCHASE_ORDER_SCHEDULE_LINES_KEY = (id: string, itemId: string) =>
   [...PURCHASE_ORDER_KEY(id), 'items', itemId, 'schedule-lines'] as const;
 export const PURCHASE_ORDER_DELIVERY_COSTS_KEY = (id: string) => [...PURCHASE_ORDER_KEY(id), 'delivery-costs'] as const;
+export const PURCHASE_ORDER_SUPPLY_COST_KEY = (id: string) => [...PURCHASE_ORDER_KEY(id), 'supply-cost'] as const;

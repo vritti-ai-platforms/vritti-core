@@ -24,6 +24,7 @@ import type {
   PurchaseOrderProblemsResponse,
   PurchaseOrderScheduleLine,
   PurchaseOrderScheduleLineRef,
+  PurchaseOrderSupplyCost,
   PurchaseOrdersTableResponse,
   RejectPurchaseOrderPayload,
   SendPurchaseOrderEmailPayload,
@@ -98,6 +99,11 @@ export function getPurchaseOrderGoodsReceiptsTable(id: string): Promise<GoodsRec
 // Fetches what the system has flagged on a purchase order's receipts and invoices, by line and for the whole order
 export function getPurchaseOrderProblems(id: string): Promise<PurchaseOrderProblemsResponse> {
   return axios.get<PurchaseOrderProblemsResponse>(`commerce-api/po/purchase-orders/${id}/problems`).then((r) => r.data);
+}
+
+// Fetches what a purchase order's goods cost the site of ours that supplies them when no invoice follows
+export function getPurchaseOrderSupplyCost(id: string): Promise<PurchaseOrderSupplyCost> {
+  return axios.get<PurchaseOrderSupplyCost>(`commerce-api/po/purchase-orders/${id}/supply-cost`).then((r) => r.data);
 }
 
 // Downloads the purchase order as a PDF

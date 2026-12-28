@@ -106,10 +106,11 @@ export class SitePurchasesItemsController {
   allocationsTable(
     @Payload() data: { id: string; itemId: string } & TableState,
     @RpcSiteContexts() sites: NatsSiteContext[],
+    @RpcNatsHeaders() headers: NatsHeaders,
   ): Promise<{ result: PurchaseItemAllocationRowDto[]; count: number }> {
     const { id, itemId, ...state } = data;
     this.logger.log(`site.purchases.items.allocations.table — id: ${id}, item: ${itemId}`);
-    return this.service.findAllocationsTable(id, itemId, state, sites);
+    return this.service.findAllocationsTable(id, itemId, state, sites, headers);
   }
 
   // Returns one page of the document lines that move an item

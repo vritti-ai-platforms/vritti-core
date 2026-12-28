@@ -20,6 +20,8 @@ import { Pencil, Plus, Send, Trash2, Truck, Undo2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import {
+  type InternalSupplyPrice,
+  InternalSupplyPriceKindValues,
   LINE_PRICE_SOURCE_LABEL,
   PurchaseActionValues,
   PurchaseAllocationStateValues,
@@ -35,7 +37,27 @@ import { EditAllocationDialog } from '../forms/EditAllocationDialog';
 import { allocationState, releasedAllocationTip } from '../purchaseState';
 import { PurchaseScheduleCell } from '../schedule/PurchaseScheduleCell';
 import { allocationScheduleDates } from '../schedule/scheduleDates';
+import { SUPPLY_PRICE_LABEL } from '../supplyPrice';
 import { ReleaseAllocationsDialog } from './ReleaseAllocationsDialog';
+
+// The price of an allocation that keeps none: what one of our own sites asks for it, or that the invoice brings it
+const AllocationSupplyPriceCell = ({ supplyPrice }: { supplyPrice: InternalSupplyPrice | null }) => {
+  if (supplyPrice === null || supplyPrice.kind === InternalSupplyPriceKindValues.NONE) {
+    return (
+      <Typography variant="caption" intent="muted">
+        {supplyPrice === null ? 'On the invoice' : supplyPrice.reason}
+      </Typography>
+    );
+  }
+  return (
+    <span className="flex flex-col">
+      <CurrencyCell value={supplyPrice.unitPrice} />
+      <Typography variant="caption" intent="muted">
+        {SUPPLY_PRICE_LABEL[supplyPrice.kind]}
+      </Typography>
+    </span>
+  );
+};
 
 interface PurchaseItemAllocationsTabProps {
   binding: PurchasesBinding;
@@ -423,9 +445,7 @@ export const PurchaseItemAllocationsTab: React.FC<PurchaseItemAllocationsTabProp
                   )}
                 </span>
               ) : (
-                <Typography variant="caption" intent="muted">
-                  {row.original.supplyingSite ? 'Catalog price, if invoiced' : 'On the invoice'}
-                </Typography>
+                <AllocationSupplyPriceCell supplyPrice={row.original.supplyPrice} />
               ),
           },
         ],
