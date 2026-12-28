@@ -37,7 +37,7 @@ export const catalogPriceRecordScales = commerceSchema.table(
       sql`${table.percent} is null or (${table.percent} > 0 and ${table.percent} <= 1000)`,
     ),
     check('catalog_price_record_scales_amount_chk', sql`${table.amount} is null or ${table.amount} >= 0`),
-    ...salesOrgOwnedPolicies({ servedReads: true }),
+    ...salesOrgOwnedPolicies({ servedReads: true, supplyReads: true }),
   ],
 );
 

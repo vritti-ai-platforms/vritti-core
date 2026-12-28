@@ -37,6 +37,16 @@ export class SalesOrgContextCacheService {
     await this.cache.set(`${PREFIX}:site:${siteId}`, salesOrgIds, TTL_SECONDS);
   }
 
+  // Returns the cached sales organizations an organization's sites supply each other through, or null on miss
+  async getSupplyingSalesOrgIds(orgId: string): Promise<string[] | null> {
+    return this.cache.get<string[]>(`${PREFIX}:supply:${orgId}`);
+  }
+
+  // Stores the sales organizations an organization's sites supply each other through with a TTL backstop
+  async setSupplyingSalesOrgIds(orgId: string, salesOrgIds: string[]): Promise<void> {
+    await this.cache.set(`${PREFIX}:supply:${orgId}`, salesOrgIds, TTL_SECONDS);
+  }
+
   // Drops every cached sales-org context, called when a sales organization, its areas or their sites change
   async invalidateAll(): Promise<void> {
     const keys = await this.cache.scanKeys(`${PREFIX}:*`);

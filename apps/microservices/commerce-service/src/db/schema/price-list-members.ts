@@ -32,7 +32,7 @@ export const priceListMembers = commerceSchema.table(
       .where(sql`${table.siteId} is not null`),
     index('idx_price_list_members_price_list').on(table.priceListId),
     index('idx_price_list_members_party').on(table.partyId),
-    ...salesOrgOwnedPolicies({ servedReads: true }),
+    ...salesOrgOwnedPolicies({ servedReads: true, supplyReads: true }),
   ],
 );
 

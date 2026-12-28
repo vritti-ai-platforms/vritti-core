@@ -5,6 +5,8 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { PurchaseOrderItemDefaultsDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-with-display.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-item-defaults-query.dto';
@@ -29,16 +31,22 @@ export class PoPurchaseOrdersItemsController {
 
   // Adds a line to a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.addItem' })
-  addItem(@Payload() dto: AddPurchaseOrderLineDto): Promise<CreateResponseDto<{ id: string }>> {
+  addItem(
+    @Payload() dto: AddPurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(`po.purchaseOrders.addItem — id: ${dto.purchaseOrderId}, item: ${dto.inventoryItemId}`);
-    return this.service.addItem(dto);
+    return this.service.addItem(dto, headers);
   }
 
   // Updates a line of a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.updateItem' })
-  updateItem(@Payload() dto: UpdatePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  updateItem(
+    @Payload() dto: UpdatePurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.updateItem — id: ${dto.purchaseOrderId}, item: ${dto.itemId}`);
-    return this.service.updateItem(dto);
+    return this.service.updateItem(dto, headers);
   }
 
   // Cancels what a schedule line of a PO past its draft still has open
@@ -88,9 +96,12 @@ export class PoPurchaseOrdersItemsController {
 
   // Removes a line from a purchase order
   @MessagePattern({ cmd: 'po.purchaseOrders.removeItem' })
-  removeItem(@Payload() dto: RemovePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  removeItem(
+    @Payload() dto: RemovePurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.removeItem — id: ${dto.id}, item: ${dto.itemId}`);
-    return this.service.removeItem(dto);
+    return this.service.removeItem(dto, headers);
   }
 
   // Takes a schedule line off a draft PO

@@ -1,6 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  or,
+  type SQL,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import { type AnyPgColumn, alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   catalogListings,
@@ -274,7 +287,6 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
     const unit = alias(uom, 'record_unit');
     const salesUnit = alias(uom, 'sales_unit');
     const itemUnit = alias(uom, 'item_unit');
-    const otherLines = alias(offeringBom, 'other_lines');
     const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
     return this.db
       .select({
@@ -287,7 +299,7 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         salesGroupId: sql<string>`coalesce(${salesUnit.baseUnitId}, ${salesUnit.id})`,
         salesBaseUomQty: salesUnit.baseUomQty,
         salesUomQty: salesUnit.uomQty,
-        itemLines: this.db.$count(otherLines, eq(otherLines.variantId, offeringVariants.id)),
+        itemLines: this.itemLinesOfVariant(),
         itemQuantity: offeringBom.quantity,
         stockUnitsPerItemUnit: stockUnitsPerUnit(item, itemUnit),
         stockUnitsPerUnit: stockUnitsPerUnit(item, unit),
@@ -326,7 +338,6 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
   findListedVariantsOfItems(catalogId: string, inventoryItemIds: string[]): Promise<ListedItemVariantRow[]> {
     if (inventoryItemIds.length === 0) return Promise.resolve([]);
     const itemUnit = alias(uom, 'item_unit');
-    const otherLines = alias(offeringBom, 'other_lines');
     const item = { id: inventoryItems.id, uomId: inventoryItems.uomId };
     return this.db
       .selectDistinct({
@@ -351,7 +362,7 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
           eq(offeringVariants.isActive, true),
           eq(offeringVariants.isOfferingActive, true),
           inArray(offeringBom.inventoryItemId, inventoryItemIds),
-          eq(this.db.$count(otherLines, eq(otherLines.variantId, offeringVariants.id)), 1),
+          eq(this.itemLinesOfVariant(), 1),
         ),
       );
   }
@@ -467,5 +478,15 @@ export class CatalogPricingDomainRepository extends PrimaryBaseRepository<typeof
         return level === undefined ? [] : [{ level, amount: scale.amount, percent: scale.percent }];
       }),
     }));
+  }
+
+  // How many item lines the variant of the query around it is made of
+  private itemLinesOfVariant(): SQL<number> {
+    const variantLines = alias(offeringBom, 'variant_lines');
+    const lines = this.db
+      .select({ count: count() })
+      .from(variantLines)
+      .where(eq(variantLines.variantId, offeringVariants.id));
+    return sql<number>`(${lines})`.mapWith(Number);
   }
 }

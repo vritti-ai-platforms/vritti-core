@@ -113,6 +113,17 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
     });
   }
 
+  // Returns the sales organizations an organization's sites supply its other sites through
+  async findSupplyingSalesOrgIds(orgId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ salesOrganizationId: salesAreas.salesOrganizationId })
+      .from(sites)
+      .innerJoin(salesAreas, eq(salesAreas.id, sites.internalSupplySalesAreaId))
+      .where(eq(sites.organizationId, orgId))
+      .orderBy(asc(salesAreas.salesOrganizationId));
+    return rows.map((row) => row.salesOrganizationId);
+  }
+
   // Counts a sales organization's sales areas of a channel
   async countByChannel(salesOrganizationId: string, distributionChannelId: string): Promise<number> {
     return this.db.$count(

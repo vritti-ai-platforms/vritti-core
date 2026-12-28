@@ -28,7 +28,7 @@ export const catalogListings = commerceSchema.table(
   (table) => [
     unique('uq_catalog_listings').on(table.catalogId, table.offeringVariantId),
     index('idx_catalog_listings_variant').on(table.offeringVariantId),
-    ...salesOrgOwnedPolicies({ servedReads: true }),
+    ...salesOrgOwnedPolicies({ servedReads: true, supplyReads: true }),
   ],
 );
 

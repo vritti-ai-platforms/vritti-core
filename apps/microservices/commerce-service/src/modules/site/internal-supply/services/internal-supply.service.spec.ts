@@ -55,6 +55,9 @@ const po = {
   orderDate: '2026-12-26',
 } as PurchaseOrderRow;
 
+const PURCHASING = { purchasingOrgId: 'porg-1' };
+const COMPANY = { purchasingOrgId: '' };
+
 const lines = [
   {
     id: 'po-line-1',
@@ -173,10 +176,15 @@ function setup(options: { listed?: boolean; priced?: boolean; catalog?: boolean 
 describe('InternalSupplyService.prepare', () => {
   it('expects no invoice and leaves the lines unpriced within one company and registration', async () => {
     const { service, itemsService, pricing } = setup();
-    const readied = await service.prepare(po, lines, {
-      receivingSite: site({ registrationId: 'reg-ts' }),
-      supplyingSite: warehouse(),
-    });
+    const readied = await service.prepare(
+      po,
+      lines,
+      {
+        receivingSite: site({ registrationId: 'reg-ts' }),
+        supplyingSite: warehouse(),
+      },
+      PURCHASING,
+    );
     expect(readied).toEqual({ invoiceExpected: false });
     expect(itemsService.setCatalogPrices).not.toHaveBeenCalled();
     expect(pricing.priceVariants).not.toHaveBeenCalled();
@@ -184,16 +192,20 @@ describe('InternalSupplyService.prepare', () => {
 
   it("prices each line as the product the supplying site's sales area sells the item as", async () => {
     const { service, itemsService, enrollments, workspaces, catalogs, pricing, valuation } = setup();
-    const readied = await service.prepare(po, lines, {
-      receivingSite: site({ legalEntityId: 'le-b' }),
-      supplyingSite: warehouse(),
-    });
+    const readied = await service.prepare(
+      po,
+      lines,
+      {
+        receivingSite: site({ legalEntityId: 'le-b' }),
+        supplyingSite: warehouse(),
+      },
+      PURCHASING,
+    );
     expect(readied).toEqual({ invoiceExpected: true });
     expect(enrollments.assertSellsTo).toHaveBeenCalledWith('sup-wh', 'le-b');
-    expect(workspaces.runAtSalesOrganization).toHaveBeenCalledWith(
-      { salesOrganizationId: 'sanjeevani-sales', legalEntityId: 'le-a' },
-      expect.any(Function),
-    );
+    // The purchasing organization reads the catalog and the cost in its own workspace
+    expect(workspaces.runAtSalesOrganization).not.toHaveBeenCalled();
+    expect(workspaces.runAtSite).not.toHaveBeenCalled();
     expect(catalogs.findForChannel).toHaveBeenCalledWith('sanjeevani-sales', 'channel-intercompany');
     // 20 tablets are 2 strips of 10, priced for the buying company on the PO's order date, before tax
     expect(pricing.priceVariants).toHaveBeenCalledWith(
@@ -226,6 +238,32 @@ describe('InternalSupplyService.prepare', () => {
     expect(costOf({ inventoryItemId: 'item-1', siteId: 'site-benz' })).toBeUndefined();
   });
 
+  it('keeps the prices a purchasing organization gave the lines when a company sends the PO', async () => {
+    const { service, itemsService, catalogs } = setup();
+    const sites = { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() };
+    const priced = [{ ...lines[0], priceSource: 'CATALOG' }] as PurchaseOrderItemRow[];
+    await expect(service.prepare(po, priced, sites, COMPANY)).resolves.toEqual({ invoiceExpected: true });
+    expect(catalogs.findForChannel).not.toHaveBeenCalled();
+    expect(itemsService.setCatalogPrices).not.toHaveBeenCalled();
+    await expect(service.prepare(po, lines, sites, COMPANY)).rejects.toMatchObject({
+      response: { label: 'Not Priced Yet' },
+    });
+  });
+
+  it('shows no catalog price outside a purchasing organization', async () => {
+    const { service, catalogs } = setup();
+    const query = {
+      inventoryItemId: 'item-1',
+      uomId: 'uom-strip',
+      receivingSite: site({ legalEntityId: 'le-b' }),
+      supplyingSites: [warehouse()],
+    };
+    await expect(service.findCatalogPrices(query, COMPANY)).resolves.toEqual([
+      { supplyingSiteId: 'site-medchal', price: null, note: 'Priced by the purchasing organization' },
+    ]);
+    expect(catalogs.findForChannel).not.toHaveBeenCalled();
+  });
+
   it('prices a draft again from its own lines, so a line shows its price before the PO is sent', async () => {
     const { service, itemsService } = setup();
     await service.priceDraft(po, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() });
@@ -237,7 +275,12 @@ describe('InternalSupplyService.prepare', () => {
     const { service, itemsService } = setup();
     const odd = [{ ...lines[0], primaryUomQty: 20.0005 }] as PurchaseOrderItemRow[];
     await expect(
-      service.prepare(po, odd, { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() }),
+      service.prepare(
+        po,
+        odd,
+        { receivingSite: site({ legalEntityId: 'le-b' }), supplyingSite: warehouse() },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Not a Whole Sales Quantity' }) });
     expect(itemsService.setCatalogPrices).not.toHaveBeenCalled();
   });
@@ -247,11 +290,14 @@ describe('InternalSupplyService.prepare', () => {
     const query = { inventoryItemId: 'item-1', uomId: 'uom-strip', onDate: '2026-12-26' };
     // Another company: one strip is quoted, and the scheme here answers 24.20 for it
     await expect(
-      service.findCatalogPrices({
-        ...query,
-        receivingSite: site({ legalEntityId: 'le-b' }),
-        supplyingSites: [warehouse()],
-      }),
+      service.findCatalogPrices(
+        {
+          ...query,
+          receivingSite: site({ legalEntityId: 'le-b' }),
+          supplyingSites: [warehouse()],
+        },
+        PURCHASING,
+      ),
     ).resolves.toEqual([
       {
         supplyingSiteId: 'site-medchal',
@@ -267,11 +313,14 @@ describe('InternalSupplyService.prepare', () => {
     );
     // The same company and registration: stock moves with no invoice
     await expect(
-      service.findCatalogPrices({
-        ...query,
-        receivingSite: site(),
-        supplyingSites: [warehouse({ registrationId: site().registrationId })],
-      }),
+      service.findCatalogPrices(
+        {
+          ...query,
+          receivingSite: site(),
+          supplyingSites: [warehouse({ registrationId: site().registrationId })],
+        },
+        PURCHASING,
+      ),
     ).resolves.toEqual([
       { supplyingSiteId: 'site-medchal', price: null, note: 'Stock transfer with no invoice, so no price' },
     ]);
@@ -279,7 +328,7 @@ describe('InternalSupplyService.prepare', () => {
 
   it('prices across registrations of one company the same way, without asking for an enrollment', async () => {
     const { service, itemsService, enrollments } = setup();
-    await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() });
+    await service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }, PURCHASING);
     expect(enrollments.assertSellsTo).not.toHaveBeenCalled();
     expect(itemsService.setCatalogPrices).toHaveBeenCalledWith(
       lines,
@@ -298,35 +347,65 @@ describe('InternalSupplyService.prepare', () => {
   it('refuses another company in another country, or a site without a registration', async () => {
     const { service } = setup();
     await expect(
-      service.prepare(po, lines, {
-        receivingSite: site({ legalEntityId: 'le-b', countryCode: 'OM' }),
-        supplyingSite: warehouse(),
-      }),
+      service.prepare(
+        po,
+        lines,
+        {
+          receivingSite: site({ legalEntityId: 'le-b', countryCode: 'OM' }),
+          supplyingSite: warehouse(),
+        },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: { label: 'Another Country' } });
     await expect(
-      service.prepare(po, lines, {
-        receivingSite: site({ legalEntityId: 'le-b', registrationId: null }),
-        supplyingSite: warehouse(),
-      }),
+      service.prepare(
+        po,
+        lines,
+        {
+          receivingSite: site({ legalEntityId: 'le-b', registrationId: null }),
+          supplyingSite: warehouse(),
+        },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: { label: 'Tax Registration Needed' } });
   });
 
   it('refuses a supplying site with no internal supply sales area, and sites that are not the PO’s', async () => {
     const { service } = setup();
     await expect(
-      service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse({ internalSupply: null }) }),
+      service.prepare(
+        po,
+        lines,
+        { receivingSite: site(), supplyingSite: warehouse({ internalSupply: null }) },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: { label: 'Internal Supply Sales Area Needed' } });
     await expect(
-      service.prepare(po, lines, { receivingSite: site({ siteId: 'site-other' }), supplyingSite: warehouse() }),
+      service.prepare(
+        po,
+        lines,
+        { receivingSite: site({ siteId: 'site-other' }), supplyingSite: warehouse() },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: { label: 'Wrong Sites' } });
   });
 
   it('refuses an item the catalog has no product on sale for, and a line the pricing scheme gives no price', async () => {
     await expect(
-      setup({ listed: false }).service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }),
+      setup({ listed: false }).service.prepare(
+        po,
+        lines,
+        { receivingSite: site(), supplyingSite: warehouse() },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({ response: { label: 'Not On Sale' } });
     await expect(
-      setup({ priced: false }).service.prepare(po, lines, { receivingSite: site(), supplyingSite: warehouse() }),
+      setup({ priced: false }).service.prepare(
+        po,
+        lines,
+        { receivingSite: site(), supplyingSite: warehouse() },
+        PURCHASING,
+      ),
     ).rejects.toMatchObject({
       response: { label: 'No Price', detail: expect.stringContaining('Dolo 650 (No Cost found for this item.)') },
     });

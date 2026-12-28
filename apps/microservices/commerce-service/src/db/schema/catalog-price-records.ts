@@ -86,7 +86,7 @@ export const catalogPriceRecords = commerceSchema.table(
     index('idx_catalog_price_records_tax_class').on(table.taxClassId),
     index('idx_catalog_price_records_uom').on(table.uomId),
     index('idx_catalog_price_records_scale_uom').on(table.scaleUomId),
-    ...salesOrgOwnedPolicies({ servedReads: true }),
+    ...salesOrgOwnedPolicies({ servedReads: true, supplyReads: true }),
   ],
 );
 

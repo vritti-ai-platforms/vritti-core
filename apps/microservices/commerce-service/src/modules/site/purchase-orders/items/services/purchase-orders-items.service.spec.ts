@@ -39,13 +39,17 @@ function setup(purchaseOrdersAddMrps: boolean) {
 describe('PurchaseOrdersItemsService.addItem MRP', () => {
   it('records a new MRP entered on the line while the purchasing org may', async () => {
     const { service, findOrRecord } = setup(true);
-    await expect(service.addItem({ ...dto, mrp: { currency: 'INR', value: '50.00' } })).rejects.toThrow('recorded');
+    await expect(
+      service.addItem({ ...dto, mrp: { currency: 'INR', value: '50.00' } }, { purchasingOrgId: 'porg-1' }),
+    ).rejects.toThrow('recorded');
     expect(findOrRecord).toHaveBeenCalledWith('item-1', 'uom-strip', 'INR', 5000n);
   });
 
   it("refuses a new MRP when the organization doesn't let the purchasing org record them", async () => {
     const { service, findOrRecord } = setup(false);
-    await expect(service.addItem({ ...dto, mrp: { currency: 'INR', value: '50.00' } })).rejects.toMatchObject({
+    await expect(
+      service.addItem({ ...dto, mrp: { currency: 'INR', value: '50.00' } }, { purchasingOrgId: 'porg-1' }),
+    ).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'MRP Entry Not Allowed' }),
     });
     expect(findOrRecord).not.toHaveBeenCalled();
@@ -54,9 +58,14 @@ describe('PurchaseOrdersItemsService.addItem MRP', () => {
   it('refuses an MRP picked and entered at once, and one in another currency than the order', async () => {
     const { service } = setup(true);
     await expect(
-      service.addItem({ ...dto, mrpId: 'mrp-1', mrp: { currency: 'INR', value: '50.00' } }),
+      service.addItem(
+        { ...dto, mrpId: 'mrp-1', mrp: { currency: 'INR', value: '50.00' } },
+        { purchasingOrgId: 'porg-1' },
+      ),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Two MRPs' }) });
-    await expect(service.addItem({ ...dto, mrp: { currency: 'USD', value: '1.00' } })).rejects.toMatchObject({
+    await expect(
+      service.addItem({ ...dto, mrp: { currency: 'USD', value: '1.00' } }, { purchasingOrgId: 'porg-1' }),
+    ).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Wrong Currency' }),
     });
   });

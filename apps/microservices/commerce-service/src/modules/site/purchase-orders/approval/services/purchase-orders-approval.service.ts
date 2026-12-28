@@ -39,14 +39,14 @@ export class PurchaseOrdersApprovalService {
   // approval when its supplier's terms in force at the site ask for it, the threshold compared in the currency of the
   // supplier's purchasing-org record; an approved PO goes out as approved. Once sent, what it ordered is recorded when
   // the site updates supplier items from its orders, all in one transaction. A PO to one of our sites is confirmed
-  // instead — its lines priced first when an invoice follows — and the supplying site's delivery is opened with it
+  // instead — its lines priced first when an invoice follows and a purchasing organization sends it — and the supplying site's delivery is opened with it
   async send(dto: SendPurchaseOrderDto, headers: NatsHeaders): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const sites = this.internalSitesOf(po, dto);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
     if (po.status === PurchaseOrderStatusValues.APPROVED) {
       const placed = await this.database.runInTransaction(async () => {
-        const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites) : null;
+        const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites, headers) : null;
         const status = await this.purchaseOrdersService.sendApproved(po, readied);
         if (sites && status === PurchaseOrderStatusValues.CONFIRMED) {
           return this.internalSupplyService.placeDelivery(po, sites);
@@ -72,7 +72,7 @@ export class PurchaseOrdersApprovalService {
       'status',
     );
     const outcome = await this.database.runInTransaction(async () => {
-      const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites) : null;
+      const readied = sites ? await this.internalSupplyService.prepare(po, lines, sites, headers) : null;
       const priced = readied ? await this.purchaseOrdersService.findWritableDetailOrThrow(po.id) : po;
       const reached = await this.purchaseOrdersService.requestSend(
         priced,

@@ -23,6 +23,7 @@ import {
   byWorkspace,
   combineConditions,
   forOrg,
+  forPurchasingOrg,
   forSalesOrg,
   forSite,
   type WorkspaceCondition,
@@ -155,18 +156,20 @@ export const purchasingOrgOwnedPolicies = (
 
 // Guards a table a sales organization owns: the sales org reads and writes its own rows, the organization reads them
 // all. `servedReads` lets a site read the rows of the sales orgs it delivers for (their catalogs and prices), never
-// write them; `orgWrites` lets the organization write any of them (a checkout it converts takes lines out of a cart).
-// No other workspace sees them
-export const salesOrgOwnedPolicies = (options: { servedReads?: boolean; orgWrites?: boolean } = {}) => {
+// write them; `supplyReads` lets a purchasing org read the rows of the sales orgs our sites supply each other through
+// (the prices it buys at), never write them; `orgWrites` lets the organization write any of them (a checkout it converts
+// takes lines out of a cart). No other workspace sees them
+export const salesOrgOwnedPolicies = (
+  options: { servedReads?: boolean; supplyReads?: boolean; orgWrites?: boolean } = {},
+) => {
   const own = `sales_organization_id = ${SALES_ORG_GUC}`;
   const read = byWorkspace([
     forSalesOrg(own),
     ...(options.servedReads ? [forSite(`sales_organization_id = any(${SERVING_SALES_ORG_IDS})`)] : []),
+    ...(options.supplyReads ? [forPurchasingOrg(`sales_organization_id = any(${SERVING_SALES_ORG_IDS})`)] : []),
     forOrg('true'),
   ]);
-  const write = sql.raw(
-    orFalse(byWorkspace([forSalesOrg(own), ...(options.orgWrites ? [forOrg('true')] : [])]).sql),
-  );
+  const write = sql.raw(orFalse(byWorkspace([forSalesOrg(own), ...(options.orgWrites ? [forOrg('true')] : [])]).sql));
   return [
     orgIsolationPolicy(),
     ...workspaceReadPolicies('reach_read', orFalse(read.sql), read),

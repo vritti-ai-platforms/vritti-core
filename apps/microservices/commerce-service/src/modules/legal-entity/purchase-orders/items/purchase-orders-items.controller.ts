@@ -4,6 +4,8 @@ import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import type { NatsHeaders } from '@vritti/platform/tenancy';
+import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
 import type { PurchaseOrderItemDefaultsDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '@/modules/site/purchase-orders/items/dto/entity/purchase-order-item-with-display.dto';
 import { PurchaseOrderItemDefaultsQueryDto } from '@/modules/site/purchase-orders/items/dto/request/purchase-order-item-defaults-query.dto';
@@ -25,16 +27,22 @@ export class LePurchaseOrdersItemsController {
 
   // Adds a line to a purchase order
   @MessagePattern({ cmd: 'le.purchaseOrders.addItem' })
-  addItem(@Payload() dto: AddPurchaseOrderLineDto): Promise<CreateResponseDto<{ id: string }>> {
+  addItem(
+    @Payload() dto: AddPurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log(`le.purchaseOrders.addItem — id: ${dto.purchaseOrderId}, item: ${dto.inventoryItemId}`);
-    return this.service.addItem(dto);
+    return this.service.addItem(dto, headers);
   }
 
   // Updates a line of a purchase order
   @MessagePattern({ cmd: 'le.purchaseOrders.updateItem' })
-  updateItem(@Payload() dto: UpdatePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  updateItem(
+    @Payload() dto: UpdatePurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.updateItem — id: ${dto.purchaseOrderId}, item: ${dto.itemId}`);
-    return this.service.updateItem(dto);
+    return this.service.updateItem(dto, headers);
   }
 
   // Returns one page of a purchase order's lines
@@ -70,8 +78,11 @@ export class LePurchaseOrdersItemsController {
 
   // Removes a line from a purchase order
   @MessagePattern({ cmd: 'le.purchaseOrders.removeItem' })
-  removeItem(@Payload() dto: RemovePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  removeItem(
+    @Payload() dto: RemovePurchaseOrderLineDto,
+    @RpcNatsHeaders() headers: NatsHeaders,
+  ): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.removeItem — id: ${dto.id}, item: ${dto.itemId}`);
-    return this.service.removeItem(dto);
+    return this.service.removeItem(dto, headers);
   }
 }

@@ -232,6 +232,10 @@ Releasing takes the price from that catalog, so the draft order has it from the 
 for is not released, with why, and sending prices the order again. Stock that moves with no invoice needs no catalog and
 has no price. Ask `InternalSupplyService.findSaleRefusals` / `findPriceRefusals`; core-server sends the sites'
 `siteTaxContexts` with every request that lists, allocates or releases.
+Only a purchasing organization reads those catalogs, through row-level security: `salesOrgOwnedPolicies({ supplyReads })`
+on the catalog and price tables, with the sales orgs our sites supply each other through sent as `salesOrgIds`; the
+cost comes from the supplying site's valuation, which it reads as one of its sites. A legal entity sends such an order
+at the prices its lines hold and can't change its items.
 
 **Payment term**: required on every supplier's buying terms. An order to one of our own sites carries none within one
 company; from another company it carries the receiving site's own (`supplier_po_enrollment_site_terms`) or else the

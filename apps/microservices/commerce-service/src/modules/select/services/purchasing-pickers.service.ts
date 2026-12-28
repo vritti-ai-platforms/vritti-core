@@ -11,7 +11,10 @@ import { BadRequestException } from '@vritti/api-sdk/exceptions';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
-import { InternalSupplyService } from '@/modules/site/internal-supply/services/internal-supply.service';
+import {
+  type BuyingWorkspace,
+  InternalSupplyService,
+} from '@/modules/site/internal-supply/services/internal-supply.service';
 import { toSiteStockDisplay } from '@/modules/site/inventory-items/root/dto/entity/site-stock-display.dto';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
@@ -90,7 +93,7 @@ export class PurchasingPickersService {
           notEnrolledIn: PurchasingPickersService.enrollingWorkspace(workspace),
         });
       case SupplierSelectModeValues.PRICED:
-        return this.findPricedSuppliers(query, sites);
+        return this.findPricedSuppliers(query, sites, workspace);
       case SupplierSelectModeValues.ITEM:
         return this.suppliersService.findForSelect(query, {
           inventoryItemId: query.inventoryItemId,
@@ -129,6 +132,7 @@ export class PurchasingPickersService {
   private async findPricedSuppliers(
     query: PricedSuppliersSelectQueryDto,
     sites: NatsSiteContext[],
+    workspace: BuyingWorkspace,
   ): Promise<SelectQueryResult> {
     if (query.onDate) {
       const site = this.purchasesRepository.requireSiteOf(sites, query.enrolledAtSiteId, 'enrolledAtSiteId');
@@ -138,7 +142,7 @@ export class PurchasingPickersService {
     const result = await this.suppliersService.findForPricedSelect(query, {
       ...filters,
       pricedItemId: query.pricedItemId,
-      supplyingSiteIds: await this.findSellingSiteIds(query),
+      supplyingSiteIds: await this.findSellingSiteIds(query, workspace),
     });
     const at = { siteId: query.enrolledAtSiteId, purchasingOrgId: query.purchasingOrganizationId };
     const priced = requestsAdditional(query, 'itemPrice')
@@ -148,15 +152,21 @@ export class PurchasingPickersService {
             quantity: query.pricedQuantity,
           }),
           query,
+          workspace,
         )
       : result;
     if (!requestsAdditional(query, 'leadTimeDays')) return priced;
     return this.supplierPickerPricesService.withLeadTime(priced, query.pricedItemId, query.pricedUomId, at);
   }
 
-  // Our own sites that can supply the item to the site asked for: without an invoice, or from a catalog that sells it
-  private async findSellingSiteIds(query: PricedSuppliersSelectQueryDto): Promise<string[]> {
+  // Our own sites that can supply the item to the site asked for: without an invoice, or from a catalog that sells it.
+  // Only a purchasing organization reads those catalogs, so any other workspace is offered every one of them
+  private async findSellingSiteIds(
+    query: PricedSuppliersSelectQueryDto,
+    workspace: BuyingWorkspace,
+  ): Promise<string[]> {
     const supplying = query.siteTaxContexts.filter((site) => site.siteId !== query.enrolledAtSiteId);
+    if (!workspace.purchasingOrgId) return supplying.map((site) => site.siteId);
     const refusals = await this.internalSupplyService.findSaleRefusals(
       supplying.map((site) => ({
         receivingSiteId: query.enrolledAtSiteId,
@@ -173,19 +183,23 @@ export class PurchasingPickersService {
   private async withCatalogPrices(
     result: SelectQueryResult,
     query: PricedSuppliersSelectQueryDto,
+    workspace: BuyingWorkspace,
   ): Promise<SelectQueryResult> {
     const listed = new Set(result.options.map((option) => option.additionals?.supplyingSiteId));
     const supplyingSites = query.siteTaxContexts.filter((site) => listed.has(site.siteId));
     const receivingSite = query.siteTaxContexts.find((site) => site.siteId === query.enrolledAtSiteId);
     if (!receivingSite || supplyingSites.length === 0) return result;
-    const prices = await this.internalSupplyService.findCatalogPrices({
-      inventoryItemId: query.pricedItemId,
-      uomId: query.pricedUomId,
-      quantity: query.pricedQuantity,
-      onDate: query.onDate,
-      receivingSite,
-      supplyingSites,
-    });
+    const prices = await this.internalSupplyService.findCatalogPrices(
+      {
+        inventoryItemId: query.pricedItemId,
+        uomId: query.pricedUomId,
+        quantity: query.pricedQuantity,
+        onDate: query.onDate,
+        receivingSite,
+        supplyingSites,
+      },
+      workspace,
+    );
     const bySite = new Map(prices.map((price) => [price.supplyingSiteId, price]));
     return {
       ...result,

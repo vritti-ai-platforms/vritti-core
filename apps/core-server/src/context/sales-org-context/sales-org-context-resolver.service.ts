@@ -1,3 +1,4 @@
+import { SalesAreaDomainRepository } from '@domain/sales-organization/repositories/sales-area.repository';
 import { SalesOrganizationDomainRepository } from '@domain/sales-organization/repositories/sales-organization.repository';
 import { SalesOrganizationChannelDomainRepository } from '@domain/sales-organization/repositories/sales-organization-channel.repository';
 import { Injectable } from '@nestjs/common';
@@ -9,6 +10,7 @@ export class SalesOrgContextResolverService {
   constructor(
     private readonly cache: SalesOrgContextCacheService,
     private readonly salesOrganizationRepository: SalesOrganizationDomainRepository,
+    private readonly salesAreaRepository: SalesAreaDomainRepository,
     private readonly channelRepository: SalesOrganizationChannelDomainRepository,
   ) {}
 
@@ -35,6 +37,17 @@ export class SalesOrgContextResolverService {
 
     const salesOrgIds = await this.channelRepository.findSalesOrgIdsForSite(siteId);
     await this.cache.setSiteSalesOrgIds(siteId, salesOrgIds);
+    return salesOrgIds;
+  }
+
+  // Resolves the sales organizations an organization's sites supply each other through, whose catalogs its purchasing
+  // organizations buy from, through the cache
+  async resolveSupplyingSalesOrgIds(orgId: string): Promise<string[]> {
+    const cached = await this.cache.getSupplyingSalesOrgIds(orgId);
+    if (cached) return cached;
+
+    const salesOrgIds = await this.salesAreaRepository.findSupplyingSalesOrgIds(orgId);
+    await this.cache.setSupplyingSalesOrgIds(orgId, salesOrgIds);
     return salesOrgIds;
   }
 }

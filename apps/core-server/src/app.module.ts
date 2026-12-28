@@ -427,14 +427,15 @@ const graphqlBaseOptions = {
             };
           }
 
-          // A purchasing-org workspace carries its sites with each site's context, and the
-          // purchasing groups the caller is limited to (empty = every group)
+          // A purchasing-org workspace carries its sites with each site's context, the sales orgs our sites supply each
+          // other through, and the purchasing groups the caller is limited to (empty = every group)
           if (auth.purchasingOrganizationId) {
             const siteContexts = await purchasingOrgContextResolver.resolveSiteContexts(auth.purchasingOrganizationId);
             const purchasingGroupIds =
               auth.kind === 'session'
                 ? await purchasingOrgContextResolver.resolveCallerGroupIds(auth.userId, auth.purchasingOrganizationId)
                 : [];
+            const supplyingSalesOrgIds = await salesOrgContextResolver.resolveSupplyingSalesOrgIds(orgId);
             return {
               orgId,
               userId,
@@ -444,7 +445,7 @@ const graphqlBaseOptions = {
               salesOrgId: '',
               purchasingOrgId: auth.purchasingOrganizationId,
               purchasingOrgIds: '',
-              salesOrgIds: '',
+              salesOrgIds: supplyingSalesOrgIds.join(','),
               purchasingGroupIds: purchasingGroupIds.join(','),
               siteIds: siteContexts.map((site) => site.siteId).join(','),
               siteContexts: encodeSiteContexts(siteContexts),

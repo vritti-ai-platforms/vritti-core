@@ -104,6 +104,7 @@ describe('PurchasingPickersService.findSuppliers, priced', () => {
     );
     expect(findCatalogPrices).toHaveBeenCalledWith(
       expect.objectContaining({ supplyingSites: [context('site-medchal')], receivingSite: context('site-kondapur') }),
+      expect.objectContaining({ purchasingOrgId: 'porg-1' }),
     );
     expect(result.options[0].additionals).toMatchObject({
       itemPrice: null,

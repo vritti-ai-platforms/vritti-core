@@ -33,8 +33,10 @@ import {
   PurchaseOrderStatusValues,
 } from '@/db/schema';
 import {
+  type BuyingWorkspace,
   InternalSupplyService,
   type InternalSupplySites,
+  invoiceFollows,
 } from '@/modules/site/internal-supply/services/internal-supply.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import type { PurchaseOrderItemDefaultsDto } from '../dto/entity/purchase-order-item-defaults.dto';
@@ -69,7 +71,10 @@ export class PurchaseOrdersItemsService {
   // supplier's item in that unit and the delivery from its lead time at the site, when the supplier has one; a site whose
   // rules buy the item only from suppliers set up for it needs this supplier set up there. A draft to one of our sites
   // is priced again by the supplying company's catalog in the same transaction
-  async addItem({ internalSupply, ...dto }: AddPurchaseOrderLineDto): Promise<CreateResponseDto<{ id: string }>> {
+  async addItem(
+    { internalSupply, ...dto }: AddPurchaseOrderLineDto,
+    workspace: BuyingWorkspace,
+  ): Promise<CreateResponseDto<{ id: string }>> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     await this.inventoryItemSitesRepository.canPurchaseAtSite([dto.inventoryItemId], 'inventoryItemId', po.siteId);
     await this.purchasingRulesService.assertSourced(
@@ -122,7 +127,7 @@ export class PurchaseOrdersItemsService {
         priceSource: PurchaseOrdersItemsService.priceSourceOf(dto.unitPrice, price),
       });
       await this.purchaseOrdersService.syncTotalAmount(po.id);
-      await this.priceInternalDraft(po, internalSupply);
+      await this.priceInternalDraft(po, internalSupply, workspace);
       return created;
     });
 
@@ -137,7 +142,10 @@ export class PurchaseOrdersItemsService {
   // Changes a line's item, quantity, price, scheme or expected delivery and syncs the PO total; a line of an item the site
   // has blocked buying may be lowered, repriced or rescheduled, but not raised. A draft to one of our sites is priced
   // again by the supplying company's catalog in the same transaction
-  async updateItem({ internalSupply, ...dto }: UpdatePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  async updateItem(
+    { internalSupply, ...dto }: UpdatePurchaseOrderLineDto,
+    workspace: BuyingWorkspace,
+  ): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
     const item = await this.itemsService.findOnPurchaseOrderOrThrow(po.id, dto.itemId);
     const inventoryItemId = dto.inventoryItemId ?? item.inventoryItemId;
@@ -172,7 +180,7 @@ export class PurchaseOrdersItemsService {
         supplierCurrencies: supplier.currencyCodes,
       });
       await this.purchaseOrdersService.syncTotalAmount(po.id);
-      await this.priceInternalDraft(po, internalSupply);
+      await this.priceInternalDraft(po, internalSupply, workspace);
       return result;
     });
   }
@@ -281,12 +289,15 @@ export class PurchaseOrdersItemsService {
 
   // Removes a line and syncs the PO total; what a draft to one of our sites still orders is priced again, as a price
   // scaled by quantity follows everything the PO orders of an item
-  async removeItem({ id, itemId, internalSupply }: RemovePurchaseOrderLineDto): Promise<SuccessResponseDto> {
+  async removeItem(
+    { id, itemId, internalSupply }: RemovePurchaseOrderLineDto,
+    workspace: BuyingWorkspace,
+  ): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     return this.database.runInTransaction(async () => {
       const result = await this.itemsService.removeItem(po, itemId);
       await this.purchaseOrdersService.syncTotalAmount(po.id);
-      await this.priceInternalDraft(po, internalSupply);
+      await this.priceInternalDraft(po, internalSupply, workspace);
       return result;
     });
   }
@@ -323,13 +334,24 @@ export class PurchaseOrdersItemsService {
   }
 
   // Prices a draft PO to one of our sites again from the supplying company's catalog, in the caller's transaction; a PO
-  // to an outside supplier, or one past its draft whose prices are agreed, is left alone
-  private async priceInternalDraft(po: PurchaseOrderRow, sites: InternalSupplySites | undefined): Promise<void> {
+  // to an outside supplier, or one past its draft whose prices are agreed, is left alone. One an invoice follows changes
+  // only in a purchasing organization, which alone reads that catalog
+  private async priceInternalDraft(
+    po: PurchaseOrderRow,
+    sites: InternalSupplySites | undefined,
+    workspace: BuyingWorkspace,
+  ): Promise<void> {
     if (po.supplyingSiteId === null || po.status !== PurchaseOrderStatusValues.DRAFT) return;
     if (!sites) {
       throw new BadRequestException({
         label: 'Sites Needed',
         detail: `"${po.poNumber}" is to one of our sites; both sites have to come with its lines.`,
+      });
+    }
+    if (invoiceFollows(sites) && !workspace.purchasingOrgId) {
+      throw new BadRequestException({
+        label: 'Change It In Purchasing',
+        detail: `${sites.supplyingSite.name} sells what "${po.poNumber}" orders at its catalog's prices, which the purchasing organization reads; change its items there.`,
       });
     }
     await this.internalSupplyService.priceDraft(po, sites);

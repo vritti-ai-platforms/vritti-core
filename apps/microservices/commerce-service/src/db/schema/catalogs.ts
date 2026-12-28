@@ -28,7 +28,7 @@ export const catalogs = commerceSchema.table(
     unique('uq_catalogs_sales_org_channel').on(table.salesOrganizationId, table.distributionChannelId),
     unique('uq_catalogs_sales_org_name').on(table.salesOrganizationId, table.name),
     index('idx_catalogs_pricing_scheme').on(table.pricingSchemeId),
-    ...salesOrgOwnedPolicies({ servedReads: true }),
+    ...salesOrgOwnedPolicies({ servedReads: true, supplyReads: true }),
   ],
 );
 
