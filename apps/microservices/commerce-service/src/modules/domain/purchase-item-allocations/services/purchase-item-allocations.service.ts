@@ -73,7 +73,7 @@ export interface AllocationNeed {
 
 export interface QuotedAllocationTerms extends ContentPriceColumns {
   id: string;
-  purchaseItemId: string | null;
+  purchaseItemId: string;
   uomId: string;
   currencyCode: string;
   unitPrice: bigint;
@@ -423,15 +423,11 @@ export class PurchaseItemAllocationsDomainService {
     };
   }
 
-  // Keeps the quotation lines that quote a item line, rejecting any requested line that is not a posted, valid line of
-  // the purchase's quotations or quotes no item line
-  requireQuotedItems<TTerms extends QuotedAllocationTerms>(
-    requestedIds: string[],
-    terms: TTerms[],
-  ): (TTerms & { purchaseItemId: string })[] {
-    const quoted = terms.filter((term): term is TTerms & { purchaseItemId: string } => term.purchaseItemId !== null);
-    const unavailableCount = _.uniq(requestedIds).length - quoted.length;
-    if (unavailableCount === 0) return quoted;
+  // Refuses the request while any requested line is not a posted, valid line of the purchase's quotations or quotes none
+  // of its items; a line quotes the item at every site the purchase buys it for, so it may come more than once
+  requireQuotedItems(requestedIds: string[], terms: Pick<QuotedAllocationTerms, 'id'>[]): void {
+    const unavailableCount = _.difference(_.uniq(requestedIds), _.map(terms, 'id')).length;
+    if (unavailableCount === 0) return;
     throw new BadRequestException({
       label: 'Quotation Lines Unavailable',
       detail: `${pluralize('chosen line', unavailableCount, true)} cannot be allocated: not on a quotation of this purchase posted to its site and valid on its item's order date, or quoting none of its items.`,

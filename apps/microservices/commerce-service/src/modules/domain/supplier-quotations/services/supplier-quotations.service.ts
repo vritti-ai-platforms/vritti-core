@@ -166,7 +166,7 @@ export class SupplierQuotationsDomainService {
     return { id: entity.id, quotationNumber: entity.quotationNumber };
   }
 
-  // Asks a supplier for the prices of a purchase's items, one unpriced line per purchase item: on the draft it has for the
+  // Asks a supplier for the prices of a purchase's items, one unpriced line per item: on the draft it has for the
   // purchase, else on a new one the purchase's purchasing organization owns, numbered after the purchase
   async requestForPurchase(input: CreatePurchaseQuotationDraftDto): Promise<RequestedQuotation> {
     if (input.lines.length === 0) {
@@ -178,29 +178,14 @@ export class SupplierQuotationsDomainService {
     return this.repository.transaction(async () => {
       const draft = await this.repository.findDraftForPurchase(input.purchaseId, input.supplierId);
       const quotation = draft ?? (await this.createDraftForPurchase(input));
-      const unlinked = draft
-        ? (await this.repository.findItems(draft.id)).filter((line) => line.purchaseItemId === null)
-        : [];
-      const added: CreatePurchaseQuotationDraftDto['lines'] = [];
-      for (const line of input.lines) {
-        // A line entered by hand for the item becomes the one that quotes it
-        const entered = unlinked.find(
-          (each) => each.inventoryItemId === line.inventoryItemId && each.uomId === line.uomId,
-        );
-        if (entered) await this.repository.updateItem(entered.id, { purchaseItemId: line.purchaseItemId });
-        else added.push(line);
-      }
-      if (added.length > 0) {
-        await this.repository.insertItems(
-          added.map((line) => ({
-            quotationId: quotation.id,
-            purchaseItemId: line.purchaseItemId,
-            inventoryItemId: line.inventoryItemId,
-            uomId: line.uomId,
-            unitPrice: 0n,
-          })),
-        );
-      }
+      await this.repository.insertItems(
+        input.lines.map((line) => ({
+          quotationId: quotation.id,
+          inventoryItemId: line.inventoryItemId,
+          uomId: line.uomId,
+          unitPrice: 0n,
+        })),
+      );
       this.logger.log(`Asked for ${input.lines.length} items on quotation ${quotation.quotationNumber}`);
       return { quotationId: quotation.id, quotationNumber: quotation.quotationNumber, isNew: draft === undefined };
     });

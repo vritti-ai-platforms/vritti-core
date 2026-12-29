@@ -5,7 +5,7 @@ export class PurchaseQuotationItemTermsDto {
   id: string;
   quotationId: string;
   supplierId: string;
-  purchaseItemId: string | null;
+  purchaseItemId: string;
   inventoryItemId: string;
   uomId: string;
   currencyCode: string;

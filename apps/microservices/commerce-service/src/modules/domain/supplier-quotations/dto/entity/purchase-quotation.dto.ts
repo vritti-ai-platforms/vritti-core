@@ -8,7 +8,7 @@ import type {
 
 export class PurchaseQuotationItemDto {
   id: string;
-  purchaseItemId: string | null;
+  purchaseItemId: string;
   inventoryItemId: string;
   inventoryItemName: string;
   uomId: string;

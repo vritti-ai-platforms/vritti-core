@@ -64,7 +64,7 @@ import type { AllocatePurchaseItemDto } from '../dto/request/allocate-purchase-i
 import type { AllocateToPreferredDto } from '../dto/request/allocate-to-preferred.dto';
 
 interface QuotedAllocationLine {
-  term: PurchaseQuotationItemTermsDto & { purchaseItemId: string };
+  term: PurchaseQuotationItemTermsDto;
   item: PurchaseItemRow;
   supplier: Supplier;
   quantity: AllocationQuantity;
@@ -205,16 +205,14 @@ export class PurchasesAllocationsService {
     const posted = await Promise.all(
       _.uniq([...dayOfItem.values()]).map(async (day) =>
         (await this.supplierQuotationsService.findPostedItemsForPurchase(purchase.id, lineIds, day)).filter(
-          (term) => term.purchaseItemId !== null && dayOfItem.get(term.purchaseItemId) === day,
+          (term) => dayOfItem.get(term.purchaseItemId) === day,
         ),
       ),
     );
-    const terms = this.allocationsService.requireQuotedItems(lineIds, posted.flat());
+    const terms = posted.flat();
+    this.allocationsService.requireQuotedItems(lineIds, terms);
     const [items, factors] = await Promise.all([
-      this.purchaseItemsRepository.findManyOnPurchaseOrThrow(
-        purchase.id,
-        terms.map((term) => term.purchaseItemId),
-      ),
+      this.purchaseItemsRepository.findManyOnPurchaseOrThrow(purchase.id, _.uniq(_.map(terms, 'purchaseItemId'))),
       this.uomConversionsService.resolveFactors(
         terms.map((term) => ({ inventoryItemId: term.inventoryItemId, uomId: term.uomId })),
       ),
@@ -242,12 +240,10 @@ export class PurchasesAllocationsService {
         this.suppliersService.findByIdOrThrow(supplierId),
       ),
     );
-    const disallowedLineIds = await this.findDisallowedLineIds(termsBySite, dayOfItem);
-    const allowedTerms = terms.filter((term) => !disallowedLineIds.has(term.id));
+    const disallowedTerms = await this.findDisallowedTerms(termsBySite, dayOfItem);
+    const allowedTerms = _.difference(terms, disallowedTerms);
     const disallowedNames = _.uniq(
-      terms
-        .filter((term) => disallowedLineIds.has(term.id))
-        .map((term) => itemsById[term.purchaseItemId].inventoryItemName),
+      disallowedTerms.map((term) => itemsById[term.purchaseItemId].inventoryItemName),
     ).join(', ');
     if (allowedTerms.length === 0) {
       throw new BadRequestException({
@@ -1079,10 +1075,10 @@ export class PurchasesAllocationsService {
 
   // Of quotation lines grouped by their purchase item's site, those the site's sourcing rules don't allow the supplier for
   // on the item's order day
-  private async findDisallowedLineIds(
-    termsBySite: Record<string, (PurchaseQuotationItemTermsDto & { purchaseItemId: string })[]>,
+  private async findDisallowedTerms(
+    termsBySite: Record<string, PurchaseQuotationItemTermsDto[]>,
     dayOfItem: Map<string, string>,
-  ): Promise<Set<string>> {
+  ): Promise<PurchaseQuotationItemTermsDto[]> {
     const found = await Promise.all(
       Object.entries(termsBySite).flatMap(([siteId, ofSite]) =>
         Object.entries(_.groupBy(ofSite, 'supplierId')).map(async ([supplierId, terms]) => {
@@ -1095,10 +1091,10 @@ export class PurchasesAllocationsService {
               onDate: dayOfItem.get(term.purchaseItemId),
             })),
           );
-          return terms.filter((term) => unsourced.has(term.inventoryItemId)).map((term) => term.id);
+          return terms.filter((term) => unsourced.has(term.inventoryItemId));
         }),
       ),
     );
-    return new Set(found.flat());
+    return found.flat();
   }
 }

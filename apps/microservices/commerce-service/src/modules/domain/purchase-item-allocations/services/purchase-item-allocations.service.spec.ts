@@ -616,24 +616,13 @@ describe('PurchaseItemAllocationsDomainService.openToOrder', () => {
 
 describe('PurchaseItemAllocationsDomainService.requireQuotedItems', () => {
   const { service } = setup();
-  const term = (id: string, purchaseItemId: string | null) => ({
-    id,
-    purchaseItemId,
-    uomId: 'uom-strip',
-    currencyCode: 'INR',
-    unitPrice: 100n,
-    contentUomId: null,
-    contentUnitPrice: null,
-    schemeBuyQty: null,
-    schemeFreeQty: null,
+
+  it('takes lines that are all available, one quoting the item at two sites coming twice', () => {
+    expect(() => service.requireQuotedItems(['sqi-1'], [{ id: 'sqi-1' }, { id: 'sqi-1' }])).not.toThrow();
   });
 
-  it('keeps the requested lines that quote a item line', () => {
-    expect(service.requireQuotedItems(['sqi-1'], [term('sqi-1', 'pi-1')])).toHaveLength(1);
-  });
-
-  it('refuses a requested line that is not posted and valid, or quotes no item line', () => {
-    expect(() => service.requireQuotedItems(['sqi-1', 'sqi-2'], [term('sqi-1', 'pi-1')])).toThrow(BadRequestException);
-    expect(() => service.requireQuotedItems(['sqi-1'], [term('sqi-1', null)])).toThrow(BadRequestException);
+  it('refuses a requested line that is not posted and valid, or quotes none of the items', () => {
+    const terms = [{ id: 'sqi-1' }, { id: 'sqi-1' }];
+    expect(() => service.requireQuotedItems(['sqi-1', 'sqi-2'], terms)).toThrow(BadRequestException);
   });
 });

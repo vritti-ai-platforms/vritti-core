@@ -4,9 +4,6 @@ import { IsArray, IsDateString, IsNotEmpty, IsString, IsUUID, MaxLength, Validat
 
 export class PurchaseQuotationDraftLineDto {
   @IsUUID('7')
-  purchaseItemId: string;
-
-  @IsUUID('7')
   inventoryItemId: string;
 
   @IsUUID('7')

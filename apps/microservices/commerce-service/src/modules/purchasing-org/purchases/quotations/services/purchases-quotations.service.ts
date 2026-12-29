@@ -41,8 +41,8 @@ export class PurchasesQuotationsService {
   ) {}
 
   // Requests a quotation from a supplier enrolled in the purchase's purchasing organization: the draft it has for the
-  // purchase, else a new one the purchasing organization owns, gets one line per purchase item still to allocate that
-  // the supplier sells, at a site where it is orderable, in the unit it sells it in there and in the currency of its
+  // purchase, else a new one the purchasing organization owns, gets one line per item still to allocate, whatever its
+  // sites, that the supplier sells, at a site where it is orderable, in the unit it sells it in there and in the currency of its
   // purchasing-org terms. Sourcing rules leave nothing out: they decide what is bought, not who is asked. Items it has a
   // draft or a quotation that has not ended for are left out.
   // Only a purchase that requires quotations requests them; the others allocate directly
@@ -115,11 +115,14 @@ export class PurchasesQuotationsService {
         }),
       ),
     );
-    const lines = toQuote.flatMap((item) => {
-      const uomId = unitsBySite.get(item.siteId)?.get(item.inventoryItemId);
-      return uomId ? [{ purchaseItemId: item.id, inventoryItemId: item.inventoryItemId, uomId }] : [];
-    });
-    const notSold = toQuote.filter((item) => !_.some(lines, { purchaseItemId: item.id }));
+    const lines = _.uniqBy(
+      toQuote.flatMap((item) => {
+        const uomId = unitsBySite.get(item.siteId)?.get(item.inventoryItemId);
+        return uomId ? [{ inventoryItemId: item.inventoryItemId, uomId }] : [];
+      }),
+      'inventoryItemId',
+    );
+    const notSold = toQuote.filter((item) => !_.some(lines, { inventoryItemId: item.inventoryItemId }));
     if (lines.length === 0) {
       throw new BadRequestException({
         label: 'Nothing To Quote',

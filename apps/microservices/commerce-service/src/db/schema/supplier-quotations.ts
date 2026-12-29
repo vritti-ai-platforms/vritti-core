@@ -24,7 +24,6 @@ import { commerceSchema } from './commerce-schema';
 import { inventoryItemMrps } from './inventory-item-mrps';
 import { itemUnits } from './inventory-item-uom-conversions';
 import { inventoryItems } from './inventory-items';
-import { purchaseItems } from './purchase-items';
 import { purchases } from './purchases';
 import { purchasingOrgSupplierSettings } from './purchasing-org-supplier-settings';
 import type { SupplierPriceScale } from './supplier-item-prices';
@@ -78,7 +77,8 @@ export const supplierQuotations = commerceSchema.table(
 export type SupplierQuotation = typeof supplierQuotations.$inferSelect;
 export type NewSupplierQuotation = typeof supplierQuotations.$inferInsert;
 
-// One quoted item in a unit: the price terms every posting of the quotation receives. Posting finds or creates the
+// One quoted item in a unit: the price terms every posting of the quotation receives. A line of a purchase's quotation
+// quotes every item of the purchase that is for its inventory item, whatever the site. Posting finds or creates the
 // matching supplier item (supplier + item + unit) and sets it up at the site
 export const supplierQuotationItems = commerceSchema.table(
   'supplier_quotation_items',
@@ -94,7 +94,6 @@ export const supplierQuotationItems = commerceSchema.table(
     uomId: uuid('uom_id')
       .notNull()
       .references(() => uom.id, { onDelete: 'restrict' }),
-    purchaseItemId: uuid('purchase_item_id').references(() => purchaseItems.id, { onDelete: 'set null' }),
     supplierItemCode: varchar('supplier_item_code', { length: 100 }),
     unitPrice: bigint('unit_price', { mode: 'bigint' }).notNull(),
     contentUomId: uuid('content_uom_id').references(() => uom.id, { onDelete: 'restrict' }),
@@ -115,9 +114,7 @@ export const supplierQuotationItems = commerceSchema.table(
       table.uomId,
       sql`coalesce(${table.mrp}, -1)`,
     ),
-    uniqueIndex('uq_supplier_quotation_items_purchase_item').on(table.quotationId, table.purchaseItemId),
     index('idx_supplier_quotation_items_inventory_item').on(table.inventoryItemId),
-    index('idx_supplier_quotation_items_purchase_item').on(table.purchaseItemId),
     check(
       'supplier_quotation_items_content_price_chk',
       sql`(${table.contentUomId} IS NULL) = (${table.contentUnitPrice} IS NULL) AND (${table.contentUnitPrice} IS NULL OR ${table.contentUnitPrice} > 0)`,

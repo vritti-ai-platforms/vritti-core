@@ -47,6 +47,7 @@ import {
   stillRequestedQty,
   stockStatusSql,
   supplierQuotationItems,
+  supplierQuotations,
   suppliers,
   taxClasses,
   uom,
@@ -579,13 +580,23 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
       .select({ total: count() })
       .from(purchaseItemDocuments)
       .where(eq(purchaseItemDocuments.purchaseItemId, purchaseItems.id));
+    const quoteCount = new QueryBuilder()
+      .select({ total: count() })
+      .from(supplierQuotationItems)
+      .innerJoin(supplierQuotations, eq(supplierQuotations.id, supplierQuotationItems.quotationId))
+      .where(
+        and(
+          eq(supplierQuotations.purchaseId, purchaseItems.purchaseId),
+          eq(supplierQuotationItems.inventoryItemId, purchaseItems.inventoryItemId),
+        ),
+      );
     const counts = await this.findById<PurchaseItemCountsRow>(itemId, {
       select: {
         allocationCount: this.db.$count(
           purchaseItemAllocations,
           eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id),
         ),
-        quoteCount: this.db.$count(supplierQuotationItems, eq(supplierQuotationItems.purchaseItemId, purchaseItems.id)),
+        quoteCount: sql<number>`(${quoteCount})`.mapWith(Number),
         documentCount: sql<number>`(${documentCount})`.mapWith(Number),
       },
       where: eq(purchaseItems.purchaseId, purchaseId),

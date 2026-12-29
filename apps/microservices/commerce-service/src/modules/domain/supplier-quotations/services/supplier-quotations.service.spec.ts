@@ -17,8 +17,8 @@ const draft: CreatePurchaseQuotationDraftDto = {
   currencyCode: 'INR',
   validFrom: '2026-11-11',
   lines: [
-    { purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'strip' },
-    { purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'tablet' },
+    { inventoryItemId: 'item-1', uomId: 'strip' },
+    { inventoryItemId: 'item-2', uomId: 'tablet' },
   ],
 };
 
@@ -89,7 +89,7 @@ function setup(takenNumbers: string[] = [], items: PurchaseQuotationItemRow[] = 
 beforeAll(() => Logger.overrideLogger(false));
 
 describe('SupplierQuotationsDomainService draft for a purchase', () => {
-  it("records a draft of the request's purchasing organization, numbered after the purchase with one unpriced line per purchase item", async () => {
+  it("records a draft of the request's purchasing organization, numbered after the purchase with one unpriced line per item", async () => {
     const { service, create, insertItems } = setup();
     await expect(service.requestForPurchase(draft)).resolves.toEqual({
       quotationId: 'q-new',
@@ -105,8 +105,8 @@ describe('SupplierQuotationsDomainService draft for a purchase', () => {
       validFrom: '2026-11-11',
     });
     expect(insertItems).toHaveBeenCalledWith([
-      { quotationId: 'q-new', purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'strip', unitPrice: 0n },
-      { quotationId: 'q-new', purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'tablet', unitPrice: 0n },
+      { quotationId: 'q-new', inventoryItemId: 'item-1', uomId: 'strip', unitPrice: 0n },
+      { quotationId: 'q-new', inventoryItemId: 'item-2', uomId: 'tablet', unitPrice: 0n },
     ]);
   });
 
@@ -116,20 +116,19 @@ describe('SupplierQuotationsDomainService draft for a purchase', () => {
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ quotationNumber: 'PUR-0007-3' }));
   });
 
-  it("adds the items to the supplier's open draft, taking over a line entered by hand for one of them", async () => {
+  it("adds the items to the supplier's open draft", async () => {
     const { service, create, insertItems, repository } = setup();
     jest.mocked(repository.findDraftForPurchase).mockResolvedValue({ id: 'q-1', quotationNumber: 'PUR-0007' } as never);
-    jest
-      .mocked(repository.findItems)
-      .mockResolvedValue([{ id: 'qi-9', purchaseItemId: null, inventoryItemId: 'item-1', uomId: 'strip' }] as never);
     await expect(service.requestForPurchase(draft)).resolves.toEqual({
       quotationId: 'q-1',
       quotationNumber: 'PUR-0007',
       isNew: false,
     });
     expect(create).not.toHaveBeenCalled();
-    expect(repository.updateItem).toHaveBeenCalledWith('qi-9', { purchaseItemId: 'pi-1' });
-    expect(insertItems).toHaveBeenCalledWith([expect.objectContaining({ quotationId: 'q-1', purchaseItemId: 'pi-2' })]);
+    expect(insertItems).toHaveBeenCalledWith([
+      expect.objectContaining({ quotationId: 'q-1', inventoryItemId: 'item-1' }),
+      expect.objectContaining({ quotationId: 'q-1', inventoryItemId: 'item-2' }),
+    ]);
   });
 
   it('refuses a second draft of a supplier for a purchase when a posting is removed', async () => {

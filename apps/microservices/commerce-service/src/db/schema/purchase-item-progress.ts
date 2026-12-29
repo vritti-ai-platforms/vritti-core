@@ -471,7 +471,7 @@ export const purchaseItemProgress = {
       .innerJoin(supplierQuotations, eq(supplierQuotations.id, supplierQuotationItems.quotationId))
       .where(
         and(
-          eq(supplierQuotationItems.purchaseItemId, purchaseItems.id),
+          eq(supplierQuotationItems.inventoryItemId, purchaseItems.inventoryItemId),
           eq(supplierQuotations.purchaseId, purchaseItems.purchaseId),
           lte(supplierQuotations.validFrom, purchaseItemOrderDay(today)),
           or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, purchaseItemOrderDay(today))),

@@ -6,8 +6,8 @@ export class PurchaseQuotationItemResponseDto {
   @ApiProperty({ description: 'Quotation line ID' })
   id: string;
 
-  @ApiPropertyOptional({ description: 'Item the line quotes for', type: String, nullable: true })
-  purchaseItemId: string | null;
+  @ApiProperty({ description: 'Purchase item the line quotes' })
+  purchaseItemId: string;
 
   @ApiProperty({ description: 'Inventory item ID' })
   inventoryItemId: string;

@@ -140,7 +140,7 @@ describe('PurchasesQuotationsService.findQuotes', () => {
 });
 
 describe('PurchasesQuotationsService.request', () => {
-  it("drafts a quotation the purchasing org owns with every item still to allocate at each site, in the supplier's unit there", async () => {
+  it("drafts a quotation the purchasing org owns with one line per item still to allocate, one bought for two sites included once, in the supplier's unit", async () => {
     const { service, requestForPurchase, findSiteUnits } = setup();
     await service.request(dto, sites);
     expect(findSiteUnits).toHaveBeenCalledWith('sup-1', 'site-1', ['item-1', 'item-2']);
@@ -150,9 +150,8 @@ describe('PurchasesQuotationsService.request', () => {
         purchaseId: 'pur-1',
         currencyCode: 'INR',
         lines: [
-          { purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'uom-strip' },
-          { purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'uom-ml' },
-          { purchaseItemId: 'pi-4', inventoryItemId: 'item-1', uomId: 'uom-strip' },
+          { inventoryItemId: 'item-1', uomId: 'uom-strip' },
+          { inventoryItemId: 'item-2', uomId: 'uom-ml' },
         ],
       }),
     );
@@ -164,8 +163,8 @@ describe('PurchasesQuotationsService.request', () => {
     expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
         lines: [
-          { purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'uom-strip' },
-          { purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'uom-ml' },
+          { inventoryItemId: 'item-1', uomId: 'uom-strip' },
+          { inventoryItemId: 'item-2', uomId: 'uom-ml' },
         ],
       }),
     );
@@ -176,7 +175,7 @@ describe('PurchasesQuotationsService.request', () => {
     await service.request(dto, sites);
     expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
-        lines: ['pi-1', 'pi-2', 'pi-4'].map((purchaseItemId) => expect.objectContaining({ purchaseItemId })),
+        lines: ['item-1', 'item-2'].map((inventoryItemId) => expect.objectContaining({ inventoryItemId })),
       }),
     );
   });
@@ -185,7 +184,7 @@ describe('PurchasesQuotationsService.request', () => {
     const { service, requestForPurchase } = setup({ quoted: ['pi-1', 'pi-4'] });
     const result = await service.request(dto, sites);
     expect(requestForPurchase).toHaveBeenCalledWith(
-      expect.objectContaining({ lines: [{ purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'uom-ml' }] }),
+      expect.objectContaining({ lines: [{ inventoryItemId: 'item-2', uomId: 'uom-ml' }] }),
     );
     expect(result.message).toContain('1 item added to quotation "Q-1".');
     expect(result.message).toContain('already on Q-1');
@@ -196,7 +195,7 @@ describe('PurchasesQuotationsService.request', () => {
     const result = await service.request(dto, sites);
     expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
-        lines: ['pi-1', 'pi-4'].map((purchaseItemId) => expect.objectContaining({ purchaseItemId })),
+        lines: [expect.objectContaining({ inventoryItemId: 'item-1' })],
       }),
     );
     expect(result.message).toContain("Left out Name of item-2: the supplier doesn't sell it.");

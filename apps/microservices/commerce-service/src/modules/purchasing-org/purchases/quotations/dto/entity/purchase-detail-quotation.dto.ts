@@ -8,7 +8,7 @@ import { CurrencyAmountDto, majorToMinor } from '@vritti/api-sdk/money';
 
 export class PurchaseDetailQuotationItemDto {
   id: string;
-  purchaseItemId: string | null;
+  purchaseItemId: string;
   inventoryItemId: string;
   inventoryItemName: string;
   uomId: string;
