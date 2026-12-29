@@ -534,6 +534,12 @@ export class SupplierItemsDomainService {
     return this.repository.findItemBySupplierInventoryItemAndUom(supplierId, inventoryItemId, uomId);
   }
 
+  // Returns which suppliers sell each of the items, one row per supplier and item
+  findSellersOf(inventoryItemIds: string[]): Promise<{ supplierId: string; inventoryItemId: string }[]> {
+    if (inventoryItemIds.length === 0) return Promise.resolve([]);
+    return this.repository.findSellersOf(_.uniq(inventoryItemIds));
+  }
+
   // Returns the unit the supplier sells each item in at the site, keyed by inventory item
   async findSiteUnits(supplierId: string, siteId: string, inventoryItemIds: string[]): Promise<Map<string, string>> {
     if (inventoryItemIds.length === 0) return new Map();

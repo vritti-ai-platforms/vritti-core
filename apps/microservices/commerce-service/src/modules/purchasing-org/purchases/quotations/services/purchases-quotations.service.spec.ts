@@ -39,7 +39,13 @@ function setup(
   const requestForPurchase = jest
     .fn()
     .mockResolvedValue({ quotationId: 'q-1', quotationNumber: 'Q-1', isNew: !options.quoted });
-  const findSiteUnits = jest.fn().mockResolvedValue(options.siteUnits ?? new Map([['item-1', 'uom-strip']]));
+  const findSiteUnits = jest.fn().mockResolvedValue(
+    options.siteUnits ??
+      new Map([
+        ['item-1', 'uom-strip'],
+        ['item-2', 'uom-ml'],
+      ]),
+  );
   const findUnsourcedItemIds = jest.fn().mockResolvedValue(options.unsourced ?? new Set());
   const service = new PurchasesQuotationsService(
     purchasesRepository,
@@ -134,7 +140,7 @@ describe('PurchasesQuotationsService.findQuotes', () => {
 });
 
 describe('PurchasesQuotationsService.request', () => {
-  it("drafts a quotation the purchasing org owns with every item still to allocate at each site, in the supplier's unit there else the primary", async () => {
+  it("drafts a quotation the purchasing org owns with every item still to allocate at each site, in the supplier's unit there", async () => {
     const { service, requestForPurchase, findSiteUnits } = setup();
     await service.request(dto, sites);
     expect(findSiteUnits).toHaveBeenCalledWith('sup-1', 'site-1', ['item-1', 'item-2']);
@@ -183,6 +189,31 @@ describe('PurchasesQuotationsService.request', () => {
     );
     expect(result.message).toContain('1 item added to quotation "Q-1".');
     expect(result.message).toContain('already on Q-1');
+  });
+
+  it('asks only for the items the supplier sells, naming the ones left out', async () => {
+    const { service, requestForPurchase } = setup({ siteUnits: new Map([['item-1', 'uom-strip']]) });
+    const result = await service.request(dto, sites);
+    expect(requestForPurchase).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lines: ['pi-1', 'pi-4'].map((purchaseItemId) => expect.objectContaining({ purchaseItemId })),
+      }),
+    );
+    expect(result.message).toContain("Left out Name of item-2: the supplier doesn't sell it.");
+  });
+
+  it('refuses a supplier that sells nothing left to quote', async () => {
+    const { service, requestForPurchase } = setup({
+      siteUnits: new Map([['item-1', 'uom-strip']]),
+      quoted: ['pi-1', 'pi-4'],
+    });
+    await expect(service.request(dto, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Nothing To Quote',
+        detail: expect.stringContaining("doesn't sell Name of item-2, and already has Q-1 for the rest"),
+      }),
+    });
+    expect(requestForPurchase).not.toHaveBeenCalled();
   });
 
   it('refuses a second quotation of a supplier for the same items, naming the one it has', async () => {

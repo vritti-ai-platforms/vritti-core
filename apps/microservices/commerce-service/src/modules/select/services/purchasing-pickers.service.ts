@@ -174,8 +174,8 @@ export class PurchasingPickersService {
     }
   }
 
-  // Lists the outside suppliers orderable in the purchase's purchasing org, leaving out those that have a quotation for
-  // every item still to allocate; what a site's sourcing rules allow is checked when a quote is used, not when it is
+  // Lists the outside suppliers orderable in the purchase's purchasing org that sell an item still to allocate they have
+  // no quotation for; what a site's sourcing rules allow is checked when a quote is used, not when it is
   // asked for
   private async findQuotationRequestSuppliers(
     query: QuotationRequestSuppliersSelectQueryDto,
@@ -188,16 +188,19 @@ export class PurchasingPickersService {
         formatISO(new Date(), { representation: 'date' }),
       ),
     ]);
-    const quotedBySupplier = Object.entries(_.groupBy(quoted, 'supplierId'));
+    const sellers = await this.supplierItemsService.findSellersOf(_.map(items, 'inventoryItemId'));
+    const stillToAsk = sellers.filter(({ supplierId, inventoryItemId }) =>
+      items.some(
+        (item) => item.inventoryItemId === inventoryItemId && !_.some(quoted, { supplierId, purchaseItemId: item.id }),
+      ),
+    );
     return this.suppliersService.findForTermsSelect(query, {
       ...PurchasingPickersService.standingIn(
         purchase.purchasingOrganizationId,
         SupplierEnrollmentStandingValues.ORDERABLE,
       ),
       outsideOnly: true,
-      exceptSupplierIds: quotedBySupplier
-        .filter(([, ofSupplier]) => items.every((item) => _.some(ofSupplier, { purchaseItemId: item.id })))
-        .map(([supplierId]) => supplierId),
+      onlySupplierIds: _.uniq(_.map(stillToAsk, 'supplierId')),
     });
   }
 

@@ -374,7 +374,7 @@ export class PurchaseItemsDomainService {
   }
 
   // Returns the inventory items of a purchase still to allocate
-  findUnallocatedItems(purchaseId: string): Promise<{ id: string }[]> {
+  findUnallocatedItems(purchaseId: string): Promise<{ id: string; inventoryItemId: string }[]> {
     return this.repository.findUnallocatedItems(purchaseId);
   }
 

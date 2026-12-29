@@ -11,7 +11,6 @@ import {
   isNull,
   ne,
   not,
-  notInArray,
   or,
   type SQL,
   sql,
@@ -91,8 +90,8 @@ export type SupplierSelectFilters = {
   outsideOnly?: boolean;
   // Lists only the suppliers with this standing in the purchasing org; one already picked is still found
   enrollment?: { purchasingOrganizationId: string; standing: SupplierEnrollmentStanding };
-  // Leaves out these suppliers; one already picked is still found
-  exceptSupplierIds?: string[];
+  // Lists only these suppliers; one already picked is still found
+  onlySupplierIds?: string[];
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
@@ -277,7 +276,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }
 
   // Builds the conditions a supplier must meet to be listed, which one already picked need not: ours or outside, its
-  // standing in the purchasing org, and that it is not one left out
+  // standing in the purchasing org, and that it is one of those asked for
   private listedConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.internalOnly) conditions.push(isNotNull(suppliers.supplyingSiteId));
@@ -286,9 +285,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       const { standing, purchasingOrganizationId } = filters.enrollment;
       conditions.push(...this.standingConditions(standing, purchasingOrganizationId));
     }
-    if (filters.exceptSupplierIds && filters.exceptSupplierIds.length > 0) {
-      conditions.push(notInArray(suppliers.id, filters.exceptSupplierIds));
-    }
+    if (filters.onlySupplierIds) conditions.push(inArray(suppliers.id, filters.onlySupplierIds));
     return conditions;
   }
 

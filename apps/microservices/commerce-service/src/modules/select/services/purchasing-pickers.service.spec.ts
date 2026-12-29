@@ -77,7 +77,7 @@ describe('PurchasingPickersService.findSuppliers, for a document', () => {
     enrollment: { purchasingOrganizationId, standing: value },
   });
 
-  function setupTerms(quotations = {}, purchaseItems = {}) {
+  function setupTerms(quotations = {}, purchaseItems = {}, supplierItems = {}) {
     const findForTermsSelect = jest.fn().mockResolvedValue({ options: [], hasMore: false });
     const none = {} as never;
     const service = new PurchasingPickersService(
@@ -87,7 +87,7 @@ describe('PurchasingPickersService.findSuppliers, for a document', () => {
       none,
       none,
       none,
-      none,
+      supplierItems as never,
       {
         findDetailOrThrow: jest.fn().mockResolvedValue({ id: 'pur-1', purchasingOrganizationId: 'porg-2' }),
       } as never,
@@ -121,23 +121,42 @@ describe('PurchasingPickersService.findSuppliers, for a document', () => {
     );
   });
 
-  it("lists for a purchase's quotation request every supplier without a quotation for all its items", async () => {
+  it("lists for a purchase's quotation request the suppliers that sell an item they have not quoted", async () => {
     const quotedFor = (supplierId: string, purchaseItemId: string) => ({
       supplierId,
       quotationNumber: 'Q-1',
       purchaseItemId,
     });
     const quoted = [quotedFor('sup-1', 'pi-1'), quotedFor('sup-1', 'pi-2'), quotedFor('sup-2', 'pi-1')];
+    const sells = (supplierId: string, inventoryItemId: string) => ({ supplierId, inventoryItemId });
+    // sup-1 quoted both it sells, sup-2 one of its two, sup-3 the only one it sells, sup-4 nothing yet
+    quoted.push(quotedFor('sup-3', 'pi-1'));
+    const findSellersOf = jest
+      .fn()
+      .mockResolvedValue([
+        sells('sup-1', 'item-1'),
+        sells('sup-1', 'item-2'),
+        sells('sup-2', 'item-1'),
+        sells('sup-2', 'item-2'),
+        sells('sup-3', 'item-1'),
+        sells('sup-4', 'item-1'),
+      ]);
     const { service, findForTermsSelect } = setupTerms(
       { findQuotedPurchaseItems: jest.fn().mockResolvedValue(quoted) },
-      { findUnallocatedItems: jest.fn().mockResolvedValue([{ id: 'pi-1' }, { id: 'pi-2' }]) },
+      {
+        findUnallocatedItems: jest.fn().mockResolvedValue([
+          { id: 'pi-1', inventoryItemId: 'item-1' },
+          { id: 'pi-2', inventoryItemId: 'item-2' },
+        ]),
+      },
+      { findSellersOf },
     );
     const query = { mode: SupplierSelectModeValues.QUOTATION_REQUEST, purchaseId: 'pur-1' } as never;
     await service.findSuppliers(query, [], inPurchasingOrg);
     expect(findForTermsSelect).toHaveBeenCalledWith(query, {
       ...standing('porg-2', 'ORDERABLE'),
       outsideOnly: true,
-      exceptSupplierIds: ['sup-1'],
+      onlySupplierIds: ['sup-2', 'sup-4'],
     });
   });
 });

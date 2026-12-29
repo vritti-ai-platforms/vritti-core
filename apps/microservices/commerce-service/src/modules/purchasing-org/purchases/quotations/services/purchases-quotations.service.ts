@@ -41,10 +41,10 @@ export class PurchasesQuotationsService {
   ) {}
 
   // Requests a quotation from a supplier enrolled in the purchase's purchasing organization: the draft it has for the
-  // purchase, else a new one the purchasing organization owns, gets one line per purchase item still to allocate at a site where the
-  // supplier is orderable, in the supplier's unit for it there — its site item's, else its supplier item's, else the
-  // item's primary unit — in the currency of the supplier's purchasing-org terms. Sourcing rules leave nothing out: they
-  // decide what is bought, not who is asked. Items it has a draft or a quotation that has not ended for are left out.
+  // purchase, else a new one the purchasing organization owns, gets one line per purchase item still to allocate that
+  // the supplier sells, at a site where it is orderable, in the unit it sells it in there and in the currency of its
+  // purchasing-org terms. Sourcing rules leave nothing out: they decide what is bought, not who is asked. Items it has a
+  // draft or a quotation that has not ended for are left out.
   // Only a purchase that requires quotations requests them; the others allocate directly
   async request(
     dto: RequestPurchaseQuotationDto,
@@ -115,11 +115,20 @@ export class PurchasesQuotationsService {
         }),
       ),
     );
-    const lines = toQuote.map((item) => ({
-      purchaseItemId: item.id,
-      inventoryItemId: item.inventoryItemId,
-      uomId: unitsBySite.get(item.siteId)?.get(item.inventoryItemId) ?? item.primaryUomId,
-    }));
+    const lines = toQuote.flatMap((item) => {
+      const uomId = unitsBySite.get(item.siteId)?.get(item.inventoryItemId);
+      return uomId ? [{ purchaseItemId: item.id, inventoryItemId: item.inventoryItemId, uomId }] : [];
+    });
+    const notSold = toQuote.filter((item) => !_.some(lines, { purchaseItemId: item.id }));
+    if (lines.length === 0) {
+      throw new BadRequestException({
+        label: 'Nothing To Quote',
+        detail: `This supplier doesn't sell ${_.uniq(_.map(notSold, 'inventoryItemName')).join(', ')}${
+          quotedItemIds.size > 0 ? `, and already has ${quotationNumbers} for the rest` : ''
+        }. Add the supplier item first, or pick another supplier.`,
+        errors: [{ field: 'supplierId', message: "Doesn't sell what is left to quote" }],
+      });
+    }
 
     const { quotationId, quotationNumber, isNew } = await this.supplierQuotationsService.requestForPurchase({
       purchaseId: purchase.id,
@@ -131,6 +140,7 @@ export class PurchasesQuotationsService {
     });
 
     const leftOut = [
+      PurchasesQuotationsService.leftOutNote(notSold, "the supplier doesn't sell it"),
       PurchasesQuotationsService.leftOutNote(atOtherSites, "the supplier can't be ordered from for that site"),
       PurchasesQuotationsService.leftOutNote(
         toAllocate.filter((item) => quotedItemIds.has(item.id)),

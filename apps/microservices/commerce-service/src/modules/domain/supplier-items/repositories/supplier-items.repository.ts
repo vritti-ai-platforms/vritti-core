@@ -758,6 +758,14 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
     });
   }
 
+  // Returns which suppliers sell each of the items, one row per supplier and item however many units it sells it in
+  findSellersOf(inventoryItemIds: string[]): Promise<{ supplierId: string; inventoryItemId: string }[]> {
+    return this.db
+      .selectDistinct({ supplierId: supplierItems.supplierId, inventoryItemId: supplierItems.inventoryItemId })
+      .from(supplierItems)
+      .where(inArray(supplierItems.inventoryItemId, inventoryItemIds));
+  }
+
   // Returns the unit the supplier sells each item in at the site: the preferred rule's first, one row per item
   findSiteUnits(
     supplierId: string,
