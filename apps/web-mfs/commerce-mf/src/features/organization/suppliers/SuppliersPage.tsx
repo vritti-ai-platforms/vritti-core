@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ORG_SUPPLIERS } from '@vritti/commerce-permissions/suppliers';
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -32,6 +33,11 @@ import { SUPPLIER_KIND_OPTIONS, type SupplierData } from '@/schemas/suppliers';
 import { InventoryItemFilter } from '@/selectors/inventory-item';
 import { AddSupplierDialog } from './forms/AddSupplierDialog';
 
+const YES_NO_OPTIONS = [
+  { label: 'Yes', value: 'true' },
+  { label: 'No', value: 'false' },
+];
+
 export const SuppliersPage = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -54,6 +60,8 @@ export const SuppliersPage = () => {
             <div className="flex flex-wrap items-center justify-center gap-2">
               <StringCell value={row.original.partyName} />
               {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
+              {row.original.isCarrier && <Badge variant="secondary">Carrier</Badge>}
+              {row.original.isCustomsAgent && <Badge variant="secondary">Customs Agent</Badge>}
             </div>
             <StringCell value={row.original.code} mono className="text-xs text-muted-foreground" />
           </div>
@@ -220,6 +228,8 @@ export const SuppliersPage = () => {
             ]}
           />,
           <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
+          <SelectFilter key="isCarrier" name="isCarrier" label="Carrier" options={YES_NO_OPTIONS} />,
+          <SelectFilter key="isCustomsAgent" name="isCustomsAgent" label="Customs Agent" options={YES_NO_OPTIONS} />,
           <InventoryItemFilter key="inventoryItemId" />,
         ]}
         toolbarActions={{

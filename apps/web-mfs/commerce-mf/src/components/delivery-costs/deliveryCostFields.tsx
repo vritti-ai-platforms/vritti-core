@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyCode } from '@vritti/quantum-ui/currency';
 import { FormSection } from '@vritti/quantum-ui/Form';
+import { RadioGroup } from '@vritti/quantum-ui/RadioGroup';
 import { Select } from '@vritti/quantum-ui/Select';
 import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
@@ -9,11 +10,17 @@ import { Plus, Trash2 } from 'lucide-react';
 import {
   DELIVERY_COST_CALCULATION_OPTIONS,
   DELIVERY_COST_DISTRIBUTION_OPTIONS,
+  type DeliveryCostBiller,
+  DeliveryCostBillerValues,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
+  type DeliveryCostCategory,
+  DeliveryCostCategoryValues,
   deliveryCostMeasure,
   isPerUnitDeliveryCost,
 } from '@/schemas/delivery-costs';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
+import { SupplierSelector } from '@/selectors/supplier';
 import { UomSelector } from '@/selectors/uom';
 
 interface DeliveryCostRuleFieldsOptions {
@@ -63,14 +70,63 @@ export function deliveryCostRuleFields({
       )}
       {percent && <TextField name="percent" label="Percentage" type="number" positive placeholder="e.g. 2.5" />}
       {fixed && !forOneItem && (
-        <Switch
-          name="wholeOrder"
-          label="Once for the Whole Order"
-          description="Charged one time on the order and shared over its lines, instead of on each line"
-        />
+        <div className="sm:col-span-2">
+          <Switch
+            name="wholeOrder"
+            label="Once for the Whole Order"
+            description="Charged one time on the order and shared over its lines, instead of on each line"
+          />
+        </div>
       )}
       {fixed && !forOneItem && wholeOrder && (
         <Select name="distribution" label="Shared Over the Lines" options={DELIVERY_COST_DISTRIBUTION_OPTIONS} />
+      )}
+    </>
+  );
+}
+
+interface DeliveryCostBillerFieldsOptions {
+  // What the cost is for; nothing until it is picked
+  category: DeliveryCostCategory | undefined;
+  billedBy: DeliveryCostBiller;
+  // The supplier of the goods, and how the form calls it
+  supplierId: string;
+  supplierLabel: string;
+}
+
+// Who bills a delivery cost: the supplier of the goods, or a carrier (freight) or customs agent (customs); a plain
+// fragment so <Form> wires each field by name
+export function deliveryCostBillerFields({
+  category,
+  billedBy,
+  supplierId,
+  supplierLabel,
+}: DeliveryCostBillerFieldsOptions) {
+  const customs = category === DeliveryCostCategoryValues.CUSTOMS;
+  return (
+    <>
+      <div className="sm:col-span-2">
+        <RadioGroup
+          name="billedBy"
+          label="Who bills this cost?"
+          options={[
+            { value: DeliveryCostBillerValues.SUPPLIER, label: supplierLabel },
+            { value: DeliveryCostBillerValues.OTHER, label: 'Another company' },
+          ]}
+        />
+      </div>
+      {billedBy === DeliveryCostBillerValues.OTHER && (
+        <SupplierSelector
+          key={category}
+          name="payeeSupplierId"
+          mode={SupplierPickerModeValues.BILLER}
+          category={category}
+          excludeId={supplierId}
+          label={customs ? 'Customs Agent' : 'Carrier'}
+          placeholder={category ? `Select ${customs ? 'customs agent' : 'carrier'}` : 'Pick freight or customs first'}
+          required
+          disabled={!category}
+        />
       )}
     </>
   );
@@ -100,38 +156,42 @@ export function deliveryCostScalesSection({
     <FormSection title="Breaks" contentClassName="flex flex-col gap-2">
       {rows.map((field, index) => (
         <div key={field._key} className="flex items-start gap-2">
-          {perQuantity ? (
-            <TextField
-              name={`scales.${index}.fromQuantity`}
-              label="From Quantity"
-              type="number"
-              decimals={3}
-              positive
-              placeholder="e.g. 500"
-            />
-          ) : (
-            <CurrencyField name={`scales.${index}.fromValue`} label="From Goods Value" currencyCode={currencyCode} />
-          )}
-          {percent ? (
-            <TextField
-              name={`scales.${index}.percent`}
-              label="Percentage"
-              type="number"
-              positive
-              placeholder="e.g. 1.5"
-            />
-          ) : (
-            <CurrencyField
-              name={`scales.${index}.amount`}
-              label={perQuantity ? 'Amount per Unit' : 'Amount'}
-              currencyCode={currencyCode}
-            />
-          )}
+          <div className="min-w-0 flex-1">
+            {perQuantity ? (
+              <TextField
+                name={`scales.${index}.fromQuantity`}
+                label="From Quantity"
+                type="number"
+                decimals={3}
+                positive
+                placeholder="e.g. 500"
+              />
+            ) : (
+              <CurrencyField name={`scales.${index}.fromValue`} label="From Goods Value" currencyCode={currencyCode} />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            {percent ? (
+              <TextField
+                name={`scales.${index}.percent`}
+                label="Percentage"
+                type="number"
+                positive
+                placeholder="e.g. 1.5"
+              />
+            ) : (
+              <CurrencyField
+                name={`scales.${index}.amount`}
+                label={perQuantity ? 'Amount per Unit' : 'Amount'}
+                currencyCode={currencyCode}
+              />
+            )}
+          </div>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="mt-6 text-muted-foreground"
+            className="mt-6 shrink-0 text-muted-foreground"
             aria-label="Remove break"
             onClick={() => onRemove(index)}
           >

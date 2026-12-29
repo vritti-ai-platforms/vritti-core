@@ -406,6 +406,12 @@ export function ApiSuppliersSelect() {
     ...BASE_SELECT_QUERIES,
     ApiQuery({ name: 'activeOnly', description: 'Only active suppliers', required: false }),
     ApiQuery({
+      name: 'category',
+      description:
+        'Biller mode only, and required there: FREIGHT lists the active suppliers marked as a carrier, CUSTOMS those marked as a customs agent',
+      required: false,
+    }),
+    ApiQuery({
       name: 'inventoryItemId',
       description: 'Only suppliers with a supplier item for this inventory item',
       required: false,

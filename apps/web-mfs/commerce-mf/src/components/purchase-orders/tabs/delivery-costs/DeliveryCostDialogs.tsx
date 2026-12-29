@@ -5,14 +5,18 @@ import { Select } from '@vritti/quantum-ui/Select';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { deliveryCostRuleFields } from '@/components/delivery-costs/deliveryCostFields';
+import { deliveryCostBillerFields, deliveryCostRuleFields } from '@/components/delivery-costs/deliveryCostFields';
 import {
   DELIVERY_COST_CATEGORY_OPTIONS,
+  DeliveryCostBillerValues,
+  type DeliveryCostCategory,
   DeliveryCostDistributionValues,
   type DeliveryCostPayeeFormData,
   type DeliveryCostReceipt,
+  deliveryCostBillerFormValues,
   deliveryCostPayeeSchema,
   deliveryCostRulePayload,
+  otherDeliveryCostBiller,
   type PurchaseOrderDeliveryCost,
   type PurchaseOrderDeliveryCostFormData,
   purchaseOrderDeliveryCostSchema,
@@ -35,18 +39,19 @@ export const AddDeliveryCostDialog: React.FC<AddDeliveryCostDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const { Selector: SupplierSelector } = binding.suppliers;
   const form = useForm<PurchaseOrderDeliveryCostFormData>({
     resolver: zodResolver(purchaseOrderDeliveryCostSchema),
     defaultValues: {
       wholeOrder: false,
       distribution: DeliveryCostDistributionValues.BY_VALUE,
-      payeeSupplierId: purchaseOrder.supplierId,
+      billedBy: DeliveryCostBillerValues.SUPPLIER,
     },
   });
   const calculation = useWatch({ control: form.control, name: 'calculation' });
   const wholeOrder = useWatch({ control: form.control, name: 'wholeOrder' }) === true;
   const lineId = useWatch({ control: form.control, name: 'purchaseOrderItemId' });
+  const category = useWatch({ control: form.control, name: 'category' });
+  const billedBy = useWatch({ control: form.control, name: 'billedBy' });
   const addMutation = binding.useAddDeliveryCost({ onSuccess });
 
   return (
@@ -60,12 +65,18 @@ export const AddDeliveryCostDialog: React.FC<AddDeliveryCostDialogProps> = ({
         data: {
           category: data.category,
           purchaseOrderItemId: data.purchaseOrderItemId,
-          payeeSupplierId: data.payeeSupplierId,
+          payeeSupplierId: otherDeliveryCostBiller(data),
           ...deliveryCostRulePayload(data, purchaseOrder.currencyCode, !!data.purchaseOrderItemId),
         },
       })}
     >
-      <Select name="category" label="Cost" placeholder="Freight or customs" options={DELIVERY_COST_CATEGORY_OPTIONS} />
+      <Select
+        name="category"
+        label="Cost"
+        placeholder="Freight or customs"
+        options={DELIVERY_COST_CATEGORY_OPTIONS}
+        onChange={() => form.resetField('payeeSupplierId')}
+      />
       <PurchaseOrderItemSelector
         name="purchaseOrderItemId"
         label="Line"
@@ -80,7 +91,12 @@ export const AddDeliveryCostDialog: React.FC<AddDeliveryCostDialogProps> = ({
         forOneItem: !!lineId,
         currencyCode: purchaseOrder.currencyCode,
       })}
-      <SupplierSelector name="payeeSupplierId" label="Paid To" clearable={false} />
+      {deliveryCostBillerFields({
+        category,
+        billedBy,
+        supplierId: purchaseOrder.supplierId,
+        supplierLabel: purchaseOrder.supplierName,
+      })}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel
@@ -101,7 +117,7 @@ interface EditDeliveryCostDialogProps {
   onCancel: () => void;
 }
 
-// Changes how a delivery cost on the order is charged or who is paid it; it stops following the supplier's terms
+// Changes how a delivery cost on the order is charged or who bills it; it stops following the supplier's terms
 export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
   binding,
   purchaseOrder,
@@ -109,7 +125,6 @@ export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
   onSuccess,
   onCancel,
 }) => {
-  const { Selector: SupplierSelector } = binding.suppliers;
   const form = useForm<PurchaseOrderDeliveryCostFormData>({
     resolver: zodResolver(purchaseOrderDeliveryCostSchema),
     defaultValues: {
@@ -120,12 +135,13 @@ export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
       ...(cost.amount ? { amount: cost.amount } : {}),
       ...(cost.percent === null ? {} : { percent: cost.percent }),
       ...(cost.uomId ? { uomId: cost.uomId } : {}),
-      payeeSupplierId: cost.payeeSupplierId,
+      ...deliveryCostBillerFormValues(cost.payeeSupplierId, purchaseOrder.supplierId),
     },
   });
   const calculation = useWatch({ control: form.control, name: 'calculation' });
   const wholeOrder = useWatch({ control: form.control, name: 'wholeOrder' }) === true;
   const forOneLine = cost.purchaseOrderItemId !== null;
+  const billedBy = useWatch({ control: form.control, name: 'billedBy' });
   const updateMutation = binding.useUpdateDeliveryCost({ onSuccess });
 
   return (
@@ -137,7 +153,7 @@ export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
         id: purchaseOrder.id,
         costId: cost.id,
         data: {
-          payeeSupplierId: data.payeeSupplierId,
+          payeeSupplierId: otherDeliveryCostBiller(data),
           ...deliveryCostRulePayload(data, purchaseOrder.currencyCode, forOneLine),
         },
       })}
@@ -148,7 +164,12 @@ export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
         forOneItem: forOneLine,
         currencyCode: purchaseOrder.currencyCode,
       })}
-      <SupplierSelector name="payeeSupplierId" label="Paid To" clearable={false} />
+      {deliveryCostBillerFields({
+        category: cost.category,
+        billedBy,
+        supplierId: purchaseOrder.supplierId,
+        supplierLabel: purchaseOrder.supplierName,
+      })}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel
@@ -164,24 +185,26 @@ export const EditDeliveryCostDialog: React.FC<EditDeliveryCostDialogProps> = ({
 interface ChangeReceiptPayeeDialogProps {
   binding: PurchaseOrdersBinding;
   purchaseOrder: PurchaseOrderDetail;
+  category: DeliveryCostCategory;
   receipt: DeliveryCostReceipt;
   onSuccess: () => void;
   onCancel: () => void;
 }
 
-// Names another supplier as who is paid what a goods receipt took of a delivery cost
+// Changes who bills what a goods receipt took of a delivery cost
 export const ChangeReceiptPayeeDialog: React.FC<ChangeReceiptPayeeDialogProps> = ({
   binding,
   purchaseOrder,
+  category,
   receipt,
   onSuccess,
   onCancel,
 }) => {
-  const { Selector: SupplierSelector } = binding.suppliers;
   const form = useForm<DeliveryCostPayeeFormData>({
     resolver: zodResolver(deliveryCostPayeeSchema),
-    defaultValues: { payeeSupplierId: receipt.payeeSupplierId },
+    defaultValues: deliveryCostBillerFormValues(receipt.payeeSupplierId, purchaseOrder.supplierId),
   });
+  const billedBy = useWatch({ control: form.control, name: 'billedBy' });
   const payeeMutation = binding.useSetDeliveryCostReceiptPayee({ onSuccess });
 
   return (
@@ -192,10 +215,15 @@ export const ChangeReceiptPayeeDialog: React.FC<ChangeReceiptPayeeDialogProps> =
       transformSubmit={(data) => ({
         id: purchaseOrder.id,
         receiptId: receipt.id,
-        payeeSupplierId: data.payeeSupplierId,
+        payeeSupplierId: otherDeliveryCostBiller(data) ?? purchaseOrder.supplierId,
       })}
     >
-      <SupplierSelector name="payeeSupplierId" label="Paid To" clearable={false} />
+      {deliveryCostBillerFields({
+        category,
+        billedBy,
+        supplierId: purchaseOrder.supplierId,
+        supplierLabel: purchaseOrder.supplierName,
+      })}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

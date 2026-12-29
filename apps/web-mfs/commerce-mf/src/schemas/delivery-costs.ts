@@ -204,6 +204,36 @@ export interface SupplierPickerDeliveryCost {
   unratedCurrencyCodes: string[];
 }
 
+// Who bills a delivery cost: the supplier of the goods, or another company marked for it
+export const DeliveryCostBillerValues = { SUPPLIER: 'SUPPLIER', OTHER: 'OTHER' } as const;
+export type DeliveryCostBiller = (typeof DeliveryCostBillerValues)[keyof typeof DeliveryCostBillerValues];
+
+const billerFields = {
+  billedBy: z.enum(Object.values(DeliveryCostBillerValues)),
+  payeeSupplierId: z.uuid().optional(),
+};
+
+type BillerFormValues = { billedBy: DeliveryCostBiller; payeeSupplierId?: string };
+
+// Another company has to be named
+function checkBiller({ billedBy, payeeSupplierId }: BillerFormValues, ctx: z.RefinementCtx): void {
+  if (billedBy === DeliveryCostBillerValues.OTHER && !payeeSupplierId) {
+    ctx.addIssue({ code: 'custom', path: ['payeeSupplierId'], message: 'Pick who bills it' });
+  }
+}
+
+// Who bills a cost as its form starts: another company once one is named that isn't the supplier of the goods
+export function deliveryCostBillerFormValues(payeeSupplierId: string | null, supplierId: string): BillerFormValues {
+  return payeeSupplierId === null || payeeSupplierId === supplierId
+    ? { billedBy: DeliveryCostBillerValues.SUPPLIER }
+    : { billedBy: DeliveryCostBillerValues.OTHER, payeeSupplierId };
+}
+
+// The company named to bill a cost, or nothing when the supplier of the goods does
+export function otherDeliveryCostBiller({ billedBy, payeeSupplierId }: BillerFormValues): string | undefined {
+  return billedBy === DeliveryCostBillerValues.OTHER ? payeeSupplierId : undefined;
+}
+
 const ruleFields = {
   calculation: z.enum(Object.values(DeliveryCostCalculationValues), { error: 'How it is charged is required' }),
   wholeOrder: z.boolean().optional(),
@@ -278,7 +308,7 @@ export const addSupplierDeliveryCostSchema = z
     category: z.enum(Object.values(DeliveryCostCategoryValues), { error: 'What it is for is required' }),
     supplierItemId: z.uuid().optional(),
     currencyCode: zodCurrencyCode(),
-    payeeSupplierId: z.uuid().optional(),
+    ...billerFields,
     validFrom: z.string({ error: 'First day is required' }).min(1, 'First day is required'),
     validTo: z.string().nullish(),
     ...ruleFields,
@@ -286,6 +316,7 @@ export const addSupplierDeliveryCostSchema = z
   })
   .superRefine((data, ctx) => {
     checkRule(data, ctx);
+    checkBiller(data, ctx);
     checkScales(data.calculation, data.scales, ctx);
     if (data.validTo && data.validTo < data.validFrom) {
       ctx.addIssue({ code: 'custom', path: ['validTo'], message: 'Must be on or after the first day' });
@@ -294,13 +325,14 @@ export const addSupplierDeliveryCostSchema = z
 
 export const updateSupplierDeliveryCostSchema = z
   .object({
-    payeeSupplierId: z.uuid().optional(),
+    ...billerFields,
     validTo: z.string().nullish(),
     ...ruleFields,
     scales: scalesField,
   })
   .superRefine((data, ctx) => {
     checkRule(data, ctx);
+    checkBiller(data, ctx);
     checkScales(data.calculation, data.scales, ctx);
   });
 
@@ -308,12 +340,15 @@ export const purchaseOrderDeliveryCostSchema = z
   .object({
     category: z.enum(Object.values(DeliveryCostCategoryValues), { error: 'What it is for is required' }),
     purchaseOrderItemId: z.uuid().optional(),
-    payeeSupplierId: z.uuid().optional(),
+    ...billerFields,
     ...ruleFields,
   })
-  .superRefine(checkRule);
+  .superRefine((data, ctx) => {
+    checkRule(data, ctx);
+    checkBiller(data, ctx);
+  });
 
-export const deliveryCostPayeeSchema = z.object({ payeeSupplierId: z.uuid('Supplier is required') });
+export const deliveryCostPayeeSchema = z.object(billerFields).superRefine(checkBiller);
 
 export type AddSupplierDeliveryCostFormData = z.infer<typeof addSupplierDeliveryCostSchema>;
 export type UpdateSupplierDeliveryCostFormData = z.infer<typeof updateSupplierDeliveryCostSchema>;

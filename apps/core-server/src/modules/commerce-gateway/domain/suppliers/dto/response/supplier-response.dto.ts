@@ -42,6 +42,12 @@ export class SupplierResponseDto {
   @ApiProperty({ description: 'Whether the supplier is active' })
   isActive: boolean;
 
+  @ApiProperty({ description: 'Whether it may bill the freight of any order' })
+  isCarrier: boolean;
+
+  @ApiProperty({ description: 'Whether it may bill the customs of any order' })
+  isCustomsAgent: boolean;
+
   @ApiPropertyOptional({
     description: "The party's tax ID (PAN, TIN, EIN, UTR or ABN) from its identifiers, when on record; detail only",
     nullable: true,

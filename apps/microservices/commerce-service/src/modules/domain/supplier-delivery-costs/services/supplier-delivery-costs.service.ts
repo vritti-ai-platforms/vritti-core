@@ -9,6 +9,8 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { format, parseISO, subDays } from 'date-fns';
 import {
+  type CostCategory,
+  deliveryCostBillerError,
   deliveryCostNeedsRate,
   deliveryCostRateAt,
   deliveryCostRuleIn,
@@ -78,6 +80,7 @@ export class SupplierDeliveryCostsDomainService {
       calculation: dto.calculation,
       currencyCode: dto.currencyCode,
     };
+    const payeeSupplierId = await this.payeeOf(dto, dto.supplierId, dto.category, null);
     await this.makeRoom(key, dto.validFrom, validTo);
 
     const created = await this.repository.create({
@@ -87,7 +90,7 @@ export class SupplierDeliveryCostsDomainService {
       category: dto.category,
       currencyCode: dto.currencyCode,
       ...rule,
-      payeeSupplierId: this.payeeOf(dto, dto.supplierId),
+      payeeSupplierId,
       validFrom: dto.validFrom,
       validTo,
     });
@@ -118,7 +121,7 @@ export class SupplierDeliveryCostsDomainService {
 
     await this.repository.update(existing.id, {
       ...rule,
-      payeeSupplierId: this.payeeOf(dto, existing.supplierId),
+      payeeSupplierId: await this.payeeOf(dto, existing.supplierId, existing.category, existing.payeeSupplierId),
       validTo,
     });
     await this.replaceScales(existing, scales);
@@ -302,8 +305,17 @@ export class SupplierDeliveryCostsDomainService {
   }
 
   // Someone else is paid only when named and not the supplier itself
-  private payeeOf(dto: Pick<DeliveryCostRuleDto, 'payeeSupplierId'>, supplierId: string): string | null {
-    return dto.payeeSupplierId && dto.payeeSupplierId !== supplierId ? dto.payeeSupplierId : null;
+  private async payeeOf(
+    dto: Pick<DeliveryCostRuleDto, 'payeeSupplierId'>,
+    supplierId: string,
+    category: CostCategory,
+    current: string | null,
+  ): Promise<string | null> {
+    if (!dto.payeeSupplierId || dto.payeeSupplierId === supplierId) return null;
+    if (dto.payeeSupplierId !== current && !(await this.repository.isBiller(dto.payeeSupplierId, category))) {
+      throw new BadRequestException(deliveryCostBillerError(category));
+    }
+    return dto.payeeSupplierId;
   }
 
   // Ends the same cost that started earlier and still runs the day before the new one starts; one starting on or

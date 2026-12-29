@@ -11,6 +11,7 @@ import {
   type DeliveryCostRule,
   type DeliveryCostShare,
   deliveryCostBasisNeeded,
+  deliveryCostBillerError,
   deliveryCostNeedsRate,
   deliveryCostReceived,
   deliveryCostSharesIn,
@@ -117,7 +118,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
         supplierDeliveryCostId: null,
         category: dto.category,
         ...rule,
-        payeeSupplierId: await this.payeeOf(dto, po),
+        payeeSupplierId: await this.payeeOf(dto, po, dto.category, null),
         isChanged: true,
       },
     ]);
@@ -139,7 +140,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
     );
     await this.repository.update(cost.id, {
       ...rule,
-      payeeSupplierId: await this.payeeOf(dto, po),
+      payeeSupplierId: await this.payeeOf(dto, po, cost.category, cost.payeeSupplierId),
       isChanged: true,
       amountCurrencyCode: null,
     });
@@ -279,25 +280,25 @@ export class PurchaseOrderDeliveryCostsDomainService {
     }
   }
 
-  // Names another supplier as who is paid what a goods receipt took, while no invoice has settled any of it
+  // Names another supplier as who bills what a goods receipt took, while no invoice has settled any of it
   async setReceiptPayee(
-    purchaseOrderId: string,
+    po: Pick<PurchaseOrder, 'id' | 'supplierId'>,
     receiptId: string,
     payeeSupplierId: string,
   ): Promise<SuccessResponseDto> {
     const receipt = await this.repository.findReceipt(receiptId);
-    if (!receipt || receipt.purchaseOrderId !== purchaseOrderId) {
+    if (!receipt || receipt.purchaseOrderId !== po.id) {
       throw new NotFoundException('Delivery cost not found on this purchase order.');
     }
     if (receipt.clearedQuantity > 0) {
       throw new ConflictException({
         label: 'Already Invoiced',
-        detail: 'An invoice has settled part of this delivery cost, so who is paid can no longer change.',
+        detail: 'An invoice has settled part of this delivery cost, so who bills it can no longer change.',
       });
     }
-    await this.assertSupplierExists(payeeSupplierId);
+    await this.assertBills(payeeSupplierId, po, receipt.category, receipt.payeeSupplierId);
     await this.repository.setReceiptPayee(receipt.id, payeeSupplierId);
-    return { success: true, message: 'Delivery cost will be paid to the supplier picked.' };
+    return { success: true, message: 'Delivery cost will be billed by the supplier picked.' };
   }
 
   // An order's goods, freight and customs with each delivery cost, what every line takes of it, and what goods
@@ -567,23 +568,28 @@ export class PurchaseOrderDeliveryCostsDomainService {
     });
   }
 
-  // Who is paid a cost: the supplier named, else the order's own
+  // Who bills a cost: the supplier named, else the order's own
   private async payeeOf(
     dto: Pick<PurchaseOrderDeliveryCostRuleDto, 'payeeSupplierId'>,
     po: Pick<PurchaseOrder, 'supplierId'>,
+    category: CostCategory,
+    current: string | null,
   ): Promise<string> {
-    if (dto.payeeSupplierId === undefined || dto.payeeSupplierId === po.supplierId) return po.supplierId;
-    await this.assertSupplierExists(dto.payeeSupplierId);
+    if (dto.payeeSupplierId === undefined) return po.supplierId;
+    await this.assertBills(dto.payeeSupplierId, po, category, current);
     return dto.payeeSupplierId;
   }
 
-  private async assertSupplierExists(supplierId: string): Promise<void> {
-    if (await this.repository.supplierExists(supplierId)) return;
-    throw new BadRequestException({
-      label: 'Supplier Not Found',
-      detail: 'Pick the supplier who is paid this delivery cost.',
-      errors: [{ field: 'payeeSupplierId', message: 'Supplier not found' }],
-    });
+  // Refuses who bills a cost unless it is the order's supplier, whoever bills it already, or a supplier marked for it
+  private async assertBills(
+    supplierId: string,
+    po: Pick<PurchaseOrder, 'supplierId'>,
+    category: CostCategory,
+    current: string | null,
+  ): Promise<void> {
+    if (supplierId === po.supplierId || supplierId === current) return;
+    if (await this.repository.isBiller(supplierId, category)) return;
+    throw new BadRequestException(deliveryCostBillerError(category));
   }
 
   private findOnOrderOrThrow(costs: OrderDeliveryCost[], id: string): OrderDeliveryCost {

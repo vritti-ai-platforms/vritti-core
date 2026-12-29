@@ -120,6 +120,8 @@ export class SupplierDto {
   purchasingBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
+  isCarrier: boolean;
+  isCustomsAgent: boolean;
   createdAt: string;
   updatedAt: string;
 
@@ -134,6 +136,8 @@ export class SupplierDto {
     dto.purchasingBlocked = entity.purchasingBlocked;
     dto.postingBlocked = entity.postingBlocked;
     dto.isActive = entity.isActive;
+    dto.isCarrier = entity.isCarrier;
+    dto.isCustomsAgent = entity.isCustomsAgent;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

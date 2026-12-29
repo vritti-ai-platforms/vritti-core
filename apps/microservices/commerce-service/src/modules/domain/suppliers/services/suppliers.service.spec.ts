@@ -12,6 +12,8 @@ const createDto: CreateSupplierDto = {
   purchasingBlocked: false,
   postingBlocked: false,
   isActive: true,
+  isCarrier: false,
+  isCustomsAgent: false,
 };
 
 const supplier = { id: 'sup-1', code: 'acme', partyName: 'Acme' };
@@ -53,6 +55,25 @@ describe('SuppliersDomainService validations', () => {
         errors: [{ field: 'code', message: 'Already used by another supplier' }],
       }),
     });
+  });
+
+  it('refuses making one of our own sites a carrier or a customs agent, and lets an outside supplier be both', async () => {
+    const update = jest.fn();
+    const ofSite = serviceWith({
+      findById: jest.fn().mockResolvedValue({ id: 'sup-2', code: 'mdl-wh', supplyingSiteId: 'site-1' }),
+      update,
+    });
+    await expect(ofSite.update('sup-2', { isCustomsAgent: true })).rejects.toMatchObject({
+      response: expect.objectContaining({ errors: [{ field: 'isCustomsAgent', message: 'Not for a site of ours' }] }),
+    });
+    expect(update).not.toHaveBeenCalled();
+
+    const outside = serviceWith({
+      findById: jest.fn().mockResolvedValue({ id: 'sup-1', code: 'acme', supplyingSiteId: null }),
+      update,
+    });
+    await outside.update('sup-1', { isCarrier: true, isCustomsAgent: true });
+    expect(update).toHaveBeenCalledWith('sup-1', { isCarrier: true, isCustomsAgent: true });
   });
 
   it("refuses changing an internal supplier's code, which is its site's", async () => {

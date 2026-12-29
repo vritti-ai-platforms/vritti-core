@@ -41,6 +41,8 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
       purchasingBlocked: false,
       postingBlocked: false,
       isActive: true,
+      isCarrier: false,
+      isCustomsAgent: false,
     },
   });
 
@@ -108,6 +110,20 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {!isSite && <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />}
             <Switch name="isActive" label="Active" description="Inactive suppliers are hidden from procurement" />
+            {!isSite && (
+              <Switch
+                name="isCarrier"
+                label="Carrier"
+                description="Can bill the freight of orders from other suppliers"
+              />
+            )}
+            {!isSite && (
+              <Switch
+                name="isCustomsAgent"
+                label="Customs Agent"
+                description="Can bill the customs of orders from other suppliers"
+              />
+            )}
             <div className="sm:col-span-2">
               <TextArea name="notes" label="Notes" />
             </div>

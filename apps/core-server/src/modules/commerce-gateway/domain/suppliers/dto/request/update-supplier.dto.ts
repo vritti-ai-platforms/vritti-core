@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class UpdateSupplierDto {
   @Trim({ nullify: false })
@@ -17,4 +17,20 @@ export class UpdateSupplierDto {
   @IsString()
   @MaxLength(500)
   notes?: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether it may bill the freight of any order, not for a site of ours',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isCarrier?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether it may bill the customs of any order, not for a site of ours',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isCustomsAgent?: boolean;
 }

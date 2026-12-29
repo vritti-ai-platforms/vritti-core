@@ -1,3 +1,7 @@
+import {
+  type DeliveryCostCategory,
+  DeliveryCostCategoryValues,
+} from '@commerce/supplier-delivery-costs/delivery-cost-values';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform, Type } from 'class-transformer';
@@ -6,6 +10,7 @@ import {
   IsArray,
   IsBoolean,
   IsDateString,
+  IsIn,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -20,6 +25,7 @@ export const SupplierSelectModeValues = {
   PRICED: 'priced',
   ITEM: 'item',
   ENROLLABLE: 'enrollable',
+  BILLER: 'biller',
 } as const;
 
 // What every supplier picker can be narrowed by
@@ -174,9 +180,24 @@ export class EnrollableSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   mode: typeof SupplierSelectModeValues.ENROLLABLE;
 }
 
+// The active suppliers who may bill the freight or the customs of an order besides its own supplier
+export class BillerSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.BILLER] })
+  @Equals(SupplierSelectModeValues.BILLER)
+  mode: typeof SupplierSelectModeValues.BILLER;
+
+  @ApiProperty({
+    enum: Object.values(DeliveryCostCategoryValues),
+    description: 'FREIGHT lists the suppliers marked as a carrier, CUSTOMS those marked as a customs agent',
+  })
+  @IsIn(Object.values(DeliveryCostCategoryValues))
+  category: DeliveryCostCategory;
+}
+
 export const SUPPLIER_SELECT_MODES = {
   [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
   [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ENROLLABLE]: EnrollableSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.BILLER]: BillerSuppliersSelectQueryDto,
 } as const;

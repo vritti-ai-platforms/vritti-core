@@ -43,6 +43,14 @@ export class CreateExternalSupplierDto extends CreateSupplierFieldsDto {
   @MaxLength(100)
   @IsCode()
   code: string;
+
+  @ApiProperty({ description: 'Whether it may bill the freight of any order', example: false })
+  @IsBoolean()
+  isCarrier: boolean;
+
+  @ApiProperty({ description: 'Whether it may bill the customs of any order', example: false })
+  @IsBoolean()
+  isCustomsAgent: boolean;
 }
 
 export class CreateInternalSupplierDto extends CreateSupplierFieldsDto {

@@ -101,6 +101,8 @@ export class PurchasingPickersService {
           activeOnly: query.activeOnly,
           internalOnly: query.internalOnly,
         });
+      case SupplierSelectModeValues.BILLER:
+        return this.suppliersService.findForSelect(query, { billsCategory: query.category });
       default:
         return this.findPlainSuppliers(query, sites);
     }

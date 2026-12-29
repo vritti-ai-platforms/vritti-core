@@ -68,7 +68,8 @@ export class DeliveryCostRuleDto {
   uomId?: string;
 
   @ApiPropertyOptional({
-    description: 'The supplier who is paid the cost when it is not the supplier of the goods, e.g. a carrier',
+    description:
+      'Who bills the cost when it is not the supplier of the goods: a carrier for freight, a customs agent for customs',
     format: 'uuid',
     nullable: true,
   })

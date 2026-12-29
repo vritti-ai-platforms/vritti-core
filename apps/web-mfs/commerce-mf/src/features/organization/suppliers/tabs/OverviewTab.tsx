@@ -57,6 +57,8 @@ export const OverviewTab = ({ supplier }: OverviewTabProps) => {
                   <Badge variant={supplier.isActive ? 'success' : 'outline'}>
                     {supplier.isActive ? 'Active' : 'Inactive'}
                   </Badge>
+                  {supplier.isCarrier && <Badge variant="secondary">Carrier</Badge>}
+                  {supplier.isCustomsAgent && <Badge variant="secondary">Customs Agent</Badge>}
                   {supplier.purchasingBlocked && <Badge variant="destructive">Purchasing Blocked</Badge>}
                   {supplier.postingBlocked && <Badge variant="destructive">Posting Blocked</Badge>}
                 </div>

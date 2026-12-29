@@ -17,6 +17,9 @@ function setup(overrides: Partial<Record<keyof SupplierDeliveryCostsDomainReposi
     endOn: jest.fn(),
     create: jest.fn().mockResolvedValue({ id: 'cost-1', purchasingOrganizationId: 'porg-1' }),
     replaceScales: jest.fn(),
+    isBiller: jest.fn().mockResolvedValue(true),
+    findById: jest.fn(),
+    update: jest.fn(),
     findTermsForItem: jest.fn().mockResolvedValue([]),
     ...overrides,
   };
@@ -70,6 +73,51 @@ function term(overrides: Partial<ItemDeliveryCostTerm>): ItemDeliveryCostTerm {
 }
 
 beforeAll(() => Logger.overrideLogger(false));
+
+describe('SupplierDeliveryCostsDomainService billing', () => {
+  it('takes another company only when it is marked for the cost, and changes nothing otherwise', async () => {
+    const { service, repository } = setup({ isBiller: jest.fn().mockResolvedValue(false) });
+    await expect(service.create({ ...freight, payeeSupplierId: 'other-1' }, 'porg-1')).rejects.toMatchObject({
+      response: expect.objectContaining({
+        label: 'Not a Carrier',
+        errors: [{ field: 'payeeSupplierId', message: 'Not marked as a carrier' }],
+      }),
+    });
+    expect(repository.isBiller).toHaveBeenCalledWith('other-1', 'FREIGHT');
+    expect(repository.create).not.toHaveBeenCalled();
+    expect(repository.endOn).not.toHaveBeenCalled();
+  });
+
+  it('keeps the supplier of the goods and whoever billed it before without checking them', async () => {
+    const existing = {
+      id: 'cost-1',
+      supplierId: 'supplier-1',
+      supplierItemId: null,
+      category: CostCategoryValues.CUSTOMS,
+      calculation: freight.calculation,
+      currencyCode: 'INR',
+      payeeSupplierId: 'agent-1',
+      validFrom: '2027-01-01',
+      validTo: null,
+    };
+    const { service, repository } = setup({
+      isBiller: jest.fn().mockResolvedValue(false),
+      findById: jest.fn().mockResolvedValue(existing),
+    });
+    const change = { ...freight, id: 'cost-1' };
+    await service.update({ ...change, payeeSupplierId: 'agent-1' });
+    expect(repository.update).toHaveBeenLastCalledWith(
+      'cost-1',
+      expect.objectContaining({ payeeSupplierId: 'agent-1' }),
+    );
+    await service.update({ ...change, payeeSupplierId: 'supplier-1' });
+    expect(repository.update).toHaveBeenLastCalledWith('cost-1', expect.objectContaining({ payeeSupplierId: null }));
+    expect(repository.isBiller).not.toHaveBeenCalled();
+    await expect(service.update({ ...change, payeeSupplierId: 'other-1' })).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Not a Customs Agent' }),
+    });
+  });
+});
 
 describe('SupplierDeliveryCostsDomainService.create', () => {
   it('stores the cost with its breaks lowest first and ends the same cost already running the day before', async () => {

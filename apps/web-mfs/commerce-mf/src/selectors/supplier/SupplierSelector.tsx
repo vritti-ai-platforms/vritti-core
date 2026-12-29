@@ -1,8 +1,9 @@
 import { formatISO, parseISO, subDays } from '@vritti/quantum-ui/date-fns';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import type { SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
+import type { NoAdditionalKeys, NoSelectFields, SelectedOption, SelectorKeys } from '@vritti/quantum-ui/Select';
 import { Select, type SelectorDefaults, type SelectorProps, selectorProps } from '@vritti/quantum-ui/Select';
+import type { DeliveryCostCategory } from '@/schemas/delivery-costs';
 import {
   type LeSupplierSelectFields,
   type PricedLeSupplierSelectFields,
@@ -73,6 +74,13 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
     > & {
       // The active suppliers this purchasing organization or legal entity has not enrolled yet
       mode: typeof SupplierPickerModeValues.ENROLLABLE;
+    })
+  | (SelectorProps<NoSelectFields, TKeys, SupplierSelectSource, NoAdditionalKeys, TClearable, SupplierSelectSort> & {
+      // The active carriers (freight) or customs agents (customs), who may bill any order's delivery cost
+      mode: typeof SupplierPickerModeValues.BILLER;
+      // Lists nothing until it is given
+      category: DeliveryCostCategory | undefined;
+      excludeId?: string;
     })
   | (SelectorProps<
       PricedLeSupplierSelectFields,
@@ -151,6 +159,10 @@ const PLAIN_DEFAULTS: SelectorDefaults<
   rendering: { transformDescription: describeSupplier },
 };
 
+const BILLER_DEFAULTS: SelectorDefaults<NoSelectFields, NoAdditionalKeys, SupplierSelectSource, SupplierSelectSort> = {
+  fieldKeys: { valueKey: 'id', labelKey: 'displayName', descriptionKey: 'code' },
+};
+
 // The priced defaults: the plain description with the lead time (and order-by day), and with the picker's unit symbol the
 // supplier's price in that unit
 function pricedDefaults(
@@ -178,7 +190,8 @@ function pricedDefaults(
 }
 
 // A legal entity's supplier picker; form pickers offer only active suppliers. In priced mode each option shows what the
-// supplier charges for the item in the picker's unit at the site; in item mode it offers the suppliers that sell an item.
+// supplier charges for the item in the picker's unit at the site; in item mode it offers the suppliers that sell an item;
+// in biller mode the carriers or customs agents.
 // Each mode brings its own filters
 export function SupplierSelector<TKeys extends string = never, TClearable extends boolean = false>(
   props: SupplierSelectorProps<TKeys, TClearable>,
@@ -261,6 +274,26 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         header={SUPPLIER_PICKER_HEADER}
         optionsEndpoint="commerce-api/select-api/suppliers"
         params={{ mode }}
+      />
+    );
+  }
+  if (props.mode === SupplierPickerModeValues.BILLER) {
+    const { mode, category, excludeId, fieldKeys, ...rest } = props;
+    return (
+      <Select<
+        NoSelectFields,
+        SelectorKeys<TKeys, NoAdditionalKeys>,
+        SupplierSelectSource,
+        TClearable,
+        SupplierSelectSort
+      >
+        label="Supplier"
+        placeholder="Select supplier"
+        searchable
+        {...selectorProps(BILLER_DEFAULTS, fieldKeys)}
+        {...rest}
+        optionsEndpoint={category ? 'commerce-api/select-api/suppliers' : undefined}
+        params={{ mode, ...(category ? { category } : {}), ...(excludeId ? { excludeIds: excludeId } : {}) }}
       />
     );
   }

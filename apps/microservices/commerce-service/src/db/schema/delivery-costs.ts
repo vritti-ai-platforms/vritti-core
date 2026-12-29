@@ -1,4 +1,4 @@
-import { type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNull, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
   type AnyPgColumn,
   bigint,
@@ -19,7 +19,13 @@ import {
   scopeFromOwnerPolicies,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import { costCategoryEnum, costDistributionMethodEnum, deliveryCostCalculationEnum } from './enums';
+import {
+  type CostCategory,
+  CostCategoryValues,
+  costCategoryEnum,
+  costDistributionMethodEnum,
+  deliveryCostCalculationEnum,
+} from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { supplierItems, suppliers } from './suppliers';
@@ -31,6 +37,27 @@ import { uom } from './uom';
 export interface DeliveryCostScale {
   from: string;
   rate: string;
+}
+
+// Whether a supplier other than the one of the goods may bill a cost: an active outside one, marked as a carrier for
+// freight and as a customs agent for customs
+export function billsDeliveryCost(category: CostCategory): SQL {
+  return and(
+    isNull(suppliers.supplyingSiteId),
+    eq(suppliers.isActive, true),
+    eq(category === CostCategoryValues.CUSTOMS ? suppliers.isCustomsAgent : suppliers.isCarrier, true),
+  ) as SQL;
+}
+
+// What is said when the supplier picked may not bill a cost
+export function deliveryCostBillerError(category: CostCategory) {
+  const customs = category === CostCategoryValues.CUSTOMS;
+  const marked = customs ? 'a customs agent' : 'a carrier';
+  return {
+    label: customs ? 'Not a Customs Agent' : 'Not a Carrier',
+    detail: `${customs ? 'Customs' : 'Freight'} is billed by the supplier of the goods or by an active supplier marked as ${marked}; mark this supplier as ${marked} first.`,
+    errors: [{ field: 'payeeSupplierId', message: `Not marked as ${marked}` }],
+  };
 }
 
 type DeliveryCostRuleColumns = {

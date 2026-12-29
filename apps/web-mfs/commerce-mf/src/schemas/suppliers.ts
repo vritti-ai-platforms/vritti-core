@@ -25,12 +25,19 @@ const supplierMasterFields = {
   isActive: z.boolean(),
 };
 
+// What an outside supplier may bill on any order besides goods of its own; a site of ours has neither
+const supplierBillerFields = {
+  isCarrier: z.boolean(),
+  isCustomsAgent: z.boolean(),
+};
+
 export const createSupplierSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal(SupplierKindValues.EXTERNAL),
     partyId: z.uuid('Company or person is required'),
     code: zodCodeField({ max: 100 }),
     ...supplierMasterFields,
+    ...supplierBillerFields,
   }),
   z.object({
     kind: z.literal(SupplierKindValues.INTERNAL),
@@ -43,6 +50,7 @@ export const createSupplierSchema = z.discriminatedUnion('kind', [
 export const updateSupplierSchema = z.object({
   code: zodCodeField({ max: 100 }),
   notes: z.string().max(500, 'Notes must be at most 500 characters'),
+  ...supplierBillerFields,
 });
 
 const leadTimeDaysField = zodNumericField({ integer: true, min: 0, max: 365, maxMessage: 'At most 365 days' });
@@ -117,12 +125,20 @@ interface CreateSupplierMasterFields {
 
 // Another business or person under a code of its own, or a site of ours under its legal entity's company and its code
 export type CreateSupplierPayload =
-  | (CreateSupplierMasterFields & { kind: typeof SupplierKindValues.EXTERNAL; partyId: string; code: string })
+  | (CreateSupplierMasterFields & {
+      kind: typeof SupplierKindValues.EXTERNAL;
+      partyId: string;
+      code: string;
+      isCarrier: boolean;
+      isCustomsAgent: boolean;
+    })
   | (CreateSupplierMasterFields & { kind: typeof SupplierKindValues.INTERNAL; partyId: string; siteId: string });
 
 export interface UpdateSupplierPayload {
   code?: string;
   notes: string | null;
+  isCarrier?: boolean;
+  isCustomsAgent?: boolean;
 }
 
 export interface UpdateSupplierVars {
@@ -219,6 +235,9 @@ export interface SupplierData {
   purchasingBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
+  // It may bill the freight, or the customs, of any order
+  isCarrier: boolean;
+  isCustomsAgent: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -931,6 +950,7 @@ export const SupplierPickerModeValues = {
   PRICED: 'priced',
   ITEM: 'item',
   ENROLLABLE: 'enrollable',
+  BILLER: 'biller',
 } as const;
 
 export interface PurchasingOrgSupplierSettingsRow {

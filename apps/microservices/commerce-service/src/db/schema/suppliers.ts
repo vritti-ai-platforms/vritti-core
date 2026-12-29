@@ -34,6 +34,9 @@ export const suppliers = commerceSchema.table(
     purchasingBlocked: boolean('purchasing_blocked').notNull().default(false),
     postingBlocked: boolean('posting_blocked').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
+    // What it may bill besides goods of its own: a carrier the freight, a customs agent the customs, of any order
+    isCarrier: boolean('is_carrier').notNull().default(false),
+    isCustomsAgent: boolean('is_customs_agent').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -51,6 +54,10 @@ export const suppliers = commerceSchema.table(
       .where(sql`${table.supplyingSiteId} IS NOT NULL`),
     unique('uq_suppliers_id_party').on(table.id, table.partyId),
     index('idx_suppliers_party').on(table.partyId),
+    check(
+      'suppliers_site_bills_no_delivery_chk',
+      sql`${table.supplyingSiteId} is null or not (${table.isCarrier} or ${table.isCustomsAgent})`,
+    ),
     orgIsolationPolicy(),
   ],
 );

@@ -1,0 +1,3 @@
+ALTER TABLE "commerce"."suppliers" ADD COLUMN "is_carrier" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."suppliers" ADD COLUMN "is_customs_agent" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "commerce"."suppliers" ADD CONSTRAINT "suppliers_site_bills_no_delivery_chk" CHECK ("supplying_site_id" is null or not ("is_carrier" or "is_customs_agent"));

@@ -1,6 +1,7 @@
 import { Button } from '@vritti/quantum-ui/Button';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextArea } from '@vritti/quantum-ui/TextArea';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
@@ -18,7 +19,12 @@ interface EditSupplierFormProps {
 export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, onSuccess, onCancel }) => {
   const form = useForm<UpdateSupplierFormData>({
     resolver: zodResolver(updateSupplierSchema),
-    defaultValues: { code: supplier.code, notes: supplier.notes ?? '' },
+    defaultValues: {
+      code: supplier.code,
+      notes: supplier.notes ?? '',
+      isCarrier: supplier.isCarrier,
+      isCustomsAgent: supplier.isCustomsAgent,
+    },
   });
 
   const updateMutation = useUpdateSupplier({ onSuccess });
@@ -36,6 +42,16 @@ export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, on
           <TextField name="code" label="Code" disabled description="Follows the site's code" />
         ) : (
           <TextField name="code" label="Code" placeholder="e.g. medico-distributors" />
+        )}
+        {!isInternal && (
+          <Switch name="isCarrier" label="Carrier" description="Can bill the freight of orders from other suppliers" />
+        )}
+        {!isInternal && (
+          <Switch
+            name="isCustomsAgent"
+            label="Customs Agent"
+            description="Can bill the customs of orders from other suppliers"
+          />
         )}
         <TextArea name="notes" label="Notes" rows={3} />
       </div>

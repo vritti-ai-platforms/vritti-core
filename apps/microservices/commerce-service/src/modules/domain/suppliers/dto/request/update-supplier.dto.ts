@@ -1,5 +1,5 @@
 import { IsCode, Trim } from '@vritti/api-sdk/decorators';
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
 
 export class UpdateSupplierDto {
   @IsUUID('7')
@@ -17,4 +17,12 @@ export class UpdateSupplierDto {
   @IsString()
   @MaxLength(500)
   notes?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  isCarrier?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isCustomsAgent?: boolean;
 }

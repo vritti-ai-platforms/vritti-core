@@ -83,7 +83,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
       },
       {
         id: 'payee',
-        header: 'Paid To',
+        header: 'Billed By',
         cell: ({ row }) => (row.original.payeeSupplierName === null ? 'This supplier' : row.original.payeeSupplierName),
       },
       {
@@ -204,7 +204,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
         icon={Truck}
         title="Add Delivery Cost"
         description="Freight or customs agreed with the supplier. Purchase orders to it start with the costs in force on their order date."
-        className="max-w-3xl"
+        className="max-w-2xl"
         content={(close) => (
           <AddDeliveryCostForm supplierId={supplierId} currencyCode={currencyCode} onSuccess={close} onCancel={close} />
         )}
@@ -216,7 +216,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
           `${DELIVERY_COST_CATEGORY_LABELS[cost.category]} · ${cost.itemName === null ? 'Everything ordered' : cost.itemName}`
         }
         description="Purchase orders already made keep what they copied."
-        className="max-w-3xl"
+        className="max-w-2xl"
         render={(close, cost) => (
           <EditDeliveryCostForm supplierId={supplierId} cost={cost} onSuccess={close} onCancel={close} />
         )}

@@ -26,4 +26,10 @@ export class CreateSupplierDto {
 
   @IsBoolean()
   isActive: boolean;
+
+  @IsBoolean()
+  isCarrier: boolean;
+
+  @IsBoolean()
+  isCustomsAgent: boolean;
 }

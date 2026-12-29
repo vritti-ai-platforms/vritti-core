@@ -12,6 +12,7 @@ import { DeliveryCostRate } from '@/components/delivery-costs/DeliveryCostRate';
 import {
   DELIVERY_COST_CATEGORY_LABELS,
   DeliveryCostCalculationValues,
+  type DeliveryCostCategory,
   DeliveryCostCategoryValues,
   type DeliveryCostReceipt,
   isPerUnitDeliveryCost,
@@ -58,7 +59,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
   const { data, isLoading } = binding.useDeliveryCosts(purchaseOrder.id);
   const addDialog = useDialog();
   const editDialog = useDataDialog<PurchaseOrderDeliveryCost>();
-  const payeeDialog = useDataDialog<DeliveryCostReceipt>();
+  const payeeDialog = useDataDialog<{ category: DeliveryCostCategory; receipt: DeliveryCostReceipt }>();
   const rateDialog = useDataDialog<PurchaseOrderDeliveryCost>();
   const removeMutation = binding.useRemoveDeliveryCost();
   const isInternal = purchaseOrder.supplyingSiteId !== null;
@@ -131,8 +132,8 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
           )}
           {data?.costs.map((cost) => (
             <div key={cost.id} className="flex flex-col gap-3 rounded-lg border border-border p-4">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="flex flex-col gap-1">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={cost.category === DeliveryCostCategoryValues.FREIGHT ? 'info' : 'warning'}>
                       {DELIVERY_COST_CATEGORY_LABELS[cost.category]}
@@ -145,40 +146,41 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                     <DeliveryCostRate rule={cost} />
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    Paid to {cost.payeeSupplierName} · {sourceOf(cost)}
+                    Billed by {cost.payeeSupplierName} · {sourceOf(cost)}
                   </span>
                 </div>
-                <div className="flex items-start gap-6">
-                  <CostAmountField label="On the Order" value={cost.value} />
-                  <DetailField label="Received" type="currency" value={cost.receivedValue} />
-                  <DetailField label="Invoiced" type="currency" value={cost.invoicedValue} />
-                  {!binding.receiveOnly && (
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Edit delivery cost"
-                        permission={edit}
-                        disabled={!!lockedReason}
-                        disabledTip={lockedReason}
-                        onClick={() => editDialog.open(cost)}
-                      >
-                        <Pencil className="size-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove delivery cost"
-                        permission={edit}
-                        disabled={!!lockedReason}
-                        disabledTip={lockedReason}
-                        onClick={() => removeCost(cost)}
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                {!binding.receiveOnly && (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Edit delivery cost"
+                      permission={edit}
+                      disabled={!!lockedReason}
+                      disabledTip={lockedReason}
+                      onClick={() => editDialog.open(cost)}
+                    >
+                      <Pencil className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Remove delivery cost"
+                      permission={edit}
+                      disabled={!!lockedReason}
+                      disabledTip={lockedReason}
+                      onClick={() => removeCost(cost)}
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <CostAmountField label="On the Order" value={cost.value} />
+                <DetailField label="Received" type="currency" value={cost.receivedValue} />
+                <DetailField label="Invoiced" type="currency" value={cost.invoicedValue} />
               </div>
 
               {cost.pendingRateCurrencyCode !== null && (
@@ -206,9 +208,12 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
               {cost.lines.length > 0 && (
                 <ul className="flex flex-col divide-y divide-border text-sm">
                   {cost.lines.map((line) => (
-                    <li key={line.purchaseOrderItemId} className="flex items-center justify-between gap-4 py-1.5">
-                      <span>{line.itemName}</span>
-                      <span className="flex items-center gap-3">
+                    <li
+                      key={line.purchaseOrderItemId}
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-1.5"
+                    >
+                      <span className="min-w-0">{line.itemName}</span>
+                      <span className="flex flex-wrap items-center gap-3">
                         {isPerUnitDeliveryCost(cost.calculation) && (
                           <span className="text-xs text-muted-foreground">
                             {line.basisQuantity === null
@@ -232,11 +237,11 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                   <span className="text-xs font-medium text-muted-foreground">Taken by goods receipts</span>
                   {cost.receipts.map((receipt) => (
                     <div key={receipt.id} className="flex flex-wrap items-center justify-between gap-3">
-                      <span>
+                      <span className="min-w-0">
                         <span className="font-mono">{receipt.grNumber}</span> · {receipt.itemName} · owed to{' '}
                         {receipt.payeeSupplierName}
                       </span>
-                      <span className="flex items-center gap-3">
+                      <span className="flex flex-wrap items-center gap-3">
                         <span className="font-mono">{fmt.currency(receipt.value).primary}</span>
                         <span className="text-xs text-muted-foreground">
                           {fmt.currency(receipt.invoicedValue).primary} invoiced
@@ -245,11 +250,11 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
                           <Button
                             variant="ghost"
                             size="icon"
-                            aria-label="Change who is paid"
+                            aria-label="Change who bills it"
                             permission={edit}
                             disabled={Number(receipt.invoicedValue.value) > 0}
                             disabledTip="An invoice has settled part of it"
-                            onClick={() => payeeDialog.open(receipt)}
+                            onClick={() => payeeDialog.open({ category: cost.category, receipt })}
                           >
                             <UserRoundPen className="size-4" />
                           </Button>
@@ -306,12 +311,13 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
       <Dialog
         handle={payeeDialog}
         icon={UserRoundPen}
-        title="Change Who Is Paid"
-        description={(receipt) => `What ${receipt.grNumber} took for ${receipt.itemName}.`}
-        render={(close, receipt) => (
+        title="Change Who Bills It"
+        description={({ receipt }) => `What ${receipt.grNumber} took for ${receipt.itemName}.`}
+        render={(close, { category, receipt }) => (
           <ChangeReceiptPayeeDialog
             binding={binding}
             purchaseOrder={purchaseOrder}
+            category={category}
             receipt={receipt}
             onSuccess={close}
             onCancel={close}

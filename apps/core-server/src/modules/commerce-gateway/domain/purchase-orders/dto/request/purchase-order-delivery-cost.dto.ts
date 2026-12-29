@@ -55,7 +55,8 @@ export class UpdatePurchaseOrderDeliveryCostDto {
   uomId?: string;
 
   @ApiPropertyOptional({
-    description: "The supplier who is paid the cost; the order's supplier unless given",
+    description:
+      "Who bills the cost: the order's supplier unless given, else a carrier for freight or a customs agent for customs",
     format: 'uuid',
   })
   @IsOptional()
@@ -79,7 +80,11 @@ export class AddPurchaseOrderDeliveryCostDto extends UpdatePurchaseOrderDelivery
 }
 
 export class SetDeliveryCostReceiptPayeeDto {
-  @ApiProperty({ description: 'The supplier who is paid what the goods receipt took', format: 'uuid' })
+  @ApiProperty({
+    description:
+      "Who bills what the goods receipt took: the order's supplier, a carrier for freight or a customs agent for customs",
+    format: 'uuid',
+  })
   @IsUUID('7')
   payeeSupplierId: string;
 }

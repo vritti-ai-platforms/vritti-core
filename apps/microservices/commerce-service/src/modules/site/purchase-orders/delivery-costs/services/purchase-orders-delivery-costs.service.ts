@@ -34,7 +34,7 @@ export class PurchaseOrdersDeliveryCostsService {
   // Names who is paid what a goods receipt took of a delivery cost, until an invoice settles it
   async setReceiptPayee(dto: SetDeliveryCostReceiptPayeeDto): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.purchaseOrderId);
-    return this.deliveryCostsService.setReceiptPayee(po.id, dto.receiptId, dto.payeeSupplierId);
+    return this.deliveryCostsService.setReceiptPayee(po, dto.receiptId, dto.payeeSupplierId);
   }
 
   // Works a purchase order's delivery costs out again after its items were given what they are charged by

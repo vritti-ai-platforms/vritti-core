@@ -92,6 +92,9 @@ function repositoryWith(overrides: Partial<Record<keyof PurchaseOrderDeliveryCos
     createReceipts: jest.fn(),
     findPurchasingRates: jest.fn().mockResolvedValue(undefined),
     setConversionRates: jest.fn(),
+    isBiller: jest.fn().mockResolvedValue(true),
+    findReceipt: jest.fn(),
+    setReceiptPayee: jest.fn(),
     ...overrides,
   };
 }
@@ -519,6 +522,30 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       expect.objectContaining({ goodsReceiptItemId: 'gri-1', value: 300n, payeeSupplierId: 'carrier-1', quantity: 30 }),
       expect.objectContaining({ goodsReceiptItemId: 'gri-2', value: 700n, quantity: 70 }),
     ]);
+  });
+
+  it('lets only the order supplier, whoever bills it already or a supplier marked for it bill a receipt', async () => {
+    const receipt = {
+      id: 'receipt-1',
+      purchaseOrderId: 'po-1',
+      payeeSupplierId: 'agent-1',
+      clearedQuantity: 0,
+      category: CostCategoryValues.CUSTOMS,
+    };
+    const repository = repositoryWith({
+      findReceipt: jest.fn().mockResolvedValue(receipt),
+      isBiller: jest.fn().mockResolvedValue(false),
+    });
+    const service = serviceWith(repository);
+    const po = { id: 'po-1', supplierId: 'supplier-1' };
+    await service.setReceiptPayee(po, 'receipt-1', 'supplier-1');
+    await service.setReceiptPayee(po, 'receipt-1', 'agent-1');
+    expect(repository.isBiller).not.toHaveBeenCalled();
+    await expect(service.setReceiptPayee(po, 'receipt-1', 'other-1')).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Not a Customs Agent' }),
+    });
+    expect(repository.isBiller).toHaveBeenCalledWith('other-1', 'CUSTOMS');
+    expect(repository.setReceiptPayee).toHaveBeenCalledTimes(2);
   });
 
   it('locks delivery costs once a receipt is posted and refuses them on an order to our own site', async () => {

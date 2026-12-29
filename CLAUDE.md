@@ -218,6 +218,11 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
   volume, from what the item weighs and fills — a pack's own weight and volume first) or PERCENT of the goods; in any
   one currency, dated, optionally paid to another supplier. A new term ends the same one already running the day
   before.
+- **Who bills it** (`payee_supplier_id`): the supplier of the goods, or another supplier marked for it —
+  `suppliers.is_carrier` for freight, `is_customs_agent` for customs; both may be set, neither on one of our own sites.
+  `billsDeliveryCost(category)` in `db/schema/delivery-costs.ts` is the only definition, read by the services and by the
+  `biller` mode of `select-api/suppliers` (enrolled anywhere or not). Checked when it changes: whoever bills a cost
+  already stays, and a term copied onto an order keeps its biller.
 - **On the order** (`purchase_order_delivery_costs`, each line's share in `purchase_order_item_delivery_costs`): the
   supplier's terms in force on the order date are copied when the order is made, an item's when its line joins — one
   of a kind, the order's currency first. A cost agreed in another currency keeps its amount in that currency

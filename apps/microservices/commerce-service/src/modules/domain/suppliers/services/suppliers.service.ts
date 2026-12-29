@@ -34,6 +34,8 @@ export class SuppliersDomainService {
     purchasingBlocked: { column: suppliers.purchasingBlocked, type: 'boolean' },
     postingBlocked: { column: suppliers.postingBlocked, type: 'boolean' },
     isActive: { column: suppliers.isActive, type: 'boolean' },
+    isCarrier: { column: suppliers.isCarrier, type: 'boolean' },
+    isCustomsAgent: { column: suppliers.isCustomsAgent, type: 'boolean' },
     inventoryItemId: {
       expression: (value, operator) => {
         const supplies = suppliesItem(suppliers.id, String(value));
@@ -63,6 +65,8 @@ export class SuppliersDomainService {
       purchasingBlocked: data.purchasingBlocked,
       postingBlocked: data.postingBlocked,
       isActive: data.isActive,
+      isCarrier: data.isCarrier,
+      isCustomsAgent: data.isCustomsAgent,
     });
 
     this.logger.log(`Created supplier: ${entity.code}`);
@@ -74,7 +78,9 @@ export class SuppliersDomainService {
   }
 
   // Creates the internal supplier of one of our sites: its party is the site's legal entity's and its code the site's
-  async createInternal(data: CreateSupplierDto & { siteId: string }): Promise<Supplier> {
+  async createInternal(
+    data: Omit<CreateSupplierDto, 'isCarrier' | 'isCustomsAgent'> & { siteId: string },
+  ): Promise<Supplier> {
     if (await this.repository.isSiteSupplier(data.siteId)) {
       throw new ConflictException({
         label: 'Already an Internal Supplier',
@@ -102,7 +108,8 @@ export class SuppliersDomainService {
     return entity;
   }
 
-  // Updates a supplier's code and notes; an internal supplier's code is its site's and changes only with it
+  // Updates a supplier's code, notes and whether it is a carrier or customs agent; an internal supplier's code is its
+  // site's and changes only with it, and it is neither
   async update(id: string, data: Omit<UpdateSupplierDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.findByIdOrThrow(id);
     if (data.code && data.code !== existing.code) {
@@ -114,6 +121,18 @@ export class SuppliersDomainService {
         });
       }
       await this.assertCodeFree(data.code, id);
+    }
+    if (existing.supplyingSiteId !== null && (data.isCarrier || data.isCustomsAgent)) {
+      throw new BadRequestException({
+        label: 'A Site of Ours',
+        detail: 'One of our own sites sends no invoice for freight or customs, so it is no carrier or customs agent.',
+        errors: [
+          {
+            field: data.isCarrier ? 'isCarrier' : 'isCustomsAgent',
+            message: 'Not for a site of ours',
+          },
+        ],
+      });
     }
 
     if (Object.keys(data).length > 0) {

@@ -3,6 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, getColumns, gte, inArray, isNull, lte, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  billsDeliveryCost,
   type CostCategory,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
@@ -530,19 +531,27 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
       .where(inArray(purchaseOrderItemDeliveryCosts.purchaseOrderItemId, purchaseOrderItemIds));
   }
 
-  // What a goods receipt took of a delivery cost, by its id
-  async findReceipt(id: string): Promise<PurchaseOrderDeliveryCostReceipt | undefined> {
+  // What a goods receipt took of a delivery cost, by its id, with what the cost is for
+  async findReceipt(id: string): Promise<(PurchaseOrderDeliveryCostReceipt & { category: CostCategory }) | undefined> {
     const [receipt] = await this.db
-      .select()
+      .select({ ...getColumns(purchaseOrderDeliveryCostReceipts), category: purchaseOrderDeliveryCosts.category })
       .from(purchaseOrderDeliveryCostReceipts)
+      .innerJoin(
+        purchaseOrderItemDeliveryCosts,
+        eq(purchaseOrderItemDeliveryCosts.id, purchaseOrderDeliveryCostReceipts.itemDeliveryCostId),
+      )
+      .innerJoin(
+        purchaseOrderDeliveryCosts,
+        eq(purchaseOrderDeliveryCosts.id, purchaseOrderItemDeliveryCosts.deliveryCostId),
+      )
       .where(eq(purchaseOrderDeliveryCostReceipts.id, id))
       .limit(1);
     return receipt;
   }
 
-  // Whether a supplier exists in the organization
-  async supplierExists(supplierId: string): Promise<boolean> {
-    return (await this.db.$count(suppliers, eq(suppliers.id, supplierId))) > 0;
+  // Whether a supplier may bill a cost of the category besides the supplier of the goods
+  async isBiller(supplierId: string, category: CostCategory): Promise<boolean> {
+    return (await this.db.$count(suppliers, and(eq(suppliers.id, supplierId), billsDeliveryCost(category)))) > 0;
   }
 
   // The standard measure a unit belongs to, if any; nothing when the organization has no such unit
