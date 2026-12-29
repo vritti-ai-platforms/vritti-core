@@ -324,6 +324,12 @@ export class PurchaseItemQuoteResponseDto {
   @ApiProperty({ description: "Whether it is posted to the purchase's site or its whole legal entity" })
   isPosted: boolean;
 
+  @ApiProperty({
+    description:
+      "Whether the item's site may buy it from the supplier by its sourcing rules; otherwise only to compare",
+  })
+  isAllowed: boolean;
+
   @ApiProperty({ description: 'First day the prices hold (YYYY-MM-DD)' })
   validFrom: string;
 

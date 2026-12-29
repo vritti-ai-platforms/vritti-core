@@ -24,12 +24,14 @@ import { PriceListsDomainModule } from '@domain/price-lists/price-lists.module';
 import { PriceSearchSequencesDomainModule } from '@domain/price-search-sequences/price-search-sequences.module';
 import { PricingSchemesDomainModule } from '@domain/pricing-schemes/pricing-schemes.module';
 import { PropertiesDomainModule } from '@domain/properties/properties.module';
+import { PurchaseItemsDomainModule } from '@domain/purchase-items/purchase-items.module';
 import { PurchaseOrderItemsDomainModule } from '@domain/purchase-order-items/purchase-order-items.module';
 import { PurchaseOrdersDomainModule } from '@domain/purchase-orders/purchase-orders.module';
 import { PurchasesDomainModule } from '@domain/purchases/purchases.module';
 import { PurchasingGroupsDomainModule } from '@domain/purchasing-groups/purchasing-groups.module';
 import { StorageTypesDomainModule } from '@domain/storage-types/storage-types.module';
 import { SupplierItemsDomainModule } from '@domain/supplier-items/supplier-items.module';
+import { SupplierQuotationsDomainModule } from '@domain/supplier-quotations/supplier-quotations.module';
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { TaxClassesDomainModule } from '@domain/tax-classes/tax-classes.module';
 import { TaxComponentsDomainModule } from '@domain/tax-components/tax-components.module';
@@ -74,6 +76,8 @@ import { UnitPickersService } from './services/unit-pickers.service';
     PurchasesDomainModule,
     PurchasingGroupsDomainModule,
     SupplierItemsDomainModule,
+    PurchaseItemsDomainModule,
+    SupplierQuotationsDomainModule,
     SuppliersDomainModule,
     PaymentTermsDomainModule,
     PropertiesDomainModule,

@@ -53,7 +53,10 @@ import type { CreateSupplierQuotationDto } from '../dto/request/create-supplier-
 import type { SupplierQuotationItemFieldsDto } from '../dto/request/supplier-quotation-item-fields.dto';
 import type { UpdateSupplierQuotationDto } from '../dto/request/update-supplier-quotation.dto';
 import { SupplierQuotationPostingChangesDomainRepository } from '../repositories/supplier-quotation-posting-changes.repository';
-import { SupplierQuotationsDomainRepository } from '../repositories/supplier-quotations.repository';
+import {
+  type QuotedPurchaseItem,
+  SupplierQuotationsDomainRepository,
+} from '../repositories/supplier-quotations.repository';
 
 export type QuotationPostingChange = Pick<
   NewSupplierQuotationPostingChange,
@@ -71,6 +74,13 @@ export type QuotationPostingChange = Pick<
 
 // A quoted line's entered fields with what its price charges for the content, null for a price of the goods themselves
 export type QuotedItemFields = SupplierQuotationItemFieldsDto & { contentPrice: ContentPrice | null };
+
+// The quotation a request put its items on, and whether the request opened it
+export interface RequestedQuotation {
+  quotationId: string;
+  quotationNumber: string;
+  isNew: boolean;
+}
 
 @Injectable()
 export class SupplierQuotationsDomainService {
@@ -156,41 +166,44 @@ export class SupplierQuotationsDomainService {
     return { id: entity.id, quotationNumber: entity.quotationNumber };
   }
 
-  // Records a draft quotation the purchase's purchasing organization owns, one unpriced line per purchase item, numbered
-  // after the purchase
-  async createDraftForPurchase(input: CreatePurchaseQuotationDraftDto): Promise<{ quotationId: string }> {
+  // Asks a supplier for the prices of a purchase's items, one unpriced line per purchase item: on the draft it has for the
+  // purchase, else on a new one the purchase's purchasing organization owns, numbered after the purchase
+  async requestForPurchase(input: CreatePurchaseQuotationDraftDto): Promise<RequestedQuotation> {
     if (input.lines.length === 0) {
       throw new BadRequestException({
         label: 'No Items',
         detail: 'Add the items to buy to the purchase before requesting a quotation for them.',
       });
     }
-    const quotationNumber = SupplierQuotationsDomainService.nextFreeNumber(
-      input.purchaseNumber,
-      await this.repository.findNumbersStartingWith(input.supplierId, input.purchaseNumber),
-    );
-    const quotation = await this.repository.transaction(async () => {
-      const created = await this.repository.create({
-        supplierId: input.supplierId,
-        purchaseId: input.purchaseId,
-        quotationNumber,
-        quotationDate: input.validFrom,
-        currencyCode: input.currencyCode,
-        validFrom: input.validFrom,
-      });
-      await this.repository.insertItems(
-        input.lines.map((line) => ({
-          quotationId: created.id,
-          purchaseItemId: line.purchaseItemId,
-          inventoryItemId: line.inventoryItemId,
-          uomId: line.uomId,
-          unitPrice: 0n,
-        })),
-      );
-      return created;
+    return this.repository.transaction(async () => {
+      const draft = await this.repository.findDraftForPurchase(input.purchaseId, input.supplierId);
+      const quotation = draft ?? (await this.createDraftForPurchase(input));
+      const unlinked = draft
+        ? (await this.repository.findItems(draft.id)).filter((line) => line.purchaseItemId === null)
+        : [];
+      const added: CreatePurchaseQuotationDraftDto['lines'] = [];
+      for (const line of input.lines) {
+        // A line entered by hand for the item becomes the one that quotes it
+        const entered = unlinked.find(
+          (each) => each.inventoryItemId === line.inventoryItemId && each.uomId === line.uomId,
+        );
+        if (entered) await this.repository.updateItem(entered.id, { purchaseItemId: line.purchaseItemId });
+        else added.push(line);
+      }
+      if (added.length > 0) {
+        await this.repository.insertItems(
+          added.map((line) => ({
+            quotationId: quotation.id,
+            purchaseItemId: line.purchaseItemId,
+            inventoryItemId: line.inventoryItemId,
+            uomId: line.uomId,
+            unitPrice: 0n,
+          })),
+        );
+      }
+      this.logger.log(`Asked for ${input.lines.length} items on quotation ${quotation.quotationNumber}`);
+      return { quotationId: quotation.id, quotationNumber: quotation.quotationNumber, isNew: draft === undefined };
     });
-    this.logger.log(`Created quotation ${quotationNumber} (${quotation.id}) for purchase ${input.purchaseId}`);
-    return { quotationId: quotation.id };
   }
 
   // Adds a line to a draft quotation; the caller has checked the unit is the item's and the quoted MRP, in minor units of
@@ -396,6 +409,12 @@ export class SupplierQuotationsDomainService {
     return rows.map(PurchaseQuotationItemTermsDto.from);
   }
 
+  // Returns the purchase items suppliers already have a quotation of the purchase for that is a draft or has not ended by
+  // the day, one supplier's or every one's
+  findQuotedPurchaseItems(purchaseId: string, onDate: string, supplierId?: string): Promise<QuotedPurchaseItem[]> {
+    return this.repository.findQuotedPurchaseItems(purchaseId, onDate, supplierId);
+  }
+
   // Counts, per purchase item, the suppliers whose quotation for the purchase quotes it, is posted and is valid on the day
   countQuotingSuppliersByItem(
     purchaseId: string,
@@ -452,6 +471,22 @@ export class SupplierQuotationsDomainService {
     await this.assertDraft(quotation);
     const item = await this.requireItem(quotation.id, itemId);
     await this.repository.deleteItem(item.id);
+  }
+
+  // Refuses making a posted quotation a draft again while its supplier has another draft for the same purchase
+  async assertCanBecomeDraft(quotation: SupplierQuotation): Promise<void> {
+    if (!quotation.purchaseId) return;
+    const draft = await this.repository.findDraftForPurchase(quotation.purchaseId, quotation.supplierId);
+    if (!draft) return;
+    throw new ConflictException({
+      label: 'Another Draft Open',
+      detail: `This supplier already has the draft "${draft.quotationNumber}" for the same purchase. Post or delete it before removing this posting.`,
+    });
+  }
+
+  // Takes a quotation off the purchase it was requested for, before it is deleted
+  async leavePurchase(id: string): Promise<void> {
+    await this.repository.update(id, { purchaseId: null });
   }
 
   // Marks the quotation no longer posted and forgets what its posting created or changed
@@ -534,5 +569,21 @@ export class SupplierQuotationsDomainService {
       lte(supplierQuotations.validFrom, date),
       or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, date)),
     ) as SQL;
+  }
+
+  // Creates the draft a purchase's items are quoted on, without lines
+  private async createDraftForPurchase(input: CreatePurchaseQuotationDraftDto): Promise<SupplierQuotation> {
+    const quotationNumber = SupplierQuotationsDomainService.nextFreeNumber(
+      input.purchaseNumber,
+      await this.repository.findNumbersStartingWith(input.supplierId, input.purchaseNumber),
+    );
+    return this.repository.create({
+      supplierId: input.supplierId,
+      purchaseId: input.purchaseId,
+      quotationNumber,
+      quotationDate: input.validFrom,
+      currencyCode: input.currencyCode,
+      validFrom: input.validFrom,
+    });
   }
 }

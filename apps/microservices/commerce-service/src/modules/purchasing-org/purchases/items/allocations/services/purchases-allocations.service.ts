@@ -186,8 +186,8 @@ export class PurchasesAllocationsService {
   // only where it is posted for its purchase item's site, the allocations taking the item's default order date: each
   // line's purchase item gets
   // the line's unit, price and scheme for what is still to allocate of it, rounded up to whole units of the line, lines
-  // for the same item sharing what it still needs; items already fully allocated or released, and those their site has
-  // blocked buying, are skipped
+  // for the same item sharing what it still needs; items already fully allocated or released, those their site has
+  // blocked buying and those its sourcing rules don't allow from the supplier are skipped, refused when that leaves none
   async createFromQuotation(
     dto: CreatePurchaseAllocationsFromQuotationDto,
     sites: NatsSiteContext[],
@@ -242,19 +242,19 @@ export class PurchasesAllocationsService {
         this.suppliersService.findByIdOrThrow(supplierId),
       ),
     );
-    for (const [siteId, ofSite] of Object.entries(termsBySite)) {
-      for (const [supplierId, supplierTerms] of Object.entries(_.groupBy(ofSite, 'supplierId'))) {
-        await this.purchasingRulesService.assertSourced(
-          supplierId,
-          siteId,
-          supplierTerms.map((term) => ({
-            inventoryItemId: term.inventoryItemId,
-            uomId: term.uomId,
-            onDate: dayOfItem.get(term.purchaseItemId),
-          })),
-          'supplierQuotationItemIds',
-        );
-      }
+    const disallowedLineIds = await this.findDisallowedLineIds(termsBySite, dayOfItem);
+    const allowedTerms = terms.filter((term) => !disallowedLineIds.has(term.id));
+    const disallowedNames = _.uniq(
+      terms
+        .filter((term) => disallowedLineIds.has(term.id))
+        .map((term) => itemsById[term.purchaseItemId].inventoryItemName),
+    ).join(', ');
+    if (allowedTerms.length === 0) {
+      throw new BadRequestException({
+        label: 'Not Allowed at This Site',
+        detail: `The site's sourcing rules don't allow buying ${disallowedNames} from this supplier. Pick another quotation, or change the rule.`,
+        errors: [{ field: 'supplierQuotationItemIds', message: 'Not allowed by the sourcing rules' }],
+      });
     }
     const suppliersById = _.keyBy(suppliers, 'id');
     const multiples = await this.orderMultiplesOf(
@@ -263,7 +263,7 @@ export class PurchasesAllocationsService {
     );
     const allocatedByItemId = new Map(items.map((item) => [item.id, new Decimal(item.allocatedPrimaryQty)]));
     let fullyAllocatedCount = 0;
-    const lines = terms.flatMap((term): QuotedAllocationLine[] => {
+    const lines = allowedTerms.flatMap((term): QuotedAllocationLine[] => {
       if (blockedPurchaseItemIds.has(term.purchaseItemId)) return [];
       const item = itemsById[term.purchaseItemId];
       if (item.releasedAt !== null) return [];
@@ -331,7 +331,9 @@ export class PurchasesAllocationsService {
         blockedPurchaseItemIds.size > 0
           ? ` ${pluralize('item', blockedPurchaseItemIds.size, true)} skipped: purchasing blocked.`
           : ''
-      }${fullyAllocatedCount > 0 ? ` ${pluralize('line', fullyAllocatedCount, true)} skipped: already fully allocated.` : ''}`,
+      }${fullyAllocatedCount > 0 ? ` ${pluralize('line', fullyAllocatedCount, true)} skipped: already fully allocated.` : ''}${
+        disallowedNames ? ` Skipped ${disallowedNames}: not allowed by the site's sourcing rules.` : ''
+      }`,
     };
   }
 
@@ -1073,5 +1075,30 @@ export class PurchasesAllocationsService {
   // Where a resolved list price comes from: the price in force, or the site's last order of the item
   private static sourceOf(price: OrderLinePrice): ListPriceSource {
     return price.lastOrder ? LinePriceSourceValues.LAST_ORDER : LinePriceSourceValues.PRICE_LIST;
+  }
+
+  // Of quotation lines grouped by their purchase item's site, those the site's sourcing rules don't allow the supplier for
+  // on the item's order day
+  private async findDisallowedLineIds(
+    termsBySite: Record<string, (PurchaseQuotationItemTermsDto & { purchaseItemId: string })[]>,
+    dayOfItem: Map<string, string>,
+  ): Promise<Set<string>> {
+    const found = await Promise.all(
+      Object.entries(termsBySite).flatMap(([siteId, ofSite]) =>
+        Object.entries(_.groupBy(ofSite, 'supplierId')).map(async ([supplierId, terms]) => {
+          const unsourced = await this.purchasingRulesService.findUnsourcedItemIds(
+            supplierId,
+            siteId,
+            terms.map((term) => ({
+              inventoryItemId: term.inventoryItemId,
+              uomId: term.uomId,
+              onDate: dayOfItem.get(term.purchaseItemId),
+            })),
+          );
+          return terms.filter((term) => unsourced.has(term.inventoryItemId)).map((term) => term.id);
+        }),
+      ),
+    );
+    return new Set(found.flat());
   }
 }

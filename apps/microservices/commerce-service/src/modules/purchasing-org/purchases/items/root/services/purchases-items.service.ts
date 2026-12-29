@@ -51,7 +51,6 @@ import {
 } from '../../allocations/services/purchases-allocations.service';
 import type { PurchaseItemCandidateRowDto } from '../dto/entity/purchase-item-candidate-row.dto';
 import type { PurchaseItemComparisonDto } from '../dto/entity/purchase-item-detail.dto';
-import { PurchaseItemQuoteDto } from '../dto/entity/purchase-item-quote.dto';
 import {
   type PurchaseItemProgressInDisplayUnit,
   PurchaseItemRowDto,
@@ -397,10 +396,9 @@ export class PurchasesItemsService {
   ): Promise<{ result: PurchaseItemComparisonDto[]; count: number }> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(id);
     const page = await this.itemsService.findForTable(purchase, this.quotingScopeOf(), state);
-    const itemIds = page.result.map((item) => item.id);
-    const [allocations, quotations, schedules] = await Promise.all([
+    const [allocations, quotes, schedules] = await Promise.all([
       this.describeAllocations(purchase, page.result, sites, supply),
-      this.purchaseQuotationsService.findForItems(purchase, itemIds),
+      this.purchaseQuotationsService.findQuotes(purchase, page.result),
       this.purchasesAllocationsService.findItemOrderBys(
         purchase,
         page.result.map((item) => ({ ...item, released: item.releasedAt !== null })),
@@ -410,7 +408,7 @@ export class PurchasesItemsService {
     return {
       result: page.result.map((item, index) => ({
         item: PurchaseItemRowDto.fromRow(item, schedules[index], this.progressInDisplayUnit(item)),
-        quotes: PurchaseItemQuoteDto.forItem(quotations, item.id),
+        quotes: quotes.get(item.id) ?? [],
         allocations: allocations.filter((allocation) => allocation.purchaseItemId === item.id),
       })),
       count: page.count,

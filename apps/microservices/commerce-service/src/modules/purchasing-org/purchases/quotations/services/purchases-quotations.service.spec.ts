@@ -19,6 +19,7 @@ function setup(
     unsourced?: Set<string>;
     quotationsRequired?: boolean;
     secondSiteBlocked?: boolean;
+    quoted?: string[];
   } = {},
 ) {
   const purchasesRepository = {
@@ -35,7 +36,9 @@ function setup(
     notApprovedDetail: PurchasesDomainRepository.prototype.notApprovedDetail,
     requireSiteOf: PurchasesDomainRepository.prototype.requireSiteOf,
   } as unknown as PurchasesDomainRepository;
-  const createDraftForPurchase = jest.fn().mockResolvedValue({ quotationId: 'q-1' });
+  const requestForPurchase = jest
+    .fn()
+    .mockResolvedValue({ quotationId: 'q-1', quotationNumber: 'Q-1', isNew: !options.quoted });
   const findSiteUnits = jest.fn().mockResolvedValue(options.siteUnits ?? new Map([['item-1', 'uom-strip']]));
   const findUnsourcedItemIds = jest.fn().mockResolvedValue(options.unsourced ?? new Set());
   const service = new PurchasesQuotationsService(
@@ -76,11 +79,23 @@ function setup(
       purchasableProblemOf: SupplierTermsDomainService.prototype.purchasableProblemOf,
     } as unknown as SupplierTermsDomainService,
     { findSiteUnits } as unknown as SupplierItemsDomainService,
-    { createDraftForPurchase } as unknown as SupplierQuotationsDomainService,
-    {} as UomConversionsDomainService,
+    {
+      requestForPurchase,
+      findQuotedPurchaseItems: jest.fn().mockResolvedValue(
+        (options.quoted ?? []).map((purchaseItemId) => ({
+          supplierId: 'sup-1',
+          quotationNumber: 'Q-1',
+          purchaseItemId,
+        })),
+      ),
+      findForPurchaseItems: jest
+        .fn()
+        .mockResolvedValue([quotation('q-1', 'sup-1', 200), quotation('q-2', 'sup-2', 150)]),
+    } as unknown as SupplierQuotationsDomainService,
+    { resolveFactors: jest.fn().mockResolvedValue({ get: () => undefined }) } as unknown as UomConversionsDomainService,
     { findUnsourcedItemIds } as unknown as PurchasingRulesService,
   );
-  return { service, createDraftForPurchase, findSiteUnits };
+  return { service, requestForPurchase, findSiteUnits, findUnsourcedItemIds };
 }
 
 const dto = { id: 'pur-1', supplierId: 'sup-1' };
@@ -91,16 +106,40 @@ const sites = [
 ];
 
 function item(id: string, inventoryItemId: string, siteId: string, fields: Record<string, unknown>) {
-  return { id, inventoryItemId, siteId, ...fields };
+  return { id, inventoryItemId, inventoryItemName: `Name of ${inventoryItemId}`, siteId, ...fields };
 }
+
+function quotation(id: string, supplierId: string, price: number) {
+  const unitPrice = { currency: 'INR', value: `${price}.00` };
+  const line = { id: `${id}-line`, purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'uom-tab', unitPrice };
+  return { id, supplierId, supplierName: supplierId, isPosted: true, items: [line] };
+}
+
+describe('PurchasesQuotationsService.findQuotes', () => {
+  it("keeps a quote the site's sourcing rules don't allow, marked, beside the others", async () => {
+    const { service, findUnsourcedItemIds } = setup();
+    findUnsourcedItemIds.mockImplementation((supplierId: string) =>
+      Promise.resolve(new Set(supplierId === 'sup-2' ? ['item-1'] : [])),
+    );
+    const asked = item('pi-1', 'item-1', 'site-1', { defaultOrderDate: null, neededBy: '2027-01-06' });
+    const quotes = await service.findQuotes({ id: 'pur-1' } as PurchaseRow, [asked] as never);
+    expect(quotes.get('pi-1')).toMatchObject([
+      { supplierId: 'sup-2', isAllowed: false },
+      { supplierId: 'sup-1', isAllowed: true },
+    ]);
+    expect(findUnsourcedItemIds).toHaveBeenCalledWith('sup-2', 'site-1', [
+      { inventoryItemId: 'item-1', onDate: '2027-01-06' },
+    ]);
+  });
+});
 
 describe('PurchasesQuotationsService.request', () => {
   it("drafts a quotation the purchasing org owns with every item still to allocate at each site, in the supplier's unit there else the primary", async () => {
-    const { service, createDraftForPurchase, findSiteUnits } = setup();
+    const { service, requestForPurchase, findSiteUnits } = setup();
     await service.request(dto, sites);
     expect(findSiteUnits).toHaveBeenCalledWith('sup-1', 'site-1', ['item-1', 'item-2']);
     expect(findSiteUnits).toHaveBeenCalledWith('sup-1', 'site-2', ['item-1']);
-    expect(createDraftForPurchase).toHaveBeenCalledWith(
+    expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
         purchaseId: 'pur-1',
         currencyCode: 'INR',
@@ -114,9 +153,9 @@ describe('PurchasesQuotationsService.request', () => {
   });
 
   it('leaves out the items of a site the supplier is not orderable at', async () => {
-    const { service, createDraftForPurchase } = setup({ secondSiteBlocked: true });
+    const { service, requestForPurchase } = setup({ secondSiteBlocked: true });
     await service.request(dto, sites);
-    expect(createDraftForPurchase).toHaveBeenCalledWith(
+    expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
         lines: [
           { purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'uom-strip' },
@@ -126,46 +165,54 @@ describe('PurchasesQuotationsService.request', () => {
     );
   });
 
-  it("leaves out items the site's rules buy only from suppliers set up for them", async () => {
-    const { service, createDraftForPurchase } = setup({ unsourced: new Set(['item-2']) });
-    const result = await service.request(dto, sites);
-    expect(createDraftForPurchase).toHaveBeenCalledWith(
+  it("asks also for items the site's sourcing rules don't allow the supplier for", async () => {
+    const { service, requestForPurchase } = setup({ unsourced: new Set(['item-1', 'item-2']) });
+    await service.request(dto, sites);
+    expect(requestForPurchase).toHaveBeenCalledWith(
       expect.objectContaining({
-        lines: [
-          { purchaseItemId: 'pi-1', inventoryItemId: 'item-1', uomId: 'uom-strip' },
-          { purchaseItemId: 'pi-4', inventoryItemId: 'item-1', uomId: 'uom-strip' },
-        ],
+        lines: ['pi-1', 'pi-2', 'pi-4'].map((purchaseItemId) => expect.objectContaining({ purchaseItemId })),
       }),
-    );
-    expect(result.message).toContain(
-      '1 item the supplier is not orderable for or does not have set up at its site left out',
     );
   });
 
+  it('asks a supplier only for the items it has no quotation for yet', async () => {
+    const { service, requestForPurchase } = setup({ quoted: ['pi-1', 'pi-4'] });
+    const result = await service.request(dto, sites);
+    expect(requestForPurchase).toHaveBeenCalledWith(
+      expect.objectContaining({ lines: [{ purchaseItemId: 'pi-2', inventoryItemId: 'item-2', uomId: 'uom-ml' }] }),
+    );
+    expect(result.message).toContain('1 item added to quotation "Q-1".');
+    expect(result.message).toContain('already on Q-1');
+  });
+
+  it('refuses a second quotation of a supplier for the same items, naming the one it has', async () => {
+    const { service, requestForPurchase } = setup({ quoted: ['pi-1', 'pi-2', 'pi-4'] });
+    await expect(service.request(dto, sites)).rejects.toMatchObject({
+      status: 409,
+      response: expect.objectContaining({
+        label: 'Already Requested',
+        errors: [{ field: 'supplierId', message: 'Already has Q-1' }],
+      }),
+    });
+    expect(requestForPurchase).not.toHaveBeenCalled();
+  });
+
   it('refuses a supplier blocked from purchasing', async () => {
-    const { service, createDraftForPurchase } = setup({ purchasingBlocked: true });
+    const { service, requestForPurchase } = setup({ purchasingBlocked: true });
     await expect(service.request(dto, sites)).rejects.toMatchObject({
       response: expect.objectContaining({
         label: 'Supplier Blocked',
         errors: [{ field: 'supplierId', message: 'Blocked from purchasing' }],
       }),
     });
-    expect(createDraftForPurchase).not.toHaveBeenCalled();
-  });
-
-  it('refuses a supplier the rules leave none of the items to', async () => {
-    const { service, createDraftForPurchase } = setup({ unsourced: new Set(['item-1', 'item-2']) });
-    await expect(service.request(dto, sites)).rejects.toMatchObject({
-      response: expect.objectContaining({ label: 'Nothing To Quote' }),
-    });
-    expect(createDraftForPurchase).not.toHaveBeenCalled();
+    expect(requestForPurchase).not.toHaveBeenCalled();
   });
 
   it('refuses a purchase that does not require quotations', async () => {
-    const { service, createDraftForPurchase } = setup({ quotationsRequired: false });
+    const { service, requestForPurchase } = setup({ quotationsRequired: false });
     await expect(service.request(dto, sites)).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'Quotations Not Required' }),
     });
-    expect(createDraftForPurchase).not.toHaveBeenCalled();
+    expect(requestForPurchase).not.toHaveBeenCalled();
   });
 });

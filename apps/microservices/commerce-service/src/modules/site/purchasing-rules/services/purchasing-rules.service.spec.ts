@@ -1,7 +1,6 @@
 import type { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
 import 'reflect-metadata';
 import type { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
-import type { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import type { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SitePurchasingSettingsDto } from '@domain/site-purchasing-settings/dto/entity/site-purchasing-settings.dto';
 import type { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-settings/services/site-purchasing-settings.service';
@@ -17,7 +16,6 @@ function setup(
     updateSupplierItemsFromOrders?: boolean;
     flaggedItemIds?: string[];
     sourcing?: Record<string, string>;
-    unallocatedItems?: { inventoryItemId: string; siteId: string }[];
     canAddSupplierItems?: boolean;
     existingSupplierItemIds?: string[];
   } = {},
@@ -46,9 +44,6 @@ function setup(
       ),
     } as unknown as SupplierItemsDomainService,
     { recordLastOrder } as unknown as SupplierItemPricesDomainService,
-    {
-      findUnallocatedItems: jest.fn().mockResolvedValue(options.unallocatedItems ?? []),
-    } as unknown as PurchaseItemsDomainService,
     {
       purchaseOrdersAddSupplierItems: jest.fn().mockResolvedValue(options.canAddSupplierItems ?? true),
     } as unknown as PurchasingOrgSupplierSettingsDomainService,
@@ -111,27 +106,6 @@ describe('PurchasingRulesService.findSupplierPicker', () => {
         inventoryItemId: 'item-1',
       }),
     ).toEqual({ itemIds: ['item-1'], onlySupplying: false, onlySourced: true });
-  });
-});
-
-describe('PurchasingRulesService.findItemsToQuote', () => {
-  it("splits each site's items still to allocate by whether its rules ask for a sourcing rule", async () => {
-    const { service } = setup({
-      flaggedItemIds: ['item-1'],
-      unallocatedItems: [
-        { inventoryItemId: 'item-1', siteId: 'site-1' },
-        { inventoryItemId: 'item-2', siteId: 'site-1' },
-        { inventoryItemId: 'item-2', siteId: 'site-2' },
-      ],
-    });
-    expect(await service.findItemsToQuote('pur-1')).toEqual([
-      { siteId: 'site-1', ruledItemIds: ['item-1'], openItemIds: ['item-2'] },
-      { siteId: 'site-2', ruledItemIds: [], openItemIds: ['item-2'] },
-    ]);
-  });
-
-  it('returns nothing once every item is allocated', async () => {
-    expect(await setup().service.findItemsToQuote('pur-1')).toEqual([]);
   });
 });
 

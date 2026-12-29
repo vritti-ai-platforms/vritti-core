@@ -533,9 +533,9 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Returns the inventory items of a purchase whose allocations do not yet cover what it requests
-  findUnallocatedItems(purchaseId: string): Promise<{ inventoryItemId: string; siteId: string }[]> {
-    return this.findAllWithSelect<{ inventoryItemId: string; siteId: string }>({
-      select: { inventoryItemId: purchaseItems.inventoryItemId, siteId: purchaseItems.siteId },
+  findUnallocatedItems(purchaseId: string): Promise<{ id: string }[]> {
+    return this.findAllWithSelect<{ id: string }>({
+      select: { id: purchaseItems.id },
       where: and(
         eq(purchaseItems.purchaseId, purchaseId),
         sql`${purchaseItems.primaryQty} > (${this.allocatedTotal()})`,

@@ -811,7 +811,13 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.suppliers,
   ],
   [Tables.supplierQuotationItems]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
-  [Tables.supplierQuotations]: [SITE_PURCHASES_KEY, PO_PURCHASES_KEY, PO_QUOTATIONS_KEY, PO_SUPPLIERS_KEY],
+  [Tables.supplierQuotations]: [
+    SITE_PURCHASES_KEY,
+    PO_PURCHASES_KEY,
+    PO_QUOTATIONS_KEY,
+    PO_SUPPLIERS_KEY,
+    PICKERS.suppliers,
+  ],
   [Tables.inventoryItemSourcingRules]: [
     PO_PURCHASES_KEY,
     SITE_PURCHASE_ORDERS_KEY,

@@ -383,13 +383,16 @@ export function ApiRequestQuotation() {
     ApiOperation({
       summary: 'Request a quotation',
       description:
-        "Creates a draft quotation from the supplier linked to the purchase, one line per item. It is priced and posted in the purchasing organization's supplier quotations.",
+        "Asks the supplier for prices on the draft quotation it has for the purchase, else on a new one, one line per item still to allocate that the supplier has no quotation for yet, whatever the sites' sourcing rules allow; the message names the items left out and why. It is priced and posted in the purchasing organization's supplier quotations.",
     }),
     ApiParam({ name: 'id', description: 'Purchase ID' }),
     ApiBody({ type: RequestPurchaseQuotationDto }),
     ApiResponse({ status: 201, description: 'Quotation requested.', type: RequestedPurchaseQuotationResponseDto }),
     ApiResponse({ status: 404, description: 'Purchase or supplier not found.' }),
-    ApiResponse({ status: 409, description: 'The purchase is not collecting quotations.' }),
+    ApiResponse({
+      status: 409,
+      description: 'The purchase is not open, or the supplier already has a quotation for these items.',
+    }),
   );
 }
 

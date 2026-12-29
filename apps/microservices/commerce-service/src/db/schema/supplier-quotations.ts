@@ -64,6 +64,9 @@ export const supplierQuotations = commerceSchema.table(
       table.supplierId,
       table.quotationNumber,
     ),
+    uniqueIndex('uq_supplier_quotations_purchase_supplier_draft')
+      .on(table.purchaseId, table.supplierId)
+      .where(sql`${table.postedAt} IS NULL`),
     index('idx_supplier_quotations_supplier').on(table.supplierId, table.validFrom),
     index('idx_supplier_quotations_purchasing_org').on(table.purchasingOrganizationId),
     index('idx_supplier_quotations_purchase').on(table.purchaseId),
@@ -112,6 +115,7 @@ export const supplierQuotationItems = commerceSchema.table(
       table.uomId,
       sql`coalesce(${table.mrp}, -1)`,
     ),
+    uniqueIndex('uq_supplier_quotation_items_purchase_item').on(table.quotationId, table.purchaseItemId),
     index('idx_supplier_quotation_items_inventory_item').on(table.inventoryItemId),
     index('idx_supplier_quotation_items_purchase_item').on(table.purchaseItemId),
     check(

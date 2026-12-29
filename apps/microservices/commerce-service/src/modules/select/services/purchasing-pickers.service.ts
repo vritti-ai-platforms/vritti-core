@@ -1,8 +1,10 @@
 import { InventoryItemQuantsDomainService } from '@domain/inventory-item-quants/services/inventory-item-quants.service';
 import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repositories/inventory-items.repository';
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
+import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
+import { SupplierQuotationsDomainService } from '@domain/supplier-quotations/services/supplier-quotations.service';
 import {
   type SupplierEnrollmentStanding,
   SupplierEnrollmentStandingValues,
@@ -12,9 +14,11 @@ import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.ser
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import type { CurrencyCode } from '@vritti/api-sdk/money';
 import { requestsAdditional, type SelectModeQueryOf, type SelectQueryResult } from '@vritti/api-sdk/select';
 import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
+import { formatISO } from 'date-fns';
 import {
   type BuyingWorkspace,
   InternalSupplyService,
@@ -58,6 +62,8 @@ export class PurchasingPickersService {
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly orderingService: PurchaseOrderingService,
     private readonly internalSupplyService: InternalSupplyService,
+    private readonly supplierQuotationsService: SupplierQuotationsDomainService,
+    private readonly purchaseItemsService: PurchaseItemsDomainService,
   ) {}
 
   // Returns inventory item options in the request's mode: plain lists the items with their unit, and their free stock at
@@ -168,19 +174,30 @@ export class PurchasingPickersService {
     }
   }
 
-  // Lists the outside suppliers orderable in the purchase's purchasing org that can quote at least one of its items still
-  // to allocate, whichever site each is for
+  // Lists the outside suppliers orderable in the purchase's purchasing org, leaving out those that have a quotation for
+  // every item still to allocate; what a site's sourcing rules allow is checked when a quote is used, not when it is
+  // asked for
   private async findQuotationRequestSuppliers(
     query: QuotationRequestSuppliersSelectQueryDto,
   ): Promise<SelectQueryResult> {
     const purchase = await this.purchasesRepository.findDetailOrThrow(query.purchaseId);
+    const [items, quoted] = await Promise.all([
+      this.purchaseItemsService.findUnallocatedItems(purchase.id),
+      this.supplierQuotationsService.findQuotedPurchaseItems(
+        purchase.id,
+        formatISO(new Date(), { representation: 'date' }),
+      ),
+    ]);
+    const quotedBySupplier = Object.entries(_.groupBy(quoted, 'supplierId'));
     return this.suppliersService.findForTermsSelect(query, {
       ...PurchasingPickersService.standingIn(
         purchase.purchasingOrganizationId,
         SupplierEnrollmentStandingValues.ORDERABLE,
       ),
       outsideOnly: true,
-      itemsToQuote: await this.purchasingRulesService.findItemsToQuote(purchase.id),
+      exceptSupplierIds: quotedBySupplier
+        .filter(([, ofSupplier]) => items.every((item) => _.some(ofSupplier, { purchaseItemId: item.id })))
+        .map(([supplierId]) => supplierId),
     });
   }
 

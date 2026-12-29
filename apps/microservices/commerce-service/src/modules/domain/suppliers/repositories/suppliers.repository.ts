@@ -11,6 +11,7 @@ import {
   isNull,
   ne,
   not,
+  notInArray,
   or,
   type SQL,
   sql,
@@ -90,8 +91,8 @@ export type SupplierSelectFilters = {
   outsideOnly?: boolean;
   // Lists only the suppliers with this standing in the purchasing org; one already picked is still found
   enrollment?: { purchasingOrganizationId: string; standing: SupplierEnrollmentStanding };
-  // Lists only who the rules of an item's site let supply at least one of these; one already picked is still found
-  itemsToQuote?: { siteId: string; ruledItemIds: string[]; openItemIds: string[] }[];
+  // Leaves out these suppliers; one already picked is still found
+  exceptSupplierIds?: string[];
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
@@ -276,7 +277,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }
 
   // Builds the conditions a supplier must meet to be listed, which one already picked need not: ours or outside, its
-  // standing in the purchasing org, and what the rules let it quote
+  // standing in the purchasing org, and that it is not one left out
   private listedConditions(filters: SupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.internalOnly) conditions.push(isNotNull(suppliers.supplyingSiteId));
@@ -285,12 +286,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       const { standing, purchasingOrganizationId } = filters.enrollment;
       conditions.push(...this.standingConditions(standing, purchasingOrganizationId));
     }
-    if (filters.itemsToQuote) {
-      const quotable = filters.itemsToQuote.flatMap(({ siteId, ruledItemIds, openItemIds }) => [
-        ...ruledItemIds.map((itemId) => hasSourcingRule(suppliers.id, siteId, [itemId])),
-        ...(openItemIds.length > 0 ? [not(blockedForEvery(suppliers.id, siteId, openItemIds))] : []),
-      ]);
-      conditions.push(or(...quotable) ?? sql`false`);
+    if (filters.exceptSupplierIds && filters.exceptSupplierIds.length > 0) {
+      conditions.push(notInArray(suppliers.id, filters.exceptSupplierIds));
     }
     return conditions;
   }

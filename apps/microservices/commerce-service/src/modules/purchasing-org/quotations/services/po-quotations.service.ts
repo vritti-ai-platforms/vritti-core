@@ -279,6 +279,7 @@ export class PoQuotationsService {
   async delete(id: string): Promise<SuccessResponseDto> {
     const quotation = await this.quotations.requireQuotation(id);
     const takenBack = await this.database.runInTransaction(async () => {
+      await this.quotations.leavePurchase(id);
       const result = quotation.postedAt ? await this.takeBackPosting(quotation) : null;
       await this.quotations.delete(id);
       return result;
@@ -306,6 +307,7 @@ export class PoQuotationsService {
   async removePosting(quotationId: string): Promise<SuccessResponseDto> {
     const quotation = await this.quotations.requireQuotation(quotationId);
     if (!quotation.postedAt) throw new NotFoundException('The quotation is not posted.');
+    await this.quotations.assertCanBecomeDraft(quotation);
     const takenBack = await this.database.runInTransaction(() => this.takeBackPosting(quotation));
     this.logger.log(`Removed the posting of quotation ${quotation.quotationNumber}: ${takenBack.prices} prices`);
     return {

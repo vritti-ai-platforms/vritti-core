@@ -54,6 +54,7 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
             ) : (
               <Badge variant="outline">{quotations.draftLabel}</Badge>
             )}
+            {!row.original.isAllowed && <Badge variant="warning">Not allowed at this site</Badge>}
           </div>
         ),
       },
@@ -117,12 +118,14 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
                   icon: CheckCheck,
                   label: 'Use Quote',
                   permission: permissions.edit,
-                  disabled: !canAllocate || !quote.isPosted || isFullyAllocated,
+                  disabled: !canAllocate || !quote.isPosted || !quote.isAllowed || isFullyAllocated,
                   disabledTip: !canAllocate
                     ? allocateTip
-                    : quote.isPosted
-                      ? 'The whole quantity is allocated.'
-                      : 'Waiting for the quotation to be priced and posted.',
+                    : !quote.isPosted
+                      ? 'Waiting for the quotation to be priced and posted.'
+                      : quote.isAllowed
+                        ? 'The whole quantity is allocated.'
+                        : 'The site’s sourcing rules don’t allow this supplier for the item.',
                   confirm: {
                     title: `Use ${quote.quotationNumber}?`,
                     description: `What is still unallocated of ${item.inventoryItemName} is allocated to ${quote.supplierName}, at the quoted unit and price.`,

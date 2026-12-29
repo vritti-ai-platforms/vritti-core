@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "uq_supplier_quotation_items_purchase_item" ON "commerce"."supplier_quotation_items" ("quotation_id","purchase_item_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "uq_supplier_quotations_purchase_supplier_draft" ON "commerce"."supplier_quotations" ("purchase_id","supplier_id") WHERE "posted_at" IS NULL;

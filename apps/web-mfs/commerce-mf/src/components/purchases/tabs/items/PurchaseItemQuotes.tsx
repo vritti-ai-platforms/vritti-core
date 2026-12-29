@@ -31,7 +31,8 @@ function bestQuoteIds(quotes: PurchaseItemQuote[]): Set<string> {
 }
 
 // An item's quotes side by side, per primary unit, the best one highlighted; a posted one can be taken as an
-// allocation of what is still unallocated, a draft waits for its prices
+// allocation of what is still unallocated unless the site's sourcing rules don't allow its supplier, a draft waits for
+// its prices
 export const PurchaseItemQuotes: React.FC<PurchaseItemQuotesProps> = ({
   binding,
   purchase,
@@ -66,13 +67,16 @@ export const PurchaseItemQuotes: React.FC<PurchaseItemQuotesProps> = ({
           <Typography variant="caption" intent="muted">
             {quote.supplierName}
           </Typography>
+          {!quote.isAllowed && <Badge variant="warning">Not allowed at this site</Badge>}
           {quote.isPosted && (
             <Button
               size="sm"
               variant="ghost"
               permission={binding.permissions.edit}
-              disabled={!canAllocate}
-              disabledTip={allocateTip}
+              disabled={!canAllocate || !quote.isAllowed}
+              disabledTip={
+                canAllocate ? 'The site’s sourcing rules don’t allow this supplier for the item.' : allocateTip
+              }
               isLoading={
                 allocateMutation.isPending &&
                 allocateMutation.variables?.supplierQuotationItemIds?.[0] === quote.line.id

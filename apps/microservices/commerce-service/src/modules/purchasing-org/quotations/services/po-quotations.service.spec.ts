@@ -407,6 +407,7 @@ describe('PoQuotationsService.removePosting', () => {
           },
         ]),
         removePosting,
+        assertCanBecomeDraft: jest.fn(),
       } as unknown as SupplierQuotationsDomainService,
       { restoreQuotedCode, deleteQuotedIfUnused: deleteItem } as unknown as SupplierItemsDomainService,
       { removeQuotationPrices: jest.fn().mockResolvedValue(3) } as unknown as SupplierItemPricesDomainService,

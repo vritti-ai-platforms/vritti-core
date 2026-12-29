@@ -1,5 +1,4 @@
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
-import { PurchaseItemsDomainService } from '@domain/purchase-items/services/purchase-items.service';
 import { PurchasingOrgSupplierSettingsDomainService } from '@domain/purchasing-org-supplier-settings/services/purchasing-org-supplier-settings.service';
 import { SitePurchasingSettingsDomainService } from '@domain/site-purchasing-settings/services/site-purchasing-settings.service';
 import { SupplierItemPricesDomainService } from '@domain/supplier-item-prices/services/supplier-item-prices.service';
@@ -40,13 +39,6 @@ export interface SupplierPick {
   onlySupplying?: boolean;
 }
 
-// A site's items to be quoted, split by whether its rules buy them only from suppliers with a sourcing rule
-export interface SiteItemsToQuote {
-  siteId: string;
-  ruledItemIds: string[];
-  openItemIds: string[];
-}
-
 export interface SupplierPicker {
   itemIds: string[];
   // Only suppliers set up for any of the items, as the picker asked
@@ -65,7 +57,6 @@ export class PurchasingRulesService {
     private readonly inventoryItemSitesRepository: InventoryItemSitesDomainRepository,
     private readonly supplierItemsService: SupplierItemsDomainService,
     private readonly supplierItemPricesService: SupplierItemPricesDomainService,
-    private readonly purchaseItemsService: PurchaseItemsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
   ) {}
 
@@ -123,19 +114,6 @@ export class PurchasingRulesService {
     const itemIds = [pick.inventoryItemId];
     const required = await this.findRequiredItemIds(siteId, itemIds);
     return { itemIds, onlySupplying: pick.onlySupplying === true, onlySourced: required.size > 0 };
-  }
-
-  // Returns a purchase's items still to allocate by site, each split by what the site's rules ask of a supplier
-  async findItemsToQuote(purchaseId: string): Promise<SiteItemsToQuote[]> {
-    const items = await this.purchaseItemsService.findUnallocatedItems(purchaseId);
-    return Promise.all(
-      Object.entries(_.groupBy(items, (item) => item.siteId)).map(async ([siteId, ofSite]) => {
-        const itemIds = _.uniq(ofSite.map((item) => item.inventoryItemId));
-        const required = await this.findRequiredItemIds(siteId, itemIds);
-        const [ruledItemIds, openItemIds] = _.partition(itemIds, (itemId) => required.has(itemId));
-        return { siteId, ruledItemIds, openItemIds };
-      }),
-    );
   }
 
   // Of the given items, those whose purchase at the site needs the supplier's item set up there: every one while the

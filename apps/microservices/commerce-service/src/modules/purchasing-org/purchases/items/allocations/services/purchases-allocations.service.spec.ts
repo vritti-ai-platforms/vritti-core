@@ -72,6 +72,8 @@ function setup(
     internal?: InternalSupplier;
     // Why the catalog of one of our own sites does not sell the item; it does when left out
     notSold?: string;
+    // The quoted items the site's sourcing rules don't allow
+    unsourced?: string[];
   } = {},
 ) {
   const suppliersService = {
@@ -196,6 +198,7 @@ function setup(
       findManyOnPurchaseOrThrow: jest
         .fn()
         .mockResolvedValue([item, { ...item, id: 'pi-2', inventoryItemId: 'item-2' }]),
+      findByPurchaseId: jest.fn().mockResolvedValue([item, { ...item, id: 'pi-2', inventoryItemId: 'item-2' }]),
     } as unknown as PurchaseItemsDomainRepository,
     new PurchaseItemAllocationsDomainService(allocationsRepositoryWithGuards),
     allocationsRepositoryWithGuards,
@@ -205,8 +208,14 @@ function setup(
       requireActiveSnapshot: SupplierTermsDomainService.prototype.requireActiveSnapshot,
       purchasableProblemOf: SupplierTermsDomainService.prototype.purchasableProblemOf,
     } as unknown as SupplierTermsDomainService,
-    { assertSourced } as unknown as PurchasingRulesService,
-    {} as SupplierQuotationsDomainService,
+    {
+      assertSourced,
+      findUnsourcedItemIds: jest.fn().mockResolvedValue(new Set(options.unsourced ?? [])),
+    } as unknown as PurchasingRulesService,
+    {
+      findLineIdsForPurchase: jest.fn().mockResolvedValue(['line-1', 'line-2']),
+      findPostedItemsForPurchase: jest.fn().mockResolvedValue([quoted('line-1', 'pi-1'), quoted('line-2', 'pi-2')]),
+    } as unknown as SupplierQuotationsDomainService,
     {
       resolveFactors: jest.fn().mockResolvedValue({ get: () => new Decimal(10) }),
       findUnitRatios: jest.fn().mockResolvedValue([{ uomId: 'uom-strip', symbol: 'strip', decimals: 0 }]),
@@ -242,6 +251,24 @@ function setup(
     suppliersService,
     findSaleRefusals,
     findSupplyPrices,
+  };
+}
+
+function quoted(id: string, purchaseItemId: string) {
+  return {
+    id,
+    quotationId: 'q-1',
+    supplierId: 'sup-1',
+    purchaseItemId,
+    inventoryItemId: purchaseItemId.replace('pi', 'item'),
+    uomId: 'uom-strip',
+    currencyCode: 'INR',
+    unitPrice: 250n,
+    contentUomId: null,
+    contentUnitPrice: null,
+    schemeBuyQty: null,
+    schemeFreeQty: null,
+    scales: [],
   };
 }
 
@@ -741,5 +768,26 @@ describe('PurchasesAllocationsService.findSupplyPrices', () => {
       service.findSupplyPrices([allocation({ id: 'a-outside' })] as never, [item] as never, sites, supply),
     ).resolves.toEqual([null]);
     expect(findSupplyPrices).not.toHaveBeenCalled();
+  });
+});
+
+describe('PurchasesAllocationsService.createFromQuotation', () => {
+  const use = { id: 'pur-1', supplierQuotationId: 'q-1' };
+
+  it("takes what the site's sourcing rules allow and names what they do not", async () => {
+    const { service, allocationsRepository } = setup({ unsourced: ['item-2'] });
+    const result = await service.createFromQuotation(use, sites);
+    expect(allocationsRepository.createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ purchaseItemId: 'pi-1', supplierId: 'sup-1' }),
+    ]);
+    expect(result.message).toContain("Skipped Paracetamol: not allowed by the site's sourcing rules.");
+  });
+
+  it('refuses a quotation the rules allow nothing of', async () => {
+    const { service, allocationsRepository } = setup({ unsourced: ['item-1', 'item-2'] });
+    await expect(service.createFromQuotation(use, sites)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Not Allowed at This Site' }),
+    });
+    expect(allocationsRepository.createMany).not.toHaveBeenCalled();
   });
 });

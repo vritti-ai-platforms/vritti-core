@@ -96,8 +96,8 @@ export class QuotationSuppliersSelectQueryDto extends SelectOptionsQueryDto {
   mode: typeof SupplierSelectModeValues.QUOTATION;
 }
 
-// The outside suppliers a purchase can request a quotation from: orderable in its purchasing organization and allowed,
-// by the rules of the item's site, to supply at least one of its items still to allocate
+// The outside suppliers a purchase can request a quotation from: orderable in its purchasing organization and without a
+// quotation yet for at least one of its items still to allocate, whatever the sites' sourcing rules allow
 export class QuotationRequestSuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @Equals(SupplierSelectModeValues.QUOTATION_REQUEST)
   mode: typeof SupplierSelectModeValues.QUOTATION_REQUEST;

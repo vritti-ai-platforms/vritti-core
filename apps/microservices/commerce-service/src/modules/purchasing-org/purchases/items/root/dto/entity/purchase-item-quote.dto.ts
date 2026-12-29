@@ -10,13 +10,19 @@ export class PurchaseItemQuoteDto {
   supplierId: string;
   supplierName: string;
   isPosted: boolean;
+  // Whether the item's site may buy it from the supplier; a quote it may not use is still there to compare
+  isAllowed: boolean;
   validFrom: string;
   validTo: string | null;
   line: PurchaseDetailQuotationItemDto;
 
   // Lists every line of the given quotations that quotes the purchase item, with its quotation, cheapest per primary unit
   // first within each currency
-  static forItem(quotations: PurchaseDetailQuotationDto[], purchaseItemId: string): PurchaseItemQuoteDto[] {
+  static forItem(
+    quotations: PurchaseDetailQuotationDto[],
+    purchaseItemId: string,
+    isAllowed: (supplierId: string) => boolean,
+  ): PurchaseItemQuoteDto[] {
     return quotations
       .flatMap((quotation) =>
         quotation.items
@@ -28,6 +34,7 @@ export class PurchaseItemQuoteDto {
             dto.supplierId = quotation.supplierId;
             dto.supplierName = quotation.supplierName;
             dto.isPosted = quotation.isPosted;
+            dto.isAllowed = isAllowed(quotation.supplierId);
             dto.validFrom = quotation.validFrom;
             dto.validTo = quotation.validTo;
             dto.line = line;

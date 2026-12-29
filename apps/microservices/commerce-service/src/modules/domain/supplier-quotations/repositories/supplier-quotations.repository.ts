@@ -11,6 +11,7 @@ import {
   isNull,
   like,
   lte,
+  not,
   or,
   type SQL,
   sql,
@@ -107,6 +108,8 @@ export type PurchaseQuotationItemTermsRow = {
   schemeFreeQty: number | null;
   scales: SupplierPriceScale[];
 };
+
+export type QuotedPurchaseItem = { supplierId: string; quotationNumber: string; purchaseItemId: string };
 
 @Injectable()
 export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<typeof supplierQuotations> {
@@ -315,6 +318,47 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
         this.isPosted(),
         lte(supplierQuotations.validFrom, onDate),
         or(isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
+      ),
+    });
+  }
+
+  // Returns the draft a supplier has for a purchase, if any
+  async findDraftForPurchase(purchaseId: string, supplierId: string): Promise<SupplierQuotation | undefined> {
+    const [draft] = await this.db
+      .select()
+      .from(supplierQuotations)
+      .where(
+        and(
+          eq(supplierQuotations.purchaseId, purchaseId),
+          eq(supplierQuotations.supplierId, supplierId),
+          not(this.isPosted()),
+        ),
+      )
+      .limit(1);
+    return draft;
+  }
+
+  // Returns the purchase items suppliers already have a quotation of the purchase for, one supplier's or every one's: a
+  // draft, or a posted one that has not ended by the day
+  findQuotedPurchaseItems(purchaseId: string, onDate: string, supplierId?: string): Promise<QuotedPurchaseItem[]> {
+    return this.findAllWithSelect<QuotedPurchaseItem>({
+      select: {
+        supplierId: supplierQuotations.supplierId,
+        quotationNumber: supplierQuotations.quotationNumber,
+        purchaseItemId: supplierQuotationItems.purchaseItemId,
+      },
+      joins: [
+        {
+          table: supplierQuotationItems,
+          on: eq(supplierQuotationItems.quotationId, supplierQuotations.id),
+          type: 'inner',
+        },
+      ],
+      where: and(
+        eq(supplierQuotations.purchaseId, purchaseId),
+        supplierId ? eq(supplierQuotations.supplierId, supplierId) : undefined,
+        isNotNull(supplierQuotationItems.purchaseItemId),
+        or(not(this.isPosted()), isNull(supplierQuotations.validTo), gte(supplierQuotations.validTo, onDate)),
       ),
     });
   }

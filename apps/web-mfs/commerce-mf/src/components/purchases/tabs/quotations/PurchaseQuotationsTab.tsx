@@ -184,7 +184,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
         handle={requestDialog}
         icon={FileText}
         title="Request Quotation"
-        description="Creates a draft quotation with a line for each item still to allocate that the supplier supplies at the site."
+        description="Asks for the items still to allocate that this supplier has not quoted yet, on its open draft or a new one."
         content={(close) => (
           <RequestQuotationDialog
             binding={binding}

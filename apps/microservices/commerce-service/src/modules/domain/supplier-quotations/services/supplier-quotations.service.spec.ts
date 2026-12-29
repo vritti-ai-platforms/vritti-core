@@ -43,12 +43,15 @@ function itemRow(overrides: Partial<PurchaseQuotationItemRow> = {}): PurchaseQuo
 }
 
 function setup(takenNumbers: string[] = [], items: PurchaseQuotationItemRow[] = []) {
-  const create = jest.fn().mockResolvedValue({ id: 'q-new' });
+  const create = jest.fn().mockResolvedValue({ id: 'q-new', quotationNumber: 'PUR-0007' });
   const insertItems = jest.fn();
   const repository = {
     create,
     insertItems,
     transaction: jest.fn((run: () => Promise<unknown>) => run()),
+    findDraftForPurchase: jest.fn().mockResolvedValue(undefined),
+    findItems: jest.fn().mockResolvedValue([]),
+    updateItem: jest.fn(),
     findNumbersStartingWith: jest.fn().mockResolvedValue(takenNumbers),
     findForPurchase: jest.fn().mockResolvedValue([
       {
@@ -88,7 +91,11 @@ beforeAll(() => Logger.overrideLogger(false));
 describe('SupplierQuotationsDomainService draft for a purchase', () => {
   it("records a draft of the request's purchasing organization, numbered after the purchase with one unpriced line per purchase item", async () => {
     const { service, create, insertItems } = setup();
-    await expect(service.createDraftForPurchase(draft)).resolves.toEqual({ quotationId: 'q-new' });
+    await expect(service.requestForPurchase(draft)).resolves.toEqual({
+      quotationId: 'q-new',
+      quotationNumber: 'PUR-0007',
+      isNew: true,
+    });
     expect(create).toHaveBeenCalledWith({
       supplierId: 'sup-1',
       purchaseId: 'pur-1',
@@ -105,13 +112,39 @@ describe('SupplierQuotationsDomainService draft for a purchase', () => {
 
   it('suffixes the number when the supplier already has a quotation by it', async () => {
     const { service, create } = setup(['PUR-0007', 'PUR-0007-2', 'PUR-00071']);
-    await service.createDraftForPurchase(draft);
+    await service.requestForPurchase(draft);
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ quotationNumber: 'PUR-0007-3' }));
+  });
+
+  it("adds the items to the supplier's open draft, taking over a line entered by hand for one of them", async () => {
+    const { service, create, insertItems, repository } = setup();
+    jest.mocked(repository.findDraftForPurchase).mockResolvedValue({ id: 'q-1', quotationNumber: 'PUR-0007' } as never);
+    jest
+      .mocked(repository.findItems)
+      .mockResolvedValue([{ id: 'qi-9', purchaseItemId: null, inventoryItemId: 'item-1', uomId: 'strip' }] as never);
+    await expect(service.requestForPurchase(draft)).resolves.toEqual({
+      quotationId: 'q-1',
+      quotationNumber: 'PUR-0007',
+      isNew: false,
+    });
+    expect(create).not.toHaveBeenCalled();
+    expect(repository.updateItem).toHaveBeenCalledWith('qi-9', { purchaseItemId: 'pi-1' });
+    expect(insertItems).toHaveBeenCalledWith([expect.objectContaining({ quotationId: 'q-1', purchaseItemId: 'pi-2' })]);
+  });
+
+  it('refuses a second draft of a supplier for a purchase when a posting is removed', async () => {
+    const { service, repository } = setup();
+    const posted = { id: 'q-1', purchaseId: 'pur-1', supplierId: 'sup-1' } as never;
+    await expect(service.assertCanBecomeDraft(posted)).resolves.toBeUndefined();
+    jest.mocked(repository.findDraftForPurchase).mockResolvedValue({ quotationNumber: 'PUR-0007-2' } as never);
+    await expect(service.assertCanBecomeDraft(posted)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Another Draft Open' }),
+    });
   });
 
   it('rejects a request without purchase items', async () => {
     const { service, create } = setup();
-    await expect(service.createDraftForPurchase({ ...draft, lines: [] })).rejects.toMatchObject({
+    await expect(service.requestForPurchase({ ...draft, lines: [] })).rejects.toMatchObject({
       response: expect.objectContaining({ label: 'No Items' }),
     });
     expect(create).not.toHaveBeenCalled();

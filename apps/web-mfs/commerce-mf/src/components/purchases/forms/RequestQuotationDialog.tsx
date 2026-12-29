@@ -22,8 +22,8 @@ interface RequestQuotationDialogProps {
   onCancel: () => void;
 }
 
-// Opens a draft quotation for a supplier with a line for each item still to allocate that the supplier supplies at the
-// site, priced and posted in Quotations
+// Asks a supplier for the items still to allocate that it has not quoted yet, on its open draft for the purchase or a
+// new one, priced and posted in Quotations
 export const RequestQuotationDialog: React.FC<RequestQuotationDialogProps> = ({
   binding,
   purchase,

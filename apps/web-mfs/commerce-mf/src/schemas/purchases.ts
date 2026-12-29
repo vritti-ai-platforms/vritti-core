@@ -704,6 +704,8 @@ export interface PurchaseItemQuote {
   supplierId: string;
   supplierName: string;
   isPosted: boolean;
+  // Whether the item's site may buy it from the supplier; otherwise the quote is only there to compare
+  isAllowed: boolean;
   validFrom: string;
   validTo: string | null;
   line: PurchaseQuotationItem;
