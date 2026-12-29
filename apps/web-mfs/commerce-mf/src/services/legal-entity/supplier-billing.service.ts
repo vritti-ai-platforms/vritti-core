@@ -6,6 +6,7 @@ import type {
   CreateSupplierBillingPayload,
   InvoiceableGoodsReceipt,
   InvoiceableGoodsReceiptsParams,
+  InvoiceableImports,
   ReleaseSupplierBillingHoldVars,
   RemoveSupplierBillingLineVars,
   SendSupplierBillingEmailVars,
@@ -48,9 +49,14 @@ export function getInvoiceableGoodsReceipts(
     .then((r) => r.data);
 }
 
-// Fetches what goods receipts took of freight and customs that an invoice can settle
+// Fetches what goods receipts took of freight, insurance and customs that an invoice can settle
 export function getInvoiceableDeliveryCosts(invoiceId: string): Promise<InvoiceableDeliveryCost[]> {
   return axios.get<InvoiceableDeliveryCost[]>(`${BASE}/${invoiceId}/invoiceable-delivery-costs`).then((r) => r.data);
+}
+
+// Fetches what of imports an invoice can charge
+export function getInvoiceableImports(invoiceId: string): Promise<InvoiceableImports> {
+  return axios.get<InvoiceableImports>(`${BASE}/${invoiceId}/invoiceable-imports`).then((r) => r.data);
 }
 
 // Records a draft invoice from a supplier at one of the legal entity's sites

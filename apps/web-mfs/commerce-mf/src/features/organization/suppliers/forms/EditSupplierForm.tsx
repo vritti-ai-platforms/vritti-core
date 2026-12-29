@@ -24,6 +24,7 @@ export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, on
       notes: supplier.notes ?? '',
       isCarrier: supplier.isCarrier,
       isCustomsAgent: supplier.isCustomsAgent,
+      isInsurer: supplier.isInsurer,
     },
   });
 
@@ -52,6 +53,9 @@ export const EditSupplierForm: React.FC<EditSupplierFormProps> = ({ supplier, on
             label="Customs Agent"
             description="Can bill the customs of orders from other suppliers"
           />
+        )}
+        {!isInternal && (
+          <Switch name="isInsurer" label="Insurer" description="Can bill the insurance of goods from other suppliers" />
         )}
         <TextArea name="notes" label="Notes" rows={3} />
       </div>

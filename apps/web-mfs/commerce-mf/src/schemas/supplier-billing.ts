@@ -6,8 +6,9 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { ContentPrice } from '@/schemas/batch-size';
 import type { ExchangeRatio } from '@/utils/exchangeRatio';
-import { DELIVERY_COST_CATEGORY_LABELS, type DeliveryCostCategory } from './delivery-costs';
+import type { DeliveryCostCategory } from './delivery-costs';
 import { exchangeRateField } from './exchange-rate';
+import { IMPORT_COST_CATEGORY_LABELS } from './import-consignments';
 import type { PurchaseRef } from './purchases';
 
 export const SupplierBillingDocumentTypeValues = {
@@ -77,12 +78,14 @@ export const supplierBillingPaymentStatusConfig: Record<
   PAID: { label: 'Paid', variant: 'success' },
 };
 
-export type SupplierBillingLineType = 'ITEM' | 'CHARGE' | 'DELIVERY_COST';
+export type SupplierBillingLineType = 'ITEM' | 'CHARGE' | 'DELIVERY_COST' | 'IMPORT_COST' | 'DUTY_REIMBURSEMENT';
 
 export const SUPPLIER_BILLING_LINE_TYPE_LABELS: Record<SupplierBillingLineType, string> = {
   ITEM: 'Item',
   CHARGE: 'Charge',
   DELIVERY_COST: 'Delivery Cost',
+  IMPORT_COST: 'Import Cost',
+  DUTY_REIMBURSEMENT: 'Import Duty',
 };
 
 export type SupplierBillingHoldCode =
@@ -226,8 +229,8 @@ export const supplierBillingChargeLineSchema = z.object({
 
 export type SupplierBillingChargeLineFormData = z.infer<typeof supplierBillingChargeLineSchema>;
 
-// A line settling freight or customs a goods receipt took: which one, for how much of the quantity still open, and
-// the amount invoiced for it
+// A line settling freight, insurance or customs a goods receipt took: which one, for how much of the quantity still
+// open, and the amount invoiced for it
 export function buildSupplierBillingDeliveryCostLineSchema(openQuantityOf: (receiptId: string) => number | undefined) {
   return z
     .object({
@@ -250,6 +253,15 @@ export function buildSupplierBillingDeliveryCostLineSchema(openQuantityOf: (rece
 export type SupplierBillingDeliveryCostLineFormData = z.infer<
   ReturnType<typeof buildSupplierBillingDeliveryCostLineSchema>
 >;
+
+// A line charging a cost of an import or asking back duty, picked by `cost:<id>` or `duty:<id>`
+export const supplierBillingImportLineSchema = z.object({
+  importCharge: z.string({ error: 'Pick a cost or duty' }).min(1, 'Pick a cost or duty'),
+  unitPrice: zodCurrencyField({ required: 'Amount is required', positive: true }),
+  ...lineAmountFields,
+});
+
+export type SupplierBillingImportLineFormData = z.infer<typeof supplierBillingImportLineSchema>;
 
 export const releaseSupplierBillingHoldSchema = z.object({
   reason: z
@@ -287,9 +299,15 @@ export interface SupplierBillingLine {
   goodsReceiptId: string | null;
   grNumber: string | null;
   goodsReceiptLotId: string | null;
-  // What a delivery cost line settles of what a goods receipt took, and whether it is freight or customs
+  // What a delivery cost line settles of what a goods receipt took, and whether it is freight, insurance or customs
   deliveryCostReceiptId: string | null;
   deliveryCostCategory: DeliveryCostCategory | null;
+  // The cost or duty of an import an import line charges
+  importConsignmentCostId: string | null;
+  customsDeclarationId: string | null;
+  importConsignmentId: string | null;
+  importConsignmentNumber: string | null;
+  declarationNumber: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: CurrencyValue;
@@ -453,10 +471,37 @@ export interface SupplierBillingDeliveryCostLinePayload extends SupplierBillingL
   invoicedQty: number;
 }
 
+export type SupplierBillingImportLinePayload = SupplierBillingLineAmounts &
+  (
+    | { lineType: 'IMPORT_COST'; importConsignmentCostId: string }
+    | { lineType: 'DUTY_REIMBURSEMENT'; customsDeclarationId: string }
+  );
+
 export type SupplierBillingLinePayload =
   | SupplierBillingItemLinePayload
   | SupplierBillingChargeLinePayload
-  | SupplierBillingDeliveryCostLinePayload;
+  | SupplierBillingDeliveryCostLinePayload
+  | SupplierBillingImportLinePayload;
+
+// What of imports an invoice can charge: costs its supplier bills and duty it paid customs for us
+export interface InvoiceableImports {
+  costs: {
+    importConsignmentCostId: string;
+    consignmentId: string;
+    consignmentNumber: string;
+    category: DeliveryCostCategory;
+    description: string | null;
+    amount: CurrencyValue;
+  }[];
+  duties: {
+    customsDeclarationId: string;
+    declarationNumber: string;
+    consignmentId: string;
+    consignmentNumber: string;
+    assessedAmount: CurrencyValue;
+    openAmount: CurrencyValue;
+  }[];
+}
 
 export interface UpdateSupplierBillingVars {
   invoice: SupplierBillingRef;
@@ -497,12 +542,17 @@ export interface SendSupplierBillingEmailVars {
 }
 
 // What a line of a supplier invoice is called: its item, or for a charge — a delivery cost the order did not expect —
-// what was written beside it
+// what was written beside it; for an import's cost or duty, which import it is on
 export function supplierBillingLineLabel(
-  line: Pick<SupplierBillingLine, 'inventoryItemName' | 'description' | 'deliveryCostCategory'>,
+  line: Pick<
+    SupplierBillingLine,
+    'inventoryItemName' | 'description' | 'deliveryCostCategory' | 'importConsignmentNumber' | 'declarationNumber'
+  >,
 ): string {
+  if (line.declarationNumber) return `Duty of ${line.importConsignmentNumber} · ${line.declarationNumber}`;
   if (line.deliveryCostCategory) {
-    return `${DELIVERY_COST_CATEGORY_LABELS[line.deliveryCostCategory]} · ${line.inventoryItemName}`;
+    const forWhat = line.importConsignmentNumber === null ? line.inventoryItemName : line.importConsignmentNumber;
+    return `${IMPORT_COST_CATEGORY_LABELS[line.deliveryCostCategory]} · ${forWhat}`;
   }
   if (line.inventoryItemName) return line.inventoryItemName;
   return line.description ? line.description : 'Delivery cost';

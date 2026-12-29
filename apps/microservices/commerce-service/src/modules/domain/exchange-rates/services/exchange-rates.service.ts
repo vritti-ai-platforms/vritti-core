@@ -64,6 +64,7 @@ export class ExchangeRatesDomainService {
         purchasingRateTypeId: type.id,
         salesRateTypeId: type.id,
         invoiceRateTypeId: type.id,
+        customsRateTypeId: type.id,
       });
     }
     this.logger.log(`Created exchange rate type ${type.code} (${type.id})`);
@@ -143,13 +144,19 @@ export class ExchangeRatesDomainService {
 
   // Sets the rate type each kind of document converts at
   async updateSettings(dto: UpdateExchangeRateSettingsDto): Promise<SuccessResponseDto> {
-    for (const id of new Set([dto.purchasingRateTypeId, dto.salesRateTypeId, dto.invoiceRateTypeId])) {
+    for (const id of new Set([
+      dto.purchasingRateTypeId,
+      dto.salesRateTypeId,
+      dto.invoiceRateTypeId,
+      dto.customsRateTypeId,
+    ])) {
       await this.findTypeOrThrow(id);
     }
     await this.typesRepository.saveSettings({
       purchasingRateTypeId: dto.purchasingRateTypeId,
       salesRateTypeId: dto.salesRateTypeId,
       invoiceRateTypeId: dto.invoiceRateTypeId,
+      customsRateTypeId: dto.customsRateTypeId,
     });
     this.logger.log('Updated which exchange rate type documents convert at');
     return { success: true, message: 'Rate types for documents updated.' };
@@ -243,7 +250,7 @@ export class ExchangeRatesDomainService {
         detail: `Delete the rates of "${type.name}" before deleting it.`,
       });
     }
-    const isUsed = type.usedByPurchasing || type.usedBySales || type.usedByInvoices;
+    const isUsed = type.usedByPurchasing || type.usedBySales || type.usedByInvoices || type.usedByCustoms;
     if (isUsed) {
       const { count } = await this.typesRepository.findForTable({ orderBy: [], limit: 1, offset: 0 });
       if (count > 1) {

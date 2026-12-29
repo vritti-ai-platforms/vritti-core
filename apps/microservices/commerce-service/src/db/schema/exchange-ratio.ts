@@ -31,16 +31,17 @@ export class ExchangeRatioDto implements ExchangeRatio {
 // Converts an amount in minor units of one currency into minor units of another at a ratio of their whole units; the
 // currencies' exponents differ (JPY 0, INR 2, KWD 3), so the minor units are rescaled too. Rounds half up, once
 export function convertMinorAt(minor: bigint, from: string, to: string, ratio: ExchangeRatio): bigint {
+  return BigInt(exactMinorAt(minor.toString(), from, to, ratio).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0));
+}
+
+// Converts an amount as convertMinorAt does but leaves it unrounded, for a price still to be multiplied by a quantity
+export function exactMinorAt(minor: Decimal.Value, from: string, to: string, ratio: ExchangeRatio): Decimal {
   const fromExponent = Number(resolveCurrency(from as CurrencyCode).exponent);
   const toExponent = Number(resolveCurrency(to as CurrencyCode).exponent);
-  return BigInt(
-    new Decimal(minor.toString())
-      .times(ratio.toUnits)
-      .times(new Decimal(10).pow(toExponent - fromExponent))
-      .dividedBy(ratio.fromUnits)
-      .toDecimalPlaces(0, Decimal.ROUND_HALF_UP)
-      .toFixed(0),
-  );
+  return new Decimal(minor)
+    .times(ratio.toUnits)
+    .times(new Decimal(10).pow(toExponent - fromExponent))
+    .dividedBy(ratio.fromUnits);
 }
 
 // The same ratio in its smallest whole numbers (200 : 16,650 is 4 : 333)

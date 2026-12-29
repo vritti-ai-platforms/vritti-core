@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { InvoiceableGoodsReceiptsRepository } from './repositories/invoiceable-goods-receipts.repository';
+import { InvoiceableImportsRepository } from './repositories/invoiceable-imports.repository';
 import { SupplierBillingDomainRepository } from './repositories/supplier-billing.repository';
 import { SupplierBillingCostingDomainRepository } from './repositories/supplier-billing-costing.repository';
 import { SupplierBillingHoldsDomainRepository } from './repositories/supplier-billing-holds.repository';
@@ -24,6 +25,7 @@ import { SupplierBillingPaymentsDomainService } from './services/supplier-billin
     SupplierBillingCostingDomainRepository,
     SupplierBillingPaymentsDomainRepository,
     InvoiceableGoodsReceiptsRepository,
+    InvoiceableImportsRepository,
   ],
   exports: [
     SupplierBillingDomainService,

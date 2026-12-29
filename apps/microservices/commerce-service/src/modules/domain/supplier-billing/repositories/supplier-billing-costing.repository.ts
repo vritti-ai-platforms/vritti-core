@@ -3,7 +3,7 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { type AnyColumn, and, eq, exists, inArray, isNull, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
-  type CostCategory,
+  type BilledCostCategory,
   CostSourceTypeValues,
   type ExchangeRatio,
   goodsReceiptItems,
@@ -63,7 +63,7 @@ export type ChargeLine = {
 // taken for and what it added to the stock's value
 export type DeliveryCostLine = ChargeLine & {
   settledQuantity: number;
-  category: CostCategory;
+  category: BilledCostCategory;
   goodsReceiptItemId: string;
   receiptQuantity: number;
   receiptStockValue: bigint;
@@ -203,6 +203,28 @@ export class SupplierBillingCostingDomainRepository extends PrimaryBaseRepositor
         ),
       );
     return rows as DeliveryCostLine[];
+  }
+
+  // Returns the lines of an invoice settling costs of import consignments, with its currency and rate
+  async findImportCostLines(supplierBillingId: string): Promise<(ChargeLine & { consignmentCostId: string })[]> {
+    const rows = await this.db
+      .select({
+        id: supplierBillingLines.id,
+        unitPrice: supplierBillingLines.unitPrice,
+        discountAmount: supplierBillingLines.discountAmount,
+        currencyCode: supplierBilling.currencyCode,
+        exchangeRate: supplierBilling.exchangeRate,
+        consignmentCostId: supplierBillingLines.importConsignmentCostId,
+      })
+      .from(supplierBillingLines)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
+      .where(
+        and(
+          eq(supplierBillingLines.supplierBillingId, supplierBillingId),
+          eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.IMPORT_COST),
+        ),
+      );
+    return rows as (ChargeLine & { consignmentCostId: string })[];
   }
 
   // Returns each quant a goods receipt item landed in, with the primary quantity it put into it and how much of the

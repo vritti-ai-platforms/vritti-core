@@ -14,7 +14,7 @@ import {
   Matches,
   ValidateNested,
 } from 'class-validator';
-import { CostCategoryValues } from '@/db/schema';
+import { BILLED_COST_CATEGORIES, type BilledCostCategory } from '@/db/schema';
 
 export const SupplierSelectModeValues = {
   ALL: 'all',
@@ -177,14 +177,19 @@ export class EnrollableSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   mode: typeof SupplierSelectModeValues.ENROLLABLE;
 }
 
-// The active suppliers who may bill the freight or the customs of an order besides its own supplier: those marked as a
-// carrier or as a customs agent, enrolled anywhere or not
+// The active suppliers who may bill the freight, insurance or customs of an order besides its own supplier: those
+// marked as a carrier, an insurer or a customs agent, enrolled anywhere or not
 export class BillerSuppliersSelectQueryDto extends SelectOptionsQueryDto {
   @Equals(SupplierSelectModeValues.BILLER)
   mode: typeof SupplierSelectModeValues.BILLER;
 
-  @IsIn([CostCategoryValues.FREIGHT, CostCategoryValues.CUSTOMS])
-  category: typeof CostCategoryValues.FREIGHT | typeof CostCategoryValues.CUSTOMS;
+  @IsIn(BILLED_COST_CATEGORIES)
+  category: BilledCostCategory;
+
+  // The import whose cost it is: the suppliers of its goods may bill it too
+  @IsOptional()
+  @IsUUID('7')
+  importConsignmentId?: string;
 }
 
 export const SUPPLIER_SELECT_MODES = {

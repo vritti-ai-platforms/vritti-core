@@ -1,3 +1,4 @@
+import type { ReceiptBlockersDto } from '@domain/import-consignments/dto/entity/receipt-blockers.dto';
 import type { InboundDeliveryDto } from '@domain/inbound-deliveries/dto/entity/inbound-delivery.dto';
 import type { InboundDeliveryCountsDto } from '@domain/inbound-deliveries/dto/entity/inbound-delivery-counts.dto';
 import { CreateInboundDeliveryDto } from '@domain/inbound-deliveries/dto/request/create-inbound-delivery.dto';
@@ -11,6 +12,7 @@ import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type NatsHeaders } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders } from '@vritti/platform/tenancy/nats';
+import { ImportLandingService } from '../../import-landing/services/import-landing.service';
 import { InboundDeliveriesService } from './services/inbound-deliveries-root.service';
 
 @Controller()
@@ -20,6 +22,7 @@ export class InboundDeliveriesRootController {
   constructor(
     private readonly deliveriesService: InboundDeliveriesDomainService,
     private readonly service: InboundDeliveriesService,
+    private readonly landingService: ImportLandingService,
   ) {}
 
   // Creates a planned inbound delivery of a supplier at the site
@@ -66,6 +69,13 @@ export class InboundDeliveriesRootController {
   findCounts(@Payload() data: { id: string }): Promise<InboundDeliveryCountsDto> {
     this.logger.log(`site.inboundDeliveries.findCounts — id: ${data.id}`);
     return this.deliveriesService.findCounts(data.id);
+  }
+
+  // Names what the import a delivery arrives on still needs before the delivery can be received
+  @MessagePattern({ cmd: 'site.inboundDeliveries.findReceiptBlockers' })
+  findReceiptBlockers(@Payload() data: { id: string }): Promise<ReceiptBlockersDto> {
+    this.logger.log(`site.inboundDeliveries.findReceiptBlockers — id: ${data.id}`);
+    return this.landingService.findReceiptBlockers(data.id);
   }
 
   // Deletes a planned inbound delivery without lines

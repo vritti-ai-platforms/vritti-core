@@ -1,5 +1,6 @@
 import { CUSTOMER_BILLING_FEATURE } from '@vritti/commerce-permissions/customer-billing';
 import { GOODS_RECEIPTS_FEATURE } from '@vritti/commerce-permissions/goods-receipts';
+import { IMPORT_CONSIGNMENTS_FEATURE } from '@vritti/commerce-permissions/import-consignments';
 import { INBOUND_DELIVERIES_FEATURE } from '@vritti/commerce-permissions/inbound-deliveries';
 import { SITE_INVENTORY_ITEMS } from '@vritti/commerce-permissions/inventory-items';
 import { OUTBOUND_DELIVERIES_FEATURE } from '@vritti/commerce-permissions/outbound-deliveries';
@@ -71,6 +72,14 @@ export function inboundDeliveryPath(
   delivery: { id: string; deliveryNumber: string },
 ): string | undefined {
   return paths(INBOUND_DELIVERIES_FEATURE, recordPath(delivery.deliveryNumber, delivery.id));
+}
+
+// An import consignment's page
+export function importConsignmentPath(
+  paths: FeaturePaths,
+  consignment: { id: string; consignmentNumber: string },
+): string | undefined {
+  return paths(IMPORT_CONSIGNMENTS_FEATURE, recordPath(consignment.consignmentNumber, consignment.id));
 }
 
 // A goods receipt's page; a receipt only known by its id opens by it

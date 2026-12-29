@@ -97,4 +97,8 @@ export class UpdateExchangeRateSettingsDto {
   @ApiProperty({ description: 'Rate type invoices convert at', format: 'uuid' })
   @IsUUID('7')
   invoiceRateTypeId: string;
+
+  @ApiProperty({ description: 'Rate type import duty is worked out at', format: 'uuid' })
+  @IsUUID('7')
+  customsRateTypeId: string;
 }

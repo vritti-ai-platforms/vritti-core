@@ -84,7 +84,8 @@ function noPriceReason(
 
 // Renders a supplier option for an item: its name, a preferred mark, and its price — an outside supplier's own, or for
 // one of our sites what its company's catalog charges — at the quantity ordered when the picker knows it, with the
-// range its quantity breaks span underneath and what its freight and customs bring one unit to; or why it has none
+// range its quantity breaks span underneath and what its freight, insurance and customs bring one unit to; or why it
+// has none
 export function SupplierPriceOptionRow({
   option,
   selected,

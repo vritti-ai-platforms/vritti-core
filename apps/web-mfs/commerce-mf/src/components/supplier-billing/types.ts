@@ -7,6 +7,7 @@ import type {
   CreateSupplierBillingPayload,
   InvoiceableGoodsReceipt,
   InvoiceableGoodsReceiptsParams,
+  InvoiceableImports,
   ReleaseSupplierBillingHoldVars,
   RemoveSupplierBillingLineVars,
   SendSupplierBillingEmailVars,
@@ -50,6 +51,11 @@ export type UseInvoiceableGoodsReceipts = (
 
 export type UseInvoiceableDeliveryCosts = (invoice: SupplierBillingRef) => {
   data: InvoiceableDeliveryCost[] | undefined;
+  isLoading: boolean;
+};
+
+export type UseInvoiceableImports = (invoice: SupplierBillingRef) => {
+  data: InvoiceableImports | undefined;
   isLoading: boolean;
 };
 

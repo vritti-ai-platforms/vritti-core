@@ -9,6 +9,8 @@ export { SO_CUSTOMERS } from './customers';
 export { LE_ENTITY_DETAILS } from './entity-details';
 export { ORG_EXCHANGE_RATES } from './exchange-rates';
 export { GOODS_RECEIPTS_FEATURE, LE_GOODS_RECEIPTS, SITE_GOODS_RECEIPTS } from './goods-receipts';
+export { IMPORT_CONSIGNMENTS_FEATURE, LE_IMPORT_CONSIGNMENTS } from './import-consignments';
+export { ORG_IMPORT_RULES } from './import-rules';
 export { INBOUND_DELIVERIES_FEATURE, LE_INBOUND_DELIVERIES, SITE_INBOUND_DELIVERIES } from './inbound-deliveries';
 export {
   ORG_INVENTORY_ITEMS,

@@ -1,6 +1,6 @@
 import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { CostCategory, SupplierBillingLineType } from '@/db/schema';
+import type { BilledCostCategory, SupplierBillingLineType } from '@/db/schema';
 import type { SupplierBillingLineRow } from '../../repositories/supplier-billing-lines.repository';
 import type { SupplierBillingHoldDto } from './supplier-billing-hold.dto';
 
@@ -15,9 +15,15 @@ export class SupplierBillingLineDto {
   goodsReceiptId: string | null;
   grNumber: string | null;
   goodsReceiptLotId: string | null;
-  // What a line settling a delivery cost settles, and whether it is freight or customs
+  // What a line settling a delivery cost settles, and whether it is freight, insurance or customs
   deliveryCostReceiptId: string | null;
-  deliveryCostCategory: CostCategory | null;
+  deliveryCostCategory: BilledCostCategory | null;
+  // The import consignment whose cost or duty the line charges
+  importConsignmentCostId: string | null;
+  customsDeclarationId: string | null;
+  importConsignmentId: string | null;
+  importConsignmentNumber: string | null;
+  declarationNumber: string | null;
   lotNumber: string | null;
   expiryDate: string | null;
   mrp: CurrencyAmountDto;
@@ -61,6 +67,11 @@ export class SupplierBillingLineDto {
     dto.goodsReceiptLotId = row.goodsReceiptLotId;
     dto.deliveryCostReceiptId = row.deliveryCostReceiptId;
     dto.deliveryCostCategory = row.deliveryCostCategory;
+    dto.importConsignmentCostId = row.importConsignmentCostId;
+    dto.customsDeclarationId = row.customsDeclarationId;
+    dto.importConsignmentId = row.importConsignmentId;
+    dto.importConsignmentNumber = row.importConsignmentNumber;
+    dto.declarationNumber = row.declarationNumber;
     dto.lotNumber = row.lotNumber;
     dto.expiryDate = row.expiryDate;
     dto.mrp = CurrencyAmountDto.from(row.mrp ?? 0n, leCurrencyCode);

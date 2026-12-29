@@ -93,11 +93,14 @@ export type SupplierSelectorProps<TKeys extends string = never, TClearable exten
       purchaseId: string;
     })
   | (SelectorProps<NoSelectFields, TKeys, SupplierSelectSource, NoAdditionalKeys, TClearable, SupplierSelectSort> & {
-      // The active carriers (freight) or customs agents (customs), who may bill any order's delivery cost
+      // The active carriers (freight), insurers (insurance) or customs agents (customs), who may bill the cost of any
+      // order or import
       mode: typeof SupplierPickerModeValues.BILLER;
       // Lists nothing until it is given
       category: DeliveryCostCategory | undefined;
       excludeId?: string;
+      // Also lists the suppliers whose goods are on this import
+      importConsignmentId?: string;
     })
   | (SelectorProps<
       PricedSupplierSelectFields,
@@ -285,7 +288,7 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
     );
   }
   if (props.mode === SupplierPickerModeValues.BILLER) {
-    const { mode, category, excludeId, fieldKeys, ...rest } = props;
+    const { mode, category, excludeId, importConsignmentId, fieldKeys, ...rest } = props;
     return (
       <Select<
         NoSelectFields,
@@ -300,7 +303,12 @@ export function SupplierSelector<TKeys extends string = never, TClearable extend
         {...selectorProps(BILLER_DEFAULTS, fieldKeys)}
         {...rest}
         optionsEndpoint={category ? 'commerce-api/select-api/suppliers' : undefined}
-        params={{ mode, ...(category ? { category } : {}), ...(excludeId ? { excludeIds: excludeId } : {}) }}
+        params={{
+          mode,
+          ...(category ? { category } : {}),
+          ...(excludeId ? { excludeIds: excludeId } : {}),
+          ...(importConsignmentId ? { importConsignmentId } : {}),
+        }}
       />
     );
   }

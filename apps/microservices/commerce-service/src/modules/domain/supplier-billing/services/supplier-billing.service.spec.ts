@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import type { InvoiceableGoodsReceiptsRepository } from '../repositories/invoiceable-goods-receipts.repository';
+import type { InvoiceableImportsRepository } from '../repositories/invoiceable-imports.repository';
 import type { SupplierBillingDomainRepository, SupplierBillingRow } from '../repositories/supplier-billing.repository';
 import type { SupplierBillingHoldsDomainRepository } from '../repositories/supplier-billing-holds.repository';
 import type { SupplierBillingLinesDomainRepository } from '../repositories/supplier-billing-lines.repository';
@@ -43,6 +44,7 @@ function serviceWith(repository: Record<string, jest.Mock>) {
     {} as SupplierBillingLinesDomainRepository,
     {} as SupplierBillingHoldsDomainRepository,
     {} as InvoiceableGoodsReceiptsRepository,
+    {} as InvoiceableImportsRepository,
   );
 }
 

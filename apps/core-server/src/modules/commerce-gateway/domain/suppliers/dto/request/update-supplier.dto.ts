@@ -33,4 +33,12 @@ export class UpdateSupplierDto {
   @IsOptional()
   @IsBoolean()
   isCustomsAgent?: boolean;
+
+  @ApiPropertyOptional({
+    description: 'Whether it may bill the insurance of an import, not for a site of ours',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isInsurer?: boolean;
 }

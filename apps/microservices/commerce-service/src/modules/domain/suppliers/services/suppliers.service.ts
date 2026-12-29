@@ -36,6 +36,7 @@ export class SuppliersDomainService {
     isActive: { column: suppliers.isActive, type: 'boolean' },
     isCarrier: { column: suppliers.isCarrier, type: 'boolean' },
     isCustomsAgent: { column: suppliers.isCustomsAgent, type: 'boolean' },
+    isInsurer: { column: suppliers.isInsurer, type: 'boolean' },
     inventoryItemId: {
       expression: (value, operator) => {
         const supplies = suppliesItem(suppliers.id, String(value));
@@ -67,6 +68,7 @@ export class SuppliersDomainService {
       isActive: data.isActive,
       isCarrier: data.isCarrier,
       isCustomsAgent: data.isCustomsAgent,
+      isInsurer: data.isInsurer,
     });
 
     this.logger.log(`Created supplier: ${entity.code}`);
@@ -79,7 +81,7 @@ export class SuppliersDomainService {
 
   // Creates the internal supplier of one of our sites: its party is the site's legal entity's and its code the site's
   async createInternal(
-    data: Omit<CreateSupplierDto, 'isCarrier' | 'isCustomsAgent'> & { siteId: string },
+    data: Omit<CreateSupplierDto, 'isCarrier' | 'isCustomsAgent' | 'isInsurer'> & { siteId: string },
   ): Promise<Supplier> {
     if (await this.repository.isSiteSupplier(data.siteId)) {
       throw new ConflictException({
@@ -108,8 +110,8 @@ export class SuppliersDomainService {
     return entity;
   }
 
-  // Updates a supplier's code, notes and whether it is a carrier or customs agent; an internal supplier's code is its
-  // site's and changes only with it, and it is neither
+  // Updates a supplier's code, notes and whether it is a carrier, customs agent or insurer; an internal supplier's code
+  // is its site's and changes only with it, and it is none of them
   async update(id: string, data: Omit<UpdateSupplierDto, 'id'>): Promise<SuccessResponseDto> {
     const existing = await this.findByIdOrThrow(id);
     if (data.code && data.code !== existing.code) {
@@ -122,13 +124,14 @@ export class SuppliersDomainService {
       }
       await this.assertCodeFree(data.code, id);
     }
-    if (existing.supplyingSiteId !== null && (data.isCarrier || data.isCustomsAgent)) {
+    if (existing.supplyingSiteId !== null && (data.isCarrier || data.isCustomsAgent || data.isInsurer)) {
       throw new BadRequestException({
         label: 'A Site of Ours',
-        detail: 'One of our own sites sends no invoice for freight or customs, so it is no carrier or customs agent.',
+        detail:
+          'One of our own sites sends no invoice for freight, customs or insurance, so it is no carrier, customs agent or insurer.',
         errors: [
           {
-            field: data.isCarrier ? 'isCarrier' : 'isCustomsAgent',
+            field: data.isCarrier ? 'isCarrier' : data.isCustomsAgent ? 'isCustomsAgent' : 'isInsurer',
             message: 'Not for a site of ours',
           },
         ],

@@ -20,10 +20,13 @@ import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import { NumberKindValues, numberFormatCodes } from '@vritti/api-sdk/identifiers';
 import { computedAdditional, type SelectPageOptions, type SelectQueryResult } from '@vritti/api-sdk/select';
 import {
+  type BilledCostCategory,
   billsDeliveryCost,
   blockedForEvery,
-  type CostCategory,
   hasSourcingRule,
+  importConsignmentLines,
+  inboundDeliveries,
+  inboundDeliveryLines,
   isPreferredSupplierAt,
   otherThanSite,
   type PartyType,
@@ -97,7 +100,9 @@ export type SupplierSelectFilters = {
   // The only sites of ours that may be listed, among the outside suppliers; every one when left out
   supplyingSiteIds?: string[];
   // Lists only those who may bill this cost of an order besides its supplier; one already picked is still found
-  billsCategory?: CostCategory;
+  billsCategory?: BilledCostCategory;
+  // Beside them, lists the suppliers whose goods are on this import consignment
+  suppliesImportId?: string;
   // Leaves out the suppliers the purchasing organization or legal entity has enrolled, active or not
   notEnrolledIn?: { purchasingOrganizationId: string } | { legalEntityId: string };
 };
@@ -202,11 +207,31 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       conditions: [
         ...this.supplierConditions(filters),
         ...(query.values ? [] : this.listedConditions(filters)),
-        ...(filters.billsCategory && !query.values ? [billsDeliveryCost(filters.billsCategory)] : []),
+        ...(filters.billsCategory && !query.values
+          ? [this.billsCost(filters.billsCategory, filters.suppliesImportId)]
+          : []),
       ],
       searchKeys: ['displayName', 'code'],
       orderBy: { default: 'displayName', allowed: { displayName: parties.displayName, code: suppliers.code } },
     };
+  }
+
+  // Matches the suppliers who may bill a cost: those marked for it and, for a cost of an import, those of its goods
+  private billsCost(category: BilledCostCategory, importConsignmentId: string | undefined): SQL {
+    const marked = billsDeliveryCost(category);
+    if (!importConsignmentId) return marked;
+    const suppliesGoods = this.db
+      .select({ id: importConsignmentLines.id })
+      .from(importConsignmentLines)
+      .innerJoin(inboundDeliveryLines, eq(inboundDeliveryLines.id, importConsignmentLines.inboundDeliveryLineId))
+      .innerJoin(inboundDeliveries, eq(inboundDeliveries.id, inboundDeliveryLines.inboundDeliveryId))
+      .where(
+        and(
+          eq(importConsignmentLines.consignmentId, importConsignmentId),
+          eq(inboundDeliveries.supplierId, suppliers.id),
+        ),
+      );
+    return or(marked, exists(suppliesGoods)) as SQL;
   }
 
   // The fields every supplier picker may return

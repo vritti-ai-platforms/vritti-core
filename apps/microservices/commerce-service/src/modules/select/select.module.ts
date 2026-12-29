@@ -1,5 +1,6 @@
 import { CategoriesDomainModule } from '@domain/categories/categories.module';
 import { ExchangeRatesDomainModule } from '@domain/exchange-rates/exchange-rates.module';
+import { ImportRulesDomainModule } from '@domain/import-rules/import-rules.module';
 import { InboundDeliveriesDomainModule } from '@domain/inbound-deliveries/inbound-deliveries.module';
 import { InventoryItemLotsDomainModule } from '@domain/inventory-item-lots/inventory-item-lots.module';
 import { InventoryItemMrpsDomainModule } from '@domain/inventory-item-mrps/inventory-item-mrps.module';
@@ -78,6 +79,7 @@ import { UnitPickersService } from './services/unit-pickers.service';
     PropertiesDomainModule,
     StorageTypesDomainModule,
     ExchangeRatesDomainModule,
+    ImportRulesDomainModule,
     PackagingTypesDomainModule,
     PriceExclusionGroupsDomainModule,
     PriceListsDomainModule,

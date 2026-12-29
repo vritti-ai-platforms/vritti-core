@@ -1,6 +1,6 @@
 // What a delivery cost is for, how it is charged and how one amount for a whole order is shared over its lines, as
 // commerce-service names them
-export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', CUSTOMS: 'CUSTOMS' } as const;
+export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', INSURANCE: 'INSURANCE', CUSTOMS: 'CUSTOMS' } as const;
 export type DeliveryCostCategory = (typeof DeliveryCostCategoryValues)[keyof typeof DeliveryCostCategoryValues];
 
 export const DeliveryCostCalculationValues = {

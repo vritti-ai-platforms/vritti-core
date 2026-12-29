@@ -3,6 +3,7 @@ import { CommerceGatewayServicesModule } from './commerce-gateway-services.modul
 import { LeCustomerBillingGatewayController } from './le-api/customer-billing/le-customer-billing-gateway.controller';
 import { LeEntityDetailsGatewayController } from './le-api/entity-details/entity-details-gateway.controller';
 import { LeGoodsReceiptsGatewayController } from './le-api/goods-receipts/goods-receipts-gateway.controller';
+import { ImportConsignmentsGatewayController } from './le-api/import-consignments/import-consignments-gateway.controller';
 import { LeInboundDeliveriesGatewayController } from './le-api/inbound-deliveries/inbound-deliveries-gateway.controller';
 import { LeInventoryItemPricesGatewayController } from './le-api/inventory-items/inventory-item-prices-gateway.controller';
 import { LeInventoryItemsGatewayController } from './le-api/inventory-items/inventory-items-gateway.controller';
@@ -14,6 +15,7 @@ import { CategoriesGatewayController } from './org-api/categories/categories-gat
 import { CompaniesGatewayController } from './org-api/companies/companies-gateway.controller';
 import { OrgCustomerBillingGatewayController } from './org-api/customer-billing/org-customer-billing-gateway.controller';
 import { ExchangeRatesGatewayController } from './org-api/exchange-rates/exchange-rates-gateway.controller';
+import { ImportRulesGatewayController } from './org-api/import-rules/import-rules-gateway.controller';
 import { InventoryItemsGatewayController as OrgInventoryItemsGatewayController } from './org-api/inventory-items/inventory-items-gateway.controller';
 import { OrgOfferingsGatewayController } from './org-api/offerings/offerings-gateway.controller';
 import { PackagingTypesGatewayController } from './org-api/packaging-types/packaging-types-gateway.controller';
@@ -79,6 +81,7 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     OrgInventoryItemsGatewayController,
     OrgOfferingsGatewayController,
     ExchangeRatesGatewayController,
+    ImportRulesGatewayController,
     PackagingTypesGatewayController,
     PaymentTermsGatewayController,
     PeopleGatewayController,
@@ -99,6 +102,7 @@ import { SoCustomersGatewayController } from './so-api/customers/customers-gatew
     LeCustomerBillingGatewayController,
     LeEntityDetailsGatewayController,
     LeGoodsReceiptsGatewayController,
+    ImportConsignmentsGatewayController,
     LeInboundDeliveriesGatewayController,
     LeInventoryItemPricesGatewayController,
     LeInventoryItemsGatewayController,

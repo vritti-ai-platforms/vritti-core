@@ -12,6 +12,7 @@ export class SupplierItemDto {
   inventoryItemName: string;
   supplierItemCode: string | null;
   supplierItemName: string | null;
+  originCountryCode: string | null;
   uomId: string;
   uomSymbol: string;
   // The least the supplier sells per order, in the item's unit
@@ -32,6 +33,7 @@ export class SupplierItemDto {
     dto.inventoryItemName = itemName ?? '';
     dto.supplierItemCode = entity.supplierItemCode ?? null;
     dto.supplierItemName = entity.supplierItemName ?? null;
+    dto.originCountryCode = entity.originCountryCode;
     dto.uomId = entity.uomId;
     dto.uomSymbol = uomSymbol;
     dto.minOrderQuantity = entity.minOrderQuantity ?? null;
@@ -122,6 +124,7 @@ export class SupplierDto {
   isActive: boolean;
   isCarrier: boolean;
   isCustomsAgent: boolean;
+  isInsurer: boolean;
   createdAt: string;
   updatedAt: string;
 
@@ -138,6 +141,7 @@ export class SupplierDto {
     dto.isActive = entity.isActive;
     dto.isCarrier = entity.isCarrier;
     dto.isCustomsAgent = entity.isCustomsAgent;
+    dto.isInsurer = entity.isInsurer;
     dto.createdAt = entity.createdAt.toISOString();
     dto.updatedAt = entity.updatedAt.toISOString();
     return dto;

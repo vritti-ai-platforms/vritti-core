@@ -42,7 +42,7 @@ interface AddDeliveryCostFormProps {
   onCancel: () => void;
 }
 
-// Adds freight or customs agreed with the supplier, for everything ordered from it or for one of its items
+// Adds freight, insurance or customs agreed with the supplier, for everything ordered from it or for one of its items
 export const AddDeliveryCostForm: React.FC<AddDeliveryCostFormProps> = ({
   supplierId,
   currencyCode,
@@ -93,7 +93,7 @@ export const AddDeliveryCostForm: React.FC<AddDeliveryCostFormProps> = ({
           <Select
             name="category"
             label="Cost"
-            placeholder="Freight or customs"
+            placeholder="e.g. Freight"
             options={DELIVERY_COST_CATEGORY_OPTIONS}
             onChange={() => form.resetField('payeeSupplierId')}
           />

@@ -1,6 +1,11 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { CostCategory, CostDistributionMethod, DeliveryCostCalculation, MissingCostBasis } from '@/db/schema';
+import type {
+  BilledCostCategory,
+  CostDistributionMethod,
+  DeliveryCostCalculation,
+  MissingCostBasis,
+} from '@/db/schema';
 import type {
   DeliveryCostReceiptView,
   DeliveryCostShareView,
@@ -74,7 +79,7 @@ export class PurchaseOrderDeliveryCostDto {
   // The line the cost is for; null when it is for every line that has none of its own
   purchaseOrderItemId: string | null;
   itemName: string | null;
-  category: CostCategory;
+  category: BilledCostCategory;
   calculation: DeliveryCostCalculation;
   wholeOrder: boolean;
   distribution: CostDistributionMethod | null;
@@ -144,11 +149,12 @@ export class PurchaseOrderDeliveryCostDto {
   }
 }
 
-// An order's goods, its freight and customs apart from them, and all three together; an amount is null while part of it
-// can't be worked out
+// An order's goods, its freight, insurance and customs apart from them, and all of it together; an amount is null while
+// part of it can't be worked out
 export class PurchaseOrderDeliveryCostsDto {
   goodsAmount: CurrencyAmountDto;
   freightAmount: CurrencyAmountDto | null;
+  insuranceAmount: CurrencyAmountDto | null;
   customsAmount: CurrencyAmountDto | null;
   totalAmount: CurrencyAmountDto | null;
   missing: MissingDeliveryCostBasisDto[];

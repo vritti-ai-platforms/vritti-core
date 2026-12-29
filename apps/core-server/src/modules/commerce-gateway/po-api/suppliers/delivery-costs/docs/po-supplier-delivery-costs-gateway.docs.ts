@@ -10,7 +10,7 @@ export function ApiAddPoSupplierDeliveryCost() {
     ApiOperation({
       summary: 'Add a supplier delivery cost',
       description:
-        "Adds freight or customs the purchasing organization agreed with the supplier (SAP's planned delivery costs): a fixed amount on each line or once for the whole order, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods, with optional breaks, for everything ordered from the supplier or for one of its items, from a day on in one order currency. The same cost already running ends the day before. Purchase orders to the supplier copy the costs in force on their order date.",
+        "Adds freight, insurance or customs the purchasing organization agreed with the supplier (SAP's planned delivery costs): a fixed amount on each line or once for the whole order, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods, with optional breaks, for everything ordered from the supplier or for one of its items, from a day on in one order currency. The same cost already running ends the day before. Purchase orders to the supplier copy the costs in force on their order date.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiBody({ type: AddSupplierDeliveryCostDto }),
@@ -47,7 +47,7 @@ export function ApiFindPoSupplierDeliveryCostsTable() {
     ApiOperation({
       summary: "List a supplier's delivery costs",
       description:
-        "Returns one page of the freight and customs agreed with the supplier in the purchasing organization, newest first, each with its breaks, by the user's saved table state.",
+        "Returns one page of the freight, insurance and customs agreed with the supplier in the purchasing organization, newest first, each with its breaks, by the user's saved table state.",
     }),
     ApiParam({ name: 'id', description: 'Supplier ID' }),
     ApiResponse({ status: 200, type: SupplierDeliveryCostTableResponseDto }),

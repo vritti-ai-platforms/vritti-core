@@ -18,8 +18,8 @@ import {
 import { type CommandOptions, useSupplierCommand } from './command';
 import { PO_SUPPLIER_DELIVERY_COSTS_TABLE_KEY } from './keys';
 
-// Fetches the freight and customs agreed with a supplier in the purchasing organization; self-gates on the delivery
-// costs view permission
+// Fetches the freight, insurance and customs agreed with a supplier in the purchasing organization; self-gates on the
+// delivery costs view permission
 export function useSupplierDeliveryCostsTable(supplierId: string) {
   const { available } = usePermission(PO_SUPPLIERS.deliveryCosts.view);
   return useQuery<SupplierDeliveryCostsTableResponse, AxiosError>({

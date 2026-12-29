@@ -43,6 +43,7 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
       isActive: true,
       isCarrier: false,
       isCustomsAgent: false,
+      isInsurer: false,
     },
   });
 
@@ -122,6 +123,13 @@ export const AddSupplierDialog: React.FC<AddSupplierDialogProps> = ({ onSuccess,
                 name="isCustomsAgent"
                 label="Customs Agent"
                 description="Can bill the customs of orders from other suppliers"
+              />
+            )}
+            {!isSite && (
+              <Switch
+                name="isInsurer"
+                label="Insurer"
+                description="Can bill the insurance of goods from other suppliers"
               />
             )}
             <div className="sm:col-span-2">

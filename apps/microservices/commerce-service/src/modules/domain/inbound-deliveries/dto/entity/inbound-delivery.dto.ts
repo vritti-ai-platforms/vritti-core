@@ -1,4 +1,4 @@
-import type { InboundDeliverySource, InboundDeliveryStatus, PurchaseRef } from '@/db/schema';
+import type { ImportConsignmentStatus, InboundDeliverySource, InboundDeliveryStatus, PurchaseRef } from '@/db/schema';
 import type { InboundDeliveryRow } from '../../repositories/inbound-deliveries.repository';
 
 export class InboundDeliveryDto {
@@ -25,6 +25,9 @@ export class InboundDeliveryDto {
   canCancel: boolean;
   canDelete: boolean;
   canReceive: boolean;
+  importConsignmentId: string | null;
+  importConsignmentNumber: string | null;
+  importConsignmentStatus: ImportConsignmentStatus | null;
   createdAt: string;
   updatedAt: string;
 
@@ -53,6 +56,9 @@ export class InboundDeliveryDto {
     dto.canCancel = row.canCancel;
     dto.canDelete = row.canDelete;
     dto.canReceive = row.canReceive;
+    dto.importConsignmentId = row.importConsignmentId;
+    dto.importConsignmentNumber = row.importConsignmentNumber;
+    dto.importConsignmentStatus = row.importConsignmentStatus;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
     return dto;

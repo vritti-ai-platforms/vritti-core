@@ -205,11 +205,11 @@ none).
   (stock on hand valued from the latest receipts back, read from the change log) and lowest value (the lower of the
   book value and the last receipt price). A run reports beside the book value; it changes no price and posts nothing.
 
-## Delivery Costs (freight and customs)
+## Delivery Costs (freight, insurance and customs)
 
-Freight and customs agreed before an order are SAP's **planned delivery costs**; a charge an invoice adds that the order
-did not expect is an **unplanned delivery cost**. A cost on stock has one of four fixed categories (`cost_category`:
-ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization list of cost categories.
+Freight, insurance and customs agreed before an order are SAP's **planned delivery costs**; a charge an invoice adds that the order
+did not expect is an **unplanned delivery cost**. A cost on stock has one of five fixed categories (`cost_category`:
+ITEM, FREIGHT, INSURANCE, CUSTOMS, UNPLANNED_DELIVERY_COST; an order plans freight, insurance and customs, `BILLED_COST_CATEGORIES`) — there is no organization list of cost categories.
 
 - **Supplier terms** (`supplier_delivery_costs`, breaks in `supplier_delivery_cost_scales`): per purchasing organization,
   for everything ordered from the supplier or for one supplier item (the item's wins over the supplier's for the same
@@ -219,7 +219,8 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
   one currency, dated, optionally paid to another supplier. A new term ends the same one already running the day
   before.
 - **Who bills it** (`payee_supplier_id`): the supplier of the goods, or another supplier marked for it —
-  `suppliers.is_carrier` for freight, `is_customs_agent` for customs; both may be set, neither on one of our own sites.
+  `suppliers.is_carrier` for freight, `is_insurer` for insurance, `is_customs_agent` for customs; any may be set, none
+  on one of our own sites.
   `billsDeliveryCost(category)` in `db/schema/delivery-costs.ts` is the only definition, read by the services and by the
   `biller` mode of `select-api/suppliers` (enrolled anywhere or not). Checked when it changes: whoever bills a cost
   already stays, and a term copied onto an order keeps its biller.
@@ -237,11 +238,48 @@ ITEM, FREIGHT, CUSTOMS, UNPLANNED_DELIVERY_COST) — there is no organization li
   weight is added, Work Out Again counts it.
 - **Goods receipt**: each receipt takes its lines' shares in proportion to what the line has received
   (`purchase_order_delivery_cost_receipts`), adds them to the stock value through `ItemValuationDomainService` and books
-  them on the batches as FREIGHT or CUSTOMS. That row is what is owed, to whom, until an invoice settles it.
+  them on the batches as FREIGHT, INSURANCE or CUSTOMS. That row is what is owed, to whom, until an invoice settles it.
 - **Invoice**: a `DELIVERY_COST` line names such a row and a quantity; posting marks it settled and only the difference
   between the invoiced amount and what the receipt took moves stock. A `CHARGE` line stays one untyped amount.
 - The maths (`deliveryCostShares`, `deliveryCostSharesIn` across currencies, `deliveryCostRateAt`,
   `deliveryCostReceived`) and the entry checks are in `db/schema/delivery-cost-math.ts` — never re-implement them.
+
+## Imports (duty and customs)
+
+Goods from abroad are their own process, not a freight cost with customs as its supplier. **Customs is never a
+supplier**: what it charges is on a customs declaration.
+
+- **Import rules** (organization, feature **Import Rules**; nothing about a country is in code): `import_charges` in the
+  order a country works them out (`sequence`; on the customs value, on earlier charges through `import_charge_bases`, or
+  both; `is_recoverable` = never in stock), `import_tariffs` (longest matching commodity code → its country of origin →
+  the latest that has started) and `import_value_rules` (whether freight and insurance count, and the percentage of the
+  goods assumed for one that is not known).
+- **Import consignment** (`import_consignments`, legal entity, feature **Import Consignments**): whole announced inbound
+  deliveries of one site that go through customs together (`import_consignment_lines`, one per delivery line). While a
+  delivery is on one its lines stay as they are. Under DDP the supplier imports the goods, so there is none.
+- **Its own costs** (`import_consignment_costs`): FREIGHT, INSURANCE and CUSTOMS (the clearance fee), each billed by who
+  is marked for it or a supplier of the goods (`biller` picker with `importConsignmentId`), in any currency at a rate it
+  keeps (the purchasing rate unless given). The consignment bears customs instead
+  of the order's delivery costs, and freight or insurance too once it has a cost of its own for it
+  (`ImportWorkingsDomainService.borneBy`); until then the order's counts in the customs value and lands on stock.
+- **Customs declaration** (`customs_declarations` with lines and charges): a draft starts from what the rules work out;
+  goods are converted at the customs rate type unless customs' own rate is entered;
+  the customs value and each charge can be entered as customs assessed them. Posting clears the consignment. A later
+  assessment is an amendment that supersedes the posted one; a posted one never changes. Paid by us (`paid_on`) or by a
+  customs agent, who bills it.
+- **On stock** (`import_landed_costs`, what each receipt item took of the duty and of each cost): a goods receipt takes
+  its part of the estimate, or of the assessment once posted, and is refused naming what is missing while any of it is
+  not known. `ImportLandingService.reconcile` works it out again and moves only the difference, booked under
+  `IMPORT_CONSIGNMENT`: call it after every write that changes a cost, a declaration or what a consignment carries.
+- **At the site** there are no import screens: the inbound delivery shows its import's status, and
+  `GET {site,le}/inbound-deliveries/:id/receipt-blockers` names what a goods receipt of it would be refused for
+  (`ImportLandingService.findReceiptBlockers`, the same check the receipt makes).
+- **Activity**: the consignment's writes are recorded in its legal-entity API services, rule changes in
+  `organization/import-rules`; costs and declarations are recorded on their consignment.
+- **Invoices**: an `IMPORT_COST` line settles one cost in full (`invoiced_value`; stock takes the difference), a
+  `DUTY_REIMBURSEMENT` line asks back duty an agent paid, up to what customs charged, and moves no stock.
+- The maths is in `db/schema/import-charge-math.ts` and `import-working-math.ts` (`workOutImport`): amounts in the legal
+  entity's currency, `null` = not known, never 0. Never re-implement it.
 
 ## How a Supplier Is Bought From
 
@@ -305,8 +343,8 @@ turn it into the ratio (`ratioOfRate` / `rateOfRatio` in commerce-mf `utils/exch
   once); rates compare with `sameExchangeRatio`. Never multiply by a rate.
 - **Organization rates** (feature **Exchange Rates**): `exchange_rate_types` (two-way or as entered only; an optional
   reference currency every rate is kept against), `exchange_rates` (type, pair, ratio, `valid_from` — it holds until a
-  later one starts, there is no end date) and `exchange_rate_settings` (the rate type purchasing, sales and invoices
-  each convert at; the organization's first type fills all three). There are no spreads, per-pair ratios or quotation
+  later one starts, there is no end date) and `exchange_rate_settings` (the rate type purchasing, sales, invoices
+  and customs each convert at; the organization's first type fills all four). There are no spreads, per-pair ratios or quotation
   settings: each type's rates are entered directly and a ratio reads both ways exactly.
 - **Forms start from it**: every rate field on a purchasing or invoice form starts from the rate in force on the
   document's date (`useProposedExchangeRate(s)` → `GET commerce-api/select-api/exchange-ratio`) until another is typed;

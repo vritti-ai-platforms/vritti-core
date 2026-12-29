@@ -458,10 +458,39 @@ export function ApiExchangeRatioLookup() {
     ApiOperation({
       summary: 'Look up an exchange rate',
       description:
-        "Returns what one currency is worth in another on a day for a kind of document — purchasing, sales or an invoice — as two whole numbers, from the organization's exchange rates: the latest rate that has started, of the rate type that kind of document converts at. The ratio is null when it keeps no rate for them. New orders and invoices start from it.",
+        "Returns what one currency is worth in another on a day for a kind of document — purchasing, sales, an invoice or customs — as two whole numbers, from the organization's exchange rates: the latest rate that has started, of the rate type that kind of document converts at. The ratio is null when it keeps no rate for them. New orders and invoices start from it.",
     }),
     ApiResponse({ status: 200, type: ExchangeRatioLookupResponseDto }),
     ApiResponse({ status: 400, description: 'Unknown usage or currency, or a bad date.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiImportableInboundDeliveriesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get select options of the deliveries an import can carry',
+      description:
+        "Returns paginated options of a site's inbound deliveries announced by outside suppliers that nothing was received of and that are on no import consignment: value id, label deliveryNumber, description the supplier's name, ordered by the date expected.",
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({ name: 'siteId', description: 'The site the deliveries arrive at', required: true }),
+    ApiResponse({ status: 200, description: 'Paginated inbound delivery options.' }),
+    ApiResponse({ status: 401, description: 'Unauthorized.' }),
+  );
+}
+
+export function ApiImportChargesSelect() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get import charge select options',
+      description:
+        'Returns paginated options of the import charges in the order each country works them out: value id, label name, description countryCode or code.',
+    }),
+    ...BASE_SELECT_QUERIES,
+    ApiQuery({ name: 'countryCode', description: 'Only the charges of this country', required: false }),
+    ApiQuery({ name: 'excludeId', description: 'A charge to leave out', required: false }),
+    ApiResponse({ status: 200, description: 'Paginated import charge options.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );
 }

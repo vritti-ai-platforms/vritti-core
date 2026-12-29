@@ -1,5 +1,5 @@
 import { Alert } from '@vritti/quantum-ui/Alert';
-import { Badge } from '@vritti/quantum-ui/Badge';
+import { Badge, type BadgeProps } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
@@ -13,7 +13,6 @@ import {
   DELIVERY_COST_CATEGORY_LABELS,
   DeliveryCostCalculationValues,
   type DeliveryCostCategory,
-  DeliveryCostCategoryValues,
   type DeliveryCostReceipt,
   isPerUnitDeliveryCost,
   type PurchaseOrderDeliveryCost,
@@ -51,8 +50,15 @@ function sourceOf(cost: PurchaseOrderDeliveryCost): string {
   return cost.isChanged ? "From the supplier's terms, changed on this order" : "From the supplier's terms";
 }
 
-// The order's freight and customs apart from its goods: each cost with what every line takes of it, what goods
-// receipts have taken and who is owed it, and what invoices have settled. Costs change while the order's lines can
+const CATEGORY_BADGES: Record<DeliveryCostCategory, BadgeProps['variant']> = {
+  FREIGHT: 'info',
+  INSURANCE: 'secondary',
+  CUSTOMS: 'warning',
+};
+
+// The order's freight, insurance and customs apart from its goods: each cost with what every line takes of it, what
+// goods receipts have taken and who is owed it, and what invoices have settled. Costs change while the order's lines
+// can
 export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, purchaseOrder }) => {
   const fmt = useFormatters();
   const confirm = useConfirm();
@@ -100,9 +106,10 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
       )}
       {data && (
         <Card>
-          <CardContent className="grid grid-cols-2 gap-6 pt-6 md:grid-cols-4">
+          <CardContent className="grid grid-cols-2 gap-6 pt-6 md:grid-cols-5">
             <DetailField label="Goods" type="currency" value={data.goodsAmount} />
             <CostAmountField label="Freight" value={data.freightAmount} />
+            <CostAmountField label="Insurance" value={data.insuranceAmount} />
             <CostAmountField label="Customs" value={data.customsAmount} />
             <CostAmountField
               label="Total"
@@ -126,7 +133,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
               description={
                 isInternal
                   ? INTERNAL_ORDER_TIP
-                  : 'Freight and customs agreed with the supplier are added when the order is made. Add one here when this order differs.'
+                  : 'Freight, insurance and customs agreed with the supplier are added when the order is made. Add one here when this order differs.'
               }
             />
           )}
@@ -135,7 +142,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
               <div className="flex items-start justify-between gap-4">
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={cost.category === DeliveryCostCategoryValues.FREIGHT ? 'info' : 'warning'}>
+                    <Badge variant={CATEGORY_BADGES[cost.category]}>
                       {DELIVERY_COST_CATEGORY_LABELS[cost.category]}
                     </Badge>
                     <span className="font-medium">
@@ -273,7 +280,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ binding, pur
         handle={addDialog}
         icon={Truck}
         title="Add Delivery Cost"
-        description="Freight or customs for this order, apart from the price of its goods."
+        description="Freight, insurance or customs for this order, apart from the price of its goods."
         content={(close) => (
           <AddDeliveryCostDialog binding={binding} purchaseOrder={purchaseOrder} onSuccess={close} onCancel={close} />
         )}

@@ -4,6 +4,7 @@ import type {
   InboundDeliveryCounts,
   InboundDeliveryData,
   InboundDeliveryLinesTableResponse,
+  ReceiptBlockers,
 } from '@/schemas/inbound-deliveries';
 
 // Fetches the inbound deliveries of the legal entity's sites for the data table
@@ -26,4 +27,9 @@ export function getInboundDeliveryLinesTable(id: string): Promise<InboundDeliver
   return axios
     .get<InboundDeliveryLinesTableResponse>(`commerce-api/le/inbound-deliveries/${id}/lines/table`)
     .then((r) => r.data);
+}
+
+// Fetches what the import a delivery arrives on still needs before the delivery can be received
+export function getReceiptBlockers(id: string): Promise<ReceiptBlockers> {
+  return axios.get<ReceiptBlockers>(`commerce-api/le/inbound-deliveries/${id}/receipt-blockers`).then((r) => r.data);
 }

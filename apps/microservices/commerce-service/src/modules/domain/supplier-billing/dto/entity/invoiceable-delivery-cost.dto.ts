@@ -1,13 +1,13 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { CostCategory } from '@/db/schema';
+import type { BilledCostCategory } from '@/db/schema';
 import type { DeliveryCostReceiptRow } from '../../repositories/supplier-billing-lines.repository';
 
-// What a goods receipt took of freight or customs that an invoice can settle: for which item on which receipt and
-// order, and how much of its quantity and amount no invoice has settled yet
+// What a goods receipt took of freight, insurance or customs that an invoice can settle: for which item on which
+// receipt and order, and how much of its quantity and amount no invoice has settled yet
 export class InvoiceableDeliveryCostDto {
   deliveryCostReceiptId: string;
-  category: CostCategory;
+  category: BilledCostCategory;
   purchaseOrderId: string;
   poNumber: string;
   grNumber: string;

@@ -13,9 +13,11 @@ import { relations } from '@/db/schema/relations';
 import { ClientsModule } from './common/clients/clients.module';
 import { RlsInterceptor } from './common/interceptors/rls.interceptor';
 import { validate } from './config/env.validation';
+import { LeActivitiesModule } from './modules/legal-entity/activities/activities.module';
 import { LeCustomerBillingModule } from './modules/legal-entity/customer-billing/customer-billing.module';
 import { LeEntityDetailsModule } from './modules/legal-entity/entity-details/entity-details.module';
 import { LeGoodsReceiptsModule } from './modules/legal-entity/goods-receipts/goods-receipts.module';
+import { LeImportConsignmentsModule } from './modules/legal-entity/import-consignments/import-consignments.module';
 import { LeInboundDeliveriesModule } from './modules/legal-entity/inbound-deliveries/inbound-deliveries.module';
 import { LeInventoryItemsModule } from './modules/legal-entity/inventory-items/inventory-items.module';
 import { LePurchaseOrdersModule } from './modules/legal-entity/purchase-orders/purchase-orders.module';
@@ -27,6 +29,7 @@ import { OrgCategoriesModule } from './modules/organization/categories/categorie
 import { OrgCheckoutsModule } from './modules/organization/checkouts/checkouts.module';
 import { OrgCompaniesModule } from './modules/organization/companies/companies.module';
 import { OrgExchangeRatesModule } from './modules/organization/exchange-rates/exchange-rates.module';
+import { OrgImportRulesModule } from './modules/organization/import-rules/import-rules.module';
 import { OrgIntercompanyBalancesModule } from './modules/organization/intercompany-balances/intercompany-balances.module';
 import { OrgInventoryItemsModule } from './modules/organization/inventory-items/inventory-items.module';
 import { OrgLegalEntityPartiesModule } from './modules/organization/legal-entity-parties/legal-entity-parties.module';
@@ -183,6 +186,7 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgActivitiesModule,
     UserActivitiesModule,
     OrgExchangeRatesModule,
+    OrgImportRulesModule,
     OrgPackagingTypesModule,
     OrgTransportDocumentRulesModule,
     OrgPricingModule,
@@ -206,10 +210,12 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     LePurchaseOrdersModule,
     LeGoodsReceiptsModule,
     LeInboundDeliveriesModule,
+    LeImportConsignmentsModule,
     SiteInventoryItemsModule,
     SitePurchaseOrdersModule,
     SitePurchasesModule,
     SiteActivitiesModule,
+    LeActivitiesModule,
     PoInventoryItemsModule,
     PoPurchasesModule,
     PoActivitiesModule,

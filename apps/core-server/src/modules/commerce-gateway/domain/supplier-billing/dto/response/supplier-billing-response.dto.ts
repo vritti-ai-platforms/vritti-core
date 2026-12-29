@@ -1,5 +1,9 @@
 import { ExchangeRatioDto } from '@commerce/purchase-orders/dto/request/exchange-ratio.dto';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
+import {
+  type DeliveryCostCategory,
+  DeliveryCostCategoryValues,
+} from '@commerce/supplier-delivery-costs/delivery-cost-values';
 import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -31,12 +35,20 @@ export const SupplierBillingSourceValues = {
 export const SUPPLIER_BILLING_PAYMENT_STATUSES = ['UNPAID', 'PARTIAL', 'PAID'] as const;
 export type SupplierBillingPaymentStatus = (typeof SUPPLIER_BILLING_PAYMENT_STATUSES)[number];
 
-export const SUPPLIER_BILLING_LINE_TYPES = ['ITEM', 'CHARGE', 'DELIVERY_COST'] as const;
+export const SUPPLIER_BILLING_LINE_TYPES = [
+  'ITEM',
+  'CHARGE',
+  'DELIVERY_COST',
+  'IMPORT_COST',
+  'DUTY_REIMBURSEMENT',
+] as const;
 export type SupplierBillingLineType = (typeof SUPPLIER_BILLING_LINE_TYPES)[number];
 export const SupplierBillingLineTypeValues = {
   ITEM: 'ITEM',
   CHARGE: 'CHARGE',
   DELIVERY_COST: 'DELIVERY_COST',
+  IMPORT_COST: 'IMPORT_COST',
+  DUTY_REIMBURSEMENT: 'DUTY_REIMBURSEMENT',
 } as const satisfies Record<SupplierBillingLineType, SupplierBillingLineType>;
 
 export const SUPPLIER_BILLING_HOLD_CODES = [
@@ -137,11 +149,34 @@ export class SupplierBillingLineResponseDto {
   deliveryCostReceiptId: string | null;
 
   @ApiPropertyOptional({
-    description: 'Whether a DELIVERY_COST line settles freight or customs',
-    enum: ['FREIGHT', 'CUSTOMS'],
+    description: 'What a DELIVERY_COST or IMPORT_COST line settles: freight, insurance or customs',
+    enum: Object.values(DeliveryCostCategoryValues),
     nullable: true,
   })
-  deliveryCostCategory: 'FREIGHT' | 'CUSTOMS' | null;
+  deliveryCostCategory: DeliveryCostCategory | null;
+
+  @ApiPropertyOptional({
+    description: 'Cost of an import consignment an IMPORT_COST line settles',
+    type: String,
+    nullable: true,
+  })
+  importConsignmentCostId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Customs declaration whose duty a DUTY_REIMBURSEMENT line asks back',
+    type: String,
+    nullable: true,
+  })
+  customsDeclarationId: string | null;
+
+  @ApiPropertyOptional({ description: 'Import consignment of that cost or duty', type: String, nullable: true })
+  importConsignmentId: string | null;
+
+  @ApiPropertyOptional({ description: 'Number of that import consignment', type: String, nullable: true })
+  importConsignmentNumber: string | null;
+
+  @ApiPropertyOptional({ description: 'Number of that customs declaration', type: String, nullable: true })
+  declarationNumber: string | null;
 
   @ApiPropertyOptional({ description: "Batch number, the receipt lot's", type: String, nullable: true })
   lotNumber: string | null;

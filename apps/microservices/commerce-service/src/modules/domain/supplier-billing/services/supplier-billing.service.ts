@@ -19,6 +19,7 @@ import {
   type SupplierBilling,
   type SupplierBillingDocumentType,
   SupplierBillingDocumentTypeValues,
+  type SupplierBillingLine,
   SupplierBillingLineTypeValues,
   SupplierBillingPaymentStatusValues,
   type SupplierBillingSource,
@@ -32,6 +33,12 @@ import {
   InvoiceableGoodsReceiptDto,
   type InvoiceableGoodsReceiptWithRatiosDto,
 } from '../dto/entity/invoiceable-goods-receipt.dto';
+import {
+  InvoiceableImportCostDto,
+  type InvoiceableImportsDto,
+  openDutyOf,
+  ReimbursableDutyDto,
+} from '../dto/entity/invoiceable-imports.dto';
 import { PurchaseOrderBillingSummaryDto } from '../dto/entity/purchase-order-billing-summary.dto';
 import { SupplierBillingDetailDto, SupplierBillingDto } from '../dto/entity/supplier-billing.dto';
 import { SupplierBillingCountsDto } from '../dto/entity/supplier-billing-counts.dto';
@@ -48,6 +55,7 @@ import {
   type InvoiceableGoodsReceiptRow,
   InvoiceableGoodsReceiptsRepository,
 } from '../repositories/invoiceable-goods-receipts.repository';
+import { InvoiceableImportsRepository } from '../repositories/invoiceable-imports.repository';
 import {
   SupplierBillingDomainRepository,
   type SupplierBillingRow,
@@ -102,6 +110,7 @@ export class SupplierBillingDomainService {
     private readonly linesRepository: SupplierBillingLinesDomainRepository,
     private readonly holdsRepository: SupplierBillingHoldsDomainRepository,
     private readonly invoiceableRepository: InvoiceableGoodsReceiptsRepository,
+    private readonly importsRepository: InvoiceableImportsRepository,
   ) {}
 
   // Records a draft invoice of a supplier at the legal entity (for one of its sites when named) in one of the supplier's
@@ -347,17 +356,32 @@ export class SupplierBillingDomainService {
     return paymentTermIds[0];
   }
 
-  // What goods receipts took of freight and customs that an invoice can settle: owed to its supplier, on orders in its
-  // currency at its site (any site when it names none), and not settled in full or settled by the invoice itself
+  // What goods receipts took of freight, insurance and customs that an invoice can settle: owed to its supplier at its
+  // site (any site when it names none), and not settled in full or settled by the invoice itself
   async findInvoiceableDeliveryCosts(id: string): Promise<InvoiceableDeliveryCostDto[]> {
     const invoice = await this.findDetailOrThrow(id);
     const rows = await this.linesRepository.findInvoiceableDeliveryCosts({
       supplierBillingId: invoice.id,
       supplierId: invoice.supplierId,
       siteId: invoice.siteId,
-      currencyCode: invoice.currencyCode,
     });
     return rows.map((row) => InvoiceableDeliveryCostDto.from(row));
+  }
+
+  // What of import consignments an invoice can charge: the costs its supplier bills that no invoice settles, and the
+  // duty it paid customs for us in the invoice's currency
+  async findInvoiceableImports(id: string): Promise<InvoiceableImportsDto> {
+    const invoice = await this.findDetailOrThrow(id);
+    const [costs, duties] = await Promise.all([
+      this.importsRepository.findCosts(invoice),
+      this.importsRepository.findDuties(invoice),
+    ]);
+    return {
+      costs: costs.map((cost) => InvoiceableImportCostDto.from(cost)),
+      duties: duties
+        .filter((duty) => duty.currencyCode === invoice.currencyCode && openDutyOf(duty) > 0n)
+        .map((duty) => ReimbursableDutyDto.from(duty)),
+    };
   }
 
   // Returns the posted receipt lots (or items without lots) of a supplier's orders at a site still to invoice by hand —
@@ -421,8 +445,8 @@ export class SupplierBillingDomainService {
   }
 
   // Rejects posting a draft without lines, at a rate that does not fit, with a line on an unposted receipt, with a
-  // charge but no invoiced items to land it on, settling more of a delivery cost than is left, or invoicing more of a
-  // receipt lot than was accepted across live invoices
+  // charge but no invoiced items to land it on, asking back more duty than customs charged, settling more of a delivery
+  // cost than is left, or invoicing more of a receipt lot than was accepted across live invoices
   async assertPostable(invoice: SupplierBillingRow, leCurrencyCode: string): Promise<void> {
     if (invoice.lineCount === 0) {
       throw new BadRequestException({
@@ -446,6 +470,7 @@ export class SupplierBillingDomainService {
         detail: 'A charge lands on the stock the invoice covers. Add the invoiced items before posting.',
       });
     }
+    await this.assertDutyNotOverClaimed(lines);
     const overSettled = await this.linesRepository.findOverSettledDeliveryCost(invoice.id);
     if (overSettled) {
       throw new ConflictException({
@@ -530,6 +555,18 @@ export class SupplierBillingDomainService {
     await this.repository.delete(invoice.id);
     this.logger.log(`Deleted supplier invoice ${invoice.documentNumber} (${invoice.id})`);
     return { success: true, message: `Invoice "${invoice.documentNumber}" deleted.` };
+  }
+
+  // Rejects asking back more duty on a consignment than customs charged, as an amendment may have lowered it since
+  private async assertDutyNotOverClaimed(lines: Pick<SupplierBillingLine, 'customsDeclarationId'>[]): Promise<void> {
+    for (const declarationId of _.uniq(lines.flatMap((line) => line.customsDeclarationId ?? []))) {
+      const duty = await this.importsRepository.findDutyOf(declarationId);
+      if (!duty || BigInt(duty.claimed) <= BigInt(duty.assessed)) continue;
+      throw new ConflictException({
+        label: 'More Than Customs Charged',
+        detail: `Invoices ask back more duty on "${duty.consignmentNumber}" than customs charged on "${duty.declarationNumber}".`,
+      });
+    }
   }
 
   // Rejects a tax date change on an invoice that is no longer a draft

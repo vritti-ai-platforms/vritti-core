@@ -87,7 +87,8 @@ export function completePurchaseOrderDelivery(id: string): Promise<SuccessRespon
   return axios.patch<SuccessResponse>(`commerce-api/site/purchase-orders/${id}/complete-delivery`).then((r) => r.data);
 }
 
-// Fetches a purchase order's freight and customs with what each line takes, and what was received and invoiced of them
+// Fetches a purchase order's freight, insurance and customs with what each line takes, and what was received and
+// invoiced of them
 export function getPurchaseOrderDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCosts> {
   return axios
     .get<PurchaseOrderDeliveryCosts>(`commerce-api/site/purchase-orders/${id}/delivery-costs`)

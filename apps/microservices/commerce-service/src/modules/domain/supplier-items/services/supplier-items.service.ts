@@ -161,6 +161,7 @@ export class SupplierItemsDomainService {
       inventoryItemId: data.inventoryItemId,
       supplierItemCode: data.supplierItemCode,
       supplierItemName: data.supplierItemName,
+      originCountryCode: data.originCountryCode,
       minOrderQuantity: data.minOrderQuantity,
       defaultLeadTimeDays: data.defaultLeadTimeDays,
       uomId: data.uomId,
@@ -186,6 +187,7 @@ export class SupplierItemsDomainService {
     const update: Partial<NewSupplierItem> = {};
     if (data.supplierItemCode !== undefined) update.supplierItemCode = data.supplierItemCode ?? null;
     if (data.supplierItemName !== undefined) update.supplierItemName = data.supplierItemName ?? null;
+    if (data.originCountryCode !== undefined) update.originCountryCode = data.originCountryCode;
     if (data.uomId !== undefined && data.uomId !== existing.uomId) {
       // Its prices are per this unit, so the unit is fixed once the item is priced
       if ((await this.repository.countPrices([supplierItemId])).prices > 0) {

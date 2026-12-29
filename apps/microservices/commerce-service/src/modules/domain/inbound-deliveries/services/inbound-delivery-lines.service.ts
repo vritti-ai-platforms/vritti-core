@@ -82,6 +82,7 @@ export class InboundDeliveryLinesDomainService {
     items: DeliverablePurchaseOrderItem[],
   ): Promise<SuccessResponseDto> {
     this.deliveriesService.assertEditable(delivery, 'Cannot Add Lines');
+    this.deliveriesService.assertNotOnImport(delivery, 'Cannot Add Lines');
     const itemById = new Map(items.map((item) => [item.id, item]));
     const rows = dto.lines.map((line) => {
       const item = itemById.get(line.purchaseOrderItemId) as DeliverablePurchaseOrderItem;
@@ -158,6 +159,7 @@ export class InboundDeliveryLinesDomainService {
     quantity: number,
   ): Promise<SuccessResponseDto> {
     this.deliveriesService.assertEditable(delivery, 'Cannot Edit Line');
+    this.deliveriesService.assertNotOnImport(delivery, 'Cannot Edit Line');
     const lineDto = InboundDeliveryLineDto.from(line);
     const itemName = line.inventoryItemName ?? 'this item';
     const primaryUomQty = new Decimal(quantity)
@@ -312,6 +314,7 @@ export class InboundDeliveryLinesDomainService {
   // Removes a line no goods receipt counts
   async removeLine(delivery: InboundDeliveryRow, line: InboundDeliveryLineRow): Promise<SuccessResponseDto> {
     this.deliveriesService.assertEditable(delivery, 'Cannot Remove Line');
+    this.deliveriesService.assertNotOnImport(delivery, 'Cannot Remove Line');
     if (line.goodsReceiptItemCount > 0) {
       throw new BadRequestException({
         label: 'Cannot Remove Line',

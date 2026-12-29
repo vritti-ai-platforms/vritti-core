@@ -6,7 +6,7 @@ import { RatesTab } from './tabs/RatesTab';
 import { RateTypesTab } from './tabs/RateTypesTab';
 
 // The organization's exchange rates: the rates themselves, the kinds of rate it keeps, and which kind purchasing,
-// sales and invoices convert at
+// sales, invoices and customs convert at
 export const ExchangeRatesPage = () => (
   <div className="flex flex-col gap-6">
     <PageHeader

@@ -4,6 +4,10 @@ import { activityColumns, activityIndexes } from '@vritti/platform/activity/serv
 import { activityPolicies, organizationIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { activityActorTypeEnum, activityPlatformEnum, activitySubjectTypeEnum } from './enums';
+import { importCharges } from './import-charges';
+import { importConsignments } from './import-consignments';
+import { importTariffs } from './import-tariffs';
+import { importValueRules } from './import-value-rules';
 import { properties } from './properties';
 import { purchases } from './purchases';
 import { uom } from './uom';
@@ -41,6 +45,38 @@ export const activitySubjects = {
     scope: {},
     feature: CommerceActivityFeatureValues.PROPERTIES,
     ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.IMPORT_CHARGE]: {
+    table: importCharges,
+    id: importCharges.id,
+    name: importCharges.name,
+    scope: {},
+    feature: CommerceActivityFeatureValues.IMPORT_RULES,
+    ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.IMPORT_TARIFF]: {
+    table: importTariffs,
+    id: importTariffs.id,
+    name: sql`coalesce(${importTariffs.commodityCode}, 'All goods')`,
+    scope: {},
+    feature: CommerceActivityFeatureValues.IMPORT_RULES,
+    ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.IMPORT_VALUE_RULE]: {
+    table: importValueRules,
+    id: importValueRules.id,
+    name: sql`'Customs value (' || ${importValueRules.countryCode} || ')'`,
+    scope: {},
+    feature: CommerceActivityFeatureValues.IMPORT_RULES,
+    ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.IMPORT_CONSIGNMENT]: {
+    table: importConsignments,
+    id: importConsignments.id,
+    name: importConsignments.consignmentNumber,
+    scope: { legalEntityId: importConsignments.legalEntityId, siteId: importConsignments.siteId },
+    feature: CommerceActivityFeatureValues.IMPORT_CONSIGNMENTS,
+    ownerIs: 'siteDocument',
   },
 } as const;
 

@@ -21,6 +21,7 @@ export function useUpdateSupplierBilling(
         Tables.inventoryItemQuants,
         Tables.inventoryItemCosts,
         Tables.inventoryItemQuantCosts,
+        Tables.importLandedCosts,
       ]);
       options?.onSuccess?.(...args);
     },

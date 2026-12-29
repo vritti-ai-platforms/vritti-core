@@ -43,7 +43,8 @@ export class PurchaseOrdersDeliveryCostsService {
     return this.database.runInTransaction(() => this.deliveryCostsService.workOutAgain(po));
   }
 
-  // A purchase order's goods, freight and customs with each delivery cost and what was received and invoiced of it
+  // A purchase order's goods, freight, insurance and customs with each delivery cost and what was received and invoiced
+  // of it
   async findForOrder(purchaseOrderId: string): Promise<PurchaseOrderDeliveryCostsDto> {
     const po = await this.purchaseOrdersService.findDetailOrThrow(purchaseOrderId);
     return this.deliveryCostsService.findForOrder(po);

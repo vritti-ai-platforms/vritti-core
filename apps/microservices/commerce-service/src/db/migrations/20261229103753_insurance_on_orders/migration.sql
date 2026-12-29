@@ -1,0 +1,2 @@
+ALTER TABLE "commerce"."purchase_order_delivery_costs" DROP CONSTRAINT "purchase_order_delivery_costs_category_chk", ADD CONSTRAINT "purchase_order_delivery_costs_category_chk" CHECK ("category"::text in ('FREIGHT', 'INSURANCE', 'CUSTOMS'));--> statement-breakpoint
+ALTER TABLE "commerce"."supplier_delivery_costs" DROP CONSTRAINT "supplier_delivery_costs_category_chk", ADD CONSTRAINT "supplier_delivery_costs_category_chk" CHECK ("category"::text in ('FREIGHT', 'INSURANCE', 'CUSTOMS'));

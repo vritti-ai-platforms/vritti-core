@@ -5,7 +5,7 @@ import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
-  type CostCategory,
+  type BilledCostCategory,
   CostCategoryValues,
   convertMinorAt,
   type DeliveryCostRule,
@@ -63,12 +63,14 @@ export interface DeliveryCostReceiptMove {
   acceptedPrimaryQty: Decimal.Value;
   // What the order's currency is worth in the legal entity's as the receipt values the item
   exchangeRate: ExchangeRatio;
+  // What the item's import consignment bears instead of its order
+  borneByConsignment: BilledCostCategory[];
 }
 
 // What a goods receipt's item takes of its order line's delivery costs, in the legal entity's currency
 export interface ReceivedDeliveryCost {
   goodsReceiptItemId: string;
-  category: CostCategory;
+  category: BilledCostCategory;
   stockValue: bigint;
 }
 
@@ -232,8 +234,9 @@ export class PurchaseOrderDeliveryCostsDomainService {
   }
 
   // Records what a goods receipt takes of its order lines' delivery costs — each share in proportion to what the line
-  // has received — as owed to who is paid, and returns it in the legal entity's currency to add to the stock's value,
-  // in the caller's transaction and before the lines' received quantities move
+  // has received, leaving out what an import consignment bears — as owed to who is paid, and returns it in the legal
+  // entity's currency to add to the stock's value, in the caller's transaction and before the lines' received
+  // quantities move
   async accrueReceipt(moves: DeliveryCostReceiptMove[], leCurrencyCode: string): Promise<ReceivedDeliveryCost[]> {
     const shares = await this.repository.findReceivableShares(_.uniq(moves.map((move) => move.purchaseOrderItemId)));
     if (shares.length === 0) return [];
@@ -248,6 +251,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
       const before = receivedByLine.get(move.purchaseOrderItemId) ?? new Decimal(line.receivedPrimaryQty);
       receivedByLine.set(move.purchaseOrderItemId, before.plus(move.acceptedPrimaryQty));
       for (const share of lineShares) {
+        if (move.borneByConsignment.includes(share.category)) continue;
         const value = deliveryCostReceived(
           share.value,
           new Decimal(share.primaryUomQty).plus(share.freePrimaryQty),
@@ -301,8 +305,8 @@ export class PurchaseOrderDeliveryCostsDomainService {
     return { success: true, message: 'Delivery cost will be billed by the supplier picked.' };
   }
 
-  // An order's goods, freight and customs with each delivery cost, what every line takes of it, and what goods
-  // receipts took and invoices settled
+  // An order's goods, freight, insurance and customs with each delivery cost, what every line takes of it, and what
+  // goods receipts took and invoices settled
   async findForOrder(
     po: Pick<PurchaseOrder, 'id' | 'totalAmount' | 'currencyCode'>,
   ): Promise<PurchaseOrderDeliveryCostsDto> {
@@ -317,19 +321,22 @@ export class PurchaseOrderDeliveryCostsDomainService {
     const uncountedByCost = _.groupBy(uncounted, 'deliveryCostId');
     const isKnown = (cost: { id: string; isRatePending: boolean }) =>
       !cost.isRatePending && uncountedByCost[cost.id] === undefined;
-    const totalOf = (category: CostCategory) => {
+    const totalOf = (category: BilledCostCategory) => {
       const ofCategory = costs.filter((cost) => cost.category === category);
       return ofCategory.every(isKnown) ? ofCategory.reduce((total, cost) => total + cost.value, 0n) : null;
     };
     const amountOf = (value: bigint | null) => (value === null ? null : CurrencyAmountDto.from(value, po.currencyCode));
     const freight = totalOf(CostCategoryValues.FREIGHT);
+    const insurance = totalOf(CostCategoryValues.INSURANCE);
     const customs = totalOf(CostCategoryValues.CUSTOMS);
+    const isAllKnown = freight !== null && insurance !== null && customs !== null;
 
     const dto = new PurchaseOrderDeliveryCostsDto();
     dto.goodsAmount = CurrencyAmountDto.from(po.totalAmount, po.currencyCode);
     dto.freightAmount = amountOf(freight);
+    dto.insuranceAmount = amountOf(insurance);
     dto.customsAmount = amountOf(customs);
-    dto.totalAmount = amountOf(freight === null || customs === null ? null : po.totalAmount + freight + customs);
+    dto.totalAmount = amountOf(isAllKnown ? po.totalAmount + freight + insurance + customs : null);
     dto.missing = await this.missingOnOrder(po.id, uncounted);
     dto.costs = costs.map((cost) =>
       PurchaseOrderDeliveryCostDto.from(
@@ -449,8 +456,9 @@ export class PurchaseOrderDeliveryCostsDomainService {
     };
   }
 
-  // Of the terms in force, the one an order takes of each kind — freight or customs charged one way: the one agreed in
-  // the order's currency, else in the currency the supplier is usually ordered from in, else the first by currency
+  // Of the terms in force, the one an order takes of each kind — freight, insurance or customs charged one way: the one
+  // agreed in the order's currency, else in the currency the supplier is usually ordered from in, else the first by
+  // currency
   private termsOfOrder(terms: SupplierTerm[], order: DeliveryCostOrder): SupplierTerm[] {
     const preference = (term: SupplierTerm) =>
       term.currencyCode === order.currencyCode ? 0 : term.currencyCode === order.supplierCurrencyCode ? 1 : 2;
@@ -572,7 +580,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
   private async payeeOf(
     dto: Pick<PurchaseOrderDeliveryCostRuleDto, 'payeeSupplierId'>,
     po: Pick<PurchaseOrder, 'supplierId'>,
-    category: CostCategory,
+    category: BilledCostCategory,
     current: string | null,
   ): Promise<string> {
     if (dto.payeeSupplierId === undefined) return po.supplierId;
@@ -584,7 +592,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
   private async assertBills(
     supplierId: string,
     po: Pick<PurchaseOrder, 'supplierId'>,
-    category: CostCategory,
+    category: BilledCostCategory,
     current: string | null,
   ): Promise<void> {
     if (supplierId === po.supplierId || supplierId === current) return;
@@ -598,7 +606,7 @@ export class PurchaseOrderDeliveryCostsDomainService {
     return cost;
   }
 
-  // An order, or a line of it, takes one cost of a kind: freight or customs charged one way
+  // An order, or a line of it, takes one cost of a kind: freight, insurance or customs charged one way
   private assertKindFree(
     costs: OrderDeliveryCost[],
     kind: Pick<OrderDeliveryCost, 'purchaseOrderItemId' | 'category' | 'calculation'>,

@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { aliasedTable, and, asc, eq, exists, getColumns, gt, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  type CostCategory,
+  type BilledCostCategory,
   contentUomSymbolOf,
+  customsDeclarations,
   goodsReceiptItems,
   goodsReceiptLots,
   goodsReceipts,
+  importConsignmentCosts,
+  importConsignments,
   inventoryItems,
   type NewSupplierBillingLine,
   purchaseOrderDeliveryCostReceipts,
@@ -39,15 +42,18 @@ export type SupplierBillingLineRow = SupplierBillingLine & {
   expiryDate: string | null;
   mrp: bigint | null;
   contentUomSymbol: string | null;
-  // What a line settling a delivery cost settles: freight or customs
-  deliveryCostCategory: CostCategory | null;
+  // What a line settling a delivery cost or an import cost settles: freight, insurance or customs
+  deliveryCostCategory: BilledCostCategory | null;
+  importConsignmentId: string | null;
+  importConsignmentNumber: string | null;
+  declarationNumber: string | null;
 };
 
 // What a goods receipt took of a delivery cost, as an invoice line settling it reads it
 export type DeliveryCostReceiptRow = {
   id: string;
   payeeSupplierId: string;
-  category: CostCategory;
+  category: BilledCostCategory;
   quantity: number;
   clearedQuantity: number;
   value: bigint;
@@ -85,7 +91,10 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         poNumber: sql<string | null>`coalesce(${purchaseOrders.poNumber}, ${costOrders.poNumber})`,
         goodsReceiptId: sql<string | null>`coalesce(${goodsReceipts.id}, ${costReceipts.id})`,
         grNumber: sql<string | null>`coalesce(${goodsReceipts.grNumber}, ${costReceipts.grNumber})`,
-        deliveryCostCategory: purchaseOrderDeliveryCosts.category,
+        deliveryCostCategory: sql<BilledCostCategory | null>`coalesce(${purchaseOrderDeliveryCosts.category}, ${importConsignmentCosts.category})`,
+        importConsignmentId: importConsignments.id,
+        importConsignmentNumber: importConsignments.consignmentNumber,
+        declarationNumber: customsDeclarations.declarationNumber,
         lotNumber: goodsReceiptLots.lotNumber,
         expiryDate: goodsReceiptLots.expiryDate,
         mrp: goodsReceiptLots.mrp,
@@ -100,6 +109,15 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         { table: goodsReceipts, on: eq(goodsReceipts.id, goodsReceiptItems.goodsReceiptId) },
         { table: goodsReceiptLots, on: eq(goodsReceiptLots.id, supplierBillingLines.goodsReceiptLotId) },
         ...this.deliveryCostJoins(supplierBillingLines.deliveryCostReceiptId),
+        {
+          table: importConsignmentCosts,
+          on: eq(importConsignmentCosts.id, supplierBillingLines.importConsignmentCostId),
+        },
+        { table: customsDeclarations, on: eq(customsDeclarations.id, supplierBillingLines.customsDeclarationId) },
+        {
+          table: importConsignments,
+          on: sql`${importConsignments.id} = coalesce(${importConsignmentCosts.consignmentId}, ${customsDeclarations.consignmentId})`,
+        },
         { table: primaryUom, on: sql`${primaryUom.id} = coalesce(${inventoryItems.uomId}, ${costItems.uomId})` },
       ],
       where: eq(supplierBillingLines.supplierBillingId, supplierBillingId),
@@ -135,14 +153,13 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
     return row;
   }
 
-  // What goods receipts took of delivery costs that is owed to a supplier in a currency and not yet settled in full —
+  // What goods receipts took of delivery costs that is owed to a supplier and not yet settled in full —
   // or that the invoice itself already settles, so its own lines stay listed — at one site or at every site the
   // request reads, oldest first
   findInvoiceableDeliveryCosts(filter: {
     supplierBillingId: string;
     supplierId: string;
     siteId: string | null;
-    currencyCode: string;
   }): Promise<DeliveryCostReceiptRow[]> {
     const settledHere = this.db
       .select({ id: ownLines.id })
@@ -157,7 +174,6 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
       .where(
         and(
           eq(purchaseOrderDeliveryCostReceipts.payeeSupplierId, filter.supplierId),
-          eq(costOrders.currencyCode, filter.currencyCode),
           filter.siteId ? eq(costOrders.siteId, filter.siteId) : undefined,
           or(
             gt(purchaseOrderDeliveryCostReceipts.quantity, purchaseOrderDeliveryCostReceipts.clearedQuantity),

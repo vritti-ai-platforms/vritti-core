@@ -1,5 +1,7 @@
 import type { CommerceActivity, CommerceActivityOf, CommerceActivitySubjectType } from '@vritti/commerce-activities';
 import type { ActivityEntryLook } from '@vritti/platform-ui';
+import { importConsignmentActivityEntry } from './import-consignments';
+import { importChargeActivityEntry, importTariffActivityEntry, importValueRuleActivityEntry } from './import-rules';
 import { propertyActivityEntry } from './properties';
 import { purchaseActivityEntry } from './purchase';
 import { uomActivityEntry, uomDimensionActivityEntry } from './uom';
@@ -13,6 +15,10 @@ export const ACTIVITY_ENTRIES: ActivityEntryMappers = {
   UOM: uomActivityEntry,
   UOM_DIMENSION: uomDimensionActivityEntry,
   PROPERTY: propertyActivityEntry,
+  IMPORT_CHARGE: importChargeActivityEntry,
+  IMPORT_TARIFF: importTariffActivityEntry,
+  IMPORT_VALUE_RULE: importValueRuleActivityEntry,
+  IMPORT_CONSIGNMENT: importConsignmentActivityEntry,
 };
 
 // Shows an activity with its record type's mapper; TypeScript can't tie the type to its mapper, so one cast lives here
@@ -24,4 +30,10 @@ export function activityEntryOf<TType extends CommerceActivitySubjectType>(
   return mapper(activity as unknown as CommerceActivityOf<TType>);
 }
 
-export { propertyActivityEntry, purchaseActivityEntry, uomActivityEntry, uomDimensionActivityEntry };
+export {
+  importConsignmentActivityEntry,
+  propertyActivityEntry,
+  purchaseActivityEntry,
+  uomActivityEntry,
+  uomDimensionActivityEntry,
+};

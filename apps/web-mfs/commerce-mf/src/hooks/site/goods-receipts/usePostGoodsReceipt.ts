@@ -29,6 +29,7 @@ export function usePostGoodsReceipt(
         Tables.purchaseOrders,
         Tables.inboundDeliveries,
         Tables.purchases,
+        Tables.importLandedCosts,
         Tables.supplierBilling,
         Tables.supplierBillingLines,
         Tables.supplierBillingHolds,

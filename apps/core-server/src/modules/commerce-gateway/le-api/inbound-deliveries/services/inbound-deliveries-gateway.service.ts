@@ -4,6 +4,7 @@ import type { InboundDeliveryLineTableResponseDto } from '@commerce/inbound-deli
 import type { InboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
 import type { LeInboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dto/response/le-inbound-delivery-response.dto';
 import type { LeInboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/le-inbound-delivery-table-response.dto';
+import type { ReceiptBlockersResponseDto } from '@commerce/inbound-deliveries/dto/response/receipt-blockers-response.dto';
 import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
@@ -57,6 +58,12 @@ export class LeInboundDeliveriesGatewayService {
       { inboundDeliveryId, ...state },
     );
     return { result, count, state, activeViewId };
+  }
+
+  // Names what the import a delivery arrives on still needs before the delivery can be received
+  findReceiptBlockers(id: string): Promise<ReceiptBlockersResponseDto> {
+    this.logger.log(`le.inboundDeliveries.findReceiptBlockers — id: ${id}`);
+    return this.nats.send('commerce', 'le.inboundDeliveries.findReceiptBlockers', { id });
   }
 
   // Counts an inbound delivery's lines, one per tab of its detail page

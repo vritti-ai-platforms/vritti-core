@@ -2,6 +2,7 @@ import { CategoriesSelectQueryDto } from '@domain/categories/dto/request/categor
 import { CategoriesDomainService } from '@domain/categories/services/categories.service';
 import { ExchangeRatioQueryDto } from '@domain/exchange-rates/dto/request/exchange-ratio-query.dto';
 import { ExchangeRatesDomainService } from '@domain/exchange-rates/services/exchange-rates.service';
+import { ImportChargesDomainService } from '@domain/import-rules/services/import-charges.service';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@domain/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { InboundDeliveriesDomainService } from '@domain/inbound-deliveries/services/inbound-deliveries.service';
 import { InboundDeliveryLinesDomainService } from '@domain/inbound-deliveries/services/inbound-delivery-lines.service';
@@ -49,6 +50,8 @@ import type { NatsHeaders, NatsSiteContext } from '@vritti/platform/tenancy';
 import { RpcNatsHeaders, RpcSiteContexts } from '@vritti/platform/tenancy/nats';
 import type { ExchangeRatio } from '@/db/schema';
 import type { InventoryItemUnitsDto } from './dto/entity/inventory-item-units.dto';
+import { ImportChargesSelectQueryDto } from './dto/request/import-charges-select-query.dto';
+import { ImportableDeliveriesSelectQueryDto } from './dto/request/importable-deliveries-select-query.dto';
 import { InventoryItemLotsSelectQueryDto } from './dto/request/inventory-item-lots-select-query.dto';
 import { InventoryItemSerialsSelectQueryDto } from './dto/request/inventory-item-serials-select-query.dto';
 import { InventoryItemUnitsQueryDto } from './dto/request/inventory-item-units-query.dto';
@@ -90,6 +93,7 @@ export class SelectController {
     private readonly purchaseOrderItemsService: PurchaseOrderItemsDomainService,
     private readonly inboundDeliveryLinesService: InboundDeliveryLinesDomainService,
     private readonly inboundDeliveriesService: InboundDeliveriesDomainService,
+    private readonly importChargesService: ImportChargesDomainService,
     private readonly purchaseOrdersService: PurchaseOrdersDomainService,
     private readonly purchasesService: PurchasesDomainService,
     private readonly purchasingGroupsService: PurchasingGroupsDomainService,
@@ -291,6 +295,22 @@ export class SelectController {
   receivableInboundDeliveries(@Payload() data: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.receivableInboundDeliveries');
     return this.inboundDeliveriesService.findForSelectReceivable(data);
+  }
+
+  // Returns the inbound deliveries of a site an import consignment can carry
+  @MessagePattern({ cmd: 'select.importableInboundDeliveries' })
+  importableInboundDeliveries(@Payload() data: ImportableDeliveriesSelectQueryDto): Promise<SelectQueryResult> {
+    const { siteId, ...query } = data;
+    this.logger.log(`select.importableInboundDeliveries — site: ${siteId}`);
+    return this.inboundDeliveriesService.findForSelectImportable(siteId, query);
+  }
+
+  // Returns import charge options, those of one country when given
+  @MessagePattern({ cmd: 'select.importCharges' })
+  importCharges(@Payload() data: ImportChargesSelectQueryDto): Promise<SelectQueryResult> {
+    const { countryCode, excludeId, ...query } = data;
+    this.logger.log('select.importCharges');
+    return this.importChargesService.findForSelect(query, { countryCode, excludeId });
   }
 
   // Returns the open purchase order lines of an inbound delivery's supplier at its site that can still go on it

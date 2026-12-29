@@ -8,6 +8,7 @@ import {
   useInboundDelivery,
   useInboundDeliveryCounts,
   useInboundDeliveryLinesTable,
+  useReceiptBlockers,
 } from '@/hooks/legal-entity/inbound-deliveries';
 import { SupplierFilter } from '@/selectors/supplier';
 
@@ -27,5 +28,6 @@ export const binding: InboundDeliveriesBinding = {
   useTable: useInboundDeliveriesTable,
   useInboundDelivery,
   useInboundDeliveryCounts,
+  useReceiptBlockers,
   useLinesTable: useInboundDeliveryLinesTable,
 };

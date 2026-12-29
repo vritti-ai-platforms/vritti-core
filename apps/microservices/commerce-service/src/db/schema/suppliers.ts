@@ -34,9 +34,11 @@ export const suppliers = commerceSchema.table(
     purchasingBlocked: boolean('purchasing_blocked').notNull().default(false),
     postingBlocked: boolean('posting_blocked').notNull().default(false),
     isActive: boolean('is_active').notNull().default(true),
-    // What it may bill besides goods of its own: a carrier the freight, a customs agent the customs, of any order
+    // What it may bill besides goods of its own: a carrier the freight, a customs agent the customs, an insurer the
+    // insurance
     isCarrier: boolean('is_carrier').notNull().default(false),
     isCustomsAgent: boolean('is_customs_agent').notNull().default(false),
+    isInsurer: boolean('is_insurer').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -56,7 +58,7 @@ export const suppliers = commerceSchema.table(
     index('idx_suppliers_party').on(table.partyId),
     check(
       'suppliers_site_bills_no_delivery_chk',
-      sql`${table.supplyingSiteId} is null or not (${table.isCarrier} or ${table.isCustomsAgent})`,
+      sql`${table.supplyingSiteId} is null or not (${table.isCarrier} or ${table.isCustomsAgent} or ${table.isInsurer})`,
     ),
     orgIsolationPolicy(),
   ],
@@ -93,6 +95,7 @@ export const supplierItems = commerceSchema.table(
     supplierItemCode: varchar('supplier_item_code', { length: 100 }),
     // What the supplier calls the item on its documents; purchase orders print it instead of the item's own name
     supplierItemName: varchar('supplier_item_name', { length: 255 }),
+    originCountryCode: varchar('origin_country_code', { length: 2 }),
     // The least the supplier sells of the item per order, in the supplier item's unit
     minOrderQuantity: decimal('min_order_quantity', { precision: 12, scale: 3, mode: 'number' }),
     // Days from order to delivery; every site of the item follows it unless the site overrides it

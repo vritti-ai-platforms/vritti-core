@@ -168,12 +168,15 @@ export class PurchaseOrderDeliveryCostsResponseDto {
   @ApiProperty({ type: CurrencyAmountDto, description: 'Null while a freight cost is not known', nullable: true })
   freightAmount: CurrencyAmountDto | null;
 
+  @ApiProperty({ type: CurrencyAmountDto, description: 'Null while an insurance cost is not known', nullable: true })
+  insuranceAmount: CurrencyAmountDto | null;
+
   @ApiProperty({ type: CurrencyAmountDto, description: 'Null while a customs cost is not known', nullable: true })
   customsAmount: CurrencyAmountDto | null;
 
   @ApiProperty({
     type: CurrencyAmountDto,
-    description: 'Goods, freight and customs together; null while one of them is not known',
+    description: 'Goods, freight, insurance and customs together; null while one of them is not known',
     nullable: true,
   })
   totalAmount: CurrencyAmountDto | null;

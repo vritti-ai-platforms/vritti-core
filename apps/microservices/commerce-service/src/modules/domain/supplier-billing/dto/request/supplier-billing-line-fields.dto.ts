@@ -14,6 +14,11 @@ import {
 } from 'class-validator';
 import { type SupplierBillingLineType, SupplierBillingLineTypeValues } from '@/db/schema';
 
+const QUANTITY_LINE_TYPES: SupplierBillingLineType[] = [
+  SupplierBillingLineTypeValues.ITEM,
+  SupplierBillingLineTypeValues.DELIVERY_COST,
+];
+
 export class SupplierBillingLineFieldsDto {
   @IsIn(Object.values(SupplierBillingLineTypeValues))
   lineType: SupplierBillingLineType;
@@ -35,8 +40,20 @@ export class SupplierBillingLineFieldsDto {
   @IsUUID('7')
   deliveryCostReceiptId?: string;
 
+  // The cost of an import consignment a line settles in full
+  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.IMPORT_COST)
+  @IsUUID('7')
+  importConsignmentCostId?: string;
+
+  // The customs declaration whose duty the invoice's supplier paid for us
+  @ValidateIf(
+    (line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.DUTY_REIMBURSEMENT,
+  )
+  @IsUUID('7')
+  customsDeclarationId?: string;
+
   // An item line's quantity in its order line's unit; a delivery cost line's in the item's stock unit
-  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType !== SupplierBillingLineTypeValues.CHARGE)
+  @ValidateIf((line: SupplierBillingLineFieldsDto) => QUANTITY_LINE_TYPES.includes(line.lineType))
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   invoicedQty?: number;

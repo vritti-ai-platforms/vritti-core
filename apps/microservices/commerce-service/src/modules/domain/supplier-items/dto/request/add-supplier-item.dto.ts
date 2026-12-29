@@ -1,5 +1,16 @@
 import { Trim } from '@vritti/api-sdk/decorators';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
+import {
+  IsInt,
+  IsISO31661Alpha2,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
 
 export class AddSupplierItemDto {
   @IsUUID('7')
@@ -19,6 +30,10 @@ export class AddSupplierItemDto {
   @IsString()
   @MaxLength(255)
   supplierItemName?: string | null;
+
+  @IsOptional()
+  @IsISO31661Alpha2()
+  originCountryCode?: string | null;
 
   @IsUUID('7')
   @IsNotEmpty()

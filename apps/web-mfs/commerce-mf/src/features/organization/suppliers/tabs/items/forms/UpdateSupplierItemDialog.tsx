@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -43,6 +44,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
     defaultValues: {
       supplierItemCode: item.supplierItemCode ?? '',
       supplierItemName: item.supplierItemName ?? '',
+      originCountryCode: item.originCountryCode ?? undefined,
       uomId: item.uomId,
       minOrderQuantity: item.minOrderQuantity ?? undefined,
       defaultLeadTimeDays: item.defaultLeadTimeDays ?? undefined,
@@ -61,6 +63,7 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
         data: {
           supplierItemCode: isInternal || !data.supplierItemCode ? null : data.supplierItemCode,
           supplierItemName: isInternal || !data.supplierItemName ? null : data.supplierItemName,
+          originCountryCode: data.originCountryCode ?? null,
           uomId: data.uomId,
           minOrderQuantity: data.minOrderQuantity ?? null,
           defaultLeadTimeDays: data.defaultLeadTimeDays ?? null,
@@ -88,6 +91,14 @@ export const UpdateSupplierItemDialog: React.FC<UpdateSupplierItemDialogProps> =
           label="Supplier Item Name"
           placeholder="e.g. Vanilla Powder TC 0720 500g"
           description="Printed on purchase orders instead of the item's name"
+        />
+      )}
+      {!isInternal && (
+        <ISOCountrySelector
+          name="originCountryCode"
+          label="Made In"
+          description="Import duty can depend on it"
+          clearable
         />
       )}
       <TextField

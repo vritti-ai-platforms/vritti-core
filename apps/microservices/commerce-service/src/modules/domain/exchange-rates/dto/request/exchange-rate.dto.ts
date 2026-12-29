@@ -53,4 +53,7 @@ export class UpdateExchangeRateSettingsDto {
 
   @IsUUID('7')
   invoiceRateTypeId: string;
+
+  @IsUUID('7')
+  customsRateTypeId: string;
 }

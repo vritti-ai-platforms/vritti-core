@@ -5,6 +5,7 @@ import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/s
 import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
 import { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
+import { InvoiceableImportsResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-imports-response.dto';
 import { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import {
   SupplierBillingDetailResponseDto,
@@ -49,10 +50,23 @@ export function ApiFindSupplierBillingInvoiceableDeliveryCosts() {
     ApiOperation({
       summary: 'List the delivery costs an invoice can settle',
       description:
-        "Returns what goods receipts took of freight and customs (SAP's planned delivery costs) that is owed to the invoice's supplier on orders in its currency at its site, and not settled in full by posted invoices, oldest first — the picker of a delivery cost line.",
+        "Returns what goods receipts took of freight, insurance and customs (SAP's planned delivery costs) that is owed to the invoice's supplier at its site, and not settled in full by posted invoices, oldest first — the picker of a delivery cost line.",
     }),
     ApiParam({ name: 'id', description: 'Supplier invoice ID' }),
     ApiResponse({ status: 200, type: [InvoiceableDeliveryCostResponseDto] }),
+    ApiResponse({ status: 404, description: 'Invoice not found.' }),
+  );
+}
+
+export function ApiFindSupplierBillingInvoiceableImports() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List what of imports an invoice can charge',
+      description:
+        "Returns the costs of import consignments the invoice's supplier bills that no invoice settles yet, and the duty it paid customs for us in the invoice's currency with what is left to ask back — the pickers of an import cost line and a duty reimbursement line.",
+    }),
+    ApiParam({ name: 'id', description: 'Supplier invoice ID' }),
+    ApiResponse({ status: 200, type: InvoiceableImportsResponseDto }),
     ApiResponse({ status: 404, description: 'Invoice not found.' }),
   );
 }

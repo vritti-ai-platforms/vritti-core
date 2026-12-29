@@ -149,6 +149,14 @@
       "types": "./dist/exchange-rates.d.ts",
       "default": "./dist/exchange-rates.js"
     },
+    "./import-rules": {
+      "types": "./dist/import-rules.d.ts",
+      "default": "./dist/import-rules.js"
+    },
+    "./import-consignments": {
+      "types": "./dist/import-consignments.d.ts",
+      "default": "./dist/import-consignments.js"
+    },
     "./properties": {
       "types": "./dist/properties.d.ts",
       "default": "./dist/properties.js"

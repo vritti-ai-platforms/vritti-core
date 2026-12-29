@@ -6,6 +6,7 @@ import type {
   CostingPlan,
   SupplierBillingCostingDomainService,
 } from '@domain/supplier-billing/services/supplier-billing-costing.service';
+import type { ImportLandingService } from '@/modules/site/import-landing/services/import-landing.service';
 import { SupplierBillingRecostingService } from './supplier-billing-recosting.service';
 
 const itemPlan: CostingPlan = {
@@ -24,6 +25,7 @@ function setup() {
     planChargeCosting: jest.fn().mockResolvedValue(emptyPlan),
     planDeliveryCostCosting: jest.fn().mockResolvedValue(emptyPlan),
     findDeliveryCostClearing: jest.fn().mockResolvedValue([{ receiptId: 'receipt-1', quantity: 5 }]),
+    findImportCostCharges: jest.fn().mockResolvedValue([]),
     recordVariances: record('recordVariances'),
     clearVariances: record('clearVariances'),
   };
@@ -37,13 +39,15 @@ function setup() {
   };
   const valuation = { applyInvoiceDifference: record('applyInvoiceDifference') };
   const deliveryCosts = { applyClearing: jest.fn() };
+  const importLanding = { settleCosts: jest.fn().mockResolvedValue(new Map()) };
   const service = new SupplierBillingRecostingService(
     costing as unknown as SupplierBillingCostingDomainService,
     quants as unknown as InventoryItemQuantsDomainService,
     valuation as unknown as ItemValuationDomainService,
     deliveryCosts as unknown as PurchaseOrderDeliveryCostsDomainService,
+    importLanding as unknown as ImportLandingService,
   );
-  return { service, costing, quants, valuation, deliveryCosts, calls };
+  return { service, costing, quants, valuation, deliveryCosts, importLanding, calls };
 }
 
 describe('SupplierBillingRecostingService', () => {
@@ -59,6 +63,18 @@ describe('SupplierBillingRecostingService', () => {
     );
     expect(costing.recordVariances).toHaveBeenCalledWith(itemPlan.lineVariances);
     expect(costing.planChargeCosting).toHaveBeenCalledWith(expect.anything(), 'INR', 'apply');
+  });
+
+  it('settles the import costs it charges and takes them back, keeping what fell on stock already gone', async () => {
+    const { service, costing, importLanding } = setup();
+    costing.findImportCostCharges.mockResolvedValue([{ lineId: 'line-9', consignmentCostId: 'cost-1', value: 700n }]);
+    importLanding.settleCosts.mockResolvedValue(new Map([['cost-1', 30n]]));
+    const invoice = { id: 'inv-1', status: 'POSTED' as const, documentNumber: 'INV-1' };
+    await service.revalue(invoice, 'INR', 'apply');
+    expect(importLanding.settleCosts).toHaveBeenLastCalledWith([{ consignmentCostId: 'cost-1', invoicedValue: 700n }]);
+    expect(costing.recordVariances).toHaveBeenLastCalledWith([{ lineId: 'line-9', varianceAmount: 30n }]);
+    await service.revalue(invoice, 'INR', 'reverse');
+    expect(importLanding.settleCosts).toHaveBeenLastCalledWith([{ consignmentCostId: 'cost-1', invoicedValue: null }]);
   });
 
   it('reverses a posted invoice before the change and applies it again after', async () => {

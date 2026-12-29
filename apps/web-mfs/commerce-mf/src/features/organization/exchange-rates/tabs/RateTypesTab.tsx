@@ -29,6 +29,7 @@ function usedBy(rateType: ExchangeRateType): string[] {
     rateType.usedByPurchasing ? 'Purchasing' : '',
     rateType.usedBySales ? 'Sales' : '',
     rateType.usedByInvoices ? 'Invoices' : '',
+    rateType.usedByCustoms ? 'Customs' : '',
   ].filter(Boolean);
 }
 

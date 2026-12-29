@@ -35,11 +35,13 @@ const FORWARD_STEPS: {
 interface InboundDeliveryActionsProps {
   binding: InboundDeliveriesBinding;
   delivery: InboundDeliveryData;
+  // The import it arrives on still needs something before it can be received
+  isBlocked: boolean;
 }
 
 // The delivery's header actions: where the binding enters deliveries, its manual status steps and the Actions menu; and
 // receiving it — the goods receipts list opens with the delivery preselected, or its draft receipt opens
-export const InboundDeliveryActions: React.FC<InboundDeliveryActionsProps> = ({ binding, delivery }) => {
+export const InboundDeliveryActions: React.FC<InboundDeliveryActionsProps> = ({ binding, delivery, isBlocked }) => {
   const navigate = useNavigate();
   const featurePaths = useFeaturePaths();
   const draftReceiptPath = delivery.draftGoodsReceiptId
@@ -65,6 +67,8 @@ export const InboundDeliveryActions: React.FC<InboundDeliveryActionsProps> = ({ 
         size="sm"
         permission={binding.receivePermission}
         startAdornment={<PackageCheck className="size-4" />}
+        disabled={isBlocked}
+        disabledTip="Complete the import it arrives on first"
         onClick={() => navigate(receivePath)}
       >
         Receive

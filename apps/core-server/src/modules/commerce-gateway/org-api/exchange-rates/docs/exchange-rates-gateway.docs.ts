@@ -116,7 +116,7 @@ export function ApiFindExchangeRateSettings() {
     ApiOperation({
       summary: 'Get the rate types documents convert at',
       description:
-        'Returns the rate type of purchasing, sales and invoices; null until the organization has a rate type.',
+        'Returns the rate type of purchasing, sales, invoices and customs; null until the organization has a rate type.',
     }),
     ApiResponse({ status: 200, type: ExchangeRateSettingsResponseDto }),
   );

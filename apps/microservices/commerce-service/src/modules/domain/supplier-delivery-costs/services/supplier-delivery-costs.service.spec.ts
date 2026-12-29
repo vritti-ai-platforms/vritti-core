@@ -186,7 +186,7 @@ describe('SupplierDeliveryCostsDomainService.findForPicker', () => {
   const sameCurrency = (from: string, to: string) =>
     from === to ? Promise.resolve({ fromUnits: 1, toUnits: 1 }) : noRates(from, to);
 
-  it("adds the line's freight and customs to the unit price and names a whole-order amount apart", async () => {
+  it("adds the line's freight, insurance and customs to the unit price and names a whole-order amount apart", async () => {
     const { service } = setup({
       findTermsForItem: jest.fn().mockResolvedValue([
         term({ id: 'pct', percent: 5 }),

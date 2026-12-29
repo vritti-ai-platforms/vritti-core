@@ -21,6 +21,7 @@ export function usePostSupplierBilling(
         Tables.inventoryItemQuants,
         Tables.inventoryItemCosts,
         Tables.inventoryItemQuantCosts,
+        Tables.importLandedCosts,
         Tables.purchaseOrderItems,
         Tables.purchaseOrders,
         Tables.purchases,

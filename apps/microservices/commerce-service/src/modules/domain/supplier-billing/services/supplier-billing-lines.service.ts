@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
-import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
@@ -11,15 +11,18 @@ import {
   NO_CONTENT_PRICE,
   type SupplierBilling,
   type SupplierBillingLine,
+  type SupplierBillingLineType,
   SupplierBillingLineTypeValues,
   SupplierBillingSourceValues,
   selfInvoiced,
 } from '@/db/schema';
+import { openDutyOf } from '../dto/entity/invoiceable-imports.dto';
 import type { SupplierBillingLineFieldsDto } from '../dto/request/supplier-billing-line-fields.dto';
 import {
   type InvoiceableGoodsReceiptRow,
   InvoiceableGoodsReceiptsRepository,
 } from '../repositories/invoiceable-goods-receipts.repository';
+import { InvoiceableImportsRepository } from '../repositories/invoiceable-imports.repository';
 import { SupplierBillingDomainRepository } from '../repositories/supplier-billing.repository';
 import {
   type SupplierBillingLineRow,
@@ -41,6 +44,14 @@ export interface PreparedSupplierBillingLine {
   values: Omit<NewSupplierBillingLine, 'supplierBillingId'>;
 }
 
+interface LineAmounts {
+  unitPrice: bigint;
+  discountAmount: bigint;
+  taxAmount: bigint;
+}
+
+const NO_IMPORT = { importConsignmentCostId: null, customsDeclarationId: null };
+
 @Injectable()
 export class SupplierBillingLinesDomainService {
   private readonly logger = new Logger(SupplierBillingLinesDomainService.name);
@@ -49,6 +60,7 @@ export class SupplierBillingLinesDomainService {
     private readonly repository: SupplierBillingLinesDomainRepository,
     private readonly invoicesRepository: SupplierBillingDomainRepository,
     private readonly invoiceableRepository: InvoiceableGoodsReceiptsRepository,
+    private readonly importsRepository: InvoiceableImportsRepository,
   ) {}
 
   // Adds a prepared line and recomputes the invoice totals, in the caller's transaction
@@ -130,6 +142,7 @@ export class SupplierBillingLinesDomainService {
           goodsReceiptItemId: null,
           goodsReceiptLotId: null,
           deliveryCostReceiptId: null,
+          ...NO_IMPORT,
           inventoryItemId: null,
           uomId: null,
           invoicedQty: null,
@@ -148,6 +161,16 @@ export class SupplierBillingLinesDomainService {
     if (fields.lineType === SupplierBillingLineTypeValues.DELIVERY_COST) {
       this.assertDiscountWithinGross(unitPrice, discountAmount);
       return this.prepareDeliveryCost(invoice, fields, { unitPrice, discountAmount, taxAmount }, excludeLineId);
+    }
+
+    if (fields.lineType === SupplierBillingLineTypeValues.IMPORT_COST) {
+      this.assertDiscountWithinGross(unitPrice, discountAmount);
+      return this.prepareImportCost(invoice, fields, { unitPrice, discountAmount, taxAmount }, excludeLineId);
+    }
+
+    if (fields.lineType === SupplierBillingLineTypeValues.DUTY_REIMBURSEMENT) {
+      this.assertDiscountWithinGross(unitPrice, discountAmount);
+      return this.prepareDutyReimbursement(invoice, fields, { unitPrice, discountAmount, taxAmount }, excludeLineId);
     }
 
     const goodsReceiptLotId = fields.goodsReceiptLotId ?? null;
@@ -235,6 +258,7 @@ export class SupplierBillingLinesDomainService {
         goodsReceiptItemId: receipt.goodsReceiptItemId,
         goodsReceiptLotId,
         deliveryCostReceiptId: null,
+        ...NO_IMPORT,
         inventoryItemId: receipt.inventoryItemId,
         uomId: receipt.uomId,
         invoicedQty,
@@ -307,8 +331,8 @@ export class SupplierBillingLinesDomainService {
   }
 
   // Works out a line settling a delivery cost: the amount invoiced for a quantity of what a goods receipt took of
-  // freight or customs, owed to the invoice's supplier on an order in its currency at its site, within what the
-  // invoice's other lines and posted invoices have left to settle
+  // freight, insurance or customs, owed to the invoice's supplier at its site in whatever currency the supplier bills,
+  // within what the invoice's other lines and posted invoices have left to settle
   private async prepareDeliveryCost(
     invoice: InvoiceForLines,
     fields: SupplierBillingLineFieldsDto,
@@ -322,13 +346,6 @@ export class SupplierBillingLinesDomainService {
         label: 'Owed to Another Supplier or Site',
         detail: `This delivery cost on ${receipt.poNumber} is not owed to this invoice's supplier at its site.`,
         errors: [{ field: 'deliveryCostReceiptId', message: 'Another supplier or site' }],
-      });
-    }
-    if (receipt.poCurrencyCode !== invoice.currencyCode) {
-      throw new BadRequestException({
-        label: 'Different Currency',
-        detail: `${receipt.poNumber} is in ${receipt.poCurrencyCode}; this invoice covers only ${invoice.currencyCode} orders.`,
-        errors: [{ field: 'deliveryCostReceiptId', message: `Order in ${receipt.poCurrencyCode}` }],
       });
     }
     const quantity = new Decimal(fields.invoicedQty as number);
@@ -349,6 +366,7 @@ export class SupplierBillingLinesDomainService {
         goodsReceiptItemId: null,
         goodsReceiptLotId: null,
         deliveryCostReceiptId: receipt.id,
+        ...NO_IMPORT,
         inventoryItemId: null,
         uomId: null,
         invoicedQty: null,
@@ -360,6 +378,80 @@ export class SupplierBillingLinesDomainService {
         discountAmount: amounts.discountAmount,
         taxAmount: amounts.taxAmount,
         lineTotal: amounts.unitPrice - amounts.discountAmount + amounts.taxAmount,
+      },
+    };
+  }
+
+  // Works out a line settling a cost of an import consignment in full, billed by the invoice's supplier at its site and
+  // settled by no other live invoice line
+  private async prepareImportCost(
+    invoice: InvoiceForLines,
+    fields: SupplierBillingLineFieldsDto,
+    amounts: LineAmounts,
+    excludeLineId: string | undefined,
+  ): Promise<PreparedSupplierBillingLine> {
+    const cost = await this.importsRepository.findCost(fields.importConsignmentCostId as string);
+    if (!cost) throw new NotFoundException('Import cost not found.');
+    if (cost.payeeSupplierId !== invoice.supplierId || (invoice.siteId && cost.siteId !== invoice.siteId)) {
+      throw new BadRequestException({
+        label: 'Owed to Another Supplier or Site',
+        detail: `This cost of "${cost.consignmentNumber}" is not billed by this invoice's supplier at its site.`,
+        errors: [{ field: 'importConsignmentCostId', message: 'Another supplier or site' }],
+      });
+    }
+    if (await this.importsRepository.isSettled(cost.id, excludeLineId)) {
+      throw new ConflictException({
+        label: 'Already Invoiced',
+        detail: `Another invoice line settles this cost of "${cost.consignmentNumber}".`,
+        errors: [{ field: 'importConsignmentCostId', message: 'Already invoiced' }],
+      });
+    }
+    return {
+      label: fields.description ? fields.description : `Import cost of ${cost.consignmentNumber}`,
+      values: {
+        ...amountLine(SupplierBillingLineTypeValues.IMPORT_COST, fields.description, amounts),
+        importConsignmentCostId: cost.id,
+      },
+    };
+  }
+
+  // Works out a line asking back the duty the invoice's supplier paid customs for us, in the currency customs charged
+  // and within what no other live invoice line asks back
+  private async prepareDutyReimbursement(
+    invoice: InvoiceForLines,
+    fields: SupplierBillingLineFieldsDto,
+    amounts: LineAmounts,
+    excludeLineId: string | undefined,
+  ): Promise<PreparedSupplierBillingLine> {
+    const duty = await this.importsRepository.findDutyOf(fields.customsDeclarationId as string, excludeLineId);
+    if (!duty) throw new NotFoundException('Customs declaration not found.');
+    if (duty.agentSupplierId !== invoice.supplierId || (invoice.siteId && duty.siteId !== invoice.siteId)) {
+      throw new BadRequestException({
+        label: 'Paid by Another Agent',
+        detail: `Customs declaration "${duty.declarationNumber}" was not paid by this invoice's supplier at its site.`,
+        errors: [{ field: 'customsDeclarationId', message: 'Another agent or site' }],
+      });
+    }
+    if (duty.currencyCode !== invoice.currencyCode) {
+      throw new BadRequestException({
+        label: 'Different Currency',
+        detail: `Customs charged "${duty.declarationNumber}" in ${duty.currencyCode}; it is asked back on an invoice in ${duty.currencyCode}.`,
+        errors: [{ field: 'customsDeclarationId', message: `Paid in ${duty.currencyCode}` }],
+      });
+    }
+    if (amounts.unitPrice - amounts.discountAmount > openDutyOf(duty)) {
+      const open = CurrencyAmountDto.from(openDutyOf(duty), duty.currencyCode);
+      throw new BadRequestException({
+        label: 'More Than Customs Charged',
+        detail: `Only ${open.currency} ${open.value} of the duty on "${duty.declarationNumber}" is left to ask back.`,
+        errors: [{ field: 'unitPrice', message: `At most ${open.currency} ${open.value}` }],
+      });
+    }
+    return {
+      label: fields.description ? fields.description : `Duty of ${duty.consignmentNumber}`,
+      values: {
+        ...amountLine(SupplierBillingLineTypeValues.DUTY_REIMBURSEMENT, fields.description, amounts),
+        customsDeclarationId: duty.id,
       },
     };
   }
@@ -399,6 +491,33 @@ export class SupplierBillingLinesDomainService {
       .dividedBy(receipt.poPrimaryUomQty)
       .toDecimalPlaces(3, Decimal.ROUND_DOWN);
   }
+}
+
+// Stores a line that charges one amount and names neither goods nor a quantity of them
+function amountLine(
+  lineType: SupplierBillingLineType,
+  description: string | null | undefined,
+  { unitPrice, discountAmount, taxAmount }: LineAmounts,
+): PreparedSupplierBillingLine['values'] {
+  return {
+    lineType,
+    purchaseOrderItemId: null,
+    goodsReceiptItemId: null,
+    goodsReceiptLotId: null,
+    deliveryCostReceiptId: null,
+    ...NO_IMPORT,
+    inventoryItemId: null,
+    uomId: null,
+    invoicedQty: null,
+    freeQty: null,
+    invoicedPrimaryQty: null,
+    freePrimaryQty: null,
+    description: description ? description : null,
+    unitPrice,
+    discountAmount,
+    taxAmount,
+    lineTotal: unitPrice - discountAmount + taxAmount,
+  };
 }
 
 function amountOf(unitPrice: bigint, quantity: Decimal.Value): bigint {

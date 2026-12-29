@@ -1,4 +1,10 @@
 import type { Activity, ActivityEntry } from '@vritti/platform/activity';
+import type { ImportConsignmentActivityParamsByAction } from './import-consignments';
+import type {
+  ImportChargeActivityParamsByAction,
+  ImportTariffActivityParamsByAction,
+  ImportValueRuleActivityParamsByAction,
+} from './import-rules';
 import type { PropertyActivityParamsByAction } from './properties';
 import type { PurchaseActivityParamsByAction } from './purchase';
 import type { CommerceActivitySubjectType } from './subjects';
@@ -9,6 +15,10 @@ export interface CommerceActivityParamsBySubject {
   UOM: UomActivityParamsByAction;
   UOM_DIMENSION: UomDimensionActivityParamsByAction;
   PROPERTY: PropertyActivityParamsByAction;
+  IMPORT_CHARGE: ImportChargeActivityParamsByAction;
+  IMPORT_TARIFF: ImportTariffActivityParamsByAction;
+  IMPORT_VALUE_RULE: ImportValueRuleActivityParamsByAction;
+  IMPORT_CONSIGNMENT: ImportConsignmentActivityParamsByAction;
 }
 
 export type CommerceActivityEntryOf<TType extends CommerceActivitySubjectType> = ActivityEntry<
@@ -22,6 +32,10 @@ export type CommerceActivityOf<TType extends CommerceActivitySubjectType> = Acti
 export type CommerceActivityParamsByAction = PurchaseActivityParamsByAction &
   UomActivityParamsByAction &
   UomDimensionActivityParamsByAction &
-  PropertyActivityParamsByAction;
+  PropertyActivityParamsByAction &
+  ImportChargeActivityParamsByAction &
+  ImportTariffActivityParamsByAction &
+  ImportValueRuleActivityParamsByAction &
+  ImportConsignmentActivityParamsByAction;
 
 export type CommerceActivity = Activity<CommerceActivityParamsByAction>;

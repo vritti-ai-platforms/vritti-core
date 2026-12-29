@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { useContextState } from '@vritti/quantum-ui/ContextBar';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
+import { ISOCountrySelector } from '@vritti/quantum-ui/selects/iso-country';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
@@ -50,6 +51,7 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
         inventoryItemId: data.inventoryItemId,
         supplierItemCode: isInternal ? null : data.supplierItemCode,
         supplierItemName: isInternal || !data.supplierItemName ? null : data.supplierItemName,
+        originCountryCode: data.originCountryCode ?? null,
         uomId: data.uomId,
         minOrderQuantity: data.minOrderQuantity,
         defaultLeadTimeDays: data.defaultLeadTimeDays,
@@ -98,6 +100,14 @@ export const AddSupplierItemDialog: React.FC<AddSupplierItemDialogProps> = ({
         </FormSection>
 
         <FormSection title="Ordering Terms">
+          {!isInternal && (
+            <ISOCountrySelector
+              name="originCountryCode"
+              label="Made In"
+              description="Import duty can depend on it"
+              clearable
+            />
+          )}
           <TextField
             name="minOrderQuantity"
             label="Min Order Qty"

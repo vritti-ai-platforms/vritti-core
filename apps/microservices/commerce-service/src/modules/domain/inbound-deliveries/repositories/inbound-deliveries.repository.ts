@@ -15,15 +15,19 @@ import {
   type SQL,
   sql,
 } from '@vritti/api-sdk/drizzle-orm';
+import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SelectPageOptions, SelectQueryResult } from '@vritti/api-sdk/select';
 import {
   GoodsReceiptStatusValues,
   goodsReceipts,
+  type ImportConsignmentStatus,
   type InboundDelivery,
   InboundDeliverySourceValues,
   type InboundDeliveryStatus,
   InboundDeliveryStatusValues,
+  importConsignmentLines,
+  importConsignments,
   inboundDeliveries,
   inboundDeliveryLines,
   inboundDeliveryNumberSeq,
@@ -56,6 +60,10 @@ export type InboundDeliveryRow = InboundDelivery &
     canCancel: boolean;
     canDelete: boolean;
     canReceive: boolean;
+    // The import consignment it arrives on, if any
+    importConsignmentId: string | null;
+    importConsignmentNumber: string | null;
+    importConsignmentStatus: ImportConsignmentStatus | null;
   };
 
 @Injectable()
@@ -233,6 +241,50 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
     });
   }
 
+  // Returns a site's deliveries announced by outside suppliers that nothing was received of and that are on no import
+  // consignment, for an import consignment's delivery picker
+  findForSelectImportable(siteId: string, page: SelectPageOptions): Promise<SelectQueryResult> {
+    const ownLines = eq(inboundDeliveryLines.inboundDeliveryId, inboundDeliveries.id);
+    const anyLine = this.db.select({ id: inboundDeliveryLines.id }).from(inboundDeliveryLines).where(ownLines);
+    const consigned = this.db
+      .select({ id: importConsignmentLines.id })
+      .from(importConsignmentLines)
+      .innerJoin(inboundDeliveryLines, eq(inboundDeliveryLines.id, importConsignmentLines.inboundDeliveryLineId))
+      .where(ownLines);
+    const received = this.db
+      .select({ id: goodsReceipts.id })
+      .from(goodsReceipts)
+      .where(
+        and(
+          eq(goodsReceipts.inboundDeliveryId, inboundDeliveries.id),
+          eq(goodsReceipts.status, GoodsReceiptStatusValues.POSTED),
+        ),
+      );
+    return super.findForSelect({
+      ...page,
+      value: { default: 'id', allowed: { id: inboundDeliveries.id } },
+      label: { default: 'deliveryNumber', allowed: { deliveryNumber: inboundDeliveries.deliveryNumber } },
+      description: { default: 'displayName', allowed: { displayName: parties.displayName } },
+      searchKeys: ['deliveryNumber', 'displayName'],
+      orderBy: {
+        default: 'expected',
+        allowed: { expected: [inboundDeliveries.expectedDeliveryDate, inboundDeliveries.deliveryNumber] },
+      },
+      joins: [
+        { table: suppliers, on: eq(suppliers.id, inboundDeliveries.supplierId), type: 'inner' },
+        { table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' },
+      ],
+      conditions: [
+        eq(inboundDeliveries.siteId, siteId),
+        eq(inboundDeliveries.source, InboundDeliverySourceValues.ANNOUNCED),
+        notInArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.LOCKED_STATUSES),
+        exists(anyLine),
+        notExists(consigned),
+        notExists(received),
+      ],
+    });
+  }
+
   // Returns the number of another non-cancelled delivery of the supplier carrying the delivery note number, compared
   // case-insensitively
   async findDeliveryNumberByNote(
@@ -282,6 +334,14 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
       .innerJoin(purchaseOrderItems, eq(purchaseOrderItems.id, inboundDeliveryLines.purchaseOrderItemId))
       .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
       .where(ownLines);
+    const consignment = (column: AnyPgColumn) =>
+      this.db
+        .select({ value: column })
+        .from(importConsignmentLines)
+        .innerJoin(importConsignments, eq(importConsignments.id, importConsignmentLines.consignmentId))
+        .innerJoin(inboundDeliveryLines, eq(inboundDeliveryLines.id, importConsignmentLines.inboundDeliveryLineId))
+        .where(ownLines)
+        .limit(1);
     const notLocked = notInArray(inboundDeliveries.status, InboundDeliveriesDomainRepository.LOCKED_STATUSES);
     const isOpen = and(notLocked, eq(inboundDeliveries.source, InboundDeliverySourceValues.ANNOUNCED));
     const isShipped = eq(inboundDeliveries.source, InboundDeliverySourceValues.SHIPPED);
@@ -306,6 +366,9 @@ export class InboundDeliveriesDomainRepository extends PrimaryBaseRepository<typ
         notExists(anyReceipt),
       )}`,
       canReceive: sql<boolean>`${and(notLocked, or(isOpen, isShipped), exists(openLine))}`,
+      importConsignmentId: sql<string | null>`(${consignment(importConsignments.id)})`,
+      importConsignmentNumber: sql<string | null>`(${consignment(importConsignments.consignmentNumber)})`,
+      importConsignmentStatus: sql<ImportConsignmentStatus | null>`(${consignment(importConsignments.status)})`,
     };
   }
 

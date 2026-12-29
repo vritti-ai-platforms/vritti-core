@@ -20,6 +20,7 @@ export type ExchangeRateTypeRow = ExchangeRateType & {
   usedByPurchasing: boolean;
   usedBySales: boolean;
   usedByInvoices: boolean;
+  usedByCustoms: boolean;
 };
 
 export type ExchangeRateRow = ExchangeRate & { rateTypeName: string; isInForce: boolean };
@@ -82,6 +83,7 @@ export class ExchangeRateTypesDomainRepository extends PrimaryBaseRepository<typ
       [ExchangeRateUsageValues.PURCHASING]: exchangeRateSettings.purchasingRateTypeId,
       [ExchangeRateUsageValues.SALES]: exchangeRateSettings.salesRateTypeId,
       [ExchangeRateUsageValues.INVOICE]: exchangeRateSettings.invoiceRateTypeId,
+      [ExchangeRateUsageValues.CUSTOMS]: exchangeRateSettings.customsRateTypeId,
     }[usage];
     const [type] = await this.db
       .select(getColumns(exchangeRateTypes))
@@ -98,6 +100,7 @@ export class ExchangeRateTypesDomainRepository extends PrimaryBaseRepository<typ
       usedByPurchasing: sql<boolean>`coalesce(${exchangeRateSettings.purchasingRateTypeId} = ${exchangeRateTypes.id}, false)`,
       usedBySales: sql<boolean>`coalesce(${exchangeRateSettings.salesRateTypeId} = ${exchangeRateTypes.id}, false)`,
       usedByInvoices: sql<boolean>`coalesce(${exchangeRateSettings.invoiceRateTypeId} = ${exchangeRateTypes.id}, false)`,
+      usedByCustoms: sql<boolean>`coalesce(${exchangeRateSettings.customsRateTypeId} = ${exchangeRateTypes.id}, false)`,
     };
   }
 

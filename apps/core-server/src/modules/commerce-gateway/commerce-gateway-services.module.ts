@@ -18,6 +18,7 @@ import { SupplierBillingDocumentsService } from './domain/supplier-billing/servi
 import { LeCustomerBillingGatewayService } from './le-api/customer-billing/services/le-customer-billing-gateway.service';
 import { LeEntityDetailsGatewayService } from './le-api/entity-details/services/entity-details-gateway.service';
 import { LeGoodsReceiptsGatewayService } from './le-api/goods-receipts/services/goods-receipts-gateway.service';
+import { ImportConsignmentsGatewayService } from './le-api/import-consignments/services/import-consignments-gateway.service';
 import { LeInboundDeliveriesGatewayService } from './le-api/inbound-deliveries/services/inbound-deliveries-gateway.service';
 import { LeInventoryItemPricesGatewayService } from './le-api/inventory-items/services/inventory-item-prices-gateway.service';
 import { LeInventoryItemsGatewayService } from './le-api/inventory-items/services/inventory-items-gateway.service';
@@ -30,6 +31,7 @@ import { CheckoutsGatewayService } from './org-api/checkouts/services/checkouts-
 import { CompaniesGatewayService } from './org-api/companies/services/companies-gateway.service';
 import { OrgCustomerBillingGatewayService } from './org-api/customer-billing/services/org-customer-billing-gateway.service';
 import { ExchangeRatesGatewayService } from './org-api/exchange-rates/services/exchange-rates-gateway.service';
+import { ImportRulesGatewayService } from './org-api/import-rules/services/import-rules-gateway.service';
 import { InventoryItemsGatewayService as OrgInventoryItemsGatewayService } from './org-api/inventory-items/services/inventory-items-gateway.service';
 import { LegalEntityPartiesGatewayService } from './org-api/legal-entity-parties/services/legal-entity-parties-gateway.service';
 import { OrgOfferingsGatewayService } from './org-api/offerings/services/offerings-gateway.service';
@@ -89,6 +91,7 @@ const services = [
   LegalEntityPartiesGatewayService,
   OrgOfferingsGatewayService,
   ExchangeRatesGatewayService,
+  ImportRulesGatewayService,
   PackagingTypesGatewayService,
   PaymentTermsGatewayService,
   PeopleGatewayService,
@@ -110,6 +113,7 @@ const services = [
   LeCustomerBillingGatewayService,
   LeEntityDetailsGatewayService,
   LeGoodsReceiptsGatewayService,
+  ImportConsignmentsGatewayService,
   LeInboundDeliveriesGatewayService,
   LeInventoryItemPricesGatewayService,
   LeInventoryItemsGatewayService,

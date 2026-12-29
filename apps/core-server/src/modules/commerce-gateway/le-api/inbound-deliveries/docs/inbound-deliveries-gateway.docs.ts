@@ -2,6 +2,7 @@ import { InboundDeliveryCountsResponseDto } from '@commerce/inbound-deliveries/d
 import { InboundDeliveryLineTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-line-table-response.dto';
 import { LeInboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dto/response/le-inbound-delivery-response.dto';
 import { LeInboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/le-inbound-delivery-table-response.dto';
+import { ReceiptBlockersResponseDto } from '@commerce/inbound-deliveries/dto/response/receipt-blockers-response.dto';
 import { applyDecorators } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 
@@ -50,5 +51,17 @@ export function ApiFindInboundDeliveryCounts() {
     ApiParam({ name: 'id', description: 'Inbound delivery ID' }),
     ApiResponse({ status: 200, description: 'Counts retrieved.', type: InboundDeliveryCountsResponseDto }),
     ApiResponse({ status: 404, description: 'Inbound delivery not found.' }),
+  );
+}
+
+export function ApiFindReceiptBlockers() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get what keeps an inbound delivery from being received',
+      description:
+        'Names what the import consignment the delivery arrives on still needs, such as a commodity code or a tariff; a goods receipt of it is refused until then. Empty when nothing is missing or it is on no import.',
+    }),
+    ApiParam({ name: 'id', description: 'Inbound delivery ID' }),
+    ApiResponse({ status: 200, type: ReceiptBlockersResponseDto }),
   );
 }

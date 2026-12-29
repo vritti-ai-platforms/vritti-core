@@ -12,6 +12,7 @@ export { useInboundDeliveriesTable } from './useInboundDeliveriesTable';
 export { useInboundDelivery } from './useInboundDelivery';
 export { useInboundDeliveryCounts } from './useInboundDeliveryCounts';
 export { useInboundDeliveryLinesTable } from './useInboundDeliveryLinesTable';
+export { useReceiptBlockers } from './useReceiptBlockers';
 export { useRemoveInboundDeliveryLine } from './useRemoveInboundDeliveryLine';
 export { useUpdateInboundDelivery } from './useUpdateInboundDelivery';
 export { useUpdateInboundDeliveryLine } from './useUpdateInboundDeliveryLine';

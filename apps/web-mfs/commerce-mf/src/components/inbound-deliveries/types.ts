@@ -9,6 +9,7 @@ import type {
   InboundDeliveryData,
   InboundDeliveryLineRef,
   InboundDeliveryLinesTableResponse,
+  ReceiptBlockers,
   UpdateInboundDeliveryLinePayload,
   UpdateInboundDeliveryPayload,
   UpdateInboundDeliveryStatusPayload,
@@ -31,6 +32,7 @@ export type UseInboundDeliveriesTable = () => {
 };
 export type UseInboundDelivery = (id: string) => { data: InboundDeliveryData };
 export type UseInboundDeliveryCounts = (id: string) => { data: InboundDeliveryCounts | undefined; isLoading: boolean };
+export type UseReceiptBlockers = (id: string, options: { enabled: boolean }) => { data: ReceiptBlockers | undefined };
 export type UseInboundDeliveryLinesTable = (id: string) => {
   data: InboundDeliveryLinesTableResponse | undefined;
   isLoading: boolean;

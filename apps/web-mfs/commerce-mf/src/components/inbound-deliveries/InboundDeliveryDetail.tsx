@@ -1,3 +1,4 @@
+import { Alert } from '@vritti/quantum-ui/Alert';
 import { useSlugParams } from '@vritti/quantum-ui/hooks';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
@@ -21,6 +22,10 @@ export const InboundDeliveryDetail: React.FC<InboundDeliveryDetailProps> = ({ bi
   const { id } = useSlugParams('deliverySlug');
   const { data: delivery } = binding.useInboundDelivery(id);
   const { data: counts, isLoading: countsLoading } = binding.useInboundDeliveryCounts(id);
+  const { data: missing } = binding.useReceiptBlockers(id, {
+    enabled: delivery.importConsignmentNumber !== null && delivery.canReceive,
+  });
+  const blockers = missing ? missing.blockers : [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,8 +38,21 @@ export const InboundDeliveryDetail: React.FC<InboundDeliveryDetailProps> = ({ bi
           </div>
         }
         description={[delivery.supplierName, delivery.siteName].filter(Boolean).join(' · ')}
-        actions={<InboundDeliveryActions binding={binding} delivery={delivery} />}
+        actions={<InboundDeliveryActions binding={binding} delivery={delivery} isBlocked={blockers.length > 0} />}
       />
+      {blockers.length > 0 && (
+        <Alert
+          variant="warning"
+          title={`Can't be received until import ${delivery.importConsignmentNumber} is complete`}
+          description={
+            <ul className="list-disc pl-4">
+              {blockers.map((blocker) => (
+                <li key={blocker}>{blocker}</li>
+              ))}
+            </ul>
+          }
+        />
+      )}
 
       <Tabs
         tabs={[

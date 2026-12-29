@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsCurrencyCode } from '@vritti/api-sdk/money';
 import { IsDateString, IsIn } from 'class-validator';
 
-export const EXCHANGE_RATE_USAGES = ['PURCHASING', 'SALES', 'INVOICE'] as const;
+export const EXCHANGE_RATE_USAGES = ['PURCHASING', 'SALES', 'INVOICE', 'CUSTOMS'] as const;
 export type ExchangeRateUsage = (typeof EXCHANGE_RATE_USAGES)[number];
 
 export class ExchangeRatioQueryDto {

@@ -25,10 +25,11 @@ const supplierMasterFields = {
   isActive: z.boolean(),
 };
 
-// What an outside supplier may bill on any order besides goods of its own; a site of ours has neither
+// What an outside supplier may bill on any order or import besides goods of its own; a site of ours has none
 const supplierBillerFields = {
   isCarrier: z.boolean(),
   isCustomsAgent: z.boolean(),
+  isInsurer: z.boolean(),
 };
 
 export const createSupplierSchema = z.discriminatedUnion('kind', [
@@ -71,6 +72,7 @@ function supplierItemShape({ decimals }: OrderUnitRules) {
   return {
     supplierItemCode: z.string().max(100),
     supplierItemName: z.string().max(255),
+    originCountryCode: z.string().length(2).nullish(),
     uomId: z.uuid('Unit of measure is required'),
     minOrderQuantity: zodNumericField({ positive: true, decimals }).optional(),
     defaultLeadTimeDays: leadTimeDaysField.optional(),
@@ -91,6 +93,7 @@ export function buildUpdateSupplierItemSchema({ decimals }: OrderUnitRules) {
   return z.object({
     supplierItemCode: z.string().max(100),
     supplierItemName: z.string().max(255),
+    originCountryCode: z.string().length(2).nullish(),
     uomId: z.uuid('Unit of measure is required'),
     minOrderQuantity: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
     defaultLeadTimeDays: clearableLeadTimeDaysField,
@@ -131,6 +134,7 @@ export type CreateSupplierPayload =
       code: string;
       isCarrier: boolean;
       isCustomsAgent: boolean;
+      isInsurer: boolean;
     })
   | (CreateSupplierMasterFields & { kind: typeof SupplierKindValues.INTERNAL; partyId: string; siteId: string });
 
@@ -139,6 +143,7 @@ export interface UpdateSupplierPayload {
   notes: string | null;
   isCarrier?: boolean;
   isCustomsAgent?: boolean;
+  isInsurer?: boolean;
 }
 
 export interface UpdateSupplierVars {
@@ -170,6 +175,7 @@ export interface AddSupplierItemPayload {
   inventoryItemId: string;
   supplierItemCode: string | null;
   supplierItemName: string | null;
+  originCountryCode: string | null;
   uomId: string;
   minOrderQuantity?: number;
   defaultLeadTimeDays?: number;
@@ -178,6 +184,7 @@ export interface AddSupplierItemPayload {
 export interface UpdateSupplierItemPayload {
   supplierItemCode: string | null;
   supplierItemName: string | null;
+  originCountryCode: string | null;
   uomId: string;
   minOrderQuantity: number | null;
   defaultLeadTimeDays: number | null;
@@ -235,9 +242,10 @@ export interface SupplierData {
   purchasingBlocked: boolean;
   postingBlocked: boolean;
   isActive: boolean;
-  // It may bill the freight, or the customs, of any order
+  // It may bill the freight, the customs or the insurance of any order or import
   isCarrier: boolean;
   isCustomsAgent: boolean;
+  isInsurer: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -270,6 +278,7 @@ export interface SupplierItemData {
   supplierItemCode: string | null;
   // What the supplier calls the item; purchase orders print it instead of the item's name
   supplierItemName: string | null;
+  originCountryCode: string | null;
   uomId: string;
   uomSymbol: string;
   // The least the supplier sells per order, in the item's unit
@@ -846,7 +855,8 @@ export interface SupplierSelectFields {
   itemPriceSource: SupplierPickerPriceSource;
   // Why one of our sites has no catalog price for the item; null otherwise
   itemPriceNote: string | null;
-  // What its freight and customs add to the item at the quantity asked for; null when none apply or none was asked
+  // What its freight, insurance and customs add to the item at the quantity asked for; null when none apply or none was
+  // asked
   itemDeliveryCost: SupplierPickerDeliveryCost | null;
   // Its lead time for the picker's item at the site; null when it has none set or does not sell the item
   leadTimeDays: number | null;

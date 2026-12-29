@@ -31,8 +31,8 @@ interface DeliveryCostsTabProps {
   currencyCode: CurrencyCode;
 }
 
-// The freight and customs agreed with the supplier in the purchasing organization; purchase orders to it copy the
-// ones in force on their order date
+// The freight, insurance and customs agreed with the supplier in the purchasing organization; purchase orders to it
+// copy the ones in force on their order date
 export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, currencyCode }) => {
   const queryClient = useQueryClient();
   const costsQuery = useSupplierDeliveryCostsTable(supplierId);
@@ -195,7 +195,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
           icon: Truck,
           title: 'No delivery costs',
           description:
-            'Add the freight or customs agreed with this supplier; new purchase orders to it will carry them.',
+            'Add the freight, insurance or customs agreed with this supplier; new purchase orders to it will carry them.',
           action: addAction,
         }}
       />
@@ -203,7 +203,7 @@ export const DeliveryCostsTab: React.FC<DeliveryCostsTabProps> = ({ supplierId, 
         handle={addDialog}
         icon={Truck}
         title="Add Delivery Cost"
-        description="Freight or customs agreed with the supplier. Purchase orders to it start with the costs in force on their order date."
+        description="Freight, insurance or customs agreed with the supplier. Purchase orders to it start with the costs in force on their order date."
         className="max-w-2xl"
         content={(close) => (
           <AddDeliveryCostForm supplierId={supplierId} currencyCode={currencyCode} onSuccess={close} onCancel={close} />

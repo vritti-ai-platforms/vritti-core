@@ -3,8 +3,8 @@ import { PrimaryBaseRepository, PrimaryDatabaseService, type RepositoryJoin } fr
 import { and, eq, getColumns, gte, inArray, isNull, lte, ne, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  type BilledCostCategory,
   billsDeliveryCost,
-  type CostCategory,
   type DeliveryCostCalculation,
   type DeliveryCostScale,
   type DeliveryCostUnit,
@@ -32,7 +32,7 @@ export type DeliveryCostKey = {
   purchasingOrgId: string;
   supplierId: string;
   supplierItemId: string | null;
-  category: CostCategory;
+  category: BilledCostCategory;
   calculation: DeliveryCostCalculation;
   currencyCode: string;
 };
@@ -95,7 +95,7 @@ export class SupplierDeliveryCostsDomainRepository extends PrimaryBaseRepository
   }
 
   // Whether a supplier may bill a cost of the category besides the supplier of the goods
-  async isBiller(supplierId: string, category: CostCategory): Promise<boolean> {
+  async isBiller(supplierId: string, category: BilledCostCategory): Promise<boolean> {
     return (await this.db.$count(suppliers, and(eq(suppliers.id, supplierId), billsDeliveryCost(category)))) > 0;
   }
 

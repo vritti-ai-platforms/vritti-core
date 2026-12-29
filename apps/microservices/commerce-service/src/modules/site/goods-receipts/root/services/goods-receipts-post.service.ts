@@ -49,6 +49,7 @@ import {
   sameBatchSize,
   takeOfQuant,
 } from '@/db/schema';
+import { ImportLandingService } from '@/modules/site/import-landing/services/import-landing.service';
 import { TransitLossesService } from '@/modules/site/internal-supply/services/transit-losses.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { SelfBillingService } from '@/modules/site/suppliers/billing/self-billing/services/self-billing.service';
@@ -85,6 +86,7 @@ export class GoodsReceiptsPostService {
     private readonly selfBillingService: SelfBillingService,
     private readonly transitLossesService: TransitLossesService,
     private readonly exchangeRatesService: ExchangeRatesDomainService,
+    private readonly importLandingService: ImportLandingService,
   ) {}
 
   // Lands a draft receipt's accepted stock at its site at provisional PO cost, in that site's context, and moves the
@@ -118,22 +120,14 @@ export class GoodsReceiptsPostService {
     return this.goodsReceiptsService.findById(id);
   }
 
-  // Lands a prepared draft's stock with its share of its order lines' delivery costs, marks it posted and moves the
-  // documents it fulfils, in the caller's transaction. Stock one of our sites shipped arrives at what it left at and
-  // takes no delivery costs
+  // Lands a prepared draft's stock with its share of its order lines' delivery costs and of the duty and costs of the
+  // import consignment it came on, marks it posted and moves the documents it fulfils, in the caller's transaction.
+  // Stock one of our sites shipped arrives at what it left at and takes no delivery costs
   async land(receipt: GoodsReceiptRow, landing: ReceiptLanding, leCurrencyCode: string): Promise<void> {
     const deliveryCosts =
       receipt.deliverySource === InboundDeliverySourceValues.SHIPPED
         ? []
-        : await this.deliveryCostsService.accrueReceipt(
-            landing.costs.map((cost) => ({
-              goodsReceiptItemId: cost.item.id,
-              purchaseOrderItemId: cost.item.purchaseOrderItemId,
-              acceptedPrimaryQty: cost.orderPrimaryQty,
-              exchangeRate: cost.exchangeRate,
-            })),
-            leCurrencyCode,
-          );
+        : await this.accrueDeliveryCosts(landing.costs, leCurrencyCode);
     for (const cost of landing.costs) {
       await this.landItem(
         receipt,
@@ -146,6 +140,32 @@ export class GoodsReceiptsPostService {
     await this.itemsService.keepExchangeRates(landing.costs);
     await this.goodsReceiptsService.markPosted(receipt.id);
     await this.moveFulfilledDocuments(receipt, landing.costs);
+  }
+
+  // Records what a receipt's items take of the duty and costs of their import consignment and of their order lines'
+  // delivery costs, leaving out of the order's what the consignment bears
+  private async accrueDeliveryCosts(
+    costs: GoodsReceiptItemCost[],
+    leCurrencyCode: string,
+  ): Promise<ReceivedDeliveryCost[]> {
+    const imported = await this.importLandingService.accrueReceipt(
+      costs.map((cost) => ({
+        goodsReceiptItemId: cost.item.id,
+        inboundDeliveryLineId: cost.item.inboundDeliveryLineId,
+        quantity: cost.orderPrimaryQty,
+      })),
+    );
+    const agreed = await this.deliveryCostsService.accrueReceipt(
+      costs.map((cost) => ({
+        goodsReceiptItemId: cost.item.id,
+        purchaseOrderItemId: cost.item.purchaseOrderItemId,
+        acceptedPrimaryQty: cost.orderPrimaryQty,
+        exchangeRate: cost.exchangeRate,
+        borneByConsignment: imported.borneByItem.get(cost.item.id) ?? [],
+      })),
+      leCurrencyCode,
+    );
+    return [...imported.shares, ...agreed];
   }
 
   // Runs work in a receipt's site context, which landing stock needs, with the legal entity's currency

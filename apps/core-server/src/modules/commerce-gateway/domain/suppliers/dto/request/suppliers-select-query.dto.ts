@@ -227,10 +227,18 @@ export class BillerSuppliersSelectQueryDto extends SelectOptionsQueryDto {
 
   @ApiProperty({
     enum: Object.values(DeliveryCostCategoryValues),
-    description: 'FREIGHT lists the suppliers marked as a carrier, CUSTOMS those marked as a customs agent',
+    description:
+      'FREIGHT lists the suppliers marked as a carrier, INSURANCE those marked as an insurer, CUSTOMS those marked as a customs agent',
   })
   @IsIn(Object.values(DeliveryCostCategoryValues))
   category: DeliveryCostCategory;
+
+  @ApiPropertyOptional({
+    description: 'Import consignment whose cost it is: also lists the suppliers of its goods, who may bill it too',
+  })
+  @IsOptional()
+  @IsUUID('7')
+  importConsignmentId?: string;
 }
 
 export const SUPPLIER_SELECT_MODES = {

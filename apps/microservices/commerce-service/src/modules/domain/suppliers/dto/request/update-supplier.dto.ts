@@ -25,4 +25,8 @@ export class UpdateSupplierDto {
   @IsOptional()
   @IsBoolean()
   isCustomsAgent?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  isInsurer?: boolean;
 }

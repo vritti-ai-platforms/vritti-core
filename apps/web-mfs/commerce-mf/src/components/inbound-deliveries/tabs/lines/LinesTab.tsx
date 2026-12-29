@@ -29,6 +29,8 @@ import { UpdateInboundDeliveryLineDialog } from './forms/UpdateInboundDeliveryLi
 
 const LOCKED_TIP = 'This delivery is received or cancelled, so its lines can no longer change.';
 
+const IMPORT_TIP = 'This delivery is on an import; take it off the import to change its lines.';
+
 interface DeliveryLinesTableProps {
   binding: InboundDeliveriesBinding;
   delivery: InboundDeliveryData;
@@ -200,6 +202,7 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
   const addLinesDialog = useDialog();
   const removeLineMutation = mutations.useRemoveLine();
   const isLocked = !delivery.isEditable;
+  const isOnImport = delivery.importConsignmentNumber !== null;
 
   const rowActions = useCallback(
     (line: InboundDeliveryLineData): RowAction[] => [
@@ -209,6 +212,8 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
         label: 'Edit Quantity',
         permission: permissions.edit,
         hidden: isLocked,
+        disabled: isOnImport,
+        disabledTip: IMPORT_TIP,
         dialog: {
           title: 'Edit Quantity',
           description: `How much of ${line.inventoryItemName} (${line.poNumber}) comes on this delivery.`,
@@ -224,8 +229,10 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
         variant: 'destructive',
         permission: permissions.edit,
         hidden: isLocked,
-        disabled: line.receivedOnDeliveryQty > 0,
-        disabledTip: 'Goods of this line have been received on this delivery, so it cannot be removed.',
+        disabled: isOnImport || line.receivedOnDeliveryQty > 0,
+        disabledTip: isOnImport
+          ? IMPORT_TIP
+          : 'Goods of this line have been received on this delivery, so it cannot be removed.',
         confirm: {
           title: `Remove "${line.inventoryItemName}"?`,
           description: `${line.inventoryItemName} of ${line.poNumber} will be taken off ${delivery.deliveryNumber}. The purchase order line stays open.`,
@@ -235,7 +242,15 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
         onClick: () => removeLineMutation.mutateAsync({ id: delivery.id, lineId: line.id }),
       },
     ],
-    [mutations, permissions.edit, isLocked, delivery.deliveryNumber, delivery.id, removeLineMutation.mutateAsync],
+    [
+      mutations,
+      permissions.edit,
+      isLocked,
+      isOnImport,
+      delivery.deliveryNumber,
+      delivery.id,
+      removeLineMutation.mutateAsync,
+    ],
   );
 
   const addLinesAction = (
@@ -245,8 +260,8 @@ const EditableLinesTab: React.FC<EditableLinesTabProps> = ({ binding, mutations,
       permission={permissions.edit}
       startAdornment={<Plus className="size-4" />}
       onClick={addLinesDialog.open}
-      disabled={isLocked}
-      disabledTip={LOCKED_TIP}
+      disabled={isLocked || isOnImport}
+      disabledTip={isLocked ? LOCKED_TIP : IMPORT_TIP}
     >
       Add Lines
     </Button>

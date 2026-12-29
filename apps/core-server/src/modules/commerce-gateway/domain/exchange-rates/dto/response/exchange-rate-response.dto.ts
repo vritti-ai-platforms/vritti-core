@@ -28,6 +28,9 @@ export class ExchangeRateTypeResponseDto {
 
   @ApiProperty({ description: 'Whether invoices convert at it' })
   usedByInvoices: boolean;
+
+  @ApiProperty({ description: 'Whether import duty is worked out at it' })
+  usedByCustoms: boolean;
 }
 
 export class ExchangeRateResponseDto {
@@ -68,6 +71,9 @@ export class ExchangeRateSettingsResponseDto {
 
   @ApiProperty()
   invoiceRateTypeId: string;
+
+  @ApiProperty()
+  customsRateTypeId: string;
 }
 
 export class ExchangeRateTableResponseDto extends TableResponseDto<ExchangeRateResponseDto> {

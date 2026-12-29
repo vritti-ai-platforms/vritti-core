@@ -7,7 +7,20 @@ import type { InboundDeliveryCountsResponseDto } from '@commerce/inbound-deliver
 import type { InboundDeliveryLineTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-line-table-response.dto';
 import type { InboundDeliveryResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-response.dto';
 import type { InboundDeliveryTableResponseDto } from '@commerce/inbound-deliveries/dto/response/inbound-delivery-table-response.dto';
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post } from '@nestjs/common';
+import type { ReceiptBlockersResponseDto } from '@commerce/inbound-deliveries/dto/response/receipt-blockers-response.dto';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Logger,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
@@ -21,6 +34,7 @@ import {
   ApiFindById,
   ApiFindForTable,
   ApiFindInboundDeliveryCounts,
+  ApiFindReceiptBlockers,
   ApiLinesTable,
   ApiRemoveLine,
   ApiSetStatus,
@@ -115,6 +129,15 @@ export class InboundDeliveriesGatewayController {
   linesTable(@Param('id') id: string, @UserId() userId: string): Promise<InboundDeliveryLineTableResponseDto> {
     this.logger.log(`GET /commerce-api/site/inbound-deliveries/${id}/lines/table`);
     return this.service.findLinesTable(id, userId);
+  }
+
+  // Names what the import a delivery arrives on still needs before the delivery can be received
+  @Get(':id/receipt-blockers')
+  @RequirePermission(SITE_INBOUND_DELIVERIES.view)
+  @ApiFindReceiptBlockers()
+  findReceiptBlockers(@Param('id', new ParseUUIDPipe()) id: string): Promise<ReceiptBlockersResponseDto> {
+    this.logger.log(`GET /commerce-api/site/inbound-deliveries/${id}/receipt-blockers`);
+    return this.service.findReceiptBlockers(id);
   }
 
   // Counts an inbound delivery's lines, one per tab of its detail page

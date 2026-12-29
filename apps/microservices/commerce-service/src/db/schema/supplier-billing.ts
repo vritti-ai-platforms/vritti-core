@@ -24,6 +24,7 @@ import {
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
 import { customerBilling, customerBillingPayments } from './customer-billing';
+import { customsDeclarations } from './customs-declarations';
 import { purchaseOrderDeliveryCostReceipts } from './delivery-costs';
 import {
   settlementMethodEnum,
@@ -38,6 +39,7 @@ import {
 import { type ExchangeRatio, UNIT_EXCHANGE_RATIO } from './exchange-ratio';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { goodsReceiptLots } from './goods-receipt-lots';
+import { importConsignmentCosts } from './import-consignment-costs';
 import { inventoryItems } from './inventory-items';
 import { partyTaxRegistrations } from './parties';
 import { paymentTerms } from './payment-terms';
@@ -143,6 +145,12 @@ export const supplierBillingLines = commerceSchema.table(
     deliveryCostReceiptId: uuid('delivery_cost_receipt_id').references(() => purchaseOrderDeliveryCostReceipts.id, {
       onDelete: 'restrict',
     }),
+    importConsignmentCostId: uuid('import_consignment_cost_id').references(() => importConsignmentCosts.id, {
+      onDelete: 'restrict',
+    }),
+    customsDeclarationId: uuid('customs_declaration_id').references(() => customsDeclarations.id, {
+      onDelete: 'restrict',
+    }),
     inventoryItemId: uuid('inventory_item_id').references(() => inventoryItems.id),
     uomId: uuid('uom_id').references(() => uom.id),
     invoicedQty: decimal('invoiced_qty', { precision: 12, scale: 3, mode: 'number' }),
@@ -170,6 +178,8 @@ export const supplierBillingLines = commerceSchema.table(
     index('idx_supplier_billing_lines_gr_item').on(table.goodsReceiptItemId),
     index('idx_supplier_billing_lines_gr_lot').on(table.goodsReceiptLotId),
     index('idx_supplier_billing_lines_delivery_cost_receipt').on(table.deliveryCostReceiptId),
+    index('idx_supplier_billing_lines_import_cost').on(table.importConsignmentCostId),
+    index('idx_supplier_billing_lines_customs_declaration').on(table.customsDeclarationId),
     check(
       'supplier_billing_lines_content_price_chk',
       sql`(${table.contentUomId} IS NULL AND ${table.contentUnitPrice} IS NULL AND ${table.contentQty} IS NULL)
@@ -186,6 +196,10 @@ export const supplierBillingLines = commerceSchema.table(
     check(
       'supplier_billing_lines_delivery_cost_chk',
       sql`(${table.lineType}::text = 'DELIVERY_COST') = (${table.deliveryCostReceiptId} IS NOT NULL) AND (${table.lineType}::text <> 'DELIVERY_COST' OR (${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL AND ${table.uomId} IS NULL AND ${table.invoicedPrimaryQty} > 0))`,
+    ),
+    check(
+      'supplier_billing_lines_import_chk',
+      sql`(${table.lineType}::text = 'IMPORT_COST') = (${table.importConsignmentCostId} IS NOT NULL) AND (${table.lineType}::text = 'DUTY_REIMBURSEMENT') = (${table.customsDeclarationId} IS NOT NULL) AND (${table.lineType}::text NOT IN ('IMPORT_COST', 'DUTY_REIMBURSEMENT') OR (${table.purchaseOrderItemId} IS NULL AND ${table.goodsReceiptItemId} IS NULL AND ${table.goodsReceiptLotId} IS NULL AND ${table.inventoryItemId} IS NULL AND ${table.uomId} IS NULL))`,
     ),
     check(
       'supplier_billing_lines_receipt_chk',

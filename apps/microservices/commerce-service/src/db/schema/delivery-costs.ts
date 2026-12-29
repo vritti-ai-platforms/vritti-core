@@ -19,13 +19,7 @@ import {
   scopeFromOwnerPolicies,
 } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
-import {
-  type CostCategory,
-  CostCategoryValues,
-  costCategoryEnum,
-  costDistributionMethodEnum,
-  deliveryCostCalculationEnum,
-} from './enums';
+import { CostCategoryValues, costCategoryEnum, costDistributionMethodEnum, deliveryCostCalculationEnum } from './enums';
 import { goodsReceiptItems } from './goods-receipt-items';
 import { purchaseOrderItems, purchaseOrders } from './purchase-orders';
 import { supplierItems, suppliers } from './suppliers';
@@ -39,24 +33,52 @@ export interface DeliveryCostScale {
   rate: string;
 }
 
+// What of an order or an import a supplier other than the one of the goods may bill
+export const BILLED_COST_CATEGORIES = [
+  CostCategoryValues.FREIGHT,
+  CostCategoryValues.INSURANCE,
+  CostCategoryValues.CUSTOMS,
+] as const;
+export type BilledCostCategory = (typeof BILLED_COST_CATEGORIES)[number];
+
+const COST_BILLERS = {
+  [CostCategoryValues.FREIGHT]: {
+    marked: suppliers.isCarrier,
+    cost: 'Freight',
+    biller: 'a Carrier',
+    article: 'a carrier',
+  },
+  [CostCategoryValues.INSURANCE]: {
+    marked: suppliers.isInsurer,
+    cost: 'Insurance',
+    biller: 'an Insurer',
+    article: 'an insurer',
+  },
+  [CostCategoryValues.CUSTOMS]: {
+    marked: suppliers.isCustomsAgent,
+    cost: 'Customs',
+    biller: 'a Customs Agent',
+    article: 'a customs agent',
+  },
+} as const satisfies Record<BilledCostCategory, { marked: AnyPgColumn; cost: string; biller: string; article: string }>;
+
 // Whether a supplier other than the one of the goods may bill a cost: an active outside one, marked as a carrier for
-// freight and as a customs agent for customs
-export function billsDeliveryCost(category: CostCategory): SQL {
+// freight, as an insurer for insurance and as a customs agent for customs
+export function billsDeliveryCost(category: BilledCostCategory): SQL {
   return and(
     isNull(suppliers.supplyingSiteId),
     eq(suppliers.isActive, true),
-    eq(category === CostCategoryValues.CUSTOMS ? suppliers.isCustomsAgent : suppliers.isCarrier, true),
+    eq(COST_BILLERS[category].marked, true),
   ) as SQL;
 }
 
 // What is said when the supplier picked may not bill a cost
-export function deliveryCostBillerError(category: CostCategory) {
-  const customs = category === CostCategoryValues.CUSTOMS;
-  const marked = customs ? 'a customs agent' : 'a carrier';
+export function deliveryCostBillerError(category: BilledCostCategory) {
+  const { cost, biller, article } = COST_BILLERS[category];
   return {
-    label: customs ? 'Not a Customs Agent' : 'Not a Carrier',
-    detail: `${customs ? 'Customs' : 'Freight'} is billed by the supplier of the goods or by an active supplier marked as ${marked}; mark this supplier as ${marked} first.`,
-    errors: [{ field: 'payeeSupplierId', message: `Not marked as ${marked}` }],
+    label: `Not ${biller}`,
+    detail: `${cost} is billed by the supplier of the goods or by an active supplier marked as ${article}; mark this supplier as ${article} first.`,
+    errors: [{ field: 'payeeSupplierId', message: `Not marked as ${article}` }],
   };
 }
 
@@ -70,11 +92,11 @@ type DeliveryCostRuleColumns = {
   uomId: AnyPgColumn;
 };
 
-// A delivery cost is freight or customs; an amount, an amount per quantity, weight or volume counted in a unit, or a
-// percentage; and only a fixed amount can be one amount for the whole order, shared over its lines
+// A delivery cost is freight, insurance or customs; an amount, an amount per quantity, weight or volume counted in a
+// unit, or a percentage; and only a fixed amount can be one amount for the whole order, shared over its lines
 function deliveryCostRuleChecks(name: string, table: DeliveryCostRuleColumns) {
   return [
-    check(`${name}_category_chk`, sql`${table.category}::text in ('FREIGHT', 'CUSTOMS')`),
+    check(`${name}_category_chk`, sql`${table.category}::text in ('FREIGHT', 'INSURANCE', 'CUSTOMS')`),
     check(
       `${name}_rate_chk`,
       sql`case
@@ -99,7 +121,7 @@ export const supplierDeliveryCosts = commerceSchema.table(
       .notNull()
       .references(() => suppliers.id, { onDelete: 'cascade' }),
     supplierItemId: uuid('supplier_item_id').references(() => supplierItems.id, { onDelete: 'cascade' }),
-    category: costCategoryEnum('category').notNull(),
+    category: costCategoryEnum('category').$type<BilledCostCategory>().notNull(),
     calculation: deliveryCostCalculationEnum('calculation').notNull(),
     wholeOrder: boolean('whole_order').notNull().default(false),
     distribution: costDistributionMethodEnum('distribution'),
@@ -203,7 +225,7 @@ export const purchaseOrderDeliveryCosts = commerceSchema.table(
     supplierDeliveryCostId: uuid('supplier_delivery_cost_id').references(() => supplierDeliveryCosts.id, {
       onDelete: 'set null',
     }),
-    category: costCategoryEnum('category').notNull(),
+    category: costCategoryEnum('category').$type<BilledCostCategory>().notNull(),
     calculation: deliveryCostCalculationEnum('calculation').notNull(),
     wholeOrder: boolean('whole_order').notNull().default(false),
     distribution: costDistributionMethodEnum('distribution'),

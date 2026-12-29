@@ -611,7 +611,7 @@ export function ApiAddDeliveryCost() {
     ApiOperation({
       summary: 'Add a delivery cost to a purchase order',
       description:
-        "Adds freight or customs to the order, for all its lines or for one: a fixed amount on each line or once for the whole order, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods. Allowed while the order's lines can change. An order to one of our own sites carries no delivery costs.",
+        "Adds freight, insurance or customs to the order, for all its lines or for one: a fixed amount on each line or once for the whole order, an amount per quantity of a unit, per gross weight, per net weight or per volume, or a percentage of the goods. Allowed while the order's lines can change. An order to one of our own sites carries no delivery costs.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiBody({ type: AddPurchaseOrderDeliveryCostDto }),
@@ -676,7 +676,7 @@ export function ApiFindDeliveryCosts() {
     ApiOperation({
       summary: "Get a purchase order's delivery costs",
       description:
-        "Returns the order's goods, freight and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
+        "Returns the order's goods, freight, insurance and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiResponse({ status: 200, type: PurchaseOrderDeliveryCostsResponseDto }),

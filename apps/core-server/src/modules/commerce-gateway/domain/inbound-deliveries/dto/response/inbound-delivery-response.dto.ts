@@ -1,3 +1,7 @@
+import {
+  type ImportConsignmentStatus,
+  ImportConsignmentStatusValues,
+} from '@commerce/import-consignments/import-consignment-values';
 import { PurchaseReferenceResponseDto } from '@commerce/purchases/dto/response/purchase-reference-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -100,6 +104,22 @@ export class InboundDeliveryResponseDto {
     description: 'True while an announced delivery is open and a line still has quantity to receive against it',
   })
   canReceive: boolean;
+
+  @ApiPropertyOptional({ description: 'Import consignment the delivery arrives on', nullable: true })
+  importConsignmentId: string | null;
+
+  @ApiPropertyOptional({
+    description: 'Number of that import consignment; its lines stay as they are while it is on one',
+    nullable: true,
+  })
+  importConsignmentNumber: string | null;
+
+  @ApiPropertyOptional({
+    description: 'How far that import consignment is',
+    enum: Object.values(ImportConsignmentStatusValues),
+    nullable: true,
+  })
+  importConsignmentStatus: ImportConsignmentStatus | null;
 
   @ApiProperty({ description: 'ISO timestamp of creation' })
   createdAt: string;

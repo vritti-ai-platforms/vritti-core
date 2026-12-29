@@ -1,18 +1,39 @@
-export const COMMERCE_ACTIVITY_SUBJECT_TYPES = ['PURCHASE', 'UOM', 'UOM_DIMENSION', 'PROPERTY'] as const;
+export const COMMERCE_ACTIVITY_SUBJECT_TYPES = [
+  'PURCHASE',
+  'UOM',
+  'UOM_DIMENSION',
+  'PROPERTY',
+  'IMPORT_CHARGE',
+  'IMPORT_TARIFF',
+  'IMPORT_VALUE_RULE',
+  'IMPORT_CONSIGNMENT',
+] as const;
 export type CommerceActivitySubjectType = (typeof COMMERCE_ACTIVITY_SUBJECT_TYPES)[number];
 export const CommerceActivitySubjectTypeValues = {
   PURCHASE: 'PURCHASE',
   UOM: 'UOM',
   UOM_DIMENSION: 'UOM_DIMENSION',
   PROPERTY: 'PROPERTY',
+  IMPORT_CHARGE: 'IMPORT_CHARGE',
+  IMPORT_TARIFF: 'IMPORT_TARIFF',
+  IMPORT_VALUE_RULE: 'IMPORT_VALUE_RULE',
+  IMPORT_CONSIGNMENT: 'IMPORT_CONSIGNMENT',
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivitySubjectType>;
 
-export const COMMERCE_ACTIVITY_FEATURES = ['purchases', 'uom', 'properties'] as const;
+export const COMMERCE_ACTIVITY_FEATURES = [
+  'purchases',
+  'uom',
+  'properties',
+  'import-rules',
+  'import-consignments',
+] as const;
 export type CommerceActivityFeature = (typeof COMMERCE_ACTIVITY_FEATURES)[number];
 export const CommerceActivityFeatureValues = {
   PURCHASES: 'purchases',
   UOM: 'uom',
   PROPERTIES: 'properties',
+  IMPORT_RULES: 'import-rules',
+  IMPORT_CONSIGNMENTS: 'import-consignments',
 } as const satisfies Record<string, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
@@ -20,12 +41,18 @@ export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   UOM: CommerceActivityFeatureValues.UOM,
   UOM_DIMENSION: CommerceActivityFeatureValues.UOM,
   PROPERTY: CommerceActivityFeatureValues.PROPERTIES,
+  IMPORT_CHARGE: CommerceActivityFeatureValues.IMPORT_RULES,
+  IMPORT_TARIFF: CommerceActivityFeatureValues.IMPORT_RULES,
+  IMPORT_VALUE_RULE: CommerceActivityFeatureValues.IMPORT_RULES,
+  IMPORT_CONSIGNMENT: CommerceActivityFeatureValues.IMPORT_CONSIGNMENTS,
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, string> = {
   purchases: 'Purchases',
   uom: 'Units of Measure',
   properties: 'Properties',
+  'import-rules': 'Import Rules',
+  'import-consignments': 'Import Consignments',
 };
 
 export const COMMERCE_ACTIVITY_SCOPES = ['org', 'le', 'po', 'site'] as const;

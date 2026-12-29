@@ -7,6 +7,7 @@ import { SupplierBillingSiteParamsDto } from '@commerce/supplier-billing/dto/req
 import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/update-supplier-billing.dto';
 import type { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
+import type { InvoiceableImportsResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-imports-response.dto';
 import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import type {
   SupplierBillingDetailResponseDto,
@@ -48,6 +49,7 @@ import {
   ApiFindSupplierBillingCounts,
   ApiFindSupplierBillingInvoiceableDeliveryCosts,
   ApiFindSupplierBillingInvoiceableGoodsReceipts,
+  ApiFindSupplierBillingInvoiceableImports,
   ApiPostSupplierBilling,
   ApiReleaseSupplierBillingHold,
   ApiSendSupplierBillingEmail,
@@ -195,7 +197,7 @@ export class SupplierBillingGatewayController {
     return this.service.findInvoiceableGoodsReceipts(siteId, query);
   }
 
-  // Returns what goods receipts took of freight and customs that an invoice can settle, for its line picker
+  // Returns what goods receipts took of freight, insurance and customs that an invoice can settle, for its line picker
   @Get(':id/invoiceable-delivery-costs')
   @RequirePermission(LE_SUPPLIER_BILLING.view)
   @ApiFindSupplierBillingInvoiceableDeliveryCosts()
@@ -204,6 +206,15 @@ export class SupplierBillingGatewayController {
   ): Promise<InvoiceableDeliveryCostResponseDto[]> {
     this.logger.log(`GET /commerce-api/le/supplier-billing/${id}/invoiceable-delivery-costs`);
     return this.service.findInvoiceableDeliveryCosts(id);
+  }
+
+  // Returns what of import consignments an invoice can charge, for its line pickers
+  @Get(':id/invoiceable-imports')
+  @RequirePermission(LE_SUPPLIER_BILLING.view)
+  @ApiFindSupplierBillingInvoiceableImports()
+  findInvoiceableImports(@Param('id', new ParseUUIDPipe()) id: string): Promise<InvoiceableImportsResponseDto> {
+    this.logger.log(`GET /commerce-api/le/supplier-billing/${id}/invoiceable-imports`);
+    return this.service.findInvoiceableImports(id);
   }
 
   // Counts an invoice's lines and holds, one per tab of its detail page

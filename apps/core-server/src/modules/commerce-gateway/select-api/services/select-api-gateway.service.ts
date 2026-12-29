@@ -3,6 +3,8 @@ import type {
   ExchangeRatioLookupResponseDto,
   ExchangeRatioQueryDto,
 } from '@commerce/exchange-rates/dto/request/exchange-ratio-query.dto';
+import type { ImportableDeliveriesSelectQueryDto } from '@commerce/import-consignments/dto/request/importable-deliveries-select-query.dto';
+import type { ImportChargesSelectQueryDto } from '@commerce/import-rules/dto/request/import-charges-select-query.dto';
 import type { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import type { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import type { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -188,6 +190,18 @@ export class SelectApiGatewayService {
   selectReceivableInboundDeliveries(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.receivableInboundDeliveries');
     return this.nats.send<SelectQueryResult>('commerce', 'select.receivableInboundDeliveries', query);
+  }
+
+  // Returns the inbound deliveries of a site an import consignment can carry
+  selectImportableInboundDeliveries(query: ImportableDeliveriesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log(`select.importableInboundDeliveries — site: ${query.siteId}`);
+    return this.nats.send<SelectQueryResult>('commerce', 'select.importableInboundDeliveries', query);
+  }
+
+  // Returns import charge options for select dropdowns
+  selectImportCharges(query: ImportChargesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('select.importCharges');
+    return this.nats.send<SelectQueryResult>('commerce', 'select.importCharges', query);
   }
 
   // Returns the open purchase order lines that can still go on an inbound delivery

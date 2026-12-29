@@ -509,8 +509,20 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
     const repository = repositoryWith({ findReceivableShares: jest.fn().mockResolvedValue([share]) });
     const received = await serviceWith(repository).accrueReceipt(
       [
-        { goodsReceiptItemId: 'gri-1', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 30, exchangeRate: rate },
-        { goodsReceiptItemId: 'gri-2', purchaseOrderItemId: 'line-a', acceptedPrimaryQty: 70, exchangeRate: rate },
+        {
+          goodsReceiptItemId: 'gri-1',
+          purchaseOrderItemId: 'line-a',
+          acceptedPrimaryQty: 30,
+          exchangeRate: rate,
+          borneByConsignment: [],
+        },
+        {
+          goodsReceiptItemId: 'gri-2',
+          purchaseOrderItemId: 'line-a',
+          acceptedPrimaryQty: 70,
+          exchangeRate: rate,
+          borneByConsignment: [],
+        },
       ],
       'INR',
     );
@@ -522,6 +534,20 @@ describe('PurchaseOrderDeliveryCostsDomainService', () => {
       expect.objectContaining({ goodsReceiptItemId: 'gri-1', value: 300n, payeeSupplierId: 'carrier-1', quantity: 30 }),
       expect.objectContaining({ goodsReceiptItemId: 'gri-2', value: 700n, quantity: 70 }),
     ]);
+
+    const borne = await serviceWith(repository).accrueReceipt(
+      [
+        {
+          goodsReceiptItemId: 'gri-3',
+          purchaseOrderItemId: 'line-a',
+          acceptedPrimaryQty: 30,
+          exchangeRate: rate,
+          borneByConsignment: [CostCategoryValues.FREIGHT],
+        },
+      ],
+      'INR',
+    );
+    expect(borne).toEqual([]);
   });
 
   it('lets only the order supplier, whoever bills it already or a supplier marked for it bill a receipt', async () => {

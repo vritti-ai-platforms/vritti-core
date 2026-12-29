@@ -219,7 +219,7 @@ export function getSupplierQuotationsTable(supplierId: string): Promise<Quotatio
   return axios.get<QuotationsTableResponse>(`${BASE}/${supplierId}/quotations/table`).then((r) => r.data);
 }
 
-// Fetches the freight and customs agreed with a supplier in the purchasing organization for the data table
+// Fetches the freight, insurance and customs agreed with a supplier in the purchasing organization for the data table
 export function getSupplierDeliveryCostsTable(supplierId: string): Promise<SupplierDeliveryCostsTableResponse> {
   return axios
     .get<SupplierDeliveryCostsTableResponse>(`${BASE}/${supplierId}/delivery-costs/table`)

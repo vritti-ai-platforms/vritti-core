@@ -16,6 +16,9 @@ export class SupplierItemResponseDto {
   @ApiPropertyOptional({ description: 'What the supplier calls the item', nullable: true })
   supplierItemName: string | null;
 
+  @ApiPropertyOptional({ description: "Country the supplier's item is from (ISO 3166-1 alpha-2)", nullable: true })
+  originCountryCode: string | null;
+
   @ApiProperty({ description: 'UOM ID' })
   uomId: string;
 

@@ -2,6 +2,7 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { LE_CUSTOMER_BILLING_KEY } from '@/hooks/legal-entity/customer-billing/keys';
 import { LE_ENTITY_DETAILS_KEY } from '@/hooks/legal-entity/entity-details/keys';
 import { GOODS_RECEIPTS_KEY as LE_GOODS_RECEIPTS_KEY } from '@/hooks/legal-entity/goods-receipts/keys';
+import { LE_IMPORT_CONSIGNMENTS_KEY } from '@/hooks/legal-entity/import-consignments/keys';
 import { INBOUND_DELIVERIES_KEY as LE_INBOUND_DELIVERIES_KEY } from '@/hooks/legal-entity/inbound-deliveries/keys';
 import { LE_INVENTORY_ITEMS_KEY } from '@/hooks/legal-entity/inventory-items/keys';
 import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-entity/purchase-orders/keys';
@@ -12,6 +13,7 @@ import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { ORG_CUSTOMER_BILLING_KEY } from '@/hooks/organization/customer-billing/keys';
 import { EXCHANGE_RATES_KEY } from '@/hooks/organization/exchange-rates/keys';
+import { IMPORT_RULES_KEY } from '@/hooks/organization/import-rules/keys';
 import { ORG_INVENTORY_ITEMS_KEY } from '@/hooks/organization/inventory-items/keys';
 import { OFFERINGS_KEY as ORG_OFFERINGS_KEY } from '@/hooks/organization/offerings/keys';
 import { PACKAGING_TYPES_KEY } from '@/hooks/organization/packaging-types/keys';
@@ -65,6 +67,10 @@ export const Tables = {
   deliveryPackages: 'deliveryPackages',
   documentCounters: 'documentCounters',
   transportDocumentRules: 'transportDocumentRules',
+  importRules: 'importRules',
+  importConsignments: 'importConsignments',
+  importLandedCosts: 'importLandedCosts',
+  customsDeclarations: 'customsDeclarations',
   goodsReceiptItems: 'goodsReceiptItems',
   goodsReceiptLineItems: 'goodsReceiptLineItems',
   goodsReceiptLines: 'goodsReceiptLines',
@@ -188,6 +194,8 @@ const PICKERS = {
   companies: selectResolveKey('commerce-api/select-api/companies'),
   people: selectResolveKey('commerce-api/select-api/people'),
   deliverablePurchaseOrderItems: selectResolveKey('commerce-api/select-api/deliverable-purchase-order-items'),
+  importableInboundDeliveries: selectResolveKey('commerce-api/select-api/importable-inbound-deliveries'),
+  importCharges: selectResolveKey('commerce-api/select-api/import-charges'),
   receivableInboundDeliveries: selectResolveKey('commerce-api/select-api/receivable-inbound-deliveries'),
   properties: selectResolveKey('commerce-api/select-api/properties'),
   propertyAllowedNumbers: selectResolveKey('commerce-api/select-api/property-allowed-numbers'),
@@ -268,6 +276,22 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.deliveryPackages]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.documentCounters]: [],
   [Tables.transportDocumentRules]: [TRANSPORT_DOCUMENT_RULES_KEY],
+  [Tables.importRules]: [
+    IMPORT_RULES_KEY,
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    SITE_INBOUND_DELIVERIES_KEY,
+    LE_INBOUND_DELIVERIES_KEY,
+    PICKERS.importCharges,
+  ],
+  [Tables.importConsignments]: [
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    SITE_INBOUND_DELIVERIES_KEY,
+    LE_INBOUND_DELIVERIES_KEY,
+    LE_SUPPLIER_BILLING_KEY,
+    PICKERS.importableInboundDeliveries,
+  ],
+  [Tables.importLandedCosts]: [LE_IMPORT_CONSIGNMENTS_KEY],
+  [Tables.customsDeclarations]: [LE_IMPORT_CONSIGNMENTS_KEY, LE_SUPPLIER_BILLING_KEY],
   [Tables.goodsReceiptItems]: [
     SITE_PURCHASES_KEY,
     PO_PURCHASES_KEY,
@@ -319,6 +343,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIER_BILLING_KEY,
     PICKERS.deliverablePurchaseOrderItems,
     PICKERS.receivableInboundDeliveries,
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    PICKERS.importableInboundDeliveries,
   ],
   [Tables.inboundDeliveries]: [
     SITE_PURCHASES_KEY,
@@ -332,6 +358,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_SUPPLIER_BILLING_KEY,
     PICKERS.deliverablePurchaseOrderItems,
     PICKERS.receivableInboundDeliveries,
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    PICKERS.importableInboundDeliveries,
   ],
   [Tables.inboundDeliveryLines]: [
     SITE_PURCHASES_KEY,
@@ -342,6 +370,8 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     LE_INBOUND_DELIVERIES_KEY,
     PICKERS.deliverablePurchaseOrderItems,
     PICKERS.receivableInboundDeliveries,
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    PICKERS.importableInboundDeliveries,
   ],
   [Tables.inventoryItemCosts]: [],
   [Tables.inventoryItemLedger]: [SITE_INVENTORY_ITEMS_KEY],
@@ -450,6 +480,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.purchaseOrderItems,
     PICKERS.supplierItems,
     PICKERS.uom,
+    LE_IMPORT_CONSIGNMENTS_KEY,
   ],
   [Tables.locations]: [
     SITE_PURCHASES_KEY,
@@ -484,7 +515,13 @@ const READERS: Record<Table, readonly QueryKey[]> = {
   [Tables.outboundDeliveries]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.outboundDeliveryItems]: [OUTBOUND_DELIVERIES_KEY, ORDERS_KEY],
   [Tables.packagingTypeItems]: [PACKAGING_TYPES_KEY],
-  [Tables.exchangeRates]: [EXCHANGE_RATES_KEY, PICKERS.exchangeRateTypes],
+  [Tables.exchangeRates]: [
+    EXCHANGE_RATES_KEY,
+    PICKERS.exchangeRateTypes,
+    LE_IMPORT_CONSIGNMENTS_KEY,
+    SITE_INBOUND_DELIVERIES_KEY,
+    LE_INBOUND_DELIVERIES_KEY,
+  ],
   [Tables.packagingTypes]: [PACKAGING_TYPES_KEY, PICKERS.packagingTypes, OUTBOUND_DELIVERIES_KEY],
   [Tables.parties]: [
     PO_QUOTATIONS_KEY,
@@ -512,6 +549,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.receivableInboundDeliveries,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
+    LE_IMPORT_CONSIGNMENTS_KEY,
   ],
   [Tables.partyAddresses]: [COMPANIES_KEY, LE_ENTITY_DETAILS_KEY, PEOPLE_KEY, PICKERS.partyAddresses],
   [Tables.partyBankAccounts]: [
@@ -703,6 +741,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     SITE_GOODS_RECEIPTS_KEY,
     LE_GOODS_RECEIPTS_KEY,
     LE_SUPPLIER_BILLING_KEY,
+    LE_IMPORT_CONSIGNMENTS_KEY,
   ],
   [Tables.supplierBilling]: [
     SITE_PURCHASES_KEY,
@@ -713,6 +752,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     ORG_SUPPLIERS_KEY,
     LE_SUPPLIERS_KEY,
     PO_SUPPLIERS_KEY,
+    LE_IMPORT_CONSIGNMENTS_KEY,
   ],
   [Tables.supplierDeliveryCosts]: [
     PO_SUPPLIERS_KEY,
@@ -807,6 +847,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     PICKERS.receivableInboundDeliveries,
     PICKERS.siteSuppliers,
     PICKERS.suppliers,
+    LE_IMPORT_CONSIGNMENTS_KEY,
   ],
   [Tables.priceElements]: [PRICING_KEY, PICKERS.priceElements],
   [Tables.priceListMembers]: [SO_CATALOGS_KEY],

@@ -9,7 +9,7 @@ import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { format, parseISO, subDays } from 'date-fns';
 import {
-  type CostCategory,
+  type BilledCostCategory,
   deliveryCostBillerError,
   deliveryCostNeedsRate,
   deliveryCostRateAt,
@@ -308,7 +308,7 @@ export class SupplierDeliveryCostsDomainService {
   private async payeeOf(
     dto: Pick<DeliveryCostRuleDto, 'payeeSupplierId'>,
     supplierId: string,
-    category: CostCategory,
+    category: BilledCostCategory,
     current: string | null,
   ): Promise<string | null> {
     if (!dto.payeeSupplierId || dto.payeeSupplierId === supplierId) return null;

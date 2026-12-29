@@ -3,8 +3,8 @@ import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/d
 import { and, desc, eq, getColumns, gte, inArray, isNull, lte, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
 import { alias } from '@vritti/api-sdk/drizzle-pg-core';
 import {
+  type BilledCostCategory,
   billsDeliveryCost,
-  type CostCategory,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
   type DeliveryCostScale,
@@ -114,7 +114,7 @@ export type DeliveryCostReceiptView = Pick<
 export type ReceivableShare = {
   itemDeliveryCostId: string;
   purchaseOrderId: string;
-  category: CostCategory;
+  category: BilledCostCategory;
   payeeSupplierId: string;
   value: bigint;
   currencyCode: string;
@@ -532,7 +532,9 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
   }
 
   // What a goods receipt took of a delivery cost, by its id, with what the cost is for
-  async findReceipt(id: string): Promise<(PurchaseOrderDeliveryCostReceipt & { category: CostCategory }) | undefined> {
+  async findReceipt(
+    id: string,
+  ): Promise<(PurchaseOrderDeliveryCostReceipt & { category: BilledCostCategory }) | undefined> {
     const [receipt] = await this.db
       .select({ ...getColumns(purchaseOrderDeliveryCostReceipts), category: purchaseOrderDeliveryCosts.category })
       .from(purchaseOrderDeliveryCostReceipts)
@@ -550,7 +552,7 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
   }
 
   // Whether a supplier may bill a cost of the category besides the supplier of the goods
-  async isBiller(supplierId: string, category: CostCategory): Promise<boolean> {
+  async isBiller(supplierId: string, category: BilledCostCategory): Promise<boolean> {
     return (await this.db.$count(suppliers, and(eq(suppliers.id, supplierId), billsDeliveryCost(category)))) > 0;
   }
 

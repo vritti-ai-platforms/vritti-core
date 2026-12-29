@@ -1,0 +1,1 @@
+ALTER TABLE "commerce"."exchange_rate_settings" ALTER COLUMN "customs_rate_type_id" SET NOT NULL;

@@ -8,10 +8,11 @@ export class ExchangeRateTypeDto {
   twoWay: boolean;
   referenceCurrencyCode: string | null;
   rateCount: number;
-  // What it is the rate type of: purchasing, sales, invoices, or none
+  // What it is the rate type of: purchasing, sales, invoices, customs, or none
   usedByPurchasing: boolean;
   usedBySales: boolean;
   usedByInvoices: boolean;
+  usedByCustoms: boolean;
 
   static from(row: ExchangeRateTypeRow): ExchangeRateTypeDto {
     const dto = new ExchangeRateTypeDto();
@@ -24,6 +25,7 @@ export class ExchangeRateTypeDto {
     dto.usedByPurchasing = row.usedByPurchasing;
     dto.usedBySales = row.usedBySales;
     dto.usedByInvoices = row.usedByInvoices;
+    dto.usedByCustoms = row.usedByCustoms;
     return dto;
   }
 }
@@ -60,12 +62,14 @@ export class ExchangeRateSettingsDto {
   purchasingRateTypeId: string;
   salesRateTypeId: string;
   invoiceRateTypeId: string;
+  customsRateTypeId: string;
 
   static from(settings: ExchangeRateSettings): ExchangeRateSettingsDto {
     const dto = new ExchangeRateSettingsDto();
     dto.purchasingRateTypeId = settings.purchasingRateTypeId;
     dto.salesRateTypeId = settings.salesRateTypeId;
     dto.invoiceRateTypeId = settings.invoiceRateTypeId;
+    dto.customsRateTypeId = settings.customsRateTypeId;
     return dto;
   }
 }

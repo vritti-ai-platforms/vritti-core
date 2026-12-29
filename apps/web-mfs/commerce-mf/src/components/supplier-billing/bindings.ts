@@ -11,6 +11,7 @@ import type {
   UseInvoiceAction,
   UseInvoiceableDeliveryCosts,
   UseInvoiceableGoodsReceipts,
+  UseInvoiceableImports,
   UsePurchaseOrderBillingTable,
   UseReleaseInvoiceHold,
   UseRemoveInvoiceLine,
@@ -42,6 +43,7 @@ export interface SupplierBillingBinding extends SupplierBillingListBinding, Supp
   usePostInvoice: UseInvoiceAction;
   useInvoiceableGoodsReceipts: UseInvoiceableGoodsReceipts;
   useInvoiceableDeliveryCosts: UseInvoiceableDeliveryCosts;
+  useInvoiceableImports: UseInvoiceableImports;
   useAddLine: UseAddInvoiceLine;
   useUpdateLine: UseUpdateInvoiceLine;
   useRemoveLine: UseRemoveInvoiceLine;

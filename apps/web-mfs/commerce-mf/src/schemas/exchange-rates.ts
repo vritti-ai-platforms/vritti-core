@@ -14,6 +14,7 @@ export interface ExchangeRateType {
   usedByPurchasing: boolean;
   usedBySales: boolean;
   usedByInvoices: boolean;
+  usedByCustoms: boolean;
 }
 
 export interface ExchangeRate extends ExchangeRatio {
@@ -31,6 +32,7 @@ export interface ExchangeRateSettings {
   purchasingRateTypeId: string;
   salesRateTypeId: string;
   invoiceRateTypeId: string;
+  customsRateTypeId: string;
 }
 
 export type ExchangeRatesTableResponse = TableResponse<ExchangeRate>;
@@ -71,6 +73,7 @@ export const exchangeRateSettingsSchema = z.object({
   purchasingRateTypeId: z.uuid('Rate type is required'),
   salesRateTypeId: z.uuid('Rate type is required'),
   invoiceRateTypeId: z.uuid('Rate type is required'),
+  customsRateTypeId: z.uuid('Rate type is required'),
 });
 
 export type CreateExchangeRateTypeFormData = z.infer<typeof createExchangeRateTypeSchema>;

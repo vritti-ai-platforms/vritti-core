@@ -5,7 +5,12 @@ import { type ExchangeRatioQuery, getExchangeRatio } from '@/services/organizati
 import { type ExchangeRatio, rateOfRatio } from '@/utils/exchangeRatio';
 
 // The kind of document a rate is looked up for, which picks the rate type it converts at
-export const ExchangeRateUsageValues = { PURCHASING: 'PURCHASING', SALES: 'SALES', INVOICE: 'INVOICE' } as const;
+export const ExchangeRateUsageValues = {
+  PURCHASING: 'PURCHASING',
+  SALES: 'SALES',
+  INVOICE: 'INVOICE',
+  CUSTOMS: 'CUSTOMS',
+} as const;
 export type ExchangeRateUsage = ExchangeRatioQuery['usage'];
 
 interface ProposedRateOf {

@@ -1,6 +1,6 @@
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
 import {
-  type CostCategory,
+  type BilledCostCategory,
   type CostDistributionMethod,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
@@ -38,7 +38,7 @@ export interface SupplierDeliveryCostView {
   supplierItemId: string | null;
   itemName: string | null;
   itemUomSymbol: string | null;
-  category: CostCategory;
+  category: BilledCostCategory;
   calculation: DeliveryCostCalculation;
   wholeOrder: boolean;
   distribution: CostDistributionMethod | null;
@@ -61,7 +61,7 @@ export class SupplierDeliveryCostDto {
   supplierItemId: string | null;
   itemName: string | null;
   itemUomSymbol: string | null;
-  category: CostCategory;
+  category: BilledCostCategory;
   calculation: DeliveryCostCalculation;
   wholeOrder: boolean;
   distribution: CostDistributionMethod | null;

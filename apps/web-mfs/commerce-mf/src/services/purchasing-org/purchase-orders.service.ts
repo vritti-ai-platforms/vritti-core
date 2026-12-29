@@ -269,7 +269,8 @@ export function deletePurchaseOrder(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`commerce-api/po/purchase-orders/${id}`).then((r) => r.data);
 }
 
-// Fetches a purchase order's freight and customs with what each line takes, and what was received and invoiced of them
+// Fetches a purchase order's freight, insurance and customs with what each line takes, and what was received and
+// invoiced of them
 export function getPurchaseOrderDeliveryCosts(id: string): Promise<PurchaseOrderDeliveryCosts> {
   return axios
     .get<PurchaseOrderDeliveryCosts>(`commerce-api/po/purchase-orders/${id}/delivery-costs`)

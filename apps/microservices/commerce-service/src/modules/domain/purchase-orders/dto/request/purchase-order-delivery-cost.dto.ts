@@ -1,15 +1,13 @@
 import { CurrencyAmountDto, IsCurrency } from '@vritti/api-sdk/money';
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsPositive, IsUUID, Max } from 'class-validator';
 import {
-  CostCategoryValues,
+  BILLED_COST_CATEGORIES,
+  type BilledCostCategory,
   type CostDistributionMethod,
   CostDistributionMethodValues,
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
 } from '@/db/schema';
-
-export const ORDER_DELIVERY_COST_CATEGORIES = [CostCategoryValues.FREIGHT, CostCategoryValues.CUSTOMS] as const;
-export type OrderDeliveryCostCategory = (typeof ORDER_DELIVERY_COST_CATEGORIES)[number];
 
 // How a delivery cost on an order is charged and who is paid it
 export class PurchaseOrderDeliveryCostRuleDto {
@@ -51,8 +49,8 @@ export class AddPurchaseOrderDeliveryCostDto extends PurchaseOrderDeliveryCostRu
   @IsUUID('7')
   purchaseOrderItemId?: string | null;
 
-  @IsIn(ORDER_DELIVERY_COST_CATEGORIES)
-  category: OrderDeliveryCostCategory;
+  @IsIn(BILLED_COST_CATEGORIES)
+  category: BilledCostCategory;
 }
 
 export class UpdatePurchaseOrderDeliveryCostDto extends PurchaseOrderDeliveryCostRuleDto {

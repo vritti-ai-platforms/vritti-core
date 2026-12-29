@@ -10,6 +10,7 @@ import {
   CostSourceTypeValues,
   convertMinorAt,
   type NewInventoryItemCost,
+  onHandPart,
   type SupplierBilling,
 } from '@/db/schema';
 import {
@@ -80,6 +81,20 @@ export class SupplierBillingCostingDomainService {
     return this.linesRepository.findDeliveryCostClearing(supplierBillingId);
   }
 
+  // What each line of an invoice settling a cost of an import consignment charges for it before tax, in the legal
+  // entity's currency
+  async findImportCostCharges(
+    supplierBillingId: string,
+    leCurrencyCode: string,
+  ): Promise<{ lineId: string; consignmentCostId: string; value: bigint }[]> {
+    const lines = await this.repository.findImportCostLines(supplierBillingId);
+    return lines.map((line) => ({
+      lineId: line.id,
+      consignmentCostId: line.consignmentCostId,
+      value: convertMinorAt(line.unitPrice - line.discountAmount, line.currencyCode, leCurrencyCode, line.exchangeRate),
+    }));
+  }
+
   // Plans moving the stock each item line invoices from its provisional receipt cost to the line's final cost; the consumed
   // share's difference is the line's variance
   async planItemCosting(
@@ -144,8 +159,8 @@ export class SupplierBillingCostingDomainService {
 
   // Plans settling the delivery costs an invoice's lines settle: what a goods receipt added to the stock's value for
   // the quantity a line covers is settled, and only what the line invoices above or below it moves the stock of that
-  // receipt, by quantity, as more or less freight or customs; the consumed share is the line's variance. Reversing
-  // takes back exactly what was allocated
+  // receipt, by quantity, as more or less freight, insurance or customs; the consumed share is the line's variance.
+  // Reversing takes back exactly what was allocated
   async planDeliveryCostCosting(
     invoice: CostedInvoice,
     leCurrencyCode: string,
@@ -243,7 +258,7 @@ export class SupplierBillingCostingDomainService {
     const costDelta = BigInt(
       costChangePerUnit.times(invoicedPrimaryInQuant).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
     );
-    return { quantId, costDelta, onHandDelta: this.onHandPart(costDelta, quantQuantity, quantInflowQty) };
+    return { quantId, costDelta, onHandDelta: onHandPart(costDelta, quantQuantity, quantInflowQty) };
   }
 
   // Books the price variance an invoice's item lines laid on its quants as a cost of the items, summed per quant
@@ -313,7 +328,7 @@ export class SupplierBillingCostingDomainService {
     for (const [index, quant] of quants.entries()) {
       const slice = slices[index];
       if (slice === 0n) continue;
-      const onHandDelta = this.onHandPart(slice, quant.quantQuantity, quant.quantInflowQty);
+      const onHandDelta = onHandPart(slice, quant.quantQuantity, quant.quantInflowQty);
       plan.revaluations.push({ quantId: quant.quantId, costDelta: slice, onHandDelta });
       variance += slice - onHandDelta;
       allocations.push({ quantId: quant.quantId, allocatedAmount: slice });
@@ -354,11 +369,7 @@ export class SupplierBillingCostingDomainService {
     const plan = this.emptyPlan();
     plan.removedCostSourceIds.push(...chargeIds);
     for (const allocation of await this.repository.findAllocationsBySources(chargeIds)) {
-      const onHandDelta = this.onHandPart(
-        allocation.allocatedAmount,
-        allocation.quantQuantity,
-        allocation.quantInflowQty,
-      );
+      const onHandDelta = onHandPart(allocation.allocatedAmount, allocation.quantQuantity, allocation.quantInflowQty);
       plan.revaluations.push({
         quantId: allocation.quantId,
         costDelta: -allocation.allocatedAmount,
@@ -366,14 +377,6 @@ export class SupplierBillingCostingDomainService {
       });
     }
     return plan;
-  }
-
-  // Returns the part of an amount that falls on what is still on hand of a quant's inflow
-  private onHandPart(amount: bigint, quantQuantity: number, quantInflowQty: number): bigint {
-    const onHandShare = Decimal.min(1, new Decimal(quantQuantity).div(quantInflowQty));
-    return BigInt(
-      new Decimal(amount.toString()).times(onHandShare).toDecimalPlaces(0, Decimal.ROUND_HALF_UP).toFixed(0),
-    );
   }
 
   // Returns a plan that changes nothing

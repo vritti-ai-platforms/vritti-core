@@ -3,11 +3,12 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type StandardMeasure, StandardMeasureValues } from './uom-measures';
 
-export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', CUSTOMS: 'CUSTOMS' } as const;
+export const DeliveryCostCategoryValues = { FREIGHT: 'FREIGHT', INSURANCE: 'INSURANCE', CUSTOMS: 'CUSTOMS' } as const;
 export type DeliveryCostCategory = (typeof DeliveryCostCategoryValues)[keyof typeof DeliveryCostCategoryValues];
 
 export const DELIVERY_COST_CATEGORY_LABELS: Record<DeliveryCostCategory, string> = {
   FREIGHT: 'Freight',
+  INSURANCE: 'Insurance',
   CUSTOMS: 'Customs',
 };
 
@@ -64,6 +65,13 @@ export const DELIVERY_COST_DISTRIBUTION_LABELS: Record<DeliveryCostDistribution,
   BY_VALUE: 'By Value',
   BY_QUANTITY: 'By Quantity',
   EQUAL: 'Equally',
+};
+
+// Who besides the supplier of the goods bills each cost
+export const DELIVERY_COST_BILLER_LABELS: Record<DeliveryCostCategory, string> = {
+  FREIGHT: 'Carrier',
+  INSURANCE: 'Insurer',
+  CUSTOMS: 'Customs Agent',
 };
 
 export const DELIVERY_COST_CATEGORY_OPTIONS = optionsOf(DELIVERY_COST_CATEGORY_LABELS);
@@ -171,6 +179,7 @@ export interface PurchaseOrderDeliveryCosts {
   goodsAmount: CurrencyValue;
   // Null while one of its costs is not known
   freightAmount: CurrencyValue | null;
+  insuranceAmount: CurrencyValue | null;
   customsAmount: CurrencyValue | null;
   totalAmount: CurrencyValue | null;
   costs: PurchaseOrderDeliveryCost[];
@@ -178,7 +187,7 @@ export interface PurchaseOrderDeliveryCosts {
   missing: MissingDeliveryCostBasis[];
 }
 
-// What goods receipts took of freight or customs that an invoice can settle
+// What goods receipts took of freight, insurance or customs that an invoice can settle
 export interface InvoiceableDeliveryCost {
   deliveryCostReceiptId: string;
   category: DeliveryCostCategory;
@@ -193,7 +202,7 @@ export interface InvoiceableDeliveryCost {
   openValue: CurrencyValue;
 }
 
-// What a supplier's freight and customs add to an item at a quantity, as the supplier picker shows it
+// What a supplier's freight, insurance and customs add to an item at a quantity, as the supplier picker shows it
 export interface SupplierPickerDeliveryCost {
   lineCost: CurrencyValue;
   unitCost: CurrencyValue;

@@ -93,6 +93,9 @@ export const exchangeRateSettings = commerceSchema.table(
     invoiceRateTypeId: uuid('invoice_rate_type_id')
       .notNull()
       .references(() => exchangeRateTypes.id, { onDelete: 'restrict' }),
+    customsRateTypeId: uuid('customs_rate_type_id')
+      .notNull()
+      .references(() => exchangeRateTypes.id, { onDelete: 'restrict' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()
@@ -110,5 +113,6 @@ export const ExchangeRateUsageValues = {
   PURCHASING: 'PURCHASING',
   SALES: 'SALES',
   INVOICE: 'INVOICE',
+  CUSTOMS: 'CUSTOMS',
 } as const;
 export type ExchangeRateUsage = (typeof ExchangeRateUsageValues)[keyof typeof ExchangeRateUsageValues];

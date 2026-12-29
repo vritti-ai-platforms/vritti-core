@@ -51,6 +51,10 @@ export class CreateExternalSupplierDto extends CreateSupplierFieldsDto {
   @ApiProperty({ description: 'Whether it may bill the customs of any order', example: false })
   @IsBoolean()
   isCustomsAgent: boolean;
+
+  @ApiProperty({ description: 'Whether it may bill the insurance of an import', example: false })
+  @IsBoolean()
+  isInsurer: boolean;
 }
 
 export class CreateInternalSupplierDto extends CreateSupplierFieldsDto {

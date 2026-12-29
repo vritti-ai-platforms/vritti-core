@@ -470,12 +470,16 @@ export const supplierBillingLineTypeEnum = commerceSchema.enum('supplier_billing
   'ITEM',
   'CHARGE',
   'DELIVERY_COST',
+  'IMPORT_COST',
+  'DUTY_REIMBURSEMENT',
 ]);
 export type SupplierBillingLineType = (typeof supplierBillingLineTypeEnum.enumValues)[number];
 export const SupplierBillingLineTypeValues = {
   ITEM: 'ITEM',
   CHARGE: 'CHARGE',
   DELIVERY_COST: 'DELIVERY_COST',
+  IMPORT_COST: 'IMPORT_COST',
+  DUTY_REIMBURSEMENT: 'DUTY_REIMBURSEMENT',
 } as const satisfies Record<SupplierBillingLineType, SupplierBillingLineType>;
 
 export const supplierBillingHoldCodeEnum = commerceSchema.enum('supplier_billing_hold_code', [
@@ -639,17 +643,19 @@ export const UomSizeKindValues = {
 };
 export type UomSizeKind = (typeof uomSizeKindEnum.enumValues)[number];
 
-// What a cost recorded on stock is for: the goods themselves, freight or customs agreed before the order (planned
-// delivery costs), or a charge an invoice added that the order did not expect (an unplanned delivery cost)
+// What a cost recorded on stock is for: the goods themselves, freight, insurance or customs agreed before the order
+// (planned delivery costs), or a charge an invoice added that the order did not expect (an unplanned delivery cost)
 export const costCategoryEnum = commerceSchema.enum('cost_category', [
   'ITEM',
   'FREIGHT',
+  'INSURANCE',
   'CUSTOMS',
   'UNPLANNED_DELIVERY_COST',
 ]);
 export const CostCategoryValues = {
   ITEM: 'ITEM' as const,
   FREIGHT: 'FREIGHT' as const,
+  INSURANCE: 'INSURANCE' as const,
   CUSTOMS: 'CUSTOMS' as const,
   UNPLANNED_DELIVERY_COST: 'UNPLANNED_DELIVERY_COST' as const,
 };
@@ -680,6 +686,7 @@ export const costSourceTypeEnum = commerceSchema.enum('cost_source_type', [
   'MANUAL_ADJUSTMENT',
   'SUPPLIER_BILLING',
   'OUTBOUND_DELIVERY',
+  'IMPORT_CONSIGNMENT',
 ]);
 export type CostSourceType = (typeof costSourceTypeEnum.enumValues)[number];
 export const CostSourceTypeValues = {
@@ -689,6 +696,7 @@ export const CostSourceTypeValues = {
   MANUAL_ADJUSTMENT: 'MANUAL_ADJUSTMENT',
   SUPPLIER_BILLING: 'SUPPLIER_BILLING',
   OUTBOUND_DELIVERY: 'OUTBOUND_DELIVERY',
+  IMPORT_CONSIGNMENT: 'IMPORT_CONSIGNMENT',
 } as const satisfies Record<CostSourceType, CostSourceType>;
 
 export const costDistributionMethodEnum = commerceSchema.enum('cost_distribution_method', [
@@ -1182,3 +1190,86 @@ export const CustomerTaxLiabilityValues = {
   LIABLE: 'LIABLE',
   EXEMPT: 'EXEMPT',
 } as const satisfies Record<CustomerTaxLiability, CustomerTaxLiability>;
+
+export const importChargeKindEnum = commerceSchema.enum('import_charge_kind', ['DUTY', 'IMPORT_TAX', 'FEE']);
+export type ImportChargeKind = (typeof importChargeKindEnum.enumValues)[number];
+export const ImportChargeKindValues = {
+  DUTY: 'DUTY',
+  IMPORT_TAX: 'IMPORT_TAX',
+  FEE: 'FEE',
+} as const satisfies Record<ImportChargeKind, ImportChargeKind>;
+
+export const importTariffCalculationEnum = commerceSchema.enum('import_tariff_calculation', [
+  'PERCENT',
+  'PER_QUANTITY',
+  'PERCENT_PLUS_PER_QUANTITY',
+  'HIGHER_OF_BOTH',
+  'LOWER_OF_BOTH',
+]);
+export type ImportTariffCalculation = (typeof importTariffCalculationEnum.enumValues)[number];
+export const ImportTariffCalculationValues = {
+  PERCENT: 'PERCENT',
+  PER_QUANTITY: 'PER_QUANTITY',
+  PERCENT_PLUS_PER_QUANTITY: 'PERCENT_PLUS_PER_QUANTITY',
+  HIGHER_OF_BOTH: 'HIGHER_OF_BOTH',
+  LOWER_OF_BOTH: 'LOWER_OF_BOTH',
+} as const satisfies Record<ImportTariffCalculation, ImportTariffCalculation>;
+
+export const importConsignmentStatusEnum = commerceSchema.enum('import_consignment_status', [
+  'PLANNED',
+  'IN_TRANSIT',
+  'AT_CUSTOMS',
+  'CLEARED',
+]);
+export type ImportConsignmentStatus = (typeof importConsignmentStatusEnum.enumValues)[number];
+export const ImportConsignmentStatusValues = {
+  PLANNED: 'PLANNED',
+  IN_TRANSIT: 'IN_TRANSIT',
+  AT_CUSTOMS: 'AT_CUSTOMS',
+  CLEARED: 'CLEARED',
+} as const satisfies Record<ImportConsignmentStatus, ImportConsignmentStatus>;
+
+export const importDeliveryTermsEnum = commerceSchema.enum('import_delivery_terms', [
+  'EXW',
+  'FCA',
+  'FAS',
+  'FOB',
+  'CFR',
+  'CIF',
+  'CPT',
+  'CIP',
+  'DAP',
+  'DPU',
+]);
+export type ImportDeliveryTerms = (typeof importDeliveryTermsEnum.enumValues)[number];
+export const ImportDeliveryTermsValues = {
+  EXW: 'EXW',
+  FCA: 'FCA',
+  FAS: 'FAS',
+  FOB: 'FOB',
+  CFR: 'CFR',
+  CIF: 'CIF',
+  CPT: 'CPT',
+  CIP: 'CIP',
+  DAP: 'DAP',
+  DPU: 'DPU',
+} as const satisfies Record<ImportDeliveryTerms, ImportDeliveryTerms>;
+
+export const customsDeclarationStatusEnum = commerceSchema.enum('customs_declaration_status', [
+  'DRAFT',
+  'POSTED',
+  'SUPERSEDED',
+]);
+export type CustomsDeclarationStatus = (typeof customsDeclarationStatusEnum.enumValues)[number];
+export const CustomsDeclarationStatusValues = {
+  DRAFT: 'DRAFT',
+  POSTED: 'POSTED',
+  SUPERSEDED: 'SUPERSEDED',
+} as const satisfies Record<CustomsDeclarationStatus, CustomsDeclarationStatus>;
+
+export const customsDutyPayerEnum = commerceSchema.enum('customs_duty_payer', ['IMPORTER', 'AGENT']);
+export type CustomsDutyPayer = (typeof customsDutyPayerEnum.enumValues)[number];
+export const CustomsDutyPayerValues = {
+  IMPORTER: 'IMPORTER',
+  AGENT: 'AGENT',
+} as const satisfies Record<CustomsDutyPayer, CustomsDutyPayer>;

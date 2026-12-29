@@ -66,7 +66,7 @@ export function deleteExchangeRateType(id: string): Promise<SuccessResponse> {
 }
 
 export interface ExchangeRatioQuery {
-  usage: 'PURCHASING' | 'SALES' | 'INVOICE';
+  usage: 'PURCHASING' | 'SALES' | 'INVOICE' | 'CUSTOMS';
   fromCurrencyCode: string;
   toCurrencyCode: string;
   onDate: string;

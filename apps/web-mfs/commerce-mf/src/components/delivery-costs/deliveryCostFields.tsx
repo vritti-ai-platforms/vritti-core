@@ -8,6 +8,7 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { Plus, Trash2 } from 'lucide-react';
 import {
+  DELIVERY_COST_BILLER_LABELS,
   DELIVERY_COST_CALCULATION_OPTIONS,
   DELIVERY_COST_DISTRIBUTION_OPTIONS,
   type DeliveryCostBiller,
@@ -15,7 +16,6 @@ import {
   type DeliveryCostCalculation,
   DeliveryCostCalculationValues,
   type DeliveryCostCategory,
-  DeliveryCostCategoryValues,
   deliveryCostMeasure,
   isPerUnitDeliveryCost,
 } from '@/schemas/delivery-costs';
@@ -94,15 +94,15 @@ interface DeliveryCostBillerFieldsOptions {
   supplierLabel: string;
 }
 
-// Who bills a delivery cost: the supplier of the goods, or a carrier (freight) or customs agent (customs); a plain
-// fragment so <Form> wires each field by name
+// Who bills a delivery cost: the supplier of the goods, or a carrier (freight), insurer (insurance) or customs agent
+// (customs); a plain fragment so <Form> wires each field by name
 export function deliveryCostBillerFields({
   category,
   billedBy,
   supplierId,
   supplierLabel,
 }: DeliveryCostBillerFieldsOptions) {
-  const customs = category === DeliveryCostCategoryValues.CUSTOMS;
+  const biller = category ? DELIVERY_COST_BILLER_LABELS[category] : 'Billed By';
   return (
     <>
       <div className="sm:col-span-2">
@@ -122,8 +122,8 @@ export function deliveryCostBillerFields({
           mode={SupplierPickerModeValues.BILLER}
           category={category}
           excludeId={supplierId}
-          label={customs ? 'Customs Agent' : 'Carrier'}
-          placeholder={category ? `Select ${customs ? 'customs agent' : 'carrier'}` : 'Pick freight or customs first'}
+          label={biller}
+          placeholder={category ? `Select ${biller.toLowerCase()}` : 'Pick the cost first'}
           required
           disabled={!category}
         />

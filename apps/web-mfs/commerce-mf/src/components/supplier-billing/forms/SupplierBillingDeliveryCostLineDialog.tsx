@@ -28,8 +28,9 @@ interface SupplierBillingDeliveryCostLineDialogProps {
   onCancel: () => void;
 }
 
-// Adds a line settling freight or customs a goods receipt took from its purchase order, or edits one. Posting marks
-// what the receipt took as settled; only what the invoice charges above or below it changes the stock's value
+// Adds a line settling freight, insurance or customs a goods receipt took from its purchase order, or edits one.
+// Posting marks what the receipt took as settled; only what the invoice charges above or below it changes the stock's
+// value
 export const SupplierBillingDeliveryCostLineDialog: React.FC<SupplierBillingDeliveryCostLineDialogProps> = ({
   binding,
   invoice,
@@ -79,12 +80,15 @@ export const SupplierBillingDeliveryCostLineDialog: React.FC<SupplierBillingDeli
     [costs, fmt],
   );
 
-  // A picked cost starts a new line at everything still owed of it
+  // A picked cost starts a new line at everything still owed of it; the amount only when the order is in the invoice's
+  // currency
   const handleCostSelect = (option: SelectOption | null) => {
     const cost = option ? costsById.get(String(option.value)) : undefined;
     if (!cost || line) return;
     if (!form.getFieldState('invoicedQty').isDirty) form.setValue('invoicedQty', cost.openQuantity);
-    if (!form.getFieldState('unitPrice').isDirty) form.setValue('unitPrice', cost.openValue);
+    if (cost.openValue.currency === invoice.currencyCode && !form.getFieldState('unitPrice').isDirty) {
+      form.setValue('unitPrice', cost.openValue);
+    }
   };
 
   // The schema has already required the cost and the amount by the time the form submits

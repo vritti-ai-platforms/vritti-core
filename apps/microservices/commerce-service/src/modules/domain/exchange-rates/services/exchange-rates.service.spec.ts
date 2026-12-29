@@ -58,6 +58,7 @@ describe('ExchangeRatesDomainService', () => {
       purchasingRateTypeId: 'type-1',
       salesRateTypeId: 'type-1',
       invoiceRateTypeId: 'type-1',
+      customsRateTypeId: 'type-1',
     });
 
     const later = setup({ findSettings: jest.fn().mockResolvedValue({ id: 'settings-1' }) });
@@ -115,7 +116,14 @@ describe('ExchangeRatesDomainService', () => {
   });
 
   it('deletes a rate type only without rates, and one documents use only when it is the last', async () => {
-    const detail = { ...standard, rateCount: 0, usedByPurchasing: true, usedBySales: true, usedByInvoices: true };
+    const detail = {
+      ...standard,
+      rateCount: 0,
+      usedByPurchasing: false,
+      usedBySales: false,
+      usedByInvoices: false,
+      usedByCustoms: true,
+    };
     const withRates = setup({ findDetail: jest.fn().mockResolvedValue({ ...detail, rateCount: 2 }) });
     await expect(withRates.service.deleteType('type-1')).rejects.toMatchObject({ status: 409 });
     const others = setup({

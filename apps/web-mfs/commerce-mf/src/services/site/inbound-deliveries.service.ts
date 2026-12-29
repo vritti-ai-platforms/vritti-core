@@ -8,6 +8,7 @@ import type {
   InboundDeliveryData,
   InboundDeliveryLineRef,
   InboundDeliveryLinesTableResponse,
+  ReceiptBlockers,
   UpdateInboundDeliveryLinePayload,
   UpdateInboundDeliveryPayload,
   UpdateInboundDeliveryStatusPayload,
@@ -83,4 +84,9 @@ export function removeInboundDeliveryLine({ id, lineId }: InboundDeliveryLineRef
   return axios
     .delete<SuccessResponse>(`commerce-api/site/inbound-deliveries/${id}/lines/${lineId}`)
     .then((r) => r.data);
+}
+
+// Fetches what the import a delivery arrives on still needs before the delivery can be received
+export function getReceiptBlockers(id: string): Promise<ReceiptBlockers> {
+  return axios.get<ReceiptBlockers>(`commerce-api/site/inbound-deliveries/${id}/receipt-blockers`).then((r) => r.data);
 }

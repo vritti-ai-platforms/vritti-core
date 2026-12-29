@@ -14,6 +14,7 @@ const createDto: CreateSupplierDto = {
   isActive: true,
   isCarrier: false,
   isCustomsAgent: false,
+  isInsurer: false,
 };
 
 const supplier = { id: 'sup-1', code: 'acme', partyName: 'Acme' };

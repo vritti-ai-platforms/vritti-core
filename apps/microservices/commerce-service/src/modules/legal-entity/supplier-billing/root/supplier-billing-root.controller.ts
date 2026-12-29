@@ -1,4 +1,5 @@
 import type { InvoiceableDeliveryCostDto } from '@domain/supplier-billing/dto/entity/invoiceable-delivery-cost.dto';
+import type { InvoiceableImportsDto } from '@domain/supplier-billing/dto/entity/invoiceable-imports.dto';
 import type {
   SupplierBillingDetailDto,
   SupplierBillingDto,
@@ -104,11 +105,18 @@ export class LeSupplierBillingRootController {
     return this.service.findInvoiceableGoodsReceipts(query, leCurrencyCode);
   }
 
-  // Returns what goods receipts took of freight and customs that an invoice can settle, for its line picker
+  // Returns what goods receipts took of freight, insurance and customs that an invoice can settle, for its line picker
   @MessagePattern({ cmd: 'le.supplierBilling.invoiceableDeliveryCosts' })
   invoiceableDeliveryCosts(@Payload() data: { id: string }): Promise<InvoiceableDeliveryCostDto[]> {
     this.logger.log(`le.supplierBilling.invoiceableDeliveryCosts — id: ${data.id}`);
     return this.invoicesService.findInvoiceableDeliveryCosts(data.id);
+  }
+
+  // Returns what of import consignments an invoice can charge: costs its supplier bills and duty it paid for us
+  @MessagePattern({ cmd: 'le.supplierBilling.invoiceableImports' })
+  invoiceableImports(@Payload() data: { id: string }): Promise<InvoiceableImportsDto> {
+    this.logger.log(`le.supplierBilling.invoiceableImports — id: ${data.id}`);
+    return this.invoicesService.findInvoiceableImports(data.id);
   }
 
   // Deletes a draft invoice

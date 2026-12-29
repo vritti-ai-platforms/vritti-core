@@ -23,6 +23,7 @@ export function useRemoveSupplierBillingLine(
         Tables.inventoryItemQuants,
         Tables.inventoryItemCosts,
         Tables.inventoryItemQuantCosts,
+        Tables.importLandedCosts,
       ]);
       options?.onSuccess?.(...args);
     },

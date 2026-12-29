@@ -11,6 +11,7 @@ import {
   useInboundDelivery,
   useInboundDeliveryCounts,
   useInboundDeliveryLinesTable,
+  useReceiptBlockers,
   useRemoveInboundDeliveryLine,
   useUpdateInboundDelivery,
   useUpdateInboundDeliveryLine,
@@ -34,6 +35,7 @@ export const binding: InboundDeliveriesBinding = {
   useTable: useInboundDeliveriesTable,
   useInboundDelivery,
   useInboundDeliveryCounts,
+  useReceiptBlockers,
   useLinesTable: useInboundDeliveryLinesTable,
 
   mutations: {

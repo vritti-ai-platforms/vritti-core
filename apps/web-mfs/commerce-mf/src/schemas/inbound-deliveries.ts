@@ -3,6 +3,7 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { decimalsMessage, fitsDecimals, z, zodNumericField } from '@vritti/quantum-ui/zod';
 import type { PurchaseOrderReceiptStatus, PurchaseOrderStatus } from '@/schemas/purchase-orders';
 import type { PurchaseRef } from '@/schemas/purchases';
+import type { ImportConsignmentStatus } from './import-consignments';
 
 export const InboundDeliveryStatusValues = {
   PLANNED: 'PLANNED',
@@ -57,6 +58,11 @@ export interface InboundDeliveryCounts {
   lineCount: number;
 }
 
+// What the import a delivery arrives on still needs before the delivery can be received, in words
+export interface ReceiptBlockers {
+  blockers: string[];
+}
+
 export interface InboundDeliveryData {
   id: string;
   deliveryNumber: string;
@@ -83,6 +89,10 @@ export interface InboundDeliveryData {
   canCancel: boolean;
   canDelete: boolean;
   canReceive: boolean;
+  // The import consignment it arrives on; its lines then stay as they are
+  importConsignmentId: string | null;
+  importConsignmentNumber: string | null;
+  importConsignmentStatus: ImportConsignmentStatus | null;
   createdAt: string;
   updatedAt: string;
 }

@@ -7,6 +7,7 @@ import type {
   InvoiceableGoodsReceiptRow,
   InvoiceableGoodsReceiptsRepository,
 } from '../repositories/invoiceable-goods-receipts.repository';
+import type { InvoiceableImportsRepository } from '../repositories/invoiceable-imports.repository';
 import type { SupplierBillingDomainRepository } from '../repositories/supplier-billing.repository';
 import { SupplierBillingLinesDomainRepository } from '../repositories/supplier-billing-lines.repository';
 import { type InvoiceForLines, SupplierBillingLinesDomainService } from './supplier-billing-lines.service';
@@ -78,14 +79,82 @@ const itemLine = (overrides: Partial<SupplierBillingLineFieldsDto> = {}): Suppli
   ...overrides,
 });
 
-function setup(row: InvoiceableGoodsReceiptRow | undefined) {
+function setup(row: InvoiceableGoodsReceiptRow | undefined, imports: Record<string, jest.Mock> = {}) {
   const repository = new SupplierBillingLinesDomainRepository({} as PrimaryDatabaseService);
   const invoiceable = {
     findForLine: jest.fn().mockResolvedValue(row),
   } as unknown as InvoiceableGoodsReceiptsRepository;
-  const service = new SupplierBillingLinesDomainService(repository, {} as SupplierBillingDomainRepository, invoiceable);
+  const service = new SupplierBillingLinesDomainService(
+    repository,
+    {} as SupplierBillingDomainRepository,
+    invoiceable,
+    imports as unknown as InvoiceableImportsRepository,
+  );
   return { service, invoiceable };
 }
+
+describe('SupplierBillingLinesDomainService.prepare — imports', () => {
+  const cost = {
+    id: 'cost-1',
+    consignmentNumber: 'IMP-1',
+    siteId: 'site-1',
+    payeeSupplierId: 'sup-1',
+    currencyCode: 'USD',
+    amount: 500n,
+  };
+  const costLine: SupplierBillingLineFieldsDto = {
+    lineType: 'IMPORT_COST',
+    importConsignmentCostId: 'cost-1',
+    unitPrice: { currency: 'INR', value: '410.00' },
+  };
+  const duty = {
+    id: 'decl-2',
+    declarationNumber: 'BOE-9',
+    consignmentNumber: 'IMP-1',
+    siteId: 'site-1',
+    agentSupplierId: 'sup-1',
+    currencyCode: 'INR',
+    assessed: '50000',
+    claimed: '20000',
+  };
+  const dutyLine: SupplierBillingLineFieldsDto = {
+    lineType: 'DUTY_REIMBURSEMENT',
+    customsDeclarationId: 'decl-1',
+    unitPrice: { currency: 'INR', value: '300.00' },
+  };
+
+  it('settles a cost its supplier bills, in whatever currency it was agreed, once', async () => {
+    const isSettled = jest.fn().mockResolvedValue(false);
+    const { service } = setup(undefined, { findCost: jest.fn().mockResolvedValue(cost), isSettled });
+    const { values } = await service.prepare(invoice, costLine);
+    expect(values).toMatchObject({
+      lineType: 'IMPORT_COST',
+      importConsignmentCostId: 'cost-1',
+      customsDeclarationId: null,
+      invoicedPrimaryQty: null,
+      lineTotal: 41_000n,
+    });
+    isSettled.mockResolvedValue(true);
+    await expect(service.prepare(invoice, costLine)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('refuses a cost another supplier bills', async () => {
+    const { service } = setup(undefined, {
+      findCost: jest.fn().mockResolvedValue({ ...cost, payeeSupplierId: 'sup-2' }),
+    });
+    await expect(service.prepare(invoice, costLine)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('asks back duty up to what customs charged on the declaration in force', async () => {
+    const { service } = setup(undefined, { findDutyOf: jest.fn().mockResolvedValue(duty) });
+    const { values } = await service.prepare(invoice, dutyLine);
+    expect(values).toMatchObject({ customsDeclarationId: 'decl-2', importConsignmentCostId: null, lineTotal: 30_000n });
+    const more: SupplierBillingLineFieldsDto = { ...dutyLine, unitPrice: { currency: 'INR', value: '300.01' } };
+    await expect(service.prepare(invoice, more)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'More Than Customs Charged' }),
+    });
+  });
+});
 
 describe('SupplierBillingLinesDomainService.prepare — item lines', () => {
   it('invoices a posted lot of its PO line in primary units by the line ratio', async () => {

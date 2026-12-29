@@ -32,7 +32,7 @@ interface AddDeliveryCostDialogProps {
   onCancel: () => void;
 }
 
-// Adds freight or customs to the order, for every line or for one of them
+// Adds freight, insurance or customs to the order, for every line or for one of them
 export const AddDeliveryCostDialog: React.FC<AddDeliveryCostDialogProps> = ({
   binding,
   purchaseOrder,
@@ -73,7 +73,7 @@ export const AddDeliveryCostDialog: React.FC<AddDeliveryCostDialogProps> = ({
       <Select
         name="category"
         label="Cost"
-        placeholder="Freight or customs"
+        placeholder="e.g. Freight"
         options={DELIVERY_COST_CATEGORY_OPTIONS}
         onChange={() => form.resetField('payeeSupplierId')}
       />

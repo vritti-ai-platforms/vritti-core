@@ -62,6 +62,7 @@ export const SuppliersPage = () => {
               {row.original.supplyingSite && <InternalSupplierBadge site={row.original.supplyingSite} />}
               {row.original.isCarrier && <Badge variant="secondary">Carrier</Badge>}
               {row.original.isCustomsAgent && <Badge variant="secondary">Customs Agent</Badge>}
+              {row.original.isInsurer && <Badge variant="secondary">Insurer</Badge>}
             </div>
             <StringCell value={row.original.code} mono className="text-xs text-muted-foreground" />
           </div>
@@ -230,6 +231,7 @@ export const SuppliersPage = () => {
           <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <SelectFilter key="isCarrier" name="isCarrier" label="Carrier" options={YES_NO_OPTIONS} />,
           <SelectFilter key="isCustomsAgent" name="isCustomsAgent" label="Customs Agent" options={YES_NO_OPTIONS} />,
+          <SelectFilter key="isInsurer" name="isInsurer" label="Insurer" options={YES_NO_OPTIONS} />,
           <InventoryItemFilter key="inventoryItemId" />,
         ]}
         toolbarActions={{

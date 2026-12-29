@@ -84,9 +84,9 @@ export class PurchasingPickersService {
   }
 
   // Returns supplier options in the request's mode, one for each job a picker does: all for filters, item and
-  // newItemSupplier for an item's suppliers, order, delivery, receipt and invoice for that document in a purchasing org,
-  // quotation and quotationRequest for who can quote, priced for allocating an item at a site, enrollable for who is not
-  // enrolled yet, biller for who may bill freight or customs
+  // newItemSupplier for an item's suppliers, order, delivery, receipt and invoice for that document in a purchasing
+  // org, quotation and quotationRequest for who can quote, priced for allocating an item at a site, enrollable for who
+  // is not enrolled yet, biller for who may bill freight, insurance or customs
   findSuppliers(
     query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
     sites: NatsSiteContext[],
@@ -108,7 +108,10 @@ export class PurchasingPickersService {
           internalOnly: query.internalOnly,
         });
       case SupplierSelectModeValues.BILLER:
-        return this.suppliersService.findForSelect(query, { billsCategory: query.category });
+        return this.suppliersService.findForSelect(query, {
+          billsCategory: query.category,
+          suppliesImportId: query.importConsignmentId,
+        });
       case SupplierSelectModeValues.NEW_ITEM_SUPPLIER:
         return this.suppliersService.findForSelect(query, { activeOnly: true, internalOnly: query.internalOnly });
       case SupplierSelectModeValues.ORDER:

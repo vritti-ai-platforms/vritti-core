@@ -14,6 +14,7 @@ import { SupplierTermsDomainModule } from '@domain/supplier-terms/supplier-terms
 import { SuppliersDomainModule } from '@domain/suppliers/suppliers.module';
 import { UomConversionsDomainModule } from '@domain/uom-conversions/uom-conversions.module';
 import { Module } from '@nestjs/common';
+import { SiteImportLandingModule } from '@/modules/site/import-landing/import-landing.module';
 import { SitePurchaseProgressModule } from '@/modules/site/purchase-progress/purchase-progress.module';
 import { SitePurchasingRulesModule } from '@/modules/site/purchasing-rules/purchasing-rules.module';
 import { SupplierBillingLinesService } from './billing/lines/services/supplier-billing-lines.service';
@@ -42,6 +43,7 @@ import { SiteSupplierSelectController } from './select/site-supplier-select.cont
     UomConversionsDomainModule,
     SitePurchasingRulesModule,
     SitePurchaseProgressModule,
+    SiteImportLandingModule,
   ],
   controllers: [SiteSupplierSelectController],
   providers: [

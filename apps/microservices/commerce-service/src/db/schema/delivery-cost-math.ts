@@ -233,6 +233,12 @@ export function deliveryCostReceived(
   return takenAt(new Decimal(receivedBefore).plus(received)) - takenAt(receivedBefore);
 }
 
+// What of a cost laid on stock falls on the part of it still on hand, of all that was ever put into that stock
+export function onHandPart(amount: bigint, onHand: Decimal.Value, putIn: Decimal.Value): bigint {
+  const share = Decimal.min(1, new Decimal(onHand).dividedBy(putIn));
+  return wholeMinor(new Decimal(amount.toString()).times(share));
+}
+
 function lineShare(rule: DeliveryCostRule, line: DeliveryCostLine): DeliveryCostShare {
   switch (rule.calculation) {
     case DeliveryCostCalculationValues.PERCENT:

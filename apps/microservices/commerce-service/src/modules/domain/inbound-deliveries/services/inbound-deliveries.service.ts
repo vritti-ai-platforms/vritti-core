@@ -183,6 +183,7 @@ export class InboundDeliveriesDomainService {
   // Moves a delivery along its manual workflow: in transit, arrived, or cancelled while nothing is received against it
   async setStatus(delivery: InboundDeliveryRow, status: InboundDeliveryStatus): Promise<SuccessResponseDto> {
     this.assertStatusChange(delivery, status);
+    if (status === InboundDeliveryStatusValues.CANCELLED) this.assertNotOnImport(delivery, 'Cannot Cancel');
     await this.repository.update(delivery.id, { status });
     this.logger.log(`Inbound delivery ${delivery.deliveryNumber} status → ${status}`);
     return { success: true, message: `Inbound delivery "${delivery.deliveryNumber}" status updated to ${status}.` };
@@ -255,6 +256,11 @@ export class InboundDeliveriesDomainService {
     return this.repository.findForSelectReceivable(selectPageOptions(query));
   }
 
+  // Returns the deliveries of a site an import consignment can carry
+  findForSelectImportable(siteId: string, query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
+    return this.repository.findForSelectImportable(siteId, selectPageOptions(query));
+  }
+
   // Rejects a change to a delivery's date, lines or details once it is received or cancelled, or when a purchase created it
   assertEditable(
     delivery: Pick<InboundDeliveryRow, 'deliveryNumber' | 'status' | 'source' | 'isEditable'>,
@@ -268,6 +274,19 @@ export class InboundDeliveriesDomainService {
           ? `"${delivery.deliveryNumber}" is what our site shipped, so it changes only as it is received.`
           : `"${delivery.deliveryNumber}" was created by its purchase. Change it on that purchase.`;
     throw new BadRequestException({ label, detail });
+  }
+
+  // Rejects a change to what a delivery on an import consignment carries, as its customs duty and costs are worked out
+  // on it
+  assertNotOnImport(
+    delivery: Pick<InboundDeliveryRow, 'deliveryNumber' | 'importConsignmentNumber'>,
+    label: string,
+  ): void {
+    if (delivery.importConsignmentNumber === null) return;
+    throw new BadRequestException({
+      label,
+      detail: `"${delivery.deliveryNumber}" is on import consignment "${delivery.importConsignmentNumber}"; take it off the consignment first.`,
+    });
   }
 
   // Rejects receiving a delivery that is received, cancelled, created by a purchase, already has a draft receipt, or has

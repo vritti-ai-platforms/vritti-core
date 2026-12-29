@@ -12,7 +12,7 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
-import { ListPlus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
+import { Landmark, ListPlus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { UnitPriceText } from '@/components/prices/UnitPriceText';
@@ -26,6 +26,7 @@ import {
 import type { SupplierBillingBinding } from './bindings';
 import { SupplierBillingChargeLineDialog } from './forms/SupplierBillingChargeLineDialog';
 import { SupplierBillingDeliveryCostLineDialog } from './forms/SupplierBillingDeliveryCostLineDialog';
+import { SupplierBillingImportLineDialog } from './forms/SupplierBillingImportLineDialog';
 import { SupplierBillingItemLineDialog } from './forms/SupplierBillingItemLineDialog';
 import { invoiceLineMrp } from './lineMrp';
 import { supplierBillingLineIssues } from './SupplierBillingHoldBadges';
@@ -41,6 +42,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
   const addItemDialog = useDialog();
   const addChargeDialog = useDialog();
   const addDeliveryCostDialog = useDialog();
+  const addImportDialog = useDialog();
   const removeMutation = binding.useRemoveLine();
   const isPosted = invoice.status === 'POSTED';
 
@@ -146,6 +148,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
           const line = row.original;
           const isCharge = line.lineType === 'CHARGE';
           const isDeliveryCost = line.lineType === 'DELIVERY_COST';
+          const isImport = line.lineType === 'IMPORT_COST' || line.lineType === 'DUTY_REIMBURSEMENT';
           return (
             <RowActions
               actions={[
@@ -157,12 +160,26 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   disabled: !invoice.canEdit,
                   disabledTip: editBlockedTip(invoice),
                   dialog: {
-                    title: isCharge ? 'Edit Charge' : isDeliveryCost ? 'Edit Delivery Cost' : 'Edit Line',
+                    title: isCharge
+                      ? 'Edit Charge'
+                      : isDeliveryCost
+                        ? 'Edit Delivery Cost'
+                        : isImport
+                          ? 'Edit Import Cost'
+                          : 'Edit Line',
                     className: 'max-w-2xl',
                     description: `Change what the invoice covers for ${supplierBillingLineLabel(line)}.`,
                     content: (close) =>
                       isDeliveryCost ? (
                         <SupplierBillingDeliveryCostLineDialog
+                          binding={binding}
+                          invoice={invoice}
+                          line={line}
+                          onSuccess={close}
+                          onCancel={close}
+                        />
+                      ) : isImport ? (
+                        <SupplierBillingImportLineDialog
                           binding={binding}
                           invoice={invoice}
                           line={line}
@@ -249,6 +266,17 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         Add Delivery Cost
       </Button>
       <Button
+        size="sm"
+        variant="outline"
+        permission={binding.permissions.edit}
+        startAdornment={<Landmark className="size-4" />}
+        onClick={addImportDialog.open}
+        disabled={!invoice.canEdit}
+        disabledTip={editBlockedTip(invoice)}
+      >
+        Add Import Cost
+      </Button>
+      <Button
         shortcut="n"
         size="sm"
         permission={binding.permissions.edit}
@@ -301,7 +329,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         icon={Ship}
         title="Add Delivery Cost"
         className="max-w-2xl"
-        description={`Freight or customs a purchase order planned, received and owed to ${invoice.supplierName}.`}
+        description={`Freight, insurance or customs a purchase order planned, received and owed to ${invoice.supplierName}.`}
         content={(close) => (
           <SupplierBillingDeliveryCostLineDialog
             binding={binding}
@@ -309,6 +337,16 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
             onSuccess={close}
             onCancel={close}
           />
+        )}
+      />
+      <Dialog
+        handle={addImportDialog}
+        icon={Landmark}
+        title="Add Import Cost"
+        className="max-w-2xl"
+        description={`Freight, insurance or customs clearance of an import, or duty ${invoice.supplierName} paid customs for us.`}
+        content={(close) => (
+          <SupplierBillingImportLineDialog binding={binding} invoice={invoice} onSuccess={close} onCancel={close} />
         )}
       />
     </>

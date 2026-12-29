@@ -3,6 +3,8 @@ import {
   type ExchangeRatioLookupResponseDto,
   ExchangeRatioQueryDto,
 } from '@commerce/exchange-rates/dto/request/exchange-ratio-query.dto';
+import { ImportableDeliveriesSelectQueryDto } from '@commerce/import-consignments/dto/request/importable-deliveries-select-query.dto';
+import { ImportChargesSelectQueryDto } from '@commerce/import-rules/dto/request/import-charges-select-query.dto';
 import { DeliverablePurchaseOrderItemsSelectQueryDto } from '@commerce/inbound-deliveries/dto/request/deliverable-purchase-order-items-select-query.dto';
 import { LotsSelectQueryDto } from '@commerce/inventory-item-lots/dto/request/lots-select-query.dto';
 import { QUANT_SELECT_MODES } from '@commerce/inventory-item-quants/dto/request/quants-select-query.dto';
@@ -44,6 +46,8 @@ import {
   ApiDeliverablePurchaseOrderItemsSelect,
   ApiExchangeRateTypesSelect,
   ApiExchangeRatioLookup,
+  ApiImportableInboundDeliveriesSelect,
+  ApiImportChargesSelect,
   ApiInventoryItemLotsSelect,
   ApiInventoryItemMrpsSelect,
   ApiInventoryItemQuantsSelect,
@@ -243,6 +247,22 @@ export class SelectApiController {
   selectReceivableInboundDeliveries(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/select-api/receivable-inbound-deliveries');
     return this.service.selectReceivableInboundDeliveries(query);
+  }
+
+  // Returns the inbound deliveries of a site an import consignment can carry
+  @Get('importable-inbound-deliveries')
+  @ApiImportableInboundDeliveriesSelect()
+  selectImportableInboundDeliveries(@Query() query: ImportableDeliveriesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/importable-inbound-deliveries');
+    return this.service.selectImportableInboundDeliveries(query);
+  }
+
+  // Returns import charge options for select dropdowns
+  @Get('import-charges')
+  @ApiImportChargesSelect()
+  selectImportCharges(@Query() query: ImportChargesSelectQueryDto): Promise<SelectQueryResult> {
+    this.logger.log('GET /commerce-api/select-api/import-charges');
+    return this.service.selectImportCharges(query);
   }
 
   // Returns the open purchase order lines that can still go on an inbound delivery

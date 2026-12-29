@@ -248,7 +248,7 @@ export function ApiFindDeliveryCosts() {
     ApiOperation({
       summary: "Get a purchase order's delivery costs",
       description:
-        "Returns the order's goods, freight and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
+        "Returns the order's goods, freight, insurance and customs totals and each delivery cost with what every line takes of it, what goods receipts have taken and what invoices have settled.",
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiResponse({ status: 200, type: PurchaseOrderDeliveryCostsResponseDto }),

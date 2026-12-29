@@ -9,6 +9,7 @@ import type {
   UseInboundDelivery,
   UseInboundDeliveryCounts,
   UseInboundDeliveryLinesTable,
+  UseReceiptBlockers,
   UseRemoveInboundDeliveryLine,
   UseUpdateInboundDelivery,
   UseUpdateInboundDeliveryLine,
@@ -42,6 +43,7 @@ export interface InboundDeliveriesBinding {
   useTable: UseInboundDeliveriesTable;
   useInboundDelivery: UseInboundDelivery;
   useInboundDeliveryCounts: UseInboundDeliveryCounts;
+  useReceiptBlockers: UseReceiptBlockers;
   useLinesTable: UseInboundDeliveryLinesTable;
 
   mutations?: InboundDeliveryMutationsBinding;

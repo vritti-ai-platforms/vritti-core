@@ -32,4 +32,7 @@ export class CreateSupplierDto {
 
   @IsBoolean()
   isCustomsAgent: boolean;
+
+  @IsBoolean()
+  isInsurer: boolean;
 }
