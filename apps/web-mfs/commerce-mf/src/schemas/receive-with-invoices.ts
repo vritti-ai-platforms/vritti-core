@@ -127,6 +127,7 @@ export interface ReceiveWithInvoiceLine {
 export interface ReceiveWithInvoiceDetail {
   supplierBillingId: string;
   siteId: string;
+  purchasingOrganizationId: string | null;
   status: ReceiveWithInvoiceStatus;
   supplierId: string;
   supplierName: string;

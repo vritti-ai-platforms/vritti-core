@@ -120,6 +120,13 @@ export class ReceiveWithInvoiceDetailResponseDto {
   @ApiProperty({ description: 'Site the goods were received at' })
   siteId: string;
 
+  @ApiPropertyOptional({
+    description: 'Purchasing organization its orders buy through',
+    type: String,
+    nullable: true,
+  })
+  purchasingOrganizationId: string | null;
+
   @ApiProperty({ description: 'Supplier whose invoice it is' })
   supplierId: string;
 

@@ -52,10 +52,10 @@ function enteredAmount(amount: CurrencyValue): CurrencyValue | undefined {
   return new Decimal(amount.value).isZero() ? undefined : amount;
 }
 
-// A saved draft as the form edits it; amounts the API sends as zero are left empty, and the purchasing org is picked
-// again (a draft does not keep one)
+// A saved draft as the form edits it; amounts the API sends as zero are left empty
 function draftFormValues(invoice: ReceiveWithInvoiceDetail): DefaultValues<ReceiveWithInvoiceFormValues> {
   return {
+    purchasingOrganizationId: invoice.purchasingOrganizationId ?? undefined,
     supplierId: invoice.supplierId,
     documentNumber: invoice.documentNumber,
     documentDate: invoice.documentDate,

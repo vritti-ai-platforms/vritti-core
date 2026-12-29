@@ -236,6 +236,10 @@ export class PurchasesReceiveWithInvoicesService {
     );
     const allocations =
       allocationIds.length > 0 ? await this.allocationsService.findForOrdering({ allocationIds }) : [];
+    const [firstOrderLine] = orderLines;
+    const order = firstOrderLine
+      ? await this.purchaseOrdersService.findDetailOrThrow(firstOrderLine.purchaseOrderId)
+      : null;
     const lines = itemLines.flatMap((line) => {
       const orderLine = orderLines.find((row) => row.id === line.purchaseOrderItemId);
       if (!orderLine) return [];
@@ -267,6 +271,7 @@ export class PurchasesReceiveWithInvoicesService {
           ? SupplierBillingStatusValues.POSTED
           : SupplierBillingStatusValues.DRAFT,
       leCurrencyCode,
+      purchasingOrganizationId: order ? order.purchasingOrganizationId : null,
       receipts: documents.receipts,
       lines,
       holds,

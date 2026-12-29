@@ -97,6 +97,8 @@ export class ReceiveWithInvoiceDetailLineDto {
 export interface ReceiveWithInvoiceDetails {
   status: ReceiveWithInvoiceStatus;
   leCurrencyCode: string;
+  // The purchasing organization its first order buys through
+  purchasingOrganizationId: string | null;
   receipts: GoodsReceiptRow[];
   lines: ReceiveWithInvoiceDetailLineDto[];
   holds: SupplierBillingHoldDto[];
@@ -106,6 +108,7 @@ export class ReceiveWithInvoiceDetailDto {
   supplierBillingId: string;
   siteId: string;
   status: ReceiveWithInvoiceStatus;
+  purchasingOrganizationId: string | null;
   supplierId: string;
   supplierName: string;
   documentNumber: string;
@@ -134,6 +137,7 @@ export class ReceiveWithInvoiceDetailDto {
     dto.supplierBillingId = invoice.id;
     dto.siteId = invoice.siteId;
     dto.status = details.status;
+    dto.purchasingOrganizationId = details.purchasingOrganizationId;
     dto.supplierId = invoice.supplierId;
     dto.supplierName = invoice.supplierName ?? '';
     dto.documentNumber = invoice.documentNumber;
