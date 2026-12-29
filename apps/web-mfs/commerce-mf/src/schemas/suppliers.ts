@@ -886,27 +886,26 @@ export interface SupplierItemSelectFields {
   hasScheme: boolean;
 }
 
-// A supplier picker's mode: plain lists the suppliers; priced lists them for an item — whether each supplies it, its
-// price today in the picker's unit (pricedUomId, or a header filter of that name) and the units it sells it in
+// What fills an option of a picker that buys in no purchasing org
+export type SupplierListSelectSource = 'id' | 'displayName' | 'code';
+
 export type SupplierSelectSource = 'id' | 'displayName' | 'code' | 'currencyCode';
 
 export type SupplierSelectSort = 'displayName' | 'code';
 
-export type LeSupplierSelectFields = Pick<
+export type SupplierListSelectFields = Pick<
   SupplierSelectFields,
-  | 'code'
-  | 'partyId'
-  | 'currencyCode'
-  | 'currencyCodes'
-  | 'paymentTermName'
-  | 'purchasingBlocked'
-  | 'suppliesItem'
-  | 'supplyingSite'
+  'code' | 'partyId' | 'purchasingBlocked' | 'supplyingSite'
 >;
 
-export type PricedLeSupplierSelectFields = LeSupplierSelectFields &
+// With the supplier's terms in the purchasing org it is bought from in
+export type SupplierTermsSelectFields = SupplierListSelectFields &
+  Pick<SupplierSelectFields, 'currencyCode' | 'currencyCodes' | 'paymentTermName'>;
+
+export type PricedSupplierSelectFields = SupplierTermsSelectFields &
   Pick<
     SupplierSelectFields,
+    | 'suppliesItem'
     | 'isPreferred'
     | 'soldUomIds'
     | 'itemPrice'
@@ -929,13 +928,13 @@ export type SiteSupplierSelectFields = Pick<
   | 'paymentTermName'
   | 'purchasingBlocked'
   | 'isActive'
-  | 'suppliesItem'
   | 'supplyingSite'
 >;
 
 export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
   Pick<
     SupplierSelectFields,
+    | 'suppliesItem'
     | 'isPreferred'
     | 'soldUomIds'
     | 'itemPrice'
@@ -945,13 +944,28 @@ export type PricedSiteSupplierSelectFields = SiteSupplierSelectFields &
     | 'leadTimeDays'
   >;
 
+// A supplier picker's mode, one for each job a picker does; the server decides who each lists. Every usage names its own
 export const SupplierPickerModeValues = {
-  PLAIN: 'plain',
-  PRICED: 'priced',
+  ALL: 'all',
   ITEM: 'item',
+  NEW_ITEM_SUPPLIER: 'newItemSupplier',
+  ORDER: 'order',
+  DELIVERY: 'delivery',
+  RECEIPT: 'receipt',
+  INVOICE: 'invoice',
+  QUOTATION: 'quotation',
+  QUOTATION_REQUEST: 'quotationRequest',
+  PRICED: 'priced',
   ENROLLABLE: 'enrollable',
   BILLER: 'biller',
 } as const;
+
+// The documents a supplier is picked for in a purchasing org, in any workspace
+export type SupplierDocumentPickerMode =
+  | typeof SupplierPickerModeValues.ORDER
+  | typeof SupplierPickerModeValues.DELIVERY
+  | typeof SupplierPickerModeValues.RECEIPT
+  | typeof SupplierPickerModeValues.INVOICE;
 
 export interface PurchasingOrgSupplierSettingsRow {
   purchasingOrganizationId: string;

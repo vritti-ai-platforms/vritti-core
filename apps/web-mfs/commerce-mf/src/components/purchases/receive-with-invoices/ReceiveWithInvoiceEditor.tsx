@@ -33,7 +33,7 @@ import {
   receiveWithInvoiceSourceId,
   receiveWithInvoiceSourceLabel,
 } from '@/schemas/receive-with-invoices';
-import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { LocationSelector } from '@/selectors/location';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
@@ -291,7 +291,7 @@ export const ReceiveWithInvoiceEditor: React.FC<ReceiveWithInvoiceEditorProps> =
         <SupplierSelector
           key={purchasingOrganizationId}
           name="supplierId"
-          siteId={invoiceSiteId}
+          mode={SupplierPickerModeValues.RECEIPT}
           purchasingOrganizationId={purchasingOrganizationId}
           context={supplierPicker}
           onOptionSelect={handleSupplierSelect}

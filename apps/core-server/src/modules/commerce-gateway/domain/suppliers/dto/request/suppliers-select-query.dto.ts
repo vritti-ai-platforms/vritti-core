@@ -7,7 +7,6 @@ import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform, Type } from 'class-transformer';
 import {
   Equals,
-  IsArray,
   IsBoolean,
   IsDateString,
   IsIn,
@@ -16,14 +15,20 @@ import {
   IsPositive,
   IsUUID,
   Matches,
-  ValidateIf,
 } from 'class-validator';
 import { IsWorkspaceSite } from '@/security/validators/is-workspace-site.validator';
 
 export const SupplierSelectModeValues = {
-  PLAIN: 'plain',
-  PRICED: 'priced',
+  ALL: 'all',
   ITEM: 'item',
+  NEW_ITEM_SUPPLIER: 'newItemSupplier',
+  ORDER: 'order',
+  DELIVERY: 'delivery',
+  RECEIPT: 'receipt',
+  INVOICE: 'invoice',
+  QUOTATION: 'quotation',
+  QUOTATION_REQUEST: 'quotationRequest',
+  PRICED: 'priced',
   ENROLLABLE: 'enrollable',
   BILLER: 'biller',
 } as const;
@@ -37,75 +42,95 @@ class SupplierOptionsQueryDto extends SelectOptionsQueryDto {
   internalOnly?: boolean;
 }
 
-class SupplierSelectFiltersDto extends SupplierOptionsQueryDto {
-  @ApiPropertyOptional({ description: 'Only active suppliers' })
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  activeOnly?: boolean;
-
-  @ApiPropertyOptional({ description: 'Only suppliers with a supplier item for this inventory item' })
-  @IsOptional()
-  @IsUUID('7')
-  inventoryItemId?: string;
-
-  @ApiPropertyOptional({
-    type: [String],
-    description:
-      "Marks the suppliers the legal entity set up any of these inventory items for (comma-separated); onlySupplying or the site's rules keep only them",
-  })
-  @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
-  @IsArray()
-  @IsUUID('7', { each: true })
-  supplyingInventoryItemIds?: string[];
-
-  @ApiPropertyOptional({
-    description:
-      "With supplyingInventoryItemIds, only the suppliers that supply the item at the site (the site's rules may already)",
-  })
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  onlySupplying?: boolean;
-
-  @ApiPropertyOptional({
-    description:
-      "Marks, and where the site's rules require it keeps, the suppliers set up for this purchase's items still to allocate",
-  })
-  @IsOptional()
-  @IsUUID('7')
-  forPurchaseId?: string;
+// Every supplier of the workspace, inactive ones too: table filters and the supplier switcher
+export class AllSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.ALL] })
+  @Equals(SupplierSelectModeValues.ALL)
+  mode: typeof SupplierSelectModeValues.ALL;
 }
 
-export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
-  @ApiProperty({ enum: [SupplierSelectModeValues.PLAIN] })
-  @Equals(SupplierSelectModeValues.PLAIN)
-  mode: typeof SupplierSelectModeValues.PLAIN;
-
-  @ApiPropertyOptional({
-    description: 'The purchasing organization whose terms (currencies, payment term) the options carry',
-  })
-  @IsOptional()
-  @IsUUID('7')
-  purchasingOrganizationId?: string;
-
-  @ApiPropertyOptional({
-    description:
-      "Only suppliers with an active enrollment at this one of the workspace's sites (the legal entity's, or those the purchasing organization buys for); required with supplyingInventoryItemIds or forPurchaseId",
-  })
-  @ValidateIf(
-    (query: SuppliersSelectQueryDto) =>
-      query.enrolledAtSiteId !== undefined ||
-      query.supplyingInventoryItemIds !== undefined ||
-      query.forPurchaseId !== undefined,
-  )
-  @IsUUID('7')
-  @IsWorkspaceSite()
-  enrolledAtSiteId?: string;
+// The active suppliers an inventory item can be set up for
+export class NewItemSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.NEW_ITEM_SUPPLIER] })
+  @Equals(SupplierSelectModeValues.NEW_ITEM_SUPPLIER)
+  mode: typeof SupplierSelectModeValues.NEW_ITEM_SUPPLIER;
 }
 
-export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+// The suppliers a purchase order can be placed with: active and not blocked in the purchasing organization
+export class OrderSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.ORDER] })
+  @Equals(SupplierSelectModeValues.ORDER)
+  mode: typeof SupplierSelectModeValues.ORDER;
+
+  @ApiProperty({
+    description: 'The purchasing organization the suppliers are bought from in, whose terms the options carry',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The suppliers an inbound delivery can come from: active and not blocked in the purchasing organization
+export class DeliverySuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.DELIVERY] })
+  @Equals(SupplierSelectModeValues.DELIVERY)
+  mode: typeof SupplierSelectModeValues.DELIVERY;
+
+  @ApiProperty({
+    description: 'The purchasing organization the suppliers are bought from in, whose terms the options carry',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers goods are received from without an order or with their invoice; one of our own sites always
+// has an order
+export class ReceiptSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.RECEIPT] })
+  @Equals(SupplierSelectModeValues.RECEIPT)
+  mode: typeof SupplierSelectModeValues.RECEIPT;
+
+  @ApiProperty({
+    description: 'The purchasing organization the suppliers are bought from in, whose terms the options carry',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers an invoice can be entered for, inactive and blocked ones too, as they may still bill what was
+// bought; one of our own sites bills by itself
+export class InvoiceSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.INVOICE] })
+  @Equals(SupplierSelectModeValues.INVOICE)
+  mode: typeof SupplierSelectModeValues.INVOICE;
+
+  @ApiProperty({
+    description: 'The purchasing organization the suppliers are bought from in, whose terms the options carry',
+  })
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers active in the request's purchasing organization, which a quotation can be entered for
+export class QuotationSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.QUOTATION] })
+  @Equals(SupplierSelectModeValues.QUOTATION)
+  mode: typeof SupplierSelectModeValues.QUOTATION;
+}
+
+// The outside suppliers a purchase can request a quotation from: orderable in its purchasing organization and allowed,
+// by the rules of the item's site, to supply at least one of its items still to allocate
+export class QuotationRequestSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @ApiProperty({ enum: [SupplierSelectModeValues.QUOTATION_REQUEST] })
+  @Equals(SupplierSelectModeValues.QUOTATION_REQUEST)
+  mode: typeof SupplierSelectModeValues.QUOTATION_REQUEST;
+
+  @ApiProperty({ description: 'The purchase whose items still to allocate are to be quoted' })
+  @IsUUID('7')
+  purchaseId: string;
+}
+
+// The suppliers an item can be allocated to at a site, each with its price for it there
+export class PricedSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @ApiProperty({ description: "The purchasing organization the suppliers' prices are read in" })
   @IsUUID('7')
   purchasingOrganizationId: string;
@@ -128,6 +153,20 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
   })
   @IsUUID('7')
   pricedItemId: string;
+
+  @ApiPropertyOptional({ description: 'Only active suppliers' })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  activeOnly?: boolean;
+
+  @ApiPropertyOptional({
+    description: "Only the suppliers that supply the item at the site (the site's rules may already)",
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  onlySupplying?: boolean;
 
   @ApiProperty({ description: 'The unit pricedItemId is priced in' })
   @IsUUID('7')
@@ -195,9 +234,16 @@ export class BillerSuppliersSelectQueryDto extends SelectOptionsQueryDto {
 }
 
 export const SUPPLIER_SELECT_MODES = {
-  [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
-  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ALL]: AllSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.NEW_ITEM_SUPPLIER]: NewItemSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ORDER]: OrderSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.DELIVERY]: DeliverySuppliersSelectQueryDto,
+  [SupplierSelectModeValues.RECEIPT]: ReceiptSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.INVOICE]: InvoiceSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.QUOTATION]: QuotationSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.QUOTATION_REQUEST]: QuotationRequestSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ENROLLABLE]: EnrollableSuppliersSelectQueryDto,
   [SupplierSelectModeValues.BILLER]: BillerSuppliersSelectQueryDto,
 } as const;

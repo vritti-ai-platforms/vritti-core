@@ -401,43 +401,10 @@ export function ApiSuppliersSelect() {
   return applyDecorators(
     ApiOperation({
       summary: 'Get supplier select options',
-      description: "Returns paginated options of the legal entity's suppliers for select dropdowns.",
+      description:
+        'Returns paginated supplier options in the mode asked for, one for each job a picker does: all, item, newItemSupplier, order, delivery, receipt, invoice, quotation, quotationRequest, priced, enrollable or biller. Each mode takes only its own inputs.',
     }),
     ...BASE_SELECT_QUERIES,
-    ApiQuery({ name: 'activeOnly', description: 'Only active suppliers', required: false }),
-    ApiQuery({
-      name: 'category',
-      description:
-        'Biller mode only, and required there: FREIGHT lists the active suppliers marked as a carrier, CUSTOMS those marked as a customs agent',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'inventoryItemId',
-      description: 'Only suppliers with a supplier item for this inventory item',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'enrolledAtSiteId',
-      description: "Only suppliers with an active enrollment at this one of the legal entity's sites",
-      required: false,
-    }),
-    ApiQuery({
-      name: 'pricedItemId',
-      description:
-        "Adds as itemPrice each supplier's price on onDate (else today) for this inventory item in pricedUomId at enrolledAtSiteId (both required with it), the site's own else the legal entity's — null when it has none in that unit",
-      required: false,
-    }),
-    ApiQuery({
-      name: 'pricedUomId',
-      description: 'The unit pricedItemId is priced in; priced mode only, and required there',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'onDate',
-      description:
-        "Priced mode only: the day itemPrice is read on (YYYY-MM-DD), not after today at enrolledAtSiteId, e.g. an allocation's order date; today when left out",
-      required: false,
-    }),
     ApiResponse({
       status: 400,
       description: "The site is not one of the legal entity's, or onDate is after today there.",
@@ -699,30 +666,9 @@ export function ApiSiteSuppliersSelect() {
     ApiOperation({
       summary: 'Get site supplier select options',
       description:
-        "Returns paginated options of the legal entity's suppliers for a picker at the session site, each carrying its enrollment there.",
+        'Returns paginated options of the suppliers of a purchasing organization serving the session site, with their terms there, in the mode asked for: order, delivery, receipt, invoice or priced.',
     }),
     ...BASE_SELECT_QUERIES,
-    ApiQuery({
-      name: 'enrollmentStatus',
-      description: 'Only suppliers ENROLLED or NOT_ENROLLED at the session site',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'activeOnly',
-      description: 'Only suppliers active supplier-wide whose enrollment at the session site, if any, is active',
-      required: false,
-    }),
-    ApiQuery({
-      name: 'pricedItemId',
-      description:
-        "Priced mode only, and required there: itemPrice is each supplier's price today for this inventory item in pricedUomId at the session site, the site's own else the legal entity's — null when it has none in that unit. The item's preferred supplier at the site, by a sourcing rule in force, comes first and carries isPreferred",
-      required: false,
-    }),
-    ApiQuery({
-      name: 'pricedUomId',
-      description: 'The unit pricedItemId is priced in; priced mode only, and required there',
-      required: false,
-    }),
     ApiResponse({ status: 200, description: 'Site supplier select options retrieved successfully.' }),
     ApiResponse({ status: 401, description: 'Unauthorized.' }),
   );

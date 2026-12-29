@@ -3,6 +3,7 @@ import type {
   PurchaseItemPermissions,
   PurchaseProcessingPermissions,
   PurchaseRequestPermissions,
+  PurchaseSourcingSupplierSelector,
   PurchaseSupplierFilter,
   PurchaseSupplierSelector,
   ReceivingPermissions,
@@ -122,7 +123,7 @@ export interface PurchaseAddItemsBinding {
 // only it has
 export interface PurchaseProcessingBinding {
   permissions: PurchaseProcessingPermissions;
-  SupplierSelector: PurchaseSupplierSelector;
+  SupplierSelector: PurchaseSourcingSupplierSelector;
   quotations: PurchaseQuotationsBinding;
   mrpEditPermission: string;
 

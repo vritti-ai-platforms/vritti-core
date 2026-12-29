@@ -71,8 +71,7 @@ export class SupplierTermsDomainService {
     private readonly siteSupplierSelectRepository: SiteSupplierSelectRepository,
   ) {}
 
-  // Returns options of the suppliers enrolled in the site's purchasing org with their terms there; with
-  // supplyingInventoryItemIds, each marked when it supplies the item and, with onlySupplying, only those
+  // Returns options of the suppliers enrolled in the site's purchasing org with their terms there
   findSuppliersForSelect(query: SelectOptionsQueryDto, filters: SiteSupplierSelectFilters): Promise<SelectQueryResult> {
     return this.siteSupplierSelectRepository.findForSiteSelectOptions(selectPageOptions(query), filters);
   }

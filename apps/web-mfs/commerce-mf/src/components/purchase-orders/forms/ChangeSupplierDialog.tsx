@@ -13,6 +13,7 @@ import {
   changePurchaseOrderSupplierSchema,
   type PurchaseOrderDetail,
 } from '@/schemas/purchase-orders';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import { ratioOfRate } from '@/utils/exchangeRatio';
 import type { PurchaseOrdersBinding } from '../bindings';
@@ -75,6 +76,7 @@ export const ChangeSupplierDialog: React.FC<ChangeSupplierDialogProps> = ({
     >
       <SupplierSelector
         name="supplierId"
+        mode={SupplierPickerModeValues.ORDER}
         purchasingOrganizationId={purchaseOrder.purchasingOrganizationId ?? undefined}
         onOptionSelect={handleSupplierSelect}
       />

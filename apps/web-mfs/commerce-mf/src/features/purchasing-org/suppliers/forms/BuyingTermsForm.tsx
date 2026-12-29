@@ -20,7 +20,7 @@ import {
   toBuyingTermsPayload,
 } from '@/schemas/supplier-po-enrollments';
 import { SupplierPickerModeValues } from '@/schemas/suppliers';
-import { type LeSupplierOption, SupplierSelector } from '@/selectors/supplier';
+import { type SupplierListOption, SupplierSelector } from '@/selectors/supplier';
 
 interface ExtendSupplierFormProps {
   onSuccess: () => void;
@@ -50,7 +50,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
     },
   });
   const createMutation = useCreateSupplierPoEnrollment({ onSuccess });
-  const supplierPicker = useContextState<LeSupplierOption>({});
+  const supplierPicker = useContextState<SupplierListOption>({});
   const termsSections = useBuyingTermsSections(form, {
     partyId: supplierPicker.selectedOption?.additionals.partyId,
     isInternal: !!supplierPicker.selectedOption?.additionals.supplyingSite,
@@ -65,7 +65,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
 
   // A site of ours moves stock in its legal entity's currency, so of the terms it keeps only the payment term; any other
   // supplier starts on the defaults
-  const handleSupplierSelect = (option: LeSupplierOption) => {
+  const handleSupplierSelect = (option: SupplierListOption) => {
     const termFields = [
       'fromOwnSite',
       'confirmation',

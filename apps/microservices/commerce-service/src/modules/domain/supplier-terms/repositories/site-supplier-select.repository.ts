@@ -2,7 +2,7 @@ import type { SupplierPickerPriceSource } from '@domain/supplier-item-prices/dto
 import type { SupplyingSiteDto } from '@domain/suppliers/dto/entity/supplying-site.dto';
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, isNotNull, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNotNull, isNull, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { computedAdditional, type SelectPageOptions } from '@vritti/api-sdk/select';
 import {
   blockedForEvery,
@@ -20,6 +20,10 @@ import {
 export type SiteSupplierSelectFilters = {
   purchasingOrgId: string;
   activeOnly?: boolean;
+  // Leaves out the suppliers blocked from purchasing
+  orderableOnly?: boolean;
+  // Leaves out our own sites
+  outsideOnly?: boolean;
   supplyingInventoryItemIds?: string[];
   onlySupplying?: boolean;
   sourcingRuleSiteId?: string;
@@ -33,12 +37,11 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     super(database, suppliers);
   }
 
-  // Options of the suppliers enrolled in the site's purchasing org with their terms there and, with
-  // supplyingInventoryItemIds, whether each supplies the item
+  // Options of the suppliers enrolled in the site's purchasing org with their terms there
   findForSiteSelectOptions(page: SelectPageOptions, filters: SiteSupplierSelectFilters) {
     return this.findForSelect({
       ...this.siteSupplierSelect(page, filters),
-      additionals: { allowed: this.siteSupplierFields(filters) },
+      additionals: { allowed: this.siteSupplierFields() },
     });
   }
 
@@ -50,6 +53,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
     const isPreferred = filters.sourcingRuleSiteId
       ? sql<boolean>`${isPreferredSupplierAt(suppliers.id, filters.sourcingRuleSiteId, filters.pricedItemId)}`
       : sql<boolean>`false`;
+    const supplies = this.suppliesAnyItem(filters);
     return this.findForSelect({
       ...this.siteSupplierSelect(page, filters),
       orderBy: {
@@ -62,7 +66,8 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
       },
       additionals: {
         allowed: {
-          ...this.siteSupplierFields(filters),
+          ...this.siteSupplierFields(),
+          suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
           isPreferred,
           soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId),
           itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
@@ -101,8 +106,7 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
   }
 
   // The fields every site supplier picker may return
-  private siteSupplierFields(filters: SiteSupplierSelectFilters) {
-    const supplies = this.suppliesAnyItem(filters);
+  private siteSupplierFields() {
     return {
       code: suppliers.code,
       currencyCode: supplierPoEnrollments.currencyCode,
@@ -117,18 +121,21 @@ export class SiteSupplierSelectRepository extends PrimaryBaseRepository<typeof s
       },
       purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or ${supplierPoEnrollments.purchasingBlocked}`,
       isActive: sql<boolean>`${suppliers.isActive} and ${supplierPoEnrollments.isActive}`,
-      suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
       supplyingSiteId: suppliers.supplyingSiteId,
       supplyingSite: computedAdditional<SupplyingSiteDto | null>({ needs: ['supplyingSiteId'] }),
     };
   }
 
-  // Builds the picker's conditions: active only, internal only, supplying the items, not the site itself, and what the
+  // Builds the picker's conditions: active, not blocked, our own sites only or none of them, supplying the items, not the site itself, and what the
   // site's rules allow
   private siteSupplierConditions(filters: SiteSupplierSelectFilters): SQL[] {
     const conditions: SQL[] = [];
     if (filters.sourcingRuleSiteId) conditions.push(otherThanSite(filters.sourcingRuleSiteId));
     if (filters.internalOnly) conditions.push(isNotNull(suppliers.supplyingSiteId));
+    if (filters.outsideOnly) conditions.push(isNull(suppliers.supplyingSiteId));
+    if (filters.orderableOnly) {
+      conditions.push(eq(suppliers.purchasingBlocked, false), eq(supplierPoEnrollments.purchasingBlocked, false));
+    }
     if (filters.activeOnly) {
       conditions.push(eq(suppliers.isActive, true), eq(supplierPoEnrollments.isActive, true));
     }

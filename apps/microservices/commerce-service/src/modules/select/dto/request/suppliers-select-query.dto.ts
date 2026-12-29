@@ -17,9 +17,16 @@ import {
 import { CostCategoryValues } from '@/db/schema';
 
 export const SupplierSelectModeValues = {
-  PLAIN: 'plain',
-  PRICED: 'priced',
+  ALL: 'all',
   ITEM: 'item',
+  NEW_ITEM_SUPPLIER: 'newItemSupplier',
+  ORDER: 'order',
+  DELIVERY: 'delivery',
+  RECEIPT: 'receipt',
+  INVOICE: 'invoice',
+  QUOTATION: 'quotation',
+  QUOTATION_REQUEST: 'quotationRequest',
+  PRICED: 'priced',
   ENROLLABLE: 'enrollable',
   BILLER: 'biller',
 } as const;
@@ -33,47 +40,74 @@ class SupplierOptionsQueryDto extends SelectOptionsQueryDto {
   internalOnly?: boolean;
 }
 
-class SupplierSelectFiltersDto extends SupplierOptionsQueryDto {
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  activeOnly?: boolean;
-
-  @IsOptional()
-  @IsUUID('7')
-  inventoryItemId?: string;
-
-  @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
-  @IsArray()
-  @IsUUID('7', { each: true })
-  supplyingInventoryItemIds?: string[];
-
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  onlySupplying?: boolean;
-
-  @IsOptional()
-  @IsUUID('7')
-  forPurchaseId?: string;
+// Every supplier of the workspace, inactive ones too: table filters and the supplier switcher
+export class AllSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.ALL)
+  mode: typeof SupplierSelectModeValues.ALL;
 }
 
-export class SuppliersSelectQueryDto extends SupplierSelectFiltersDto {
-  @Equals(SupplierSelectModeValues.PLAIN)
-  mode: typeof SupplierSelectModeValues.PLAIN;
-
-  // The purchasing org whose terms (currencies, payment term) the options carry
-  @IsOptional()
-  @IsUUID('7')
-  purchasingOrganizationId?: string;
-
-  @IsOptional()
-  @IsUUID('7')
-  enrolledAtSiteId?: string;
+// The active suppliers an inventory item can be set up for
+export class NewItemSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.NEW_ITEM_SUPPLIER)
+  mode: typeof SupplierSelectModeValues.NEW_ITEM_SUPPLIER;
 }
 
-export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
+// The suppliers a purchase order can be placed with: active and not blocked in the purchasing organization
+export class OrderSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.ORDER)
+  mode: typeof SupplierSelectModeValues.ORDER;
+
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The suppliers an inbound delivery can come from: active and not blocked in the purchasing organization
+export class DeliverySuppliersSelectQueryDto extends SupplierOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.DELIVERY)
+  mode: typeof SupplierSelectModeValues.DELIVERY;
+
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers goods are received from without an order or with their invoice; one of our own sites always
+// has an order
+export class ReceiptSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.RECEIPT)
+  mode: typeof SupplierSelectModeValues.RECEIPT;
+
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers an invoice can be entered for, inactive and blocked ones too, as they may still bill what was
+// bought; one of our own sites bills by itself
+export class InvoiceSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.INVOICE)
+  mode: typeof SupplierSelectModeValues.INVOICE;
+
+  @IsUUID('7')
+  purchasingOrganizationId: string;
+}
+
+// The outside suppliers active in the request's purchasing organization, which a quotation can be entered for
+export class QuotationSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.QUOTATION)
+  mode: typeof SupplierSelectModeValues.QUOTATION;
+}
+
+// The outside suppliers a purchase can request a quotation from: orderable in its purchasing organization and allowed,
+// by the rules of the item's site, to supply at least one of its items still to allocate
+export class QuotationRequestSuppliersSelectQueryDto extends SelectOptionsQueryDto {
+  @Equals(SupplierSelectModeValues.QUOTATION_REQUEST)
+  mode: typeof SupplierSelectModeValues.QUOTATION_REQUEST;
+
+  @IsUUID('7')
+  purchaseId: string;
+}
+
+// The suppliers an item can be allocated to at a site, each with its price for it there
+export class PricedSuppliersSelectQueryDto extends SupplierOptionsQueryDto {
   @Equals(SupplierSelectModeValues.PRICED)
   mode: typeof SupplierSelectModeValues.PRICED;
 
@@ -86,6 +120,17 @@ export class PricedSuppliersSelectQueryDto extends SupplierSelectFiltersDto {
 
   @IsUUID('7')
   pricedItemId: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  activeOnly?: boolean;
+
+  // Only the suppliers that supply the item at the site
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  onlySupplying?: boolean;
 
   @IsUUID('7')
   pricedUomId: string;
@@ -143,9 +188,16 @@ export class BillerSuppliersSelectQueryDto extends SelectOptionsQueryDto {
 }
 
 export const SUPPLIER_SELECT_MODES = {
-  [SupplierSelectModeValues.PLAIN]: SuppliersSelectQueryDto,
-  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ALL]: AllSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ITEM]: ItemSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.NEW_ITEM_SUPPLIER]: NewItemSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.ORDER]: OrderSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.DELIVERY]: DeliverySuppliersSelectQueryDto,
+  [SupplierSelectModeValues.RECEIPT]: ReceiptSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.INVOICE]: InvoiceSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.QUOTATION]: QuotationSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.QUOTATION_REQUEST]: QuotationRequestSuppliersSelectQueryDto,
+  [SupplierSelectModeValues.PRICED]: PricedSuppliersSelectQueryDto,
   [SupplierSelectModeValues.ENROLLABLE]: EnrollableSuppliersSelectQueryDto,
   [SupplierSelectModeValues.BILLER]: BillerSuppliersSelectQueryDto,
 } as const;

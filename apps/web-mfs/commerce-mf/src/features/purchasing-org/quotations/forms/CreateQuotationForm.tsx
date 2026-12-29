@@ -12,7 +12,7 @@ import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useCreateQuotation } from '@/hooks/purchasing-org/quotations';
 import { type CreatedQuotation, type CreateQuotationFormData, createQuotationSchema } from '@/schemas/quotations';
-import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { type SupplierPickerOption, SupplierSelector } from '@/selectors/supplier';
 
 interface CreateQuotationFormProps {
@@ -58,7 +58,12 @@ export const CreateQuotationForm: React.FC<CreateQuotationFormProps> = ({ suppli
       })}
     >
       <FormSection title="Supplier">
-        <SupplierSelector name="supplierId" context={supplierPicker} onOptionSelect={handleSupplierSelect} />
+        <SupplierSelector
+          name="supplierId"
+          mode={SupplierPickerModeValues.QUOTATION}
+          context={supplierPicker}
+          onOptionSelect={handleSupplierSelect}
+        />
         <CurrencySelector
           name="currencyCode"
           includeCodes={supplierCurrencies}

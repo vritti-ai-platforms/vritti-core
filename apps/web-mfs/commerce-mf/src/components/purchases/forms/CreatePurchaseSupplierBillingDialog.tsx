@@ -15,7 +15,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import type { SupplierBillingLink } from '@/components/supplier-billing/types';
 import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import { buildPurchaseSupplierBillingSchema, type PurchaseSupplierBillingFormData } from '@/schemas/purchases';
-import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { SupplierPickerOption } from '@/selectors/supplier';
 import { ratioOfRate } from '@/utils/exchangeRatio';
@@ -119,7 +119,7 @@ export const CreatePurchaseSupplierBillingDialog: React.FC<CreatePurchaseSupplie
         <SupplierSelector
           key={purchasingOrganizationId}
           name="supplierId"
-          siteId={siteId}
+          mode={SupplierPickerModeValues.INVOICE}
           purchasingOrganizationId={purchasingOrganizationId}
           context={supplierPicker}
           onOptionSelect={handleSupplierSelect}

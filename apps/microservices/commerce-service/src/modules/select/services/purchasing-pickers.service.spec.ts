@@ -56,7 +56,8 @@ describe('PurchasingPickersService.findSuppliers, enrollable', () => {
 
 describe('PurchasingPickersService.findSuppliers, only our own sites', () => {
   it.each([
-    [SupplierSelectModeValues.PLAIN, {}],
+    [SupplierSelectModeValues.ALL, {}],
+    [SupplierSelectModeValues.NEW_ITEM_SUPPLIER, {}],
     [SupplierSelectModeValues.ITEM, { inventoryItemId: 'item-1' }],
     [SupplierSelectModeValues.ENROLLABLE, {}],
   ])('narrows the %s mode', async (mode, inputs) => {
@@ -64,6 +65,73 @@ describe('PurchasingPickersService.findSuppliers, only our own sites', () => {
     const internal = { mode, internalOnly: true, ...inputs } as never;
     await service.findSuppliers(internal, [], { purchasingOrgId: 'porg-1', legalEntityId: '', siteId: '' });
     expect(findForSelect).toHaveBeenCalledWith(internal, expect.objectContaining({ internalOnly: true }));
+  });
+});
+
+describe('PurchasingPickersService.findSuppliers, for a document', () => {
+  const inPurchasingOrg = { purchasingOrgId: 'porg-1', legalEntityId: '', siteId: '' };
+  const standing = (purchasingOrganizationId: string, value: string) => ({
+    purchasingOrganizationId,
+    enrollment: { purchasingOrganizationId, standing: value },
+  });
+
+  function setupTerms(purchasingRules = {}) {
+    const findForTermsSelect = jest.fn().mockResolvedValue({ options: [], hasMore: false });
+    const none = {} as never;
+    const service = new PurchasingPickersService(
+      none,
+      none,
+      { findForTermsSelect } as unknown as SuppliersDomainService,
+      purchasingRules as unknown as PurchasingRulesService,
+      none,
+      none,
+      none,
+      {
+        findDetailOrThrow: jest.fn().mockResolvedValue({ id: 'pur-1', purchasingOrganizationId: 'porg-2' }),
+      } as never,
+      none,
+      none,
+    );
+    return { service, findForTermsSelect };
+  }
+
+  it.each([
+    [SupplierSelectModeValues.ORDER, 'ORDERABLE', {}],
+    [SupplierSelectModeValues.DELIVERY, 'ORDERABLE', {}],
+    [SupplierSelectModeValues.RECEIPT, 'ORDERABLE', { outsideOnly: true }],
+    [SupplierSelectModeValues.INVOICE, 'ENROLLED', { outsideOnly: true }],
+  ])('lists for the %s mode who is %s in the purchasing organization', async (mode, value, filters) => {
+    const { service, findForTermsSelect } = setupTerms();
+    const query = { mode, purchasingOrganizationId: 'porg-2' } as never;
+    await service.findSuppliers(query, [], inPurchasingOrg);
+    expect(findForTermsSelect).toHaveBeenCalledWith(query, { ...standing('porg-2', value), ...filters });
+  });
+
+  it("lists for a quotation the outside suppliers active in the request's purchasing organization", async () => {
+    const { service, findForTermsSelect } = setupTerms();
+    const query = { mode: SupplierSelectModeValues.QUOTATION } as never;
+    await service.findSuppliers(query, [], inPurchasingOrg);
+    expect(findForTermsSelect).toHaveBeenCalledWith(query, { ...standing('porg-1', 'ACTIVE'), outsideOnly: true });
+    expect(() => service.findSuppliers(query, [], { purchasingOrgId: '', legalEntityId: 'le-1', siteId: '' })).toThrow(
+      expect.objectContaining({ response: expect.objectContaining({ label: 'Not a Purchasing Organization' }) }),
+    );
+  });
+
+  it("lists for a purchase's quotation request who can quote its items at any of its sites", async () => {
+    const itemsToQuote = [
+      { siteId: 'site-1', ruledItemIds: ['item-1'], openItemIds: [] },
+      { siteId: 'site-2', ruledItemIds: [], openItemIds: ['item-2'] },
+    ];
+    const findItemsToQuote = jest.fn().mockResolvedValue(itemsToQuote);
+    const { service, findForTermsSelect } = setupTerms({ findItemsToQuote });
+    const query = { mode: SupplierSelectModeValues.QUOTATION_REQUEST, purchaseId: 'pur-1' } as never;
+    await service.findSuppliers(query, [], inPurchasingOrg);
+    expect(findItemsToQuote).toHaveBeenCalledWith('pur-1');
+    expect(findForTermsSelect).toHaveBeenCalledWith(query, {
+      ...standing('porg-2', 'ORDERABLE'),
+      outsideOnly: true,
+      itemsToQuote,
+    });
   });
 });
 

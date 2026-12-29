@@ -1,5 +1,6 @@
 import { SelectOptionRow } from '@vritti/quantum-ui/Select';
 import { SwitchFilter } from '@vritti/quantum-ui/Switch';
+import { type SupplierDocumentPickerMode, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { UomFilter } from '@/selectors/uom';
 
 // What the priced mode's filters need from the page
@@ -16,8 +17,16 @@ const HEADER_CLASS = 'flex flex-wrap items-center gap-2 px-3 pb-2';
 
 const INTERNAL_FILTER = <SwitchFilter name="internalOnly" label="Internal" mode="context" />;
 
-// The filters of every supplier picker mode but priced: only our own sites
+// The filter of a supplier picker that may list our own sites: only those
 export const SUPPLIER_PICKER_HEADER = <div className={HEADER_CLASS}>{INTERNAL_FILTER}</div>;
+
+// The filters of a document's picker: our own sites are ordered from and deliver, but are never received from without an
+// order nor invoiced
+export function documentPickerHeader(mode: SupplierDocumentPickerMode) {
+  return mode === SupplierPickerModeValues.ORDER || mode === SupplierPickerModeValues.DELIVERY
+    ? SUPPLIER_PICKER_HEADER
+    : undefined;
+}
 
 // The filters of the priced mode: only the item's suppliers, only our own sites, and the unit the prices are in
 export function pricedSupplierPickerHeader({

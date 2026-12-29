@@ -374,7 +374,7 @@ export class SelectApiGatewayService {
     return this.nats.send<SelectQueryResult>('commerce', 'select.uomMeasures', query);
   }
 
-  // Returns supplier options, narrowed to the suppliers enrolled at one of the legal entity's sites when one is named
+  // Returns supplier options in the request's mode, one for each job a picker does
   async selectSuppliers(
     query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
     orgId: string,

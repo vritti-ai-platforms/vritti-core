@@ -36,9 +36,15 @@ export interface SentOrder {
 }
 
 export interface SupplierPick {
-  supplyingInventoryItemIds?: string[];
-  forPurchaseId?: string;
+  inventoryItemId: string;
   onlySupplying?: boolean;
+}
+
+// A site's items to be quoted, split by whether its rules buy them only from suppliers with a sourcing rule
+export interface SiteItemsToQuote {
+  siteId: string;
+  ruledItemIds: string[];
+  openItemIds: string[];
 }
 
 export interface SupplierPicker {
@@ -112,18 +118,24 @@ export class PurchasingRulesService {
     return (await this.settingsService.findForSite(siteId)).sourcingRulesRequired;
   }
 
-  // Resolves what a supplier picker at the site narrows by: its items, and the suppliers its rules allow
+  // Resolves what a supplier picker at the site narrows by for an item: the item, and the suppliers its rules allow
   async findSupplierPicker(siteId: string, pick: SupplierPick): Promise<SupplierPicker> {
-    const itemIds =
-      pick.supplyingInventoryItemIds ??
-      (pick.forPurchaseId ? await this.purchaseItemsService.findUnallocatedItemIds(pick.forPurchaseId) : []);
-    if (itemIds.length === 0) return { itemIds, onlySupplying: false, onlySourced: false };
+    const itemIds = [pick.inventoryItemId];
     const required = await this.findRequiredItemIds(siteId, itemIds);
-    return {
-      itemIds,
-      onlySupplying: pick.onlySupplying === true,
-      onlySourced: required.size === new Set(itemIds).size,
-    };
+    return { itemIds, onlySupplying: pick.onlySupplying === true, onlySourced: required.size > 0 };
+  }
+
+  // Returns a purchase's items still to allocate by site, each split by what the site's rules ask of a supplier
+  async findItemsToQuote(purchaseId: string): Promise<SiteItemsToQuote[]> {
+    const items = await this.purchaseItemsService.findUnallocatedItems(purchaseId);
+    return Promise.all(
+      Object.entries(_.groupBy(items, (item) => item.siteId)).map(async ([siteId, ofSite]) => {
+        const itemIds = _.uniq(ofSite.map((item) => item.inventoryItemId));
+        const required = await this.findRequiredItemIds(siteId, itemIds);
+        const [ruledItemIds, openItemIds] = _.partition(itemIds, (itemId) => required.has(itemId));
+        return { siteId, ruledItemIds, openItemIds };
+      }),
+    );
   }
 
   // Of the given items, those whose purchase at the site needs the supplier's item set up there: every one while the

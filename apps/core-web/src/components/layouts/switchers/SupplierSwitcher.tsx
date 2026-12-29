@@ -4,8 +4,7 @@ import { buildSlug } from '@vritti/quantum-ui/slug';
 import { Truck } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePermissionContext } from '@/providers/PermissionProvider';
-import { SiteSupplierSelector, SupplierSelector } from '@/utils/RemoteSelectors';
+import { SupplierSelector } from '@/utils/RemoteSelectors';
 import { SwitcherCrumb, SwitcherTrigger } from './SwitcherCrumb';
 
 interface SupplierSwitcherProps {
@@ -22,16 +21,12 @@ export const SupplierSwitcher = ({ segment, basePath }: SupplierSwitcherProps) =
   const navigate = useNavigate();
   const [label, setLabel] = useState(labelOf(segment));
   const current = idOf(segment);
-  const { workspace } = usePermissionContext();
-  // In a site workspace each supplier shows whether it is enrolled there; the list itself is never narrowed, so inactive
-  // suppliers stay reachable too
-  const Selector = workspace?.kind === 'site' ? SiteSupplierSelector : SupplierSelector;
 
   return (
     <SwitcherCrumb icon={Truck} label={label} to={`${basePath}/${segment}`}>
-      <Selector
+      <SupplierSelector
         value={current}
-        activeOnly={false}
+        mode="all"
         // The anchor replaces the trigger but not the surrounding Field, so a label would still render above it
         label={undefined}
         searchPlaceholder="Find supplier..."

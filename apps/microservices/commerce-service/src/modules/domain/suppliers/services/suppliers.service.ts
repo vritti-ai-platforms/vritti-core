@@ -231,6 +231,11 @@ export class SuppliersDomainService {
     return this.repository.findForSelectOptions(selectPageOptions(query), filters);
   }
 
+  // Returns supplier options for a picker that buys in a purchasing org, with their terms there
+  findForTermsSelect(query: SelectOptionsQueryDto, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
+    return this.repository.findForTermsSelectOptions(selectPageOptions(query), filters);
+  }
+
   // Returns supplier options for an item, with the units each supplier sells it in
   findForPricedSelect(
     query: SelectOptionsQueryDto,

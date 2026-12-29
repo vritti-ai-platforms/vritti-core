@@ -16,7 +16,7 @@ import { useEffect, useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ExchangeRateUsageValues, useProposedExchangeRate } from '@/hooks/shared/useProposedExchangeRate';
 import { buildCreatePurchaseOrderSchema, type CreatePurchaseOrderFormData } from '@/schemas/purchase-orders';
-import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
@@ -136,6 +136,7 @@ export const CreatePurchaseOrderDialog: React.FC<CreatePurchaseOrderDialogProps>
         <SupplierSelector
           key={purchasingOrganizationId}
           name="supplierId"
+          mode={SupplierPickerModeValues.ORDER}
           purchasingOrganizationId={purchasingOrganizationId}
           context={supplierPicker}
           onOptionSelect={handleSupplierSelect}

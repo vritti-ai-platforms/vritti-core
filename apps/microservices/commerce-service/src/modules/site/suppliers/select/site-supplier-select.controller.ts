@@ -14,8 +14,8 @@ export class SiteSupplierSelectController {
 
   constructor(private readonly service: SiteSupplierSelectService) {}
 
-  // Returns the supplier options of a purchasing org serving the site in the request's mode: plain, or priced for an item
-  // in a unit
+  // Returns the supplier options of a purchasing org serving the site in the request's mode: for an order, a delivery,
+  // a receipt or an invoice, or priced for an item in a unit
   @MessagePattern({ cmd: 'site.suppliers.select' })
   select(
     @SelectModePayload(SITE_SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SITE_SUPPLIER_SELECT_MODES>,

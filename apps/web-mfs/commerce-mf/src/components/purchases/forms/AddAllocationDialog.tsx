@@ -25,7 +25,7 @@ import {
   type PurchaseDetail,
   type PurchaseItem,
 } from '@/schemas/purchases';
-import { currenciesDefaultFirst, type SupplierItemPrice } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, type SupplierItemPrice, SupplierPickerModeValues } from '@/schemas/suppliers';
 import type { PricedSupplierPickerOption } from '@/selectors/supplier';
 import { chargedPriceEntry } from '@/selectors/supplier/SupplierPriceOptionRow';
 import { computeFreeQty } from '@/utils/freeQty';
@@ -323,7 +323,7 @@ export const AddAllocationDialog: React.FC<AddAllocationDialogProps> = ({
         />
         <SupplierSelector
           name="supplierId"
-          mode="priced"
+          mode={SupplierPickerModeValues.PRICED}
           context={supplierPicker}
           pricedItemId={item.inventoryItemId}
           pricedUomId={uomId}

@@ -35,7 +35,6 @@ export function pricedSupplierParams(
 ) {
   return {
     pricedItemId,
-    supplyingInventoryItemIds: pricedItemId,
     ...(pricedUomId ? { pricedUomId } : {}),
     ...(pricedQuantity ? { pricedQuantity } : {}),
   };

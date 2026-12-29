@@ -3,7 +3,11 @@ import type { SiteInventoryItemSelectResult } from '@domain/inventory-items/repo
 import { InventoryItemsDomainService } from '@domain/inventory-items/services/inventory-items.service';
 import { PurchasesDomainRepository } from '@domain/purchases/repositories/purchases.repository';
 import { SupplierItemsDomainService } from '@domain/supplier-items/services/supplier-items.service';
-import type { SupplierSelectFilters } from '@domain/suppliers/repositories/suppliers.repository';
+import {
+  type SupplierEnrollmentStanding,
+  SupplierEnrollmentStandingValues,
+  type SupplierSelectFilters,
+} from '@domain/suppliers/repositories/suppliers.repository';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
@@ -36,9 +40,9 @@ import {
 } from '../dto/request/supplier-items-select-query.dto';
 import {
   type PricedSuppliersSelectQueryDto,
-  SUPPLIER_SELECT_MODES,
+  type QuotationRequestSuppliersSelectQueryDto,
+  type SUPPLIER_SELECT_MODES,
   SupplierSelectModeValues,
-  type SuppliersSelectQueryDto,
 } from '../dto/request/suppliers-select-query.dto';
 
 @Injectable()
@@ -79,8 +83,10 @@ export class PurchasingPickersService {
     }
   }
 
-  // Returns supplier options in the request's mode: plain lists them; priced lists them at a site for an item, each with
-  // the units it sells the item in and, when asked for, its price today for it in the picker's unit there
+  // Returns supplier options in the request's mode, one for each job a picker does: all for filters, item and
+  // newItemSupplier for an item's suppliers, order, delivery, receipt and invoice for that document in a purchasing org,
+  // quotation and quotationRequest for who can quote, priced for allocating an item at a site, enrollable for who is not
+  // enrolled yet, biller for who may bill freight or customs
   findSuppliers(
     query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,
     sites: NatsSiteContext[],
@@ -103,8 +109,45 @@ export class PurchasingPickersService {
         });
       case SupplierSelectModeValues.BILLER:
         return this.suppliersService.findForSelect(query, { billsCategory: query.category });
+      case SupplierSelectModeValues.NEW_ITEM_SUPPLIER:
+        return this.suppliersService.findForSelect(query, { activeOnly: true, internalOnly: query.internalOnly });
+      case SupplierSelectModeValues.ORDER:
+      case SupplierSelectModeValues.DELIVERY:
+        return this.suppliersService.findForTermsSelect(query, {
+          ...PurchasingPickersService.standingIn(
+            query.purchasingOrganizationId,
+            SupplierEnrollmentStandingValues.ORDERABLE,
+          ),
+          internalOnly: query.internalOnly,
+        });
+      case SupplierSelectModeValues.RECEIPT:
+        return this.suppliersService.findForTermsSelect(query, {
+          ...PurchasingPickersService.standingIn(
+            query.purchasingOrganizationId,
+            SupplierEnrollmentStandingValues.ORDERABLE,
+          ),
+          outsideOnly: true,
+        });
+      case SupplierSelectModeValues.INVOICE:
+        return this.suppliersService.findForTermsSelect(query, {
+          ...PurchasingPickersService.standingIn(
+            query.purchasingOrganizationId,
+            SupplierEnrollmentStandingValues.ENROLLED,
+          ),
+          outsideOnly: true,
+        });
+      case SupplierSelectModeValues.QUOTATION:
+        return this.suppliersService.findForTermsSelect(query, {
+          ...PurchasingPickersService.standingIn(
+            PurchasingPickersService.quotingPurchasingOrg(workspace),
+            SupplierEnrollmentStandingValues.ACTIVE,
+          ),
+          outsideOnly: true,
+        });
+      case SupplierSelectModeValues.QUOTATION_REQUEST:
+        return this.findQuotationRequestSuppliers(query);
       default:
-        return this.findPlainSuppliers(query, sites);
+        return this.suppliersService.findForSelect(query, { internalOnly: query.internalOnly });
     }
   }
 
@@ -122,12 +165,37 @@ export class PurchasingPickersService {
     }
   }
 
-  // Lists the suppliers by the picker's filters
-  private async findPlainSuppliers(
-    query: SuppliersSelectQueryDto,
-    sites: NatsSiteContext[],
+  // Lists the outside suppliers orderable in the purchase's purchasing org that can quote at least one of its items still
+  // to allocate, whichever site each is for
+  private async findQuotationRequestSuppliers(
+    query: QuotationRequestSuppliersSelectQueryDto,
   ): Promise<SelectQueryResult> {
-    return this.suppliersService.findForSelect(query, await this.supplierFilters(query, sites));
+    const purchase = await this.purchasesRepository.findDetailOrThrow(query.purchaseId);
+    return this.suppliersService.findForTermsSelect(query, {
+      ...PurchasingPickersService.standingIn(
+        purchase.purchasingOrganizationId,
+        SupplierEnrollmentStandingValues.ORDERABLE,
+      ),
+      outsideOnly: true,
+      itemsToQuote: await this.purchasingRulesService.findItemsToQuote(purchase.id),
+    });
+  }
+
+  // The filters of a picker that buys in a purchasing org: its terms there, and only suppliers with the standing
+  private static standingIn(
+    purchasingOrganizationId: string,
+    standing: SupplierEnrollmentStanding,
+  ): Pick<SupplierSelectFilters, 'purchasingOrganizationId' | 'enrollment'> {
+    return { purchasingOrganizationId, enrollment: { purchasingOrganizationId, standing } };
+  }
+
+  // The purchasing org of the request, the only workspace that enters quotations
+  private static quotingPurchasingOrg({ purchasingOrgId }: Pick<NatsHeaders, 'purchasingOrgId'>): string {
+    if (purchasingOrgId) return purchasingOrgId;
+    throw new BadRequestException({
+      label: 'Not a Purchasing Organization',
+      detail: 'Quotations are entered in a purchasing organization. Open one to pick a supplier.',
+    });
   }
 
   // Lists the suppliers enrolled at the site for an item, adding each one's price on the day asked (not after today at
@@ -142,7 +210,7 @@ export class PurchasingPickersService {
       const site = this.purchasesRepository.requireSiteOf(sites, query.enrolledAtSiteId, 'enrolledAtSiteId');
       this.orderingService.assertOrderDateNotAhead(query.onDate, site.timezone || undefined, 'onDate');
     }
-    const filters = await this.supplierFilters(query, sites);
+    const filters = await this.pricedSupplierFilters(query, sites);
     const result = await this.suppliersService.findForPricedSelect(query, {
       ...filters,
       pricedItemId: query.pricedItemId,
@@ -216,29 +284,25 @@ export class PurchasingPickersService {
     };
   }
 
-  // The filters a supplier picker lists by; at a site its purchasing rules decide which items mark a supplier and whether
-  // only those suppliers stay, and the site's legal entity decides what one of our own sites offers it
-  private async supplierFilters(
-    query: SuppliersSelectQueryDto | PricedSuppliersSelectQueryDto,
+  // The filters a priced picker lists by: the site's purchasing rules decide which suppliers stay for the item, and the
+  // site's legal entity decides what one of our own sites offers it
+  private async pricedSupplierFilters(
+    query: PricedSuppliersSelectQueryDto,
     sites: NatsSiteContext[],
   ): Promise<SupplierSelectFilters> {
-    const picker = query.enrolledAtSiteId
-      ? await this.purchasingRulesService.findSupplierPicker(query.enrolledAtSiteId, {
-          supplyingInventoryItemIds: query.supplyingInventoryItemIds,
-          forPurchaseId: query.forPurchaseId,
-          onlySupplying: query.onlySupplying,
-        })
-      : undefined;
+    const picker = await this.purchasingRulesService.findSupplierPicker(query.enrolledAtSiteId, {
+      inventoryItemId: query.pricedItemId,
+      onlySupplying: query.onlySupplying,
+    });
     return {
       purchasingOrganizationId: query.purchasingOrganizationId,
       activeOnly: query.activeOnly,
       internalOnly: query.internalOnly,
-      inventoryItemId: query.inventoryItemId,
       enrolledAtSiteId: query.enrolledAtSiteId,
       buyerLegalEntityId: sites.find((site) => site.siteId === query.enrolledAtSiteId)?.legalEntityId,
-      supplyingInventoryItemIds: picker?.itemIds,
-      onlySupplying: picker?.onlySupplying,
-      onlySourced: picker?.onlySourced,
+      supplyingInventoryItemIds: picker.itemIds,
+      onlySupplying: picker.onlySupplying,
+      onlySourced: picker.onlySourced,
     };
   }
 

@@ -11,6 +11,7 @@ import {
   type RequestPurchaseQuotationFormData,
   requestPurchaseQuotationSchema,
 } from '@/schemas/purchases';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import type { ProcessingPurchasesBinding } from '../bindings';
 import type { PurchaseQuotationLink } from '../types';
 
@@ -46,9 +47,8 @@ export const RequestQuotationDialog: React.FC<RequestQuotationDialogProps> = ({
     >
       <SupplierSelector
         name="supplierId"
-        description="A supplier of the purchasing organization; those set up for its items still to allocate are marked"
-        forPurchaseId={purchase.id}
-        purchasingOrganizationId={purchase.purchasingOrganizationId}
+        mode={SupplierPickerModeValues.QUOTATION_REQUEST}
+        purchaseId={purchase.id}
         onOptionSelect={(option: SelectOption | null) => setSupplierName(option?.label ?? '')}
       />
       <DialogActions>

@@ -533,15 +533,14 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   }
 
   // Returns the inventory items of a purchase whose allocations do not yet cover what it requests
-  async findUnallocatedItemIds(purchaseId: string): Promise<string[]> {
-    const rows = await this.findAllWithSelect<{ inventoryItemId: string }>({
-      select: { inventoryItemId: purchaseItems.inventoryItemId },
+  findUnallocatedItems(purchaseId: string): Promise<{ inventoryItemId: string; siteId: string }[]> {
+    return this.findAllWithSelect<{ inventoryItemId: string; siteId: string }>({
+      select: { inventoryItemId: purchaseItems.inventoryItemId, siteId: purchaseItems.siteId },
       where: and(
         eq(purchaseItems.purchaseId, purchaseId),
         sql`${purchaseItems.primaryQty} > (${this.allocatedTotal()})`,
       ),
     });
-    return rows.map((row) => row.inventoryItemId);
   }
 
   // Loads a purchase item of the given purchase as its own page shows it, with its site's block on buying the item,

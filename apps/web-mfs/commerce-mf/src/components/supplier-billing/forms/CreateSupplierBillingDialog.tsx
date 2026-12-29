@@ -19,7 +19,7 @@ import {
   type CreateSupplierBillingFormData,
   type SupplierBilling,
 } from '@/schemas/supplier-billing';
-import { currenciesDefaultFirst } from '@/schemas/suppliers';
+import { currenciesDefaultFirst, SupplierPickerModeValues } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { SiteSelector } from '@/selectors/site';
 import type { SupplierPickerOption } from '@/selectors/supplier';
@@ -148,6 +148,7 @@ export const CreateSupplierBillingDialog: React.FC<CreateSupplierBillingDialogPr
         <SupplierSelector
           key={purchasingOrganizationId}
           name="supplierId"
+          mode={SupplierPickerModeValues.INVOICE}
           purchasingOrganizationId={purchasingOrganizationId}
           context={supplierPicker}
           onOptionSelect={handleSupplierSelect}

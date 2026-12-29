@@ -14,6 +14,7 @@ import {
   createInboundDeliverySchema,
   type InboundDeliveryData,
 } from '@/schemas/inbound-deliveries';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import type { InboundDeliveryMutationsBinding } from '../bindings';
 
@@ -68,6 +69,7 @@ export const CreateInboundDeliveryDialog: React.FC<CreateInboundDeliveryDialogPr
       <SupplierSelector
         key={purchasingOrganizationId}
         name="supplierId"
+        mode={SupplierPickerModeValues.DELIVERY}
         purchasingOrganizationId={purchasingOrganizationId}
       />
       <DatePicker name="expectedDeliveryDate" label="Expected Delivery Date" />

@@ -7,7 +7,11 @@ import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useAddInventoryItemSupplier } from '@/hooks/legal-entity/inventory-items';
-import { type AddInventoryItemSupplierFormData, buildAddInventoryItemSupplierSchema } from '@/schemas/suppliers';
+import {
+  type AddInventoryItemSupplierFormData,
+  buildAddInventoryItemSupplierSchema,
+  SupplierPickerModeValues,
+} from '@/schemas/suppliers';
 import { UomPickerModeValues } from '@/schemas/uom';
 import { SupplierSelector } from '@/selectors/supplier';
 import { type UomOption, UomSelector } from '@/selectors/uom';
@@ -58,6 +62,7 @@ export const AddInventoryItemSupplierForm: React.FC<AddInventoryItemSupplierForm
           <div className="col-span-2">
             <SupplierSelector
               name="supplierId"
+              mode={SupplierPickerModeValues.NEW_ITEM_SUPPLIER}
               onOptionSelect={() => {
                 form.resetField('uomId');
               }}

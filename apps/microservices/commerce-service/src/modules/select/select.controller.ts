@@ -335,7 +335,7 @@ export class SelectController {
     return this.purchasingPickersService.findSupplierItems(query);
   }
 
-  // Returns paginated supplier options for the select component, narrowed by enrollment at a site and by the picker's items
+  // Returns paginated supplier options for the select component in the request's mode, one for each job a picker does
   @MessagePattern({ cmd: 'select.suppliers' })
   suppliers(
     @SelectModePayload(SUPPLIER_SELECT_MODES) query: SelectModeQueryOf<typeof SUPPLIER_SELECT_MODES>,

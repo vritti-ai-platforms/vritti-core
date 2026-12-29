@@ -63,6 +63,16 @@ const partyTaxIdField = <T>(column: AnyPgColumn) =>
     LIMIT 1
   )`;
 
+// How a supplier stands in a purchasing org: enrolled at all, enrolled and active, or active and not blocked from
+// purchasing
+export const SupplierEnrollmentStandingValues = {
+  ENROLLED: 'ENROLLED',
+  ACTIVE: 'ACTIVE',
+  ORDERABLE: 'ORDERABLE',
+} as const;
+export type SupplierEnrollmentStanding =
+  (typeof SupplierEnrollmentStandingValues)[keyof typeof SupplierEnrollmentStandingValues];
+
 export type SupplierSelectFilters = {
   // The legal entity of the site the picker buys for, which decides what one of our own sites offers; the request's own
   // when left out
@@ -73,6 +83,12 @@ export type SupplierSelectFilters = {
   activeOnly?: boolean;
   // Lists only our own sites; a supplier already picked is still found
   internalOnly?: boolean;
+  // Leaves out our own sites; a supplier already picked is still found
+  outsideOnly?: boolean;
+  // Lists only the suppliers with this standing in the purchasing org; one already picked is still found
+  enrollment?: { purchasingOrganizationId: string; standing: SupplierEnrollmentStanding };
+  // Lists only who the rules of an item's site let supply at least one of these; one already picked is still found
+  itemsToQuote?: { siteId: string; ruledItemIds: string[]; openItemIds: string[] }[];
   inventoryItemId?: string;
   enrolledAtSiteId?: string;
   supplyingInventoryItemIds?: string[];
@@ -113,11 +129,20 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     super(database, suppliers);
   }
 
-  // Supplier options by the picker's filters, with the supplier's currencies, purchasing block and default payment term
+  // Supplier options by the picker's filters, with no purchasing org's terms
   findForSelectOptions(query: SelectPageOptions, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
     return this.findForSelect({
       ...this.supplierSelect(query, filters),
-      additionals: { allowed: this.supplierFields(filters) },
+      description: { default: null, allowed: { code: suppliers.code } },
+      additionals: { allowed: this.supplierFields() },
+    });
+  }
+
+  // Supplier options by the picker's filters, with their currencies and payment term in a purchasing org
+  findForTermsSelectOptions(query: SelectPageOptions, filters: SupplierSelectFilters): Promise<SelectQueryResult> {
+    return this.findForSelect({
+      ...this.supplierSelect(query, filters),
+      additionals: { allowed: this.supplierTermsFields(filters) },
     });
   }
 
@@ -129,6 +154,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
     const isPreferred = filters.enrolledAtSiteId
       ? sql<boolean>`${isPreferredSupplierAt(suppliers.id, filters.enrolledAtSiteId, filters.pricedItemId)}`
       : sql<boolean>`false`;
+    const supplies = this.suppliesAnyItem(filters);
     return this.findForSelect({
       ...this.supplierSelect(query, filters),
       orderBy: {
@@ -141,7 +167,8 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       },
       additionals: {
         allowed: {
-          ...this.supplierFields(filters),
+          ...this.supplierTermsFields(filters),
+          suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
           isPreferred,
           soldUomIds: supplierOfferedUomIds(suppliers.id, filters.pricedItemId, filters.buyerLegalEntityId),
           itemPrice: computedAdditional<object | null>({ needs: ['supplyingSiteId'] }),
@@ -174,7 +201,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
       joins: [{ table: parties, on: eq(parties.id, suppliers.partyId), type: 'inner' as const }],
       conditions: [
         ...this.supplierConditions(filters),
-        ...(filters.internalOnly && !query.values ? [isNotNull(suppliers.supplyingSiteId)] : []),
+        ...(query.values ? [] : this.listedConditions(filters)),
         ...(filters.billsCategory && !query.values ? [billsDeliveryCost(filters.billsCategory)] : []),
       ],
       searchKeys: ['displayName', 'code'],
@@ -183,19 +210,33 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
   }
 
   // The fields every supplier picker may return
-  private supplierFields(filters: SupplierSelectFilters) {
-    const supplies = this.suppliesAnyItem(filters);
-    const terms = filters.purchasingOrganizationId ?? null;
+  private supplierFields() {
     return {
       code: suppliers.code,
       partyId: suppliers.partyId,
+      purchasingBlocked: suppliers.purchasingBlocked,
+      supplyingSiteId: suppliers.supplyingSiteId,
+      supplyingSite: computedAdditional<SupplyingSiteDto | null>({ needs: ['supplyingSiteId'] }),
+    };
+  }
+
+  // The fields of a picker that buys in a purchasing org: the supplier's own and its terms there
+  private supplierTermsFields(filters: SupplierSelectFilters) {
+    const terms = filters.purchasingOrganizationId ?? null;
+    const blockedThere = supplierPoEnrollmentField<boolean | null>(
+      supplierPoEnrollments.purchasingBlocked,
+      suppliers.id,
+      terms,
+    );
+    return {
+      ...this.supplierFields(),
       currencyCode: supplierPoEnrollmentField<string | null>(supplierPoEnrollments.currencyCode, suppliers.id, terms),
       currencyCodes: supplierPoEnrollmentField<string[] | null>(
         supplierPoEnrollments.currencyCodes,
         suppliers.id,
         terms,
       ),
-      purchasingBlocked: suppliers.purchasingBlocked,
+      purchasingBlocked: sql<boolean>`${suppliers.purchasingBlocked} or coalesce(${blockedThere}, false)`,
       paymentTermName: {
         value: sql<string | null>`${paymentTermNames.paymentTermName}`,
         join: {
@@ -206,10 +247,49 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
           ),
         },
       },
-      suppliesItem: supplies ? sql<boolean>`${supplies}` : sql<boolean>`false`,
-      supplyingSiteId: suppliers.supplyingSiteId,
-      supplyingSite: computedAdditional<SupplyingSiteDto | null>({ needs: ['supplyingSiteId'] }),
     };
+  }
+
+  // Builds the conditions a supplier must meet to be listed, which one already picked need not: ours or outside, its
+  // standing in the purchasing org, and what the rules let it quote
+  private listedConditions(filters: SupplierSelectFilters): SQL[] {
+    const conditions: SQL[] = [];
+    if (filters.internalOnly) conditions.push(isNotNull(suppliers.supplyingSiteId));
+    if (filters.outsideOnly) conditions.push(isNull(suppliers.supplyingSiteId));
+    if (filters.enrollment) {
+      const { standing, purchasingOrganizationId } = filters.enrollment;
+      conditions.push(...this.standingConditions(standing, purchasingOrganizationId));
+    }
+    if (filters.itemsToQuote) {
+      const quotable = filters.itemsToQuote.flatMap(({ siteId, ruledItemIds, openItemIds }) => [
+        ...ruledItemIds.map((itemId) => hasSourcingRule(suppliers.id, siteId, [itemId])),
+        ...(openItemIds.length > 0 ? [not(blockedForEvery(suppliers.id, siteId, openItemIds))] : []),
+      ]);
+      conditions.push(or(...quotable) ?? sql`false`);
+    }
+    return conditions;
+  }
+
+  // Builds what a standing in a purchasing org asks of the supplier and of its enrollment there
+  private standingConditions(standing: SupplierEnrollmentStanding, purchasingOrganizationId: string): SQL[] {
+    const orderable = standing === SupplierEnrollmentStandingValues.ORDERABLE;
+    const active = orderable || standing === SupplierEnrollmentStandingValues.ACTIVE;
+    const enrolled = this.db
+      .select({ one: sql`1` })
+      .from(supplierPoEnrollments)
+      .where(
+        and(
+          eq(supplierPoEnrollments.supplierId, suppliers.id),
+          eq(supplierPoEnrollments.purchasingOrganizationId, purchasingOrganizationId),
+          active ? eq(supplierPoEnrollments.isActive, true) : undefined,
+          orderable ? eq(supplierPoEnrollments.purchasingBlocked, false) : undefined,
+        ),
+      );
+    return [
+      exists(enrolled),
+      ...(active ? [eq(suppliers.isActive, true)] : []),
+      ...(orderable ? [eq(suppliers.purchasingBlocked, false)] : []),
+    ];
   }
 
   // Builds the picker's conditions: active, supplying the items, orderable at the site and not the site itself, allowed

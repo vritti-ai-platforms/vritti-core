@@ -67,19 +67,10 @@ export const PaymentTermSelector = remoteSelector<RemoteSelectProps & { allowUnp
 
 export const PurchaseSelector = remoteSelector<RemoteSelectProps>('commerce/Selectors/Purchase', 'PurchaseSelector');
 
-type PricedSupplierInputs = {
-  mode: 'priced';
-  pricedItemId: string;
-  pricedUomId?: string;
-  pricedUomSymbol?: string;
-};
-
-export const SupplierSelector = remoteSelector<
-  RemoteSelectProps & { activeOnly?: boolean; forPurchaseId?: string } & (
-      | { mode?: 'plain'; siteId?: string }
-      | (PricedSupplierInputs & { siteId: string })
-    )
->('commerce/Selectors/Supplier', 'SupplierSelector');
+export const SupplierSelector = remoteSelector<RemoteSelectProps & { mode: 'all' }>(
+  'commerce/Selectors/Supplier',
+  'SupplierSelector',
+);
 
 // What the commerce supplier item picker's options carry, as far as the host reads them: the unit the item is sold in
 interface SupplierItemSelectFields {
@@ -96,15 +87,6 @@ export const SupplierItemSelector = remoteSelector<
     excludeOnGoodsReceiptId?: string;
   }
 >('commerce/Selectors/SupplierItem', 'SupplierItemSelector');
-
-export const SiteSupplierSelector = remoteSelector<
-  RemoteSelectProps & {
-    enrollmentStatus?: 'ENROLLED' | 'NOT_ENROLLED';
-    activeOnly?: boolean;
-    forPurchaseId?: string;
-    siteId?: string;
-  } & ({ mode?: 'plain' } | PricedSupplierInputs)
->('commerce/Selectors/SiteSupplier', 'SiteSupplierSelector');
 
 export const SiteSelector = remoteSelector<RemoteSelectProps & { notCarryingItemId?: string }>(
   'commerce/Selectors/Site',

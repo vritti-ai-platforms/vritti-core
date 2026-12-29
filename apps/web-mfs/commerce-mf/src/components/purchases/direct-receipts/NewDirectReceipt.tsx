@@ -27,6 +27,7 @@ import {
   type DirectReceiptFormValues,
   type DirectReceiptOpenLine,
 } from '@/schemas/direct-receipts';
+import { SupplierPickerModeValues } from '@/schemas/suppliers';
 import { PurchasingOrganizationSelector } from '@/selectors/purchasing-organization';
 import { ratioOfRate } from '@/utils/exchangeRatio';
 import { goodsReceiptPath } from '@/utils/featurePaths';
@@ -294,7 +295,7 @@ const DirectReceiptEditor: React.FC<DirectReceiptEditorProps> = ({ binding, site
           <SupplierSelector
             key={purchasingOrganizationId}
             name="supplierId"
-            siteId={siteId}
+            mode={SupplierPickerModeValues.RECEIPT}
             purchasingOrganizationId={purchasingOrganizationId}
             onOptionSelect={handleSupplierSelect}
           />

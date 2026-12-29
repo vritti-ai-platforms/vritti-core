@@ -282,7 +282,7 @@ export class SelectApiController {
     return this.service.selectSupplierItems(query);
   }
 
-  // Returns supplier options for select dropdowns, only those enrolled at one of the legal entity's sites when `enrolledAtSiteId` is given
+  // Returns supplier options for select dropdowns in the request's mode, one for each job a picker does
   @Get('suppliers')
   @ApiSuppliersSelect()
   @ApiSelectModes(SUPPLIER_SELECT_MODES)

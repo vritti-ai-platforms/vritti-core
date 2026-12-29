@@ -1,16 +1,59 @@
 import { SelectOptionsQueryDto } from '@vritti/api-sdk/select';
 import { Transform, Type } from 'class-transformer';
-import { Equals, IsArray, IsBoolean, IsNumber, IsOptional, IsPositive, IsUUID } from 'class-validator';
+import { Equals, IsBoolean, IsNumber, IsOptional, IsPositive, IsUUID } from 'class-validator';
 
 export const SiteSupplierSelectModeValues = {
-  PLAIN: 'plain',
+  ORDER: 'order',
+  DELIVERY: 'delivery',
+  RECEIPT: 'receipt',
+  INVOICE: 'invoice',
   PRICED: 'priced',
 } as const;
 
-class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
+class SiteSupplierOptionsQueryDto extends SelectOptionsQueryDto {
   // The purchasing org serving the site that the picker lists the suppliers of, with their terms and prices there
   @IsUUID('7')
   purchasingOrganizationId: string;
+}
+
+// The pickers that may list our own sites, never the site itself
+class SiteSupplierWithInternalQueryDto extends SiteSupplierOptionsQueryDto {
+  @IsOptional()
+  @Transform(({ value }) => value === 'true' || value === true)
+  @IsBoolean()
+  internalOnly?: boolean;
+}
+
+// The suppliers a purchase order can be placed with: active and not blocked in the purchasing organization
+export class OrderSiteSuppliersSelectQueryDto extends SiteSupplierWithInternalQueryDto {
+  @Equals(SiteSupplierSelectModeValues.ORDER)
+  mode: typeof SiteSupplierSelectModeValues.ORDER;
+}
+
+// The suppliers an inbound delivery can come from: active and not blocked in the purchasing organization
+export class DeliverySiteSuppliersSelectQueryDto extends SiteSupplierWithInternalQueryDto {
+  @Equals(SiteSupplierSelectModeValues.DELIVERY)
+  mode: typeof SiteSupplierSelectModeValues.DELIVERY;
+}
+
+// The outside suppliers goods are received from without an order or with their invoice
+export class ReceiptSiteSuppliersSelectQueryDto extends SiteSupplierOptionsQueryDto {
+  @Equals(SiteSupplierSelectModeValues.RECEIPT)
+  mode: typeof SiteSupplierSelectModeValues.RECEIPT;
+}
+
+// The outside suppliers an invoice can be entered for, inactive and blocked ones too
+export class InvoiceSiteSuppliersSelectQueryDto extends SiteSupplierOptionsQueryDto {
+  @Equals(SiteSupplierSelectModeValues.INVOICE)
+  mode: typeof SiteSupplierSelectModeValues.INVOICE;
+}
+
+export class PricedSiteSupplierSelectQueryDto extends SiteSupplierWithInternalQueryDto {
+  @Equals(SiteSupplierSelectModeValues.PRICED)
+  mode: typeof SiteSupplierSelectModeValues.PRICED;
+
+  @IsUUID('7')
+  pricedItemId: string;
 
   @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
@@ -18,38 +61,9 @@ class SiteSupplierSelectFiltersDto extends SelectOptionsQueryDto {
   activeOnly?: boolean;
 
   @IsOptional()
-  @Transform(({ value }) => (Array.isArray(value) ? value : String(value).split(',').filter(Boolean)))
-  @IsArray()
-  @IsUUID('7', { each: true })
-  supplyingInventoryItemIds?: string[];
-
-  @IsOptional()
   @Transform(({ value }) => value === 'true' || value === true)
   @IsBoolean()
   onlySupplying?: boolean;
-
-  @IsOptional()
-  @IsUUID('7')
-  forPurchaseId?: string;
-
-  // Only suppliers that are one of our own sites
-  @IsOptional()
-  @Transform(({ value }) => value === 'true' || value === true)
-  @IsBoolean()
-  internalOnly?: boolean;
-}
-
-export class SiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {
-  @Equals(SiteSupplierSelectModeValues.PLAIN)
-  mode: typeof SiteSupplierSelectModeValues.PLAIN;
-}
-
-export class PricedSiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersDto {
-  @Equals(SiteSupplierSelectModeValues.PRICED)
-  mode: typeof SiteSupplierSelectModeValues.PRICED;
-
-  @IsUUID('7')
-  pricedItemId: string;
 
   @IsUUID('7')
   pricedUomId: string;
@@ -63,6 +77,9 @@ export class PricedSiteSupplierSelectQueryDto extends SiteSupplierSelectFiltersD
 }
 
 export const SITE_SUPPLIER_SELECT_MODES = {
-  [SiteSupplierSelectModeValues.PLAIN]: SiteSupplierSelectQueryDto,
+  [SiteSupplierSelectModeValues.ORDER]: OrderSiteSuppliersSelectQueryDto,
+  [SiteSupplierSelectModeValues.DELIVERY]: DeliverySiteSuppliersSelectQueryDto,
+  [SiteSupplierSelectModeValues.RECEIPT]: ReceiptSiteSuppliersSelectQueryDto,
+  [SiteSupplierSelectModeValues.INVOICE]: InvoiceSiteSuppliersSelectQueryDto,
   [SiteSupplierSelectModeValues.PRICED]: PricedSiteSupplierSelectQueryDto,
 } as const;

@@ -8,18 +8,18 @@ import {
 } from '@vritti/quantum-ui/Select';
 import { InternalSupplierBadge } from '@/components/suppliers/InternalSupplierBadge';
 import {
-  type LeSupplierSelectFields,
+  type SupplierListSelectFields,
+  type SupplierListSelectSource,
   SupplierPickerModeValues,
   type SupplierSelectSort,
-  type SupplierSelectSource,
 } from '@/schemas/suppliers';
 
 const ADDITIONAL_KEYS = 'supplyingSite' as const;
 
 export type SupplierFilterProps<TKeys extends string = never, TClearable extends boolean = true> = SelectorFilterProps<
-  LeSupplierSelectFields,
+  SupplierListSelectFields,
   TKeys,
-  SupplierSelectSource,
+  SupplierListSelectSource,
   typeof ADDITIONAL_KEYS,
   TClearable,
   SupplierSelectSort
@@ -28,9 +28,9 @@ export type SupplierFilterProps<TKeys extends string = never, TClearable extends
 };
 
 const DEFAULTS: SelectorDefaults<
-  LeSupplierSelectFields,
+  SupplierListSelectFields,
   typeof ADDITIONAL_KEYS,
-  SupplierSelectSource,
+  SupplierListSelectSource,
   SupplierSelectSort
 > = {
   fieldKeys: { valueKey: 'id', labelKey: 'displayName', descriptionKey: 'code', additionalKeys: ADDITIONAL_KEYS },
@@ -53,9 +53,9 @@ export function SupplierFilter<TKeys extends string = never, TClearable extends 
 }: SupplierFilterProps<TKeys, TClearable>) {
   return (
     <SelectFilter<
-      LeSupplierSelectFields,
+      SupplierListSelectFields,
       SelectorKeys<TKeys, typeof ADDITIONAL_KEYS>,
-      SupplierSelectSource,
+      SupplierListSelectSource,
       TClearable,
       SupplierSelectSort
     >
@@ -65,7 +65,11 @@ export function SupplierFilter<TKeys extends string = never, TClearable extends 
       {...selectorFilterProps(DEFAULTS, fieldKeys)}
       {...props}
       optionsEndpoint="commerce-api/select-api/suppliers"
-      params={{ mode: SupplierPickerModeValues.PLAIN, ...(inventoryItemId ? { inventoryItemId } : {}) }}
+      params={
+        inventoryItemId
+          ? { mode: SupplierPickerModeValues.ITEM, inventoryItemId }
+          : { mode: SupplierPickerModeValues.ALL }
+      }
     />
   );
 }

@@ -75,7 +75,7 @@ import type {
   ReceiveWithInvoicePayload,
   UpdateReceiveWithInvoiceVars,
 } from '@/schemas/receive-with-invoices';
-import type { SupplierPicker } from '@/selectors/supplier';
+import type { SourcingSupplierPicker, SupplierPicker } from '@/selectors/supplier';
 
 // What every workspace that raises purchases may do: see them, raise one, change its items and notes, cancel it
 export interface PurchaseRequestPermissions {
@@ -119,6 +119,7 @@ export interface PurchaseQuotationLink {
 }
 
 export type PurchaseSupplierSelector = SupplierPicker;
+export type PurchaseSourcingSupplierSelector = SourcingSupplierPicker;
 export type PurchaseSupplierFilter = SelectorFilterComponent;
 
 type Mutation<TData, TVars> = (
