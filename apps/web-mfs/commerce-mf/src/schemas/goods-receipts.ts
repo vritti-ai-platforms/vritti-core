@@ -96,6 +96,21 @@ export const goodsReceiptItemFlagLabels: Record<GoodsReceiptItemFlagCode, string
   MRP_DIFFERS: 'MRP differs',
 };
 
+// Whether a receipt completes its order line's delivery: once received within the line's limit, or as chosen
+export const ReceiptDeliveryCompletionValues = {
+  AUTOMATIC: 'AUTOMATIC',
+  COMPLETED: 'COMPLETED',
+  MORE_EXPECTED: 'MORE_EXPECTED',
+} as const;
+export type ReceiptDeliveryCompletion =
+  (typeof ReceiptDeliveryCompletionValues)[keyof typeof ReceiptDeliveryCompletionValues];
+
+export const RECEIPT_DELIVERY_COMPLETION_OPTIONS: { value: ReceiptDeliveryCompletion; label: string }[] = [
+  { value: ReceiptDeliveryCompletionValues.AUTOMATIC, label: 'Automatic' },
+  { value: ReceiptDeliveryCompletionValues.COMPLETED, label: 'Yes, nothing more is coming' },
+  { value: ReceiptDeliveryCompletionValues.MORE_EXPECTED, label: 'No, more is coming' },
+];
+
 export interface GoodsReceiptItemFlag {
   code: GoodsReceiptItemFlagCode;
   detail: string;
@@ -133,6 +148,9 @@ export interface GoodsReceiptItemData {
   lotsCount: number;
   linesCount: number;
   unbalancedLinesCount: number;
+  // What the receipt says of its order line's delivery, and whether it completes it as it stands
+  deliveryCompletion: ReceiptDeliveryCompletion;
+  completesDelivery: boolean;
   flags: GoodsReceiptItemFlag[];
   createdAt: string;
 }
@@ -249,6 +267,7 @@ export interface UpdateGoodsReceiptItemPayload {
   receivedQty?: number;
   rejectedQuantity?: number;
   writtenOffQuantity?: number;
+  deliveryCompletion?: ReceiptDeliveryCompletion;
 }
 
 export interface AddGoodsReceiptLotPayload {
@@ -331,6 +350,7 @@ export function buildUpdateGoodsReceiptItemSchema({ decimals }: { decimals: numb
         min: 0,
         decimals,
       }),
+      deliveryCompletion: z.enum(ReceiptDeliveryCompletionValues),
     })
     .superRefine(enforceRejectedWithinReceived)
     .superRefine((data, ctx) => {

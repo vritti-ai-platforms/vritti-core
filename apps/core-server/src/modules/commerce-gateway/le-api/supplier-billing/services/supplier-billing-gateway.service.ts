@@ -1,5 +1,7 @@
 import type { LeCreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/le-create-supplier-billing.dto';
 import type { LeInvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-billing/dto/request/le-invoiceable-goods-receipts-query.dto';
+import type { LeInvoiceableOrderLinesQueryDto } from '@commerce/supplier-billing/dto/request/le-invoiceable-order-lines-query.dto';
+import type { RefuseSupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/refuse-supplier-billing-line.dto';
 import type { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
 import type { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
 import type { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
@@ -7,6 +9,7 @@ import type { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/re
 import type { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import type { InvoiceableImportsResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-imports-response.dto';
+import type { InvoiceableOrderLineResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-order-line-response.dto';
 import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import type {
   SupplierBillingDetailResponseDto,
@@ -59,6 +62,12 @@ export class SupplierBillingGatewayService {
   updateLine(supplierBillingId: string, id: string, dto: SupplierBillingLineDto): Promise<SuccessResponseDto> {
     this.logger.log(`le.supplierBilling.lines.update — id: ${id}`);
     return this.nats.send('commerce', 'le.supplierBilling.lines.update', { ...dto, id, supplierBillingId });
+  }
+
+  // Refuses what a line bills of goods not received, or keeps it waiting for them
+  refuseLine(supplierBillingId: string, id: string, dto: RefuseSupplierBillingLineDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.supplierBilling.lines.setRefused — id: ${id}, refused: ${dto.isRefused}`);
+    return this.nats.send('commerce', 'le.supplierBilling.lines.setRefused', { ...dto, id, supplierBillingId });
   }
 
   // Posts a draft invoice, setting the final cost of the stock it invoices
@@ -116,6 +125,15 @@ export class SupplierBillingGatewayService {
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
     this.logger.log(`le.supplierBilling.invoiceableGoodsReceipts — supplierId: ${query.supplierId}, site: ${siteId}`);
     return this.nats.send('commerce', 'le.supplierBilling.invoiceableGoodsReceipts', { ...query, siteId });
+  }
+
+  // Returns a supplier's order lines at one of the legal entity's sites that can be invoiced before the goods come
+  findInvoiceableOrderLines(
+    siteId: string,
+    query: LeInvoiceableOrderLinesQueryDto,
+  ): Promise<InvoiceableOrderLineResponseDto[]> {
+    this.logger.log(`le.supplierBilling.invoiceableOrderLines — supplierId: ${query.supplierId}, site: ${siteId}`);
+    return this.nats.send('commerce', 'le.supplierBilling.invoiceableOrderLines', { ...query, siteId });
   }
 
   // Returns what goods receipts took of freight, insurance and customs that an invoice can settle

@@ -1,4 +1,5 @@
 import { LeCreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/le-create-supplier-billing.dto';
+import { RefuseSupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/refuse-supplier-billing-line.dto';
 import { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
 import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
 import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
@@ -6,6 +7,7 @@ import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request
 import { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import { InvoiceableImportsResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-imports-response.dto';
+import { InvoiceableOrderLineResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-order-line-response.dto';
 import { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import {
   SupplierBillingDetailResponseDto,
@@ -42,6 +44,19 @@ export function ApiFindSupplierBillingInvoiceableGoodsReceipts() {
     }),
     ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
     ApiResponse({ status: 404, description: 'Site not found.' }),
+  );
+}
+
+export function ApiFindSupplierBillingInvoiceableOrderLines() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'List order lines that can be invoiced before the goods come',
+      description:
+        "Returns the supplier's lines on sent orders at one of the legal entity's sites whose invoice is matched to the order, with what no live invoice bills of them yet — the invoice line picker for goods not received.",
+    }),
+    ApiParam({ name: 'siteId', description: "One of the legal entity's sites" }),
+    ApiResponse({ status: 200, description: 'Order lines retrieved.', type: [InvoiceableOrderLineResponseDto] }),
+    ApiResponse({ status: 400, description: "The site is not one of the legal entity's." }),
   );
 }
 
@@ -184,6 +199,22 @@ export function ApiDeleteSupplierBilling() {
       description:
         'The invoice is a Receive with Invoice draft, changed only through its Purchase (Belongs to a Purchase).',
     }),
+  );
+}
+
+export function ApiRefuseSupplierBillingLine() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Refuse what a line bills of goods not received',
+      description:
+        'The invoice keeps the line and its total as printed; once posted, a credit note takes the refused lines off what is owed. Sending false keeps the line waiting for the goods again.',
+    }),
+    ApiParam({ name: 'id', description: 'Supplier invoice ID' }),
+    ApiParam({ name: 'lineId', description: 'Invoice line ID' }),
+    ApiBody({ type: RefuseSupplierBillingLineDto }),
+    ApiResponse({ status: 200, description: 'Line refused, or kept waiting.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The goods of the line were received, or the invoice is cancelled.' }),
+    ApiResponse({ status: 404, description: 'Invoice or line not found.' }),
   );
 }
 

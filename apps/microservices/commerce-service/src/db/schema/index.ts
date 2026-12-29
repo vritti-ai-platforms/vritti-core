@@ -83,6 +83,7 @@ export * from './price-search-sequences';
 export * from './pricing-schemes';
 export * from './properties';
 export * from './purchase-controls';
+export * from './purchase-deliveries';
 export * from './purchase-item-allocations';
 export * from './purchase-item-progress';
 export * from './purchase-items';

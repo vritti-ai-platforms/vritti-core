@@ -137,6 +137,7 @@ const scheduleLineProgress = () => {
       due: sql<number>`${purchaseOrderScheduleLines.primaryUomQty} - ${purchaseOrderScheduleLines.cancelledPrimaryQty}`.as(
         'due',
       ),
+      isCompleted: sql<boolean>`${purchaseOrderItems.deliveryCompleted}`.as('is_completed'),
       lineOrdered:
         sql<number>`${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty}`.as(
           'line_ordered',
@@ -180,14 +181,16 @@ const scheduleLineProgress = () => {
   const isOnlyScheduleLine = sql`count(*) over (partition by ${amounts.lineId}) = 1`;
   const share = (lineAmount: SQL) =>
     sql`case when ${isOnlyScheduleLine} then ${lineAmount} else ${scheduleLineFill(lineAmount, columns)} end`;
+  const scheduledQty = sql`case when ${isOnlyScheduleLine} then ${amounts.lineOrdered} else ${amounts.due} end`;
   return new QueryBuilder()
     .select({
       allocationId: sql<string | null>`${amounts.allocationId}`.as('allocation_id'),
       purchaseItemId: sql<string | null>`${amounts.purchaseItemId}`.as('purchase_item_id'),
       documentNumber: sql<string>`${amounts.documentNumber}`.as('document_number'),
       isLive: sql<boolean>`${amounts.isLive}`.as('is_live'),
+      // A line whose delivery is completed has nothing more on order than what came
       ordered:
-        sql<number>`case when not ${amounts.isSent} then 0 when ${isOnlyScheduleLine} then ${amounts.lineOrdered} else ${amounts.due} end`.as(
+        sql<number>`case when not ${amounts.isSent} then 0 when ${amounts.isCompleted} then least(${scheduledQty}, ${share(sql`${amounts.lineReceived}`)}) else ${scheduledQty} end`.as(
           'ordered',
         ),
       drafted: sql<number>`case when ${amounts.isDrafted} then ${amounts.due} else 0 end`.as('drafted'),
@@ -897,6 +900,7 @@ export const purchaseItemDocuments = unionAll(
       and(
         eq(supplierBillingLines.purchaseOrderItemId, purchaseOrderScheduleLines.purchaseOrderItemId),
         eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
+        eq(supplierBillingLines.isRefused, false),
       ),
     )
     .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId)),

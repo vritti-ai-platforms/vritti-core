@@ -15,6 +15,7 @@ import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/r
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { SetPurchaseOrderItemControlsDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-item-controls.dto';
 import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
@@ -92,6 +93,7 @@ import {
   ApiSendEmail,
   ApiSetConversionRate,
   ApiSetDeliveryCostReceiptPayee,
+  ApiSetItemControls,
   ApiSetSupplierContact,
   ApiUpdateDeliveryCost,
   ApiUpdateItem,
@@ -173,6 +175,19 @@ export class LePurchaseOrdersGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/purchase-orders/${id}/items/${itemId}`);
     return this.service.updateItem(id, itemId, dto, orgId);
+  }
+
+  // Changes how a line of a purchase order is delivered and invoiced
+  @Patch(':id/items/:itemId/controls')
+  @RequirePermission(LE_PURCHASE_ORDERS.edit)
+  @ApiSetItemControls()
+  setItemControls(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('itemId', new ParseUUIDPipe()) itemId: string,
+    @Body() dto: SetPurchaseOrderItemControlsDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/le/purchase-orders/${id}/items/${itemId}/controls`);
+    return this.service.setItemControls(id, itemId, dto);
   }
 
   // Updates a purchase order's notes

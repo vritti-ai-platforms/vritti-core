@@ -9,6 +9,7 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment, useUpdateSupplierPoEnrollment } from '@/hooks/purchasing-org/suppliers';
+import { DEFAULT_DELIVERY_CONTROLS } from '@/schemas/purchase-controls';
 import {
   type BuyingTermsFormData,
   buyingTermsFormValues,
@@ -37,6 +38,7 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       currencyCode: workspaceCurrency,
       fromOwnSite: false,
       ...DEFAULT_PURCHASE_CONTROLS,
+      ...DEFAULT_DELIVERY_CONTROLS,
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,
@@ -71,6 +73,10 @@ export const EnrollSupplierForm: React.FC<ExtendSupplierFormProps> = ({ onSucces
       'confirmation',
       'invoicing',
       'ordering',
+      'invoiceMatching',
+      'underDeliveryTolerancePct',
+      'overDeliveryTolerancePct',
+      'unlimitedOverDelivery',
       'currencyCodes',
       'currencyCode',
       'paymentTermId',

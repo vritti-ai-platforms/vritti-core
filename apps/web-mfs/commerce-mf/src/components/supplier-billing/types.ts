@@ -8,6 +8,8 @@ import type {
   InvoiceableGoodsReceipt,
   InvoiceableGoodsReceiptsParams,
   InvoiceableImports,
+  InvoiceableOrderLine,
+  RefuseSupplierBillingLineVars,
   ReleaseSupplierBillingHoldVars,
   RemoveSupplierBillingLineVars,
   SendSupplierBillingEmailVars,
@@ -49,6 +51,11 @@ export type UseInvoiceableGoodsReceipts = (
   params: InvoiceableGoodsReceiptsParams,
 ) => { data: InvoiceableGoodsReceipt[] | undefined; isLoading: boolean };
 
+export type UseInvoiceableOrderLines = (invoice: SupplierBillingRef) => {
+  data: InvoiceableOrderLine[] | undefined;
+  isLoading: boolean;
+};
+
 export type UseInvoiceableDeliveryCosts = (invoice: SupplierBillingRef) => {
   data: InvoiceableDeliveryCost[] | undefined;
   isLoading: boolean;
@@ -79,5 +86,6 @@ export type UseDownloadInvoicePdf = Mutation<Blob, SupplierBillingRef>;
 export type UseSendInvoiceEmail = Mutation<SuccessResponse, SendSupplierBillingEmailVars>;
 export type UseAddInvoiceLine = Mutation<SuccessResponse, AddSupplierBillingLineVars>;
 export type UseUpdateInvoiceLine = Mutation<SuccessResponse, UpdateSupplierBillingLineVars>;
+export type UseRefuseInvoiceLine = Mutation<SuccessResponse, RefuseSupplierBillingLineVars>;
 export type UseRemoveInvoiceLine = Mutation<SuccessResponse, RemoveSupplierBillingLineVars>;
 export type UseReleaseInvoiceHold = Mutation<SuccessResponse, ReleaseSupplierBillingHoldVars>;

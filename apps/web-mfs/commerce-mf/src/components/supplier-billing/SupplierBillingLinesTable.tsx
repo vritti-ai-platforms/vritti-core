@@ -1,3 +1,4 @@
+import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import {
   type ColumnDef,
@@ -12,7 +13,7 @@ import {
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
-import { Landmark, ListPlus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
+import { Hourglass, Landmark, ListPlus, PackageMinus, Pencil, Plus, Ship, Trash2, Truck } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
 import { UnitPriceText } from '@/components/prices/UnitPriceText';
@@ -36,14 +37,15 @@ interface SupplierBillingLinesTableProps {
   invoice: SupplierBillingDetail;
 }
 
-// An invoice's lines: received batches it covers, with the receipt's batch, expiry and MRP, and landed charges; each
-// with its amounts and the holds it raised
+// An invoice's lines: received batches it covers, with the receipt's batch, expiry and MRP, what it bills that did not
+// come — kept waiting for the goods or taken off what is owed — and landed charges; each with its amounts and holds
 export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps> = ({ binding, invoice }) => {
   const addItemDialog = useDialog();
   const addChargeDialog = useDialog();
   const addDeliveryCostDialog = useDialog();
   const addImportDialog = useDialog();
   const removeMutation = binding.useRemoveLine();
+  const refuseMutation = binding.useRefuseLine();
   const isPosted = invoice.status === 'POSTED';
 
   const columns = useMemo<ColumnDef<SupplierBillingLine>[]>(
@@ -71,7 +73,13 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         header: 'Receipt',
         cell: ({ row }) => (
           <span className="flex flex-col">
-            <StringCell value={row.original.grNumber} mono />
+            {row.original.isRefused ? (
+              <Badge variant="secondary">Refused, not received</Badge>
+            ) : row.original.isAwaitingGoods ? (
+              <Badge variant="warning">Not received yet</Badge>
+            ) : (
+              <StringCell value={row.original.grNumber} mono />
+            )}
             {row.original.poNumber && (
               <span className="text-xs text-muted-foreground">
                 <StringCell value={row.original.poNumber} mono />
@@ -206,6 +214,28 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
                   },
                 },
                 {
+                  id: 'refuse',
+                  icon: line.isRefused ? Hourglass : PackageMinus,
+                  label: line.isRefused ? 'Wait for the Goods' : 'Reduce to Received',
+                  hidden: !line.isAwaitingGoods,
+                  permission: binding.permissions.edit,
+                  disabled: !invoice.canEdit,
+                  disabledTip: editBlockedTip(invoice),
+                  confirm: line.isRefused
+                    ? {
+                        title: `Wait for ${supplierBillingLineLabel(line)}?`,
+                        description: 'Payment of the invoice is held until the goods come or you reduce it again.',
+                        confirmLabel: 'Wait for the Goods',
+                      }
+                    : {
+                        title: `Take ${supplierBillingLineLabel(line)} off what is owed?`,
+                        description:
+                          'The invoice keeps its printed total. Once posted, a credit note takes off what was billed and not received.',
+                        confirmLabel: 'Reduce to Received',
+                      },
+                  onClick: () => refuseMutation.mutateAsync({ invoice, lineId: line.id, isRefused: !line.isRefused }),
+                },
+                {
                   id: 'remove',
                   icon: Trash2,
                   label: 'Remove',
@@ -229,7 +259,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         },
       },
     ],
-    [binding, invoice, isPosted, removeMutation.mutateAsync],
+    [binding, invoice, isPosted, removeMutation.mutateAsync, refuseMutation.mutateAsync],
   );
 
   const linesTable = useDataTable({
@@ -309,7 +339,7 @@ export const SupplierBillingLinesTable: React.FC<SupplierBillingLinesTableProps>
         icon={ListPlus}
         title="Add Line"
         className="max-w-2xl"
-        description={`Invoice a batch ${invoice.supplierName} delivered and the site received.`}
+        description={`Enter what ${invoice.supplierName}'s invoice says, even when it bills more than came.`}
         content={(close) => (
           <SupplierBillingItemLineDialog binding={binding} invoice={invoice} onSuccess={close} onCancel={close} />
         )}

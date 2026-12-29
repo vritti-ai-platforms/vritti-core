@@ -27,6 +27,7 @@ const line = (overrides: Partial<HoldLineFacts> = {}): HoldLineFacts => ({
   purchaseOrderItemId: 'poi-1',
   inventoryItemName: 'Paracetamol 500',
   uomSymbol: 'strip',
+  isAwaitingGoods: false,
   invoicedQty: 10,
   freeQty: 1,
   invoicedPrimaryQty: 100,
@@ -125,6 +126,25 @@ describe('SupplierBillingHoldsDomainService.evaluate', () => {
       .evaluate(invoice(), lines, 'INR')
       .filter((computed) => computed.code === 'INVOICED_MORE_THAN_ORDERED');
     expect(holds.map((computed) => computed.supplierBillingLineId)).toEqual(['a', 'b']);
+  });
+
+  it('holds what is billed and not received, beyond the quantity tolerance', () => {
+    const received = line({ freeQty: 0, freePrimaryQty: 0, invoicedQty: 9, invoicedPrimaryQty: 90, hasScheme: false });
+    const awaiting = {
+      ...received,
+      supplierBillingLineId: 'line-2',
+      isAwaitingGoods: true,
+      invoicedQty: 1,
+      invoicedPrimaryQty: 10,
+    };
+    const [held] = service.evaluate(invoice(), [received, awaiting], 'INR');
+    expect(held).toMatchObject({
+      supplierBillingLineId: 'line-2',
+      code: 'QTY_NOT_RECEIVED',
+      detail: '1 strip billed on PO-1 and not received.',
+      blocksPayment: true,
+    });
+    expect(service.evaluate(invoice({ qtyTolerancePct: 15 }), [received, awaiting], 'INR')).toEqual([]);
   });
 
   it('holds free goods invoiced below what the scheme gives on the invoiced quantity', () => {

@@ -46,12 +46,14 @@ import {
   InventoryItemLedgerTypeValues,
   type InventoryItemQuant,
   InventoryTrackingValues,
+  isOverDelivered,
   sameBatchSize,
   takeOfQuant,
 } from '@/db/schema';
 import { ImportLandingService } from '@/modules/site/import-landing/services/import-landing.service';
 import { TransitLossesService } from '@/modules/site/internal-supply/services/transit-losses.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
+import { SupplierBillingService } from '@/modules/site/suppliers/billing/root/services/supplier-billing.service';
 import { SelfBillingService } from '@/modules/site/suppliers/billing/self-billing/services/self-billing.service';
 
 export interface ReceiptLanding {
@@ -84,6 +86,7 @@ export class GoodsReceiptsPostService {
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly selfBillingService: SelfBillingService,
+    private readonly supplierBillingService: SupplierBillingService,
     private readonly transitLossesService: TransitLossesService,
     private readonly exchangeRatesService: ExchangeRatesDomainService,
     private readonly importLandingService: ImportLandingService,
@@ -112,6 +115,7 @@ export class GoodsReceiptsPostService {
         await this.land(receipt, landing, leCurrencyCode);
         await this.transitLossesService.settle(receipt, items, headers.userId);
         await this.purchaseProgressService.notifyOrderLines(landing.costs.map((cost) => cost.item.purchaseOrderItemId));
+        await this.supplierBillingService.matchAwaitingGoods(receipt.id, { siteId: receipt.siteId, leCurrencyCode });
         await this.selfBillingService.draftForReceipt(receipt.id, { siteId: receipt.siteId, leCurrencyCode });
       });
     });
@@ -206,6 +210,7 @@ export class GoodsReceiptsPostService {
       'items',
       receipt.siteId,
     );
+    if (receipt.deliverySource !== InboundDeliverySourceValues.SHIPPED) this.assertNotOverDelivered(costs);
     const lotsByItemId = new Map<string, GoodsReceiptLot[]>();
     for (const cost of costs) {
       const lots = await this.lotsService.findLotsOfItem(cost.item.id);
@@ -217,7 +222,8 @@ export class GoodsReceiptsPostService {
     return { costs, lotsByItemId };
   }
 
-  // Moves what the posted receipt accepted and rejected onto its PO lines' counters, then its POs' statuses and its delivery's status
+  // Moves what the posted receipt accepted and rejected onto its PO lines' counters, completing the delivery of those
+  // that expect no more, then its POs' statuses and its delivery's status
   private async moveFulfilledDocuments(receipt: GoodsReceiptRow, costs: GoodsReceiptItemCost[]): Promise<void> {
     await this.purchaseOrderItemsService.applyReceipt(
       costs.map((cost) => ({
@@ -227,8 +233,31 @@ export class GoodsReceiptsPostService {
       })),
       'apply',
     );
+    if (receipt.deliverySource !== InboundDeliverySourceValues.SHIPPED) {
+      await this.purchaseOrderItemsService.completeDeliveries(costs.map((cost) => cost.item));
+    }
     await this.purchaseOrdersService.syncProgressOfItems(costs.map((cost) => cost.item.purchaseOrderItemId));
     await this.inboundDeliveriesService.syncReceiptStatus(receipt.inboundDeliveryId);
+  }
+
+  // Rejects receiving more of an order line than it allows, on this receipt and those posted before it together
+  private assertNotOverDelivered(costs: GoodsReceiptItemCost[]): void {
+    const over = costs.filter(({ item, orderPrimaryQty }) =>
+      isOverDelivered(
+        {
+          due: new Decimal(item.poPrimaryUomQty).plus(item.poFreePrimaryQty).minus(item.poCancelledPrimaryQty),
+          accepted: new Decimal(item.alreadyAcceptedPrimaryQty).plus(orderPrimaryQty),
+        },
+        item,
+      ),
+    );
+    if (over.length === 0) return;
+    const names = over.map(({ item }) => `"${item.inventoryItemName}"`).join(', ');
+    throw new ConflictException({
+      label: 'More Than Ordered',
+      detail: `More of ${names} arrived than its order line accepts. Receive what was ordered, or allow the over-delivery on the purchase order line first.`,
+      errors: over.map(({ item }) => ({ field: `items.${item.id}`, message: 'More than the order line accepts' })),
+    });
   }
 
   // Rejects a receipt lot whose batch already exists for the item with another MRP; a lot keeps the MRP it was created with

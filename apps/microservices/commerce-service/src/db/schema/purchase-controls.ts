@@ -3,11 +3,13 @@ import type { AnyPgColumn } from '@vritti/api-sdk/drizzle-pg-core';
 import {
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
+  type PurchaseInvoiceMatching,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseOrdering,
   PurchaseOrderingValues,
 } from './enums';
+import type { DeliveryTolerances } from './purchase-deliveries';
 
 export const PurchaseFlowStepValues = {
   PURCHASE_ORDER: 'PURCHASE_ORDER',
@@ -29,8 +31,12 @@ export interface PurchaseControls {
   ordering: PurchaseOrdering;
 }
 
-// The two of the controls each order line keeps for itself, started from the supplier's; ordering stays on the order
-export type PurchaseLineControls = Pick<PurchaseControls, 'confirmation' | 'invoicing'>;
+// The controls each order line keeps for itself, started from the supplier's or its supplier item's: what comes before
+// the goods, how the line is invoiced and what its invoice is matched to, and how far its delivery may stray from what
+// is ordered. Ordering stays on the order
+export interface PurchaseLineControls extends Pick<PurchaseControls, 'confirmation' | 'invoicing'>, DeliveryTolerances {
+  invoiceMatching: PurchaseInvoiceMatching;
+}
 
 // How an order line is invoiced
 export interface PurchaseLineInvoicing {

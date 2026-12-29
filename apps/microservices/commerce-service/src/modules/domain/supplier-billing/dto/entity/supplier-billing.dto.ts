@@ -1,7 +1,8 @@
-import { CurrencyAmountDto } from '@vritti/api-sdk/money';
+import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import {
   type ExchangeRatio,
   type SupplierBillingDocumentType,
+  SupplierBillingDocumentTypeValues,
   type SupplierBillingPaymentStatus,
   type SupplierBillingSource,
   SupplierBillingSourceValues,
@@ -62,6 +63,10 @@ export class SupplierBillingDto {
     const isDraft = row.status === SupplierBillingStatusValues.DRAFT;
     const isCancelled = row.status === SupplierBillingStatusValues.CANCELLED;
     const isIntercompany = row.source === SupplierBillingSourceValues.INTERCOMPANY;
+    // The credit note of what an invoice bills and we refused, which follows that invoice
+    const isRefusalCredit =
+      row.source === SupplierBillingSourceValues.ENTERED &&
+      row.documentType === SupplierBillingDocumentTypeValues.CREDIT_NOTE;
     dto.id = row.id;
     dto.legalEntityId = row.legalEntityId;
     dto.siteId = row.siteId;
@@ -97,10 +102,10 @@ export class SupplierBillingDto {
     dto.postedAt = row.postedAt?.toISOString() ?? null;
     dto.isPayable =
       row.status === SupplierBillingStatusValues.POSTED && row.openHoldCount === 0 && !row.isSupplierPaymentBlocked;
-    dto.canEdit = !isCancelled && !isIntercompany;
+    dto.canEdit = !isCancelled && !isIntercompany && !isRefusalCredit;
     dto.canPost = isDraft && row.lineCount > 0;
     const isSelfInvoiceDraft = isDraft && row.source === SupplierBillingSourceValues.SELF_INVOICED;
-    dto.canCancel = !isCancelled && !isSelfInvoiceDraft && !isIntercompany;
+    dto.canCancel = !isCancelled && !isSelfInvoiceDraft && !isIntercompany && !isRefusalCredit;
     dto.canDelete = isDraft && !isSelfInvoiceDraft;
     dto.createdAt = row.createdAt.toISOString();
     dto.updatedAt = row.updatedAt.toISOString();
@@ -111,6 +116,9 @@ export class SupplierBillingDto {
 export class SupplierBillingDetailDto extends SupplierBillingDto {
   lines: SupplierBillingLineDto[];
   holds: SupplierBillingHoldDto[];
+  // What it bills that we refused, and what is owed without it
+  refusedAmount: CurrencyAmountDto;
+  payableAmount: CurrencyAmountDto;
 
   static fromDetail(
     row: SupplierBillingRow,
@@ -120,6 +128,14 @@ export class SupplierBillingDetailDto extends SupplierBillingDto {
     const dto = Object.assign(new SupplierBillingDetailDto(), SupplierBillingDto.from(row));
     dto.lines = lines;
     dto.holds = holds;
+    const refused = lines
+      .filter((line) => line.isRefused && row.documentType === SupplierBillingDocumentTypeValues.INVOICE)
+      .reduce(
+        (total, line) => total + majorToMinor(line.lineTotal.value, row.currencyCode as CurrencyCode, 'lineTotal'),
+        0n,
+      );
+    dto.refusedAmount = CurrencyAmountDto.from(refused, row.currencyCode);
+    dto.payableAmount = CurrencyAmountDto.from(row.totalAmount - refused, row.currencyCode);
     return dto;
   }
 }

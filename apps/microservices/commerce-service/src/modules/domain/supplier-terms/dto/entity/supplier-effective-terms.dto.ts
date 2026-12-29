@@ -1,6 +1,7 @@
 import type { Address } from '@vritti/api-sdk/address';
 import {
   type PurchaseConfirmation,
+  type PurchaseInvoiceMatching,
   type PurchaseInvoicing,
   type PurchaseOrdering,
   type PurchaseWay,
@@ -29,6 +30,10 @@ export class SupplierEffectiveTermsDto {
   paymentTermId: string | null;
   confirmation: PurchaseConfirmation;
   invoicing: PurchaseInvoicing;
+  invoiceMatching: PurchaseInvoiceMatching;
+  underDeliveryTolerancePct: number;
+  overDeliveryTolerancePct: number;
+  unlimitedOverDelivery: boolean;
   ordering: PurchaseOrdering;
   // How the supplier is bought from: those three controls, and whether it is one of our own sites
   purchaseWay: PurchaseWay;
@@ -80,6 +85,10 @@ export class SupplierEffectiveTermsDto {
     dto.paymentTermId = SupplierEffectiveTermsDto.paymentTermOf(context, purchasingOrg);
     dto.confirmation = purchasingOrg.confirmation;
     dto.invoicing = purchasingOrg.invoicing;
+    dto.invoiceMatching = purchasingOrg.invoiceMatching;
+    dto.underDeliveryTolerancePct = purchasingOrg.underDeliveryTolerancePct;
+    dto.overDeliveryTolerancePct = purchasingOrg.overDeliveryTolerancePct;
+    dto.unlimitedOverDelivery = purchasingOrg.unlimitedOverDelivery;
     dto.ordering = purchasingOrg.ordering;
     dto.purchaseWay = purchaseWayOf({ ...purchasingOrg, supplyingSiteId: context.supplyingSiteId });
     dto.approvalEnabled = purchasingOrg.approvalEnabled;

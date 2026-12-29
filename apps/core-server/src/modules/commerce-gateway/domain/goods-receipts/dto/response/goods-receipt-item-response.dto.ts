@@ -1,3 +1,7 @@
+import {
+  type ReceiptDeliveryCompletion,
+  ReceiptDeliveryCompletionValues,
+} from '@commerce/purchases/constants/purchase-controls.constants';
 import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -111,6 +115,15 @@ export class GoodsReceiptItemResponseDto {
 
   @ApiProperty({ description: 'Number of lines still waiting for serials' })
   unbalancedLinesCount: number;
+
+  @ApiProperty({
+    description: "What the receipt says of the order line's delivery",
+    enum: ReceiptDeliveryCompletionValues,
+  })
+  deliveryCompletion: ReceiptDeliveryCompletion;
+
+  @ApiProperty({ description: "Whether the receipt completes the order line's delivery as it stands" })
+  completesDelivery: boolean;
 
   @ApiProperty({
     type: [GoodsReceiptItemFlagResponseDto],

@@ -2,6 +2,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { Dialog, DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import type { DialogHandle } from '@vritti/quantum-ui/hooks';
+import { Select } from '@vritti/quantum-ui/Select';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import { PackageCheck } from 'lucide-react';
@@ -11,6 +12,7 @@ import { useForm } from 'react-hook-form';
 import {
   buildUpdateGoodsReceiptItemSchema,
   type GoodsReceiptItemData,
+  RECEIPT_DELIVERY_COMPLETION_OPTIONS,
   type UpdateGoodsReceiptItemFormData,
 } from '@/schemas/goods-receipts';
 import type { GoodsReceiptsBinding } from '../../../bindings';
@@ -25,8 +27,8 @@ interface EditItemFormProps {
   onCancel: () => void;
 }
 
-// Recounts an item: what was received of its purchase order line and what of it was rejected — or, from another of our
-// sites, what of it was lost or damaged on its way and is written off
+// Recounts an item: what was received of its purchase order line, what of it was rejected and whether that completes the
+// delivery — or, from another of our sites, what of it was lost or damaged on its way and is written off
 const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, item, shipped, onSuccess, onCancel }) => {
   const schema = useMemo(() => buildUpdateGoodsReceiptItemSchema({ decimals: item.uomDecimals }), [item.uomDecimals]);
   const form = useForm<UpdateGoodsReceiptItemFormData>({
@@ -35,6 +37,7 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
       receivedQty: item.receivedQty,
       rejectedQuantity: item.rejectedQuantity,
       writtenOffQuantity: item.writtenOffQuantity,
+      deliveryCompletion: item.deliveryCompletion,
     },
   });
   const mutation = binding.useUpdateItem(goodsReceiptId, item.id, { onSuccess });
@@ -74,6 +77,14 @@ const EditItemForm: React.FC<EditItemFormProps> = ({ binding, goodsReceiptId, it
           />
         )}
       </div>
+      {!shipped && (
+        <Select
+          name="deliveryCompletion"
+          label="Is This Delivery Complete?"
+          options={RECEIPT_DELIVERY_COMPLETION_OPTIONS}
+          description="Automatic completes it once everything ordered has come, less the short delivery accepted"
+        />
+      )}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>
           Cancel

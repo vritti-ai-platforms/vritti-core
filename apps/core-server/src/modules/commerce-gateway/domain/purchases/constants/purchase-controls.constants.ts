@@ -13,6 +13,23 @@ export const PurchaseInvoicingValues = {
 } as const;
 export type PurchaseInvoicing = (typeof PurchaseInvoicingValues)[keyof typeof PurchaseInvoicingValues];
 
+// What a supplier invoice line is matched to: the goods received, or the order, which it may then come before
+export const PurchaseInvoiceMatchingValues = {
+  GOODS_RECEIPT: 'GOODS_RECEIPT',
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+} as const;
+export type PurchaseInvoiceMatching =
+  (typeof PurchaseInvoiceMatchingValues)[keyof typeof PurchaseInvoiceMatchingValues];
+
+// Whether a goods receipt completes the delivery of the order line it counts
+export const ReceiptDeliveryCompletionValues = {
+  AUTOMATIC: 'AUTOMATIC',
+  COMPLETED: 'COMPLETED',
+  MORE_EXPECTED: 'MORE_EXPECTED',
+} as const;
+export type ReceiptDeliveryCompletion =
+  (typeof ReceiptDeliveryCompletionValues)[keyof typeof ReceiptDeliveryCompletionValues];
+
 export const PurchaseOrderingValues = {
   ORDER_REQUIRED: 'ORDER_REQUIRED',
   RECEIPT_WITHOUT_ORDER_ALLOWED: 'RECEIPT_WITHOUT_ORDER_ALLOWED',

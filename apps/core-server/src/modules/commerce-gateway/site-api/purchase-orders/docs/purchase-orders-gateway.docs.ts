@@ -193,7 +193,7 @@ export function ApiCompleteDelivery() {
     ApiOperation({
       summary: 'Mark a purchase order delivery completed',
       description:
-        'Marks a confirmed order delivery completed: every line cancels what is still open to receive and the receipt and invoice statuses are recomputed; no further receipts are expected.',
+        'Marks a confirmed order delivery completed. To an outside supplier every line expects no more goods, though what still comes can be received; to one of our own sites every line cancels what is still open to receive.',
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiResponse({ status: 200, description: 'Purchase order delivery completed.', type: SuccessResponseDto }),

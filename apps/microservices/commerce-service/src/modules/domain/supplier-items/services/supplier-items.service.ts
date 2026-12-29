@@ -215,7 +215,8 @@ export class SupplierItemsDomainService {
     return { success: true, message: `"${existing.inventoryItemName}" (${existing.uomSymbol}) updated successfully.` };
   }
 
-  // Sets the supplier item's own lead time and minimum order in the purchasing org; null follows the organization default
+  // Sets the supplier item's own lead time, minimum order and delivery limits in the purchasing org; null follows the
+  // organization default, and the supplier's buying terms for the delivery limits
   async setPurchasingData(dto: SetSupplierItemPurchasingDataDto, purchasingOrgId: string): Promise<SuccessResponseDto> {
     const item = await this.repository.findById(dto.supplierItemId);
     if (!item) throw new NotFoundException('Supplier item not found.');
@@ -229,13 +230,18 @@ export class SupplierItemsDomainService {
         leadTimeDays: dto.leadTimeDays,
         minOrderQuantity: dto.minOrderQuantity,
         orderMultiple: dto.orderMultiple,
+        underDeliveryTolerancePct: dto.underDeliveryTolerancePct,
+        // Any quantity or up to a percentage, never both
+        overDeliveryTolerancePct: dto.unlimitedOverDelivery ? null : dto.overDeliveryTolerancePct,
+        unlimitedOverDelivery:
+          dto.unlimitedOverDelivery ?? (typeof dto.overDeliveryTolerancePct === 'number' ? false : undefined),
       });
       await this.assertMinimumsInMultiples([dto.supplierItemId], purchasingOrgId, siteId);
     });
     return { success: true, message: 'Purchasing data saved.' };
   }
 
-  // Sets a site's own lead time and minimum order for one of the item's supplier items in a purchasing org serving it
+  // Sets a site's own lead time, minimum order and delivery limits for one of the item's supplier items in a purchasing org serving it
   async setSitePurchasingData(dto: SetSitePurchasingDataDto, siteId: string): Promise<SuccessResponseDto> {
     await this.requireItemSupplierItem(dto.inventoryItemId, dto.supplierItemId);
     return this.setPurchasingData(
@@ -245,6 +251,9 @@ export class SupplierItemsDomainService {
         leadTimeDays: dto.leadTimeDays,
         minOrderQuantity: dto.minOrderQuantity,
         orderMultiple: dto.orderMultiple,
+        underDeliveryTolerancePct: dto.underDeliveryTolerancePct,
+        overDeliveryTolerancePct: dto.overDeliveryTolerancePct,
+        unlimitedOverDelivery: dto.unlimitedOverDelivery,
       },
       dto.purchasingOrganizationId,
     );

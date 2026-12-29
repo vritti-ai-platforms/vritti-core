@@ -11,6 +11,7 @@ import type { InvoiceableGoodsReceiptFilter } from '@domain/supplier-billing/rep
 import type { SupplierBillingRow } from '@domain/supplier-billing/repositories/supplier-billing.repository';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { SupplierBillingHoldsDomainService } from '@domain/supplier-billing/services/supplier-billing-holds.service';
+import { SupplierBillingLinesDomainService } from '@domain/supplier-billing/services/supplier-billing-lines.service';
 import { SupplierLeEnrollmentsDomainService } from '@domain/supplier-le-enrollments/services/supplier-le-enrollments.service';
 import { SupplierTermsDomainService } from '@domain/supplier-terms/services/supplier-terms.service';
 import { SuppliersDomainService } from '@domain/suppliers/services/suppliers.service';
@@ -18,6 +19,7 @@ import { UomConversionsDomainService } from '@domain/uom-conversions/services/uo
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { BadRequestException, UnauthorizedException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { type SupplierBillingSource, SupplierBillingSourceValues, SupplierBillingStatusValues } from '@/db/schema';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
@@ -48,6 +50,7 @@ export class SupplierBillingService {
     private readonly purchasesRepository: PurchasesDomainRepository,
     private readonly purchaseProgressService: PurchaseProgressService,
     private readonly uomConversionsService: UomConversionsDomainService,
+    private readonly linesService: SupplierBillingLinesDomainService,
   ) {}
 
   // Records a draft invoice of a supplier at the legal entity — for one of its sites when named — in the currencies of the
@@ -119,6 +122,7 @@ export class SupplierBillingService {
         this.invoicesService.update(invoice, dto, dueDate),
       );
       await this.holdsService.sync(invoice.id, leCurrencyCode);
+      await this.invoicesService.syncRefusalCredit(invoice);
       return result;
     });
   }
@@ -165,6 +169,7 @@ export class SupplierBillingService {
     await this.recostingService.revalue(invoice, leCurrencyCode, 'apply');
     await this.holdsService.sync(invoice.id, leCurrencyCode);
     await this.moveInvoicing(invoice.id, 'apply');
+    await this.invoicesService.syncRefusalCredit(invoice);
   }
 
   // Cancels a draft or posted invoice; a posted one's PO line invoiced counters, costing and charges are reversed, and the
@@ -178,6 +183,7 @@ export class SupplierBillingService {
         await this.recostingService.revalue(invoice, leCurrencyCode, 'reverse');
       }
       await this.invoicesService.cancel(invoice);
+      await this.invoicesService.syncRefusalCredit(invoice);
       await this.notifyPurchases(invoice.id);
     });
     return { success: true, message: `Invoice "${invoice.documentNumber}" cancelled.` };
@@ -199,8 +205,25 @@ export class SupplierBillingService {
       const result = await this.recostingService.withPostedCosting(invoice, leCurrencyCode, change);
       await this.followOrderPaymentTerm(invoice);
       await this.holdsService.sync(invoice.id, leCurrencyCode);
+      await this.invoicesService.syncRefusalCredit(invoice);
       return result;
     });
+  }
+
+  // Puts what live invoices billed before the goods came on the lots a posted receipt brought, so their payment is no
+  // longer held for them; each invoice is re-costed and its holds recomputed, in the caller's transaction
+  async matchAwaitingGoods(goodsReceiptId: string, site: { siteId: string; leCurrencyCode: string }): Promise<void> {
+    const receipts = await this.invoicesService.findInvoiceableGoodsReceiptRows({
+      goodsReceiptId,
+      siteId: site.siteId,
+      excludeSelfInvoiced: true,
+    });
+    const awaiting = await this.linesService.findAwaitingGoods(receipts.map((receipt) => receipt.purchaseOrderItemId));
+    for (const [supplierBillingId, lines] of Object.entries(_.groupBy(awaiting, 'supplierBillingId'))) {
+      const invoice = await this.invoicesService.findDetailOrThrow(supplierBillingId);
+      const open = await this.invoicesService.findInvoiceableGoodsReceiptRows({ goodsReceiptId, siteId: site.siteId });
+      await this.changeLines(invoice, site.leCurrencyCode, () => this.linesService.matchToReceipts(lines, open));
+    }
   }
 
   // Puts an invoice on the payment term of the POs its lines invoice, due by it from the invoice date, in the caller's

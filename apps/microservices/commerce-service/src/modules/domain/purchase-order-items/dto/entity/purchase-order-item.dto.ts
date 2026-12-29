@@ -5,6 +5,7 @@ import type {
   FrozenPriceStep,
   LinePriceSource,
   PurchaseConfirmation,
+  PurchaseInvoiceMatching,
   PurchaseInvoicing,
 } from '@/db/schema';
 import { ContentPriceViewDto } from '../../../uom-conversions/dto/entity/content-price-view.dto';
@@ -56,6 +57,14 @@ export class PurchaseOrderItemDto {
   // What the supplier sends before the line's goods, and how its invoice comes
   confirmation: PurchaseConfirmation;
   invoicing: PurchaseInvoicing;
+  // What its invoice is matched to, and whether more invoices of it are expected
+  invoiceMatching: PurchaseInvoiceMatching;
+  finalInvoice: boolean;
+  // How far its delivery may stray from what is ordered, in percent, and whether more goods are expected
+  underDeliveryTolerancePct: number;
+  overDeliveryTolerancePct: number;
+  unlimitedOverDelivery: boolean;
+  deliveryCompleted: boolean;
   // The steps of the supplying company's pricing scheme that priced the line, for everything the PO orders of its
   // item; null when no catalog priced it
   priceSteps: FrozenPriceStep[] | null;
@@ -70,8 +79,8 @@ export class PurchaseOrderItemDto {
   schemeFreeQty: number | null;
   hasScheme: boolean;
 
-  // Shapes a line with its counters; due = ordered + free − cancelled, open to receive = due − received, open to
-  // invoice = received − returned − invoiced, all in primary units
+  // Shapes a line with its counters; due = ordered + free − cancelled, open to receive = due − received until its
+  // delivery is completed, open to invoice = received − returned − invoiced, all in primary units
   static from(row: PurchaseOrderItemRow): PurchaseOrderItemDto {
     const dto = new PurchaseOrderItemDto();
     // A primary quantity in the line unit, by the line's own ordered-to-primary ratio
@@ -112,7 +121,9 @@ export class PurchaseOrderItemDto {
     dto.returnedPrimaryQty = row.returnedPrimaryQty;
     dto.cancelledPrimaryQty = row.cancelledPrimaryQty;
     dto.duePrimaryQty = due.toNumber();
-    dto.openToReceivePrimaryQty = Decimal.max(0, due.minus(row.receivedPrimaryQty)).toNumber();
+    dto.openToReceivePrimaryQty = row.deliveryCompleted
+      ? 0
+      : Decimal.max(0, due.minus(row.receivedPrimaryQty)).toNumber();
     dto.openToInvoicePrimaryQty = Decimal.max(
       0,
       new Decimal(row.receivedPrimaryQty).minus(row.returnedPrimaryQty).minus(row.invoicedPrimaryQty),
@@ -124,6 +135,12 @@ export class PurchaseOrderItemDto {
     dto.isEstimatedPrice = row.isEstimatedPrice;
     dto.confirmation = row.confirmation;
     dto.invoicing = row.invoicing;
+    dto.invoiceMatching = row.invoiceMatching;
+    dto.finalInvoice = row.finalInvoice;
+    dto.underDeliveryTolerancePct = row.underDeliveryTolerancePct;
+    dto.overDeliveryTolerancePct = row.overDeliveryTolerancePct;
+    dto.unlimitedOverDelivery = row.unlimitedOverDelivery;
+    dto.deliveryCompleted = row.deliveryCompleted;
     dto.priceSteps = row.priceSteps;
     dto.priceSource = row.priceSource;
     dto.primaryUomUnitPrice = CurrencyAmountDto.from(row.primaryUomUnitPrice, row.currencyCode);

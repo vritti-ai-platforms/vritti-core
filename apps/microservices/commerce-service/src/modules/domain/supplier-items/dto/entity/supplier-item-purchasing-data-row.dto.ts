@@ -1,6 +1,6 @@
 import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PurchasingDataRow } from '../../repositories/supplier-items.repository';
+import type { PurchasingDataDelivery, PurchasingDataRow } from '../../repositories/supplier-items.repository';
 
 export const PurchasingDataScopeValues = {
   SITE: 'SITE',
@@ -52,6 +52,9 @@ export class SupplierItemPurchasingDataRowDto {
   fallbackMinOrderScope: PurchasingDataScope;
   fallbackOrderMultiple: number | null;
   fallbackOrderMultipleScope: PurchasingDataScope;
+  // How far a delivery may stray from what is ordered, as set at the site and for every site; null where nothing is
+  ownDelivery: PurchasingDataDelivery | null;
+  fallbackDelivery: PurchasingDataDelivery | null;
   hasOwnValues: boolean;
 
   // One of the supplier's items at one site with the lead time, minimum order and order multiple in force there, the scope each comes
@@ -86,6 +89,8 @@ export class SupplierItemPurchasingDataRowDto {
     dto.fallbackMinOrderScope = row.fallbackMinOrderScope;
     dto.fallbackOrderMultiple = row.fallbackOrderMultiple;
     dto.fallbackOrderMultipleScope = row.fallbackOrderMultipleScope;
+    dto.ownDelivery = row.ownDelivery;
+    dto.fallbackDelivery = row.fallbackDelivery;
     dto.hasOwnValues = row.hasOwnValues;
     return dto;
   }

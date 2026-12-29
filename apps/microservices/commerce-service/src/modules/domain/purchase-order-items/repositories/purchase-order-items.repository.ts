@@ -41,14 +41,21 @@ import {
   purchaseOrders,
   SiteItemStatusValues,
   SupplierBillingStatusValues,
+  type SupplierItemPurchasingData,
   supplierBilling,
   supplierBillingLines,
+  supplierItemPurchasingData,
   supplierItems,
   supplierPoEnrollments,
   uom,
 } from '@/db/schema';
 
 const orderUom = aliasedTable(uom, 'order_uom');
+
+export type SupplierItemTolerances = Pick<
+  SupplierItemPurchasingData,
+  'underDeliveryTolerancePct' | 'overDeliveryTolerancePct' | 'unlimitedOverDelivery'
+>;
 
 export type SupplierItemCopy = Pick<PurchaseOrderItem, 'supplierItemCode' | 'supplierItemName'>;
 
@@ -197,11 +204,18 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
     return row ?? { supplierItemCode: null, supplierItemName: null };
   }
 
-  // Returns the confirmation and invoicing of the order's supplier's buying terms in its purchasing organization; none
-  // once the supplier is no longer enrolled there
+  // Returns the controls the order's supplier's buying terms give its lines in its purchasing organization; none once
+  // the supplier is no longer enrolled there
   async findSupplierControls(purchaseOrderId: string): Promise<PurchaseLineControls | undefined> {
     const [row] = await this.db
-      .select({ confirmation: supplierPoEnrollments.confirmation, invoicing: supplierPoEnrollments.invoicing })
+      .select({
+        confirmation: supplierPoEnrollments.confirmation,
+        invoicing: supplierPoEnrollments.invoicing,
+        invoiceMatching: supplierPoEnrollments.invoiceMatching,
+        underDeliveryTolerancePct: supplierPoEnrollments.underDeliveryTolerancePct,
+        overDeliveryTolerancePct: supplierPoEnrollments.overDeliveryTolerancePct,
+        unlimitedOverDelivery: supplierPoEnrollments.unlimitedOverDelivery,
+      })
       .from(purchaseOrders)
       .innerJoin(
         supplierPoEnrollments,
@@ -212,6 +226,40 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
       )
       .where(eq(purchaseOrders.id, purchaseOrderId));
     return row;
+  }
+
+  // Returns the delivery tolerances kept for the supplier's item on the order: the order's site's own first, then those
+  // for every site of its purchasing organization
+  findItemTolerances(
+    purchaseOrderId: string,
+    inventoryItemId: string,
+    uomId: string,
+  ): Promise<SupplierItemTolerances[]> {
+    return this.db
+      .select({
+        underDeliveryTolerancePct: supplierItemPurchasingData.underDeliveryTolerancePct,
+        overDeliveryTolerancePct: supplierItemPurchasingData.overDeliveryTolerancePct,
+        unlimitedOverDelivery: supplierItemPurchasingData.unlimitedOverDelivery,
+      })
+      .from(purchaseOrders)
+      .innerJoin(
+        supplierItems,
+        and(
+          eq(supplierItems.supplierId, purchaseOrders.supplierId),
+          eq(supplierItems.inventoryItemId, inventoryItemId),
+          eq(supplierItems.uomId, uomId),
+        ),
+      )
+      .innerJoin(
+        supplierItemPurchasingData,
+        and(
+          eq(supplierItemPurchasingData.supplierItemId, supplierItems.id),
+          eq(supplierItemPurchasingData.purchasingOrganizationId, purchaseOrders.purchasingOrganizationId),
+          or(isNull(supplierItemPurchasingData.siteId), eq(supplierItemPurchasingData.siteId, purchaseOrders.siteId)),
+        ),
+      )
+      .where(eq(purchaseOrders.id, purchaseOrderId))
+      .orderBy(sql`${supplierItemPurchasingData.siteId} is null`);
   }
 
   // Returns the inventory items ordered on a PO

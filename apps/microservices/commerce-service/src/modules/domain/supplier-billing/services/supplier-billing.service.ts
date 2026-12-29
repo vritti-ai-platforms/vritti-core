@@ -11,6 +11,7 @@ import {
 } from '@vritti/api-sdk/exceptions';
 import _ from '@vritti/api-sdk/lodash';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { formatISO } from 'date-fns';
 import {
   type ExchangeRatio,
   isUnitExchangeRatio,
@@ -39,6 +40,7 @@ import {
   openDutyOf,
   ReimbursableDutyDto,
 } from '../dto/entity/invoiceable-imports.dto';
+import { InvoiceableOrderLineDto } from '../dto/entity/invoiceable-order-line.dto';
 import { PurchaseOrderBillingSummaryDto } from '../dto/entity/purchase-order-billing-summary.dto';
 import { SupplierBillingDetailDto, SupplierBillingDto } from '../dto/entity/supplier-billing.dto';
 import { SupplierBillingCountsDto } from '../dto/entity/supplier-billing-counts.dto';
@@ -255,6 +257,62 @@ export class SupplierBillingDomainService {
     return { id: creditNote.id };
   }
 
+  // Keeps the credit note of what a posted invoice bills and we refused in step with its refused lines, in the caller's
+  // transaction: the invoice stays as printed and the note takes the refused lines off what is owed. A cancelled invoice,
+  // or one with nothing refused, has none
+  async syncRefusalCredit(invoice: Pick<SupplierBillingRow, 'id'>): Promise<void> {
+    const current = await this.findDetailOrThrow(invoice.id);
+    if (current.source !== SupplierBillingSourceValues.ENTERED) return;
+    const note = await this.repository.findRefusalCredit(current.id);
+    if (note) await this.repository.delete(note.id);
+    const refused =
+      current.status === SupplierBillingStatusValues.POSTED ? await this.linesRepository.findRefused(current.id) : [];
+    if (refused.length === 0) return;
+    const documentNumber = `${current.documentNumber}-R`;
+    await this.assertDocumentNumberFree(
+      current.supplierId,
+      SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+      documentNumber,
+    );
+    const total = (amount: (line: SupplierBillingLine) => bigint) =>
+      refused.reduce((sum, line) => sum + amount(line), 0n);
+    const today = formatISO(new Date(), { representation: 'date' });
+    const created = await this.repository.create({
+      legalEntityId: current.legalEntityId,
+      siteId: current.siteId,
+      supplierId: current.supplierId,
+      partyTaxRegistrationId: current.partyTaxRegistrationId,
+      documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+      correctsBillingId: current.id,
+      source: SupplierBillingSourceValues.ENTERED,
+      documentNumber,
+      documentDate: today,
+      taxDate: today,
+      currencyCode: current.currencyCode,
+      exchangeRate: current.exchangeRate,
+      paymentTermId: current.paymentTermId,
+      dueDate: current.dueDate,
+      paymentStatus: current.paymentStatus,
+      status: SupplierBillingStatusValues.POSTED,
+      subtotal: total((line) => line.lineTotal + line.discountAmount - line.taxAmount),
+      discountAmount: total((line) => line.discountAmount),
+      taxAmount: total((line) => line.taxAmount),
+      totalAmount: total((line) => line.lineTotal),
+      postedBy: current.postedBy,
+      postedAt: new Date(),
+      notes: `Billed on ${current.documentNumber} and not received`,
+    });
+    await this.linesRepository.createMany(
+      refused.map(
+        ({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, organizationId: _organizationId, ...line }) => ({
+          ...line,
+          supplierBillingId: created.id,
+        }),
+      ),
+    );
+    this.logger.log(`Credited ${refused.length} refused lines of supplier invoice ${current.documentNumber}`);
+  }
+
   // Updates the header of a draft or posted invoice with the due date its new date gives, in the caller's transaction
   async update(
     invoice: SupplierBillingRow,
@@ -290,6 +348,15 @@ export class SupplierBillingDomainService {
   // Marks a draft or posted invoice cancelled, in the caller's transaction
   async cancel(invoice: SupplierBillingRow): Promise<void> {
     SupplierBillingDomainService.assertNotSelfInvoiceDraft(invoice, 'cancelled');
+    if (
+      invoice.source === SupplierBillingSourceValues.ENTERED &&
+      invoice.documentType === SupplierBillingDocumentTypeValues.CREDIT_NOTE
+    ) {
+      throw new BadRequestException({
+        label: 'Follows Its Invoice',
+        detail: `"${invoice.documentNumber}" credits what is refused on its invoice; keep those lines waiting there instead.`,
+      });
+    }
     await this.repository.update(invoice.id, { status: SupplierBillingStatusValues.CANCELLED });
     this.logger.log(`Cancelled supplier invoice ${invoice.documentNumber} (${invoice.id})`);
   }
@@ -404,6 +471,11 @@ export class SupplierBillingDomainService {
   // their PO line's units, for invoicing them in full
   findInvoiceableGoodsReceiptRows(filter: InvoiceableGoodsReceiptFilter): Promise<InvoiceableGoodsReceiptRow[]> {
     return this.invoiceableRepository.findInvoiceable(filter);
+  }
+
+  // Returns a supplier's order lines at a site whose invoice may come before the goods, with what is left to invoice
+  async findInvoiceableOrderLines(filter: { supplierId: string; siteId: string }): Promise<InvoiceableOrderLineDto[]> {
+    return (await this.invoiceableRepository.findInvoiceableOrderLines(filter)).map(InvoiceableOrderLineDto.from);
   }
 
   // Returns the next number of our self-invoice series
@@ -530,7 +602,13 @@ export class SupplierBillingDomainService {
         detail: `Invoice "${invoice.documentNumber}" is another of our companies' invoice for what it shipped us; it can't be changed here.`,
       });
     }
-    if (invoice.status !== SupplierBillingStatusValues.CANCELLED) return invoice;
+    if (invoice.status !== SupplierBillingStatusValues.CANCELLED) {
+      if (invoice.documentType === SupplierBillingDocumentTypeValues.INVOICE) return invoice;
+      throw new BadRequestException({
+        label: 'Follows Its Invoice',
+        detail: `"${invoice.documentNumber}" follows the invoice it corrects; change it there.`,
+      });
+    }
     throw new BadRequestException({
       label: 'Invoice cancelled',
       detail: `Invoice "${invoice.documentNumber}" is cancelled and can no longer be changed.`,

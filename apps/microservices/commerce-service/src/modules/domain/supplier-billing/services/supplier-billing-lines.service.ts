@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import Decimal from '@vritti/api-sdk/decimal';
 import { BadRequestException, ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
+import _ from '@vritti/api-sdk/lodash';
 import { CurrencyAmountDto, type CurrencyCode, majorToMinor } from '@vritti/api-sdk/money';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
@@ -9,12 +10,16 @@ import {
   GoodsReceiptStatusValues,
   type NewSupplierBillingLine,
   NO_CONTENT_PRICE,
+  PurchaseInvoiceMatchingValues,
+  type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
   type SupplierBilling,
   type SupplierBillingLine,
   type SupplierBillingLineType,
   SupplierBillingLineTypeValues,
   SupplierBillingSourceValues,
   selfInvoiced,
+  supplierInvoiced,
 } from '@/db/schema';
 import { openDutyOf } from '../dto/entity/invoiceable-imports.dto';
 import type { SupplierBillingLineFieldsDto } from '../dto/request/supplier-billing-line-fields.dto';
@@ -28,6 +33,7 @@ import {
   type SupplierBillingLineRow,
   SupplierBillingLinesDomainRepository,
 } from '../repositories/supplier-billing-lines.repository';
+import { splitLine, takeOpen } from './invoice-line-split';
 
 export type InvoiceForLines = Pick<
   SupplierBilling,
@@ -51,6 +57,15 @@ interface LineAmounts {
 }
 
 const NO_IMPORT = { importConsignmentCostId: null, customsDeclarationId: null };
+
+// Purchase orders the supplier does not have, or no longer has
+const NOT_SENT_STATUSES: PurchaseOrderStatus[] = [
+  PurchaseOrderStatusValues.PENDING_APPROVAL,
+  PurchaseOrderStatusValues.APPROVED,
+  PurchaseOrderStatusValues.REJECTED,
+  PurchaseOrderStatusValues.DRAFT,
+  PurchaseOrderStatusValues.CANCELLED,
+];
 
 @Injectable()
 export class SupplierBillingLinesDomainService {
@@ -173,9 +188,12 @@ export class SupplierBillingLinesDomainService {
       return this.prepareDutyReimbursement(invoice, fields, { unitPrice, discountAmount, taxAmount }, excludeLineId);
     }
 
+    if (!fields.goodsReceiptItemId) {
+      return this.prepareAwaitingGoods(invoice, fields, { unitPrice, discountAmount, taxAmount }, options);
+    }
     const goodsReceiptLotId = fields.goodsReceiptLotId ?? null;
     const receipt = await this.invoiceableRepository.findForLine(
-      fields.goodsReceiptItemId as string,
+      fields.goodsReceiptItemId,
       goodsReceiptLotId,
       excludeLineId,
     );
@@ -272,6 +290,200 @@ export class SupplierBillingLinesDomainService {
         lineTotal: grossAmount - discountAmount + taxAmount,
       },
     };
+  }
+
+  // Validates an entered line and works out the lines it is stored as: one, or two when the supplier bills more of a
+  // receipt than came — what was received on the receipt, and the rest on its order line, waiting for the goods
+  async prepareEntered(
+    invoice: InvoiceForLines,
+    fields: SupplierBillingLineFieldsDto,
+    options: PrepareLineOptions = {},
+  ): Promise<PreparedSupplierBillingLine[]> {
+    const isReceipt = fields.lineType === SupplierBillingLineTypeValues.ITEM && !!fields.goodsReceiptItemId;
+    const receipt = isReceipt
+      ? await this.invoiceableRepository.findForLine(
+          fields.goodsReceiptItemId as string,
+          fields.goodsReceiptLotId ?? null,
+          options.excludeLineId,
+        )
+      : undefined;
+    // Goods priced by their content are billed by what the lot holds, so there is no price for what did not come
+    if (!receipt || fields.pricedByContent) return [await this.prepare(invoice, fields, options)];
+    const billed = { invoicedQty: fields.invoicedQty as number, freeQty: fields.freeQty as number };
+    const { taken, left } = takeOpen(billed, SupplierBillingLinesDomainService.openQtyOf(receipt));
+    if (left.invoicedQty === 0 && left.freeQty === 0) return [await this.prepare(invoice, fields, options)];
+
+    const awaiting = await this.prepare(
+      invoice,
+      { ...fields, goodsReceiptItemId: null, goodsReceiptLotId: null },
+      options,
+    );
+    if (taken.invoicedQty === 0 && taken.freeQty === 0) return [awaiting];
+    const primaryPerUnit = new Decimal(receipt.poPrimaryUomQty).div(receipt.poUomQty);
+    const amounts = {
+      unitPrice: awaiting.values.unitPrice,
+      discountAmount: awaiting.values.discountAmount ?? 0n,
+      taxAmount: awaiting.values.taxAmount ?? 0n,
+      lineTotal: awaiting.values.lineTotal,
+    };
+    const [here, later] = splitLine({ ...billed, ...amounts }, [taken, left], primaryPerUnit);
+    // The receipt's own checks run on what it covers
+    await this.prepare(invoice, { ...fields, ...taken, discountAmount: undefined, taxAmount: undefined }, options);
+    return [
+      {
+        label: awaiting.label,
+        values: {
+          ...awaiting.values,
+          ...here,
+          goodsReceiptItemId: receipt.goodsReceiptItemId,
+          goodsReceiptLotId: receipt.goodsReceiptLotId,
+        },
+      },
+      { label: awaiting.label, values: { ...awaiting.values, ...later } },
+    ];
+  }
+
+  // Works out a line billing goods that are not received yet, on an order line of the invoice's supplier, site and
+  // currency: one whose invoice is matched to the order, or of which something was received
+  private async prepareAwaitingGoods(
+    invoice: InvoiceForLines,
+    fields: SupplierBillingLineFieldsDto,
+    { unitPrice, discountAmount, taxAmount }: LineAmounts,
+    { excludeLineId }: PrepareLineOptions,
+  ): Promise<PreparedSupplierBillingLine> {
+    const line = await this.invoiceableRepository.findOrderLine(fields.purchaseOrderItemId as string);
+    if (!line) throw new NotFoundException('Purchase order line item not found.');
+    if (line.poSupplierId !== invoice.supplierId || line.poSiteId !== invoice.siteId || line.fromOwnSite) {
+      throw new BadRequestException({
+        label: 'Different Supplier or Site',
+        detail: `${line.poNumber} is not an order of this invoice's supplier at its site.`,
+        errors: [{ field: 'purchaseOrderItemId', message: 'Another supplier or site' }],
+      });
+    }
+    if (line.poCurrencyCode !== invoice.currencyCode) {
+      throw new BadRequestException({
+        label: 'Different Currency',
+        detail: `${line.poNumber} is in ${line.poCurrencyCode}; this invoice covers only ${invoice.currencyCode} orders.`,
+        errors: [{ field: 'purchaseOrderItemId', message: `Order in ${line.poCurrencyCode}` }],
+      });
+    }
+    if (NOT_SENT_STATUSES.includes(line.poStatus)) {
+      throw new BadRequestException({
+        label: 'Order Not Sent',
+        detail: `${line.poNumber} is not a sent order, so nothing of it is invoiced.`,
+        errors: [{ field: 'purchaseOrderItemId', message: 'Order not sent' }],
+      });
+    }
+    if (!supplierInvoiced(line)) {
+      throw new BadRequestException({
+        label: 'Not Billed Before the Goods',
+        detail: `This line of ${line.poNumber} is billed with its goods or by our self-invoice, so it can't be invoiced before they are received.`,
+        errors: [{ field: 'purchaseOrderItemId', message: 'Billed with its goods' }],
+      });
+    }
+    if (line.contentUnitPrice !== null) {
+      throw new BadRequestException({
+        label: 'Priced by Content',
+        detail: `"${line.inventoryItemName}" is billed by what each batch holds, so it can be invoiced only once received.`,
+        errors: [{ field: 'invoicedQty', message: 'More than received' }],
+      });
+    }
+    const isKept = excludeLineId !== undefined;
+    const isReceived = new Decimal(line.receivedPrimaryQty).gt(0);
+    if (!isKept && !isReceived && line.invoiceMatching === PurchaseInvoiceMatchingValues.GOODS_RECEIPT) {
+      throw new BadRequestException({
+        label: 'Nothing Received Yet',
+        detail: `Invoices of this line of ${line.poNumber} are matched to what is received, and nothing is yet. To enter its invoice first, match it to the order on the purchase order line.`,
+        errors: [{ field: 'purchaseOrderItemId', message: 'Nothing received' }],
+      });
+    }
+    const invoicedQty = fields.invoicedQty as number;
+    const freeQty = fields.freeQty as number;
+    const primaryPerUnit = new Decimal(line.poPrimaryUomQty).div(line.poUomQty);
+    const primaryOf = (quantity: number) =>
+      primaryPerUnit.times(quantity).toDecimalPlaces(3, Decimal.ROUND_HALF_UP).toNumber();
+    const grossAmount = amountOf(unitPrice, invoicedQty);
+    this.assertDiscountWithinGross(grossAmount, discountAmount);
+    return {
+      label: line.inventoryItemName ?? 'Item',
+      values: {
+        lineType: SupplierBillingLineTypeValues.ITEM,
+        purchaseOrderItemId: line.purchaseOrderItemId,
+        goodsReceiptItemId: null,
+        goodsReceiptLotId: null,
+        deliveryCostReceiptId: null,
+        ...NO_IMPORT,
+        inventoryItemId: line.inventoryItemId,
+        uomId: line.uomId,
+        invoicedQty,
+        freeQty,
+        invoicedPrimaryQty: primaryOf(invoicedQty),
+        freePrimaryQty: primaryOf(freeQty),
+        description: fields.description ?? null,
+        ...NO_CONTENT_PRICE,
+        contentQty: null,
+        unitPrice,
+        discountAmount,
+        taxAmount,
+        lineTotal: grossAmount - discountAmount + taxAmount,
+      },
+    };
+  }
+
+  // Refuses what a line bills of goods not received, or takes that back; the invoice keeps the line as printed
+  async setRefused(invoice: InvoiceForLines, line: SupplierBillingLine, isRefused: boolean): Promise<void> {
+    if (line.lineType !== SupplierBillingLineTypeValues.ITEM || line.goodsReceiptItemId !== null) {
+      throw new BadRequestException({
+        label: 'Goods Received',
+        detail: 'Only what is billed and not received can be refused. Change the quantity of a line whose goods came.',
+      });
+    }
+    await this.repository.update(line.id, { isRefused });
+    this.logger.log(`${isRefused ? 'Refused' : 'Kept'} line ${line.id} on supplier invoice ${invoice.documentNumber}`);
+  }
+
+  // Returns the lines of live supplier invoices billing goods of the given order lines before they were received
+  findAwaitingGoods(purchaseOrderItemIds: string[]): Promise<SupplierBillingLine[]> {
+    return this.repository.findAwaitingGoods(_.uniq(purchaseOrderItemIds));
+  }
+
+  // Puts lines billing goods before they came on the receipt lots that brought them, oldest line first, each lot for what
+  // is open of it, in the caller's transaction; what still did not come stays waiting on a line of its own
+  async matchToReceipts(lines: SupplierBillingLine[], receipts: InvoiceableGoodsReceiptRow[]): Promise<void> {
+    const open = new Map(
+      receipts.map((receipt) => [receipt, SupplierBillingLinesDomainService.openQtyOf(receipt)] as const),
+    );
+    for (const line of lines) {
+      let left = { invoicedQty: line.invoicedQty as number, freeQty: line.freeQty as number };
+      const billed = left;
+      const matched: { receipt: InvoiceableGoodsReceiptRow; taken: typeof left }[] = [];
+      for (const receipt of receipts.filter((row) => row.purchaseOrderItemId === line.purchaseOrderItemId)) {
+        const openQty = open.get(receipt) as Decimal;
+        const { taken, left: rest } = takeOpen(left, openQty);
+        if (taken.invoicedQty === 0 && taken.freeQty === 0) continue;
+        matched.push({ receipt, taken });
+        open.set(receipt, openQty.minus(taken.invoicedQty).minus(taken.freeQty));
+        left = rest;
+      }
+      if (matched.length === 0) continue;
+      const isWaiting = left.invoicedQty > 0 || left.freeQty > 0;
+      const [{ receipt: sample }] = matched;
+      const parts = splitLine(
+        { ...line, ...billed },
+        [...matched.map(({ taken }) => taken), ...(isWaiting ? [left] : [])],
+        new Decimal(sample.poPrimaryUomQty).div(sample.poUomQty),
+      );
+      const { id, createdAt: _createdAt, updatedAt: _updatedAt, organizationId: _organizationId, ...kept } = line;
+      const rows = parts.map((part, index) => ({
+        ...kept,
+        ...part,
+        goodsReceiptItemId: matched[index]?.receipt.goodsReceiptItemId ?? null,
+        goodsReceiptLotId: matched[index]?.receipt.goodsReceiptLotId ?? null,
+      }));
+      await this.repository.update(id, rows[0]);
+      if (rows.length > 1) await this.repository.createMany(rows.slice(1));
+      this.logger.log(`Matched line ${id} billing goods in advance to ${matched.length} receipt lots`);
+    }
   }
 
   // Returns an invoice's lines with the item, units, order, receipt lot and delivery cost they name, in entry order

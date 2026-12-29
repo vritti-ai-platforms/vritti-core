@@ -1,4 +1,4 @@
-import { PurchaseLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
+import { PurchaseOrderLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -18,7 +18,7 @@ export class PurchaseOrderItemPriceStepResponseDto {
   @ApiProperty() isTax: boolean;
 }
 
-export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDto {
+export class PurchaseOrderItemResponseDto extends PurchaseOrderLineControlsResponseDto {
   @ApiProperty({ description: 'Purchase order item ID' })
   id: string;
 
@@ -134,7 +134,13 @@ export class PurchaseOrderItemResponseDto extends PurchaseLineControlsResponseDt
   @ApiProperty({ description: 'Ordered + free − cancelled, in primary units' })
   duePrimaryQty: number;
 
-  @ApiProperty({ description: 'Due − received, never below 0, in primary units' })
+  @ApiProperty({ description: 'Whether nothing more is expected of the line; goods that still come can be received' })
+  deliveryCompleted: boolean;
+
+  @ApiProperty({ description: 'Whether no more invoices are expected of the line' })
+  finalInvoice: boolean;
+
+  @ApiProperty({ description: 'Due − received, never below 0 and 0 once its delivery is completed, in primary units' })
   openToReceivePrimaryQty: number;
 
   @ApiProperty({ description: 'Received − returned − invoiced, never below 0, in primary units' })

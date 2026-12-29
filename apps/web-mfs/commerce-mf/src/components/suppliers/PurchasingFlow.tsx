@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type React from 'react';
 import { Fragment } from 'react';
+import { PURCHASE_INVOICE_MATCHING_LABELS } from '@/schemas/purchase-controls';
 import { type PurchaseFlowStep, PurchaseFlowStepValues, purchaseFlowStepConfig } from '@/schemas/purchases';
 import type { SupplierPurchasingTerms } from '@/schemas/supplier-terms';
 
@@ -71,10 +72,29 @@ export const PurchasingFlow: React.FC<PurchasingFlowProps> = ({ purchasing }) =>
         type="string"
         value={purchasing.qualityCheckEnabled ? "In each site's quarantine" : 'Off'}
       />
+      {!fromOwnSite && (
+        <>
+          <DetailField
+            label="Short Delivery Accepted"
+            type="string"
+            value={percent(purchasing.underDeliveryTolerancePct)}
+          />
+          <DetailField
+            label="Extra Delivery Accepted"
+            type="string"
+            value={purchasing.unlimitedOverDelivery ? 'Any quantity' : percent(purchasing.overDeliveryTolerancePct)}
+          />
+        </>
+      )}
     </>
   );
   const tolerances = (
     <>
+      <DetailField
+        label="Matched To"
+        type="string"
+        value={PURCHASE_INVOICE_MATCHING_LABELS[purchasing.invoiceMatching]}
+      />
       <DetailField label="Price Tolerance" type="string" value={percent(purchasing.priceTolerancePct)} />
       <DetailField
         label="Estimated Price Tolerance"

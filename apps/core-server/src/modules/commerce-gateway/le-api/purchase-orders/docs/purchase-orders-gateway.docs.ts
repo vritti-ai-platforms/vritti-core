@@ -14,6 +14,7 @@ import { ReceivePurchaseOrderDto } from '@commerce/purchase-orders/dto/request/r
 import { RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import { SetPurchaseOrderItemControlsDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-item-controls.dto';
 import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
@@ -255,6 +256,26 @@ export function ApiUpdateItem() {
   );
 }
 
+export function ApiSetItemControls() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Change how a purchase order line is delivered and invoiced',
+      description:
+        'Sets how far the delivery of the line may stray from what is ordered, whether more of it or more invoices of it are expected, and what its supplier invoice is matched to. Fields left out stay as they are.',
+    }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiParam({ name: 'itemId', description: 'Purchase order line ID' }),
+    ApiBody({ type: SetPurchaseOrderItemControlsDto }),
+    ApiResponse({ status: 200, description: 'Delivery and invoice controls updated.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The order is to one of our own sites, whose lines keep no controls.' }),
+    ApiResponse({ status: 404, description: 'Purchase order line not found.' }),
+    ApiResponse({
+      status: 409,
+      description: 'The order is cancelled, or not sent yet and its delivery or invoices are completed.',
+    }),
+  );
+}
+
 export function ApiRemoveItem() {
   return applyDecorators(
     ApiOperation({
@@ -396,7 +417,7 @@ export function ApiCompleteDelivery() {
     ApiOperation({
       summary: 'Mark a purchase order delivery completed',
       description:
-        'Marks a confirmed order delivery completed: every line cancels what is still open to receive and the receipt and invoice statuses are recomputed; no further receipts are expected.',
+        'Marks a confirmed order delivery completed. To an outside supplier every line expects no more goods, though what still comes can be received; to one of our own sites every line cancels what is still open to receive.',
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
     ApiResponse({ status: 200, description: 'Purchase order delivery completed.', type: SuccessResponseDto }),
@@ -565,12 +586,16 @@ export function ApiCancelScheduleLine() {
     ApiOperation({
       summary: 'Cancel a schedule line',
       description:
-        "Cancels what a schedule line of an order past its draft still has open, so its purchase's allocation is ready to order again; an order left with nothing open is cancelled or marked delivery completed.",
+        "Cancels what a schedule line of an order to one of our own sites, past its draft, still has open, so its purchase's allocation is ready to order again; an order left with nothing open is cancelled or marked delivery completed.",
     }),
     ...SCHEDULE_LINE_PARAMS,
     ApiResponse({ status: 200, description: 'Schedule line cancelled.', type: SuccessResponseDto }),
     ApiResponse({ status: 404, description: 'Schedule line not found on the purchase order line.' }),
-    ApiResponse({ status: 409, description: 'The order is a draft, or nothing is open on the schedule line.' }),
+    ApiResponse({
+      status: 409,
+      description:
+        'The order is a draft or to an outside supplier, whose delivery is marked completed instead, or nothing is open on the schedule line.',
+    }),
   );
 }
 

@@ -30,6 +30,7 @@ import type {
   RejectPurchaseOrderPayload,
   SendPurchaseOrderEmailPayload,
   SetPurchaseOrderConversionRatePayload,
+  SetPurchaseOrderItemControlsPayload,
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
   UpdatePurchaseOrderStatusPayload,
@@ -88,6 +89,7 @@ export type UsePurchaseOrderScheduleLines = (
 export type UseCreatePurchaseOrder = Mutation<CreateResponse<PurchaseOrderData>, CreatePurchaseOrderPayload>;
 export type UseAddPurchaseOrderItem = Mutation<CreateResponse<CreatedPurchaseOrderItem>, AddPurchaseOrderItemPayload>;
 export type UseUpdatePurchaseOrderItem = Mutation<SuccessResponse, UpdatePurchaseOrderItemPayload>;
+export type UseSetPurchaseOrderItemControls = Mutation<SuccessResponse, SetPurchaseOrderItemControlsPayload>;
 export type UseRemovePurchaseOrderItem = Mutation<SuccessResponse, PurchaseOrderItemRef>;
 export type UsePurchaseOrderDeliveryCosts = (id: string) => {
   data: PurchaseOrderDeliveryCosts | undefined;

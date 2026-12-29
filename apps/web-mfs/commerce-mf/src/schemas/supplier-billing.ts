@@ -53,18 +53,27 @@ export const SUPPLIER_BILLING_SOURCE_LABELS: Record<SupplierBillingSource, strin
   INTERCOMPANY: 'Intercompany',
 };
 
-// Why an invoice's header and lines can't be changed: cancelled, or made with another of our companies' customer invoice
-export function editBlockedTip(invoice: { source: SupplierBillingSource }): string {
-  return invoice.source === SupplierBillingSourceValues.INTERCOMPANY
-    ? 'It was made with the customer invoice of a stock transfer from another of our companies, which corrects it'
-    : 'A cancelled invoice cannot be changed';
+const FOLLOWS_INVOICE_TIP = 'It credits what is refused on its invoice and follows it; change the lines there';
+
+type BlockableDocument = { source: SupplierBillingSource; documentType: SupplierBillingDocumentType };
+
+// Why an invoice's header and lines can't be changed: cancelled, made with another of our companies' customer invoice, or
+// a credit note that follows its invoice
+export function editBlockedTip(invoice: BlockableDocument): string {
+  if (invoice.source === SupplierBillingSourceValues.INTERCOMPANY) {
+    return 'It was made with the customer invoice of a stock transfer from another of our companies, which corrects it';
+  }
+  if (invoice.documentType === SupplierBillingDocumentTypeValues.CREDIT_NOTE) return FOLLOWS_INVOICE_TIP;
+  return 'A cancelled invoice cannot be changed';
 }
 
 // Why an invoice can't be cancelled
-export function cancelBlockedTip(invoice: { source: SupplierBillingSource }): string {
-  return invoice.source === SupplierBillingSourceValues.INTERCOMPANY
-    ? 'It was made with the customer invoice of a stock transfer from another of our companies; a credit note or a reversed issue there corrects it'
-    : 'A self-invoice draft is the only bill of its receipts — correct its lines and post it';
+export function cancelBlockedTip(invoice: BlockableDocument): string {
+  if (invoice.source === SupplierBillingSourceValues.INTERCOMPANY) {
+    return 'It was made with the customer invoice of a stock transfer from another of our companies; a credit note or a reversed issue there corrects it';
+  }
+  if (invoice.documentType === SupplierBillingDocumentTypeValues.CREDIT_NOTE) return FOLLOWS_INVOICE_TIP;
+  return 'A self-invoice draft is the only bill of its receipts — correct its lines and post it';
 }
 
 export type SupplierBillingPaymentStatus = 'UNPAID' | 'PARTIAL' | 'PAID';
@@ -188,16 +197,22 @@ export function invoiceableGoodsReceiptKey(receipt: {
   return receipt.goodsReceiptLotId ?? receipt.goodsReceiptItemId ?? undefined;
 }
 
-// A received batch is picked by `receiptKey`, which fills the order line, receipt item and lot it stands for;
-// `findReceipt` resolves it, so invoiced and free together stay within what is left to invoice of it
+// The key an order line billed before its goods come is picked by
+export function awaitingOrderLineKey(purchaseOrderItemId: string): string {
+  return `order:${purchaseOrderItemId}`;
+}
+
+// A received batch is picked by `receiptKey`, which fills the order line, receipt item and lot it stands for; an order
+// line whose goods are still to come has neither. More than was received may be billed, except of a batch priced by its
+// content, which `findReceipt` resolves
 export function buildSupplierBillingItemLineSchema(
   findReceipt: (receiptKey: string) => InvoiceableGoodsReceipt | undefined,
 ) {
   return z
     .object({
-      receiptKey: z.string({ error: 'Received batch is required' }).min(1, 'Received batch is required'),
-      purchaseOrderItemId: z.uuid('Received batch is required'),
-      goodsReceiptItemId: z.uuid('Received batch is required'),
+      receiptKey: z.string({ error: 'Pick what is billed' }).min(1, 'Pick what is billed'),
+      purchaseOrderItemId: z.uuid('Pick what is billed'),
+      goodsReceiptItemId: z.uuid().nullish(),
       goodsReceiptLotId: z.uuid().nullish(),
       invoicedQty: zodNumericField({
         required: 'Invoiced quantity is required',
@@ -211,11 +226,11 @@ export function buildSupplierBillingItemLineSchema(
     })
     .superRefine((data, ctx) => {
       const receipt = findReceipt(data.receiptKey);
-      if (!receipt || !new Decimal(data.invoicedQty).plus(data.freeQty).gt(receipt.openQty)) return;
+      if (!receipt?.contentPrice || !new Decimal(data.invoicedQty).plus(data.freeQty).gt(receipt.openQty)) return;
       ctx.addIssue({
         code: 'custom',
         path: ['invoicedQty'],
-        message: `Invoiced and free together cannot exceed what is left to invoice (${receipt.openQty}).`,
+        message: `Only ${receipt.openQty} was received, and it is billed by what it holds.`,
       });
     });
 }
@@ -299,6 +314,9 @@ export interface SupplierBillingLine {
   goodsReceiptId: string | null;
   grNumber: string | null;
   goodsReceiptLotId: string | null;
+  // Whether it bills goods that are not received yet, and whether we refused to pay for them
+  isAwaitingGoods: boolean;
+  isRefused: boolean;
   // What a delivery cost line settles of what a goods receipt took, and whether it is freight, insurance or customs
   deliveryCostReceiptId: string | null;
   deliveryCostCategory: DeliveryCostCategory | null;
@@ -385,6 +403,9 @@ export interface SupplierBilling {
 export interface SupplierBillingDetail extends SupplierBilling {
   lines: SupplierBillingLine[];
   holds: SupplierBillingHold[];
+  // What it bills of goods not received that we refused, and its total less that
+  refusedAmount: CurrencyValue;
+  payableAmount: CurrencyValue;
 }
 
 export interface InvoiceableGoodsReceipt {
@@ -412,6 +433,21 @@ export interface InvoiceableGoodsReceipt {
   openPrimaryQty: number;
   openQty: number;
   display: Record<'acceptedPrimaryQty' | 'invoicedPrimaryQty' | 'openPrimaryQty', DisplayQuantity | null>;
+}
+
+// An order line that can be billed before its goods come, with what no invoice bills of it yet
+export interface InvoiceableOrderLine {
+  purchaseOrderItemId: string;
+  purchaseOrderId: string;
+  poNumber: string;
+  inventoryItemId: string;
+  inventoryItemName: string;
+  uomId: string;
+  uomSymbol: string;
+  primaryUomSymbol: string;
+  poUnitPrice: CurrencyValue;
+  openPrimaryQty: number;
+  openQty: number;
 }
 
 export interface InvoiceableGoodsReceiptsParams {
@@ -453,7 +489,8 @@ interface SupplierBillingLineAmounts {
 export interface SupplierBillingItemLinePayload extends SupplierBillingLineAmounts {
   lineType: 'ITEM';
   purchaseOrderItemId: string;
-  goodsReceiptItemId: string;
+  // None for goods billed before they come
+  goodsReceiptItemId: string | null;
   goodsReceiptLotId: string | null;
   invoicedQty: number;
   freeQty: number;
@@ -517,6 +554,12 @@ export interface UpdateSupplierBillingLineVars {
   invoice: SupplierBillingRef;
   lineId: string;
   data: SupplierBillingLinePayload;
+}
+
+export interface RefuseSupplierBillingLineVars {
+  invoice: SupplierBillingRef;
+  lineId: string;
+  isRefused: boolean;
 }
 
 export interface RemoveSupplierBillingLineVars {

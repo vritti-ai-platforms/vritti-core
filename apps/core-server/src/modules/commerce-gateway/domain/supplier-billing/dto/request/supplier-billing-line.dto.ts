@@ -29,10 +29,15 @@ export class SupplierBillingLineDto {
   @IsUUID('7')
   purchaseOrderItemId?: string;
 
-  @ApiPropertyOptional({ description: 'Posted receipt item of that order line invoiced; required for an ITEM line' })
-  @ValidateIf((line: SupplierBillingLineDto) => line.lineType === 'ITEM')
+  @ApiPropertyOptional({
+    description:
+      'Posted receipt item of that order line invoiced; none for goods billed before they are received. What a line bills beyond the receipt is kept on a line of its own, waiting for the goods',
+    type: String,
+    nullable: true,
+  })
+  @IsOptional()
   @IsUUID('7')
-  goodsReceiptItemId?: string;
+  goodsReceiptItemId?: string | null;
 
   @ApiPropertyOptional({
     description: 'Receipt lot invoiced; required when the receipt item has lots',

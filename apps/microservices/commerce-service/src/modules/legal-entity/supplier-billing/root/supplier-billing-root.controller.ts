@@ -1,5 +1,6 @@
 import type { InvoiceableDeliveryCostDto } from '@domain/supplier-billing/dto/entity/invoiceable-delivery-cost.dto';
 import type { InvoiceableImportsDto } from '@domain/supplier-billing/dto/entity/invoiceable-imports.dto';
+import type { InvoiceableOrderLineDto } from '@domain/supplier-billing/dto/entity/invoiceable-order-line.dto';
 import type {
   SupplierBillingDetailDto,
   SupplierBillingDto,
@@ -7,6 +8,7 @@ import type {
 import type { SupplierBillingCountsDto } from '@domain/supplier-billing/dto/entity/supplier-billing-counts.dto';
 import { LeCreateSupplierBillingDto } from '@domain/supplier-billing/dto/request/le-create-supplier-billing.dto';
 import { LeInvoiceableGoodsReceiptsQueryDto } from '@domain/supplier-billing/dto/request/le-invoiceable-goods-receipts-query.dto';
+import { LeInvoiceableOrderLinesQueryDto } from '@domain/supplier-billing/dto/request/le-invoiceable-order-lines-query.dto';
 import { UpdateSupplierBillingDto } from '@domain/supplier-billing/dto/request/update-supplier-billing.dto';
 import { SupplierBillingDomainService } from '@domain/supplier-billing/services/supplier-billing.service';
 import { assertServingPurchasingOrg } from '@domain/supplier-item-prices/price-workspace';
@@ -103,6 +105,15 @@ export class LeSupplierBillingRootController {
       `le.supplierBilling.invoiceableGoodsReceipts — supplierId: ${query.supplierId}, site: ${query.siteId}`,
     );
     return this.service.findInvoiceableGoodsReceipts(query, leCurrencyCode);
+  }
+
+  // Returns a supplier's order lines whose invoice may come before the goods, for the invoice line picker
+  @MessagePattern({ cmd: 'le.supplierBilling.invoiceableOrderLines' })
+  invoiceableOrderLines(@Payload() query: LeInvoiceableOrderLinesQueryDto): Promise<InvoiceableOrderLineDto[]> {
+    this.logger.log(
+      `le.supplierBilling.invoiceableOrderLines — supplierId: ${query.supplierId}, site: ${query.siteId}`,
+    );
+    return this.invoicesService.findInvoiceableOrderLines(query);
   }
 
   // Returns what goods receipts took of freight, insurance and customs that an invoice can settle, for its line picker

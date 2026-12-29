@@ -294,6 +294,25 @@ settings that do not depend on each other, as SAP keeps them. An order copies `o
 - **Ordering** (`ordering`: ORDER_REQUIRED, RECEIPT_WITHOUT_ORDER_ALLOWED). Goods received with no order still get a
   purchase order made behind them, and have nothing to confirm (`supplier_po_enrollments_controls_chk`).
 
+**Delivery and invoice controls** sit beside them, as on SAP's order item. The buying terms hold the defaults; a supplier
+item's purchasing data (`supplier_item_purchasing_data`, the site's own first, then every site) overrides the delivery
+limits; each order line keeps its own and may change them while the order is live
+(`PurchaseOrderItemsDomainService.setControls`). An order to one of our own sites keeps none.
+
+- **Delivery limits** (`under_delivery_tolerance_pct`, `over_delivery_tolerance_pct`, `unlimited_over_delivery`): posting a
+  receipt of more than the line accepts is refused. The maths is in `db/schema/purchase-deliveries.ts` — never
+  re-implement it.
+- **Delivery completed** (`delivery_completed`): nothing more is expected and nothing counts as on order; goods that still
+  come can be received, and what is short does not go back to the purchase. A receipt item sets it by `delivery_completion`
+  (AUTOMATIC within the limit, COMPLETED, MORE_EXPECTED). Cancelling open quantity is only for orders to our own sites.
+- **Invoice matching** (`invoice_matching`): GOODS_RECEIPT, or PURCHASE_ORDER so the invoice may be entered before the
+  goods. **Final invoice** (`final_invoice`): no more invoices are expected.
+- **An invoice is entered as printed.** What it bills beyond what came is kept on a line with no receipt
+  (`prepareEntered`), which holds payment (QTY_NOT_RECEIVED) and never touches stock. It either waits — a later receipt
+  matches it (`matchAwaitingGoods`) — or is refused (`is_refused`): the invoice posts at its printed total and a credit
+  note, kept in step by `syncRefusalCredit`, takes the refused lines off what is owed. Sums of what is invoiced leave
+  refused lines out. A price by content can't be billed beyond what came. A hold blocks payment, never posting.
+
 **One of our own sites is not a setting**: it follows from `suppliers.supplying_site_id`, takes none of the three (the
 API refuses them) and is always ordered, shipped and received. Ask the helpers in `db/schema/purchase-controls.ts`
 (`purchaseWayOf`, `ordersFirst`, `invoicedWithGoods`, `selfInvoiced`, `purchaseFlowSteps`, …) — never compare the

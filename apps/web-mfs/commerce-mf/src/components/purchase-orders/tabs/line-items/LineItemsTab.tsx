@@ -16,7 +16,18 @@ import type { DisplayQuantity } from '@vritti/quantum-ui/format';
 import { useDialog, useFormatters } from '@vritti/quantum-ui/hooks';
 import { IssuesIndicator } from '@vritti/quantum-ui/IssuesIndicator';
 import { Tooltip } from '@vritti/quantum-ui/Tooltip';
-import { Boxes, CalendarClock, ClipboardList, ListTree, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Boxes,
+  CalendarClock,
+  ClipboardList,
+  ListTree,
+  PackageCheck,
+  PackageOpen,
+  Pencil,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import type React from 'react';
 import { useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -24,6 +35,7 @@ import { PriceSteps } from '@/components/prices/PriceSteps';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import {
   PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICE_MATCHING_LABELS,
   PURCHASE_INVOICING_LABELS,
   PurchaseInvoicingValues,
 } from '@/schemas/purchase-controls';
@@ -43,7 +55,9 @@ import { ExpectedDeliveryCell } from '../../ExpectedDeliveryCell';
 import { OTHER_GROUP_ORDER_TIP } from '../../otherGroup';
 import { TaxDateCell } from '../../TaxDateCell';
 import { AddPurchaseOrderItemDialog } from './forms/AddPurchaseOrderItemDialog';
+import { PurchaseOrderItemControlsDialog } from './forms/PurchaseOrderItemControlsDialog';
 import { UpdatePurchaseOrderItemDialog } from './forms/UpdatePurchaseOrderItemDialog';
+import { completionLockedReason, controlsLockedReason, deliveryLimitsText } from './lineControls';
 import { lineIssuesSummary, purchaseOrderLineIssues } from './problems/purchaseOrderLineIssues';
 import { ScheduleLinesDialog } from './ScheduleLinesDialog';
 
@@ -123,6 +137,9 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
     enabled: purchaseOrder.supplyingSiteId !== null,
   });
   const removeItemMutation = binding.useRemoveItem();
+  const setControlsMutation = binding.useSetItemControls();
+  const controlsLocked = controlsLockedReason(purchaseOrder);
+  const completionLocked = completionLockedReason(purchaseOrder);
   const isOnlyLine = itemsTableQuery.data?.count === 1;
 
   const problemsByLine = useMemo(
@@ -187,7 +204,10 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                   </span>
                 )}
               </span>
-              {row.original.cancelledPrimaryQty > 0 && <Badge variant="secondary">Delivery completed</Badge>}
+              {(row.original.deliveryCompleted || row.original.cancelledPrimaryQty > 0) && (
+                <Badge variant="secondary">Delivery completed</Badge>
+              )}
+              {row.original.finalInvoice && <Badge variant="secondary">Final invoice</Badge>}
               <IssuesIndicator
                 issues={issues}
                 title={row.original.inventoryItemName}
@@ -424,6 +444,28 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                     </span>
                   ),
                 },
+                {
+                  id: 'deliveryLimits',
+                  header: 'Quantity Accepted',
+                  size: 160,
+                  enableSorting: false,
+                  cell: ({ row }) => <StringCell value={deliveryLimitsText(row.original)} />,
+                },
+                {
+                  accessorKey: 'invoiceMatching',
+                  header: 'Invoice Matched To',
+                  size: 150,
+                  enableSorting: false,
+                  cell: ({ row }) => (
+                    <StringCell
+                      value={
+                        row.original.invoicing === PurchaseInvoicingValues.SUPPLIER_INVOICE
+                          ? PURCHASE_INVOICE_MATCHING_LABELS[row.original.invoiceMatching]
+                          : null
+                      }
+                    />
+                  ),
+                },
               ],
             } satisfies ColumnDef<PurchaseOrderItemData>,
           ]
@@ -496,6 +538,56 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
                 },
               },
               {
+                id: 'controls',
+                icon: SlidersHorizontal,
+                label: 'Delivery and Invoice',
+                hidden: binding.receiveOnly || purchaseOrder.supplyingSiteId !== null,
+                permission: permissions.edit,
+                disabled: controlsLocked !== undefined,
+                disabledTip: controlsLocked,
+                dialog: {
+                  title: 'Delivery and Invoice',
+                  description: `How ${row.original.inventoryItemName} is delivered and invoiced on ${purchaseOrder.poNumber}.`,
+                  className: 'max-w-2xl',
+                  content: (close) => (
+                    <PurchaseOrderItemControlsDialog
+                      binding={binding}
+                      purchaseOrder={purchaseOrder}
+                      item={row.original}
+                      onSuccess={close}
+                      onCancel={close}
+                    />
+                  ),
+                },
+              },
+              {
+                id: 'delivery-completed',
+                icon: row.original.deliveryCompleted ? PackageOpen : PackageCheck,
+                label: row.original.deliveryCompleted ? 'Expect More Goods' : 'Mark Delivery Completed',
+                hidden: binding.receiveOnly || purchaseOrder.supplyingSiteId !== null,
+                permission: permissions.edit,
+                disabled: completionLocked !== undefined,
+                disabledTip: completionLocked,
+                confirm: row.original.deliveryCompleted
+                  ? {
+                      title: `Expect more ${row.original.inventoryItemName}?`,
+                      description: `What is still short counts as on its way again on ${purchaseOrder.poNumber}.`,
+                      confirmLabel: 'Expect More Goods',
+                    }
+                  : {
+                      title: `Is the delivery of ${row.original.inventoryItemName} complete?`,
+                      description:
+                        'No more goods are expected for this line. Goods that still come can be received, and what is short does not go back to its purchase.',
+                      confirmLabel: 'Mark Delivery Completed',
+                    },
+                onClick: () =>
+                  setControlsMutation.mutateAsync({
+                    id: purchaseOrderId,
+                    itemId: row.original.id,
+                    deliveryCompleted: !row.original.deliveryCompleted,
+                  }),
+              },
+              {
                 id: 'remove',
                 icon: Trash2,
                 label: 'Remove',
@@ -535,6 +627,9 @@ export const LineItemsTab: React.FC<LineItemsTabProps> = ({ binding, purchaseOrd
       openProblemDocument,
       purchaseOrderId,
       removeItemMutation.mutateAsync,
+      setControlsMutation.mutateAsync,
+      controlsLocked,
+      completionLocked,
     ],
   );
 

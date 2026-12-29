@@ -1,6 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { aliasedTable, and, asc, eq, exists, getColumns, gt, ne, or, sql } from '@vritti/api-sdk/drizzle-orm';
+import {
+  aliasedTable,
+  and,
+  asc,
+  eq,
+  exists,
+  getColumns,
+  gt,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from '@vritti/api-sdk/drizzle-orm';
 import {
   type BilledCostCategory,
   contentUomSymbolOf,
@@ -17,8 +30,12 @@ import {
   purchaseOrderItemDeliveryCosts,
   purchaseOrderItems,
   purchaseOrders,
+  SupplierBillingDocumentTypeValues,
   type SupplierBillingLine,
   SupplierBillingLineTypeValues,
+  SupplierBillingSourceValues,
+  SupplierBillingStatusValues,
+  supplierBilling,
   supplierBillingLines,
   uom,
 } from '@/db/schema';
@@ -130,7 +147,7 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
     return this.findById(id, { where: eq(supplierBillingLines.supplierBillingId, supplierBillingId) });
   }
 
-  // Returns the PO line and invoiced + free primary quantities of each item line of an invoice
+  // Returns the PO line and invoiced + free primary quantities of each item line of an invoice we accepted
   findInvoicing(supplierBillingId: string): Promise<SupplierBillingLineInvoicing[]> {
     return this.db
       .select({
@@ -143,8 +160,36 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
         and(
           eq(supplierBillingLines.supplierBillingId, supplierBillingId),
           eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
+          eq(supplierBillingLines.isRefused, false),
         ),
       );
+  }
+
+  // Returns the lines of live supplier invoices billing goods of the given order lines before they were received, which
+  // we did not refuse, oldest first; what another of our companies bills is matched to nothing
+  findAwaitingGoods(purchaseOrderItemIds: string[]): Promise<SupplierBillingLine[]> {
+    if (purchaseOrderItemIds.length === 0) return Promise.resolve([]);
+    return this.db
+      .select(getColumns(supplierBillingLines))
+      .from(supplierBillingLines)
+      .innerJoin(supplierBilling, eq(supplierBilling.id, supplierBillingLines.supplierBillingId))
+      .where(
+        and(
+          inArray(supplierBillingLines.purchaseOrderItemId, purchaseOrderItemIds),
+          eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
+          isNull(supplierBillingLines.goodsReceiptItemId),
+          eq(supplierBillingLines.isRefused, false),
+          eq(supplierBilling.source, SupplierBillingSourceValues.ENTERED),
+          eq(supplierBilling.documentType, SupplierBillingDocumentTypeValues.INVOICE),
+          ne(supplierBilling.status, SupplierBillingStatusValues.CANCELLED),
+        ),
+      )
+      .orderBy(asc(supplierBillingLines.createdAt));
+  }
+
+  // Returns the lines of an invoice billed but refused
+  findRefused(supplierBillingId: string): Promise<SupplierBillingLine[]> {
+    return this.findMany({ where: { supplierBillingId, isRefused: true } });
   }
 
   // What a goods receipt took of a delivery cost, with the order and receipt it is on

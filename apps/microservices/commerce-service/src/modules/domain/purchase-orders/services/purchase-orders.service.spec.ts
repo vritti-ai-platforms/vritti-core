@@ -16,6 +16,8 @@ const line = (counters: Partial<PurchaseOrderLineCounters> = {}): PurchaseOrderL
   invoicedPrimaryQty: 0,
   returnedPrimaryQty: 0,
   cancelledPrimaryQty: 0,
+  deliveryCompleted: false,
+  finalInvoice: false,
   ...counters,
 });
 

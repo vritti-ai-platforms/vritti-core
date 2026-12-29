@@ -1,4 +1,5 @@
-import { IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsPositive, IsUUID, Min } from 'class-validator';
+import { type ReceiptDeliveryCompletion, ReceiptDeliveryCompletionValues } from '@/db/schema';
 
 export class UpdateGoodsReceiptItemDto {
   @IsUUID('7')
@@ -22,4 +23,9 @@ export class UpdateGoodsReceiptItemDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @Min(0)
   writtenOffQuantity?: number;
+
+  // Whether it completes the order line's delivery: by the line's short delivery tolerance unless said
+  @IsOptional()
+  @IsIn(Object.values(ReceiptDeliveryCompletionValues))
+  deliveryCompletion?: ReceiptDeliveryCompletion;
 }

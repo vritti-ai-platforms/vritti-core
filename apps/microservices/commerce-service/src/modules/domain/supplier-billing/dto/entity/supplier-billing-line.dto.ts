@@ -1,6 +1,6 @@
 import { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { BilledCostCategory, SupplierBillingLineType } from '@/db/schema';
+import { type BilledCostCategory, type SupplierBillingLineType, SupplierBillingLineTypeValues } from '@/db/schema';
 import type { SupplierBillingLineRow } from '../../repositories/supplier-billing-lines.repository';
 import type { SupplierBillingHoldDto } from './supplier-billing-hold.dto';
 
@@ -44,6 +44,9 @@ export class SupplierBillingLineDto {
   discountAmount: CurrencyAmountDto;
   taxAmount: CurrencyAmountDto;
   lineTotal: CurrencyAmountDto;
+  // Whether it bills goods that are not received yet, and whether we refused it
+  isAwaitingGoods: boolean;
+  isRefused: boolean;
   varianceAmount: CurrencyAmountDto;
   holds: SupplierBillingHoldDto[];
 
@@ -91,6 +94,8 @@ export class SupplierBillingLineDto {
     dto.discountAmount = CurrencyAmountDto.from(row.discountAmount, currencyCode);
     dto.taxAmount = CurrencyAmountDto.from(row.taxAmount, currencyCode);
     dto.lineTotal = CurrencyAmountDto.from(row.lineTotal, currencyCode);
+    dto.isAwaitingGoods = row.lineType === SupplierBillingLineTypeValues.ITEM && row.goodsReceiptItemId === null;
+    dto.isRefused = row.isRefused;
     dto.varianceAmount = CurrencyAmountDto.from(row.varianceAmount, leCurrencyCode);
     dto.holds = holds;
     return dto;

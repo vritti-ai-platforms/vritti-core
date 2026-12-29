@@ -338,6 +338,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
       findSupplierControls: jest
         .fn()
         .mockResolvedValue({ confirmation: 'ORDER_CONFIRMATION', invoicing: 'SELF_INVOICING' }),
+      findItemTolerances: jest.fn().mockResolvedValue([]),
       create,
       update,
     };
@@ -488,5 +489,86 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
       uomQty: 20,
       primaryUomQty: 200,
     });
+  });
+});
+
+describe('PurchaseOrderItemsDomainService delivery and invoice controls', () => {
+  const ordered = (overrides: Partial<PurchaseOrderItemRow> = {}) =>
+    item({
+      primaryUomQty: 1350,
+      freePrimaryQty: 0,
+      cancelledPrimaryQty: 0,
+      receivedPrimaryQty: 1300,
+      returnedPrimaryQty: 0,
+      underDeliveryTolerancePct: 0,
+      deliveryCompleted: false,
+      ...overrides,
+    });
+  const received = (deliveryCompletion: 'AUTOMATIC' | 'COMPLETED' | 'MORE_EXPECTED') => [
+    { purchaseOrderItemId: 'poi-1', deliveryCompletion },
+  ];
+  const completionOf = (line: PurchaseOrderItemRow) => {
+    const update = jest.fn();
+    return { service: serviceWith({ findRowsByIds: jest.fn().mockResolvedValue([line]), update }), update };
+  };
+
+  it('keeps a short line open unless the receipt says it is complete or the shortfall is accepted', async () => {
+    const open = completionOf(ordered());
+    await open.service.completeDeliveries(received('AUTOMATIC'));
+    expect(open.update).not.toHaveBeenCalled();
+
+    const chosen = completionOf(ordered());
+    await chosen.service.completeDeliveries(received('COMPLETED'));
+    expect(chosen.update).toHaveBeenCalledWith('poi-1', { deliveryCompleted: true });
+
+    const tolerated = completionOf(ordered({ underDeliveryTolerancePct: 5 }));
+    await tolerated.service.completeDeliveries(received('AUTOMATIC'));
+    expect(tolerated.update).toHaveBeenCalledWith('poi-1', { deliveryCompleted: true });
+  });
+
+  it('keeps a completed line completed when late goods come, and opens it again when more is expected', async () => {
+    const late = completionOf(ordered({ deliveryCompleted: true, receivedPrimaryQty: 1320 }));
+    await late.service.completeDeliveries(received('AUTOMATIC'));
+    expect(late.update).not.toHaveBeenCalled();
+
+    const reopened = completionOf(ordered({ deliveryCompleted: true, receivedPrimaryQty: 1320 }));
+    await reopened.service.completeDeliveries(received('MORE_EXPECTED'));
+    expect(reopened.update).toHaveBeenCalledWith('poi-1', { deliveryCompleted: false });
+  });
+
+  it("takes the delivery limits of the supplier's item over the supplier's own, each from the closest level", async () => {
+    const service = serviceWith({
+      findSupplierControls: jest.fn().mockResolvedValue({
+        confirmation: 'NONE',
+        invoicing: 'SUPPLIER_INVOICE',
+        invoiceMatching: 'GOODS_RECEIPT',
+        underDeliveryTolerancePct: 1,
+        overDeliveryTolerancePct: 2,
+        unlimitedOverDelivery: false,
+      }),
+      findItemTolerances: jest.fn().mockResolvedValue([
+        { underDeliveryTolerancePct: null, overDeliveryTolerancePct: 5, unlimitedOverDelivery: false },
+        { underDeliveryTolerancePct: 3, overDeliveryTolerancePct: null, unlimitedOverDelivery: true },
+      ]),
+    });
+    await expect(
+      service.findDefaultControls(po(), { inventoryItemId: 'item-1', uomId: 'uom-1' }),
+    ).resolves.toMatchObject({
+      underDeliveryTolerancePct: 3,
+      overDeliveryTolerancePct: 5,
+      unlimitedOverDelivery: false,
+    });
+  });
+
+  it('completes a delivery only on a sent order to an outside supplier', async () => {
+    const update = jest.fn();
+    const service = serviceWith({ findOnPurchaseOrder: jest.fn().mockResolvedValue(ordered()), update });
+    const change = { id: 'po-1', itemId: 'poi-1', deliveryCompleted: true };
+    await expect(service.setControls(po(), change)).rejects.toMatchObject(rejection('Order Not Sent'));
+    await expect(
+      service.setControls(po({ status: 'CONFIRMED', supplyingSiteId: 'site-2' }), change),
+    ).rejects.toMatchObject(rejection('One of Our Own Sites'));
+    await service.setControls(po({ status: 'CONFIRMED' }), change);
+    expect(update).toHaveBeenCalledWith('poi-1', { deliveryCompleted: true });
   });
 });

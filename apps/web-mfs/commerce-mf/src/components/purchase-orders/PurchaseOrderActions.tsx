@@ -179,8 +179,9 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const handleCompleteDelivery = () => {
     void confirm({
       title: `Mark "${poNumber}" delivery completed?`,
-      description:
-        'No further goods receipts will be allowed. Quantities already received are kept; what is still open on each line is cancelled, and only received goods remain to be invoiced.',
+      description: isInternal
+        ? 'No further goods receipts will be allowed. Quantities already received are kept; what is still open on each line is cancelled, and only received goods remain to be invoiced.'
+        : 'No more goods are expected on any line. Goods that still come can be received, and what is short does not go back to its purchase.',
       confirmLabel: 'Mark Delivery Completed',
       onConfirm: () => completeDeliveryMutation.mutateAsync(purchaseOrder.id),
     });
@@ -341,7 +342,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       icon: PackageX,
       permission: permissions.edit,
       hidden: status !== PurchaseOrderStatusValues.CONFIRMED,
-      disabled: completeDeliveryMutation.isPending,
+      disabled: completeDeliveryMutation.isPending || purchaseOrder.receiptStatus === 'RECEIVED',
+      disabledTip: 'Every line of the order is delivered',
       onClick: handleCompleteDelivery,
     },
     {

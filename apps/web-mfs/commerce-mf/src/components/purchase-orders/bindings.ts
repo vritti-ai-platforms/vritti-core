@@ -35,6 +35,7 @@ import type {
   UseSendPurchaseOrderEmail,
   UseSetDeliveryCostReceiptPayee,
   UseSetPurchaseOrderConversionRate,
+  UseSetPurchaseOrderItemControls,
   UseUpdatePurchaseOrderDeliveryCost,
   UseUpdatePurchaseOrderItem,
   UseUpdatePurchaseOrderNotes,
@@ -90,6 +91,7 @@ export interface PurchaseOrdersBinding {
   useCreate: UseCreatePurchaseOrder;
   useAddItem: UseAddPurchaseOrderItem;
   useUpdateItem: UseUpdatePurchaseOrderItem;
+  useSetItemControls: UseSetPurchaseOrderItemControls;
   useRemoveItem: UseRemovePurchaseOrderItem;
   useDeliveryCosts: UsePurchaseOrderDeliveryCosts;
   useAddDeliveryCost: UseAddPurchaseOrderDeliveryCost;

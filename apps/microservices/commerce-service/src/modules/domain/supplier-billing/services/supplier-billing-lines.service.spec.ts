@@ -332,3 +332,117 @@ describe('SupplierBillingLinesDomainService.prepare — charge lines', () => {
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Discount too large' }) });
   });
 });
+
+describe('SupplierBillingLinesDomainService billing more than received', () => {
+  // 1,350 sachets ordered at 18.80, 1,300 received
+  const sachets = {
+    poUomQty: 1350,
+    poPrimaryUomQty: 1350,
+    poUnitPrice: 1880n,
+    lotNumber: 'ORS2411',
+    acceptedPrimaryQty: 1300,
+  };
+  const orderLine = {
+    purchaseOrderItemId: 'poi-1',
+    purchaseOrderId: 'po-1',
+    poNumber: 'PO-1',
+    poStatus: 'CONFIRMED',
+    poSupplierId: 'sup-1',
+    poSiteId: 'site-1',
+    poCurrencyCode: 'INR',
+    poUomQty: 1350,
+    poPrimaryUomQty: 1350,
+    poUnitPrice: 1880n,
+    contentUnitPrice: null,
+    invoicing: 'SUPPLIER_INVOICE',
+    invoiceMatching: 'GOODS_RECEIPT',
+    fromOwnSite: false,
+    isEstimatedPrice: false,
+    inventoryItemId: 'item-1',
+    inventoryItemName: 'ORS',
+    uomId: 'uom-sachet',
+    receivedPrimaryQty: 1300,
+    openPrimaryQty: 50,
+  };
+  const printed = itemLine({
+    invoicedQty: 1310,
+    freeQty: 0,
+    unitPrice: { currency: 'INR', value: '18.80' },
+    taxAmount: { currency: 'INR', value: '1231.40' },
+  });
+  const overSetup = (line: object = orderLine) => {
+    const { service, invoiceable } = setup(receipt(sachets));
+    Object.assign(invoiceable, { findOrderLine: jest.fn().mockResolvedValue(line) });
+    return service;
+  };
+
+  it('keeps the printed quantity and amount, with what did not come on a line of its own', async () => {
+    const lines = await overSetup().prepareEntered(invoice, printed);
+    expect(lines.map(({ values }) => values)).toEqual([
+      expect.objectContaining({
+        goodsReceiptItemId: 'gri-1',
+        goodsReceiptLotId: 'lot-1',
+        invoicedQty: 1300,
+        taxAmount: 122_200n,
+        lineTotal: 2_566_200n,
+      }),
+      expect.objectContaining({
+        goodsReceiptItemId: null,
+        goodsReceiptLotId: null,
+        invoicedQty: 10,
+        invoicedPrimaryQty: 10,
+        taxAmount: 940n,
+        lineTotal: 19_740n,
+      }),
+    ]);
+  });
+
+  it('keeps one line for what the receipt covers', async () => {
+    const lines = await overSetup().prepareEntered(invoice, { ...printed, invoicedQty: 1300 });
+    expect(lines).toHaveLength(1);
+    expect(lines[0].values).toMatchObject({ goodsReceiptItemId: 'gri-1', invoicedQty: 1300 });
+  });
+
+  it('takes an invoice before any goods only when the line is matched to the order', async () => {
+    const before = { ...printed, goodsReceiptItemId: null, goodsReceiptLotId: null };
+    const nothingReceived = { ...orderLine, receivedPrimaryQty: 0 };
+    await expect(overSetup(nothingReceived).prepareEntered(invoice, before)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Nothing Received Yet' }),
+    });
+    const matched = { ...nothingReceived, invoiceMatching: 'PURCHASE_ORDER' };
+    await expect(overSetup(matched).prepareEntered(invoice, before)).resolves.toHaveLength(1);
+    await expect(overSetup({ ...matched, poStatus: 'DRAFT' }).prepareEntered(invoice, before)).rejects.toMatchObject({
+      response: expect.objectContaining({ label: 'Order Not Sent' }),
+    });
+  });
+
+  it('puts late goods on the line waiting for them and leaves what still did not come waiting', async () => {
+    const { service } = setup(undefined);
+    const update = jest.fn();
+    const createMany = jest.fn();
+    Object.assign((service as unknown as { repository: object }).repository, { update, createMany });
+    const waiting = {
+      id: 'line-2',
+      purchaseOrderItemId: 'poi-1',
+      goodsReceiptItemId: null,
+      goodsReceiptLotId: null,
+      invoicedQty: 10,
+      freeQty: 0,
+      unitPrice: 1880n,
+      discountAmount: 0n,
+      taxAmount: 940n,
+      lineTotal: 19_740n,
+    };
+    await service.matchToReceipts(
+      [waiting as never],
+      [receipt({ ...sachets, goodsReceiptItemId: 'gri-2', goodsReceiptLotId: 'lot-2', acceptedPrimaryQty: 6 })],
+    );
+    expect(update).toHaveBeenCalledWith(
+      'line-2',
+      expect.objectContaining({ goodsReceiptItemId: 'gri-2', invoicedQty: 6, taxAmount: 564n, lineTotal: 11_844n }),
+    );
+    expect(createMany).toHaveBeenCalledWith([
+      expect.objectContaining({ goodsReceiptItemId: null, invoicedQty: 4, taxAmount: 376n, lineTotal: 7_896n }),
+    ]);
+  });
+});

@@ -208,24 +208,30 @@ export class PurchaseOrdersService {
     return this.purchaseOrdersService.changeExchangeRate(po, dto.exchangeRate, dto.exchangeRateFixed, leCurrencyCode);
   }
 
-  // Marks a confirmed PO delivery completed: its lines and schedule lines cancel what they still had to receive, its
-  // statuses follow and the purchases it is scheduled for are told, in one transaction
+  // Marks the delivery of a confirmed PO completed: nothing more is expected of its lines, its statuses follow and the
+  // purchases it is scheduled for are told, in one transaction. A PO to one of our own sites is closed, cancelling what
+  // its lines still had to receive, so the site stops supplying it
   async completeDelivery(id: string): Promise<SuccessResponseDto> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(id);
     this.purchaseOrdersService.assertDeliveryCompletable(po);
     const lines = await this.itemsService.findRowsByPurchaseOrderIds([po.id]);
-    const cancelledLines = await this.database.runInTransaction(async () => {
-      await this.purchaseOrdersService.completeDelivery(po);
-      const count = await this.itemsService.cancelRemaining(po.id);
-      await this.internalSupplyService.followPurchaseOrder(po.id);
+    const isOwnSite = po.supplyingSiteId !== null;
+    const completedLines = await this.database.runInTransaction(async () => {
+      if (isOwnSite) await this.purchaseOrdersService.completeDelivery(po);
+      const count = isOwnSite
+        ? await this.itemsService.cancelRemaining(po.id)
+        : await this.itemsService.completeAllDeliveries(po.id);
+      if (isOwnSite) await this.internalSupplyService.followPurchaseOrder(po.id);
       await this.purchaseOrdersService.syncProgress([po.id]);
       await this.purchaseProgressService.notifyOrderLines(lines.map((line) => line.id));
       return count;
     });
-    this.logger.log(`purchaseOrders.completeDelivery — ${po.poNumber}, lines cancelled: ${cancelledLines}`);
+    this.logger.log(`purchaseOrders.completeDelivery — ${po.poNumber}, lines: ${completedLines}`);
     return {
       success: true,
-      message: `Purchase order "${po.poNumber}" marked delivery completed; ${pluralize('line', cancelledLines, true)} cancelled what was left to receive.`,
+      message: isOwnSite
+        ? `Purchase order "${po.poNumber}" marked delivery completed: ${pluralize('line', completedLines, true)} cancelled what was left to receive.`
+        : `Purchase order "${po.poNumber}" marked delivery completed: no more goods are expected.`,
     };
   }
 

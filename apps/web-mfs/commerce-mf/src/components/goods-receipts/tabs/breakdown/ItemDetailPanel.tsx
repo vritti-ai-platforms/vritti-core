@@ -148,6 +148,14 @@ const ItemDetailContent: React.FC<ItemDetailPanelProps & { item: GoodsReceiptIte
             type="number"
             value={item.distributedQty}
           />
+          {isDraft && !shipped && (
+            <DetailField
+              className="px-4 py-2"
+              label="Completes Delivery"
+              type="string"
+              value={item.completesDelivery ? 'Yes' : 'No, more is expected'}
+            />
+          )}
           {item.contentPrice && (
             <DetailField
               className="px-4 py-2"

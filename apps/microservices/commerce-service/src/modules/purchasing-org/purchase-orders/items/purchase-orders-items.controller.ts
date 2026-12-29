@@ -1,4 +1,5 @@
 import type { PurchaseOrderItemDto } from '@domain/purchase-order-items/dto/entity/purchase-order-item.dto';
+import { SetPurchaseOrderItemControlsDto } from '@domain/purchase-order-items/dto/request/set-purchase-order-item-controls.dto';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { PurchaseOrderScheduleLineRefDto } from '@domain/purchase-orders/dto/request/purchase-order-schedule-line-ref.dto';
 import { Controller, Logger } from '@nestjs/common';
@@ -60,6 +61,13 @@ export class PoPurchaseOrdersItemsController {
   cancelScheduleLine(@Payload() dto: PurchaseOrderScheduleLineRefDto): Promise<SuccessResponseDto> {
     this.logger.log(`po.purchaseOrders.items.scheduleLines.cancel — id: ${dto.id}, line: ${dto.scheduleLineId}`);
     return this.scheduleLinesService.cancel(dto);
+  }
+
+  // Changes how a line of a purchase order is delivered and invoiced
+  @MessagePattern({ cmd: 'po.purchaseOrders.setItemControls' })
+  setItemControls(@Payload() dto: SetPurchaseOrderItemControlsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.setItemControls — id: ${dto.id}, item: ${dto.itemId}`);
+    return this.service.setControls(dto);
   }
 
   // Returns one page of a purchase order's lines

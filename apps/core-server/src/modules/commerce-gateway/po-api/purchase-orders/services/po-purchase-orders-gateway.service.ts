@@ -15,6 +15,7 @@ import { type PurchaseOrderItemDefaultsQueryDto } from '@commerce/purchase-order
 import { type RejectPurchaseOrderDto } from '@commerce/purchase-orders/dto/request/reject-purchase-order.dto';
 import { type SendPurchaseOrderEmailDto } from '@commerce/purchase-orders/dto/request/send-purchase-order-email.dto';
 import { type SetPurchaseOrderConversionRateDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-conversion-rate.dto';
+import type { SetPurchaseOrderItemControlsDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-item-controls.dto';
 import { type SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { type UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { type UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
@@ -295,6 +296,12 @@ export class PoPurchaseOrdersGatewayService {
       ...dto,
       ...(supply.internalSupply ? { internalSupply: supply.internalSupply } : {}),
     });
+  }
+
+  // Changes how a line of a purchase order is delivered and invoiced
+  setItemControls(id: string, itemId: string, dto: SetPurchaseOrderItemControlsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.setItemControls — id: ${id}, itemId: ${itemId}`);
+    return this.nats.send('commerce', 'po.purchaseOrders.setItemControls', { ...dto, id, itemId });
   }
   // Changes a delivery cost of a purchase order
   updateDeliveryCost(id: string, costId: string, dto: UpdatePurchaseOrderDeliveryCostDto): Promise<SuccessResponseDto> {

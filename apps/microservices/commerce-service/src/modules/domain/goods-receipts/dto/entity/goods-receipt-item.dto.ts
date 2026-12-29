@@ -3,7 +3,13 @@ import Decimal from '@vritti/api-sdk/decimal';
 import { CurrencyAmountDto, type CurrencyCode, minorToMajor } from '@vritti/api-sdk/money';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { differenceInCalendarDays, parseISO } from 'date-fns';
-import { type InventoryTracking, lotMrpDiffers, mrpPerPrimaryUnit } from '@/db/schema';
+import {
+  completesDelivery,
+  type InventoryTracking,
+  lotMrpDiffers,
+  mrpPerPrimaryUnit,
+  type ReceiptDeliveryCompletion,
+} from '@/db/schema';
 import type { GoodsReceiptItemRow } from '../../repositories/goods-receipt-items.repository';
 import { MIN_SHELF_LIFE_DAYS } from '../../services/goods-receipts.service';
 
@@ -55,6 +61,9 @@ export class GoodsReceiptItemDto {
   lotsCount: number;
   linesCount: number;
   unbalancedLinesCount: number;
+  // Whether it completes the order line's delivery, and whether it does as it stands
+  deliveryCompletion: ReceiptDeliveryCompletion;
+  completesDelivery: boolean;
   flags: GoodsReceiptItemFlagDto[];
   createdAt: string;
 
@@ -69,6 +78,8 @@ export class GoodsReceiptItemDto {
     const alreadyReceivedQty = inLineUnit(row.alreadyAcceptedPrimaryQty);
     const receivedInAll = acceptedQty.plus(alreadyReceivedQty);
     const expectedInAll = new Decimal(row.orderedQty).plus(expectedFreeQty);
+
+    const dueInAll = expectedInAll.minus(inLineUnit(row.poCancelledPrimaryQty));
 
     const flags: GoodsReceiptItemFlagDto[] = [];
     if (receivedInAll.gt(expectedInAll)) {
@@ -148,6 +159,12 @@ export class GoodsReceiptItemDto {
     dto.lotsCount = row.lotsCount;
     dto.linesCount = row.linesCount;
     dto.unbalancedLinesCount = row.unbalancedLinesCount;
+    dto.deliveryCompletion = row.deliveryCompletion;
+    dto.completesDelivery = completesDelivery(
+      row.deliveryCompletion,
+      { due: dueInAll, accepted: receivedInAll },
+      row.underDeliveryTolerancePct,
+    );
     dto.flags = flags;
     dto.createdAt = row.createdAt.toISOString();
     return dto;

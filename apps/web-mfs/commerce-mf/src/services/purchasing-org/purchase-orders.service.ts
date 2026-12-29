@@ -29,6 +29,7 @@ import type {
   RejectPurchaseOrderPayload,
   SendPurchaseOrderEmailPayload,
   SetPurchaseOrderConversionRatePayload,
+  SetPurchaseOrderItemControlsPayload,
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
   UpdatePurchaseOrderStatusPayload,
@@ -129,6 +130,17 @@ export function updatePurchaseOrderItem({
 }: UpdatePurchaseOrderItemPayload): Promise<SuccessResponse> {
   return axios
     .patch<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/items/${itemId}`, data)
+    .then((r) => r.data);
+}
+
+// Changes how a line of a purchase order is delivered and invoiced
+export function setPurchaseOrderItemControls({
+  id,
+  itemId,
+  ...data
+}: SetPurchaseOrderItemControlsPayload): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/items/${itemId}/controls`, data)
     .then((r) => r.data);
 }
 

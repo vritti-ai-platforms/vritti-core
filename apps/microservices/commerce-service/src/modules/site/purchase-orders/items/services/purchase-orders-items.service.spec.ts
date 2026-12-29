@@ -32,6 +32,7 @@ function setup(purchaseOrdersAddMrps: boolean) {
     { findOrRecord } as never,
     { purchaseOrdersAddMrps: jest.fn().mockResolvedValue(purchaseOrdersAddMrps) } as never,
     {} as never,
+    {} as never,
   );
   return { service, findOrRecord };
 }

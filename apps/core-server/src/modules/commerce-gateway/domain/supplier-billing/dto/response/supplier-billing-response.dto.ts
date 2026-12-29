@@ -138,6 +138,12 @@ export class SupplierBillingLineResponseDto {
   @ApiPropertyOptional({ description: 'Goods receipt number', type: String, nullable: true })
   grNumber: string | null;
 
+  @ApiProperty({ description: 'Whether the line bills goods that are not received yet' })
+  isAwaitingGoods: boolean;
+
+  @ApiProperty({ description: 'Whether what it bills of goods not received is refused and not owed' })
+  isRefused: boolean;
+
   @ApiPropertyOptional({ description: 'Receipt lot invoiced', type: String, nullable: true })
   goodsReceiptLotId: string | null;
 
@@ -421,4 +427,10 @@ export class SupplierBillingDetailResponseDto extends SupplierBillingResponseDto
 
   @ApiProperty({ type: [SupplierBillingHoldResponseDto], description: 'Every hold of the invoice and its lines' })
   holds: SupplierBillingHoldResponseDto[];
+
+  @ApiProperty({ type: CurrencyAmountDto, description: 'What it bills of goods not received that is refused' })
+  refusedAmount: CurrencyAmountDto;
+
+  @ApiProperty({ type: CurrencyAmountDto, description: 'Its total less what is refused' })
+  payableAmount: CurrencyAmountDto;
 }

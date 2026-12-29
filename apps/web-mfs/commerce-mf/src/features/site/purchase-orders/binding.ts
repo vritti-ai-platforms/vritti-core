@@ -61,6 +61,7 @@ export const binding: PurchaseOrdersBinding = {
   useCreate: readOnlyMutation(),
   useAddItem: readOnlyMutation(),
   useUpdateItem: readOnlyMutation(),
+  useSetItemControls: readOnlyMutation(),
   useRemoveItem: readOnlyMutation(),
   useDeliveryCosts: usePurchaseOrderDeliveryCosts,
   useAddDeliveryCost: readOnlyMutation(),

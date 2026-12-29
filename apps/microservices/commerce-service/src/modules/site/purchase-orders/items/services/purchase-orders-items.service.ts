@@ -3,6 +3,7 @@ import {
   type MrpLine,
 } from '@domain/inventory-item-mrps/services/inventory-item-mrps.service';
 import { InventoryItemSitesDomainRepository } from '@domain/inventory-item-sites/repositories/inventory-item-sites.repository';
+import type { SetPurchaseOrderItemControlsDto } from '@domain/purchase-order-items/dto/request/set-purchase-order-item-controls.dto';
 import {
   PurchaseOrderItemsDomainService,
   type PurchaseOrderLinesContext,
@@ -43,6 +44,7 @@ import {
   type InternalSupplySites,
   invoiceFollows,
 } from '@/modules/site/internal-supply/services/internal-supply.service';
+import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
 import { PurchasingRulesService } from '@/modules/site/purchasing-rules/services/purchasing-rules.service';
 import type { PurchaseOrderItemDefaultsDto } from '../dto/entity/purchase-order-item-defaults.dto';
 import type { PurchaseOrderItemWithDisplayDto } from '../dto/entity/purchase-order-item-with-display.dto';
@@ -72,6 +74,7 @@ export class PurchaseOrdersItemsService {
     private readonly mrpsService: InventoryItemMrpsDomainService,
     private readonly purchasingOrgSupplierSettings: PurchasingOrgSupplierSettingsDomainService,
     private readonly internalSupplyService: InternalSupplyService,
+    private readonly progressService: PurchaseProgressService,
   ) {}
 
   // Orders an item the PO's site carries, in one of its units, defaulting the scheme from the price in force for the
@@ -300,7 +303,7 @@ export class PurchaseOrdersItemsService {
           )
         : new Map<string, SupplierItemTerms>(),
       mrpId ? this.mrpsService.findById(mrpId) : undefined,
-      this.itemsService.findDefaultControls(po),
+      this.itemsService.findDefaultControls(po, uomId ? { inventoryItemId: query.inventoryItemId, uomId } : undefined),
     ]);
     const lineTerms = uomId
       ? terms.get(SupplierItemsDomainService.termsKey({ inventoryItemId: query.inventoryItemId, uomId }))
@@ -321,6 +324,18 @@ export class PurchaseOrdersItemsService {
       ...controls,
       expectedDeliveryDate: formatISO(addDays(parseISO(po.orderDate), leadTimeDays), { representation: 'date' }),
     };
+  }
+
+  // Changes how a line is delivered and invoiced: its order's statuses follow and the purchases it orders for are told,
+  // in one transaction
+  async setControls(dto: SetPurchaseOrderItemControlsDto): Promise<SuccessResponseDto> {
+    const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
+    return this.database.runInTransaction(async () => {
+      const result = await this.itemsService.setControls(po, dto);
+      await this.purchaseOrdersService.syncProgress([po.id]);
+      await this.progressService.notifyOrderLines([dto.itemId]);
+      return result;
+    });
   }
 
   // Removes a line and syncs the PO total; what a draft to one of our sites still orders is priced again, as a price

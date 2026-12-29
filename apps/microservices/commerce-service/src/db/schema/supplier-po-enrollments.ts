@@ -24,6 +24,7 @@ import { commerceSchema } from './commerce-schema';
 import {
   partyCommunicationChannelEnum,
   purchaseConfirmationEnum,
+  purchaseInvoiceMatchingEnum,
   purchaseInvoicingEnum,
   purchaseOrderingEnum,
 } from './enums';
@@ -50,6 +51,14 @@ export const supplierPoEnrollments = commerceSchema.table(
       .references(() => paymentTerms.id, { onDelete: 'restrict' }),
     confirmation: purchaseConfirmationEnum('confirmation').notNull().default('NONE'),
     invoicing: purchaseInvoicingEnum('invoicing').notNull().default('SUPPLIER_INVOICE'),
+    invoiceMatching: purchaseInvoiceMatchingEnum('invoice_matching').notNull().default('GOODS_RECEIPT'),
+    underDeliveryTolerancePct: decimal('under_delivery_tolerance_pct', { precision: 5, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    overDeliveryTolerancePct: decimal('over_delivery_tolerance_pct', { precision: 5, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    unlimitedOverDelivery: boolean('unlimited_over_delivery').notNull().default(false),
     ordering: purchaseOrderingEnum('ordering').notNull().default('ORDER_REQUIRED'),
     approvalEnabled: boolean('approval_enabled').notNull().default(false),
     approverUserIds: uuid('approver_user_ids').array().notNull().default(sql`'{}'::uuid[]`),
@@ -104,6 +113,10 @@ export const supplierPoEnrollments = commerceSchema.table(
     check(
       'supplier_po_enrollments_tolerances_chk',
       sql`${table.priceTolerancePct} >= 0 AND ${table.qtyTolerancePct} >= 0 AND ${table.amountTolerance} >= 0`,
+    ),
+    check(
+      'supplier_po_enrollments_delivery_tolerances_chk',
+      sql`${table.underDeliveryTolerancePct} BETWEEN 0 AND 100 AND ${table.overDeliveryTolerancePct} >= 0`,
     ),
     check(
       'supplier_po_enrollments_estimated_tolerance_chk',

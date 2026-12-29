@@ -46,6 +46,7 @@ export { useRemovePurchaseOrderScheduleLine } from './useRemovePurchaseOrderSche
 export { useSendPurchaseOrder } from './useSendPurchaseOrder';
 export { useSendPurchaseOrderEmail } from './useSendPurchaseOrderEmail';
 export { useSetPurchaseOrderConversionRate } from './useSetPurchaseOrderConversionRate';
+export { useSetPurchaseOrderItemControls } from './useSetPurchaseOrderItemControls';
 export { useUpdatePurchaseOrderItem } from './useUpdatePurchaseOrderItem';
 export { useUpdatePurchaseOrderNotes } from './useUpdatePurchaseOrderNotes';
 export { useUpdatePurchaseOrderStatus } from './useUpdatePurchaseOrderStatus';

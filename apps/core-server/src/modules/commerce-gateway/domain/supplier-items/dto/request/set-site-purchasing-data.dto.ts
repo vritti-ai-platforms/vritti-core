@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNumber, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class SetSitePurchasingDataDto {
   @ApiProperty({
@@ -43,4 +43,38 @@ export class SetSitePurchasingDataDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   orderMultiple: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Percent less than ordered that still completes a delivery; null follows the supplier buying terms',
+    minimum: 0,
+    maximum: 100,
+    nullable: true,
+    type: Number,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  underDeliveryTolerancePct?: number | null;
+
+  @ApiPropertyOptional({
+    description:
+      'Percent more than ordered that is accepted; null, with any quantity off, follows the supplier buying terms',
+    minimum: 0,
+    maximum: 999,
+    nullable: true,
+    type: Number,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999)
+  overDeliveryTolerancePct?: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Whether any quantity over what is ordered is accepted; leave out the percentage with it',
+  })
+  @IsOptional()
+  @IsBoolean()
+  unlimitedOverDelivery?: boolean;
 }

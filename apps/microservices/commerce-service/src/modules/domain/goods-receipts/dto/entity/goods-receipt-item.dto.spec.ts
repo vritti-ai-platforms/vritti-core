@@ -16,6 +16,9 @@ const row = (overrides: Partial<GoodsReceiptItemRow> = {}): GoodsReceiptItemRow 
     orderedMrpCurrencyCode: 'INR',
     lotMrps: ['500'],
     alreadyAcceptedPrimaryQty: 0,
+    poCancelledPrimaryQty: 0,
+    underDeliveryTolerancePct: 0,
+    deliveryCompletion: 'AUTOMATIC',
     earliestExpiryDate: null,
     receivedDate: '2026-12-09',
     createdAt: new Date('2026-12-09T00:00:00Z'),
@@ -40,5 +43,16 @@ describe('GoodsReceiptItemDto.from', () => {
     const dto = GoodsReceiptItemDto.from(row({ orderedMrpCurrencyCode: 'USD', lotMrps: ['400'] }), 'INR');
     expect(dto.orderedMrp).toBeNull();
     expect(dto.flags).toEqual([]);
+  });
+
+  it('says whether the receipt completes the delivery of its order line', () => {
+    expect(GoodsReceiptItemDto.from(row(), 'INR').completesDelivery).toBe(true);
+    expect(GoodsReceiptItemDto.from(row({ receivedQty: 9 }), 'INR').completesDelivery).toBe(false);
+    expect(
+      GoodsReceiptItemDto.from(row({ receivedQty: 9, deliveryCompletion: 'COMPLETED' }), 'INR').completesDelivery,
+    ).toBe(true);
+    expect(
+      GoodsReceiptItemDto.from(row({ receivedQty: 9, underDeliveryTolerancePct: 10 }), 'INR').completesDelivery,
+    ).toBe(true);
   });
 });

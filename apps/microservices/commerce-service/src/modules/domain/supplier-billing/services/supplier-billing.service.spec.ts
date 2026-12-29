@@ -14,6 +14,7 @@ const invoice = (overrides: Partial<SupplierBillingRow> = {}): SupplierBillingRo
     id: 'inv-1',
     documentNumber: 'INV-1',
     supplierId: 'sup-1',
+    documentType: 'INVOICE',
     status: 'DRAFT',
     currencyCode: 'INR',
     exchangeRate: { fromUnits: 1, toUnits: 1 },
@@ -61,6 +62,11 @@ describe('SupplierBillingDomainService lookups', () => {
   it('changes nothing on a cancelled invoice', async () => {
     const service = serviceWith({ findDetail: jest.fn().mockResolvedValue(invoice({ status: 'CANCELLED' })) });
     await expect(service.findEditableOrThrow('inv-1')).rejects.toMatchObject(rejection('Invoice cancelled'));
+  });
+
+  it('changes a credit note only through the invoice it corrects', async () => {
+    const service = serviceWith({ findDetail: jest.fn().mockResolvedValue(invoice({ documentType: 'CREDIT_NOTE' })) });
+    await expect(service.findEditableOrThrow('inv-1')).rejects.toMatchObject(rejection('Follows Its Invoice'));
   });
 
   it('posts or deletes only a draft, saying what to do instead', async () => {
@@ -135,5 +141,74 @@ describe('SupplierBillingDomainService.assertUpdatable', () => {
     await expect(
       serviceWith({}).assertUpdatable(invoice(), { id: 'inv-1', exchangeRate: { fromUnits: 1, toUnits: 2 } }, 'INR'),
     ).rejects.toMatchObject(rejection('Exchange rate is 1', 'exchangeRate'));
+  });
+});
+
+describe('SupplierBillingDomainService.syncRefusalCredit', () => {
+  // 10 of 1,310 sachets billed at 18.80 with 5% tax, not received
+  const refused = {
+    id: 'line-2',
+    supplierBillingId: 'inv-1',
+    invoicedQty: 10,
+    discountAmount: 0n,
+    taxAmount: 940n,
+    lineTotal: 19740n,
+    isRefused: true,
+  };
+
+  function creditSetup(status: 'DRAFT' | 'POSTED' | 'CANCELLED', refusedLines: object[], note?: { id: string }) {
+    const repository = {
+      findDetail: jest.fn().mockResolvedValue(invoice({ status, source: 'ENTERED', documentType: 'INVOICE' })),
+      findRefusalCredit: jest.fn().mockResolvedValue(note),
+      findIdByDocumentNumber: jest.fn().mockResolvedValue(undefined),
+      findOne: jest.fn().mockResolvedValue(undefined),
+      delete: jest.fn(),
+      create: jest.fn().mockResolvedValue({ id: 'note-1' }),
+    };
+    const lines = { findRefused: jest.fn().mockResolvedValue(refusedLines), createMany: jest.fn() };
+    const service = new SupplierBillingDomainService(
+      repository as unknown as SupplierBillingDomainRepository,
+      lines as unknown as SupplierBillingLinesDomainRepository,
+      {} as SupplierBillingHoldsDomainRepository,
+      {} as InvoiceableGoodsReceiptsRepository,
+      {} as InvoiceableImportsRepository,
+    );
+    jest.spyOn(service as never, 'assertDocumentNumberFree').mockResolvedValue(undefined as never);
+    return { service, repository, lines };
+  }
+
+  it('credits what a posted invoice bills and we refused', async () => {
+    const { service, repository, lines } = creditSetup('POSTED', [refused]);
+    await service.syncRefusalCredit({ id: 'inv-1' });
+    expect(repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        documentType: 'CREDIT_NOTE',
+        correctsBillingId: 'inv-1',
+        documentNumber: 'INV-1-R',
+        status: 'POSTED',
+        subtotal: 18800n,
+        taxAmount: 940n,
+        totalAmount: 19740n,
+      }),
+    );
+    expect(lines.createMany).toHaveBeenCalledWith([expect.objectContaining({ supplierBillingId: 'note-1' })]);
+  });
+
+  it('takes the credit note back once nothing is refused or the invoice is cancelled', async () => {
+    const kept = creditSetup('POSTED', [], { id: 'note-1' });
+    await kept.service.syncRefusalCredit({ id: 'inv-1' });
+    expect(kept.repository.delete).toHaveBeenCalledWith('note-1');
+    expect(kept.repository.create).not.toHaveBeenCalled();
+
+    const cancelled = creditSetup('CANCELLED', [refused], { id: 'note-1' });
+    await cancelled.service.syncRefusalCredit({ id: 'inv-1' });
+    expect(cancelled.repository.delete).toHaveBeenCalledWith('note-1');
+    expect(cancelled.repository.create).not.toHaveBeenCalled();
+  });
+
+  it('credits nothing before the invoice is posted', async () => {
+    const { service, repository } = creditSetup('DRAFT', [refused]);
+    await service.syncRefusalCredit({ id: 'inv-1' });
+    expect(repository.create).not.toHaveBeenCalled();
   });
 });

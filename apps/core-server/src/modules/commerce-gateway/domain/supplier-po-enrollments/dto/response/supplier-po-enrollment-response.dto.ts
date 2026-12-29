@@ -1,4 +1,9 @@
-import { PURCHASE_FLOW_STEPS, type PurchaseFlowStep } from '@commerce/purchases/constants/purchase-controls.constants';
+import {
+  PURCHASE_FLOW_STEPS,
+  type PurchaseFlowStep,
+  type PurchaseInvoiceMatching,
+  PurchaseInvoiceMatchingValues,
+} from '@commerce/purchases/constants/purchase-controls.constants';
 import { PurchaseControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { SupplyingSiteResponseDto } from '@commerce/suppliers/dto/response/supplying-site-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -69,6 +74,22 @@ export class SupplierPoEnrollmentResponseDto extends PurchaseControlsResponseDto
     isArray: true,
   })
   flowSteps: PurchaseFlowStep[];
+
+  @ApiProperty({
+    description:
+      'What each order line starts matching its supplier invoice to: the goods received, or the order, so the invoice may come before the goods',
+    enum: PurchaseInvoiceMatchingValues,
+  })
+  invoiceMatching: PurchaseInvoiceMatching;
+
+  @ApiProperty({ description: 'Percent less than ordered that still completes the delivery', example: 0 })
+  underDeliveryTolerancePct: number;
+
+  @ApiProperty({ description: 'Percent more than ordered that is accepted; 0 when any quantity is', example: 0 })
+  overDeliveryTolerancePct: number;
+
+  @ApiProperty({ description: 'Whether any quantity over what is ordered is accepted' })
+  unlimitedOverDelivery: boolean;
 
   @ApiProperty({ description: "Whether the supplier's purchases need approval" })
   approvalEnabled: boolean;

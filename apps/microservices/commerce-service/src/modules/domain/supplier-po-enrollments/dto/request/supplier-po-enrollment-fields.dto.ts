@@ -17,6 +17,8 @@ import {
 import {
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
+  type PurchaseInvoiceMatching,
+  PurchaseInvoiceMatchingValues,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseOrdering,
@@ -49,6 +51,28 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsOptional()
   @IsIn(Object.values(PurchaseOrderingValues))
   ordering?: PurchaseOrdering;
+
+  // What each order line starts with: what its invoice is matched to and how far its delivery may stray from what is
+  // ordered, in percent
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoiceMatchingValues))
+  invoiceMatching?: PurchaseInvoiceMatching;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  underDeliveryTolerancePct?: number;
+
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999)
+  overDeliveryTolerancePct?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  unlimitedOverDelivery?: boolean;
 
   @IsBoolean()
   approvalEnabled: boolean;

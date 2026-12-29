@@ -17,8 +17,10 @@ import { isBefore, parseISO } from 'date-fns';
 import {
   amountAtContent,
   type ContentPrice,
+  completesDelivery,
   computeFreeQty,
   convertMinorAt,
+  type DeliveredQuantity,
   type ExchangeRatio,
   type FrozenPriceStep,
   inventoryItems,
@@ -33,10 +35,14 @@ import {
   PurchaseOrderStatusValues,
   purchaseControlsErrors,
   purchaseOrderItems,
+  type ReceiptDeliveryCompletion,
+  ReceiptDeliveryCompletionValues,
+  reachesDue,
   receivedDirectly,
 } from '@/db/schema';
 import { PurchaseOrderItemDto, type PurchaseOrderItemWithRatiosDto } from '../dto/entity/purchase-order-item.dto';
 import type { AddPurchaseOrderItemDto } from '../dto/request/add-purchase-order-item.dto';
+import type { SetPurchaseOrderItemControlsDto } from '../dto/request/set-purchase-order-item-controls.dto';
 import type { UpdatePurchaseOrderItemDto } from '../dto/request/update-purchase-order-item.dto';
 import {
   type PurchaseOrderItemRow,
@@ -148,6 +154,12 @@ export class PurchaseOrderItemsDomainService {
     PurchaseOrderStatusValues.CONFIRMED,
   ];
 
+  private static readonly SENT_STATUSES: PurchaseOrderStatus[] = [
+    PurchaseOrderStatusValues.SENT,
+    PurchaseOrderStatusValues.CONFIRMED,
+    PurchaseOrderStatusValues.DELIVERY_COMPLETED,
+  ];
+
   private static readonly SEARCH_FIELD_MAP: FieldMap = {
     inventoryItemName: { column: inventoryItems.name, type: 'string' },
   };
@@ -202,7 +214,7 @@ export class PurchaseOrderItemsDomainService {
       schemeFreeQty: line.scheme.freeQty,
     });
 
-    const controls = this.chosenControls(po, await this.findDefaultControls(po), dto);
+    const controls = this.chosenControls(po, await this.findDefaultControls(po, line), dto);
     const supplierItem = await this.repository.findSupplierItemCopy(po.id, line.inventoryItemId, line.uomId);
     const created = await this.repository.create({
       purchaseOrderId: po.id,
@@ -245,7 +257,6 @@ export class PurchaseOrderItemsDomainService {
     for (const line of lines) {
       for (const scheduleLine of line.scheduleLines) this.assertDeliveryNotBeforeOrder(po, scheduleLine.deliveryDate);
     }
-    const controls = await this.findDefaultControls(po);
     const existing = await this.repository.findMany({ where: { purchaseOrderId: po.id } });
     const lineByKey = new Map(existing.map((line) => [this.lineKey(line), line]));
     const touched = new Map<string, PurchaseOrderItem>();
@@ -274,6 +285,7 @@ export class PurchaseOrderItemsDomainService {
       }
       const scheduled = this.scheduledTotals(line.scheduleLines);
       const supplierItem = await this.repository.findSupplierItemCopy(po.id, line.inventoryItemId, line.uomId);
+      const controls = await this.findDefaultControls(po, line);
       const created = await this.repository.create({
         purchaseOrderId: po.id,
         inventoryItemId: line.inventoryItemId,
@@ -490,8 +502,68 @@ export class PurchaseOrderItemsDomainService {
     }
   }
 
+  // Completes the delivery of each line a posted receipt counted, or expects more of it, as the receipt says or by the
+  // line's short delivery tolerance, in the caller's transaction once the receipt's counters moved
+  async completeDeliveries(
+    receipts: { purchaseOrderItemId: string; deliveryCompletion: ReceiptDeliveryCompletion }[],
+  ): Promise<void> {
+    const lines = _.keyBy(await this.repository.findRowsByIds(_.map(receipts, 'purchaseOrderItemId')), 'id');
+    for (const { purchaseOrderItemId, deliveryCompletion } of receipts) {
+      const line = lines[purchaseOrderItemId];
+      const deliveryCompleted = completesDelivery(
+        deliveryCompletion,
+        PurchaseOrderItemsDomainService.deliveredOf(line),
+        line.underDeliveryTolerancePct,
+      );
+      const isKept = deliveryCompletion === ReceiptDeliveryCompletionValues.AUTOMATIC && line.deliveryCompleted;
+      if (isKept || deliveryCompleted === line.deliveryCompleted) continue;
+      await this.repository.update(line.id, { deliveryCompleted });
+      this.logger.log(`Line ${line.id} delivery ${deliveryCompleted ? 'completed' : 'expects more'}`);
+    }
+  }
+
+  // Changes how a line is delivered and invoiced while its order is live: how far its delivery may stray, whether more
+  // of it or more invoices of it are expected, and what its invoice is matched to. An order to one of our own sites
+  // follows what that site ships
+  async setControls(
+    po: Pick<PurchaseOrder, 'id' | 'poNumber' | 'status' | 'supplyingSiteId'>,
+    { itemId, id: _id, ...controls }: SetPurchaseOrderItemControlsDto,
+  ): Promise<SuccessResponseDto> {
+    const line = await this.findOnPurchaseOrderOrThrow(po.id, itemId);
+    if (po.supplyingSiteId !== null) {
+      throw new BadRequestException({
+        label: 'One of Our Own Sites',
+        detail: `"${po.poNumber}" is to one of our sites: what it ships is what arrives, so its lines keep no delivery or invoice controls.`,
+      });
+    }
+    if (po.status === PurchaseOrderStatusValues.CANCELLED) {
+      throw new ConflictException({ label: 'Order Cancelled', detail: `"${po.poNumber}" is cancelled.` });
+    }
+    const isSent = PurchaseOrderItemsDomainService.SENT_STATUSES.includes(po.status);
+    if (!isSent && (controls.deliveryCompleted || controls.finalInvoice)) {
+      throw new ConflictException({
+        label: 'Order Not Sent',
+        detail: `"${po.poNumber}" is not sent yet, so its delivery and invoices can't be completed.`,
+      });
+    }
+    await this.repository.update(line.id, {
+      ...controls,
+      ...(controls.unlimitedOverDelivery ? { overDeliveryTolerancePct: 0 } : {}),
+    });
+    this.logger.log(`Changed the delivery and invoice controls of line ${line.id} on PO ${po.poNumber}`);
+    return { success: true, message: `Delivery and invoice controls updated on "${po.poNumber}".` };
+  }
+
+  // Completes the delivery of every line of a PO, in the caller's transaction; returns how many still expected goods
+  async completeAllDeliveries(purchaseOrderId: string): Promise<number> {
+    const lines = await this.repository.findByPurchaseOrderId(purchaseOrderId);
+    const open = lines.filter((line) => !line.deliveryCompleted);
+    for (const line of open) await this.repository.update(line.id, { deliveryCompleted: true });
+    return open.length;
+  }
+
   // Moves the returned counter of lines whose received stock went back to the supplier — or was lost on its way at the
-  // supplier's cost — in the caller's transaction
+  // supplier's cost — in the caller's transaction; a completed line left short of what completes it expects more again
   async applyReturn(
     moves: { purchaseOrderItemId: string; returnedPrimaryQty: number }[],
     direction: CounterDirection,
@@ -502,6 +574,25 @@ export class PurchaseOrderItemsDomainService {
         returnedPrimaryQty: new Decimal(move.returnedPrimaryQty).times(sign).toNumber(),
       });
     }
+    if (direction === 'reverse') return;
+    for (const line of await this.repository.findRowsByIds(_.uniq(_.map(moves, 'purchaseOrderItemId')))) {
+      const delivered = PurchaseOrderItemsDomainService.deliveredOf(line);
+      if (!line.deliveryCompleted || reachesDue(delivered, line.underDeliveryTolerancePct)) continue;
+      await this.repository.update(line.id, { deliveryCompleted: false });
+    }
+  }
+
+  // What a line has due and has accepted and kept, in primary units
+  private static deliveredOf(
+    line: Pick<
+      PurchaseOrderItem,
+      'primaryUomQty' | 'freePrimaryQty' | 'cancelledPrimaryQty' | 'receivedPrimaryQty' | 'returnedPrimaryQty'
+    >,
+  ): DeliveredQuantity {
+    return {
+      due: new Decimal(line.primaryUomQty).plus(line.freePrimaryQty).minus(line.cancelledPrimaryQty),
+      accepted: new Decimal(line.receivedPrimaryQty).minus(line.returnedPrimaryQty),
+    };
   }
 
   // Moves the invoiced counter (invoiced plus free) of the lines a posted invoice invoices, in the caller's transaction
@@ -616,16 +707,32 @@ export class PurchaseOrderItemsDomainService {
     return this.repository.findInventoryItemIds(purchaseOrderId);
   }
 
-  // Returns the confirmation and invoicing a new line of the PO starts with, its supplier's; goods received with no
-  // order have nothing to confirm
-  async findDefaultControls(po: ControlledPurchaseOrder): Promise<PurchaseLineControls> {
-    const controls = await this.repository.findSupplierControls(po.id);
-    if (!controls) {
+  // Returns the controls a new line of the PO starts with: its supplier's, with the delivery tolerances kept for the
+  // supplier's item over them, the site's own first; goods received with no order have nothing to confirm
+  async findDefaultControls(
+    po: ControlledPurchaseOrder,
+    item?: { inventoryItemId: string; uomId: string },
+  ): Promise<PurchaseLineControls> {
+    const supplierControls = await this.repository.findSupplierControls(po.id);
+    if (!supplierControls) {
       throw new ConflictException({
         label: 'Supplier Not Enrolled',
         detail: `The supplier of "${po.poNumber}" is no longer enrolled in its purchasing organization, so no lines can be added.`,
       });
     }
+    const tolerances = item ? await this.repository.findItemTolerances(po.id, item.inventoryItemId, item.uomId) : [];
+    const under = tolerances.find((kept) => kept.underDeliveryTolerancePct !== null);
+    const over = tolerances.find((kept) => kept.unlimitedOverDelivery || kept.overDeliveryTolerancePct !== null);
+    const controls: PurchaseLineControls = {
+      ...supplierControls,
+      ...(under ? { underDeliveryTolerancePct: Number(under.underDeliveryTolerancePct) } : {}),
+      ...(over
+        ? {
+            overDeliveryTolerancePct: Number(over.overDeliveryTolerancePct),
+            unlimitedOverDelivery: over.unlimitedOverDelivery,
+          }
+        : {}),
+    };
     if (!receivedDirectly({ ordering: po.ordering, fromOwnSite: po.supplyingSiteId !== null })) return controls;
     return { ...controls, confirmation: PurchaseConfirmationValues.NONE };
   }
@@ -673,7 +780,11 @@ export class PurchaseOrderItemsDomainService {
         errors: given.map(([field]) => ({ field, message: 'Leave out for one of our own sites' })),
       });
     }
-    const controls = {
+    const controls: PurchaseLineControls = {
+      invoiceMatching: current.invoiceMatching,
+      underDeliveryTolerancePct: current.underDeliveryTolerancePct,
+      overDeliveryTolerancePct: current.overDeliveryTolerancePct,
+      unlimitedOverDelivery: current.unlimitedOverDelivery,
       confirmation: confirmation ?? current.confirmation,
       invoicing: invoicing ?? current.invoicing,
     };

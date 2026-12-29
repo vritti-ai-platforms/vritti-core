@@ -6,7 +6,7 @@ import { PurchaseOrdersDomainService } from '@domain/purchase-orders/services/pu
 import { Injectable, Logger } from '@nestjs/common';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import Decimal from '@vritti/api-sdk/decimal';
-import { NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { PurchaseOrderingService } from '@/modules/site/purchase-ordering/services/purchase-ordering.service';
 import { PurchaseProgressService } from '@/modules/site/purchase-progress/services/purchase-progress.service';
@@ -25,11 +25,17 @@ export class PurchaseOrdersScheduleLinesService {
     private readonly progressService: PurchaseProgressService,
   ) {}
 
-  // Cancels what a schedule line of a PO past its draft still has open, so its allocation is ready to order again; a PO
+  // Cancels what a schedule line of a PO to one of our own sites past its draft still has open, so its allocation is ready to order again; a PO
   // left with nothing open is cancelled or marked delivery completed, and the purchases it is scheduled for are told, in
   // one transaction
   async cancel(dto: PurchaseOrderScheduleLineRefDto): Promise<SuccessResponseDto> {
     const { po, scheduleLine } = await this.findOnLineOrThrow(dto);
+    if (po.supplyingSiteId === null) {
+      throw new ConflictException({
+        label: 'Mark the Delivery Completed',
+        detail: `"${po.poNumber}" is to a supplier: when no more is coming, mark the line's delivery completed instead.`,
+      });
+    }
     await this.database.runInTransaction(async () => {
       const change = await this.orderingService.cancelOpen([scheduleLine]);
       await this.progressService.notifyOrderLines([scheduleLine.purchaseOrderItemId, ...change.purchaseOrderItemIds]);
@@ -78,7 +84,7 @@ export class PurchaseOrdersScheduleLinesService {
   // Loads a schedule line on the given line of a PO the caller may act on, throwing when it is not on it
   private async findOnLineOrThrow(
     dto: PurchaseOrderScheduleLineRefDto,
-  ): Promise<{ po: { poNumber: string }; scheduleLine: OrderedScheduleLine }> {
+  ): Promise<{ po: { poNumber: string; supplyingSiteId: string | null }; scheduleLine: OrderedScheduleLine }> {
     const po = await this.purchaseOrdersService.findWritableDetailOrThrow(dto.id);
     const [scheduleLine] = await this.scheduleLinesService.findOrderedByIds([dto.scheduleLineId]);
     if (!scheduleLine || scheduleLine.purchaseOrderId !== po.id || scheduleLine.purchaseOrderItemId !== dto.itemId) {

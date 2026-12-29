@@ -106,6 +106,23 @@ export class SupplierBillingHoldsDomainService {
         holds.push({ supplierBillingLineId: line.supplierBillingLineId, code, detail, blocksPayment });
       const orderLineLines = linesByOrderLine[line.purchaseOrderItemId];
 
+      // Not received: billed beyond what came by more than the quantity tolerance, until the goods come or it is refused
+      const awaited = orderLineLines
+        .filter((other) => other.isAwaitingGoods)
+        .reduce((total, other) => total.plus(other.invoicedQty).plus(other.freeQty), new Decimal(0));
+      const billed = orderLineLines.reduce(
+        (total, other) => total.plus(other.invoicedQty).plus(other.freeQty),
+        new Decimal(0),
+      );
+      const isTolerated = awaited.lte(billed.minus(awaited).times(invoice.qtyTolerancePct).div(100));
+      if (line.isAwaitingGoods && !isTolerated) {
+        const quantity = new Decimal(line.invoicedQty).plus(line.freeQty).toString();
+        onLine(
+          SupplierBillingHoldCodeValues.QTY_NOT_RECEIVED,
+          `${quantity} ${line.uomSymbol ?? ''} billed on ${line.poNumber} and not received.`.replace('  ', ' '),
+        );
+      }
+
       // Price: beyond the percentage tolerance and the amount tolerance (in the legal entity's currency) both; an
       // estimated PO price is held to the estimated price tolerance instead, and never when the supplier has none
       const pricePct = line.poIsEstimatedPrice ? invoice.estimatedPriceTolerancePct : invoice.priceTolerancePct;

@@ -29,6 +29,7 @@ import {
   linePriceSourceEnum,
   PurchaseOrderStatusValues,
   purchaseConfirmationEnum,
+  purchaseInvoiceMatchingEnum,
   purchaseInvoicingEnum,
   purchaseOrderBillingStatusEnum,
   purchaseOrderingEnum,
@@ -200,6 +201,19 @@ export const purchaseOrderItems = commerceSchema.table(
     isEstimatedPrice: boolean('is_estimated_price').notNull().default(false),
     confirmation: purchaseConfirmationEnum('confirmation').notNull().default('NONE'),
     invoicing: purchaseInvoicingEnum('invoicing').notNull().default('SUPPLIER_INVOICE'),
+    // How much less than ordered still completes the delivery, and how much more is accepted, in percent of what is due
+    underDeliveryTolerancePct: decimal('under_delivery_tolerance_pct', { precision: 5, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    overDeliveryTolerancePct: decimal('over_delivery_tolerance_pct', { precision: 5, scale: 2, mode: 'number' })
+      .notNull()
+      .default(0),
+    unlimitedOverDelivery: boolean('unlimited_over_delivery').notNull().default(false),
+    // Nothing more is expected of the line; goods that still come can be received
+    deliveryCompleted: boolean('delivery_completed').notNull().default(false),
+    invoiceMatching: purchaseInvoiceMatchingEnum('invoice_matching').notNull().default('GOODS_RECEIPT'),
+    // No more invoices are expected of the line
+    finalInvoice: boolean('final_invoice').notNull().default(false),
     priceSteps: jsonb('price_steps').$type<FrozenPriceStep[]>(),
     priceSource: linePriceSourceEnum('price_source'),
     deliveryCostTermsCopied: boolean('delivery_cost_terms_copied').notNull().default(false),
@@ -228,6 +242,10 @@ export const purchaseOrderItems = commerceSchema.table(
       sql`(${table.contentUomId} IS NULL AND ${table.contentUnitPrice} IS NULL AND ${table.contentUomQty} IS NULL AND ${table.contentPrimaryUomQty} IS NULL AND ${table.sourceContentUnitPrice} IS NULL)
         OR (${table.contentUomId} IS NOT NULL AND ${table.contentUnitPrice} > 0 AND ${table.contentUomQty} > 0 AND ${table.contentPrimaryUomQty} > 0)`,
     ),
+    check(
+      'purchase_order_items_delivery_tolerances_chk',
+      sql`${table.underDeliveryTolerancePct} BETWEEN 0 AND 100 AND ${table.overDeliveryTolerancePct} >= 0`,
+    ),
     index('idx_purchase_order_items_po').on(table.purchaseOrderId),
     // What is on order for one item across sites (siteOnOrderByItem narrowed to an item) starts from its lines
     index('idx_purchase_order_items_item').on(table.inventoryItemId),
@@ -243,5 +261,6 @@ export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type NewPurchaseOrderItem = typeof purchaseOrderItems.$inferInsert;
 
 // What the outer PO line still has to bring to its site, in primary units: ordered and free less cancelled, less what
-// was received and kept; never below 0. Only a PO that is not closed still brings it
-export const purchaseOrderItemOpenQty = sql<number>`greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0)`;
+// was received and kept; never below 0, and nothing once its delivery is completed. Only a PO that is not closed still
+// brings it
+export const purchaseOrderItemOpenQty = sql<number>`case when ${purchaseOrderItems.deliveryCompleted} then 0 else greatest(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${purchaseOrderItems.receivedPrimaryQty} - ${purchaseOrderItems.returnedPrimaryQty}), 0) end`;

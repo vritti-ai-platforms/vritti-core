@@ -83,6 +83,7 @@ export class GoodsReceiptItemsDomainService {
       receivedPrimaryQty: primaryOf(receivedQty),
       rejectedPrimaryQty: primaryOf(rejectedQuantity),
       writtenOffPrimaryQty: primaryOf(writtenOffQuantity),
+      deliveryCompletion: dto.deliveryCompletion,
     });
     this.logger.log(`Updated item ${item.id} on goods receipt ${receipt.grNumber}`);
     return { success: true, message: `"${item.inventoryItemName}" updated on goods receipt "${receipt.grNumber}".` };

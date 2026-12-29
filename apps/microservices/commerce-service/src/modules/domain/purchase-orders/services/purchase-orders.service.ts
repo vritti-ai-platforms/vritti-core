@@ -640,7 +640,8 @@ export class PurchaseOrdersDomainService {
   }
 
   // Derives a PO's receipt and invoicing statuses from its lines: due = ordered + free − cancelled; a line is received
-  // once received ≥ due and invoiced once invoiced ≥ due; open to invoice = received − returned − invoiced. A PO no
+  // once received ≥ due or its delivery is completed, and invoiced once invoiced ≥ due, no more invoices are expected of
+  // it, or everything received of a completed line is invoiced; open to invoice = received − returned − invoiced. A PO no
   // invoice follows has nothing to invoice
   deriveStatuses(lines: PurchaseOrderLineCounters[], invoiceExpected: boolean): PurchaseOrderStatuses {
     const due = (line: PurchaseOrderLineCounters) =>
@@ -658,9 +659,17 @@ export class PurchaseOrdersDomainService {
       new Decimal(0),
     );
 
+    const isInvoiced = (line: PurchaseOrderLineCounters) => {
+      const kept = new Decimal(line.receivedPrimaryQty).minus(line.returnedPrimaryQty);
+      const toInvoice = line.deliveryCompleted ? Decimal.min(due(line), kept) : due(line);
+      return line.finalInvoice || new Decimal(line.invoicedPrimaryQty).gte(toInvoice);
+    };
+
     let receiptStatus: PurchaseOrderReceiptStatus = PurchaseOrderReceiptStatusValues.NOT_RECEIVED;
     if (received.gt(0)) {
-      receiptStatus = lines.every((line) => new Decimal(line.receivedPrimaryQty).gte(due(line)))
+      receiptStatus = lines.every(
+        (line) => line.deliveryCompleted || new Decimal(line.receivedPrimaryQty).gte(due(line)),
+      )
         ? PurchaseOrderReceiptStatusValues.RECEIVED
         : PurchaseOrderReceiptStatusValues.PARTIAL;
     }
@@ -670,7 +679,7 @@ export class PurchaseOrdersDomainService {
         ? PurchaseOrderBillingStatusValues.TO_INVOICE
         : PurchaseOrderBillingStatusValues.NOTHING_TO_INVOICE;
     if (invoiced.gt(0)) {
-      invoiceStatus = lines.every((line) => new Decimal(line.invoicedPrimaryQty).gte(due(line)))
+      invoiceStatus = lines.every((line) => isInvoiced(line))
         ? PurchaseOrderBillingStatusValues.INVOICED
         : PurchaseOrderBillingStatusValues.PARTIAL;
     }

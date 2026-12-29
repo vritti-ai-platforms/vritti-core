@@ -60,6 +60,10 @@ export type GoodsReceiptItemRow = GoodsReceiptItem & {
   orderedQty: number;
   poPrimaryUomQty: number;
   poFreePrimaryQty: number;
+  poCancelledPrimaryQty: number;
+  underDeliveryTolerancePct: number;
+  overDeliveryTolerancePct: number;
+  unlimitedOverDelivery: boolean;
   poUnitPrice: bigint;
   poContentUnitPrice: bigint | null;
   contentUomSymbol: string | null;
@@ -324,6 +328,10 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
       orderedQty: purchaseOrderItems.uomQty,
       poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
       poFreePrimaryQty: purchaseOrderItems.freePrimaryQty,
+      poCancelledPrimaryQty: purchaseOrderItems.cancelledPrimaryQty,
+      underDeliveryTolerancePct: purchaseOrderItems.underDeliveryTolerancePct,
+      overDeliveryTolerancePct: purchaseOrderItems.overDeliveryTolerancePct,
+      unlimitedOverDelivery: purchaseOrderItems.unlimitedOverDelivery,
       poUnitPrice: purchaseOrderItems.unitPrice,
       poContentUnitPrice: purchaseOrderItems.contentUnitPrice,
       contentUomSymbol: contentUomSymbolOf(purchaseOrderItems.contentUomId),

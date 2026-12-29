@@ -6,9 +6,11 @@ import { Switch } from '@vritti/quantum-ui/Switch';
 import { CurrencySelector } from '@vritti/quantum-ui/selects/currency';
 import { TextField } from '@vritti/quantum-ui/TextField';
 import { type useForm, useWatch } from 'react-hook-form';
+import { deliveryLimitFields } from '@/components/suppliers/deliveryLimitFields';
 import { orderContactFields } from '@/components/suppliers/orderContactFields';
 import {
   PURCHASE_CONFIRMATION_LABELS,
+  PURCHASE_INVOICE_MATCHING_OPTIONS,
   PURCHASE_INVOICING_LABELS,
   PURCHASE_ORDERING_LABELS,
   PurchaseConfirmationValues,
@@ -98,6 +100,9 @@ export function useBuyingTermsSections(form: BuyingTermsForm, supplier: BuyingTe
   const incoterms = useWatch({ control: terms.control, name: 'incoterms' });
   const orderPersonId = useWatch({ control: terms.control, name: 'orderPersonId' });
   const ordering = useWatch({ control: terms.control, name: 'ordering' });
+  const invoicing = useWatch({ control: terms.control, name: 'invoicing' });
+  const unlimitedOverDelivery = useWatch({ control: terms.control, name: 'unlimitedOverDelivery' });
+  const billedBySupplier = invoicing === PurchaseInvoicingValues.SUPPLIER_INVOICE;
   const withoutOrder = ordering === PurchaseOrderingValues.RECEIPT_WITHOUT_ORDER_ALLOWED;
   // A site of ours transfers at cost in its legal entity's currency, so only its payment term applies, on the
   // orders of our other companies
@@ -203,6 +208,18 @@ export function useBuyingTermsSections(form: BuyingTermsForm, supplier: BuyingTe
           description={withoutOrder ? 'Goods without an order have nothing to confirm or announce' : undefined}
         />
         <RadioGroup name="invoicing" label="Invoicing" options={INVOICING_OPTIONS} disabled={transfer} />
+      </FormSection>
+
+      <FormSection title="Delivery and Invoice" description="Each purchase order line starts with these">
+        {deliveryLimitFields({ unlimited: unlimitedOverDelivery, disabled: transfer })}
+        <Select
+          name="invoiceMatching"
+          label="Match Invoice To"
+          options={PURCHASE_INVOICE_MATCHING_OPTIONS}
+          disabled={transfer || !billedBySupplier}
+          disabledTip={transfer ? undefined : 'Only a supplier invoice sent apart from the goods is matched'}
+          description="Matched to the order, an invoice can be entered before the goods come"
+        />
       </FormSection>
 
       <FormSection title="Approval">

@@ -1,4 +1,5 @@
 import { AddSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/add-supplier-billing-line.dto';
+import { RefuseSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/refuse-supplier-billing-line.dto';
 import { UpdateSupplierBillingLineDto } from '@domain/supplier-billing/dto/request/update-supplier-billing-line.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -30,6 +31,16 @@ export class LeSupplierBillingLinesController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`le.supplierBilling.lines.update — id: ${dto.id}`);
     return this.service.update(dto, leCurrencyCode);
+  }
+
+  // Refuses what a line bills of goods not received, or keeps it waiting for them
+  @MessagePattern({ cmd: 'le.supplierBilling.lines.setRefused' })
+  setRefused(
+    @Payload() dto: RefuseSupplierBillingLineDto,
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`le.supplierBilling.lines.setRefused — id: ${dto.id}, refused: ${dto.isRefused}`);
+    return this.service.setRefused(dto, leCurrencyCode);
   }
 
   // Removes a line from an invoice

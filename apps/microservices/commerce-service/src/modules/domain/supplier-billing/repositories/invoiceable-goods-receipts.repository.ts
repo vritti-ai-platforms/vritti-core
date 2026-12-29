@@ -18,8 +18,12 @@ import {
   lotPricedByContent,
   orderLinePurchases,
   orderUnitPriceOfLot,
+  type PurchaseInvoiceMatching,
+  PurchaseInvoiceMatchingValues,
   type PurchaseInvoicing,
+  PurchaseInvoicingValues,
   type PurchaseOrderStatus,
+  PurchaseOrderStatusValues,
   purchaseOrderItems,
   purchaseOrders,
   receiptLineOrderQty,
@@ -81,6 +85,35 @@ export type InvoiceableGoodsReceiptRow = {
   primaryUomSymbol: string;
   acceptedPrimaryQty: number;
   invoicedPrimaryQty: number;
+};
+
+// An order line an invoice bills goods of that are not received yet
+export type InvoiceableOrderLineRow = Pick<
+  InvoiceableGoodsReceiptRow,
+  | 'purchaseOrderItemId'
+  | 'purchaseOrderId'
+  | 'poNumber'
+  | 'poStatus'
+  | 'poSupplierId'
+  | 'poSiteId'
+  | 'poCurrencyCode'
+  | 'poUomQty'
+  | 'poPrimaryUomQty'
+  | 'poUnitPrice'
+  | 'contentUnitPrice'
+  | 'invoicing'
+  | 'fromOwnSite'
+  | 'isEstimatedPrice'
+  | 'inventoryItemId'
+  | 'inventoryItemName'
+  | 'uomId'
+  | 'uomSymbol'
+  | 'primaryUomSymbol'
+> & {
+  invoiceMatching: PurchaseInvoiceMatching;
+  receivedPrimaryQty: number;
+  // What is due of the line and no live invoice bills yet
+  openPrimaryQty: number;
 };
 
 export type InvoiceableGoodsReceiptWithRatiosRow = InvoiceableGoodsReceiptRow & {
@@ -183,6 +216,83 @@ export class InvoiceableGoodsReceiptsRepository extends PrimaryBaseRepository<ty
           eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
         ),
       ) as Promise<InvoiceableGoodsReceiptRow[]>;
+  }
+
+  // Loads the order line an invoice bills goods of that are not received yet
+  async findOrderLine(purchaseOrderItemId: string): Promise<InvoiceableOrderLineRow | undefined> {
+    const [row] = await this.orderLines().where(eq(purchaseOrderItems.id, purchaseOrderItemId)).limit(1);
+    return row as InvoiceableOrderLineRow | undefined;
+  }
+
+  // Returns a supplier's order lines at a site whose invoice may come before the goods and which still have something to
+  // invoice: matched to the order, on a sent order, priced by the goods themselves
+  async findInvoiceableOrderLines(filter: { supplierId: string; siteId: string }): Promise<InvoiceableOrderLineRow[]> {
+    const rows = await this.orderLines()
+      .where(
+        and(
+          eq(purchaseOrders.supplierId, filter.supplierId),
+          eq(purchaseOrders.siteId, filter.siteId),
+          inArray(purchaseOrders.status, [PurchaseOrderStatusValues.SENT, PurchaseOrderStatusValues.CONFIRMED]),
+          isNull(purchaseOrders.supplyingSiteId),
+          eq(purchaseOrderItems.invoicing, PurchaseInvoicingValues.SUPPLIER_INVOICE),
+          eq(purchaseOrderItems.invoiceMatching, PurchaseInvoiceMatchingValues.PURCHASE_ORDER),
+          eq(purchaseOrderItems.finalInvoice, false),
+          isNull(purchaseOrderItems.contentUnitPrice),
+          sql`${this.openOnOrder()} > 0`,
+        ),
+      )
+      .orderBy(asc(purchaseOrders.poNumber), asc(inventoryItems.name));
+    return rows as InvoiceableOrderLineRow[];
+  }
+
+  // Selects order lines with their order, item and units and what no live invoice bills of them yet
+  private orderLines() {
+    return this.db
+      .select({
+        purchaseOrderItemId: purchaseOrderItems.id,
+        purchaseOrderId: purchaseOrders.id,
+        poNumber: purchaseOrders.poNumber,
+        poStatus: purchaseOrders.status,
+        poSupplierId: purchaseOrders.supplierId,
+        poSiteId: purchaseOrders.siteId,
+        poCurrencyCode: purchaseOrders.currencyCode,
+        poUomQty: purchaseOrderItems.uomQty,
+        poPrimaryUomQty: purchaseOrderItems.primaryUomQty,
+        poUnitPrice: purchaseOrderItems.unitPrice,
+        contentUnitPrice: purchaseOrderItems.contentUnitPrice,
+        invoicing: purchaseOrderItems.invoicing,
+        invoiceMatching: purchaseOrderItems.invoiceMatching,
+        isEstimatedPrice: purchaseOrderItems.isEstimatedPrice,
+        fromOwnSite: sql<boolean>`${purchaseOrders.supplyingSiteId} is not null`,
+        inventoryItemId: purchaseOrderItems.inventoryItemId,
+        inventoryItemName: inventoryItems.name,
+        uomId: purchaseOrderItems.uomId,
+        uomSymbol: receiptUom.symbol,
+        primaryUomSymbol: uom.symbol,
+        receivedPrimaryQty: purchaseOrderItems.receivedPrimaryQty,
+        openPrimaryQty: sql<number>`${this.openOnOrder()}`.mapWith(Number),
+      })
+      .from(purchaseOrderItems)
+      .innerJoin(purchaseOrders, eq(purchaseOrders.id, purchaseOrderItems.purchaseOrderId))
+      .innerJoin(inventoryItems, eq(inventoryItems.id, purchaseOrderItems.inventoryItemId))
+      .innerJoin(receiptUom, eq(receiptUom.id, purchaseOrderItems.uomId))
+      .innerJoin(uom, eq(uom.id, inventoryItems.uomId));
+  }
+
+  // What is due of the joined order line less what the lines of live invoices bill of it and we accepted
+  private openOnOrder(): SQL {
+    const billed = this.db
+      .select({ total: sql`coalesce(sum(${invoicingLines.invoicedPrimaryQty} + ${invoicingLines.freePrimaryQty}), 0)` })
+      .from(invoicingLines)
+      .innerJoin(invoicingInvoices, eq(invoicingInvoices.id, invoicingLines.supplierBillingId))
+      .where(
+        and(
+          eq(invoicingLines.purchaseOrderItemId, purchaseOrderItems.id),
+          eq(invoicingLines.isRefused, false),
+          ne(invoicingInvoices.status, SupplierBillingStatusValues.CANCELLED),
+        ),
+      );
+    return sql`(${purchaseOrderItems.primaryUomQty} + ${purchaseOrderItems.freePrimaryQty} - ${purchaseOrderItems.cancelledPrimaryQty} - (${billed}))`;
   }
 
   // Selects a receipt lot (or item) with its receipt, purchase order line, units and the given accepted and invoiced quantities

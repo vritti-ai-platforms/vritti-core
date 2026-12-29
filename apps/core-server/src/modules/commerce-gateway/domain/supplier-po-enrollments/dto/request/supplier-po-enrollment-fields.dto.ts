@@ -1,6 +1,8 @@
 import {
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
+  type PurchaseInvoiceMatching,
+  PurchaseInvoiceMatchingValues,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseOrdering,
@@ -79,6 +81,44 @@ export class SupplierPoEnrollmentFieldsDto {
   @IsOptional()
   @IsIn(Object.values(PurchaseOrderingValues))
   ordering?: PurchaseOrdering;
+
+  @ApiPropertyOptional({
+    description:
+      'What each order line starts matching its supplier invoice to: the goods received (the default), or the order, so the invoice may come before the goods',
+    enum: PurchaseInvoiceMatchingValues,
+  })
+  @IsOptional()
+  @IsIn(Object.values(PurchaseInvoiceMatchingValues))
+  invoiceMatching?: PurchaseInvoiceMatching;
+
+  @ApiPropertyOptional({
+    description: 'Percent less than ordered that still completes a delivery; each order line starts with it',
+    minimum: 0,
+    maximum: 100,
+    type: Number,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  underDeliveryTolerancePct?: number;
+
+  @ApiPropertyOptional({
+    description: 'Percent more than ordered that is accepted; each order line starts with it',
+    minimum: 0,
+    maximum: 999,
+    type: Number,
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999)
+  overDeliveryTolerancePct?: number;
+
+  @ApiPropertyOptional({ description: 'Whether any quantity over what is ordered is accepted' })
+  @IsOptional()
+  @IsBoolean()
+  unlimitedOverDelivery?: boolean;
 
   @ApiProperty({ description: "Whether the supplier's purchases need approval before release" })
   @IsBoolean()

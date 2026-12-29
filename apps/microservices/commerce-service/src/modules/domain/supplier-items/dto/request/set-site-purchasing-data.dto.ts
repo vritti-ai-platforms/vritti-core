@@ -1,4 +1,4 @@
-import { IsInt, IsNumber, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsNumber, IsOptional, IsPositive, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class SetSitePurchasingDataDto {
   @IsUUID('7')
@@ -27,4 +27,24 @@ export class SetSitePurchasingDataDto {
   @IsNumber({ maxDecimalPlaces: 3 })
   @IsPositive()
   orderMultiple: number | null;
+
+  // How much less than ordered still completes a delivery, in percent; null for the supplier's own
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  underDeliveryTolerancePct?: number | null;
+
+  // How much more than ordered is accepted, in percent, or any quantity; neither for the supplier's own
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(999)
+  overDeliveryTolerancePct?: number | null;
+
+  @IsOptional()
+  @IsBoolean()
+  unlimitedOverDelivery?: boolean;
 }

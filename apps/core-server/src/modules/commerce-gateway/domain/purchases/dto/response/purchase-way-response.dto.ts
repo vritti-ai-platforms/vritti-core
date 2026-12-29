@@ -1,6 +1,8 @@
 import {
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
+  type PurchaseInvoiceMatching,
+  PurchaseInvoiceMatchingValues,
   type PurchaseInvoicing,
   PurchaseInvoicingValues,
   type PurchaseOrdering,
@@ -14,6 +16,24 @@ export class PurchaseLineControlsResponseDto {
 
   @ApiProperty({ description: "How the supplier's invoice comes", enum: PurchaseInvoicingValues })
   invoicing: PurchaseInvoicing;
+}
+
+export class PurchaseOrderLineControlsResponseDto extends PurchaseLineControlsResponseDto {
+  @ApiProperty({
+    description:
+      'What its supplier invoice is matched to: the goods received, or the order, so the invoice may come before the goods',
+    enum: PurchaseInvoiceMatchingValues,
+  })
+  invoiceMatching: PurchaseInvoiceMatching;
+
+  @ApiProperty({ description: 'Percent less than ordered that still completes the delivery', example: 0 })
+  underDeliveryTolerancePct: number;
+
+  @ApiProperty({ description: 'Percent more than ordered that is accepted; 0 when any quantity is', example: 0 })
+  overDeliveryTolerancePct: number;
+
+  @ApiProperty({ description: 'Whether any quantity over what is ordered is accepted' })
+  unlimitedOverDelivery: boolean;
 }
 
 export class PurchaseControlsResponseDto extends PurchaseLineControlsResponseDto {

@@ -220,7 +220,7 @@ const displayUom = alias(uom, 'display_uom');
 
 // Whether the purchasing data table's site holds a value of the item's own
 export function purchasingDataSetHere(): SQL<boolean> {
-  return sql<boolean>`(${sitePurchasingData.leadTimeDays} is not null or ${sitePurchasingData.minOrderQuantity} is not null or ${sitePurchasingData.orderMultiple} is not null)`;
+  return sql<boolean>`(${sitePurchasingData.leadTimeDays} is not null or ${sitePurchasingData.minOrderQuantity} is not null or ${sitePurchasingData.orderMultiple} is not null or ${sitePurchasingData.underDeliveryTolerancePct} is not null or ${sitePurchasingData.overDeliveryTolerancePct} is not null or coalesce(${sitePurchasingData.unlimitedOverDelivery}, false))`;
 }
 
 export type SupplierItemTableRow = SupplierItem & {
@@ -272,8 +272,23 @@ export type PurchasingDataRow = {
   fallbackMinOrderScope: PurchasingDataScope;
   fallbackOrderMultiple: number | null;
   fallbackOrderMultipleScope: PurchasingDataScope;
+  ownDelivery: PurchasingDataDelivery | null;
+  fallbackDelivery: PurchasingDataDelivery | null;
   hasOwnValues: boolean;
 };
+
+// How far a delivery of a supplier item may stray from what is ordered, as set at one level; null values follow the
+// supplier's buying terms
+export type PurchasingDataDelivery = {
+  underDeliveryTolerancePct: number | null;
+  overDeliveryTolerancePct: number | null;
+  unlimitedOverDelivery: boolean;
+};
+
+// The delivery tolerances a joined purchasing data row holds; null when the level has no row
+function deliveryOf(level: typeof sitePurchasingData | typeof everySitePurchasingData): SQL<PurchasingDataDelivery> {
+  return sql<PurchasingDataDelivery>`case when ${level.id} is null then null else jsonb_build_object('underDeliveryTolerancePct', ${level.underDeliveryTolerancePct}, 'overDeliveryTolerancePct', ${level.overDeliveryTolerancePct}, 'unlimitedOverDelivery', ${level.unlimitedOverDelivery}) end`;
+}
 
 // The supplier items a purchasing data table lists: one supplier's, or every supplier's of one inventory item
 export type PurchasingDataOf = { supplierId: string } | { inventoryItemId: string };
@@ -718,6 +733,8 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
         fallbackMinOrderScope: termScope(sql`null`, every.minOrderQuantity),
         fallbackOrderMultiple: sql<number | null>`${every.orderMultiple}`.mapWith(toNumber),
         fallbackOrderMultipleScope: termScope(sql`null`, every.orderMultiple),
+        ownDelivery: deliveryOf(site),
+        fallbackDelivery: deliveryOf(every),
         hasOwnValues: purchasingDataSetHere(),
       },
       joins: [
@@ -868,7 +885,15 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
   async upsertPurchasingData(
     data: Pick<
       NewSupplierItemPurchasingData,
-      'supplierItemId' | 'purchasingOrganizationId' | 'siteId' | 'leadTimeDays' | 'minOrderQuantity' | 'orderMultiple'
+      | 'supplierItemId'
+      | 'purchasingOrganizationId'
+      | 'siteId'
+      | 'leadTimeDays'
+      | 'minOrderQuantity'
+      | 'orderMultiple'
+      | 'underDeliveryTolerancePct'
+      | 'overDeliveryTolerancePct'
+      | 'unlimitedOverDelivery'
     > & { purchasingOrganizationId: string },
   ): Promise<void> {
     const existing = await this.findPurchasingData(
@@ -883,6 +908,9 @@ export class SupplierItemsDomainRepository extends PrimaryBaseRepository<typeof 
           leadTimeDays: data.leadTimeDays,
           minOrderQuantity: data.minOrderQuantity,
           orderMultiple: data.orderMultiple,
+          underDeliveryTolerancePct: data.underDeliveryTolerancePct,
+          overDeliveryTolerancePct: data.overDeliveryTolerancePct,
+          unlimitedOverDelivery: data.unlimitedOverDelivery,
         })
         .where(eq(supplierItemPurchasingData.id, existing.id));
       return;

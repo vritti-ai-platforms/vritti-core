@@ -8,6 +8,25 @@ export const PurchasingDataScopeValues = {
 } as const;
 export type PurchasingDataScope = (typeof PurchasingDataScopeValues)[keyof typeof PurchasingDataScopeValues];
 
+export class PurchasingDataDeliveryResponseDto {
+  @ApiPropertyOptional({
+    description: "Percent less than ordered that still completes a delivery; null follows the supplier's buying terms",
+    type: Number,
+    nullable: true,
+  })
+  underDeliveryTolerancePct: number | null;
+
+  @ApiPropertyOptional({
+    description: 'Percent more than ordered that is accepted; null when none is set or any quantity is accepted',
+    type: Number,
+    nullable: true,
+  })
+  overDeliveryTolerancePct: number | null;
+
+  @ApiProperty({ description: 'Whether any quantity over what is ordered is accepted' })
+  unlimitedOverDelivery: boolean;
+}
+
 export class SupplierItemPurchasingDataRowResponseDto {
   @ApiProperty({ description: 'Supplier item ID' })
   supplierItemId: string;
@@ -150,6 +169,20 @@ export class SupplierItemPurchasingDataRowResponseDto {
 
   @ApiProperty({ description: 'Name of the purchasing org the fallback order multiple comes from' })
   fallbackOrderMultipleScopeName: string;
+
+  @ApiPropertyOptional({
+    description: "The site's own delivery limits; null when it holds no values of its own",
+    type: () => PurchasingDataDeliveryResponseDto,
+    nullable: true,
+  })
+  ownDelivery: PurchasingDataDeliveryResponseDto | null;
+
+  @ApiPropertyOptional({
+    description: 'The delivery limits set for every site; null when no values are set for every site',
+    type: () => PurchasingDataDeliveryResponseDto,
+    nullable: true,
+  })
+  fallbackDelivery: PurchasingDataDeliveryResponseDto | null;
 
   @ApiProperty({ description: "Whether the site holds any value of the item's own" })
   hasOwnValues: boolean;

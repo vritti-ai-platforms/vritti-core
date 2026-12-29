@@ -27,9 +27,10 @@ export class SupplierBillingLineFieldsDto {
   @IsUUID('7')
   purchaseOrderItemId?: string;
 
-  @ValidateIf((line: SupplierBillingLineFieldsDto) => line.lineType === SupplierBillingLineTypeValues.ITEM)
+  // The receipt an item line invoices; none for goods billed before they are received
+  @IsOptional()
   @IsUUID('7')
-  goodsReceiptItemId?: string;
+  goodsReceiptItemId?: string | null;
 
   @IsOptional()
   @IsUUID('7')

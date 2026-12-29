@@ -165,6 +165,8 @@ export const supplierBillingLines = commerceSchema.table(
     discountAmount: bigint('discount_amount', { mode: 'bigint' }).notNull().default(0n),
     taxAmount: bigint('tax_amount', { mode: 'bigint' }).notNull().default(0n),
     lineTotal: bigint('line_total', { mode: 'bigint' }).notNull(),
+    // Billed by the supplier but not accepted: the invoice keeps it as printed and a credit note takes it off
+    isRefused: boolean('is_refused').notNull().default(false),
     varianceAmount: bigint('variance_amount', { mode: 'bigint' }).notNull().default(0n),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
@@ -188,6 +190,10 @@ export const supplierBillingLines = commerceSchema.table(
     check(
       'supplier_billing_lines_item_chk',
       sql`${table.lineType} <> 'ITEM' OR (${table.purchaseOrderItemId} IS NOT NULL AND ${table.inventoryItemId} IS NOT NULL AND ${table.uomId} IS NOT NULL AND ${table.invoicedQty} IS NOT NULL AND ${table.freeQty} IS NOT NULL AND ${table.invoicedPrimaryQty} IS NOT NULL AND ${table.freePrimaryQty} IS NOT NULL)`,
+    ),
+    check(
+      'supplier_billing_lines_refused_chk',
+      sql`NOT ${table.isRefused} OR (${table.lineType} = 'ITEM' AND ${table.goodsReceiptItemId} IS NULL)`,
     ),
     check(
       'supplier_billing_lines_charge_chk',

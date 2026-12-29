@@ -1,7 +1,7 @@
 import type { LastOrderRefDto } from '@domain/supplier-item-prices/dto/entity/supplier-item-price-in-force.dto';
 import type { ContentPriceViewDto } from '@domain/uom-conversions/dto/entity/content-price-view.dto';
 import type { CurrencyAmountDto } from '@vritti/api-sdk/money';
-import type { PurchaseConfirmation, PurchaseInvoicing } from '@/db/schema';
+import type { PurchaseConfirmation, PurchaseInvoiceMatching, PurchaseInvoicing } from '@/db/schema';
 
 export class PurchaseOrderItemDefaultsDto {
   uomId: string | null;
@@ -21,5 +21,9 @@ export class PurchaseOrderItemDefaultsDto {
   // The supplier's, which the line keeps unless changed on it
   confirmation: PurchaseConfirmation;
   invoicing: PurchaseInvoicing;
+  invoiceMatching: PurchaseInvoiceMatching;
+  underDeliveryTolerancePct: number;
+  overDeliveryTolerancePct: number;
+  unlimitedOverDelivery: boolean;
   expectedDeliveryDate: string;
 }

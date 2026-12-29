@@ -1,4 +1,5 @@
 import type { PurchaseOrderItemDto } from '@domain/purchase-order-items/dto/entity/purchase-order-item.dto';
+import { SetPurchaseOrderItemControlsDto } from '@domain/purchase-order-items/dto/request/set-purchase-order-item-controls.dto';
 import { PurchaseOrderItemsDomainService } from '@domain/purchase-order-items/services/purchase-order-items.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
@@ -49,6 +50,13 @@ export class LePurchaseOrdersItemsController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`le.purchaseOrders.updateItem — id: ${dto.purchaseOrderId}, item: ${dto.itemId}`);
     return this.service.updateItem(dto, headers);
+  }
+
+  // Changes how a line of a purchase order is delivered and invoiced
+  @MessagePattern({ cmd: 'le.purchaseOrders.setItemControls' })
+  setItemControls(@Payload() dto: SetPurchaseOrderItemControlsDto): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchaseOrders.setItemControls — id: ${dto.id}, item: ${dto.itemId}`);
+    return this.service.setControls(dto);
   }
 
   // Returns one page of a purchase order's lines

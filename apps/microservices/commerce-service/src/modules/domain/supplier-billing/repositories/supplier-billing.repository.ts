@@ -111,6 +111,15 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
     return row;
   }
 
+  // Returns the credit note we keep for what an invoice bills and we refused, if any
+  findRefusalCredit(correctsBillingId: string): Promise<SupplierBilling | undefined> {
+    return this.findOne({
+      correctsBillingId,
+      documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+      source: SupplierBillingSourceValues.ENTERED,
+    });
+  }
+
   // Counts an invoice's lines and holds, throwing when it is out of the scope or of reach
   async findCountsOrThrow(id: string, scope: SupplierBillingScope = {}): Promise<SupplierBillingCounts> {
     const counts = await this.findById<SupplierBillingCounts>(id, {

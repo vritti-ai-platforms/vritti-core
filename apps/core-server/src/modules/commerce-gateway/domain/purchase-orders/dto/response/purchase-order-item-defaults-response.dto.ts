@@ -1,4 +1,4 @@
-import { PurchaseLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
+import { PurchaseOrderLineControlsResponseDto } from '@commerce/purchases/dto/response/purchase-way-response.dto';
 import { ContentPriceResponseDto } from '@commerce/uom/dto/response/content-price-response.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { CurrencyAmountDto } from '@vritti/api-sdk/money';
@@ -9,7 +9,7 @@ export class LastOrderRefResponseDto {
   @ApiProperty({ description: 'The order date (YYYY-MM-DD)' }) orderDate: string;
 }
 
-export class PurchaseOrderItemDefaultsResponseDto extends PurchaseLineControlsResponseDto {
+export class PurchaseOrderItemDefaultsResponseDto extends PurchaseOrderLineControlsResponseDto {
   @ApiPropertyOptional({
     description:
       "The supplier's unit for the item at the site, else the one asked for; null when the supplier has none",

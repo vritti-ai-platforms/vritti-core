@@ -4,6 +4,7 @@ import { z, zodCodeField, zodCurrencyCode, zodCurrencyField, zodNumericField } f
 import type { ContentPrice } from '@/schemas/batch-size';
 import { isWholeMultiple, roundUpToMultiple } from '@/utils/orderMultiple';
 import type { SupplierPickerDeliveryCost } from './delivery-costs';
+import { MOST_OVER_DELIVERY_PCT, MOST_UNDER_DELIVERY_PCT } from './purchase-controls';
 
 // Whether a supplier is another business or a site of ours, as the supplier tables filter by it
 export const SupplierKindValues = {
@@ -612,6 +613,14 @@ export const PURCHASING_DATA_SET_HERE_LABELS: Record<PurchasingDataSetHere, stri
   NO: 'Inherited',
 };
 
+// How far a delivery of a supplier item may stray from what is ordered, as set at one level; null follows the supplier's
+// buying terms
+export interface PurchasingDataDelivery {
+  underDeliveryTolerancePct: number | null;
+  overDeliveryTolerancePct: number | null;
+  unlimitedOverDelivery: boolean;
+}
+
 export interface SupplierItemPurchasingDataRow {
   supplierItemId: string;
   supplierId: string;
@@ -655,6 +664,9 @@ export interface SupplierItemPurchasingDataRow {
   fallbackOrderMultiple: number | null;
   fallbackOrderMultipleScope: PurchasingDataScope;
   fallbackOrderMultipleScopeName: string;
+  // The delivery limits set at the site and at every site; null where nothing is set
+  ownDelivery: PurchasingDataDelivery | null;
+  fallbackDelivery: PurchasingDataDelivery | null;
   hasOwnValues: boolean;
 }
 
@@ -662,7 +674,7 @@ export type SupplierItemPurchasingDataTableResponse = TableResponse<SupplierItem
 
 // The site's own lead time, minimum order and order multiple for a supplier item in a purchasing org serving it; null follows the
 // purchasing org's for every site
-export interface SetSitePurchasingDataPayload {
+export interface SetSitePurchasingDataPayload extends PurchasingDataDelivery {
   purchasingOrganizationId: string;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
@@ -744,13 +756,26 @@ export function buildSupplierItemPurchasingDataSchema({ decimals }: { decimals: 
       leadTimeDays: clearableLeadTimeDaysField,
       minOrderQuantity: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
       orderMultiple: zodNumericField({ positive: true, nullable: true, decimals }).optional(),
+      underDeliveryTolerancePct: zodNumericField({
+        nullable: true,
+        min: 0,
+        max: MOST_UNDER_DELIVERY_PCT,
+        decimals: 2,
+      }).optional(),
+      overDeliveryTolerancePct: zodNumericField({
+        nullable: true,
+        min: 0,
+        max: MOST_OVER_DELIVERY_PCT,
+        decimals: 2,
+      }).optional(),
+      unlimitedOverDelivery: z.boolean(),
     })
     .superRefine(enforceMinimumInMultiples);
 }
 
 export type SupplierItemPurchasingDataFormData = z.infer<ReturnType<typeof buildSupplierItemPurchasingDataSchema>>;
 
-export interface SetSupplierItemPurchasingDataPayload {
+export interface SetSupplierItemPurchasingDataPayload extends PurchasingDataDelivery {
   siteId?: string | null;
   leadTimeDays: number | null;
   minOrderQuantity: number | null;

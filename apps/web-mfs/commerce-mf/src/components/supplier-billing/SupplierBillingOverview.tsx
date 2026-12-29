@@ -1,6 +1,7 @@
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@vritti/quantum-ui/Card';
 import { DetailField } from '@vritti/quantum-ui/DetailField';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { useWorkspaceCurrency } from '@vritti/quantum-ui/hooks';
 import {
   SUPPLIER_BILLING_SOURCE_LABELS,
@@ -21,6 +22,7 @@ interface SupplierBillingOverviewProps {
 export const SupplierBillingOverview = ({ invoice, showSite }: SupplierBillingOverviewProps) => {
   const workspaceCurrency = useWorkspaceCurrency();
   const foreignCurrency = invoice.currencyCode !== workspaceCurrency;
+  const hasRefused = !new Decimal(invoice.refusedAmount.value).isZero();
   const isSelfInvoice = invoice.source === SupplierBillingSourceValues.SELF_INVOICED;
 
   return (
@@ -85,6 +87,8 @@ export const SupplierBillingOverview = ({ invoice, showSite }: SupplierBillingOv
             value={invoice.totalAmount}
             exchangeRate={rateOfRatio(invoice.exchangeRate)}
           />
+          {hasRefused && <DetailField label="Refused, Not Received" type="currency" value={invoice.refusedAmount} />}
+          {hasRefused && <DetailField label="Amount Owed" type="currency" value={invoice.payableAmount} />}
           <DetailField label="Notes" type="string" value={invoice.notes} className="col-span-2" />
         </div>
       </CardContent>

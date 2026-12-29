@@ -8,8 +8,11 @@ import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import {
   DEFAULT_PURCHASE_CONTROLS,
+  type DeliveryTolerances,
   type NewSupplierPoEnrollment,
   type PurchaseControls,
+  PurchaseInvoiceMatchingValues,
+  type PurchaseLineControls,
   parties,
   paymentTerms,
   purchaseControlsErrors,
@@ -392,6 +395,22 @@ export class SupplierPoEnrollmentsDomainService {
     });
   }
 
+  // What the buying terms start each order line with besides the controls: what its invoice is matched to and how far its
+  // delivery may stray. One of our own sites ships what arrives, so it keeps none
+  private static lineControlsOf(
+    fields: SupplierPoEnrollmentFieldsDto,
+    fromOwnSite: boolean,
+  ): Pick<PurchaseLineControls, 'invoiceMatching' | keyof DeliveryTolerances> {
+    const given: Partial<SupplierPoEnrollmentFieldsDto> = fromOwnSite ? {} : fields;
+    const unlimitedOverDelivery = given.unlimitedOverDelivery ?? false;
+    return {
+      invoiceMatching: given.invoiceMatching ?? PurchaseInvoiceMatchingValues.GOODS_RECEIPT,
+      underDeliveryTolerancePct: given.underDeliveryTolerancePct ?? 0,
+      overDeliveryTolerancePct: unlimitedOverDelivery ? 0 : (given.overDeliveryTolerancePct ?? 0),
+      unlimitedOverDelivery,
+    };
+  }
+
   // Returns the currencies and amounts of the buying terms. One of our own sites names none and is kept in
   // the supplying site's legal entity's currency, with no approval, tolerances or minimum order; every other purchase
   // type names its currencies and amount tolerance, amounts in its order currency
@@ -489,6 +508,7 @@ export class SupplierPoEnrollmentsDomainService {
       ...moneyTerms,
       paymentTermId: fields.paymentTermId,
       ...SupplierPoEnrollmentsDomainService.controlsOf(fields, fromOwnSite),
+      ...SupplierPoEnrollmentsDomainService.lineControlsOf(fields, fromOwnSite),
       approvalEnabled: fields.approvalEnabled,
       approverUserIds,
       qualityCheckEnabled: fields.qualityCheckEnabled,

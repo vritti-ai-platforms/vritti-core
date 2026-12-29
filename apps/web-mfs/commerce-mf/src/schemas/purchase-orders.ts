@@ -9,6 +9,8 @@ import type { GoodsReceiptItemFlagCode, GoodsReceiptStatus } from '@/schemas/goo
 import { type OrderContactPayload, orderContactShape } from '@/schemas/order-contacts';
 import type { OrderItemPriceData } from '@/schemas/orders';
 import {
+  type DeliveryAndInvoiceControls,
+  deliveryAndInvoiceFields,
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
   type PurchaseInvoicing,
@@ -155,7 +157,10 @@ export interface PurchaseOrderDetail extends PurchaseOrderData {
   rejectedByName: string | null;
 }
 
-export interface PurchaseOrderItemData extends PurchaseLineControls {
+export interface PurchaseOrderItemData extends PurchaseLineControls, DeliveryAndInvoiceControls {
+  // Whether nothing more is expected of the line, though late goods can be received, and whether no more invoices are
+  deliveryCompleted: boolean;
+  finalInvoice: boolean;
   id: string;
   purchaseOrderId: string;
   inventoryItemId: string;
@@ -422,6 +427,20 @@ export interface UpdatePurchaseOrderItemPayload extends PurchaseOrderItemRef {
   taxDate?: string;
   followPoTaxDate?: boolean;
 }
+
+export interface SetPurchaseOrderItemControlsPayload extends PurchaseOrderItemRef, Partial<DeliveryAndInvoiceControls> {
+  deliveryCompleted?: boolean;
+  finalInvoice?: boolean;
+}
+
+// How one order line is delivered and invoiced
+export const purchaseOrderItemControlsSchema = z.object({
+  ...deliveryAndInvoiceFields,
+  deliveryCompleted: z.boolean(),
+  finalInvoice: z.boolean(),
+});
+
+export type PurchaseOrderItemControlsFormData = z.infer<typeof purchaseOrderItemControlsSchema>;
 
 export interface UpdatePurchaseOrderNotesPayload {
   id: string;

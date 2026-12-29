@@ -2,6 +2,7 @@ import { sql } from '@vritti/api-sdk/drizzle-orm';
 import { check, decimal, index, jsonb, timestamp, unique, uuid } from '@vritti/api-sdk/drizzle-pg-core';
 import { organizationIdColumn, scopeFromOwnerPolicies, siteIdColumn } from '@vritti/workspace-scope';
 import { commerceSchema } from './commerce-schema';
+import { receiptDeliveryCompletionEnum } from './enums';
 import type { ExchangeRatio } from './exchange-ratio';
 import { goodsReceipts } from './goods-receipts';
 import { inboundDeliveryLines } from './inbound-deliveries';
@@ -44,6 +45,7 @@ export const goodsReceiptItems = commerceSchema.table(
     writtenOffPrimaryQty: decimal('written_off_primary_qty', { precision: 12, scale: 3, mode: 'number' })
       .notNull()
       .default(0),
+    deliveryCompletion: receiptDeliveryCompletionEnum('delivery_completion').notNull().default('AUTOMATIC'),
     exchangeRate: jsonb('exchange_ratio').$type<ExchangeRatio>(),
     metadata: jsonb('metadata').notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),

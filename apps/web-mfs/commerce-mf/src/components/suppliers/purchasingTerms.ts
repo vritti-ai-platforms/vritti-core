@@ -16,6 +16,10 @@ export function purchasingTermsOf(terms: SupplierPoEnrollment): SupplierPurchasi
     qtyTolerancePct: terms.qtyTolerancePct,
     amountTolerance: terms.amountTolerance,
     minOrderValue: terms.minOrderValue,
+    invoiceMatching: terms.invoiceMatching,
+    underDeliveryTolerancePct: terms.underDeliveryTolerancePct,
+    overDeliveryTolerancePct: terms.overDeliveryTolerancePct,
+    unlimitedOverDelivery: terms.unlimitedOverDelivery,
     incoterms: terms.incoterms,
     incotermsPlace: terms.incotermsPlace,
   };

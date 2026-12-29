@@ -4,6 +4,7 @@ import {
   type PartyType,
   type PurchaseConfirmation,
   type PurchaseFlowStep,
+  type PurchaseInvoiceMatching,
   type PurchaseInvoicing,
   type PurchaseOrdering,
   purchaseFlowSteps,
@@ -28,6 +29,10 @@ export class SupplierPoEnrollmentDto {
   paymentTermName: string | null;
   confirmation: PurchaseConfirmation;
   invoicing: PurchaseInvoicing;
+  invoiceMatching: PurchaseInvoiceMatching;
+  underDeliveryTolerancePct: number;
+  overDeliveryTolerancePct: number;
+  unlimitedOverDelivery: boolean;
   ordering: PurchaseOrdering;
   // The documents buying from the supplier goes through, in order
   flowSteps: PurchaseFlowStep[];
@@ -76,6 +81,10 @@ export class SupplierPoEnrollmentDto {
     dto.paymentTermName = row.paymentTermName;
     dto.confirmation = row.confirmation;
     dto.invoicing = row.invoicing;
+    dto.invoiceMatching = row.invoiceMatching;
+    dto.underDeliveryTolerancePct = row.underDeliveryTolerancePct;
+    dto.overDeliveryTolerancePct = row.overDeliveryTolerancePct;
+    dto.unlimitedOverDelivery = row.unlimitedOverDelivery;
     dto.ordering = row.ordering;
     dto.flowSteps = purchaseFlowSteps(purchaseWayOf(row));
     dto.approvalEnabled = row.approvalEnabled;

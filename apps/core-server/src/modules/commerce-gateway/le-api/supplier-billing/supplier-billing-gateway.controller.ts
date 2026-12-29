@@ -1,5 +1,7 @@
 import { LeCreateSupplierBillingDto } from '@commerce/supplier-billing/dto/request/le-create-supplier-billing.dto';
 import { LeInvoiceableGoodsReceiptsQueryDto } from '@commerce/supplier-billing/dto/request/le-invoiceable-goods-receipts-query.dto';
+import { LeInvoiceableOrderLinesQueryDto } from '@commerce/supplier-billing/dto/request/le-invoiceable-order-lines-query.dto';
+import { RefuseSupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/refuse-supplier-billing-line.dto';
 import { ReleaseSupplierBillingHoldDto } from '@commerce/supplier-billing/dto/request/release-supplier-billing-hold.dto';
 import { SendSupplierBillingEmailDto } from '@commerce/supplier-billing/dto/request/send-supplier-billing-email.dto';
 import { SupplierBillingLineDto } from '@commerce/supplier-billing/dto/request/supplier-billing-line.dto';
@@ -8,6 +10,7 @@ import { UpdateSupplierBillingDto } from '@commerce/supplier-billing/dto/request
 import type { InvoiceableDeliveryCostResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-delivery-cost-response.dto';
 import type { InvoiceableGoodsReceiptResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-goods-receipt-response.dto';
 import type { InvoiceableImportsResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-imports-response.dto';
+import type { InvoiceableOrderLineResponseDto } from '@commerce/supplier-billing/dto/response/invoiceable-order-line-response.dto';
 import type { SupplierBillingCountsResponseDto } from '@commerce/supplier-billing/dto/response/supplier-billing-counts-response.dto';
 import type {
   SupplierBillingDetailResponseDto,
@@ -50,7 +53,9 @@ import {
   ApiFindSupplierBillingInvoiceableDeliveryCosts,
   ApiFindSupplierBillingInvoiceableGoodsReceipts,
   ApiFindSupplierBillingInvoiceableImports,
+  ApiFindSupplierBillingInvoiceableOrderLines,
   ApiPostSupplierBilling,
+  ApiRefuseSupplierBillingLine,
   ApiReleaseSupplierBillingHold,
   ApiSendSupplierBillingEmail,
   ApiUpdateSupplierBilling,
@@ -114,6 +119,19 @@ export class SupplierBillingGatewayController {
   ): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/le/supplier-billing/${id}/lines/${lineId}`);
     return this.service.updateLine(id, lineId, dto);
+  }
+
+  // Refuses what a line bills of goods not received, or keeps it waiting for them
+  @Patch(':id/lines/:lineId/refused')
+  @RequirePermission(LE_SUPPLIER_BILLING.edit)
+  @ApiRefuseSupplierBillingLine()
+  refuseLine(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Param('lineId', new ParseUUIDPipe()) lineId: string,
+    @Body() dto: RefuseSupplierBillingLineDto,
+  ): Promise<SuccessResponseDto> {
+    this.logger.log(`PATCH /commerce-api/le/supplier-billing/${id}/lines/${lineId}/refused`);
+    return this.service.refuseLine(id, lineId, dto);
   }
 
   // Posts a draft invoice, setting the final cost of the stock it invoices
@@ -195,6 +213,18 @@ export class SupplierBillingGatewayController {
   ): Promise<InvoiceableGoodsReceiptResponseDto[]> {
     this.logger.log(`GET /commerce-api/le/supplier-billing/invoiceable-goods-receipts/sites/${siteId}`);
     return this.service.findInvoiceableGoodsReceipts(siteId, query);
+  }
+
+  // Returns a supplier's order lines at one of the legal entity's sites that can be invoiced before the goods come
+  @Get('invoiceable-order-lines/sites/:siteId')
+  @RequirePermission(LE_SUPPLIER_BILLING.view)
+  @ApiFindSupplierBillingInvoiceableOrderLines()
+  findInvoiceableOrderLines(
+    @Param() { siteId }: SupplierBillingSiteParamsDto,
+    @Query() query: LeInvoiceableOrderLinesQueryDto,
+  ): Promise<InvoiceableOrderLineResponseDto[]> {
+    this.logger.log(`GET /commerce-api/le/supplier-billing/invoiceable-order-lines/sites/${siteId}`);
+    return this.service.findInvoiceableOrderLines(siteId, query);
   }
 
   // Returns what goods receipts took of freight, insurance and customs that an invoice can settle, for its line picker

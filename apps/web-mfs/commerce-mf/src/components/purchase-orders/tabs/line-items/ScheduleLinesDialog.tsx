@@ -36,7 +36,9 @@ const CANCELLABLE_STATUSES: PurchaseOrderStatus[] = [
 function removeBlockedReason(purchaseOrder: PurchaseOrderDetail): string | undefined {
   if (!purchaseOrder.isCallersGroup) return OTHER_GROUP_ORDER_TIP;
   if (purchaseOrder.status === PurchaseOrderStatusValues.DRAFT) return undefined;
-  return 'Only a draft order can lose schedule lines; cancel what is still open instead.';
+  return purchaseOrder.supplyingSiteId === null
+    ? 'Only a draft order can lose schedule lines; mark the delivery completed on the line instead.'
+    : 'Only a draft order can lose schedule lines; cancel what is still open instead.';
 }
 
 // Explains why what a schedule line has open cannot be cancelled, or nothing while it can
@@ -68,7 +70,8 @@ interface ScheduleLinesDialogProps {
 
 // The delivery dates of one PO line: the purchase each orders for (none for a line added by hand), when that purchase
 // needs it and what of the line's receipts and invoices fill it, earliest date first. A draft's schedule lines come off
-// it, returning their quantity to their purchase; on a sent order what is still open is cancelled instead
+// it, returning their quantity to their purchase; on an order to one of our own sites past its draft, what is still open
+// is cancelled instead
 export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
   binding,
   purchaseOrder,
@@ -189,7 +192,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                   icon: Ban,
                   label: 'Cancel Open Quantity',
                   variant: 'destructive',
-                  hidden: binding.receiveOnly,
+                  hidden: binding.receiveOnly || purchaseOrder.supplyingSiteId === null,
                   permission: permissions.edit,
                   disabled: cancelReason !== undefined,
                   disabledTip: cancelReason,

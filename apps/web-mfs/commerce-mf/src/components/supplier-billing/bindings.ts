@@ -12,7 +12,9 @@ import type {
   UseInvoiceableDeliveryCosts,
   UseInvoiceableGoodsReceipts,
   UseInvoiceableImports,
+  UseInvoiceableOrderLines,
   UsePurchaseOrderBillingTable,
+  UseRefuseInvoiceLine,
   UseReleaseInvoiceHold,
   UseRemoveInvoiceLine,
   UseSendInvoiceEmail,
@@ -42,10 +44,12 @@ export interface SupplierBillingBinding extends SupplierBillingListBinding, Supp
   useUpdateInvoice: UseUpdateInvoice;
   usePostInvoice: UseInvoiceAction;
   useInvoiceableGoodsReceipts: UseInvoiceableGoodsReceipts;
+  useInvoiceableOrderLines: UseInvoiceableOrderLines;
   useInvoiceableDeliveryCosts: UseInvoiceableDeliveryCosts;
   useInvoiceableImports: UseInvoiceableImports;
   useAddLine: UseAddInvoiceLine;
   useUpdateLine: UseUpdateInvoiceLine;
+  useRefuseLine: UseRefuseInvoiceLine;
   useRemoveLine: UseRemoveInvoiceLine;
   useReleaseHold: UseReleaseInvoiceHold;
   // A posted self-invoice is printed and emailed to its supplier

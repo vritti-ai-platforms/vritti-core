@@ -8,6 +8,7 @@ import type React from 'react';
 import { useForm } from 'react-hook-form';
 import { type BuyingTermsSupplier, useBuyingTermsSections } from '@/components/suppliers/useBuyingTermsSections';
 import { useCreateSupplierPoEnrollment } from '@/hooks/organization/suppliers';
+import { DEFAULT_DELIVERY_CONTROLS } from '@/schemas/purchase-controls';
 import {
   type CreateOrgSupplierPoEnrollmentFormData,
   createOrgSupplierPoEnrollmentSchema,
@@ -45,6 +46,7 @@ export const EnrollInPurchasingOrgForm: React.FC<EnrollInPurchasingOrgFormProps>
           }),
       fromOwnSite: supplier.isInternal,
       ...DEFAULT_PURCHASE_CONTROLS,
+      ...DEFAULT_DELIVERY_CONTROLS,
       approvalEnabled: false,
       approverUserIds: [],
       qualityCheckEnabled: false,

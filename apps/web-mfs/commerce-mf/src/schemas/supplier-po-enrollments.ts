@@ -5,6 +5,8 @@ import type { TableResponse } from '@vritti/quantum-ui/types/api-response';
 import { z, zodCurrencyCode, zodCurrencyField, zodNumericField } from '@vritti/quantum-ui/zod';
 import { type OrderContactPayload, orderContactShape } from './order-contacts';
 import {
+  type DeliveryAndInvoiceControls,
+  deliveryAndInvoiceFields,
   type PurchaseConfirmation,
   PurchaseConfirmationValues,
   type PurchaseControls,
@@ -54,7 +56,7 @@ export interface SupplierPoEnrollmentCounts {
   quotationCount: number;
 }
 
-export interface SupplierPoEnrollment extends PurchaseControls {
+export interface SupplierPoEnrollment extends PurchaseControls, DeliveryAndInvoiceControls {
   id: string;
   supplierId: string;
   purchasingOrganizationId: string;
@@ -108,7 +110,7 @@ export interface CreatedSupplierPoEnrollment {
   id: string;
 }
 
-export interface BuyingTermsPayload extends OrderContactPayload {
+export interface BuyingTermsPayload extends OrderContactPayload, Partial<DeliveryAndInvoiceControls> {
   // Left out for one of our own sites, which is kept in the supplying site's legal entity's currency
   currencyCode?: CurrencyCode;
   currencyCodes?: CurrencyCode[];
@@ -196,6 +198,7 @@ const buyingTermsFields = {
   confirmation: z.enum(PurchaseConfirmationValues),
   invoicing: z.enum(PurchaseInvoicingValues),
   ordering: z.enum(PurchaseOrderingValues),
+  ...deliveryAndInvoiceFields,
   approvalEnabled: z.boolean(),
   approverUserIds: z.array(z.uuid()),
   approvalThreshold: zodCurrencyField({ optional: true }),
@@ -336,6 +339,10 @@ export function toBuyingTermsPayload(data: BuyingTermsFormData): BuyingTermsPayl
     confirmation: data.confirmation,
     invoicing: data.invoicing,
     ordering: data.ordering,
+    invoiceMatching: data.invoiceMatching,
+    underDeliveryTolerancePct: data.underDeliveryTolerancePct,
+    overDeliveryTolerancePct: data.unlimitedOverDelivery ? 0 : data.overDeliveryTolerancePct,
+    unlimitedOverDelivery: data.unlimitedOverDelivery,
     currencyCode,
     currencyCodes: data.currencyCodes,
     approvalThreshold: data.approvalEnabled ? inCurrency(data.approvalThreshold) : null,
@@ -354,6 +361,10 @@ export function buyingTermsFormValues(terms: SupplierPoEnrollment): BuyingTermsF
     confirmation: terms.confirmation,
     invoicing: terms.invoicing,
     ordering: terms.ordering,
+    invoiceMatching: terms.invoiceMatching,
+    underDeliveryTolerancePct: terms.underDeliveryTolerancePct,
+    overDeliveryTolerancePct: terms.overDeliveryTolerancePct,
+    unlimitedOverDelivery: terms.unlimitedOverDelivery,
     approvalEnabled: terms.approvalEnabled,
     approverUserIds: terms.approverUserIds,
     approvalThreshold: new Decimal(terms.approvalThreshold.value).isZero() ? undefined : terms.approvalThreshold,

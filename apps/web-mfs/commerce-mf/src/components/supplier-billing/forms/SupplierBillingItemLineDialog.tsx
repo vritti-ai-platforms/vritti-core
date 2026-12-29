@@ -1,8 +1,10 @@
+import { Alert } from '@vritti/quantum-ui/Alert';
 import { Button } from '@vritti/quantum-ui/Button';
 import { CurrencyField } from '@vritti/quantum-ui/CurrencyField';
 import type { CurrencyValue } from '@vritti/quantum-ui/currency';
 import { DetailField, DetailSection } from '@vritti/quantum-ui/DetailField';
 import { DialogActions } from '@vritti/quantum-ui/Dialog';
+import Decimal from '@vritti/quantum-ui/decimal';
 import { Form, FormSection } from '@vritti/quantum-ui/Form';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { Select, type SelectOption } from '@vritti/quantum-ui/Select';
@@ -13,12 +15,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { UnitPriceText } from '@/components/prices/UnitPriceText';
 import {
+  awaitingOrderLineKey,
   buildSupplierBillingItemLineSchema,
   invoiceableGoodsReceiptKey,
   type SupplierBilling,
   type SupplierBillingItemLineFormData,
   type SupplierBillingItemLinePayload,
   type SupplierBillingLine,
+  supplierBillingLineLabel,
 } from '@/schemas/supplier-billing';
 import type { SupplierBillingBinding } from '../bindings';
 import { invoiceLineMrp } from '../lineMrp';
@@ -32,8 +36,8 @@ interface SupplierBillingItemLineDialogProps {
 }
 
 // Invoices a received batch — one of the supplier's posted receipt lots at the invoice's site with quantity left to
-// invoice — or edits what a line covers of one: quantities in the order line's unit and amounts in the invoice currency.
-// The batch, expiry and MRP are the receipt's, never typed
+// invoice — or an order line whose goods are still to come, or edits what a line covers: quantities in the order line's
+// unit and amounts in the invoice currency, as printed. What is billed beyond what came goes on a line of its own
 export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDialogProps> = ({
   binding,
   invoice,
@@ -46,6 +50,7 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
     invoice,
     line ? { excludeLineId: line.id } : {},
   );
+  const { data: orderLines = [], isLoading: areOrderLinesLoading } = binding.useInvoiceableOrderLines(invoice);
   const receiptsByKey = useMemo(
     () => new Map(receipts.map((receipt) => [invoiceableGoodsReceiptKey(receipt) ?? '', receipt])),
     [receipts],
@@ -60,9 +65,12 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
     resolver: zodResolver(schema),
     defaultValues: line
       ? {
-          receiptKey: invoiceableGoodsReceiptKey(line),
+          receiptKey:
+            line.isAwaitingGoods && line.purchaseOrderItemId
+              ? awaitingOrderLineKey(line.purchaseOrderItemId)
+              : invoiceableGoodsReceiptKey(line),
           purchaseOrderItemId: line.purchaseOrderItemId ?? undefined,
-          goodsReceiptItemId: line.goodsReceiptItemId ?? undefined,
+          goodsReceiptItemId: line.goodsReceiptItemId,
           goodsReceiptLotId: line.goodsReceiptLotId,
           invoicedQty: line.invoicedQty ?? undefined,
           freeQty: line.freeQty ?? 0,
@@ -78,9 +86,21 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
   const receiptKey = useWatch({ control: form.control, name: 'receiptKey' });
   const picked = receiptKey ? receiptsByKey.get(receiptKey) : undefined;
 
+  const orderLinesByKey = useMemo(
+    () => new Map(orderLines.map((orderLine) => [awaitingOrderLineKey(orderLine.purchaseOrderItemId), orderLine])),
+    [orderLines],
+  );
+  const pickedOrderLine = receiptKey ? orderLinesByKey.get(receiptKey) : undefined;
+  const invoicedQty = useWatch({ control: form.control, name: 'invoicedQty' });
+  const freeQty = useWatch({ control: form.control, name: 'freeQty' });
+  // What is billed of the picked batch beyond what came of it
+  const notReceivedQty = picked
+    ? Decimal.max(0, new Decimal(Number(invoicedQty) || 0).plus(Number(freeQty) || 0).minus(picked.openQty)).toNumber()
+    : 0;
+
   const options = useMemo<SelectOption[]>(
-    () =>
-      receipts.map((receipt) => ({
+    () => [
+      ...receipts.map((receipt) => ({
         value: invoiceableGoodsReceiptKey(receipt) ?? '',
         label: receipt.inventoryItemName,
         description: [
@@ -92,13 +112,42 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
           .filter(Boolean)
           .join(' · '),
       })),
-    [receipts, fmt],
+      ...orderLines.map((orderLine) => ({
+        value: awaitingOrderLineKey(orderLine.purchaseOrderItemId),
+        label: orderLine.inventoryItemName,
+        description: `Not received yet · ${orderLine.poNumber} · ${fmt.number(orderLine.openQty).primary} ${orderLine.uomSymbol} to invoice`,
+      })),
+      // A line already waiting stays pickable though its order line may not be billed before its goods
+      ...(line?.isAwaitingGoods &&
+      line.purchaseOrderItemId &&
+      !orderLinesByKey.has(awaitingOrderLineKey(line.purchaseOrderItemId))
+        ? [
+            {
+              value: awaitingOrderLineKey(line.purchaseOrderItemId),
+              label: supplierBillingLineLabel(line),
+              description: `Not received yet · ${line.poNumber}`,
+            },
+          ]
+        : []),
+    ],
+    [receipts, orderLines, orderLinesByKey, line, fmt],
   );
 
-  // A picked batch fills the order line, receipt item and lot it stands for; a new line starts at the order price for
-  // all that is left to invoice of it
+  // A picked batch fills the order line, receipt item and lot it stands for, and an order line only itself; a new line
+  // starts at the order price for all that is left to invoice of it
   const handleReceiptSelect = (option: SelectOption | null) => {
-    const receipt = option ? receiptsByKey.get(String(option.value)) : undefined;
+    const key = option ? String(option.value) : undefined;
+    const receipt = key ? receiptsByKey.get(key) : undefined;
+    const orderLine = key ? orderLinesByKey.get(key) : undefined;
+    if (orderLine) {
+      form.setValue('purchaseOrderItemId', orderLine.purchaseOrderItemId);
+      form.setValue('goodsReceiptItemId', null);
+      form.setValue('goodsReceiptLotId', null);
+      if (line) return;
+      if (!form.getFieldState('unitPrice').isDirty) form.setValue('unitPrice', orderLine.poUnitPrice);
+      if (!form.getFieldState('invoicedQty').isDirty) form.setValue('invoicedQty', orderLine.openQty);
+      return;
+    }
     if (!receipt) {
       form.resetField('purchaseOrderItemId');
       form.resetField('goodsReceiptItemId');
@@ -119,7 +168,7 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
   const toPayload = (data: SupplierBillingItemLineFormData): SupplierBillingItemLinePayload => ({
     lineType: 'ITEM',
     purchaseOrderItemId: data.purchaseOrderItemId,
-    goodsReceiptItemId: data.goodsReceiptItemId,
+    goodsReceiptItemId: data.goodsReceiptItemId ?? null,
     goodsReceiptLotId: data.goodsReceiptLotId ?? null,
     invoicedQty: data.invoicedQty,
     freeQty: data.freeQty,
@@ -131,19 +180,20 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
     description: data.description.trim() || undefined,
   });
 
-  const unit = picked ? ` (${picked.uomSymbol})` : '';
+  const uomSymbol = picked ? picked.uomSymbol : pickedOrderLine ? pickedOrderLine.uomSymbol : line?.uomSymbol;
+  const unit = uomSymbol ? ` (${uomSymbol})` : '';
   const body = (
     <>
       <div className="flex flex-col gap-6">
-        <FormSection title="Received Batch" contentClassName="block">
+        <FormSection title="What Is Billed" contentClassName="block">
           <Select
             name="receiptKey"
-            label="Received Batch"
-            placeholder={isLoading ? 'Loading receipts...' : 'Select a received batch'}
+            label="Received Batch or Order Line"
+            placeholder={isLoading || areOrderLinesLoading ? 'Loading...' : 'Select what is billed'}
             searchable
             options={options}
             onOptionSelect={handleReceiptSelect}
-            description="Posted receipts of the supplier's orders at this site with quantity left to invoice, oldest first"
+            description="What was received, and order lines the supplier may bill before the goods come"
           />
         </FormSection>
 
@@ -173,10 +223,7 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
           </DetailSection>
         )}
 
-        <FormSection
-          title="Quantity"
-          description="In the order line's unit; invoiced and free together, at most what is left"
-        >
+        <FormSection title="Quantity" description="As printed on the invoice, even when it is more than what came">
           <TextField
             name="invoicedQty"
             label={`Invoiced Qty${unit}`}
@@ -195,6 +242,14 @@ export const SupplierBillingItemLineDialog: React.FC<SupplierBillingItemLineDial
             placeholder="e.g. 2"
           />
         </FormSection>
+
+        {notReceivedQty > 0 && !picked?.contentPrice && (
+          <Alert
+            variant="warning"
+            title={`${fmt.number(notReceivedQty).primary} ${picked?.uomSymbol} more than received`}
+            description="It goes on a line of its own, marked Not received yet, and holds payment. On that line, reduce the invoice to what was received or wait for the goods."
+          />
+        )}
 
         <FormSection title="Amounts">
           <CurrencyField

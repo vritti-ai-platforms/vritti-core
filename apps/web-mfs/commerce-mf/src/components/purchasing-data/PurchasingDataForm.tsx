@@ -7,9 +7,11 @@ import { TextField } from '@vritti/quantum-ui/TextField';
 import type { SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type { AxiosError } from 'axios';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
+import { deliveryLimitFields } from '@/components/suppliers/deliveryLimitFields';
 import {
   buildSupplierItemPurchasingDataSchema,
+  type PurchasingDataDelivery,
   type PurchasingDataScope,
   PurchasingDataScopeValues,
   type SupplierItemPurchasingDataFormData,
@@ -17,7 +19,7 @@ import {
 } from '@/schemas/suppliers';
 
 // The values a purchasing data form saves; null follows the level below
-export interface PurchasingDataValues {
+export interface PurchasingDataValues extends PurchasingDataDelivery {
   leadTimeDays: number | null;
   minOrderQuantity: number | null;
   orderMultiple: number | null;
@@ -59,7 +61,26 @@ function termsAt(
   };
 }
 
-// A supplier item's lead time, minimum order and order multiple at the row's site, or the purchasing org's at every site: the values set
+const TERMS_FALLBACK = "Empty follows the supplier's buying terms";
+
+// What an empty delivery limit follows: the values for every site, else the supplier's buying terms
+function deliveryLimitsFallback(everySite: PurchasingDataDelivery | null): { under: string; over: string } {
+  if (everySite === null) return { under: TERMS_FALLBACK, over: TERMS_FALLBACK };
+  const { underDeliveryTolerancePct, overDeliveryTolerancePct, unlimitedOverDelivery } = everySite;
+  return {
+    under:
+      underDeliveryTolerancePct === null
+        ? TERMS_FALLBACK
+        : `Empty uses ${underDeliveryTolerancePct}% set for every site`,
+    over: unlimitedOverDelivery
+      ? 'Empty accepts any extra quantity, as set for every site'
+      : overDeliveryTolerancePct === null
+        ? TERMS_FALLBACK
+        : `Empty uses ${overDeliveryTolerancePct}% set for every site`,
+  };
+}
+
+// A supplier item's lead time, minimum order, order multiple and delivery limits at the row's site, or the purchasing org's at every site: the values set
 // there, and what an empty field falls back to
 export function PurchasingDataForm<TPayload>({
   entry,
@@ -96,14 +117,21 @@ export function PurchasingDataForm<TPayload>({
       scopeName: entry.fallbackOrderMultipleScopeName,
     },
   );
+  // At every site they are the purchasing org's own; at a site, its own over those
+  const delivery = everySite ? entry.fallbackDelivery : entry.ownDelivery;
+  const deliveryFallback = everySite ? null : entry.fallbackDelivery;
   const form = useForm<SupplierItemPurchasingDataFormData>({
     resolver: zodResolver(buildSupplierItemPurchasingDataSchema({ decimals: entry.uomDecimals })),
     defaultValues: {
       leadTimeDays: leadTime.own ?? undefined,
       minOrderQuantity: minOrder.own ?? undefined,
       orderMultiple: orderMultiple.own ?? undefined,
+      underDeliveryTolerancePct: delivery?.underDeliveryTolerancePct,
+      overDeliveryTolerancePct: delivery?.overDeliveryTolerancePct,
+      unlimitedOverDelivery: delivery ? delivery.unlimitedOverDelivery : false,
     },
   });
+  const unlimitedOverDelivery = useWatch({ control: form.control, name: 'unlimitedOverDelivery' });
 
   return (
     <Form
@@ -115,6 +143,9 @@ export function PurchasingDataForm<TPayload>({
           leadTimeDays: values.leadTimeDays ?? null,
           minOrderQuantity: values.minOrderQuantity ?? null,
           orderMultiple: values.orderMultiple ?? null,
+          underDeliveryTolerancePct: values.underDeliveryTolerancePct ?? null,
+          overDeliveryTolerancePct: values.unlimitedOverDelivery ? null : (values.overDeliveryTolerancePct ?? null),
+          unlimitedOverDelivery: values.unlimitedOverDelivery,
         })
       }
     >
@@ -163,6 +194,12 @@ export function PurchasingDataForm<TPayload>({
               : `Empty uses ${orderMultiple.fallback.value} ${entry.uomSymbol} from ${orderMultiple.fallback.scopeName}`
           }
         />
+      </FormSection>
+      <FormSection title="Delivery">
+        {deliveryLimitFields({
+          unlimited: unlimitedOverDelivery,
+          emptyMeans: deliveryLimitsFallback(deliveryFallback),
+        })}
       </FormSection>
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

@@ -17,3 +17,5 @@ export const LE_INVOICEABLE_DELIVERY_COSTS_KEY = (invoiceId: string) =>
   [...LE_SUPPLIER_BILLING_DOCUMENT_KEY(invoiceId), 'invoiceable-delivery-costs'] as const;
 export const LE_INVOICEABLE_IMPORTS_KEY = (invoiceId: string) =>
   [...LE_SUPPLIER_BILLING_DOCUMENT_KEY(invoiceId), 'invoiceable-imports'] as const;
+export const LE_INVOICEABLE_ORDER_LINES_KEY = (supplierId: string, siteId: string) =>
+  [...LE_SUPPLIER_BILLING_KEY, 'invoiceable-order-lines', supplierId, siteId] as const;

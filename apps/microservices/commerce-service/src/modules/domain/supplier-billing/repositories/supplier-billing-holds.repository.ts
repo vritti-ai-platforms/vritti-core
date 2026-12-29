@@ -43,6 +43,8 @@ export type HoldLineFacts = {
   purchaseOrderItemId: string;
   inventoryItemName: string | null;
   uomSymbol: string | null;
+  // Whether the line bills goods that are not received yet
+  isAwaitingGoods: boolean;
   invoicedQty: number;
   freeQty: number;
   invoicedPrimaryQty: number;
@@ -132,7 +134,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
     return row;
   }
 
-  // Returns each item line of an invoice with its PO line's terms, what other posted invoices invoice of that PO line, and its receipt lot
+  // Returns each item line of an invoice we did not refuse with its PO line's terms, what other posted invoices invoice of that PO line, and its receipt lot
   async findLineFacts(supplierBillingId: string): Promise<HoldLineFacts[]> {
     const otherPostedInvoiced = this.db
       .select({ total: sql`coalesce(sum(${otherLines.invoicedPrimaryQty} + ${otherLines.freePrimaryQty}), 0)` })
@@ -143,6 +145,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
           eq(otherLines.purchaseOrderItemId, supplierBillingLines.purchaseOrderItemId),
           eq(otherInvoices.status, SupplierBillingStatusValues.POSTED),
           ne(otherLines.supplierBillingId, supplierBillingId),
+          eq(otherLines.isRefused, false),
         ),
       );
     const rows = await this.db
@@ -151,6 +154,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         purchaseOrderItemId: supplierBillingLines.purchaseOrderItemId,
         inventoryItemName: inventoryItems.name,
         uomSymbol: uom.symbol,
+        isAwaitingGoods: sql<boolean>`${supplierBillingLines.goodsReceiptItemId} is null`,
         invoicedQty: supplierBillingLines.invoicedQty,
         freeQty: supplierBillingLines.freeQty,
         invoicedPrimaryQty: supplierBillingLines.invoicedPrimaryQty,
@@ -189,6 +193,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
         and(
           eq(supplierBillingLines.supplierBillingId, supplierBillingId),
           eq(supplierBillingLines.lineType, SupplierBillingLineTypeValues.ITEM),
+          eq(supplierBillingLines.isRefused, false),
         ),
       )
       .orderBy(asc(supplierBillingLines.createdAt));

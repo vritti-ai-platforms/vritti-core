@@ -540,6 +540,31 @@ export const PurchaseInvoicingValues = {
   SELF_INVOICING: 'SELF_INVOICING',
 } as const satisfies Record<PurchaseInvoicing, PurchaseInvoicing>;
 
+// What a supplier's invoice of an order line is matched to: the goods received of it, or the order, so that an invoice
+// arriving before the goods can be entered and waits for them
+export const purchaseInvoiceMatchingEnum = commerceSchema.enum('purchase_invoice_matching', [
+  'GOODS_RECEIPT',
+  'PURCHASE_ORDER',
+]);
+export type PurchaseInvoiceMatching = (typeof purchaseInvoiceMatchingEnum.enumValues)[number];
+export const PurchaseInvoiceMatchingValues = {
+  GOODS_RECEIPT: 'GOODS_RECEIPT',
+  PURCHASE_ORDER: 'PURCHASE_ORDER',
+} as const satisfies Record<PurchaseInvoiceMatching, PurchaseInvoiceMatching>;
+
+// Whether a receipt item completes its order line's delivery: by the line's short delivery tolerance, or as chosen
+export const receiptDeliveryCompletionEnum = commerceSchema.enum('receipt_delivery_completion', [
+  'AUTOMATIC',
+  'COMPLETED',
+  'MORE_EXPECTED',
+]);
+export type ReceiptDeliveryCompletion = (typeof receiptDeliveryCompletionEnum.enumValues)[number];
+export const ReceiptDeliveryCompletionValues = {
+  AUTOMATIC: 'AUTOMATIC',
+  COMPLETED: 'COMPLETED',
+  MORE_EXPECTED: 'MORE_EXPECTED',
+} as const satisfies Record<ReceiptDeliveryCompletion, ReceiptDeliveryCompletion>;
+
 export const purchaseOrderingEnum = commerceSchema.enum('purchase_ordering', [
   'ORDER_REQUIRED',
   'RECEIPT_WITHOUT_ORDER_ALLOWED',

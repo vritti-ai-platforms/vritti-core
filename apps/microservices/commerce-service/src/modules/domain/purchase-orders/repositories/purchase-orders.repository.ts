@@ -35,6 +35,8 @@ export type PurchaseOrderLineCounters = Pick<
   | 'invoicedPrimaryQty'
   | 'returnedPrimaryQty'
   | 'cancelledPrimaryQty'
+  | 'deliveryCompleted'
+  | 'finalInvoice'
 >;
 
 export type PurchaseOrderProgress = Pick<
@@ -260,6 +262,8 @@ export class PurchaseOrdersDomainRepository extends PrimaryBaseRepository<typeof
         invoicedPrimaryQty: purchaseOrderItems.invoicedPrimaryQty,
         returnedPrimaryQty: purchaseOrderItems.returnedPrimaryQty,
         cancelledPrimaryQty: purchaseOrderItems.cancelledPrimaryQty,
+        deliveryCompleted: purchaseOrderItems.deliveryCompleted,
+        finalInvoice: purchaseOrderItems.finalInvoice,
       })
       .from(purchaseOrderItems)
       .where(inArray(purchaseOrderItems.purchaseOrderId, ids));

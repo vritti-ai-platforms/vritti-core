@@ -7,6 +7,8 @@ import type {
   InvoiceableGoodsReceipt,
   InvoiceableGoodsReceiptsParams,
   InvoiceableImports,
+  InvoiceableOrderLine,
+  RefuseSupplierBillingLineVars,
   ReleaseSupplierBillingHoldVars,
   RemoveSupplierBillingLineVars,
   SendSupplierBillingEmailVars,
@@ -46,6 +48,13 @@ export function getInvoiceableGoodsReceipts(
     .get<InvoiceableGoodsReceipt[]>(`${BASE}/invoiceable-goods-receipts/sites/${siteId}`, {
       params: { supplierId, ...params },
     })
+    .then((r) => r.data);
+}
+
+// Fetches a supplier's order lines at one of the legal entity's sites that can be billed before the goods come
+export function getInvoiceableOrderLines(supplierId: string, siteId: string): Promise<InvoiceableOrderLine[]> {
+  return axios
+    .get<InvoiceableOrderLine[]>(`${BASE}/invoiceable-order-lines/sites/${siteId}`, { params: { supplierId } })
     .then((r) => r.data);
 }
 
@@ -106,6 +115,17 @@ export function updateSupplierBillingLine({
   data,
 }: UpdateSupplierBillingLineVars): Promise<SuccessResponse> {
   return axios.patch<SuccessResponse>(`${BASE}/${invoice.id}/lines/${lineId}`, data).then((r) => r.data);
+}
+
+// Refuses what a line bills of goods not received, or keeps it waiting for them
+export function refuseSupplierBillingLine({
+  invoice,
+  lineId,
+  isRefused,
+}: RefuseSupplierBillingLineVars): Promise<SuccessResponse> {
+  return axios
+    .patch<SuccessResponse>(`${BASE}/${invoice.id}/lines/${lineId}/refused`, { isRefused })
+    .then((r) => r.data);
 }
 
 // Removes a line from an invoice
