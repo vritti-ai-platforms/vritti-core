@@ -43,8 +43,11 @@ export class TaxGroupRatesDomainService {
 
   // Adds a dated rate to a group: its component and jurisdiction are of the group's country, it carries the values
   // its calculation needs, and it overlaps no other rate of the same component, place and jurisdiction check — except an
-  // open-ended rate that started earlier, which the new rate takes over from the day it starts
-  async create(data: CreateTaxGroupRateDto): Promise<CreateResponseDto<TaxGroupRateDto>> {
+  // open-ended rate that started earlier, which the new rate takes over from the day it starts; returns that rate as it
+  // now ends too
+  async create(
+    data: CreateTaxGroupRateDto,
+  ): Promise<{ response: CreateResponseDto<TaxGroupRateDto>; ended: TaxGroupRateDto | null }> {
     const group = await this.groupsRepository.findByIdOrThrow(data.taxGroupId);
     const component = await this.repository.findComponentOrThrow(data.taxComponentId, group.countryCode);
     const jurisdictionId = data.jurisdictionId ?? null;
@@ -86,11 +89,14 @@ export class TaxGroupRatesDomainService {
     });
     this.logger.log(`Added ${component.code} rate to tax group ${group.code} (${created.id})`);
     return {
-      success: true,
-      message: superseded
-        ? `${component.name} rate added to "${group.name}". The previous rate now ends on ${supersededEndsOn}.`
-        : `${component.name} rate added to "${group.name}".`,
-      data: TaxGroupRateDto.from(await this.repository.findDetailOrThrow(created.id)),
+      response: {
+        success: true,
+        message: superseded
+          ? `${component.name} rate added to "${group.name}". The previous rate now ends on ${supersededEndsOn}.`
+          : `${component.name} rate added to "${group.name}".`,
+        data: await this.findDetailById(created.id),
+      },
+      ended: superseded ? await this.findDetailById(superseded.id) : null,
     };
   }
 
@@ -143,6 +149,11 @@ export class TaxGroupRatesDomainService {
     });
     this.logger.log(`Updated ${component.code} rate on tax group ${group.code} (${existing.id})`);
     return { success: true, message: `${component.name} rate on "${group.name}" updated.` };
+  }
+
+  // Returns a rate with its component's and jurisdictions' names; throws when it is missing
+  async findDetailById(id: string): Promise<TaxGroupRateDto> {
+    return TaxGroupRateDto.from(await this.repository.findDetailOrThrow(id));
   }
 
   // Returns a group's paginated rates in the order they apply, latest period first; a state and a day in the context

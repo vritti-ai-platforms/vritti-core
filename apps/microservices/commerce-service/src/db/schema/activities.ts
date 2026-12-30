@@ -11,6 +11,7 @@ import { importValueRules } from './import-value-rules';
 import { properties } from './properties';
 import { purchases } from './purchases';
 import { taxClasses } from './tax-classes';
+import { taxGroups } from './tax-groups';
 import { uom } from './uom';
 import { uomMeasures } from './uom-measures';
 
@@ -85,6 +86,14 @@ export const activitySubjects = {
     name: taxClasses.name,
     scope: {},
     feature: CommerceActivityFeatureValues.TAX_CLASSES,
+    ownerIs: 'organization',
+  },
+  [CommerceActivitySubjectTypeValues.TAX_GROUP]: {
+    table: taxGroups,
+    id: taxGroups.id,
+    name: taxGroups.name,
+    scope: {},
+    feature: CommerceActivityFeatureValues.TAX_GROUPS,
     ownerIs: 'organization',
   },
 } as const;

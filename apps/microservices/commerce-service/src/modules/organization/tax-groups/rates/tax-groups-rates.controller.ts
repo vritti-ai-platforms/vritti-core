@@ -1,17 +1,17 @@
 import type { TaxGroupRateDto } from '@domain/tax-groups/dto/entity/tax-group-rate.dto';
 import { CreateTaxGroupRateDto } from '@domain/tax-groups/dto/request/create-tax-group-rate.dto';
 import { UpdateTaxGroupRateDto } from '@domain/tax-groups/dto/request/update-tax-group-rate.dto';
-import { TaxGroupRatesDomainService } from '@domain/tax-groups/services/tax-group-rates.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgTaxGroupRatesService } from './services/org-tax-group-rates.service';
 
 @Controller()
 export class TaxGroupsRatesController {
   private readonly logger = new Logger(TaxGroupsRatesController.name);
 
-  constructor(private readonly service: TaxGroupRatesDomainService) {}
+  constructor(private readonly service: OrgTaxGroupRatesService) {}
 
   // Adds a dated rate to a group
   @MessagePattern({ cmd: 'org.taxGroups.rates.create' })

@@ -3,17 +3,17 @@ import type { TaxGroupCountsDto } from '@domain/tax-groups/dto/entity/tax-group-
 import { CreateTaxGroupDto } from '@domain/tax-groups/dto/request/create-tax-group.dto';
 import { SetTaxGroupActiveDto } from '@domain/tax-groups/dto/request/set-tax-group-active.dto';
 import { UpdateTaxGroupDto } from '@domain/tax-groups/dto/request/update-tax-group.dto';
-import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgTaxGroupsService } from './services/org-tax-groups.service';
 
 @Controller()
 export class TaxGroupsRootController {
   private readonly logger = new Logger(TaxGroupsRootController.name);
 
-  constructor(private readonly service: TaxGroupsDomainService) {}
+  constructor(private readonly service: OrgTaxGroupsService) {}
 
   // Creates a tax group for one country
   @MessagePattern({ cmd: 'org.taxGroups.create' })
