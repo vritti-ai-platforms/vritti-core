@@ -7,6 +7,7 @@ export const COMMERCE_ACTIVITY_SUBJECT_TYPES = [
   'IMPORT_TARIFF',
   'IMPORT_VALUE_RULE',
   'IMPORT_CONSIGNMENT',
+  'TAX_CLASS',
 ] as const;
 export type CommerceActivitySubjectType = (typeof COMMERCE_ACTIVITY_SUBJECT_TYPES)[number];
 export const CommerceActivitySubjectTypeValues = {
@@ -18,6 +19,7 @@ export const CommerceActivitySubjectTypeValues = {
   IMPORT_TARIFF: 'IMPORT_TARIFF',
   IMPORT_VALUE_RULE: 'IMPORT_VALUE_RULE',
   IMPORT_CONSIGNMENT: 'IMPORT_CONSIGNMENT',
+  TAX_CLASS: 'TAX_CLASS',
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivitySubjectType>;
 
 export const COMMERCE_ACTIVITY_FEATURES = [
@@ -26,6 +28,7 @@ export const COMMERCE_ACTIVITY_FEATURES = [
   'properties',
   'import-rules',
   'import-consignments',
+  'tax-classes',
 ] as const;
 export type CommerceActivityFeature = (typeof COMMERCE_ACTIVITY_FEATURES)[number];
 export const CommerceActivityFeatureValues = {
@@ -34,6 +37,7 @@ export const CommerceActivityFeatureValues = {
   PROPERTIES: 'properties',
   IMPORT_RULES: 'import-rules',
   IMPORT_CONSIGNMENTS: 'import-consignments',
+  TAX_CLASSES: 'tax-classes',
 } as const satisfies Record<string, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
@@ -45,6 +49,7 @@ export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   IMPORT_TARIFF: CommerceActivityFeatureValues.IMPORT_RULES,
   IMPORT_VALUE_RULE: CommerceActivityFeatureValues.IMPORT_RULES,
   IMPORT_CONSIGNMENT: CommerceActivityFeatureValues.IMPORT_CONSIGNMENTS,
+  TAX_CLASS: CommerceActivityFeatureValues.TAX_CLASSES,
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, string> = {
@@ -53,6 +58,7 @@ export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, s
   properties: 'Properties',
   'import-rules': 'Import Rules',
   'import-consignments': 'Import Consignments',
+  'tax-classes': 'Tax Classes',
 };
 
 export const COMMERCE_ACTIVITY_SCOPES = ['org', 'le', 'po', 'site'] as const;

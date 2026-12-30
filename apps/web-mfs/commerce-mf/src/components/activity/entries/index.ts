@@ -4,6 +4,7 @@ import { importConsignmentActivityEntry } from './import-consignments';
 import { importChargeActivityEntry, importTariffActivityEntry, importValueRuleActivityEntry } from './import-rules';
 import { propertyActivityEntry } from './properties';
 import { purchaseActivityEntry } from './purchase';
+import { taxClassActivityEntry } from './tax-classes';
 import { uomActivityEntry, uomDimensionActivityEntry } from './uom';
 
 type ActivityEntryMappers = {
@@ -19,6 +20,7 @@ export const ACTIVITY_ENTRIES: ActivityEntryMappers = {
   IMPORT_TARIFF: importTariffActivityEntry,
   IMPORT_VALUE_RULE: importValueRuleActivityEntry,
   IMPORT_CONSIGNMENT: importConsignmentActivityEntry,
+  TAX_CLASS: taxClassActivityEntry,
 };
 
 // Shows an activity with its record type's mapper; TypeScript can't tie the type to its mapper, so one cast lives here
@@ -34,6 +36,7 @@ export {
   importConsignmentActivityEntry,
   propertyActivityEntry,
   purchaseActivityEntry,
+  taxClassActivityEntry,
   uomActivityEntry,
   uomDimensionActivityEntry,
 };

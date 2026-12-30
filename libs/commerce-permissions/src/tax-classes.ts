@@ -12,4 +12,8 @@ export const ORG_TAX_CLASSES = {
     edit: 'org.tax-classes.groups.edit',
     delete: 'org.tax-classes.groups.delete',
   },
+  // What was done to the tax classes and their group mappings and by whom
+  activity: {
+    view: 'org.tax-classes.activity.view',
+  },
 } as const;

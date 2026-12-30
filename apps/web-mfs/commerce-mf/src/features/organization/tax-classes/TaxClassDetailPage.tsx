@@ -1,4 +1,7 @@
+import { taxClassActivitySubject } from '@vritti/commerce-activities';
 import { ORG_TAX_CLASSES } from '@vritti/commerce-permissions/tax-classes';
+import { activitySlug } from '@vritti/platform/activity';
+import { ActivityTab } from '@vritti/platform-ui';
 import { Badge } from '@vritti/quantum-ui/Badge';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
@@ -9,7 +12,9 @@ import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Tags } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { taxClassActivityEntry } from '@/components/activity/entries';
 import {
+  TAX_CLASS_ACTIVITY_KEY,
   useDeleteTaxClass,
   useSetTaxClassActive,
   useTaxClass,
@@ -74,6 +79,20 @@ export const TaxClassDetailPage = () => {
             countLoading: countsLoading,
             permission: ORG_TAX_CLASSES.groups.view,
             content: <GroupsTab taxClass={taxClass} />,
+          },
+          {
+            value: 'activity',
+            label: 'Activity',
+            permission: ORG_TAX_CLASSES.activity.view,
+            content: (
+              <ActivityTab
+                feedPath={`commerce-api/org/tax-classes/${taxClass.id}/activities`}
+                slug={activitySlug('commerce-org', taxClassActivitySubject(taxClass.id))}
+                queryKey={TAX_CLASS_ACTIVITY_KEY(taxClass.id)}
+                entryOf={taxClassActivityEntry}
+                emptyDescription="Changes to this tax class and its group mappings show here."
+              />
+            ),
           },
         ]}
       />

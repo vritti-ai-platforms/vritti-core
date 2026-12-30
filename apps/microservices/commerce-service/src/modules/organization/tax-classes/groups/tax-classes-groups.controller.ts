@@ -1,17 +1,17 @@
 import type { TaxClassGroupDto } from '@domain/tax-groups/dto/entity/tax-class-group.dto';
 import { CreateTaxClassGroupDto } from '@domain/tax-groups/dto/request/create-tax-class-group.dto';
 import { UpdateTaxClassGroupOnClassDto } from '@domain/tax-groups/dto/request/update-tax-class-group-on-class.dto';
-import { TaxClassGroupsDomainService } from '@domain/tax-groups/services/tax-class-groups.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgTaxClassGroupsService } from './services/org-tax-class-groups.service';
 
 @Controller()
 export class TaxClassesGroupsController {
   private readonly logger = new Logger(TaxClassesGroupsController.name);
 
-  constructor(private readonly service: TaxClassGroupsDomainService) {}
+  constructor(private readonly service: OrgTaxClassGroupsService) {}
 
   // Maps a class to a tax group in the group's country
   @MessagePattern({ cmd: 'org.taxClasses.groups.create' })

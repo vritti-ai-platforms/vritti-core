@@ -4,17 +4,17 @@ import type { TaxClassTableRowDto } from '@domain/tax-classes/dto/entity/tax-cla
 import { CreateTaxClassDto } from '@domain/tax-classes/dto/request/create-tax-class.dto';
 import { SetTaxClassActiveDto } from '@domain/tax-classes/dto/request/set-tax-class-active.dto';
 import { UpdateTaxClassDto } from '@domain/tax-classes/dto/request/update-tax-class.dto';
-import { TaxClassesDomainService } from '@domain/tax-classes/services/tax-classes.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { OrgTaxClassesService } from './services/org-tax-classes.service';
 
 @Controller()
 export class TaxClassesController {
   private readonly logger = new Logger(TaxClassesController.name);
 
-  constructor(private readonly service: TaxClassesDomainService) {}
+  constructor(private readonly service: OrgTaxClassesService) {}
 
   @MessagePattern({ cmd: 'org.taxClasses.create' })
   async create(@Payload() dto: CreateTaxClassDto): Promise<CreateResponseDto<TaxClassDto>> {

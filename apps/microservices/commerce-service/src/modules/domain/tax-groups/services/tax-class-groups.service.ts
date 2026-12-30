@@ -49,8 +49,10 @@ export class TaxClassGroupsDomainService {
 
   // Maps a tax class to a group in the group's country for a period, optionally only up to a unit price; it overlaps
   // no other mapping of the same class and price limit in that country — except an open-ended mapping that started
-  // earlier, which the new mapping takes over from the day it starts
-  async create(data: CreateTaxClassGroupDto): Promise<CreateResponseDto<TaxClassGroupDto>> {
+  // earlier, which the new mapping takes over from the day it starts; returns that mapping as it now ends too
+  async create(
+    data: CreateTaxClassGroupDto,
+  ): Promise<{ response: CreateResponseDto<TaxClassGroupDto>; ended: TaxClassGroupDto | null }> {
     const group = await this.groupsRepository.findByIdOrThrow(data.taxGroupId);
     const taxClass = await this.repository.findClassOrThrow(data.taxClassId);
     const slot = {
@@ -77,11 +79,14 @@ export class TaxClassGroupsDomainService {
     });
     this.logger.log(`Mapped tax class ${taxClass.code} to tax group ${group.code} in ${group.countryCode}`);
     return {
-      success: true,
-      message: superseded
-        ? `"${taxClass.name}" mapped to "${group.name}" in ${group.countryCode}. The previous mapping now ends on ${supersededEndsOn}.`
-        : `"${taxClass.name}" mapped to "${group.name}" in ${group.countryCode}.`,
-      data: TaxClassGroupDto.from(await this.repository.findDetailOrThrow(created.id)),
+      response: {
+        success: true,
+        message: superseded
+          ? `"${taxClass.name}" mapped to "${group.name}" in ${group.countryCode}. The previous mapping now ends on ${supersededEndsOn}.`
+          : `"${taxClass.name}" mapped to "${group.name}" in ${group.countryCode}.`,
+        data: await this.findDetailById(created.id),
+      },
+      ended: superseded ? await this.findDetailById(superseded.id) : null,
     };
   }
 
@@ -122,6 +127,11 @@ export class TaxClassGroupsDomainService {
       validFrom: data.validFrom,
       validTo: data.validTo,
     });
+  }
+
+  // Returns a class mapping with its class's and group's code and name; throws when it is missing
+  async findDetailById(id: string): Promise<TaxClassGroupDto> {
+    return TaxClassGroupDto.from(await this.repository.findDetailOrThrow(id));
   }
 
   // Returns the paginated class mappings of a group, latest period first
