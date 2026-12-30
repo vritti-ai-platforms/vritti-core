@@ -111,6 +111,8 @@ export const TaxClassesPage = () => {
       <PageHeader
         title="Tax Classes"
         description="What a product is for tax, and the tax group each class is taxed by in a country on a day."
+        activityTo="activity"
+        activityPermission={ORG_TAX_CLASSES.activity.view}
       />
 
       <DataTable

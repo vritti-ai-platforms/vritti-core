@@ -290,16 +290,6 @@ type MutationResult {
   message: String!
 }
 
-type CostCategory {
-  id: ID!
-  code: String!
-  name: String!
-  kind: String!
-  isActive: Boolean!
-  isSystem: Boolean!
-  canDelete: Boolean!
-}
-
 type UomOwnTwin {
   id: ID!
   name: String!
@@ -853,7 +843,6 @@ enum CheckoutStatus {
 }
 
 type Query {
-  costCategories(search: String): [CostCategory!]!
   uom(id: ID!): Uom!
   uoms(measure: String): [Uom!]!
   uomMeasures: [UomMeasure!]!
@@ -877,7 +866,6 @@ type Query {
   inventoryItems(first: Int, after: String, filters: [FeedFilterInput!], search: FeedSearchInput, sort: [FeedSortInput!]): InventoryItemConnection!
   inventoryItem(id: ID!): InventoryItem!
   categoriesOptions(input: SelectOptionsInput): SelectOptions!
-  costCategoriesOptions(input: SelectOptionsInput): SelectOptions!
   inventoryItemSerialsOptions(input: SelectOptionsInput, quantId: ID): SelectOptions!
   inventoryItemQuantsOptions(input: SelectOptionsInput, inventoryItemId: ID): SelectOptions!
   inventoryItemsOptions(input: SelectOptionsInput, excludeOnSupplierId: ID): SelectOptions!
@@ -931,9 +919,6 @@ input SelectOptionsInput {
 }
 
 type Mutation {
-  createCostCategory(input: CreateCostCategoryInput!): CostCategory!
-  updateCostCategory(id: ID!, input: UpdateCostCategoryInput!): CostCategory!
-  deleteCostCategory(id: ID!): MutationResult!
   createUom(input: CreateUomInput!): Uom!
   createUomMeasure(input: UomMeasureInput!): UomMeasure!
   updateUom(id: ID!, input: UpdateUomInput!): Uom!
@@ -957,17 +942,6 @@ type Mutation {
   mobileLogin(input: MobileLoginInput!): MobileAuthSession!
   mobileRefreshTokens(input: MobileRefreshInput!): MobileTokens!
   mobileLogout: MessageResponse!
-}
-
-input CreateCostCategoryInput {
-  code: String!
-  name: String!
-  kind: String!
-}
-
-input UpdateCostCategoryInput {
-  name: String
-  isActive: Boolean
 }
 
 input CreateUomInput {

@@ -1,3 +1,7 @@
+import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreateTaxClassDto } from '@commerce/tax-classes/dto/request/create-tax-class.dto';
 import { SetTaxClassActiveDto } from '@commerce/tax-classes/dto/request/set-tax-class-active.dto';
 import { UpdateTaxClassDto } from '@commerce/tax-classes/dto/request/update-tax-class.dto';
@@ -20,6 +24,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
@@ -27,12 +32,17 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { ORG_TAX_CLASSES } from '@vritti/commerce-permissions/tax-classes';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import {
   ApiCreateTaxClassGroup,
   ApiDeleteTaxClassGroup,
   ApiFindForTableTaxClasses,
   ApiFindForTableTaxClassGroups,
+  ApiFindTaxClassActivities,
+  ApiFindTaxClassActivityCalendar,
   ApiFindTaxClassCounts,
+  ApiFindTaxClassesActivities,
+  ApiFindTaxClassesActivityCalendar,
   ApiUpdateTaxClassGroup,
 } from './docs/tax-classes-gateway.docs';
 import { TaxClassesGatewayService } from './services/tax-classes-gateway.service';
@@ -137,6 +147,58 @@ export class TaxClassesGatewayController {
   findCounts(@Param('id', new ParseUUIDPipe()) id: string): Promise<TaxClassCountsResponseDto> {
     this.logger.log(`GET /commerce-api/org/tax-classes/${id}/counts`);
     return this.service.findCounts(id);
+  }
+
+  // Returns the newest activities on every tax class and who did each, as the user's saved context asks
+  @Get('activities')
+  @RequirePermission(ORG_TAX_CLASSES.activity.view)
+  @ApiFindTaxClassesActivities()
+  findActivities(
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log('GET /commerce-api/org/tax-classes/activities');
+    return this.service.findActivities(query, orgId, userId);
+  }
+
+  // Returns the tax classes activity calendar: the first and last activity, counted by the hour or the day
+  @Get('activities/calendar')
+  @RequirePermission(ORG_TAX_CLASSES.activity.view)
+  @ApiFindTaxClassesActivityCalendar()
+  findActivityCalendar(
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log('GET /commerce-api/org/tax-classes/activities/calendar');
+    return this.service.findActivityCalendar(query, userId);
+  }
+
+  // Returns a page of what was done to a tax class and by whom, the newest first
+  @Get(':id/activities')
+  @RequirePermission(ORG_TAX_CLASSES.activity.view)
+  @ApiFindTaxClassActivities()
+  findClassActivities(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log(`GET /commerce-api/org/tax-classes/${id}/activities`);
+    return this.service.findClassActivities(id, query, orgId, userId);
+  }
+
+  // Returns a tax class's activity calendar: its first and last activity, counted by the hour or the day
+  @Get(':id/activities/calendar')
+  @RequirePermission(ORG_TAX_CLASSES.activity.view)
+  @ApiFindTaxClassActivityCalendar()
+  findClassActivityCalendar(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log(`GET /commerce-api/org/tax-classes/${id}/activities/calendar`);
+    return this.service.findClassActivityCalendar(id, query, userId);
   }
 
   // Deletes a tax class by ID

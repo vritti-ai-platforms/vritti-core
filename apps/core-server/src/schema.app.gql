@@ -258,28 +258,11 @@ type WishlistAddResult {
   wishlist: [WishlistItem!]!
 }
 
-type Uom {
+type UomOwnTwin {
   id: ID!
-  dimensionId: ID!
   name: String!
   symbol: String!
-  baseUnitId: ID
-  baseUnitSymbol: String
-  baseUomQty: Int!
-  uomQty: Int!
-  canEdit: Boolean!
-  canDelete: Boolean!
-  createdAt: String!
-}
-
-type UomPageInfo {
-  hasNextPage: Boolean!
-  endCursor: String
-}
-
-type UomEdge {
-  cursor: String!
-  node: Uom!
+  sameSize: Boolean!
 }
 
 type SelectOption {
@@ -337,6 +320,8 @@ type InventoryItemLedgerEntry {
   id: ID!
   type: String!
   quantity: Float!
+  packQty: Int
+  packUomSymbol: String
   balanceAfter: Float
   referenceType: String
   referenceId: ID
@@ -383,6 +368,9 @@ type InventoryItemQuant {
   quantity: Float!
   reservedQuantity: Float!
   availableQuantity: Float!
+  packQty: Int
+  availablePackQty: Int
+  packUomSymbol: String
   manufacturingDate: String
   expiryDate: String
   createdAt: String!

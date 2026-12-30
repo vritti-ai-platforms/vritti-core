@@ -10,6 +10,7 @@ import { importTariffs } from './import-tariffs';
 import { importValueRules } from './import-value-rules';
 import { properties } from './properties';
 import { purchases } from './purchases';
+import { taxClasses } from './tax-classes';
 import { uom } from './uom';
 import { uomMeasures } from './uom-measures';
 
@@ -77,6 +78,14 @@ export const activitySubjects = {
     scope: { legalEntityId: importConsignments.legalEntityId, siteId: importConsignments.siteId },
     feature: CommerceActivityFeatureValues.IMPORT_CONSIGNMENTS,
     ownerIs: 'siteDocument',
+  },
+  [CommerceActivitySubjectTypeValues.TAX_CLASS]: {
+    table: taxClasses,
+    id: taxClasses.id,
+    name: taxClasses.name,
+    scope: {},
+    feature: CommerceActivityFeatureValues.TAX_CLASSES,
+    ownerIs: 'organization',
   },
 } as const;
 
