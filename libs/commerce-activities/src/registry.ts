@@ -9,6 +9,7 @@ import type { PropertyActivityParamsByAction } from './properties';
 import type { PurchaseActivityParamsByAction } from './purchase';
 import type { CommerceActivitySubjectType } from './subjects';
 import type { TaxClassActivityParamsByAction } from './tax-classes';
+import type { TaxGroupActivityParamsByAction } from './tax-groups';
 import type { UomActivityParamsByAction, UomDimensionActivityParamsByAction } from './uom';
 
 export interface CommerceActivityParamsBySubject {
@@ -21,6 +22,7 @@ export interface CommerceActivityParamsBySubject {
   IMPORT_VALUE_RULE: ImportValueRuleActivityParamsByAction;
   IMPORT_CONSIGNMENT: ImportConsignmentActivityParamsByAction;
   TAX_CLASS: TaxClassActivityParamsByAction;
+  TAX_GROUP: TaxGroupActivityParamsByAction;
 }
 
 export type CommerceActivityEntryOf<TType extends CommerceActivitySubjectType> = ActivityEntry<
@@ -39,6 +41,7 @@ export type CommerceActivityParamsByAction = PurchaseActivityParamsByAction &
   ImportTariffActivityParamsByAction &
   ImportValueRuleActivityParamsByAction &
   ImportConsignmentActivityParamsByAction &
-  TaxClassActivityParamsByAction;
+  TaxClassActivityParamsByAction &
+  TaxGroupActivityParamsByAction;
 
 export type CommerceActivity = Activity<CommerceActivityParamsByAction>;

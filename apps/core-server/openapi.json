@@ -27047,6 +27047,220 @@
         ]
       }
     },
+    "/commerce-api/org/tax-groups/activities": {
+      "get": {
+        "description": "Returns the newest activities on every tax group and who did each, as the user's saved context asks (context state, slug commerce-org-tax-groups-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. Each activity names its group as it was then, so a deleted group's activity still reads.",
+        "operationId": "TaxGroupsGatewayController_findActivities",
+        "parameters": [
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the tax groups activity",
+        "tags": [
+          "Commerce - Tax Groups"
+        ]
+      }
+    },
+    "/commerce-api/org/tax-groups/activities/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "TaxGroupsGatewayController_findActivityCalendar",
+        "parameters": [
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the tax groups activity calendar",
+        "tags": [
+          "Commerce - Tax Groups"
+        ]
+      }
+    },
+    "/commerce-api/org/tax-groups/{id}/activities": {
+      "get": {
+        "description": "Returns the newest activities of the tax group and who did each — created, changed, activated, deactivated, a rate added, changed or removed, deleted — as the user's saved context asks (context state, slug commerce-org-tax-group-<id>-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones.",
+        "operationId": "TaxGroupsGatewayController_findGroupActivities",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Tax group ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lastId",
+            "required": false,
+            "in": "query",
+            "description": "The oldest activity the feed already shows; the page then holds the next older ones. Sent with limit; without both, the first page loads the newest 50 before the saved jump point (or now)",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "How many older activities to load after lastId",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Activity retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a tax group's activity",
+        "tags": [
+          "Commerce - Tax Groups"
+        ]
+      }
+    },
+    "/commerce-api/org/tax-groups/{id}/activities/calendar": {
+      "get": {
+        "description": "Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.",
+        "operationId": "TaxGroupsGatewayController_findGroupActivityCalendar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Tax group ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "timeZone",
+            "required": true,
+            "in": "query",
+            "description": "IANA time zone whose clock splits the hours and days (the workspace time zone the app shows)",
+            "schema": {
+              "example": "Asia/Kolkata",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year a history longer than 40 days shows; the last activity’s year when not sent or the history has no such year",
+            "schema": {
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calendar retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityCalendarResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a tax group's activity calendar",
+        "tags": [
+          "Commerce - Tax Groups"
+        ]
+      }
+    },
     "/commerce-api/org/tax-jurisdictions": {
       "post": {
         "operationId": "TaxJurisdictionsGatewayController_create",
@@ -73647,7 +73861,8 @@
               "IMPORT_TARIFF",
               "IMPORT_VALUE_RULE",
               "IMPORT_CONSIGNMENT",
-              "TAX_CLASS"
+              "TAX_CLASS",
+              "TAX_GROUP"
             ]
           },
           "id": {
@@ -73667,7 +73882,8 @@
               "properties",
               "import-rules",
               "import-consignments",
-              "tax-classes"
+              "tax-classes",
+              "tax-groups"
             ]
           }
         },

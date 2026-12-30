@@ -17,4 +17,8 @@ export const ORG_TAX_GROUPS = {
     edit: 'org.tax-groups.classes.edit',
     delete: 'org.tax-groups.classes.delete',
   },
+  // What was done to the tax groups and their rates and by whom
+  activity: {
+    view: 'org.tax-groups.activity.view',
+  },
 } as const;

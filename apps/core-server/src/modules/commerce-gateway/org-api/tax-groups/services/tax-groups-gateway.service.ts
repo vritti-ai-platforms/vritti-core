@@ -1,3 +1,8 @@
+import type { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import type { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
+import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
 import type { CreateTaxClassGroupDto } from '@commerce/tax-groups/dto/request/create-tax-class-group.dto';
 import type { CreateTaxGroupDto } from '@commerce/tax-groups/dto/request/create-tax-group.dto';
 import type { CreateTaxGroupRateDto } from '@commerce/tax-groups/dto/request/create-tax-group-rate.dto';
@@ -16,6 +21,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { TableStateService } from '@vritti/api-sdk/data-table';
 import { NatsClientService } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
+import { CommerceActivityFeatureValues, taxGroupActivitySubject } from '@vritti/commerce-activities';
 
 @Injectable()
 export class TaxGroupsGatewayService {
@@ -24,6 +30,7 @@ export class TaxGroupsGatewayService {
   constructor(
     private readonly nats: NatsClientService,
     private readonly tableStateService: TableStateService,
+    private readonly activities: ActivitiesGatewayService,
   ) {}
 
   // Creates a tax group for one country
@@ -123,6 +130,35 @@ export class TaxGroupsGatewayService {
   findCounts(id: string): Promise<TaxGroupCountsResponseDto> {
     this.logger.log(`org.taxGroups.findCounts — id: ${id}`);
     return this.nats.send('commerce', 'org.taxGroups.findCounts', { id });
+  }
+
+  // Returns the newest activities on every tax group and who did each, as the user's saved context asks
+  findActivities(query: ActivityPageQueryDto, orgId: string, userId: string): Promise<ActivityPageResponseDto> {
+    return this.activities.findFeaturePage('org', orgId, userId, CommerceActivityFeatureValues.TAX_GROUPS, query);
+  }
+
+  // Returns the tax groups activity calendar: the first and last activity, counted by the hour or the day
+  findActivityCalendar(query: ActivityCalendarQueryDto, userId: string): Promise<ActivityCalendarResponseDto> {
+    return this.activities.findFeatureCalendar('org', userId, CommerceActivityFeatureValues.TAX_GROUPS, query);
+  }
+
+  // Returns a page of what was done to a tax group and by whom, the newest first
+  findGroupActivities(
+    id: string,
+    query: ActivityPageQueryDto,
+    orgId: string,
+    userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    return this.activities.findPage('org', orgId, userId, taxGroupActivitySubject(id), query);
+  }
+
+  // Returns a tax group's activity calendar: its first and last activity, counted by the hour or the day
+  findGroupActivityCalendar(
+    id: string,
+    query: ActivityCalendarQueryDto,
+    userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    return this.activities.findCalendar('org', userId, taxGroupActivitySubject(id), query);
   }
 
   // Deletes a tax group by ID

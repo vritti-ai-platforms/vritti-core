@@ -1,4 +1,7 @@
+import { taxGroupActivitySubject } from '@vritti/commerce-activities';
 import { ORG_TAX_GROUPS } from '@vritti/commerce-permissions/tax-groups';
+import { activitySlug } from '@vritti/platform/activity';
+import { ActivityTab } from '@vritti/platform-ui';
 import { Button } from '@vritti/quantum-ui/Button';
 import { DangerZone } from '@vritti/quantum-ui/DangerZone';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
@@ -10,7 +13,9 @@ import { countryFlag } from '@vritti/quantum-ui/selects/iso-country';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { Pencil, Percent } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { taxGroupActivityEntry } from '@/components/activity/entries';
 import {
+  TAX_GROUP_ACTIVITY_KEY,
   useDeleteTaxGroup,
   useSetTaxGroupActive,
   useTaxGroup,
@@ -88,6 +93,20 @@ export const TaxGroupDetailPage = () => {
             countLoading: countsLoading,
             permission: ORG_TAX_GROUPS.classes.view,
             content: <ClassesTab taxGroup={taxGroup} />,
+          },
+          {
+            value: 'activity',
+            label: 'Activity',
+            permission: ORG_TAX_GROUPS.activity.view,
+            content: (
+              <ActivityTab
+                feedPath={`commerce-api/org/tax-groups/${taxGroup.id}/activities`}
+                slug={activitySlug('commerce-org', taxGroupActivitySubject(taxGroup.id))}
+                queryKey={TAX_GROUP_ACTIVITY_KEY(taxGroup.id)}
+                entryOf={taxGroupActivityEntry}
+                emptyDescription="Changes to this tax group and its rates show here."
+              />
+            ),
           },
         ]}
       />

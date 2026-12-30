@@ -116,6 +116,8 @@ export const TaxGroupsPage = () => {
       <PageHeader
         title="Tax Groups"
         description="The rates each country charges, with their dated rates per state, and the tax classes each group taxes."
+        activityTo="activity"
+        activityPermission={ORG_TAX_GROUPS.activity.view}
       />
 
       <DataTable

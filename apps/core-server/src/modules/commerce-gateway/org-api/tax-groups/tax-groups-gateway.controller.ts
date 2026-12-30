@@ -1,3 +1,7 @@
+import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activity-calendar-query.dto';
+import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
+import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreateTaxClassGroupDto } from '@commerce/tax-groups/dto/request/create-tax-class-group.dto';
 import { CreateTaxGroupDto } from '@commerce/tax-groups/dto/request/create-tax-group.dto';
 import { CreateTaxGroupRateDto } from '@commerce/tax-groups/dto/request/create-tax-group-rate.dto';
@@ -33,6 +37,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { ORG_TAX_GROUPS } from '@vritti/commerce-permissions/tax-groups';
 import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { OrgId } from '@/security/decorators';
 import {
   ApiCreateTaxGroup,
   ApiCreateTaxGroupClass,
@@ -43,7 +48,11 @@ import {
   ApiFindForTableTaxGroupClasses,
   ApiFindForTableTaxGroupRates,
   ApiFindForTableTaxGroups,
+  ApiFindTaxGroupActivities,
+  ApiFindTaxGroupActivityCalendar,
   ApiFindTaxGroupCounts,
+  ApiFindTaxGroupsActivities,
+  ApiFindTaxGroupsActivityCalendar,
   ApiGetTaxGroup,
   ApiSetTaxGroupActive,
   ApiUpdateTaxGroup,
@@ -197,6 +206,58 @@ export class TaxGroupsGatewayController {
   findCounts(@Param('id', new ParseUUIDPipe()) id: string): Promise<TaxGroupCountsResponseDto> {
     this.logger.log(`GET /commerce-api/org/tax-groups/${id}/counts`);
     return this.service.findCounts(id);
+  }
+
+  // Returns the newest activities on every tax group and who did each, as the user's saved context asks
+  @Get('activities')
+  @RequirePermission(ORG_TAX_GROUPS.activity.view)
+  @ApiFindTaxGroupsActivities()
+  findActivities(
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log('GET /commerce-api/org/tax-groups/activities');
+    return this.service.findActivities(query, orgId, userId);
+  }
+
+  // Returns the tax groups activity calendar: the first and last activity, counted by the hour or the day
+  @Get('activities/calendar')
+  @RequirePermission(ORG_TAX_GROUPS.activity.view)
+  @ApiFindTaxGroupsActivityCalendar()
+  findActivityCalendar(
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log('GET /commerce-api/org/tax-groups/activities/calendar');
+    return this.service.findActivityCalendar(query, userId);
+  }
+
+  // Returns a page of what was done to a tax group and by whom, the newest first
+  @Get(':id/activities')
+  @RequirePermission(ORG_TAX_GROUPS.activity.view)
+  @ApiFindTaxGroupActivities()
+  findGroupActivities(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityPageQueryDto,
+    @OrgId() orgId: string,
+    @UserId() userId: string,
+  ): Promise<ActivityPageResponseDto> {
+    this.logger.log(`GET /commerce-api/org/tax-groups/${id}/activities`);
+    return this.service.findGroupActivities(id, query, orgId, userId);
+  }
+
+  // Returns a tax group's activity calendar: its first and last activity, counted by the hour or the day
+  @Get(':id/activities/calendar')
+  @RequirePermission(ORG_TAX_GROUPS.activity.view)
+  @ApiFindTaxGroupActivityCalendar()
+  findGroupActivityCalendar(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: ActivityCalendarQueryDto,
+    @UserId() userId: string,
+  ): Promise<ActivityCalendarResponseDto> {
+    this.logger.log(`GET /commerce-api/org/tax-groups/${id}/activities/calendar`);
+    return this.service.findGroupActivityCalendar(id, query, userId);
   }
 
   // Deletes a tax group and its rates unless tax classes are mapped to it

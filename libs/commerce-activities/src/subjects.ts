@@ -8,6 +8,7 @@ export const COMMERCE_ACTIVITY_SUBJECT_TYPES = [
   'IMPORT_VALUE_RULE',
   'IMPORT_CONSIGNMENT',
   'TAX_CLASS',
+  'TAX_GROUP',
 ] as const;
 export type CommerceActivitySubjectType = (typeof COMMERCE_ACTIVITY_SUBJECT_TYPES)[number];
 export const CommerceActivitySubjectTypeValues = {
@@ -20,6 +21,7 @@ export const CommerceActivitySubjectTypeValues = {
   IMPORT_VALUE_RULE: 'IMPORT_VALUE_RULE',
   IMPORT_CONSIGNMENT: 'IMPORT_CONSIGNMENT',
   TAX_CLASS: 'TAX_CLASS',
+  TAX_GROUP: 'TAX_GROUP',
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivitySubjectType>;
 
 export const COMMERCE_ACTIVITY_FEATURES = [
@@ -29,6 +31,7 @@ export const COMMERCE_ACTIVITY_FEATURES = [
   'import-rules',
   'import-consignments',
   'tax-classes',
+  'tax-groups',
 ] as const;
 export type CommerceActivityFeature = (typeof COMMERCE_ACTIVITY_FEATURES)[number];
 export const CommerceActivityFeatureValues = {
@@ -38,6 +41,7 @@ export const CommerceActivityFeatureValues = {
   IMPORT_RULES: 'import-rules',
   IMPORT_CONSIGNMENTS: 'import-consignments',
   TAX_CLASSES: 'tax-classes',
+  TAX_GROUPS: 'tax-groups',
 } as const satisfies Record<string, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
@@ -50,6 +54,7 @@ export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   IMPORT_VALUE_RULE: CommerceActivityFeatureValues.IMPORT_RULES,
   IMPORT_CONSIGNMENT: CommerceActivityFeatureValues.IMPORT_CONSIGNMENTS,
   TAX_CLASS: CommerceActivityFeatureValues.TAX_CLASSES,
+  TAX_GROUP: CommerceActivityFeatureValues.TAX_GROUPS,
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivityFeature>;
 
 export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, string> = {
@@ -59,6 +64,7 @@ export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, s
   'import-rules': 'Import Rules',
   'import-consignments': 'Import Consignments',
   'tax-classes': 'Tax Classes',
+  'tax-groups': 'Tax Groups',
 };
 
 export const COMMERCE_ACTIVITY_SCOPES = ['org', 'le', 'po', 'site'] as const;

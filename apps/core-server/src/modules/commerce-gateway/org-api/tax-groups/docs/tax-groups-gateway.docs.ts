@@ -1,3 +1,5 @@
+import { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
+import { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { CreateTaxClassGroupDto } from '@commerce/tax-groups/dto/request/create-tax-class-group.dto';
 import { CreateTaxGroupDto } from '@commerce/tax-groups/dto/request/create-tax-group.dto';
 import { CreateTaxGroupRateDto } from '@commerce/tax-groups/dto/request/create-tax-group-rate.dto';
@@ -217,5 +219,51 @@ export function ApiDeleteTaxGroupClass() {
     ApiParam(MAPPING_ID),
     ApiResponse({ status: 200, description: 'Mapping removed.' }),
     ApiResponse({ status: 404, description: 'Tax group or mapping not found.' }),
+  );
+}
+
+export function ApiFindTaxGroupActivities() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a tax group's activity",
+      description:
+        "Returns the newest activities of the tax group and who did each — created, changed, activated, deactivated, a rate added, changed or removed, deleted — as the user's saved context asks (context state, slug commerce-org-tax-group-<id>-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones.",
+    }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, description: 'Activity retrieved.', type: ActivityPageResponseDto }),
+  );
+}
+
+export function ApiFindTaxGroupActivityCalendar() {
+  return applyDecorators(
+    ApiOperation({
+      summary: "Get a tax group's activity calendar",
+      description:
+        'Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.',
+    }),
+    ApiParam(ID),
+    ApiResponse({ status: 200, description: 'Calendar retrieved.', type: ActivityCalendarResponseDto }),
+  );
+}
+
+export function ApiFindTaxGroupsActivities() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the tax groups activity',
+      description:
+        "Returns the newest activities on every tax group and who did each, as the user's saved context asks (context state, slug commerce-org-tax-groups-activity): the newest 50 before the point the feed jumped to (a createdAt lt condition; none means now), or with lastId and limit the next older ones. Each activity names its group as it was then, so a deleted group's activity still reads.",
+    }),
+    ApiResponse({ status: 200, description: 'Activity retrieved.', type: ActivityPageResponseDto }),
+  );
+}
+
+export function ApiFindTaxGroupsActivityCalendar() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get the tax groups activity calendar',
+      description:
+        'Returns the first and last activity in the saved filters and the activities counted on the clock of the time zone asked for: by the hour when the history spans under 3 days (HOURS), by the day up to 40 days (DAYS), otherwise by the day over one year (YEAR: the year asked for, else the last activity’s). Only hours or days holding activity are listed; view is NONE while there is none.',
+    }),
+    ApiResponse({ status: 200, description: 'Calendar retrieved.', type: ActivityCalendarResponseDto }),
   );
 }
