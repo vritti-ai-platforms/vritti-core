@@ -109,7 +109,6 @@ jobs:
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
       docker_cache: false
-      skip_lint_test: true
       service_name: core-server
       dockerfile_path: apps/core-server/Dockerfile
       build_context: .
@@ -122,7 +121,6 @@ jobs:
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
       docker_cache: false
-      skip_lint_test: true
       service_name: commerce-service
       dockerfile_path: apps/microservices/commerce-service/Dockerfile
       build_context: .
@@ -135,7 +133,6 @@ jobs:
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
       docker_cache: false
-      skip_lint_test: true
       service_name: communications-service
       dockerfile_path: apps/microservices/communications-service/Dockerfile
       build_context: .
@@ -148,7 +145,6 @@ jobs:
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
       docker_cache: false
-      skip_lint_test: true
       service_name: payments-service
       dockerfile_path: apps/microservices/payments-service/Dockerfile
       build_context: .
@@ -161,7 +157,6 @@ jobs:
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
       docker_cache: false
-      skip_lint_test: true
       service_name: logistics-service
       dockerfile_path: apps/microservices/logistics-service/Dockerfile
       build_context: .
