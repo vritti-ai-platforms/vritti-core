@@ -77,7 +77,7 @@ describe('OfferingVariantsDomainService bulkDelete', () => {
 });
 
 function setupGenerate(existingKeys: string[] = []) {
-  const insertVariants = jest.fn((rows: { code: string }[]) =>
+  const createMany = jest.fn((rows: { code: string }[]) =>
     Promise.resolve(rows.map((row, index) => ({ id: `new-${index}`, code: row.code }))),
   );
   const insertVariantValues = jest.fn();
@@ -121,16 +121,16 @@ function setupGenerate(existingKeys: string[] = []) {
     findCombinationKeys: jest.fn().mockResolvedValue(existingKeys),
     findTakenCodes: jest.fn().mockResolvedValue([]),
     transaction: jest.fn((fn: () => Promise<unknown>) => fn()),
-    insertVariants,
+    createMany,
     insertVariantValues,
     refreshFacets,
   } as unknown as OfferingVariantsDomainRepository;
-  return { service: new OfferingVariantsDomainService(repository), insertVariants, insertVariantValues, refreshFacets };
+  return { service: new OfferingVariantsDomainService(repository), createMany, insertVariantValues, refreshFacets };
 }
 
 describe('OfferingVariantsDomainService generate', () => {
   it("makes variants from the values the offering's variant options come in, each holding its own copy of a number", async () => {
-    const { service, insertVariants, insertVariantValues, refreshFacets } = setupGenerate();
+    const { service, createMany, insertVariantValues, refreshFacets } = setupGenerate();
     await expect(
       service.generate({
         offeringId: 'offering-1',
@@ -138,10 +138,7 @@ describe('OfferingVariantsDomainService generate', () => {
         combinations: [{ valueIds: ['h-red', 'h-250g'] }, { valueIds: ['h-500g'] }],
       }),
     ).resolves.toEqual({ success: true, message: '2 variants created.' });
-    expect(insertVariants.mock.calls[0][0].map((row: { code: string }) => row.code)).toEqual([
-      'tea-250g-red',
-      'tea-500g',
-    ]);
+    expect(createMany.mock.calls[0][0].map((row: { code: string }) => row.code)).toEqual(['tea-250g-red', 'tea-500g']);
     expect(insertVariantValues).toHaveBeenCalledWith([
       { variantId: 'new-0', propertyId: 'size', numberValue: '250', uomId: 'g', baseNumberValue: '0.25' },
       { variantId: 'new-0', propertyId: 'colour', valueId: 'v-red' },
@@ -151,11 +148,11 @@ describe('OfferingVariantsDomainService generate', () => {
   });
 
   it('refuses a value the offering does not come in', async () => {
-    const { service, insertVariants } = setupGenerate();
+    const { service, createMany } = setupGenerate();
     await expect(
       service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['h-1kg'] }] }),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: 'Unknown Value' }) });
-    expect(insertVariants).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
   });
 
   it('refuses two values of one variant option in a combination', async () => {
@@ -170,14 +167,14 @@ describe('OfferingVariantsDomainService generate', () => {
   });
 
   it('skips a combination that already exists', async () => {
-    const { service, insertVariants } = setupGenerate(['size:n:250:g']);
+    const { service, createMany } = setupGenerate(['size:n:250:g']);
     await expect(
       service.generate({ offeringId: 'offering-1', salesUomId: 'uom-1', combinations: [{ valueIds: ['h-250g'] }] }),
     ).resolves.toEqual({
       success: true,
       message: 'Nothing to create — every selected combination already exists.',
     });
-    expect(insertVariants).not.toHaveBeenCalled();
+    expect(createMany).not.toHaveBeenCalled();
   });
 });
 

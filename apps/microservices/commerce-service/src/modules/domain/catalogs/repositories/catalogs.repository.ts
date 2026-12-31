@@ -29,7 +29,7 @@ export class CatalogsDomainRepository extends PrimaryBaseRepository<typeof catal
     salesOrganizationId: string,
     distributionChannelId: string,
   ): Promise<Catalog | undefined> {
-    return this.model.findFirst({ where: { salesOrganizationId, distributionChannelId } });
+    return this.query.findFirst({ where: { salesOrganizationId, distributionChannelId } });
   }
 
   // Whether another catalog of the sales organization already holds a name

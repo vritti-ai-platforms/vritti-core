@@ -46,7 +46,7 @@ export class DistributionChannelDomainRepository extends PrimaryBaseRepository<t
 
   // Finds a channel of an organization by its code
   async findByOrgAndCode(orgId: string, code: string): Promise<DistributionChannel | undefined> {
-    return this.model.findFirst({ where: { organizationId: orgId, code } });
+    return this.query.findFirst({ where: { organizationId: orgId, code } });
   }
 
   // Finds channels by ids scoped to an organization

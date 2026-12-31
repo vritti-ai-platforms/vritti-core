@@ -28,7 +28,7 @@ export class InventoryItemStorageTypesDomainRepository extends PrimaryBaseReposi
 
   // Whether the item already has a row for the storage type
   async existsForItemAndType(inventoryItemId: string, storageTypeId: string): Promise<boolean> {
-    const row = await this.model.findFirst({ where: { inventoryItemId, storageTypeId } });
+    const row = await this.query.findFirst({ where: { inventoryItemId, storageTypeId } });
     return row !== undefined;
   }
 

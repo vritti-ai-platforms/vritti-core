@@ -278,7 +278,7 @@ export class SupplierQuotationsDomainService {
   // changed
   async post(quotation: SupplierQuotation, postedBy: string | null, changes: QuotationPostingChange[]): Promise<void> {
     await this.repository.setPosting(quotation.id, postedBy, true);
-    await this.postingChanges.insertMany(changes.map((change) => ({ ...change, quotationId: quotation.id })));
+    await this.postingChanges.createMany(changes.map((change) => ({ ...change, quotationId: quotation.id })));
   }
 
   // Returns one page of the quotations the request can read, or of one supplier's, newest first unless the table sorts them

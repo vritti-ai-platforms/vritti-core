@@ -40,17 +40,6 @@ export class SourcingRulesDomainRepository extends PrimaryBaseRepository<typeof 
     super(database, inventoryItemSourcingRules);
   }
 
-  // Inserts sourcing rules at the request's site
-  async insertRules(
-    rows: Pick<
-      NewInventoryItemSourcingRule,
-      'inventoryItemId' | 'supplierId' | 'rule' | 'sortKey' | 'validFrom' | 'validTo'
-    >[],
-  ): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(inventoryItemSourcingRules).values(rows);
-  }
-
   // Sets one sourcing rule's rule, key and period
   async updateRule(
     id: string,

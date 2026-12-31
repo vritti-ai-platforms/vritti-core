@@ -170,7 +170,7 @@ export class PropertiesDomainService {
           await this.valuesRepository.updateValue(match.id, { code: input.code, value: input.value, sortOrder: index });
         }
       }
-      await this.valuesRepository.createValues(
+      await this.valuesRepository.createMany(
         matched.flatMap(({ input, match }, index) =>
           match ? [] : [{ propertyId: data.propertyId, code: input.code, value: input.value, sortOrder: index }],
         ),

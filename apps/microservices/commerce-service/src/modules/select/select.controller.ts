@@ -41,7 +41,6 @@ import { TaxComponentsDomainService } from '@domain/tax-components/services/tax-
 import { TaxGroupsDomainService } from '@domain/tax-groups/services/tax-groups.service';
 import { TaxJurisdictionsDomainService } from '@domain/tax-jurisdictions/services/tax-jurisdictions.service';
 import { UOM_SELECT_MODES } from '@domain/uom/dto/request/uom-select-query.dto';
-import { UomMeasuresDomainService } from '@domain/uom/services/uom-measures.service';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import { SelectModePayload } from '@vritti/api-sdk/nats';
@@ -82,7 +81,6 @@ export class SelectController {
     private readonly categoriesService: CategoriesDomainService,
     private readonly offeringsService: OfferingsDomainService,
     private readonly offeringVariantsService: OfferingVariantsDomainService,
-    private readonly uomMeasuresService: UomMeasuresDomainService,
     private readonly partiesService: PartiesDomainService,
     private readonly locationsService: LocationsDomainService,
     private readonly inventoryItemLotsService: InventoryItemLotsDomainService,
@@ -172,7 +170,7 @@ export class SelectController {
   @MessagePattern({ cmd: 'select.uomMeasures' })
   uomMeasures(@Payload() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('select.uomMeasures');
-    return this.uomMeasuresService.findForSelect(query);
+    return this.unitPickersService.findMeasuresForSelect(query);
   }
 
   // Returns paginated PERSON party options for the people select component

@@ -287,7 +287,7 @@ describe('SupplierBillingHoldsDomainService.sync and release', () => {
       findInvoiceFacts: jest.fn().mockResolvedValue(invoice()),
       findLineFacts: jest.fn().mockResolvedValue([line({ unitPrice: 5500n, lotExpiryDate: '2027-01-01 00:00:00+00' })]),
       findByInvoice: jest.fn().mockResolvedValue([hold({ id: 'stale', code: 'RATE_DIFFERS' })]),
-      insertMany: jest.fn(),
+      createMany: jest.fn(),
       update: jest.fn(),
       countOpenBlocking: jest.fn().mockResolvedValue(1),
     };
@@ -298,7 +298,7 @@ describe('SupplierBillingHoldsDomainService.sync and release', () => {
     );
 
     await expect(syncing.sync('inv-1', 'INR')).resolves.toBe(1);
-    expect(codes(repository.insertMany.mock.calls[0][0])).toEqual(['PRICE_DIFFERS', 'SHORT_EXPIRY']);
+    expect(codes(repository.createMany.mock.calls[0][0])).toEqual(['PRICE_DIFFERS', 'SHORT_EXPIRY']);
     expect(repository.update).toHaveBeenCalledWith('stale', { status: 'RESOLVED' });
     expect(invoices.setOpenHoldCount).toHaveBeenCalledWith('inv-1', 1);
   });

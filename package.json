@@ -18,6 +18,8 @@
     "typecheck": "nx run-many --target=typecheck --all",
     "lint": "nx run-many --target=lint --all",
     "test": "nx run-many --target=test --all",
+    "test:db": "nx run-many --target=test:db --all",
+    "test:api": "nx run core-server-e2e:e2e",
     "test:e2e": "nx run-many --target=e2e --all",
     "check": "nx run-many --target=check --all",
     "graph": "nx graph",

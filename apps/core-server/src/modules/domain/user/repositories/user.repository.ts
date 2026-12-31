@@ -13,7 +13,7 @@ export class UserDomainRepository extends PrimaryBaseRepository<typeof users> {
 
   // Finds a user by email address (first match across all orgs)
   async findByEmail(email: string): Promise<User | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { email },
     });
   }
@@ -30,25 +30,19 @@ export class UserDomainRepository extends PrimaryBaseRepository<typeof users> {
       };
     })[]
   > {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { email },
-      with: { organization: true },
-    }) as Promise<
-      (User & {
+      with: {
         organization: {
-          id: string;
-          name: string;
-          subdomain: string;
-          logoLightUrl: string | null;
-          logoDarkUrl: string | null;
-        };
-      })[]
-    >;
+          columns: { id: true, name: true, subdomain: true, logoLightUrl: true, logoDarkUrl: true },
+        },
+      },
+    });
   }
 
   // Finds a user by email within a specific organization
   async findByEmailAndOrg(email: string, organizationId: string): Promise<User | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { email, organizationId },
     });
   }

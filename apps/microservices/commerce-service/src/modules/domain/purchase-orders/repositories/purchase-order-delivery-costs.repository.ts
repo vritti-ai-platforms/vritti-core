@@ -21,7 +21,6 @@ import {
   inventoryItems,
   inventoryItemUomConversions,
   type LineMeasureFigures,
-  type NewPurchaseOrderDeliveryCost,
   type NewPurchaseOrderDeliveryCostReceipt,
   type NewPurchaseOrderItemDeliveryCost,
   type PurchaseOrder,
@@ -135,12 +134,6 @@ export class PurchaseOrderDeliveryCostsDomainRepository extends PrimaryBaseRepos
 > {
   constructor(database: PrimaryDatabaseService) {
     super(database, purchaseOrderDeliveryCosts);
-  }
-
-  // Adds delivery costs to an order
-  async createMany(costs: NewPurchaseOrderDeliveryCost[]): Promise<void> {
-    if (costs.length === 0) return;
-    await this.db.insert(purchaseOrderDeliveryCosts).values(costs);
   }
 
   // Marks an order's lines as having taken their items' delivery costs from the supplier's terms

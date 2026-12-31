@@ -128,7 +128,7 @@ export class SmsProvidersDomainService {
 
   // Lists every platform row. Runs with no RLS context, so the policy alone scopes it to NULL-org rows
   async listPlatform(): Promise<SmsProviderDto[]> {
-    const rows = await this.repository.findMany({
+    const rows = await this.repository.query.findMany({
       orderBy: { createdAt: 'desc' },
     });
     return rows.map(SmsProviderDto.from);

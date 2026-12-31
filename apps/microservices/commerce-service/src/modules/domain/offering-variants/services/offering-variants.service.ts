@@ -526,7 +526,7 @@ export class OfferingVariantsDomainService {
     await this.assertCodesFree(planned.map((plan) => plan.code));
 
     const created = await this.repository.transaction(async () => {
-      const inserted = await this.repository.insertVariants(
+      const inserted = await this.repository.createMany(
         planned.map((plan) => ({
           offeringId: data.offeringId,
           code: plan.code,

@@ -11,7 +11,7 @@ export class OrganizationDomainRepository extends PrimaryBaseRepository<typeof o
 
   // Finds an organization by its subdomain
   async findBySubdomain(subdomain: string): Promise<Organization | undefined> {
-    return this.model.findFirst({ where: { subdomain } });
+    return this.query.findFirst({ where: { subdomain } });
   }
 
   // Every organization, for jobs that sweep across tenants rather than serve one request

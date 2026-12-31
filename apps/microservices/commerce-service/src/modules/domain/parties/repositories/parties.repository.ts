@@ -196,7 +196,7 @@ export class PartiesDomainRepository extends PrimaryBaseRepository<typeof partie
 
   // The party mirroring a legal entity of the organization, if it has one yet
   async findByLegalEntityId(legalEntityId: string): Promise<Party | undefined> {
-    return this.model.findFirst({ where: { legalEntityId } });
+    return this.query.findFirst({ where: { legalEntityId } });
   }
 
   // The trade name of every legal entity's party in the organization

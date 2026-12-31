@@ -9,6 +9,7 @@ export const relations = defineRelations(schema, (r) => ({
     organization: r.one.organizations({
       from: r.users.organizationId,
       to: r.organizations.id,
+      optional: false,
     }),
     roleAssignments: r.many.userRoleAssignments(),
   },
@@ -257,3 +258,10 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
 }));
+
+// Gives every repository's `query` the columns and relations of its table
+declare global {
+  interface DrizzleSchema {
+    relations: typeof relations;
+  }
+}

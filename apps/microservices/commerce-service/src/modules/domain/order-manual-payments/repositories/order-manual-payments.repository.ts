@@ -11,7 +11,7 @@ export class OrderManualPaymentsDomainRepository extends PrimaryBaseRepository<t
 
   // Returns one recorded payment of the order, none when it belongs to another order
   async findInOrder(orderId: string, id: string): Promise<OrderManualPayment | undefined> {
-    return this.model.findFirst({ where: { id, orderId } });
+    return this.query.findFirst({ where: { id, orderId } });
   }
 
   // Returns the payments recorded against an order, latest first

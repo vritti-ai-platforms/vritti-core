@@ -105,7 +105,7 @@ export class InboundDeliveryLinesDomainService {
       };
     });
 
-    await this.repository.insertMany(rows);
+    await this.repository.createMany(rows);
     this.logger.log(`Added ${rows.length} lines to inbound delivery ${delivery.deliveryNumber}`);
     return {
       success: true,
@@ -125,7 +125,7 @@ export class InboundDeliveryLinesDomainService {
         detail: `"${delivery.deliveryNumber}" was entered in Inbound Deliveries; its lines are added there.`,
       });
     }
-    const created = await this.repository.insertMany(
+    const created = await this.repository.createMany(
       lines.map((line) => ({ ...line, inboundDeliveryId: delivery.id })),
     );
     this.logger.log(`Added ${lines.length} lines to inbound delivery ${delivery.deliveryNumber} of its purchase`);

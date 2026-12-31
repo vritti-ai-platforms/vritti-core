@@ -11,12 +11,12 @@ export class SmsProviderTemplatesDomainRepository extends PrimaryBaseRepository<
 
   // Every template registered against one provider, newest first
   findForProvider(providerId: string): Promise<SmsProviderTemplate[]> {
-    return this.findMany({ where: { providerId }, orderBy: { createdAt: 'desc' } });
+    return this.query.findMany({ where: { providerId }, orderBy: { createdAt: 'desc' } });
   }
 
   // Simple equality lookup — the duplicate check before an insert
   findByTemplateId(providerId: string, templateId: string): Promise<SmsProviderTemplate | undefined> {
-    return this.findOne({ providerId, templateId });
+    return this.query.findFirst({ where: { providerId, templateId } });
   }
 
   // Clears a provider's templates when the provider itself is removed. There is no FK in this

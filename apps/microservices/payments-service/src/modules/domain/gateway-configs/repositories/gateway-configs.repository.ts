@@ -35,7 +35,7 @@ export class GatewayConfigsDomainRepository extends PrimaryBaseRepository<typeof
 
   // Returns every row RLS lets the caller see, newest first
   async findAll(): Promise<PaymentGatewayConfig[]> {
-    return this.model.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.query.findMany({ orderBy: { createdAt: 'desc' } });
   }
 
   // Reports whether the group already has a row for the gateway; an organization's own may share a code with Vritti's

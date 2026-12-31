@@ -225,7 +225,7 @@ export class DeliveryAllocationsDomainService {
           );
           rows.push(...units.map((unit) => ({ ...base, quantity: 1, serialId: unit.id })));
         }
-        await this.repository.createAllocations(rows);
+        await this.repository.createMany(rows);
         held += rows.length;
       }
       if (held > 0) this.logger.log(`Delivery ${deliveryId} — stock set aside from ${held} quant(s)`);
@@ -441,7 +441,7 @@ export class DeliveryAllocationsDomainService {
             first = false;
             continue;
           }
-          const [copy] = await this.repository.createAllocations([
+          const [copy] = await this.repository.createMany([
             {
               outboundDeliveryId: deliveryId,
               outboundDeliveryItemId: row.outboundDeliveryItemId,
@@ -757,7 +757,7 @@ export class DeliveryAllocationsDomainService {
       }));
 
       for (const row of rows) await this.quantsRepository.adjustReserved(row.quantId, row.quantity);
-      await this.repository.createAllocations(rows);
+      await this.repository.createMany(rows);
       this.logger.log(
         `Delivery ${deliveryId} — packaging ${inventoryItemId} x${quantity} held from ${rows.length} quant(s)`,
       );
@@ -776,7 +776,7 @@ export class DeliveryAllocationsDomainService {
       left.push({ ...take, siteId: quant.siteId, batchValue: -valueDelta });
     }
     const issuedAt = new Date();
-    await this.repository.createAllocations(
+    await this.repository.createMany(
       takes.map((take) => ({
         outboundDeliveryId: deliveryId,
         inventoryItemId: take.inventoryItemId,

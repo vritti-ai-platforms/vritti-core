@@ -76,7 +76,7 @@ export class PurchasingOrganizationDomainRepository extends PrimaryBaseRepositor
 
   // Finds a purchasing organization by organization and code
   async findByOrgAndCode(orgId: string, code: string): Promise<PurchasingOrganization | undefined> {
-    return this.model.findFirst({ where: { organizationId: orgId, code } });
+    return this.query.findFirst({ where: { organizationId: orgId, code } });
   }
 
   // Finds purchasing organizations by ids scoped to an organization

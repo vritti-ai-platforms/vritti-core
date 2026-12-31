@@ -16,7 +16,6 @@ import {
   inboundDeliveries,
   inboundDeliveryLines,
   inventoryItems,
-  type NewImportConsignmentLine,
   parties,
   purchaseOrderDeliveryCosts,
   purchaseOrderItemDeliveryCosts,
@@ -78,12 +77,6 @@ export type ConsignedDeliveryLine = { inboundDeliveryLineId: string; lineId: str
 export class ImportConsignmentLinesDomainRepository extends PrimaryBaseRepository<typeof importConsignmentLines> {
   constructor(database: PrimaryDatabaseService) {
     super(database, importConsignmentLines);
-  }
-
-  // Inserts lines in one statement
-  async createMany(rows: NewImportConsignmentLine[]): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(importConsignmentLines).values(rows);
   }
 
   // Takes the lines with the given ids off their consignment

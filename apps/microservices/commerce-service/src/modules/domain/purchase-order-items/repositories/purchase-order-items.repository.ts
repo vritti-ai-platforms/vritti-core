@@ -264,13 +264,13 @@ export class PurchaseOrderItemsDomainRepository extends PrimaryBaseRepository<ty
 
   // Returns the inventory items ordered on a PO
   async findInventoryItemIds(purchaseOrderId: string): Promise<string[]> {
-    const rows = await this.findMany({ where: { purchaseOrderId } });
+    const rows = await this.query.findMany({ where: { purchaseOrderId } });
     return rows.map((row) => row.inventoryItemId);
   }
 
   // Loads a line of the given PO
   findOnPurchaseOrder(purchaseOrderId: string, itemId: string): Promise<PurchaseOrderItem | undefined> {
-    return this.findOne({ id: itemId, purchaseOrderId });
+    return this.query.findFirst({ where: { id: itemId, purchaseOrderId } });
   }
 
   // Loads a line of the given PO with its delivery numbers and tax date lock

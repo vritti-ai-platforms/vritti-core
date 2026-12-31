@@ -10,7 +10,7 @@ export class OrgServiceDomainRepository extends PrimaryBaseRepository<typeof org
 
   // Returns every service the organization has provisioned
   async findByOrg(orgId: string): Promise<OrgService[]> {
-    return this.model.findMany({ where: { organizationId: orgId } });
+    return this.query.findMany({ where: { organizationId: orgId } });
   }
 
   // Records a provisioned service, refreshing the provider's identifiers when the row already exists.

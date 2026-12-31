@@ -12,6 +12,7 @@
     "format": "biome format --write .",
     "lint": "biome lint .",
     "test": "jest",
+    "test:db": "jest --config jest.db.config.js",
     "dev:dev1": "infisical run --env=dev1-local --path=/commerce-service -- nest start --watch",
     "dev:apw1": "infisical run --env=apw1-local --path=/commerce-service -- nest start --watch",
     "start:prod": "node dist/main",
@@ -33,8 +34,8 @@
     "@nestjs/jwt": "^12.0.4",
     "@nestjs/microservices": "^12.4.0",
     "@nestjs/swagger": "^12.1.1",
-    "@vritti/api-sdk": "0.7.9",
-    "@vritti/platform": "0.1.5",
+    "@vritti/api-sdk": "0.8.0",
+    "@vritti/platform": "0.1.6",
     "@vritti/commerce-activities": "workspace:*",
     "@vritti/workspace-scope": "workspace:*",
     "class-transformer": "^0.5.1",
@@ -52,14 +53,15 @@
     "@nestjs/schematics": "^12.0.13",
     "@swc/cli": "^0.8.2",
     "@swc/core": "^1.16.22",
+    "@testcontainers/postgresql": "^11.14.0",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
-    "@types/node": "^22.20.5",
+    "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "cross-env": "^10.1.0",
     "dotenv-cli": "^11.1.0",
-    "drizzle-kit": "1.0.0-rc.3",
-    "drizzle-orm": "1.0.0-rc.3",
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
     "jest": "^30.5.2",
     "source-map-support": "^0.5.21",
     "ts-node": "^10.9.2",
@@ -85,7 +87,7 @@
       "^@domain/(.*)$": "<rootDir>/modules/domain/$1"
     },
     "transformIgnorePatterns": [
-      "/node_modules/(?!\\.pnpm)(?!@nestjs)(?!@nats-io)(?!dinero\\.js)"
+      "/node_modules/(?!\\.pnpm)(?!@nestjs)(?!@nats-io)(?!dinero\\.js)(?!drizzle-orm)"
     ]
   }
 }

@@ -41,7 +41,7 @@ export class SitePurchasingSettingsDomainRepository extends PrimaryBaseRepositor
 
   // Returns a site's rules, if its purchasing org has set any
   findBySite(siteId: string): Promise<SitePurchasingSettings | undefined> {
-    return this.model.findFirst({ where: { siteId } });
+    return this.query.findFirst({ where: { siteId } });
   }
 
   // Returns the rules of every one of the given sites its purchasing org has set any for, with the quarantine

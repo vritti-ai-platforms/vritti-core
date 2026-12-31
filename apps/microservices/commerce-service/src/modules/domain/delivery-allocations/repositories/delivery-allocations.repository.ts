@@ -25,7 +25,6 @@ import {
   inventoryItems,
   LocationRoleValues,
   locations,
-  type NewDeliveryAllocation,
   type OutboundDelivery,
   type OutboundDeliveryItem,
   orderItemComponents,
@@ -160,12 +159,6 @@ export const notPackedWalkingOrder: SQL[] = [
 export class DeliveryAllocationsDomainRepository extends PrimaryBaseRepository<typeof deliveryAllocations> {
   constructor(database: PrimaryDatabaseService) {
     super(database, deliveryAllocations);
-  }
-
-  // Records the stock set aside for the delivery from each quant
-  async createAllocations(data: NewDeliveryAllocation[]): Promise<DeliveryAllocation[]> {
-    if (data.length === 0) return [];
-    return this.db.insert(deliveryAllocations).values(data).returning();
   }
 
   // Sets how many of one line are packed to go

@@ -39,14 +39,14 @@ export class RoleDomainRepository extends PrimaryBaseRepository<typeof roles> {
 
   // Finds all roles for an organization
   async findByOrg(orgId: string): Promise<Role[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { organizationId: orgId },
     });
   }
 
   // Finds a role by organization ID and name for uniqueness check
   async findByOrgAndName(orgId: string, name: string): Promise<Role | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { organizationId: orgId, name },
     });
   }

@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, isNotNull, sql } from '@vritti/api-sdk/drizzle-orm';
 import {
-  type NewPurchaseOrderScheduleLine,
   type PurchaseOrderScheduleLine,
   type PurchaseOrderStatus,
   purchaseItemAllocations,
@@ -32,12 +31,6 @@ export class PurchaseOrderScheduleLinesDomainRepository extends PrimaryBaseRepos
 > {
   constructor(database: PrimaryDatabaseService) {
     super(database, purchaseOrderScheduleLines);
-  }
-
-  // Inserts many schedule lines in one statement
-  async createMany(rows: NewPurchaseOrderScheduleLine[]): Promise<PurchaseOrderScheduleLine[]> {
-    if (rows.length === 0) return [];
-    return this.db.insert(purchaseOrderScheduleLines).values(rows).returning();
   }
 
   // Adds a primary quantity to a schedule line's cancelled quantity in one statement

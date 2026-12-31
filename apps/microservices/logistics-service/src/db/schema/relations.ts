@@ -12,3 +12,10 @@ export const relations = defineRelations(schema, (r) => ({
     }),
   },
 }));
+
+// Gives every repository's `query` the columns and relations of its table
+declare global {
+  interface DrizzleSchema {
+    relations: typeof relations;
+  }
+}

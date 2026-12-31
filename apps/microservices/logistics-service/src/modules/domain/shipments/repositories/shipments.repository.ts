@@ -12,7 +12,7 @@ export class ShipmentsDomainRepository extends PrimaryBaseRepository<typeof ship
   // The webhook correlation key — a provider update names its tracking number, not our shipment. Unique within an
   // account, and RLS scopes it to the organization
   async findByAccountAndAwb(accountId: string, awbNumber: string): Promise<Shipment | undefined> {
-    return this.model.findFirst({ where: { accountId, awbNumber } });
+    return this.query.findFirst({ where: { accountId, awbNumber } });
   }
 
   // Finds the account's shipment that carries a package under this tracking number, with that package's sequence
@@ -43,12 +43,12 @@ export class ShipmentsDomainRepository extends PrimaryBaseRepository<typeof ship
 
   // The shipment a caller already opened under this idempotency key; RLS scopes it to the organization
   async findByIdempotencyKey(idempotencyKey: string): Promise<Shipment | undefined> {
-    return this.model.findFirst({ where: { idempotencyKey } });
+    return this.query.findFirst({ where: { idempotencyKey } });
   }
 
   // Every shipment opened for a record, newest first — a cancelled one stays, so a record may hold several
   async findByTarget(targetId: string): Promise<Shipment[]> {
-    return this.model.findMany({ where: { targetId }, orderBy: { createdAt: 'desc' } });
+    return this.query.findMany({ where: { targetId }, orderBy: { createdAt: 'desc' } });
   }
 
   // The record's shipment that is booked or on its way, if it has one. A cancelled one was called off, so its

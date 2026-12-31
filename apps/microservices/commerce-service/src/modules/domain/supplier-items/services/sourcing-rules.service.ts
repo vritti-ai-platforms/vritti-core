@@ -192,7 +192,7 @@ export class SourcingRulesDomainService {
     for (const rule of change.updates) {
       await this.sourcingRules.updateRule(rule.id, SourcingRulesDomainService.columnsOf(rule));
     }
-    await this.sourcingRules.insertRules(
+    await this.sourcingRules.createMany(
       change.inserts.map((rule) => ({
         inventoryItemId,
         supplierId: rule.ownerId,

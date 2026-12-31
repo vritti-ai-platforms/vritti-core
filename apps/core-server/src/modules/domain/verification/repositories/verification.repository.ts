@@ -11,7 +11,7 @@ export class VerificationDomainRepository extends PrimaryBaseRepository<typeof v
 
   // Finds the latest verification record for a user
   async findByUserId(userId: string): Promise<Verification | undefined> {
-    return this.model.findFirst({ where: { userId } });
+    return this.query.findFirst({ where: { userId } });
   }
 
   // Deletes existing verification for the user and inserts a fresh one

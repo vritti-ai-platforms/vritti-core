@@ -40,7 +40,7 @@ jobs:
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: nrwl/nx-set-shas@v5
@@ -59,11 +59,45 @@ jobs:
           fi
           echo "projects=$PROJECTS" >> "$GITHUB_OUTPUT"
 
+  # Every build waits for both test jobs, so nothing is deployed while a test fails. They start with `affected` and run
+  # beside it
+  test:
+    name: Lint, rule tests and database tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm test
+      # On a throwaway Postgres in Docker, which the runner has
+      - run: pnpm test:db
+
+  test-api:
+    name: API tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # core-server and commerce with their own Postgres, NATS and Redis in Docker
+      - run: pnpm test:api
+
   core-server:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'vritti-core-server')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
+      docker_cache: false
+      skip_lint_test: true
       service_name: core-server
       dockerfile_path: apps/core-server/Dockerfile
       build_context: .
@@ -71,10 +105,12 @@ jobs:
     secrets: inherit
 
   commerce-service:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'commerce-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
+      docker_cache: false
+      skip_lint_test: true
       service_name: commerce-service
       dockerfile_path: apps/microservices/commerce-service/Dockerfile
       build_context: .
@@ -82,10 +118,12 @@ jobs:
     secrets: inherit
 
   communications-service:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'communications-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
+      docker_cache: false
+      skip_lint_test: true
       service_name: communications-service
       dockerfile_path: apps/microservices/communications-service/Dockerfile
       build_context: .
@@ -93,10 +131,12 @@ jobs:
     secrets: inherit
 
   payments-service:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'payments-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
+      docker_cache: false
+      skip_lint_test: true
       service_name: payments-service
       dockerfile_path: apps/microservices/payments-service/Dockerfile
       build_context: .
@@ -104,10 +144,12 @@ jobs:
     secrets: inherit
 
   logistics-service:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'logistics-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
+      docker_cache: false
+      skip_lint_test: true
       service_name: logistics-service
       dockerfile_path: apps/microservices/logistics-service/Dockerfile
       build_context: .
@@ -115,7 +157,7 @@ jobs:
     secrets: inherit
 
   core-web:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'vritti-core-web')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -130,7 +172,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   commerce-mf:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'commerce-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -144,7 +186,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   communications-mf:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'communications-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -160,7 +202,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   gitea-mf:
-    needs: affected
+    needs: [affected, test, test-api]
     if: contains(fromJSON(needs.affected.outputs.projects), 'gitea-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:

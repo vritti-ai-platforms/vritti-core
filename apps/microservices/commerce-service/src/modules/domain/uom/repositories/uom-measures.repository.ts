@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { and, eq, isNull, sql } from '@vritti/api-sdk/drizzle-orm';
+import { and, eq, isNotNull, isNull, not, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { rowIsReferenced, type UomMeasure, uom, uomMeasures } from '@/db/schema';
 
 export type MeasureUse = Pick<UomMeasure, 'id' | 'standardCode' | 'name'> & {
@@ -15,23 +15,17 @@ export class UomMeasuresDomainRepository extends PrimaryBaseRepository<typeof uo
     super(database, uomMeasures);
   }
 
-  findByStandardCode(standardCode: string): Promise<UomMeasure | undefined> {
-    return this.model.findFirst({ where: { standardCode } });
+  // Returns the id and name of the measure of a name, whatever its capitals
+  findByName(name: string): Promise<Pick<UomMeasure, 'id' | 'name'> | undefined> {
+    return this.query.findFirst({
+      columns: { id: true, name: true },
+      where: { RAW: (measure) => sql`lower(${measure.name}) = lower(${name})` },
+    });
   }
 
-  // Returns the measure of a name, whatever its capitals
-  async findByName(name: string): Promise<UomMeasure | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(uomMeasures)
-      .where(sql`lower(${uomMeasures.name}) = lower(${name})`)
-      .limit(1);
-    return row;
-  }
-
-  // Returns the measures the organization has, or the one of an id, each with its main unit, how many units it holds and
+  // Returns the measures the organization has, or the one a key names, each with its main unit, how many units it holds and
   // whether properties use it
-  findWithUse(id?: string): Promise<MeasureUse[]> {
+  findWithUse(which: { id?: string; standardCode?: string } = {}): Promise<MeasureUse[]> {
     return this.db
       .select({
         id: uomMeasures.id,
@@ -46,16 +40,23 @@ export class UomMeasuresDomainRepository extends PrimaryBaseRepository<typeof uo
         isUsed: sql<boolean>`${rowIsReferenced(uomMeasures, uomMeasures.id, [uom])}`,
       })
       .from(uomMeasures)
-      .where(id === undefined ? undefined : eq(uomMeasures.id, id))
+      .where(
+        and(
+          which.id === undefined ? undefined : eq(uomMeasures.id, which.id),
+          which.standardCode === undefined ? undefined : eq(uomMeasures.standardCode, which.standardCode),
+        ),
+      )
       .orderBy(uomMeasures.name);
   }
 
-  // Whether any unit or property points at the measure, past row-level security
-  async isReferenced(id: string): Promise<boolean> {
-    const [row] = await this.db
-      .select({ referenced: sql<boolean>`${rowIsReferenced(uomMeasures, id)}` })
-      .from(uomMeasures)
-      .where(eq(uomMeasures.id, id));
-    return row.referenced;
+  // Removes the organization's row of a standard measure once no unit or property points at it
+  async deleteStandardIfEmpty(id: string): Promise<void> {
+    await this.deleteMany(
+      and(
+        eq(uomMeasures.id, id),
+        isNotNull(uomMeasures.standardCode),
+        not(sql`${rowIsReferenced(uomMeasures, uomMeasures.id)}`),
+      ) as SQL,
+    );
   }
 }

@@ -17,7 +17,7 @@ export class GiteaCredentialsRepository extends PrimaryBaseRepository<typeof git
 
   // Reads the singleton credentials row, or undefined before the agent has provisioned it
   async get(): Promise<GiteaCredentials | undefined> {
-    return this.model.findFirst();
+    return this.query.findFirst();
   }
 
   // Writes the agent-provisioned tokens into the id=1 singleton, inserting the row or rotating it in place

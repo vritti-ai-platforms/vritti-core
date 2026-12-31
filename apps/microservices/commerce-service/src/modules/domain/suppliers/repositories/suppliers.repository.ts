@@ -449,7 +449,7 @@ export class SuppliersDomainRepository extends PrimaryBaseRepository<typeof supp
 
   // Returns the internal supplier of the site, or nothing while the site supplies no other
   findBySupplyingSite(siteId: string): Promise<Supplier | undefined> {
-    return this.model.findFirst({ where: { supplyingSiteId: siteId } });
+    return this.query.findFirst({ where: { supplyingSiteId: siteId } });
   }
 
   // Loads an internal supplier with its site and that site's legal entity (its party's), or nothing for an outside one

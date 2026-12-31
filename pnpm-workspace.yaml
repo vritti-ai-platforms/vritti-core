@@ -30,6 +30,10 @@ allowBuilds:
   "@apollo/protobufjs": false
   "@parcel/watcher": false
   sharp: false
+  # native speed-ups of the Docker client the database tests use; it works without them
+  cpu-features: false
+  protobufjs: false
+  ssh2: false
 
 overrides:
   "@react-native-menu/menu": 2.0.0

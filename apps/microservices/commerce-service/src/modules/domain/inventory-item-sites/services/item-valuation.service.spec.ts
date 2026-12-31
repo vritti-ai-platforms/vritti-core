@@ -33,7 +33,7 @@ function setup(
     findItemTracking: jest.fn().mockResolvedValue(tracking),
     setValuation: jest.fn(),
     setValuationControl: jest.fn(),
-    addChange: jest.fn(),
+    create: jest.fn(),
   };
   return {
     service: new ItemValuationDomainService(repository as unknown as ItemValuationDomainRepository),
@@ -47,7 +47,7 @@ describe('ItemValuationDomainService.applyIssue', () => {
     const { service, repository } = setup({ valuationPrice: 2200n, stockValue: 330000n }, '120');
     await expect(service.applyIssue(source, 30, 78000n)).resolves.toBe(66000n);
     expect(repository.setValuation).toHaveBeenCalledWith('site-item-1', { valuationPrice: 2200n, stockValue: 264000n });
-    expect(repository.addChange).toHaveBeenCalledWith(
+    expect(repository.create).toHaveBeenCalledWith(
       expect.objectContaining({ kind: 'ISSUE', onHandBefore: 150, quantity: 30, value: 66000n, valueAfter: 264000n }),
     );
   });
@@ -61,7 +61,7 @@ describe('ItemValuationDomainService.applyIssue', () => {
   it('keeps nothing for an item the site has never valued', async () => {
     const { service, repository } = setup({ valuationPrice: null, stockValue: 0n }, '5');
     await expect(service.applyIssue(source, 5, 900n)).resolves.toBe(0n);
-    expect(repository.addChange).not.toHaveBeenCalled();
+    expect(repository.create).not.toHaveBeenCalled();
   });
 });
 
@@ -70,7 +70,7 @@ describe('ItemValuationDomainService.applyReturn', () => {
     const { service, repository } = setup({ valuationPrice: 2200n, stockValue: 264000n }, '150');
     await expect(service.applyReturn(source, 30, 78000n)).resolves.toBe(66000n);
     expect(repository.setValuation).toHaveBeenCalledWith('site-item-1', { valuationPrice: 2200n, stockValue: 330000n });
-    expect(repository.addChange).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RETURN', onHandBefore: 120 }));
+    expect(repository.create).toHaveBeenCalledWith(expect.objectContaining({ kind: 'RETURN', onHandBefore: 120 }));
   });
 });
 

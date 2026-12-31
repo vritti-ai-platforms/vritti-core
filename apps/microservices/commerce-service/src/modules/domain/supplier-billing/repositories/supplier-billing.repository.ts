@@ -113,10 +113,12 @@ export class SupplierBillingDomainRepository extends PrimaryBaseRepository<typeo
 
   // Returns the credit note we keep for what an invoice bills and we refused, if any
   findRefusalCredit(correctsBillingId: string): Promise<SupplierBilling | undefined> {
-    return this.findOne({
-      correctsBillingId,
-      documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
-      source: SupplierBillingSourceValues.ENTERED,
+    return this.query.findFirst({
+      where: {
+        correctsBillingId,
+        documentType: SupplierBillingDocumentTypeValues.CREDIT_NOTE,
+        source: SupplierBillingSourceValues.ENTERED,
+      },
     });
   }
 

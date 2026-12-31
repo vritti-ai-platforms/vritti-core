@@ -4,7 +4,6 @@ import { and, asc, desc, eq, getColumns, type SQL, sql } from '@vritti/api-sdk/d
 import {
   inventoryItemMrps,
   inventoryItems,
-  type NewSupplierQuotationPostingChange,
   type SupplierQuotationPostingChange,
   supplierItems,
   supplierQuotationPostingChanges,
@@ -24,12 +23,6 @@ export class SupplierQuotationPostingChangesDomainRepository extends PrimaryBase
 > {
   constructor(database: PrimaryDatabaseService) {
     super(database, supplierQuotationPostingChanges);
-  }
-
-  // Records what a quotation's posting created or changed
-  async insertMany(rows: Omit<NewSupplierQuotationPostingChange, 'organizationId'>[]): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(supplierQuotationPostingChanges).values(rows);
   }
 
   // Returns what a quotation's posting created or changed, the latest first

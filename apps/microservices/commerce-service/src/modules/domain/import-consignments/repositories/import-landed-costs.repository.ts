@@ -8,7 +8,6 @@ import {
   importConsignmentLines,
   importLandedCosts,
   inventoryItemQuants,
-  type NewImportLandedCost,
 } from '@/db/schema';
 
 const putIn = alias(goodsReceiptLines, 'put_in_lines');
@@ -20,12 +19,6 @@ export type LandedQuant = { quantId: string; receivedQuantity: number; onHand: n
 export class ImportLandedCostsDomainRepository extends PrimaryBaseRepository<typeof importLandedCosts> {
   constructor(database: PrimaryDatabaseService) {
     super(database, importLandedCosts);
-  }
-
-  // Records what stock took of a consignment's costs
-  async createMany(rows: NewImportLandedCost[]): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(importLandedCosts).values(rows);
   }
 
   // Returns what stock took of a consignment's costs, in the order it was received

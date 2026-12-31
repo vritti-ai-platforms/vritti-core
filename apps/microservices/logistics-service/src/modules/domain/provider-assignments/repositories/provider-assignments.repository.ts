@@ -16,7 +16,7 @@ export class ProviderAssignmentsDomainRepository extends PrimaryBaseRepository<t
 
   // Returns every row RLS lets the caller see — the organization's, its legal entities' and its sites' — oldest first
   async findAll(): Promise<ProviderAssignment[]> {
-    return this.model.findMany({ orderBy: { createdAt: 'asc' } });
+    return this.query.findMany({ orderBy: { createdAt: 'asc' } });
   }
 
   // Reports whether the level already has a row for the provider

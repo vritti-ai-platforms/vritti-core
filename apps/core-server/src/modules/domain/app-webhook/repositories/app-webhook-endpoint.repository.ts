@@ -17,7 +17,7 @@ export class AppWebhookEndpointDomainRepository extends PrimaryBaseRepository<ty
 
   // The app's endpoint, if it registered one
   async findByApp(organizationId: string, appId: string): Promise<AppWebhookEndpoint | undefined> {
-    return this.model.findFirst({ where: { organizationId, appId } });
+    return this.query.findFirst({ where: { organizationId, appId } });
   }
 
   // Creates the app's endpoint or replaces its settings — one endpoint per app

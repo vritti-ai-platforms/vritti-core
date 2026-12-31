@@ -6,7 +6,6 @@ import {
   type CustomerBillingLineTax,
   customerBillingLines,
   customerBillingLineTaxes,
-  type NewCustomerBillingLine,
   type NewCustomerBillingLineTax,
 } from '@/db/schema';
 
@@ -14,11 +13,6 @@ import {
 export class CustomerBillingLinesDomainRepository extends PrimaryBaseRepository<typeof customerBillingLines> {
   constructor(database: PrimaryDatabaseService) {
     super(database, customerBillingLines);
-  }
-
-  // Inserts an invoice's lines in one statement, returning them in line order
-  createMany(rows: NewCustomerBillingLine[]): Promise<CustomerBillingLine[]> {
-    return this.db.insert(customerBillingLines).values(rows).returning();
   }
 
   // Inserts the lines' taxes per component in one statement

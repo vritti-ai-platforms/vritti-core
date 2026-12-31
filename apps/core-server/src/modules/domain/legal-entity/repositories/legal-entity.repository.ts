@@ -53,7 +53,7 @@ export class LegalEntityDomainRepository extends PrimaryBaseRepository<typeof le
 
   // Finds all legal entities for an organization ordered by creation time
   async findByOrg(orgId: string): Promise<LegalEntity[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { organizationId: orgId },
       orderBy: { createdAt: 'asc' },
     });
@@ -61,7 +61,7 @@ export class LegalEntityDomainRepository extends PrimaryBaseRepository<typeof le
 
   // Finds a legal entity by organization and code
   async findByOrgAndCode(orgId: string, code: string): Promise<LegalEntity | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { organizationId: orgId, code },
     });
   }

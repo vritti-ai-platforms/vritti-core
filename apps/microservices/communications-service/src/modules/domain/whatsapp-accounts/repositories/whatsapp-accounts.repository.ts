@@ -10,7 +10,7 @@ export class WhatsappAccountsDomainRepository extends PrimaryBaseRepository<type
 
   // Lookup by WABA id, which is unique per organization
   async findByWabaId(wabaId: string): Promise<WhatsappAccount | undefined> {
-    return this.model.findFirst({ where: { wabaId } });
+    return this.query.findFirst({ where: { wabaId } });
   }
 
   // Every WABA this organization already holds

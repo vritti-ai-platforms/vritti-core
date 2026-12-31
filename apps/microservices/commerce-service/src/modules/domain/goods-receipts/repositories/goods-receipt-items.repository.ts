@@ -34,7 +34,6 @@ import {
   inventoryItems,
   inventoryItemUomConversions,
   locations,
-  type NewGoodsReceiptItem,
   orderLinePurchases,
   type PurchaseRef,
   purchaseOrderItems,
@@ -202,7 +201,7 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
 
   // Returns the inventory items counted on a receipt
   async findInventoryItemIds(goodsReceiptId: string): Promise<string[]> {
-    const rows = await this.findMany({ where: { goodsReceiptId } });
+    const rows = await this.query.findMany({ where: { goodsReceiptId } });
     return rows.map((row) => row.inventoryItemId);
   }
 
@@ -240,11 +239,6 @@ export class GoodsReceiptItemsDomainRepository extends PrimaryBaseRepository<typ
   // Keeps the rate a posted receipt valued an item at
   async setExchangeRate(id: string, exchangeRate: ExchangeRatio): Promise<void> {
     await this.db.update(goodsReceiptItems).set({ exchangeRate }).where(eq(goodsReceiptItems.id, id));
-  }
-
-  // Inserts the given items in one statement
-  async insertMany(rows: NewGoodsReceiptItem[]): Promise<void> {
-    await this.db.insert(goodsReceiptItems).values(rows);
   }
 
   // Selects an item with its units, PO line and its MRP, earlier posted receipts, distribution progress, earliest expiry,

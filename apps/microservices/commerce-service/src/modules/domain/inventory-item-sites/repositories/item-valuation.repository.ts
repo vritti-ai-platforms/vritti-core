@@ -8,7 +8,6 @@ import {
   inventoryItemSites,
   inventoryItemSiteValuationChanges,
   inventoryItems,
-  type NewInventoryItemSiteValuationChange,
   type PriceControl,
   quantOnHand,
 } from '@/db/schema';
@@ -97,10 +96,5 @@ export class ItemValuationDomainRepository extends PrimaryBaseRepository<typeof 
       .from(inventoryItems)
       .where(eq(inventoryItems.id, inventoryItemId));
     return row?.tracking;
-  }
-
-  // Keeps the numbers behind one change of a valuation price
-  async addChange(change: NewInventoryItemSiteValuationChange): Promise<void> {
-    await this.db.insert(inventoryItemSiteValuationChanges).values(change);
   }
 }

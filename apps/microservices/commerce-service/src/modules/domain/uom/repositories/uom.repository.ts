@@ -67,11 +67,6 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     super(database, uom);
   }
 
-  // Returns the UOM matching a symbol within the current org (RLS enforces scope)
-  async findBySymbol(symbol: string): Promise<Uom | undefined> {
-    return this.model.findFirst({ where: { symbol } });
-  }
-
   // Returns unit options, narrowed to one measure's and to base or derived units when asked
   findForUnitSelectOptions(page: SelectPageOptions, filters: UnitSelectFilters) {
     return this.findForPlainUnits(page, this.unitConditions(filters));
@@ -224,43 +219,6 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
       this.db.$count(units, page.where),
     ]);
     return { result, count };
-  }
-
-  // Returns the organization's row of a standard unit it has added
-  findStandard(unCode: string): Promise<Uom | undefined> {
-    return this.model.findFirst({ where: { unCode, isStandard: true } });
-  }
-
-  // Returns every unit the organization has of a measure, or its packing units
-  findAllOf(measureId: string | null): Promise<Uom[]> {
-    return this.db
-      .select()
-      .from(uom)
-      .where(measureId === null ? isNull(uom.measureId) : eq(uom.measureId, measureId));
-  }
-
-  // Returns a measure's main unit
-  async findMainUnitOf(measureId: string): Promise<Uom | undefined> {
-    const [row] = await this.db
-      .select()
-      .from(uom)
-      .where(and(eq(uom.measureId, measureId), isNull(uom.baseUnitId)))
-      .limit(1);
-    return row;
-  }
-
-  // Returns the organization's own units of a measure, or its own packing units
-  findOwnOf(measureId: string | null): Promise<Uom[]> {
-    return this.db
-      .select()
-      .from(uom)
-      .where(and(eq(uom.isStandard, false), measureId === null ? isNull(uom.measureId) : eq(uom.measureId, measureId)));
-  }
-
-  // Returns the symbols of the units sized in a unit
-  async findDerivedSymbols(id: string): Promise<string[]> {
-    const rows = await this.db.select({ symbol: uom.symbol }).from(uom).where(eq(uom.baseUnitId, id)).orderBy(uom.name);
-    return rows.map((row) => row.symbol);
   }
 
   // Returns whether any row anywhere points at the unit, past row-level security

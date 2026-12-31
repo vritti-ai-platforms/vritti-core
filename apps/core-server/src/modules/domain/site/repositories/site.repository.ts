@@ -30,7 +30,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
   // Finds all sites for an organization ordered by sort order
   async findByOrg(orgId: string): Promise<Site[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { organizationId: orgId },
       orderBy: { sortOrder: 'asc' },
     });
@@ -266,7 +266,7 @@ export class SiteDomainRepository extends PrimaryBaseRepository<typeof sites> {
 
   // Finds a site by its organization-unique code for uniqueness checks
   async findByOrgAndCode(orgId: string, code: string): Promise<Site | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { organizationId: orgId, code },
     });
   }

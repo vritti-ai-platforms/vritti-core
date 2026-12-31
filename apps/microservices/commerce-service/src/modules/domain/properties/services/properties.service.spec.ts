@@ -58,7 +58,7 @@ function setup(
   values: PropertyValueSource[] = [],
   allowedNumbers: PropertyAllowedNumberSource[] = [],
 ) {
-  const createValues = jest.fn((rows: { code: string }[]) =>
+  const createMany = jest.fn((rows: { code: string }[]) =>
     Promise.resolve(rows.map((row) => ({ ...row, id: `new-${row.code}` }))),
   );
   const updateValue = jest.fn();
@@ -72,7 +72,7 @@ function setup(
   const valuesRepository = {
     findValues: jest.fn().mockResolvedValue(values),
     findIdsOfProperty: jest.fn().mockResolvedValue(values.map((value) => value.id)),
-    createValues,
+    createMany,
     updateValue,
     deleteValues,
   } as unknown as PropertyValuesDomainRepository;
@@ -87,7 +87,7 @@ function setup(
     service: new PropertiesDomainService(repository, valuesRepository, allowedNumbersRepository),
     replaceOfProperty,
     update,
-    createValues,
+    createMany,
     updateValue,
     deleteValues,
     remove,
@@ -203,7 +203,7 @@ describe('PropertiesDomainService upsertValues', () => {
   const list = property({ type: PropertyTypeValues.VALUE_LIST, measureId: null, decimalPlaces: null });
 
   it('renames, adds and removes values, reporting each', async () => {
-    const { service, createValues, updateValue, deleteValues } = setup(list, [
+    const { service, createMany, updateValue, deleteValues } = setup(list, [
       listValue({ id: 'v1', code: 'red', value: 'Red' }),
       listValue({ id: 'v2', code: 'blue', value: 'Blue' }),
     ]);
@@ -216,7 +216,7 @@ describe('PropertiesDomainService upsertValues', () => {
     });
     expect(deleteValues).toHaveBeenCalledWith(['v2']);
     expect(updateValue).toHaveBeenCalledWith('v1', { code: 'red', value: 'Crimson', sortOrder: 0 });
-    expect(createValues).toHaveBeenCalledWith([{ propertyId: 'p1', code: 'green', value: 'Green', sortOrder: 1 }]);
+    expect(createMany).toHaveBeenCalledWith([{ propertyId: 'p1', code: 'green', value: 'Green', sortOrder: 1 }]);
     expect(change).toMatchObject({
       added: ['Green'],
       removed: ['Blue'],

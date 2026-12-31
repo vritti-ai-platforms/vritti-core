@@ -104,7 +104,7 @@ export class SalesOrganizationDomainRepository extends PrimaryBaseRepository<typ
 
   // Finds a sales organization by organization and code
   async findByOrgAndCode(orgId: string, code: string): Promise<SalesOrganization | undefined> {
-    return this.model.findFirst({ where: { organizationId: orgId, code } });
+    return this.query.findFirst({ where: { organizationId: orgId, code } });
   }
 
   // Finds sales organizations by ids scoped to an organization

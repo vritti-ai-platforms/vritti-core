@@ -1,9 +1,464 @@
 {
-  "version": "8",
+  "type": "base",
+  "version": "10",
   "dialect": "postgres",
   "id": "5d59efbb-b782-4910-9e07-36f590b250ae",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "logistics"
+      ],
+      "writes": [
+        "s|sch|logistics",
+        "n|sch|logistics",
+        "e|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "logistics",
+        "logistics_account_mode"
+      ],
+      "writes": [
+        "s|enum|logistics.logistics_account_mode",
+        "n|enum|logistics.logistics_account_mode",
+        "e|enum|logistics.logistics_account_mode",
+        "n|type|logistics.logistics_account_mode"
+      ],
+      "reads": [
+        "n|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "logistics",
+        "shipment_event_source"
+      ],
+      "writes": [
+        "s|enum|logistics.shipment_event_source",
+        "n|enum|logistics.shipment_event_source",
+        "e|enum|logistics.shipment_event_source",
+        "n|type|logistics.shipment_event_source"
+      ],
+      "reads": [
+        "n|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "logistics",
+        "shipment_payment_mode"
+      ],
+      "writes": [
+        "s|enum|logistics.shipment_payment_mode",
+        "n|enum|logistics.shipment_payment_mode",
+        "e|enum|logistics.shipment_payment_mode",
+        "n|type|logistics.shipment_payment_mode"
+      ],
+      "reads": [
+        "n|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "logistics",
+        "shipment_status"
+      ],
+      "writes": [
+        "s|enum|logistics.shipment_status",
+        "n|enum|logistics.shipment_status",
+        "e|enum|logistics.shipment_status",
+        "n|type|logistics.shipment_status"
+      ],
+      "reads": [
+        "n|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "logistics",
+        "webhook_event_status"
+      ],
+      "writes": [
+        "s|enum|logistics.webhook_event_status",
+        "n|enum|logistics.webhook_event_status",
+        "e|enum|logistics.webhook_event_status",
+        "n|type|logistics.webhook_event_status"
+      ],
+      "reads": [
+        "n|sch|logistics"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipment_events"
+      ],
+      "writes": [
+        "s|tbl|logistics.shipment_events",
+        "n|tbl|logistics.shipment_events",
+        "e|tbl|logistics.shipment_events",
+        "n|rel|logistics.shipment_events",
+        "n|type|logistics.shipment_events",
+        "n|rel|logistics.shipment_events_pkey",
+        "n|rel|logistics.uq_shipment_events_shipment_status_time"
+      ],
+      "reads": [
+        "n|sch|logistics",
+        "n|enum|logistics.shipment_status",
+        "n|enum|logistics.shipment_event_source"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipments"
+      ],
+      "writes": [
+        "s|tbl|logistics.shipments",
+        "n|tbl|logistics.shipments",
+        "e|tbl|logistics.shipments",
+        "n|rel|logistics.shipments",
+        "n|type|logistics.shipments",
+        "n|rel|logistics.shipments_pkey",
+        "n|rel|logistics.uq_shipments_org_idempotency_key"
+      ],
+      "reads": [
+        "n|sch|logistics",
+        "n|enum|logistics.logistics_account_mode",
+        "n|enum|logistics.shipment_status",
+        "n|enum|logistics.shipment_payment_mode"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "webhook_events"
+      ],
+      "writes": [
+        "s|tbl|logistics.webhook_events",
+        "n|tbl|logistics.webhook_events",
+        "e|tbl|logistics.webhook_events",
+        "n|rel|logistics.webhook_events",
+        "n|type|logistics.webhook_events",
+        "n|rel|logistics.webhook_events_pkey",
+        "n|rel|logistics.uq_webhook_events_org_provider_dedupe"
+      ],
+      "reads": [
+        "n|sch|logistics",
+        "n|enum|logistics.webhook_event_status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipment_events",
+        "idx_shipment_events_shipment"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipment_events_shipment",
+        "n|idx|logistics.idx_shipment_events_shipment",
+        "e|idx|logistics.idx_shipment_events_shipment",
+        "n|rel|logistics.idx_shipment_events_shipment"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipment_events",
+        "n|sch|logistics",
+        "n|col|logistics.shipment_events.shipment_id",
+        "n|col|logistics.shipment_events.occurred_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "uq_shipments_account_awb"
+      ],
+      "writes": [
+        "s|idx|logistics.uq_shipments_account_awb",
+        "n|idx|logistics.uq_shipments_account_awb",
+        "e|idx|logistics.uq_shipments_account_awb",
+        "n|rel|logistics.uq_shipments_account_awb"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.account_id",
+        "n|col|logistics.shipments.awb_number"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "idx_shipments_org_status"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipments_org_status",
+        "n|idx|logistics.idx_shipments_org_status",
+        "e|idx|logistics.idx_shipments_org_status",
+        "n|rel|logistics.idx_shipments_org_status"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.organization_id",
+        "n|col|logistics.shipments.status"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "idx_shipments_reference"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipments_reference",
+        "n|idx|logistics.idx_shipments_reference",
+        "e|idx|logistics.idx_shipments_reference",
+        "n|rel|logistics.idx_shipments_reference"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.organization_id",
+        "n|col|logistics.shipments.reference_type",
+        "n|col|logistics.shipments.reference_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "idx_shipments_target"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipments_target",
+        "n|idx|logistics.idx_shipments_target",
+        "e|idx|logistics.idx_shipments_target",
+        "n|rel|logistics.idx_shipments_target"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.organization_id",
+        "n|col|logistics.shipments.target_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "idx_shipments_account"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipments_account",
+        "n|idx|logistics.idx_shipments_account",
+        "e|idx|logistics.idx_shipments_account",
+        "n|rel|logistics.idx_shipments_account"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.account_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "shipments",
+        "idx_shipments_sync"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_shipments_sync",
+        "n|idx|logistics.idx_shipments_sync",
+        "e|idx|logistics.idx_shipments_sync",
+        "n|rel|logistics.idx_shipments_sync"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipments.status",
+        "n|col|logistics.shipments.last_synced_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "webhook_events",
+        "idx_webhook_events_account_received"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_webhook_events_account_received",
+        "n|idx|logistics.idx_webhook_events_account_received",
+        "e|idx|logistics.idx_webhook_events_account_received",
+        "n|rel|logistics.idx_webhook_events_account_received"
+      ],
+      "reads": [
+        "n|tbl|logistics.webhook_events",
+        "n|sch|logistics",
+        "n|col|logistics.webhook_events.account_id",
+        "n|col|logistics.webhook_events.received_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "logistics",
+        "webhook_events",
+        "idx_webhook_events_awb"
+      ],
+      "writes": [
+        "s|idx|logistics.idx_webhook_events_awb",
+        "n|idx|logistics.idx_webhook_events_awb",
+        "e|idx|logistics.idx_webhook_events_awb",
+        "n|rel|logistics.idx_webhook_events_awb"
+      ],
+      "reads": [
+        "n|tbl|logistics.webhook_events",
+        "n|sch|logistics",
+        "n|col|logistics.webhook_events.organization_id",
+        "n|col|logistics.webhook_events.awb_number"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipment_events"
+      ],
+      "writes": [
+        "s|fk|logistics.shipment_events.shipment_events_shipment_id_shipments_id_fkey",
+        "n|fk|logistics.shipment_events.shipment_events_shipment_id_shipments_id_fkey",
+        "e|fk|logistics.shipment_events.shipment_events_shipment_id_shipments_id_fkey",
+        "n|con|logistics.shipment_events.shipment_events_shipment_id_shipments_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipment_events",
+        "n|sch|logistics",
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "n|col|logistics.shipment_events.shipment_id",
+        "n|col|logistics.shipments.id",
+        "e|uniqueness|logistics.shipments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipment_events"
+      ],
+      "writes": [
+        "s|fk|logistics.shipment_events.shipment_events_webhook_event_id_webhook_events_id_fkey",
+        "n|fk|logistics.shipment_events.shipment_events_webhook_event_id_webhook_events_id_fkey",
+        "e|fk|logistics.shipment_events.shipment_events_webhook_event_id_webhook_events_id_fkey",
+        "n|con|logistics.shipment_events.shipment_events_webhook_event_id_webhook_events_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipment_events",
+        "n|sch|logistics",
+        "n|tbl|logistics.webhook_events",
+        "n|sch|logistics",
+        "n|col|logistics.shipment_events.webhook_event_id",
+        "n|col|logistics.webhook_events.id",
+        "e|uniqueness|logistics.webhook_events.id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipment_events"
+      ],
+      "writes": [
+        "s|pol|logistics.shipment_events.org_isolation",
+        "n|pol|logistics.shipment_events.org_isolation",
+        "e|pol|logistics.shipment_events.org_isolation"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipment_events",
+        "n|sch|logistics",
+        "e|rls|logistics.shipment_events"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "shipments"
+      ],
+      "writes": [
+        "s|pol|logistics.shipments.org_isolation",
+        "n|pol|logistics.shipments.org_isolation",
+        "e|pol|logistics.shipments.org_isolation"
+      ],
+      "reads": [
+        "n|tbl|logistics.shipments",
+        "n|sch|logistics",
+        "e|rls|logistics.shipments"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": [
+        "table",
+        "logistics",
+        "webhook_events"
+      ],
+      "writes": [
+        "s|pol|logistics.webhook_events.org_isolation",
+        "n|pol|logistics.webhook_events.org_isolation",
+        "e|pol|logistics.webhook_events.org_isolation"
+      ],
+      "reads": [
+        "n|tbl|logistics.webhook_events",
+        "n|sch|logistics",
+        "e|rls|logistics.webhook_events"
+      ]
+    }
   ],
   "ddl": [
     {
@@ -11,34 +466,54 @@
       "entityType": "schemas"
     },
     {
+      "schema": "logistics",
+      "name": "shipment_events",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "logistics",
+      "name": "shipments",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "logistics",
+      "name": "webhook_events",
+      "isRlsEnabled": true,
+      "entityType": "tables"
+    },
+    {
+      "schema": "logistics",
+      "name": "logistics_account_mode",
       "values": [
         "TEST",
         "LIVE"
       ],
-      "name": "logistics_account_mode",
-      "entityType": "enums",
-      "schema": "logistics"
+      "entityType": "enums"
     },
     {
+      "schema": "logistics",
+      "name": "shipment_event_source",
       "values": [
         "API",
         "WEBHOOK",
         "POLL"
       ],
-      "name": "shipment_event_source",
-      "entityType": "enums",
-      "schema": "logistics"
+      "entityType": "enums"
     },
     {
+      "schema": "logistics",
+      "name": "shipment_payment_mode",
       "values": [
         "PREPAID",
         "COD"
       ],
-      "name": "shipment_payment_mode",
-      "entityType": "enums",
-      "schema": "logistics"
+      "entityType": "enums"
     },
     {
+      "schema": "logistics",
+      "name": "shipment_status",
       "values": [
         "CREATED",
         "BOOKING_FAILED",
@@ -54,40 +529,23 @@
         "CANCELLED",
         "LOST"
       ],
-      "name": "shipment_status",
-      "entityType": "enums",
-      "schema": "logistics"
+      "entityType": "enums"
     },
     {
+      "schema": "logistics",
+      "name": "webhook_event_status",
       "values": [
         "RECEIVED",
         "PROCESSED",
         "IGNORED",
         "FAILED"
       ],
-      "name": "webhook_event_status",
-      "entityType": "enums",
-      "schema": "logistics"
+      "entityType": "enums"
     },
     {
-      "isRlsEnabled": true,
-      "name": "shipment_events",
-      "entityType": "tables",
-      "schema": "logistics"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "shipments",
-      "entityType": "tables",
-      "schema": "logistics"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "webhook_events",
-      "entityType": "tables",
-      "schema": "logistics"
-    },
-    {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -95,12 +553,12 @@
       "default": "uuidv7()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -108,12 +566,12 @@
       "default": "cast(current_setting('app.org_id') as uuid)",
       "generated": null,
       "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "shipment_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -121,12 +579,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "shipment_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "status",
       "type": "shipment_status",
       "typeSchema": "logistics",
       "notNull": true,
@@ -134,12 +592,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "provider_status",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -147,12 +605,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "provider_status",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "provider_status_text",
       "type": "varchar(200)",
       "typeSchema": null,
       "notNull": false,
@@ -160,12 +618,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "provider_status_text",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "remarks",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -173,12 +631,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "remarks",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "location",
       "type": "varchar(200)",
       "typeSchema": null,
       "notNull": false,
@@ -186,12 +644,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "location",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "source",
       "type": "shipment_event_source",
       "typeSchema": "logistics",
       "notNull": true,
@@ -199,12 +657,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "source",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "webhook_event_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -212,12 +670,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "webhook_event_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "occurred_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -225,12 +683,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "occurred_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "created_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -238,12 +696,12 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -251,12 +709,12 @@
       "default": "uuidv7()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -264,25 +722,12 @@
       "default": "cast(current_setting('app.org_id') as uuid)",
       "generated": null,
       "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "logistics",
+      "table": "shipments",
       "name": "legal_entity_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -290,12 +735,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "site_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "site_id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "account_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -303,12 +761,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "account_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "provider_code",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -316,12 +774,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "provider_code",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "mode",
       "type": "logistics_account_mode",
       "typeSchema": "logistics",
       "notNull": true,
@@ -329,12 +787,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "mode",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "reference_type",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -342,12 +800,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "reference_type",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "reference_id",
       "type": "varchar(200)",
       "typeSchema": null,
       "notNull": true,
@@ -355,12 +813,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "reference_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "target_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": false,
@@ -368,12 +826,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "target_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idempotency_key",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -381,12 +839,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "idempotency_key",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "status",
       "type": "shipment_status",
       "typeSchema": "logistics",
       "notNull": true,
@@ -394,25 +852,12 @@
       "default": "'CREATED'",
       "generated": null,
       "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "logistics",
+      "table": "shipments",
       "name": "provider_status",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": false,
@@ -420,12 +865,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "awb_number",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": false,
@@ -433,12 +878,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "provider_order_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "provider_order_id",
+      "type": "varchar(100)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "payment_mode",
       "type": "shipment_payment_mode",
       "typeSchema": "logistics",
       "notNull": true,
@@ -446,12 +904,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "payment_mode",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "cod_amount",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -459,12 +917,12 @@
       "default": "0",
       "generated": null,
       "identity": null,
-      "name": "cod_amount",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "declared_value",
       "type": "bigint",
       "typeSchema": null,
       "notNull": true,
@@ -472,12 +930,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "declared_value",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "currency",
       "type": "char(3)",
       "typeSchema": null,
       "notNull": true,
@@ -485,38 +943,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "currency",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
-      "type": "integer",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "logistics",
+      "table": "shipments",
       "name": "weight_grams",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "integer",
       "typeSchema": null,
-      "notNull": false,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "length_cm",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -524,12 +969,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "width_cm",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "integer",
       "typeSchema": null,
       "notNull": false,
@@ -537,25 +982,25 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "height_cm",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
-      "type": "jsonb",
+      "type": "integer",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "pickup_address",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "jsonb",
       "typeSchema": null,
       "notNull": true,
@@ -563,12 +1008,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "delivery_address",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "jsonb",
       "typeSchema": null,
       "notNull": true,
@@ -576,12 +1021,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "return_address",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "jsonb",
       "typeSchema": null,
       "notNull": true,
@@ -589,25 +1034,25 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "items",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
-      "type": "varchar(2048)",
+      "type": "jsonb",
       "typeSchema": null,
-      "notNull": false,
+      "notNull": true,
       "dimensions": 0,
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "label_url",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "varchar(2048)",
       "typeSchema": null,
       "notNull": false,
@@ -615,12 +1060,25 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "tracking_url",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "tracking_url",
+      "type": "varchar(2048)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "failure_code",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": false,
@@ -628,12 +1086,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "failure_code",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "failure_message",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -641,12 +1099,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "failure_message",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "metadata",
       "type": "jsonb",
       "typeSchema": null,
       "notNull": false,
@@ -654,25 +1112,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "metadata",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
+      "schema": "logistics",
+      "table": "shipments",
       "name": "expected_delivery_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -680,12 +1125,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "booked_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -693,12 +1138,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "picked_up_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -706,12 +1151,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "delivered_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -719,12 +1164,12 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "cancelled_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -732,25 +1177,25 @@
       "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "last_synced_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
-      "notNull": true,
+      "notNull": false,
       "dimensions": 0,
-      "default": "now()",
+      "default": null,
       "generated": null,
       "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipments",
       "name": "created_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
-    },
-    {
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -758,12 +1203,25 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -771,12 +1229,12 @@
       "default": "uuidv7()",
       "generated": null,
       "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "organization_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -784,12 +1242,12 @@
       "default": "cast(current_setting('app.org_id') as uuid)",
       "generated": null,
       "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "account_id",
       "type": "uuid",
       "typeSchema": null,
       "notNull": true,
@@ -797,12 +1255,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "account_id",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "provider_code",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -810,12 +1268,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "provider_code",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "dedupe_key",
       "type": "varchar(150)",
       "typeSchema": null,
       "notNull": true,
@@ -823,12 +1281,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "dedupe_key",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "event_type",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": true,
@@ -836,12 +1294,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "event_type",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "awb_number",
       "type": "varchar(100)",
       "typeSchema": null,
       "notNull": false,
@@ -849,12 +1307,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "awb_number",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "payload_hash",
       "type": "varchar(64)",
       "typeSchema": null,
       "notNull": true,
@@ -862,12 +1320,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "payload_hash",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "payload",
       "type": "jsonb",
       "typeSchema": null,
       "notNull": true,
@@ -875,12 +1333,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "payload",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "status",
       "type": "webhook_event_status",
       "typeSchema": "logistics",
       "notNull": true,
@@ -888,12 +1346,12 @@
       "default": "'RECEIVED'",
       "generated": null,
       "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "error",
       "type": "text",
       "typeSchema": null,
       "notNull": false,
@@ -901,12 +1359,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "error",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "received_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": true,
@@ -914,12 +1372,12 @@
       "default": "now()",
       "generated": null,
       "identity": null,
-      "name": "received_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "processed_at",
       "type": "timestamp with time zone",
       "typeSchema": null,
       "notNull": false,
@@ -927,12 +1385,12 @@
       "default": null,
       "generated": null,
       "identity": null,
-      "name": "processed_at",
-      "entityType": "columns",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "columns"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "idx_shipment_events_shipment",
       "nameExplicit": true,
       "columns": [
         {
@@ -954,13 +1412,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipment_events_shipment",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "uq_shipments_account_awb",
       "nameExplicit": true,
       "columns": [
         {
@@ -982,13 +1439,12 @@
       "where": "awb_number IS NOT NULL",
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "uq_shipments_account_awb",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idx_shipments_org_status",
       "nameExplicit": true,
       "columns": [
         {
@@ -1010,13 +1466,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipments_org_status",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idx_shipments_reference",
       "nameExplicit": true,
       "columns": [
         {
@@ -1045,13 +1500,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipments_reference",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idx_shipments_target",
       "nameExplicit": true,
       "columns": [
         {
@@ -1073,13 +1527,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipments_target",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idx_shipments_account",
       "nameExplicit": true,
       "columns": [
         {
@@ -1094,13 +1547,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipments_account",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "idx_shipments_sync",
       "nameExplicit": true,
       "columns": [
         {
@@ -1122,13 +1574,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_shipments_sync",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "idx_webhook_events_account_received",
       "nameExplicit": true,
       "columns": [
         {
@@ -1150,13 +1601,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_webhook_events_account_received",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "idx_webhook_events_awb",
       "nameExplicit": true,
       "columns": [
         {
@@ -1178,13 +1628,12 @@
       "where": null,
       "with": "",
       "method": "btree",
-      "concurrently": false,
-      "name": "idx_webhook_events_awb",
-      "entityType": "indexes",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "indexes"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "shipment_events_shipment_id_shipments_id_fkey",
       "nameExplicit": false,
       "columns": [
         "shipment_id"
@@ -1196,12 +1645,12 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "CASCADE",
-      "name": "shipment_events_shipment_id_shipments_id_fkey",
-      "entityType": "fks",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "fks"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "shipment_events_webhook_event_id_webhook_events_id_fkey",
       "nameExplicit": false,
       "columns": [
         "webhook_event_id"
@@ -1213,42 +1662,42 @@
       ],
       "onUpdate": "NO ACTION",
       "onDelete": "SET NULL",
-      "name": "shipment_events_webhook_event_id_webhook_events_id_fkey",
-      "entityType": "fks",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "fks"
     },
     {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "shipment_events_pkey",
       "schema": "logistics",
       "table": "shipment_events",
-      "entityType": "pks"
-    },
-    {
+      "name": "shipment_events_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "shipments_pkey",
+      "entityType": "pks"
+    },
+    {
       "schema": "logistics",
       "table": "shipments",
-      "entityType": "pks"
-    },
-    {
+      "name": "shipments_pkey",
       "columns": [
         "id"
       ],
       "nameExplicit": false,
-      "name": "webhook_events_pkey",
-      "schema": "logistics",
-      "table": "webhook_events",
       "entityType": "pks"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "webhook_events_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "uq_shipment_events_shipment_status_time",
       "nameExplicit": true,
       "columns": [
         "shipment_id",
@@ -1256,24 +1705,24 @@
         "occurred_at"
       ],
       "nullsNotDistinct": false,
-      "name": "uq_shipment_events_shipment_status_time",
-      "entityType": "uniques",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "uniques"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "uq_shipments_org_idempotency_key",
       "nameExplicit": true,
       "columns": [
         "organization_id",
         "idempotency_key"
       ],
       "nullsNotDistinct": false,
-      "name": "uq_shipments_org_idempotency_key",
-      "entityType": "uniques",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "uniques"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "uq_webhook_events_org_provider_dedupe",
       "nameExplicit": true,
       "columns": [
         "organization_id",
@@ -1281,12 +1730,12 @@
         "dedupe_key"
       ],
       "nullsNotDistinct": false,
-      "name": "uq_webhook_events_org_provider_dedupe",
-      "entityType": "uniques",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "uniques"
     },
     {
+      "schema": "logistics",
+      "table": "shipment_events",
+      "name": "org_isolation",
       "as": "PERMISSIVE",
       "for": "ALL",
       "roles": [
@@ -1294,12 +1743,12 @@
       ],
       "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
       "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "logistics",
-      "table": "shipment_events"
+      "entityType": "policies"
     },
     {
+      "schema": "logistics",
+      "table": "shipments",
+      "name": "org_isolation",
       "as": "PERMISSIVE",
       "for": "ALL",
       "roles": [
@@ -1307,12 +1756,12 @@
       ],
       "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
       "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "logistics",
-      "table": "shipments"
+      "entityType": "policies"
     },
     {
+      "schema": "logistics",
+      "table": "webhook_events",
+      "name": "org_isolation",
       "as": "PERMISSIVE",
       "for": "ALL",
       "roles": [
@@ -1320,11 +1769,7 @@
       ],
       "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
       "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "logistics",
-      "table": "webhook_events"
+      "entityType": "policies"
     }
-  ],
-  "renames": []
+  ]
 }

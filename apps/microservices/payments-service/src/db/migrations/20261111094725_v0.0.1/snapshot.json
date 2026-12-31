@@ -1,1808 +1,202 @@
 {
-  "version": "8",
+  "type": "diff",
+  "version": "10",
   "dialect": "postgres",
   "id": "20694a05-2915-474f-8d37-2cba13bbbd20",
   "prevIds": [
     "2dce53d4-6a2d-4ad5-ba01-f6482e63f05b"
   ],
-  "ddl": [
+  "footprints": [
     {
-      "name": "payments",
-      "entityType": "schemas"
-    },
-    {
-      "values": [
-        "CREATED",
-        "AUTHORIZED",
-        "CAPTURED",
-        "FAILED",
-        "REFUNDED"
+      "statementType": "drop_policy",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment_transfers"
       ],
-      "name": "payment_attempt_status",
-      "entityType": "enums",
-      "schema": "payments"
-    },
-    {
-      "values": [
-        "APP",
-        "POS",
-        "B2B"
+      "writes": [
+        "s|pol|payments.payment_transfers.org_isolation",
+        "n|pol|payments.payment_transfers.org_isolation",
+        "e|pol|payments.payment_transfers.org_isolation"
       ],
-      "name": "payment_channel_type",
-      "entityType": "enums",
-      "schema": "payments"
+      "reads": [
+        "n|tbl|payments.payment_transfers",
+        "n|sch|payments"
+      ]
     },
     {
-      "values": [
-        "PENDING",
-        "ACKED"
+      "statementType": "drop_fk",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment_allocations"
       ],
-      "name": "payment_event_status",
-      "entityType": "enums",
-      "schema": "payments"
-    },
-    {
-      "values": [
-        "CREATED",
-        "REQUIRES_ACTION",
-        "PROCESSING",
-        "SUCCEEDED",
-        "FAILED",
-        "CANCELED",
-        "EXPIRED",
-        "REFUND_PENDING",
-        "REFUNDED",
-        "REFUND_FAILED"
+      "writes": [
+        "s|fk|payments.payment_allocations.payment_allocations_transfer_id_payment_transfers_id_fkey",
+        "n|fk|payments.payment_allocations.payment_allocations_transfer_id_payment_transfers_id_fkey",
+        "e|fk|payments.payment_allocations.payment_allocations_transfer_id_payment_transfers_id_fkey",
+        "n|con|payments.payment_allocations.payment_allocations_transfer_id_payment_transfers_id_fkey"
       ],
-      "name": "payment_intent_status",
-      "entityType": "enums",
-      "schema": "payments"
+      "reads": [
+        "n|tbl|payments.payment_allocations",
+        "n|sch|payments",
+        "e|col|payments.payment_allocations.transfer_id"
+      ]
     },
     {
-      "values": [
-        "RECEIVED",
-        "PROCESSED",
-        "IGNORED",
-        "FAILED"
+      "statementType": "drop_table",
+      "statementTarget": [
+        "table",
+        "payments",
+        "payment_transfers"
       ],
-      "name": "webhook_event_status",
-      "entityType": "enums",
-      "schema": "payments"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "payment_allocations",
-      "entityType": "tables",
-      "schema": "payments"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "payment_attempts",
-      "entityType": "tables",
-      "schema": "payments"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "payment_events",
-      "entityType": "tables",
-      "schema": "payments"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "payment_intents",
-      "entityType": "tables",
-      "schema": "payments"
-    },
-    {
-      "isRlsEnabled": true,
-      "name": "webhook_events",
-      "entityType": "tables",
-      "schema": "payments"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "uuidv7()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "cast(current_setting('app.org_id') as uuid)",
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "intent_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "legal_entity_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "site_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "payout_account_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "bank_account_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gateway_account_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "boolean",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "is_main_account",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gross_amount",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "platform_fee_amount",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "net_amount",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "char(3)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "currency",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "uuidv7()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "cast(current_setting('app.org_id') as uuid)",
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "intent_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "provider_payment_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "payment_attempt_status",
-      "typeSchema": "payments",
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'CREATED'",
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "varchar(30)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "method",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "error_code",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "error_message",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "raw",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "uuidv7()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "cast(current_setting('app.org_id') as uuid)",
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "intent_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "type",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "payload",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "payment_event_status",
-      "typeSchema": "payments",
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'PENDING'",
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "acked_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "uuidv7()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "cast(current_setting('app.org_id') as uuid)",
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "legal_entity_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "site_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "app_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "party_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "config_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gateway_code",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "payment_channel_type",
-      "typeSchema": "payments",
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "type",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "reference_type",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(200)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "reference_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "checkout_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(500)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "description",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "idempotency_key",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(40)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "receipt",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "amount",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "char(3)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "currency",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "payment_intent_status",
-      "typeSchema": "payments",
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'CREATED'",
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "provider_order_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "provider_payment_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "launch",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(30)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "method",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "fee",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "bigint",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "tax",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "customer",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "metadata",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(2048)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "return_url",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(2048)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "retry_url",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "failure_code",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "failure_message",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "succeeded_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "refunded_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "refund_reference",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "refund_failure_message",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "expires_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "created_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "updated_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "uuidv7()",
-      "generated": null,
-      "identity": null,
-      "name": "id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "cast(current_setting('app.org_id') as uuid)",
-      "generated": null,
-      "identity": null,
-      "name": "organization_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "uuid",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "config_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "gateway_code",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "varchar(150)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "dedupe_key",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "varchar(150)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "provider_event_id",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "varchar(100)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "event_type",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "varchar(64)",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "payload_hash",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "jsonb",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "payload",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "webhook_event_status",
-      "typeSchema": "payments",
-      "notNull": true,
-      "dimensions": 0,
-      "default": "'RECEIVED'",
-      "generated": null,
-      "identity": null,
-      "name": "status",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "text",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "error",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": true,
-      "dimensions": 0,
-      "default": "now()",
-      "generated": null,
-      "identity": null,
-      "name": "received_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "type": "timestamp with time zone",
-      "typeSchema": null,
-      "notNull": false,
-      "dimensions": 0,
-      "default": null,
-      "generated": null,
-      "identity": null,
-      "name": "processed_at",
-      "entityType": "columns",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "intent_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "writes": [
+        "s|tbl|payments.payment_transfers",
+        "n|tbl|payments.payment_transfers",
+        "e|tbl|payments.payment_transfers",
+        "n|rel|payments.payment_transfers",
+        "n|type|payments.payment_transfers"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_allocations_intent",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_allocations"
+      "reads": [
+        "n|sch|payments"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "legal_entity_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "drop_column",
+      "statementTarget": [
+        "column",
+        "payments",
+        "payment_allocations",
+        "transfer_id"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_allocations_legal_entity",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_allocations"
+      "writes": [
+        "s|col|payments.payment_allocations.transfer_id",
+        "n|col|payments.payment_allocations.transfer_id",
+        "e|col|payments.payment_allocations.transfer_id"
+      ],
+      "reads": [
+        "n|tbl|payments.payment_allocations",
+        "n|sch|payments"
+      ]
     },
     {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "bank_account_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "statementType": "drop_enum",
+      "statementTarget": [
+        "enum",
+        "payments",
+        "payment_transfer_status"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_allocations_bank_account",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "intent_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
+      "writes": [
+        "s|enum|payments.payment_transfer_status",
+        "n|enum|payments.payment_transfer_status",
+        "e|enum|payments.payment_transfer_status",
+        "n|type|payments.payment_transfer_status"
       ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_attempts_intent",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "status",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "created_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_events_pending",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "intent_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_events_intent",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "status",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_org_status",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "provider_order_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_provider_order",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "config_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "provider_order_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "provider_order_id IS NOT NULL",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "uq_payment_intents_provider_order",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "config_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_config",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "reference_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "reference_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_reference",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "checkout_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_checkout",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "checkout_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "checkout_id IS NOT NULL AND status IN ('CREATED', 'REQUIRES_ACTION', 'PROCESSING')",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "uq_payment_intents_one_active_per_checkout",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "organization_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "reference_type",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "reference_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": true,
-      "where": "status IN ('CREATED', 'REQUIRES_ACTION', 'PROCESSING')",
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "uq_payment_intents_one_active_per_reference",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "status",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "expires_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_payment_intents_expiry",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        {
-          "value": "config_id",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        },
-        {
-          "value": "received_at",
-          "isExpression": false,
-          "asc": true,
-          "nullsFirst": false,
-          "opclass": null
-        }
-      ],
-      "isUnique": false,
-      "where": null,
-      "with": "",
-      "method": "btree",
-      "concurrently": false,
-      "name": "idx_webhook_events_config_received",
-      "entityType": "indexes",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "intent_id"
-      ],
-      "schemaTo": "payments",
-      "tableTo": "payment_intents",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "payment_allocations_intent_id_payment_intents_id_fkey",
-      "entityType": "fks",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "intent_id"
-      ],
-      "schemaTo": "payments",
-      "tableTo": "payment_intents",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "payment_attempts_intent_id_payment_intents_id_fkey",
-      "entityType": "fks",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "nameExplicit": false,
-      "columns": [
-        "intent_id"
-      ],
-      "schemaTo": "payments",
-      "tableTo": "payment_intents",
-      "columnsTo": [
-        "id"
-      ],
-      "onUpdate": "NO ACTION",
-      "onDelete": "CASCADE",
-      "name": "payment_events_intent_id_payment_intents_id_fkey",
-      "entityType": "fks",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "payment_allocations_pkey",
-      "schema": "payments",
-      "table": "payment_allocations",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "payment_attempts_pkey",
-      "schema": "payments",
-      "table": "payment_attempts",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "payment_events_pkey",
-      "schema": "payments",
-      "table": "payment_events",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "payment_intents_pkey",
-      "schema": "payments",
-      "table": "payment_intents",
-      "entityType": "pks"
-    },
-    {
-      "columns": [
-        "id"
-      ],
-      "nameExplicit": false,
-      "name": "webhook_events_pkey",
-      "schema": "payments",
-      "table": "webhook_events",
-      "entityType": "pks"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "organization_id",
-        "idempotency_key"
-      ],
-      "nullsNotDistinct": false,
-      "name": "uq_payment_intents_org_idempotency_key",
-      "entityType": "uniques",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "nameExplicit": true,
-      "columns": [
-        "organization_id",
-        "gateway_code",
-        "dedupe_key"
-      ],
-      "nullsNotDistinct": false,
-      "name": "uq_webhook_events_org_gateway_dedupe",
-      "entityType": "uniques",
-      "schema": "payments",
-      "table": "webhook_events"
-    },
-    {
-      "as": "PERMISSIVE",
-      "for": "ALL",
-      "roles": [
-        "public"
-      ],
-      "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
-      "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "payments",
-      "table": "payment_allocations"
-    },
-    {
-      "as": "PERMISSIVE",
-      "for": "ALL",
-      "roles": [
-        "public"
-      ],
-      "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
-      "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "payments",
-      "table": "payment_attempts"
-    },
-    {
-      "as": "PERMISSIVE",
-      "for": "ALL",
-      "roles": [
-        "public"
-      ],
-      "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
-      "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "payments",
-      "table": "payment_events"
-    },
-    {
-      "as": "PERMISSIVE",
-      "for": "ALL",
-      "roles": [
-        "public"
-      ],
-      "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
-      "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "payments",
-      "table": "payment_intents"
-    },
-    {
-      "as": "PERMISSIVE",
-      "for": "ALL",
-      "roles": [
-        "public"
-      ],
-      "using": "organization_id = (select current_setting('app.org_id', true)::uuid)",
-      "withCheck": null,
-      "name": "org_isolation",
-      "entityType": "policies",
-      "schema": "payments",
-      "table": "webhook_events"
+      "reads": [
+        "n|sch|payments"
+      ]
     }
   ],
-  "renames": []
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"payments\",\"payment_transfers\"]"
+    },
+    {
+      "op": "drop",
+      "key": "enums\u0000[\"payments\",\"payment_transfer_status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_allocations\",\"transfer_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"organization_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"intent_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"linked_account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"provider_account_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"amount\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"currency\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"on_hold\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"on_hold_until\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"provider_transfer_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"error_code\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"error_description\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"payments\",\"payment_transfers\",\"updated_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"payments\",\"idx_payment_transfers_intent\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"payments\",\"payment_allocations\",\"payment_allocations_transfer_id_payment_transfers_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"payments\",\"payment_transfers\",\"payment_transfers_intent_id_payment_intents_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"payments\",\"payment_transfers\",\"payment_transfers_pkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"payments\",\"payment_transfers\",\"uq_payment_transfers_provider_transfer_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "uniques\u0000[\"payments\",\"payment_transfers\",\"uq_payment_transfers_intent_linked_account\"]"
+    },
+    {
+      "op": "drop",
+      "key": "policies\u0000[\"payments\",\"payment_transfers\",\"org_isolation\"]"
+    }
+  ]
 }

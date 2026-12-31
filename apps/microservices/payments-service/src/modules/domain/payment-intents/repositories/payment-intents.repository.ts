@@ -13,32 +13,32 @@ export class PaymentIntentsDomainRepository extends PrimaryBaseRepository<typeof
 
   // The webhook correlation key — a gateway event names its order, not our intent
   async findByProviderOrderId(providerOrderId: string): Promise<PaymentIntent | undefined> {
-    return this.model.findFirst({ where: { providerOrderId } });
+    return this.query.findFirst({ where: { providerOrderId } });
   }
 
   // The intent a caller already opened under this idempotency key; RLS scopes it to the organization
   // The intent a gateway payment paid — how a refund event finds what it refunds
   async findByProviderPaymentId(providerPaymentId: string): Promise<PaymentIntent | undefined> {
-    return this.model.findFirst({ where: { providerPaymentId } });
+    return this.query.findFirst({ where: { providerPaymentId } });
   }
 
   // Refunds the gateway has accepted but not yet confirmed, oldest first
   async findRefundPending(limit: number): Promise<PaymentIntent[]> {
-    return this.model.findMany({ where: { status: 'REFUND_PENDING' }, orderBy: { updatedAt: 'asc' }, limit });
+    return this.query.findMany({ where: { status: 'REFUND_PENDING' }, orderBy: { updatedAt: 'asc' }, limit });
   }
 
   async findByIdempotencyKey(idempotencyKey: string): Promise<PaymentIntent | undefined> {
-    return this.model.findFirst({ where: { idempotencyKey } });
+    return this.query.findFirst({ where: { idempotencyKey } });
   }
 
   // Every intent opened for a target, newest first; RLS scopes it to the organization
   async findByTarget(targetId: string): Promise<PaymentIntent[]> {
-    return this.model.findMany({ where: { targetId }, orderBy: { createdAt: 'desc' } });
+    return this.query.findMany({ where: { targetId }, orderBy: { createdAt: 'desc' } });
   }
 
   // The intents opened for one thing being paid for, newest first
   async findByReference(referenceType: string, referenceId: string): Promise<PaymentIntent[]> {
-    return this.model.findMany({ where: { referenceType, referenceId }, orderBy: { createdAt: 'desc' } });
+    return this.query.findMany({ where: { referenceType, referenceId }, orderBy: { createdAt: 'desc' } });
   }
 
   // Reads the intent and holds its row until the surrounding transaction ends, so two completions of the same

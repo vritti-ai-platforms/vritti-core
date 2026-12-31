@@ -119,9 +119,9 @@ export class OfferingsDomainService {
       return { success: true, message: `"${existing.name}" already uses that tax class.` };
     }
 
-    const cascaded = await this.repository.transaction(async (tx) => {
-      await this.repository.update(id, { taxClassId: data.taxClassId }, tx);
-      return this.repository.applyTaxClassToVariants(id, data.taxClassId, tx);
+    const cascaded = await this.repository.transaction(async () => {
+      await this.repository.update(id, { taxClassId: data.taxClassId });
+      return this.repository.applyTaxClassToVariants(id, data.taxClassId);
     });
 
     // Every variant that did not take the cascade is one holding its own class
@@ -152,9 +152,9 @@ export class OfferingsDomainService {
       });
     }
 
-    const cascaded = await this.repository.transaction(async (tx) => {
-      await this.repository.update(id, { fulfilmentType: next }, tx);
-      return this.repository.applyFulfilmentToVariants(id, next, tx);
+    const cascaded = await this.repository.transaction(async () => {
+      await this.repository.update(id, { fulfilmentType: next });
+      return this.repository.applyFulfilmentToVariants(id, next);
     });
 
     const pinned = existing.variantCount - cascaded;

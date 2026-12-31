@@ -2,15 +2,21 @@
   "name": "core-server-e2e",
   "private": true,
   "scripts": {
-    "e2e": "jest --config jest.config.ts"
+    "e2e": "jest"
   },
   "devDependencies": {
     "@nestjs/testing": "^12.4.0",
     "@swc/jest": "^0.2.39",
+    "@testcontainers/postgresql": "^11.14.0",
     "@types/jest": "^30.0.0",
     "@types/supertest": "^6.0.3",
+    "@vritti/api-sdk": "0.8.0",
+    "@vritti/commerce-permissions": "workspace:*",
+    "@vritti/platform": "0.1.6",
     "jest": "^30.5.2",
+    "pg": "^8.23.1",
     "supertest": "^7.3.2",
+    "testcontainers": "^11.14.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
   }

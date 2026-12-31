@@ -72,7 +72,7 @@ export class SalesAreaDomainRepository extends PrimaryBaseRepository<typeof sale
     distributionChannelId: string,
     divisionId: string,
   ): Promise<SalesArea | undefined> {
-    return this.model.findFirst({ where: { salesOrganizationId, distributionChannelId, divisionId } });
+    return this.query.findFirst({ where: { salesOrganizationId, distributionChannelId, divisionId } });
   }
 
   // Returns active sales areas as select options labelled "sales org · channel · division", optionally of one legal

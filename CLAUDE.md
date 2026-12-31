@@ -29,6 +29,8 @@ pnpm dev:apw1         # Start every app on apw1-local (production data — `pnpm
 pnpm build            # Build all projects
 pnpm lint             # Lint all projects (Biome)
 pnpm test             # Run unit tests
+pnpm test:db          # Run the microservice API tests on a real Postgres (needs Docker)
+pnpm test:api         # Run core-server's REST and GraphQL tests with commerce behind it (needs Docker)
 pnpm test:e2e         # Run e2e tests
 pnpm check            # Biome check --write across all
 nx graph              # Show project dependency graph
@@ -39,9 +41,9 @@ npx nx release        # Version bump + changelog (conventional commits)
 
 | Scope | Tool | Location |
 |-------|------|----------|
-| Server unit | Jest + SWC | `apps/core-server/` |
-| Web unit/component | Vitest + Testing Library | `apps/core-web/` |
-| Server e2e | Jest + Supertest | `e2e/core-server-e2e/` |
+| Microservice APIs, on a real Postgres | Jest + Testcontainers | `<feature>/tests/*.db-spec.ts` in `apps/microservices/commerce-service/` |
+| core-server's REST and GraphQL, with commerce behind it | Jest + Supertest + Testcontainers | `e2e/core-server-e2e/` |
+| Rules and calculations | Jest + SWC | `*.spec.ts` in `apps/core-server/`, `apps/microservices/*/` |
 | Web e2e | Playwright | `e2e/core-web-e2e/` |
 
 ## Structure
@@ -122,7 +124,7 @@ Two layers (commerce-service):
 
 - **The standard list** — `db/schema/standard-unit-list.json` (read through `standard-units.ts`): every measure (Weight,
   Volume, Length, …) with its main unit first, and the packing units (Box, Strip, Dozen). It is shown to every
-  organization switched off, and nothing is seeded: adding a unit (`UomDomainService.addStandard`) adds the
+  organization switched off, and nothing is seeded: adding a unit (`OrgUomService.create`, worked out by `planStandardUnit`) adds the
   organization's rows for its measure, its main unit and itself. Removing it deletes the row, refused while anything
   uses it. A listed unit's size never changes once published, as organizations hold a copy.
 - **Organization units** — `uom` (`is_standard`, `un_code`) in `uom_measures` (`standard_code`, null for the
@@ -417,6 +419,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `auth-architecture.md` — Auth system facts, session types, `@RequireSession`
 - `backend-controller.md` — Controller thin layer rules
 - `backend-api-shape.md` — microservice APIs: read together, check with plain functions, short transaction for the writes, nothing read back; `actions/` and `rules/` folders
+- `testing.md` — which test to write, where and how; call APIs by name on real databases; a failing test stops the deploy
 - `backend-service.md` — Service business logic rules
 - `method-order.md` — Controller/service method order: create → update → update-related → findById → table → other finds → delete
 - `backend-repository.md` — Repository data access rules

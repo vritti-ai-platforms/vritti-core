@@ -29,7 +29,6 @@ import {
   heldValueSelection,
   inventoryItemMrps,
   inventoryItems,
-  type NewOfferingVariant,
   type NewOfferingVariantPropertyValue,
   type OfferingVariant,
   offeringBom,
@@ -593,11 +592,6 @@ export class OfferingVariantsDomainRepository extends PrimaryBaseRepository<type
       .update(offeringVariants)
       .set({ taxClassId, isTaxClassOverridden })
       .where(inArray(offeringVariants.id, ids));
-  }
-
-  async insertVariants(rows: NewOfferingVariant[]): Promise<OfferingVariant[]> {
-    if (rows.length === 0) return [];
-    return this.db.insert(offeringVariants).values(rows).returning();
   }
 
   async insertVariantValues(rows: NewOfferingVariantPropertyValue[]): Promise<void> {

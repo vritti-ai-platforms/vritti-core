@@ -122,7 +122,10 @@ const rejection = (label: string, field?: string) => ({
   response: expect.objectContaining(field ? { label, errors: [expect.objectContaining({ field })] } : { label }),
 });
 
-function serviceWith(repository: Record<string, jest.Mock>, scheduleLines: Record<string, jest.Mock> = {}) {
+function serviceWith(
+  repository: Record<string, jest.Mock | Record<string, jest.Mock>>,
+  scheduleLines: Record<string, jest.Mock> = {},
+) {
   return new PurchaseOrderItemsDomainService(
     repository as unknown as PurchaseOrderItemsDomainRepository,
     scheduleLines as unknown as PurchaseOrderScheduleLinesDomainService,
@@ -330,7 +333,7 @@ describe('PurchaseOrderItemsDomainService schedule lines', () => {
     const update = jest.fn().mockImplementation((id: string, data: object) => ({ ...existingLine, id, ...data }));
     const create = jest.fn().mockImplementation((data: object) => ({ id: 'poi-new', ...data }));
     const repository = {
-      findMany: jest.fn().mockResolvedValue([existingLine]),
+      query: { findMany: jest.fn().mockResolvedValue([existingLine]) },
       findById: jest.fn().mockResolvedValue(existingLine),
       findSupplierItemCopy: jest
         .fn()

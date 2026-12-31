@@ -5,7 +5,7 @@
 # Builder — fetch deps (cached on the lockfile alone), install offline, build
 # via Nx, then emit a self-contained prod bundle with `pnpm deploy`.
 # ============================================================================
-FROM node:20-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /repo
 RUN npm install -g pnpm@12.29.0
 # Toolchain for native modules (argon2). Lives ONLY in the builder — the compiled
@@ -13,7 +13,7 @@ RUN npm install -g pnpm@12.29.0
 RUN apk add --no-cache python3 make g++
 # Native modules always compile from source against this image's musl and its bundled
 # Node headers (no download), never from a prebuilt binary: argon2 0.45's prebuilt musl
-# build segfaults node:20-alpine. Only scripts allowed in pnpm-workspace.yaml run.
+# build has crashed on Alpine before. Only scripts allowed in pnpm-workspace.yaml run.
 ENV npm_config_build_from_source=true npm_config_nodedir=/usr/local
 
 # Dependency layer keyed ONLY on the lockfile: `pnpm fetch` populates the store
@@ -45,7 +45,7 @@ RUN pnpm --filter vritti-core-server deploy --prod --legacy --config.allowUnused
 # ============================================================================
 # Production — prod bundle + compiled output, non-root. No install, no compiler.
 # ============================================================================
-FROM node:20-alpine AS production
+FROM node:26-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3002

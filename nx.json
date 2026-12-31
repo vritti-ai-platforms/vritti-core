@@ -14,7 +14,12 @@
     },
     "test": {
       "cache": true,
+      "dependsOn": ["^build"],
       "inputs": ["default", "^default"]
+    },
+    "test:db": {
+      "cache": false,
+      "dependsOn": ["^build"]
     },
     "lint": {
       "cache": true,

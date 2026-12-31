@@ -1,7 +1,10 @@
 {
   "name": "core-server-e2e",
   "projectType": "application",
-  "implicitDependencies": ["vritti-core-server"],
+  "implicitDependencies": [
+    "vritti-core-server",
+    "commerce-service"
+  ],
   "targets": {
     "e2e": {
       "executor": "nx:run-commands",
@@ -9,7 +12,19 @@
         "command": "pnpm run e2e",
         "cwd": "{projectRoot}"
       },
-      "cache": false
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": [
+            "@vritti/commerce-activities",
+            "@vritti/commerce-permissions",
+            "@vritti/communications-permissions",
+            "@vritti/gitea-permissions",
+            "@vritti/workspace-scope"
+          ],
+          "target": "build"
+        }
+      ]
     }
   }
 }

@@ -32,7 +32,7 @@ function component(deliveryItemId: string, inventoryItemId: string, quantity: nu
 }
 
 function setup(components: DeliveryItemComponent[]) {
-  const createAllocations = jest.fn();
+  const createMany = jest.fn();
   const setItemAllocatedQuantity = jest.fn();
   const findItemComponents = jest.fn().mockResolvedValue(components);
   const repository = {
@@ -43,7 +43,7 @@ function setup(components: DeliveryItemComponent[]) {
     ]),
     findItemComponents,
     setItemAllocatedQuantity,
-    createAllocations,
+    createMany,
   } as unknown as DeliveryAllocationsDomainRepository;
   const pickItem = (inventoryItemId: string) => ({
     inventoryItemId,
@@ -89,7 +89,7 @@ function setup(components: DeliveryItemComponent[]) {
     {} as ItemValuationDomainService,
     {} as LocationsDomainRepository,
   );
-  return { service, createAllocations, setItemAllocatedQuantity, findItemComponents };
+  return { service, createMany, setItemAllocatedQuantity, findItemComponents };
 }
 
 beforeAll(() => Logger.overrideLogger(false));
@@ -98,7 +98,7 @@ describe('DeliveryAllocationsDomainService allocate', () => {
   it("sets stock aside from each line's own components, not from what its variant is made of now", async () => {
     // Both lines were sold from the same variant; its bill changed between the two orders' placing, and each line
     // keeps the components copied when it was placed
-    const { service, createAllocations, findItemComponents } = setup([
+    const { service, createMany, findItemComponents } = setup([
       component('line-1', 'tea', 3),
       component('line-2', 'tea', 1),
       component('line-2', 'jar', 1),
@@ -115,17 +115,17 @@ describe('DeliveryAllocationsDomainService allocate', () => {
       quantity,
       packQty: null,
     });
-    expect(createAllocations).toHaveBeenNthCalledWith(1, [row('line-1', 'tea', 6)]);
-    expect(createAllocations).toHaveBeenNthCalledWith(2, [row('line-2', 'tea', 1), row('line-2', 'jar', 1)]);
+    expect(createMany).toHaveBeenNthCalledWith(1, [row('line-1', 'tea', 6)]);
+    expect(createMany).toHaveBeenNthCalledWith(2, [row('line-2', 'tea', 1), row('line-2', 'jar', 1)]);
   });
 
   it('sends a line in full with nothing taken when it has no components', async () => {
-    const { service, createAllocations, setItemAllocatedQuantity } = setup([]);
+    const { service, createMany, setItemAllocatedQuantity } = setup([]);
 
     await service.allocate('delivery-1');
 
     expect(setItemAllocatedQuantity).toHaveBeenCalledWith('line-1', 2);
-    expect(createAllocations).toHaveBeenCalledWith([]);
+    expect(createMany).toHaveBeenCalledWith([]);
   });
 });
 

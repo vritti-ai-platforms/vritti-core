@@ -25,7 +25,6 @@ import {
   type InventoryTracking,
   inventoryItemSites,
   inventoryItems,
-  type NewPurchaseItemAllocation,
   type Purchase,
   type PurchaseAllocationProgress,
   type PurchaseItemAllocation,
@@ -109,12 +108,6 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
     super(database, purchaseItemAllocations);
   }
 
-  // Inserts many allocations in one statement
-  async createMany(rows: NewPurchaseItemAllocation[]): Promise<PurchaseItemAllocation[]> {
-    if (rows.length === 0) return [];
-    return this.db.insert(purchaseItemAllocations).values(rows).returning();
-  }
-
   // Returns every allocation of a purchase's items with its supplier, item and unit names, quotation number and progress,
   // by item name
   findByPurchaseId(purchaseId: string): Promise<PurchaseAllocationRow[]> {
@@ -194,7 +187,7 @@ export class PurchaseItemAllocationsDomainRepository extends PrimaryBaseReposito
 
   // Loads the allocation of a purchase item to a supplier
   findForItemAndSupplier(purchaseItemId: string, supplierId: string): Promise<PurchaseItemAllocation | undefined> {
-    return this.findOne({ purchaseItemId, supplierId });
+    return this.query.findFirst({ where: { purchaseItemId, supplierId } });
   }
 
   // Sums what a purchase item's allocations cover, free goods included, in primary units, leaving out the given one when

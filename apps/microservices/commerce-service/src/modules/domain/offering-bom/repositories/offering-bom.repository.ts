@@ -134,10 +134,6 @@ export class OfferingBomDomainRepository extends PrimaryBaseRepository<typeof of
     }
   }
 
-  async insertLine(row: NewOfferingBomLine): Promise<void> {
-    await this.db.insert(offeringBom).values(row);
-  }
-
   async updateLine(lineId: string, data: { quantity?: number; uomId?: string }): Promise<void> {
     await this.db.update(offeringBom).set(data).where(eq(offeringBom.id, lineId));
   }

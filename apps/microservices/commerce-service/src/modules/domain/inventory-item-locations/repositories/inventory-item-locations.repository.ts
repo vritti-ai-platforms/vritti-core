@@ -88,7 +88,7 @@ export class InventoryItemLocationsDomainRepository extends PrimaryBaseRepositor
 
   // Returns a config by composite key (item + location)
   async findByCompositeKey(inventoryItemId: string, locationId: string): Promise<InventoryItemLocation | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { inventoryItemId: inventoryItemId, locationId },
     });
   }

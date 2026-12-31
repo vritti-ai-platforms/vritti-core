@@ -1,4 +1,4 @@
-// biome-ignore-all assist/source/organizeImports: <relations depends on tables above relation export>
+// biome-ignore-all assist/source/organizeImports: tables are listed after the ones they reference
 // Export schema
 export * from './core-schema';
 // Export all enums
@@ -28,5 +28,3 @@ export * from './webhook-delivery';
 export * from './role';
 export * from './user-role-assignment';
 export * from './user-role-assignment-purchasing-group';
-// Export relations last (depends on tables above)
-export * from './relations';

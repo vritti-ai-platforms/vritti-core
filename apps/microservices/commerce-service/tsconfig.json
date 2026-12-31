@@ -26,7 +26,8 @@
       "@domain/*": ["./src/modules/domain/*"],
       "@/generated/*": ["./src/generated/*"],
       "@/db/*": ["./src/db/*"],
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@test/*": ["./test/*"]
     }
   }
 }

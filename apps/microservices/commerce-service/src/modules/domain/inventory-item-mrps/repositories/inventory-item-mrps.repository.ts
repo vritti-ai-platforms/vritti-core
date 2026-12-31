@@ -159,7 +159,7 @@ export class InventoryItemMrpsDomainRepository extends PrimaryBaseRepository<typ
   // Promotes one MRP to current for its (item, uom, currency) triple; returns undefined when no row matches
   async setCurrent(id: string): Promise<InventoryItemMrp | undefined> {
     return this.transaction(async () => {
-      const target = await this.model.findFirst({ where: { id } });
+      const target = await this.query.findFirst({ where: { id } });
       if (!target) return undefined;
       await this.clearCurrent(target.inventoryItemId, target.uomId, target.currencyCode);
       const [row] = (await this.db

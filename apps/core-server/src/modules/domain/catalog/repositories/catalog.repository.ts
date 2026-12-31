@@ -11,27 +11,27 @@ export class CatalogDomainRepository extends PrimaryBaseRepository<typeof catalo
 
   // Finds the single active catalog row
   async findActive(): Promise<Catalog | undefined> {
-    return this.model.findFirst({ where: { isActive: true } });
+    return this.query.findFirst({ where: { isActive: true } });
   }
 
   // Finds a catalog row by its snapshot hash (idempotency key)
   async findByHash(hash: string): Promise<Catalog | undefined> {
-    return this.model.findFirst({ where: { hash } });
+    return this.query.findFirst({ where: { hash } });
   }
 
   // Makes the given row the single active catalog: clears others' isActive, sets this one + activatedAt
   async activate(id: string): Promise<void> {
-    await this.transaction(async (tx) => {
-      await tx.update(catalogs).set({ isActive: false }).where(eq(catalogs.isActive, true));
-      await tx.update(catalogs).set({ isActive: true, activatedAt: new Date() }).where(eq(catalogs.id, id));
+    await this.transaction(async () => {
+      await this.db.update(catalogs).set({ isActive: false }).where(eq(catalogs.isActive, true));
+      await this.db.update(catalogs).set({ isActive: true, activatedAt: new Date() }).where(eq(catalogs.id, id));
     });
   }
 
   // Inserts a new catalog row and activates it in one transaction
   async insertAndActivate(row: NewCatalog): Promise<Catalog> {
-    return this.transaction(async (tx) => {
-      await tx.update(catalogs).set({ isActive: false }).where(eq(catalogs.isActive, true));
-      const results = (await tx
+    return this.transaction(async () => {
+      await this.db.update(catalogs).set({ isActive: false }).where(eq(catalogs.isActive, true));
+      const results = (await this.db
         .insert(catalogs)
         .values({ ...row, isActive: true, activatedAt: new Date() })
         .returning()) as Catalog[];

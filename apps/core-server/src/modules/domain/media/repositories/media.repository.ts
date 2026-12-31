@@ -11,21 +11,21 @@ export class MediaDomainRepository extends PrimaryBaseRepository<typeof media> {
 
   // Finds a media record by ID excluding soft-deleted records
   async findActiveById(id: string): Promise<Media | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { id, deletedAt: { isNull: true } },
     });
   }
 
   // Finds a single ready media record for an entity (1 media per entity)
   async findOneByEntity(organizationId: string, entityType: string, entityId: string): Promise<Media | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { organizationId, entityType, entityId, status: MediaStatusValues.READY, deletedAt: { isNull: true } },
     });
   }
 
   // Finds a ready media record matching the given checksum.
   async findByChecksum(organizationId: string, checksum: string, bucket: string): Promise<Media | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { organizationId, bucket, checksum, status: MediaStatusValues.READY, deletedAt: { isNull: true } },
     });
   }

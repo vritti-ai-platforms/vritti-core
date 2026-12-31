@@ -21,7 +21,7 @@ export class CheckoutsDomainRepository extends PrimaryBaseRepository<typeof chec
 
   // The party's OPEN checkout, if any — at most one, by the partial unique index
   async findOpenByParty(partyId: string): Promise<Checkout | undefined> {
-    return this.model.findFirst({ where: { partyId, status: CheckoutStatusValues.OPEN } });
+    return this.query.findFirst({ where: { partyId, status: CheckoutStatusValues.OPEN } });
   }
 
   // Serializes checkout starts of one party until the surrounding transaction ends, so two Checkout presses cannot both
@@ -57,10 +57,10 @@ export class CheckoutsDomainRepository extends PrimaryBaseRepository<typeof chec
   // Lists the organizations holding an open checkout past its window, read past RLS by a function that returns ids only
   async findOrganizationsWithExpired(): Promise<string[]> {
     const schema = sql.identifier(commerceSchema.schemaName);
-    const result = await this.db.execute(
+    const { rows } = await this.db.execute<{ organization_id: string }>(
       sql`select organization_id from ${schema}.organizations_with_expired_checkouts() as organization_id`,
     );
-    return (result.rows as { organization_id: string }[]).map((row) => row.organization_id);
+    return rows.map((row) => row.organization_id);
   }
 
   // Loads a checkout and locks its row until the surrounding transaction ends, so concurrent payment callbacks

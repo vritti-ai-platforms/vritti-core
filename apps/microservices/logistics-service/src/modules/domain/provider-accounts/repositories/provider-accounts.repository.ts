@@ -48,7 +48,7 @@ export class ProviderAccountsDomainRepository extends PrimaryBaseRepository<type
 
   // Returns the provider's account the webhook code names; RLS keeps the lookup inside the organization
   async findByWebhookCode(providerCode: string, webhookCode: string): Promise<ProviderAccount | undefined> {
-    return this.model.findFirst({ where: { providerCode, webhookCode } });
+    return this.query.findFirst({ where: { providerCode, webhookCode } });
   }
 
   // Reports in one pass whether the provider already has an account with the label, and one with the webhook code

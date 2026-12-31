@@ -448,7 +448,7 @@ export const purchaseItemProgress = {
       .select({ at: sql`max(${purchaseItemAllocations.releasedAt})` })
       .from(purchaseItemAllocations)
       .where(eq(purchaseItemAllocations.purchaseItemId, purchaseItems.id))}) end`.mapWith(
-      (value: string) => new Date(value),
+      (value: string | Date) => new Date(value),
     ),
   // Who released its latest allocation, while the item counts as released; null otherwise
   releasedBy: () =>

@@ -31,7 +31,7 @@ export class PurchasingOrgSupplierSettingsDomainRepository extends PrimaryBaseRe
 
   // Returns a purchasing org's supplier rules, if the organization has set any
   findByPurchasingOrg(purchasingOrganizationId: string): Promise<PurchasingOrgSupplierSettings | undefined> {
-    return this.model.findFirst({ where: { purchasingOrganizationId } });
+    return this.query.findFirst({ where: { purchasingOrganizationId } });
   }
 
   // Returns the supplier rules of every one of the given purchasing orgs the organization has set any for

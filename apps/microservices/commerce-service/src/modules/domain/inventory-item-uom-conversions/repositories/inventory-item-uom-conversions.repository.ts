@@ -92,7 +92,7 @@ export class InventoryItemUomConversionsDomainRepository extends PrimaryBaseRepo
     inventoryItemId: string,
     uomId: string,
   ): Promise<InventoryItemUomConversion | undefined> {
-    return this.model.findFirst({ where: { inventoryItemId, uomId } });
+    return this.query.findFirst({ where: { inventoryItemId, uomId } });
   }
 
   // Returns the primary unit of a given inventory item, with its symbol and whether it takes decimals

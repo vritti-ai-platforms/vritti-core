@@ -97,7 +97,7 @@ export class GoodsReceiptsDomainService {
       receivedDate: draft.receivedDate,
       notes: draft.notes ?? null,
     });
-    await this.itemsRepository.insertMany(
+    await this.itemsRepository.createMany(
       draft.lines.map((line) => ({ ...line, goodsReceiptId: receipt.id, siteId: draft.siteId })),
     );
 

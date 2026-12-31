@@ -9,7 +9,6 @@ import {
   goodsReceipts,
   inventoryItemMrps,
   inventoryItems,
-  type NewSupplierBillingHold,
   orderUnitPriceOfLot,
   purchaseOrderItems,
   purchaseOrders,
@@ -97,7 +96,7 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
 
   // Loads a hold of the given invoice
   findOnInvoice(supplierBillingId: string, id: string): Promise<SupplierBillingHold | undefined> {
-    return this.findOne({ id, supplierBillingId });
+    return this.query.findFirst({ where: { id, supplierBillingId } });
   }
 
   // Loads the invoice's rate and currency with its supplier's tolerances in force: the site override at the invoice's
@@ -198,12 +197,6 @@ export class SupplierBillingHoldsDomainRepository extends PrimaryBaseRepository<
       )
       .orderBy(asc(supplierBillingLines.createdAt));
     return rows as HoldLineFacts[];
-  }
-
-  // Inserts the given holds in one statement
-  async insertMany(rows: NewSupplierBillingHold[]): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(supplierBillingHolds).values(rows);
   }
 
   // Counts an invoice's open holds that block its payment

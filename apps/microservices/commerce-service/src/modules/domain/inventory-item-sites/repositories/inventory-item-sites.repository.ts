@@ -13,7 +13,6 @@ import {
   inventoryItems,
   itemOnOrderAtSite,
   itemStockAtSite,
-  type NewInventoryItemSite,
   needsOrderingSql,
   type PurchasingGroupNames,
   purchasingGroupNamesSql,
@@ -115,11 +114,6 @@ export type ItemSiteSourcingRow = Pick<
 export class InventoryItemSitesDomainRepository extends PrimaryBaseRepository<typeof inventoryItemSites> {
   constructor(database: PrimaryDatabaseService) {
     super(database, inventoryItemSites);
-  }
-
-  // Adds many items to a site in one insert; returns the rows written
-  createMany(rows: NewInventoryItemSite[]): Promise<InventoryItemSite[]> {
-    return this.db.insert(inventoryItemSites).values(rows).returning();
   }
 
   // Stops the named site, else the request's site, buying the given items it carries and has not blocked yet, with why;

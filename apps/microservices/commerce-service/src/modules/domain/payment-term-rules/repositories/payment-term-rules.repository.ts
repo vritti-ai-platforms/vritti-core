@@ -12,12 +12,12 @@ export class PaymentTermRulesDomainRepository extends PrimaryBaseRepository<type
   }
 
   findByTerm(paymentTermId: string): Promise<PaymentTermRule[]> {
-    return this.findMany({ where: { paymentTermId }, orderBy: { dueDays: 'asc' } });
+    return this.query.findMany({ where: { paymentTermId }, orderBy: { dueDays: 'asc' } });
   }
 
   // Each rule owns one due day; two rules on the same day are one rule split in two
   async assertDueDayFree(paymentTermId: string, dueDays: number): Promise<void> {
-    if (await this.findOne({ paymentTermId, dueDays })) this.throwDueDayTaken(dueDays);
+    if (await this.query.findFirst({ where: { paymentTermId, dueDays } })) this.throwDueDayTaken(dueDays);
   }
 
   // One read for an edit: the rule itself and any other rule already on the due day it moves to

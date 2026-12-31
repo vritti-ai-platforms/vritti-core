@@ -21,5 +21,4 @@ export default defineConfig({
     schema: DB_MIGRATION_SCHEMA,
   },
   verbose: true,
-  strict: true,
 });

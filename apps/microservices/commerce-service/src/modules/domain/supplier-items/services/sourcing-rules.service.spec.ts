@@ -70,7 +70,7 @@ function setup(seed: Seed[], options: { selling?: string[]; notOrderable?: strin
     updateRule: jest.fn(async (id: string, data: Partial<InventoryItemSourcingRule>) => {
       Object.assign(rows.find((row) => row.id === id) ?? {}, data);
     }),
-    insertRules: jest.fn(async (inserted: Partial<InventoryItemSourcingRule>[]) => {
+    createMany: jest.fn(async (inserted: Partial<InventoryItemSourcingRule>[]) => {
       for (const row of inserted) {
         next += 1;
         rows.push({
@@ -186,7 +186,7 @@ describe('SourcingRulesDomainService.create', () => {
     await expect(
       service.create({ inventoryItemId: ITEM, supplierIds: ['C'], rule: 'ALLOWED' }, SITE),
     ).rejects.toMatchObject({ response: expect.objectContaining({ label: "A Site Doesn't Supply Itself" }) });
-    expect(repository.insertRules).not.toHaveBeenCalled();
+    expect(repository.createMany).not.toHaveBeenCalled();
   });
 });
 
@@ -195,7 +195,7 @@ describe('SourcingRulesDomainService.update and delete', () => {
     const { service, repository, rulesOf } = setup(twoAllowed);
     await service.update({ inventoryItemId: ITEM, id: 'b', rule: 'ALLOWED', validFrom: '2027-01-01' }, SITE);
     expect(rulesOf('B')).toEqual(['ALLOWED a1 2027-01-01–…']);
-    expect(repository.insertRules).toHaveBeenCalledWith([]);
+    expect(repository.createMany).toHaveBeenCalledWith([]);
   });
 
   it('takes a supplier out of the order when its rule becomes blocked; the others close up', async () => {
@@ -364,7 +364,7 @@ describe('SourcingRulesDomainService previews', () => {
       SITE,
     );
     expect(move.changes.map((change) => change.supplierId).sort()).toEqual(['A', 'B']);
-    expect(repository.insertRules).not.toHaveBeenCalled();
+    expect(repository.createMany).not.toHaveBeenCalled();
     expect(repository.updateRule).not.toHaveBeenCalled();
   });
 });

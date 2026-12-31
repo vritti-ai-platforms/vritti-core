@@ -10,17 +10,17 @@ export class PaymentPartRefundsDomainRepository extends PrimaryBaseRepository<ty
 
   // Returns every refund of part of a payment
   async findByIntentId(intentId: string): Promise<PaymentPartRefund[]> {
-    return this.model.findMany({ where: { intentId } });
+    return this.query.findMany({ where: { intentId } });
   }
 
   // Returns the refund of part of a payment asked for one thing it paid
   async findByReference(intentId: string, referenceId: string): Promise<PaymentPartRefund | undefined> {
-    return this.model.findFirst({ where: { intentId, referenceId } });
+    return this.query.findFirst({ where: { intentId, referenceId } });
   }
 
   // Returns the refunds a gateway has not settled, the longest untouched first
   async findPending(limit: number): Promise<PaymentPartRefund[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { status: PaymentPartRefundStatusValues.PENDING },
       orderBy: { updatedAt: 'asc' },
       limit,

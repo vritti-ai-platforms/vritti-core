@@ -46,7 +46,7 @@ export class DivisionDomainRepository extends PrimaryBaseRepository<typeof divis
 
   // Finds a division of an organization by its code
   async findByOrgAndCode(orgId: string, code: string): Promise<Division | undefined> {
-    return this.model.findFirst({ where: { organizationId: orgId, code } });
+    return this.query.findFirst({ where: { organizationId: orgId, code } });
   }
 
   // Finds divisions by ids scoped to an organization

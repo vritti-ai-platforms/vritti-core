@@ -34,7 +34,7 @@ export class CustomersDomainRepository extends PrimaryBaseRepository<typeof cust
     distributionChannelId: string,
     partyId: string,
   ): Promise<Customer | undefined> {
-    return this.model.findFirst({ where: { salesOrganizationId, distributionChannelId, partyId } });
+    return this.query.findFirst({ where: { salesOrganizationId, distributionChannelId, partyId } });
   }
 
   // The party a customer is to be, when it exists in this organization

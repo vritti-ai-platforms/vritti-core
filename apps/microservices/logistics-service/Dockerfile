@@ -5,7 +5,7 @@
 # Builder — fetch deps (cached on the lockfile alone), install offline, build
 # via Nx, then emit a self-contained prod bundle with `pnpm deploy`.
 # ============================================================================
-FROM node:20-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /repo
 RUN npm install -g pnpm@12.29.0
 
@@ -33,7 +33,7 @@ RUN pnpm --filter logistics-service deploy --prod --legacy --config.allowUnusedP
 # ============================================================================
 # Production — prod bundle + compiled output, non-root. No install, no compiler.
 # ============================================================================
-FROM node:20-alpine AS production
+FROM node:26-alpine AS production
 WORKDIR /app
 ENV NODE_ENV=production
 RUN apk add --no-cache procps

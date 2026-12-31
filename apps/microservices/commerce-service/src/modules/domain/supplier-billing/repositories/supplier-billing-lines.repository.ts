@@ -24,7 +24,6 @@ import {
   importConsignmentCosts,
   importConsignments,
   inventoryItems,
-  type NewSupplierBillingLine,
   purchaseOrderDeliveryCostReceipts,
   purchaseOrderDeliveryCosts,
   purchaseOrderItemDeliveryCosts,
@@ -189,7 +188,7 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
 
   // Returns the lines of an invoice billed but refused
   findRefused(supplierBillingId: string): Promise<SupplierBillingLine[]> {
-    return this.findMany({ where: { supplierBillingId, isRefused: true } });
+    return this.query.findMany({ where: { supplierBillingId, isRefused: true } });
   }
 
   // What a goods receipt took of a delivery cost, with the order and receipt it is on
@@ -289,12 +288,6 @@ export class SupplierBillingLinesDomainRepository extends PrimaryBaseRepository<
       )
       .limit(1);
     return row;
-  }
-
-  // Inserts many lines in one statement
-  async createMany(rows: NewSupplierBillingLine[]): Promise<void> {
-    if (rows.length === 0) return;
-    await this.db.insert(supplierBillingLines).values(rows);
   }
 
   // Deletes every line of an invoice

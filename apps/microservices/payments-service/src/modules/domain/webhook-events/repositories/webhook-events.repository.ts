@@ -23,7 +23,7 @@ export class WebhookEventsDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Finds the stored copy of a delivery; RLS scopes it to the request's organization
   async findByDedupeKey(gatewayCode: string, dedupeKey: string): Promise<WebhookEvent | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { gatewayCode, dedupeKey },
     });
   }

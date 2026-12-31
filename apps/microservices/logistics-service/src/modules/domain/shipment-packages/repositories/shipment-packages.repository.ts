@@ -1,18 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, inArray, type SQL } from '@vritti/api-sdk/drizzle-orm';
-import { type NewShipmentPackage, type ShipmentPackage, shipmentPackages } from '@/db/schema';
+import { type ShipmentPackage, shipmentPackages } from '@/db/schema';
 
 @Injectable()
 export class ShipmentPackagesDomainRepository extends PrimaryBaseRepository<typeof shipmentPackages> {
   constructor(database: PrimaryDatabaseService) {
     super(database, shipmentPackages);
-  }
-
-  // Inserts a shipment's packages in one statement
-  async createMany(rows: NewShipmentPackage[]): Promise<ShipmentPackage[]> {
-    if (rows.length === 0) return [];
-    return (await this.db.insert(shipmentPackages).values(rows).returning()) as ShipmentPackage[];
   }
 
   // The packages of several shipments in one read, each shipment's in the order the caller numbered them

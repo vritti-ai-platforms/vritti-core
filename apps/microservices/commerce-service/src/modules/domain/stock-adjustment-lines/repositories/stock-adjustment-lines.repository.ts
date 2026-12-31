@@ -137,10 +137,10 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
     locationId: string;
     uomId: string;
   }): Promise<{ id: string } | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: {
         stockAdjustmentId: params.adjustmentId,
-        stockAdjustmentLotId: params.stockAdjustmentLotId ?? undefined,
+        stockAdjustmentLotId: params.stockAdjustmentLotId ?? { isNull: true },
         locationId: params.locationId,
         uomId: params.uomId,
       },
@@ -148,7 +148,7 @@ export class StockAdjustmentLinesDomainRepository extends PrimaryBaseRepository<
   }
 
   async findByAdjustmentIdAndQuantId(adjustmentId: string, quantId: string): Promise<{ id: string } | undefined> {
-    return this.model.findFirst({ where: { stockAdjustmentId: adjustmentId, quantId } });
+    return this.query.findFirst({ where: { stockAdjustmentId: adjustmentId, quantId } });
   }
 
   // Returns what a draft lot of the adjustment was measured at with what its lines hold, leaving out one line when given

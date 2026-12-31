@@ -13,6 +13,11 @@ export interface CommerceActivityToRecord<TType extends CommerceActivitySubjectT
   actor?: ActivityActor;
 }
 
+// One of any type of record, so a call may record several types together
+export type AnyCommerceActivityToRecord = {
+  [TType in CommerceActivitySubjectType]: CommerceActivityToRecord<TType>;
+}[CommerceActivitySubjectType];
+
 @Injectable()
 export class ActivitiesDomainService {
   constructor(private readonly activityLog: ActivityLogService) {}
@@ -26,8 +31,8 @@ export class ActivitiesDomainService {
     return this.activityLog.record(subject, entry, actor);
   }
 
-  // Records what was done to several records of one type in one statement, in the caller's transaction
-  recordMany<TType extends CommerceActivitySubjectType>(activities: CommerceActivityToRecord<TType>[]): Promise<void> {
+  // Records what was done to several records in one statement, in the caller's transaction
+  recordMany(activities: AnyCommerceActivityToRecord[]): Promise<void> {
     return this.activityLog.recordMany(activities);
   }
 }

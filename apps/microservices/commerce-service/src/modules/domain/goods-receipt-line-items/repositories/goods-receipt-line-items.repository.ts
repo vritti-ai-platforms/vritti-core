@@ -35,7 +35,7 @@ export class GoodsReceiptLineItemsDomainRepository extends PrimaryBaseRepository
 
   // Loads a serial of the given line
   findOnLine(lineId: string, lineItemId: string): Promise<GoodsReceiptLineItem | undefined> {
-    return this.findOne({ id: lineItemId, goodsReceiptLineId: lineId });
+    return this.query.findFirst({ where: { id: lineItemId, goodsReceiptLineId: lineId } });
   }
 
   // Counts the serials registered on a line

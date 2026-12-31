@@ -28,10 +28,12 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
 
   // The party's cart with a sales organization through one channel, if they have one
   findByParty(scope: CartKey, partyId: string): Promise<Cart | undefined> {
-    return this.findOne({
-      salesOrganizationId: scope.salesOrganizationId,
-      distributionChannelId: scope.distributionChannelId,
-      partyId,
+    return this.query.findFirst({
+      where: {
+        salesOrganizationId: scope.salesOrganizationId,
+        distributionChannelId: scope.distributionChannelId,
+        partyId,
+      },
     });
   }
 
@@ -163,7 +165,7 @@ export class CartsDomainRepository extends PrimaryBaseRepository<typeof carts> {
 
   // Every cart a person holds that this workspace can reach
   findAllByParty(partyId: string): Promise<Cart[]> {
-    return this.model.findMany({ where: { partyId } });
+    return this.query.findMany({ where: { partyId } });
   }
 
   private detailSelection() {

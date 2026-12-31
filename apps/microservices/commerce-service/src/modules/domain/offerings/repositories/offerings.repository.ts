@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PrimaryBaseRepository, PrimaryDatabaseService, type TypedDrizzleClient } from '@vritti/api-sdk/database';
+import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, notExists, or, type SQL, sql } from '@vritti/api-sdk/drizzle-orm';
 import { NotFoundException } from '@vritti/api-sdk/exceptions';
 import {
@@ -198,12 +198,8 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
   }
 
   // Applies a fulfilment type to every variant of an offering except those carrying their own override
-  async applyFulfilmentToVariants(
-    offeringId: string,
-    fulfilmentType: FulfilmentType,
-    tx?: TypedDrizzleClient,
-  ): Promise<number> {
-    const rows = await (tx ?? this.db)
+  async applyFulfilmentToVariants(offeringId: string, fulfilmentType: FulfilmentType): Promise<number> {
+    const rows = await this.db
       .update(offeringVariants)
       .set({ fulfilmentType })
       .where(and(eq(offeringVariants.offeringId, offeringId), eq(offeringVariants.isFulfilmentOverridden, false)))
@@ -212,8 +208,8 @@ export class OfferingsDomainRepository extends PrimaryBaseRepository<typeof offe
   }
 
   // Applies a tax class to every variant of an offering except those carrying their own override
-  async applyTaxClassToVariants(offeringId: string, taxClassId: string, tx?: TypedDrizzleClient): Promise<number> {
-    const rows = await (tx ?? this.db)
+  async applyTaxClassToVariants(offeringId: string, taxClassId: string): Promise<number> {
+    const rows = await this.db
       .update(offeringVariants)
       .set({ taxClassId })
       .where(and(eq(offeringVariants.offeringId, offeringId), eq(offeringVariants.isTaxClassOverridden, false)))

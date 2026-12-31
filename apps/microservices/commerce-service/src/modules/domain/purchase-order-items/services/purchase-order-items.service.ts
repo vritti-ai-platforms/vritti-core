@@ -257,7 +257,7 @@ export class PurchaseOrderItemsDomainService {
     for (const line of lines) {
       for (const scheduleLine of line.scheduleLines) this.assertDeliveryNotBeforeOrder(po, scheduleLine.deliveryDate);
     }
-    const existing = await this.repository.findMany({ where: { purchaseOrderId: po.id } });
+    const existing = await this.repository.query.findMany({ where: { purchaseOrderId: po.id } });
     const lineByKey = new Map(existing.map((line) => [this.lineKey(line), line]));
     const touched = new Map<string, PurchaseOrderItem>();
     const grownIds = new Set<string>();

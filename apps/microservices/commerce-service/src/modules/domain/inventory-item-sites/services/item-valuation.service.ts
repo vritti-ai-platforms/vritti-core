@@ -82,7 +82,7 @@ export class ItemValuationDomainService {
       priceControl: dto.priceControl,
       valuedPerBatch: dto.valuedPerBatch,
     });
-    await this.repository.addChange({
+    await this.repository.create({
       legalEntityId: siteItem.legalEntityId,
       siteId: siteItem.siteId,
       inventoryItemSiteId: siteItem.id,
@@ -198,7 +198,7 @@ export class ItemValuationDomainService {
         stockValue: outcome.valueAfter,
       });
     }
-    await this.repository.addChange({
+    await this.repository.create({
       legalEntityId: siteItem.legalEntityId,
       siteId: siteItem.siteId,
       inventoryItemSiteId: siteItem.id,

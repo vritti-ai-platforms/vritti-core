@@ -18,7 +18,6 @@ import {
   itemOnHandAtSite,
   itemStockAtSite,
   itemStockValueAtSite,
-  type NewPurchaseItem,
   PurchaseApprovalStatusValues,
   type PurchaseItem,
   type PurchaseItemDocumentType,
@@ -306,7 +305,7 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
 
   // Loads the item line of an inventory item for a site on a purchase
   findForInventoryItem(purchaseId: string, siteId: string, inventoryItemId: string): Promise<PurchaseItem | undefined> {
-    return this.findOne({ purchaseId, siteId, inventoryItemId });
+    return this.query.findFirst({ where: { purchaseId, siteId, inventoryItemId } });
   }
 
   // Returns which of the items the purchase already holds for the site
@@ -340,11 +339,6 @@ export class PurchaseItemsDomainRepository extends PrimaryBaseRepository<typeof 
   // Deletes the given items of a purchase in one statement
   deleteManyOnPurchase(purchaseId: string, itemIds: string[]): Promise<{ count: number }> {
     return this.deleteMany(and(eq(purchaseItems.purchaseId, purchaseId), inArray(purchaseItems.id, itemIds)) as SQL);
-  }
-
-  // Inserts many purchase items in one statement; returns the rows written
-  createMany(rows: NewPurchaseItem[]): Promise<PurchaseItem[]> {
-    return this.db.insert(purchaseItems).values(rows).returning();
   }
 
   // Returns one page of a purchase's items with how far each has got, its category, the suppliers it is allocated to and

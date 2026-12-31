@@ -21,7 +21,7 @@ export class SessionRepository extends PrimaryBaseRepository<typeof sessions> {
   }
 
   // Custom query methods below
-  // Base methods inherited: create(), findById(), update(), delete(), findMany(), findOne()
+  // Inherited: query.findFirst(), query.findMany(), create(), findById(), update(), delete()
 }
 ```
 
@@ -40,7 +40,7 @@ groupId, additionals and sort — and spread `selectPageOptions(query)` for the 
 
 ## Do not reimplement a base method
 
-`PrimaryBaseRepository` already provides `create`, `findById`, `findOne`, `findMany`,
+`PrimaryBaseRepository` already provides `query` (`findFirst`, `findMany`), `create`, `createMany`, `findById`,
 `findAllAndCount`, `update`, `updateMany`, `delete`, `deleteMany`, `count`, `exists`, `transaction`
 and `findForSelect`. A wrapper that only forwards to `this.db.insert(...).values(data).returning()`
 is the base `create()` written again by hand — delete it and call the base.
@@ -140,8 +140,7 @@ predicate. The database still has the final say on any key whose conflicting row
 ## Naming
 
 - The lookup by primary key is `findById` — never `findByOwned`, `findOwnedById`, `getById`.
-- Plural by key list is `findByIds`. Do **not** call it `findMany` — that collides with the base
-  method's signature and fails to compile.
+- Plural by key list is `findByIds`, not `findMany`, which is what `query` offers.
 - Cross-table reads live in the repository of the domain that needs them. A domain module never
   injects another domain's repository or module (`domain-modules-no-cross-import`).
 

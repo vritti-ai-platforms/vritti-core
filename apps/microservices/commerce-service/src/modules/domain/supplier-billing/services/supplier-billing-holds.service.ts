@@ -58,7 +58,7 @@ export class SupplierBillingHoldsDomainService {
     const existing = await this.repository.findByInvoice(supplierBillingId);
     const { inserts, updates } = this.plan(supplierBillingId, existing, this.evaluate(invoice, lines, leCurrencyCode));
 
-    await this.repository.insertMany(inserts);
+    await this.repository.createMany(inserts);
     for (const update of updates) await this.repository.update(update.id, update.changes);
     const openHoldCount = await this.repository.countOpenBlocking(supplierBillingId);
     await this.invoicesRepository.setOpenHoldCount(supplierBillingId, openHoldCount);

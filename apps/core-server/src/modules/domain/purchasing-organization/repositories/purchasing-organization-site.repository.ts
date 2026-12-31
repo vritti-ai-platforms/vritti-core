@@ -47,7 +47,7 @@ export class PurchasingOrganizationSiteDomainRepository extends PrimaryBaseRepos
 
   // Lists every site membership of the organization's purchasing organizations
   async findByOrg(orgId: string): Promise<PurchasingOrganizationSite[]> {
-    return this.model.findMany({ where: { organizationId: orgId } });
+    return this.query.findMany({ where: { organizationId: orgId } });
   }
 
   // Finds a site's membership in a purchasing organization
@@ -55,12 +55,12 @@ export class PurchasingOrganizationSiteDomainRepository extends PrimaryBaseRepos
     purchasingOrganizationId: string,
     siteId: string,
   ): Promise<PurchasingOrganizationSite | undefined> {
-    return this.model.findFirst({ where: { purchasingOrganizationId, siteId } });
+    return this.query.findFirst({ where: { purchasingOrganizationId, siteId } });
   }
 
   // Finds the membership that makes a purchasing organization the site's standard one
   async findStandardForSite(siteId: string): Promise<PurchasingOrganizationSite | undefined> {
-    return this.model.findFirst({ where: { siteId, isStandard: true } });
+    return this.query.findFirst({ where: { siteId, isStandard: true } });
   }
 
   // Counts a site's memberships in purchasing organizations other than the given one

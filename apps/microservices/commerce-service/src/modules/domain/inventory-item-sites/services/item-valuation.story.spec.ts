@@ -27,7 +27,7 @@ function siteOf(valuedPerBatch: boolean) {
     setValuation: jest.fn(async (_id: string, valuation: { valuationPrice: bigint; stockValue: bigint }) => {
       Object.assign(siteItem, valuation);
     }),
-    addChange: jest.fn(),
+    create: jest.fn(),
   };
   return {
     service: new ItemValuationDomainService(repository as unknown as ItemValuationDomainRepository),

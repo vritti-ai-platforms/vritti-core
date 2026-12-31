@@ -28,8 +28,8 @@ import { SalesOrgContextResolverService } from '@/context/sales-org-context/sale
 import { SiteContextModule } from '@/context/site-context/site-context.module';
 import { SiteContextResolverService } from '@/context/site-context/site-context-resolver.service';
 import * as schema from '@/db/schema';
-import { relations } from '@/db/schema';
 import { DB_SCHEMA } from '@/db/schema/core-schema';
+import { relations } from '@/db/schema/relations';
 import { MediaApiModule } from '@/modules/core-api/media/media-api.module';
 import { OwnerNamesModule } from '@/owner-names/owner-names.module';
 import { requestCaller } from '@/rbac/permission-caller';

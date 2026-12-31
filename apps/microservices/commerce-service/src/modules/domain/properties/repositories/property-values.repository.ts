@@ -1,13 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrimaryBaseRepository, PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, eq, getColumns, inArray, sql } from '@vritti/api-sdk/drizzle-orm';
-import {
-  type NewPropertyValue,
-  offeringPropertyValues,
-  offeringVariantPropertyValues,
-  type PropertyValue,
-  propertyValues,
-} from '@/db/schema';
+import { offeringPropertyValues, offeringVariantPropertyValues, type PropertyValue, propertyValues } from '@/db/schema';
 import type { PropertyValueSource } from '../dto/entity/property.dto';
 
 @Injectable()
@@ -41,11 +35,6 @@ export class PropertyValuesDomainRepository extends PrimaryBaseRepository<typeof
       .from(propertyValues)
       .where(and(eq(propertyValues.propertyId, propertyId), inArray(propertyValues.id, ids)));
     return rows.map((row) => row.id);
-  }
-
-  async createValues(rows: NewPropertyValue[]): Promise<PropertyValue[]> {
-    if (rows.length === 0) return [];
-    return this.db.insert(propertyValues).values(rows).returning();
   }
 
   async updateValue(id: string, data: Partial<Pick<PropertyValue, 'code' | 'value' | 'sortOrder'>>): Promise<void> {

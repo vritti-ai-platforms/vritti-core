@@ -14,7 +14,7 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
 
   // Resolves a presented client id. The hot path on every signed app request
   async findByClientId(clientId: string): Promise<App | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { clientId },
     });
   }
@@ -43,7 +43,7 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
 
   // Every app an organization owns, newest first
   async findAllByOrg(organizationId: string): Promise<App[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { organizationId },
       orderBy: { createdAt: 'desc' },
     });
@@ -51,7 +51,7 @@ export class AppDomainRepository extends PrimaryBaseRepository<typeof apps> {
 
   // Scoped by org as well as id on purpose: the caller supplies both, and matching on id alone would let one organization address another's app
   async findByIdInOrg(id: string, organizationId: string): Promise<App | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { id, organizationId },
     });
   }

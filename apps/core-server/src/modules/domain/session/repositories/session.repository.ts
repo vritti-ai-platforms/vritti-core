@@ -11,14 +11,14 @@ export class SessionDomainRepository extends PrimaryBaseRepository<typeof sessio
 
   // Finds a session by the hashed access token
   async findByAccessTokenHash(accessTokenHash: string): Promise<Session | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { accessTokenHash },
     });
   }
 
   // Finds a session by the hashed refresh token
   async findByRefreshTokenHash(refreshTokenHash: string): Promise<Session | undefined> {
-    return this.model.findFirst({
+    return this.query.findFirst({
       where: { refreshTokenHash },
     });
   }
@@ -42,7 +42,7 @@ export class SessionDomainRepository extends PrimaryBaseRepository<typeof sessio
 
   // Finds all sessions for a user ordered by most recent first
   async findAllByUserId(userId: string): Promise<Session[]> {
-    return this.model.findMany({
+    return this.query.findMany({
       where: { userId },
       orderBy: { createdAt: 'desc' },
     });

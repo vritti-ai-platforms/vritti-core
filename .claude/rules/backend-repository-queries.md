@@ -1,15 +1,15 @@
 # Backend Repository Query Pattern
 
-Repositories extend `PrimaryBaseRepository` or `TenantBaseRepository` which provide two query interfaces:
-- `this.model` - Clean Drizzle ORM model methods
-- `this.db` - Low-level Drizzle query builder
+Repositories extend `PrimaryBaseRepository`, which provides two query interfaces:
+- `query` - Drizzle's relational query of the repository's own table (`findFirst`, `findMany`), typed, and usable from outside
+- `this.db` - Drizzle's query builder, inside the repository only
 
-## Rule: Prefer this.model first, use this.db only when necessary
+## Rule: Prefer this.query first, use this.db only when necessary
 
 ```typescript
-// GOOD - Use this.model for simple equality lookups
+// GOOD - Use this.query for simple equality lookups
 async findByUserIdAndChannel(userId: string, channel: VerificationChannel): Promise<Verification | undefined> {
-  return this.model.findFirst({
+  return this.query.findFirst({
     where: { userId, channel },
   });
 }
@@ -45,10 +45,10 @@ async incrementAttempts(id: string): Promise<Verification> {
 
 ## When to use each
 
-### Use this.model for:
+### Use this.query for:
 - Simple equality lookups: `where: { field: value }`
 - Multiple field equality: `where: { field1: value1, field2: value2 }`
-- CRUD operations: `create()`, `update()`, `delete()`, `findMany()`
+- CRUD operations: `create()`, `update()`, `delete()`
 - Basic queries without complex logic
 
 ### Use this.db for:
@@ -61,7 +61,7 @@ async incrementAttempts(id: string): Promise<Verification> {
 
 ## Benefits
 
-- **Cleaner code** - `this.model` methods are more concise for simple cases
+- **Cleaner code** - `this.query` methods are more concise for simple cases
 - **Type safety** - Both interfaces provide full TypeScript types
 - **Consistency** - Use the simplest tool for the job
 - **Performance** - No difference, both use Drizzle under the hood

@@ -32,7 +32,7 @@ export class OfferingBomDomainService {
 
     await this.assertQuantitiesFit([{ uomId: data.uomId, quantity: data.quantity, field: 'quantity' }]);
     await this.repository.assertLineFree(data.variantId, data.inventoryItemId, data.uomId, variant.code);
-    await this.repository.insertLine({
+    await this.repository.create({
       variantId: data.variantId,
       inventoryItemId: data.inventoryItemId,
       quantity: data.quantity,

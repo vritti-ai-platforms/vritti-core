@@ -466,7 +466,7 @@ export class SupplierQuotationsDomainRepository extends PrimaryBaseRepository<ty
   }
 
   async findByNumber(supplierId: string, quotationNumber: string): Promise<SupplierQuotation | undefined> {
-    return this.model.findFirst({ where: { supplierId, quotationNumber } }) as Promise<SupplierQuotation | undefined>;
+    return this.query.findFirst({ where: { supplierId, quotationNumber } }) as Promise<SupplierQuotation | undefined>;
   }
 
   // Returns a quotation's lines with the item's name, the unit's symbol, the supplier's currency and the item's recorded

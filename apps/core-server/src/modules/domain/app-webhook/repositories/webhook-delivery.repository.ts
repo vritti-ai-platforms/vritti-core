@@ -50,7 +50,7 @@ export class WebhookDeliveryDomainRepository extends PrimaryBaseRepository<typeo
 
   // One delivery, only when it belongs to the app in the organization
   async findForApp(organizationId: string, appId: string, id: string): Promise<WebhookDelivery | undefined> {
-    return this.model.findFirst({ where: { id, organizationId, appId } });
+    return this.query.findFirst({ where: { id, organizationId, appId } });
   }
 
   // Requeues a delivery for an immediate first attempt, unless it is PENDING with its next attempt still ahead — leased

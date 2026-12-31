@@ -15,7 +15,6 @@ import {
   inventoryItemLots,
   inventoryItemQuants,
   inventoryItems,
-  type NewInboundDeliveryLine,
   type NewInboundDeliveryLineQuant,
   type PurchaseOrderReceiptStatus,
   type PurchaseOrderStatus,
@@ -212,10 +211,6 @@ export class InboundDeliveryLinesDomainRepository extends PrimaryBaseRepository<
       ...lot,
       size: uomId === null ? null : { uomId, uomQty, primaryUomQty },
     }));
-  }
-
-  insertMany(rows: NewInboundDeliveryLine[]): Promise<InboundDeliveryLine[]> {
-    return this.db.insert(inboundDeliveryLines).values(rows).returning();
   }
 
   // Selects a line with its PO line and unit, the PO line's primary counters, what is accepted against the delivery, what the PO line has left to put on an inbound delivery and how many receipt items count it
