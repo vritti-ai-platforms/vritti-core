@@ -1,10 +1,7 @@
 {
   "name": "core-server-e2e",
   "projectType": "application",
-  "implicitDependencies": [
-    "vritti-core-server",
-    "commerce-service"
-  ],
+  "implicitDependencies": ["vritti-core-server", "commerce-service"],
   "targets": {
     "e2e": {
       "executor": "nx:run-commands",
@@ -23,6 +20,10 @@
             "@vritti/workspace-scope"
           ],
           "target": "build"
+        },
+        {
+          "projects": ["commerce-ma"],
+          "target": "codegen"
         }
       ]
     }
