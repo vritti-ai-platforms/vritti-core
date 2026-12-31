@@ -285,7 +285,7 @@ export class LeEntityDetailsGatewayController {
 
   // Activates or retires a bank account of the legal entity
   @Patch('bank-accounts/:accountId/active')
-  @RequirePermission(LE_ENTITY_DETAILS.bankAccounts.edit)
+  @RequirePermission(LE_ENTITY_DETAILS.bankAccounts.toggle)
   @ApiSetLegalEntityBankAccountActive()
   setBankAccountActive(
     @Param('accountId', new ParseUUIDPipe()) accountId: string,
@@ -297,7 +297,7 @@ export class LeEntityDetailsGatewayController {
 
   // Activates or retires a tax registration of the legal entity
   @Patch('registrations/:regId/active')
-  @RequirePermission(LE_ENTITY_DETAILS.taxRegistrations.edit)
+  @RequirePermission(LE_ENTITY_DETAILS.taxRegistrations.toggle)
   @ApiSetLegalEntityRegistrationActive()
   setRegistrationActive(
     @Param('regId', new ParseUUIDPipe()) regId: string,

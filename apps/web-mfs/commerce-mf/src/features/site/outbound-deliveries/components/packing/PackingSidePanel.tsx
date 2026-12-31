@@ -19,6 +19,8 @@ import { PackageCard } from './PackageCard';
 interface PackingSidePanelProps {
   pickList: OutboundDeliveryPickList | undefined;
   isLoading: boolean;
+  isError: boolean;
+  onRetry: () => unknown;
   view: string | null;
   onView: (packageId: string | null) => void;
   target: OutboundDeliveryPackage | null;
@@ -37,7 +39,15 @@ const PanelSection: React.FC<{ title: string; description: string }> = ({ title,
 
 // The packing side panel: the pick list as one Not packed card, then a card per package, then legacy delivery packaging
 // read-only, with the units packed and the charged weight at the foot. A card opens its view on the right
-export const PackingSidePanel: React.FC<PackingSidePanelProps> = ({ pickList, isLoading, view, onView, target }) => {
+export const PackingSidePanel: React.FC<PackingSidePanelProps> = ({
+  pickList,
+  isLoading,
+  isError,
+  onRetry,
+  view,
+  onView,
+  target,
+}) => {
   const fmt = useFormatters();
   const lines = pickList?.lines ?? [];
   const packages = pickList?.packages ?? [];
@@ -47,7 +57,15 @@ export const PackingSidePanel: React.FC<PackingSidePanelProps> = ({ pickList, is
   const charged = sealedChargedGrams(packages);
 
   return (
-    <PageContentPanel className="w-80" contentClassName="flex flex-col" isLoading={isLoading}>
+    <PageContentPanel
+      className="w-80"
+      contentClassName="flex flex-col"
+      isLoading={isLoading}
+      isError={isError}
+      errorTitle="Couldn't load the pick list"
+      onRetry={onRetry}
+      isEmpty={!pickList}
+    >
       <div className="min-h-0 flex-1 overflow-auto">
         <PanelSection
           title="Pick list"

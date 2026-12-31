@@ -49,7 +49,8 @@ export const LocationsPage = () => {
         className="max-w-3xl"
         content={(close) => (
           <AddLocationDialog
-            onSuccess={() => {
+            onSuccess={(id) => {
+              setSelectedId(id);
               queryClient.invalidateQueries({ queryKey: LOCATIONS_KEY });
               close();
             }}

@@ -116,7 +116,7 @@ export const StockValuationPage = () => {
       size="sm"
       startAdornment={<Calculator className="size-4" />}
       onClick={runDialog.open}
-      permission={LE_STOCK_VALUATION.add}
+      permission={LE_STOCK_VALUATION.runs.add}
     >
       Value Stock
     </Button>
@@ -142,7 +142,7 @@ export const StockValuationPage = () => {
             size="sm"
             startAdornment={<Pencil className="size-4" />}
             onClick={settingsDialog.open}
-            permission={LE_STOCK_VALUATION.edit}
+            permission={LE_STOCK_VALUATION.settings.edit}
             disabled={!settings}
           >
             Edit

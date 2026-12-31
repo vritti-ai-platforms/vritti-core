@@ -42,11 +42,20 @@ export const PackingStep = ({ delivery, actions, editable = false }: PackingStep
       <PackingSidePanel
         pickList={pickList}
         isLoading={pickListQuery.isLoading}
+        isError={pickListQuery.isError}
+        onRetry={pickListQuery.refetch}
         view={opened?.id ?? null}
         onView={setView}
         target={target}
       />
-      <PageContentDetails className="flex flex-col gap-4" isLoading={pickListQuery.isLoading} isEmpty={!pickList}>
+      <PageContentDetails
+        className="flex flex-col gap-4"
+        isLoading={pickListQuery.isLoading}
+        isError={pickListQuery.isError}
+        errorTitle="Couldn't load the pick list"
+        onRetry={pickListQuery.refetch}
+        isEmpty={!pickList}
+      >
         {pickList &&
           (opened ? (
             <PermissionGate

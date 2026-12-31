@@ -18,7 +18,7 @@ const screens: ReadonlyArray<PushScreenConfig<UomRoute>> = [
         searchable
         searchPlaceholder="Search measures"
         createLabel="Add measure"
-        createPermission={ORG_UOM.dim.add}
+        createPermission={ORG_UOM.measures.add}
       />
     ),
   },

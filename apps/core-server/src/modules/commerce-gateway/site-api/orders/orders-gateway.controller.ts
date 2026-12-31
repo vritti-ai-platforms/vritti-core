@@ -91,7 +91,7 @@ export class OrdersGatewayController {
 
   // Cancels the order, calling off its deliveries still at the site, or takes back what its customer returns
   @Post(':id/status')
-  @RequirePermission(SITE_ORDERS.edit)
+  @RequirePermission(SITE_ORDERS.cancel)
   @HttpCode(HttpStatus.OK)
   updateStatus(@Param('id') id: string, @Body() dto: UpdateOrderStatusDto): Promise<OrderResponseDto> {
     this.logger.log(`POST /commerce-api/site/orders/${id}/status`);
@@ -145,7 +145,7 @@ export class OrdersGatewayController {
 
   // Pauses an order that has not been handed over
   @Post(':id/hold')
-  @RequirePermission(SITE_ORDERS.edit)
+  @RequirePermission(SITE_ORDERS.hold)
   @HttpCode(HttpStatus.OK)
   hold(@Param('id') id: string, @Body() dto: HoldOrderDto): Promise<OrderResponseDto> {
     return this.ordersGatewayService.hold(id, dto);
@@ -153,7 +153,7 @@ export class OrdersGatewayController {
 
   // Lifts the hold on an order
   @Post(':id/hold/release')
-  @RequirePermission(SITE_ORDERS.edit)
+  @RequirePermission(SITE_ORDERS.hold)
   @HttpCode(HttpStatus.OK)
   releaseHold(@Param('id') id: string): Promise<OrderResponseDto> {
     return this.ordersGatewayService.releaseHold(id);

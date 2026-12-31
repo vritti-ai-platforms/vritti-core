@@ -140,9 +140,8 @@ export const QuotationPostingTab = ({ quotation }: { quotation: QuotationDetail 
         mode="tab"
         permission={PO_QUOTATIONS.view}
         searchConfig={{ columns: [{ id: 'inventoryItemName', label: 'Item' }] }}
-        filters={[
+        contextBar={
           <SelectFilter
-            key="kind"
             name="kind"
             label="Type"
             multiple
@@ -150,7 +149,11 @@ export const QuotationPostingTab = ({ quotation }: { quotation: QuotationDetail 
               label: QUOTATION_POSTING_CHANGE_LABELS[kind],
               value: kind,
             }))}
-          />,
+            placeholder="All"
+            mode="context"
+          />
+        }
+        filters={[
           ...(quotation.postedSites.length > 0
             ? [
                 <SelectFilter

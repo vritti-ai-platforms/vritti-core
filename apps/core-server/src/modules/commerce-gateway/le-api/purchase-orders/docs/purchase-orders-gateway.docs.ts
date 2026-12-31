@@ -18,7 +18,6 @@ import { SetPurchaseOrderItemControlsDto } from '@commerce/purchase-orders/dto/r
 import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
-import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import { LePurchaseOrderDetailResponseDto } from '@commerce/purchase-orders/dto/response/le-purchase-order-detail-response.dto';
@@ -425,20 +424,24 @@ export function ApiCompleteDelivery() {
   );
 }
 
-export function ApiUpdateStatus() {
+export function ApiConfirmPurchaseOrder() {
+  return applyDecorators(
+    ApiOperation({ summary: 'Confirm a purchase order', description: 'Confirms an order that was sent.' }),
+    ApiParam({ name: 'id', description: 'Purchase order ID' }),
+    ApiResponse({ status: 200, description: 'Purchase order confirmed.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The order cannot be confirmed from its current status.' }),
+  );
+}
+
+export function ApiCancelPurchaseOrder() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Update the status of a purchase order',
-      description:
-        'Moves the order along its manual workflow: a draft, pending or approved order is cancelled, a sent order confirmed or cancelled, a confirmed order cancelled while nothing is received. Sending goes through send and its approval, delivery completion through complete-delivery.',
+      summary: 'Cancel a purchase order',
+      description: 'Cancels an order that is not delivery completed, while nothing is received against it.',
     }),
     ApiParam({ name: 'id', description: 'Purchase order ID' }),
-    ApiBody({ type: UpdatePurchaseOrderStatusDto }),
-    ApiResponse({ status: 200, description: 'Status updated.', type: SuccessResponseDto }),
-    ApiResponse({
-      status: 400,
-      description: 'The order cannot move to that status, or it cannot be cancelled once anything is received.',
-    }),
+    ApiResponse({ status: 200, description: 'Purchase order cancelled.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'The order cannot be cancelled once anything is received.' }),
   );
 }
 

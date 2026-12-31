@@ -29,7 +29,6 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
   canAllocate,
   allocateTip,
 }) => {
-  const { permissions } = binding;
   const { quotations } = binding.processing;
   const fmt = useFormatters();
   const navigate = useNavigate();
@@ -117,7 +116,7 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
                   id: 'use',
                   icon: CheckCheck,
                   label: 'Use Quote',
-                  permission: permissions.edit,
+                  permission: binding.processing.permissions.allocate,
                   disabled: !canAllocate || !quote.isPosted || !quote.isAllowed || isFullyAllocated,
                   disabledTip: !canAllocate
                     ? allocateTip
@@ -160,7 +159,7 @@ export const PurchaseItemQuotesTab: React.FC<PurchaseItemQuotesTabProps> = ({
       fmt,
       quotations,
       item.primaryUomSymbol,
-      permissions.edit,
+      binding.processing.permissions.allocate,
       canAllocate,
       allocateTip,
       isFullyAllocated,

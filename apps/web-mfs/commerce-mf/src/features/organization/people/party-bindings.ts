@@ -79,7 +79,7 @@ export const personBindings: {
   },
   registrations: {
     eInvoicing: false,
-    permissions: ORG_PEOPLE.registrations,
+    permissions: ORG_PEOPLE.taxRegistrations,
     slug: (id) => `commerce-org-person-${id}-registrations`,
     queryKey: PERSON_REGISTRATIONS_TABLE_KEY,
     emptyDescription: "Record this person's tax registration numbers per jurisdiction.",

@@ -59,7 +59,7 @@ export const OutboundDeliveryDetailPage = () => {
             <Button
               size="sm"
               variant="destructive"
-              permission={SITE_OUTBOUND_DELIVERIES.edit}
+              permission={SITE_OUTBOUND_DELIVERIES.takeBack}
               disabled={takeBackTip !== undefined}
               disabledTip={takeBackTip}
               startAdornment={<Undo2 className="size-4" />}

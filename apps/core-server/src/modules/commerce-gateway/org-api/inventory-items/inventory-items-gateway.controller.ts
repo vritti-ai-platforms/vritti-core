@@ -66,7 +66,7 @@ export class InventoryItemsGatewayController {
   // Creates a UOM conversion override for an inventory item
   @Post(':id/uom-conversions')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_INVENTORY_ITEMS.conversions.add)
+  @RequirePermission(ORG_INVENTORY_ITEMS.uomConversions.add)
   createUomConversion(
     @Param('id') id: string,
     @Body() dto: CreateInventoryItemUomConversionDto,
@@ -106,7 +106,7 @@ export class InventoryItemsGatewayController {
 
   // Updates a UOM conversion override
   @Patch(':id/uom-conversions/:conversionId')
-  @RequirePermission(ORG_INVENTORY_ITEMS.conversions.edit)
+  @RequirePermission(ORG_INVENTORY_ITEMS.uomConversions.edit)
   updateUomConversion(
     @Param('id') id: string,
     @Param('conversionId') conversionId: string,
@@ -167,7 +167,7 @@ export class InventoryItemsGatewayController {
 
   // Returns paginated UOM conversion overrides for an inventory item
   @Get(':id/uom-conversions/table')
-  @RequirePermission(ORG_INVENTORY_ITEMS.conversions.view)
+  @RequirePermission(ORG_INVENTORY_ITEMS.uomConversions.view)
   getUomConversionsTable(@Param('id') id: string, @UserId() userId: string) {
     this.logger.log(`GET /commerce-api/org/inventory-items/${id}/uom-conversions/table`);
     return this.service.findUomConversionsForTable(id, userId);
@@ -217,7 +217,7 @@ export class InventoryItemsGatewayController {
 
   // Deletes a UOM conversion override
   @Delete(':id/uom-conversions/:conversionId')
-  @RequirePermission(ORG_INVENTORY_ITEMS.conversions.delete)
+  @RequirePermission(ORG_INVENTORY_ITEMS.uomConversions.delete)
   deleteUomConversion(
     @Param('id') id: string,
     @Param('conversionId') conversionId: string,

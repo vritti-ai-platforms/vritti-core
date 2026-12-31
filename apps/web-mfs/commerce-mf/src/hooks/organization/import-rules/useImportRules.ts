@@ -80,7 +80,7 @@ export function useImportTariffsTable() {
 
 // Fetches the countries' customs value rules; self-gates on their view permission
 export function useImportValueRulesTable() {
-  const { available } = usePermission(ORG_IMPORT_RULES.valueRules.view);
+  const { available } = usePermission(ORG_IMPORT_RULES.customsValue.view);
   return useQuery<ImportValueRulesTableResponse, AxiosError>({
     queryKey: IMPORT_VALUE_RULES_TABLE_KEY,
     queryFn: getImportValueRulesTable,

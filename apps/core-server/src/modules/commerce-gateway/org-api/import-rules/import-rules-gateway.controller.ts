@@ -65,7 +65,7 @@ export class ImportRulesGatewayController {
   // Adds a duty, import tax or fee a country charges on imports
   @Post('charges')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_IMPORT_RULES.add)
+  @RequirePermission(ORG_IMPORT_RULES.charges.add)
   @ApiCreateImportCharge()
   createCharge(@Body() dto: CreateImportChargeDto): Promise<CreateResponseDto<{ id: string; code: string }>> {
     this.logger.log('POST /commerce-api/org/import-rules/charges');
@@ -85,7 +85,7 @@ export class ImportRulesGatewayController {
   // Sets what a country counts in the value it charges import duty on
   @Post('value-rules')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_IMPORT_RULES.valueRules.add)
+  @RequirePermission(ORG_IMPORT_RULES.customsValue.add)
   @ApiCreateImportValueRule()
   createValueRule(@Body() dto: CreateImportValueRuleDto): Promise<CreateResponseDto<{ id: string }>> {
     this.logger.log('POST /commerce-api/org/import-rules/value-rules');
@@ -94,7 +94,7 @@ export class ImportRulesGatewayController {
 
   // Changes how an import charge is worked out
   @Patch('charges/:id')
-  @RequirePermission(ORG_IMPORT_RULES.edit)
+  @RequirePermission(ORG_IMPORT_RULES.charges.edit)
   @ApiUpdateImportCharge()
   updateCharge(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -118,7 +118,7 @@ export class ImportRulesGatewayController {
 
   // Changes what a country counts in the value it charges import duty on
   @Patch('value-rules/:id')
-  @RequirePermission(ORG_IMPORT_RULES.valueRules.edit)
+  @RequirePermission(ORG_IMPORT_RULES.customsValue.edit)
   @ApiUpdateImportValueRule()
   updateValueRule(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -148,7 +148,7 @@ export class ImportRulesGatewayController {
 
   // Returns the countries' customs value rules for the data table
   @Get('value-rules/table')
-  @RequirePermission(ORG_IMPORT_RULES.valueRules.view)
+  @RequirePermission(ORG_IMPORT_RULES.customsValue.view)
   @ApiFindImportValueRulesTable()
   findValueRulesTable(@UserId() userId: string): Promise<ImportValueRuleTableResponseDto> {
     this.logger.log('GET /commerce-api/org/import-rules/value-rules/table');
@@ -182,7 +182,7 @@ export class ImportRulesGatewayController {
 
   // Deletes an import charge with its tariffs
   @Delete('charges/:id')
-  @RequirePermission(ORG_IMPORT_RULES.delete)
+  @RequirePermission(ORG_IMPORT_RULES.charges.delete)
   @ApiDeleteImportCharge()
   deleteCharge(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/org/import-rules/charges/${id}`);
@@ -200,7 +200,7 @@ export class ImportRulesGatewayController {
 
   // Deletes a country's customs value rule
   @Delete('value-rules/:id')
-  @RequirePermission(ORG_IMPORT_RULES.valueRules.delete)
+  @RequirePermission(ORG_IMPORT_RULES.customsValue.delete)
   @ApiDeleteImportValueRule()
   deleteValueRule(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/org/import-rules/value-rules/${id}`);

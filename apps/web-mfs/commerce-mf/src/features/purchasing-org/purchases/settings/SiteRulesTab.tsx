@@ -23,7 +23,7 @@ export const SiteRulesTab = () => {
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.sourcingRulesRequired}
-            permission={PO_PURCHASES.settings.edit}
+            permission={PO_PURCHASES.siteRules.edit}
             isLoading={pending(row.original.siteId)}
             onCheckedChange={(sourcingRulesRequired) =>
               updateMutation.mutate({ siteId: row.original.siteId, sourcingRulesRequired })
@@ -38,7 +38,7 @@ export const SiteRulesTab = () => {
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.updateSupplierItemsFromOrders}
-            permission={PO_PURCHASES.settings.edit}
+            permission={PO_PURCHASES.siteRules.edit}
             isLoading={pending(row.original.siteId)}
             onCheckedChange={(updateSupplierItemsFromOrders) =>
               updateMutation.mutate({ siteId: row.original.siteId, updateSupplierItemsFromOrders })
@@ -63,7 +63,7 @@ export const SiteRulesTab = () => {
                 id: 'quarantine',
                 icon: MapPin,
                 label: 'Set Quarantine Location',
-                permission: PO_PURCHASES.settings.edit,
+                permission: PO_PURCHASES.siteRules.edit,
                 dialog: {
                   title: 'Set Quarantine Location',
                   description: `Where ${row.original.siteName}'s receipts wait while a supplier's quality check holds them.`,
@@ -95,7 +95,7 @@ export const SiteRulesTab = () => {
     <DataTable
       table={settingsTable}
       mode="tab"
-      permission={PO_PURCHASES.settings.view}
+      permission={PO_PURCHASES.siteRules.view}
       emptyStateConfig={{
         icon: Building2,
         title: 'No sites',

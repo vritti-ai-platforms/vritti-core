@@ -3,6 +3,7 @@ import type { SupplierPicker } from '@/selectors/supplier';
 import type {
   InboundDeliveryWritePermissions,
   UseAddInboundDeliveryLines,
+  UseCancelInboundDelivery,
   UseCreateInboundDelivery,
   UseDeleteInboundDelivery,
   UseInboundDeliveriesTable,
@@ -23,6 +24,7 @@ export interface InboundDeliveryMutationsBinding {
   useCreate: UseCreateInboundDelivery;
   useUpdate: UseUpdateInboundDelivery;
   useUpdateStatus: UseUpdateInboundDeliveryStatus;
+  useCancel: UseCancelInboundDelivery;
   useDelete: UseDeleteInboundDelivery;
   useAddLines: UseAddInboundDeliveryLines;
   useUpdateLine: UseUpdateInboundDeliveryLine;

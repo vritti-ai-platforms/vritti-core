@@ -193,7 +193,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
                   label: 'Cancel Open Quantity',
                   variant: 'destructive',
                   hidden: binding.receiveOnly || purchaseOrder.supplyingSiteId === null,
-                  permission: permissions.edit,
+                  permission: permissions.cancel,
                   disabled: cancelReason !== undefined,
                   disabledTip: cancelReason,
                   confirm: {
@@ -219,6 +219,7 @@ export const ScheduleLinesDialog: React.FC<ScheduleLinesDialogProps> = ({
       purchaseOrder,
       line.id,
       permissions.edit,
+      permissions.cancel,
       removesDraft,
       binding.receiveOnly,
       cancelMutation.mutateAsync,

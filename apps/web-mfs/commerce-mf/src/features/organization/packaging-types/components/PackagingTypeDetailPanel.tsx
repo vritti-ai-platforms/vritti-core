@@ -7,7 +7,7 @@ import { Empty } from '@vritti/quantum-ui/Empty';
 import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { Package, Pencil, Trash2, TriangleAlert } from 'lucide-react';
+import { Package, Pencil, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useDeletePackagingType, usePackagingType } from '@/hooks/organization/packaging-types';
 import type { PackagingTypeData } from '@/schemas/packaging-types';
@@ -26,29 +26,18 @@ export const PackagingTypeDetailPanel: React.FC<PackagingTypeDetailPanelProps> =
   return (
     <PageContentDetails
       className="flex flex-col"
-      isLoading={!!packagingTypeId && isLoading}
+      isLoading={isLoading}
       loadingContent={<PackagingTypeDetailPanelSkeleton />}
+      isError={isError}
+      errorTitle="Couldn't load this packaging type"
+      onRetry={refetch}
       isEmpty={!packagingType}
       emptyState={
-        packagingTypeId && isError ? (
-          <Empty
-            icon={<TriangleAlert />}
-            iconColor="destructive"
-            title="Couldn't load this packaging type"
-            description="Check your connection and try again."
-            action={
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-            }
-          />
-        ) : (
-          <Empty
-            icon={<Package />}
-            title="Select a packaging type"
-            description="Pick a packaging type from the list to see its size and the items it uses."
-          />
-        )
+        <Empty
+          icon={<Package />}
+          title="Select a packaging type"
+          description="Pick a packaging type from the list to see its size and the items it uses."
+        />
       }
     >
       {packagingType ? <PackagingTypeDetailContent packagingType={packagingType} onDeleted={onDeleted} /> : null}

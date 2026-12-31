@@ -20,7 +20,7 @@ const roleOptions = Object.values(CategoryRoleValues).map((value) => ({ value, l
 
 interface AddCategoryDialogProps {
   defaultParentId?: string | null;
-  onSuccess: () => void;
+  onSuccess: (id: string) => void;
   onCancel: () => void;
 }
 
@@ -41,7 +41,7 @@ export const AddCategoryDialog: React.FC<AddCategoryDialogProps> = ({
     },
   });
 
-  const createMutation = useCreateCategory({ onSuccess });
+  const createMutation = useCreateCategory({ onSuccess: (response) => onSuccess(response.data.id) });
 
   const watchedParentId = form.watch('parentId');
   const isLeaf = form.watch('categoryRole') === CategoryRoleValues.CATEGORY;

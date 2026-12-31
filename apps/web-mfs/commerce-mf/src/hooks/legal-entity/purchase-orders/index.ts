@@ -13,10 +13,12 @@ export {
 } from './keys';
 export { useAddPurchaseOrderItem } from './useAddPurchaseOrderItem';
 export { useApprovePurchaseOrder } from './useApprovePurchaseOrder';
+export { useCancelPurchaseOrder } from './useCancelPurchaseOrder';
 export { useCancelPurchaseOrderScheduleLine } from './useCancelPurchaseOrderScheduleLine';
 export { useChangePurchaseOrderExchangeRate } from './useChangePurchaseOrderExchangeRate';
 export { useChangePurchaseOrderSupplier } from './useChangePurchaseOrderSupplier';
 export { useCompletePurchaseOrderDelivery } from './useCompletePurchaseOrderDelivery';
+export { useConfirmPurchaseOrder } from './useConfirmPurchaseOrder';
 export { useCreatePurchaseOrder } from './useCreatePurchaseOrder';
 export { useDeletePurchaseOrder } from './useDeletePurchaseOrder';
 export { useDownloadPurchaseOrderPdf } from './useDownloadPurchaseOrderPdf';
@@ -49,6 +51,5 @@ export { useSetPurchaseOrderConversionRate } from './useSetPurchaseOrderConversi
 export { useSetPurchaseOrderItemControls } from './useSetPurchaseOrderItemControls';
 export { useUpdatePurchaseOrderItem } from './useUpdatePurchaseOrderItem';
 export { useUpdatePurchaseOrderNotes } from './useUpdatePurchaseOrderNotes';
-export { useUpdatePurchaseOrderStatus } from './useUpdatePurchaseOrderStatus';
 export { useUpdatePurchaseOrderSupplierContact } from './useUpdatePurchaseOrderSupplierContact';
 export { useUpdatePurchaseOrderTaxDate } from './useUpdatePurchaseOrderTaxDate';

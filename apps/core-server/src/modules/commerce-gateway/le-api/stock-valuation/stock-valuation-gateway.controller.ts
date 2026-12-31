@@ -40,7 +40,7 @@ export class LeStockValuationGatewayController {
   // Value a site's stock on hand
   @Post('runs')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(LE_STOCK_VALUATION.add)
+  @RequirePermission(LE_STOCK_VALUATION.runs.add)
   @ApiCreateValuationRun()
   createRun(@Body() dto: CreateValuationRunDto): Promise<CreateResponseDto<ValuationRunCreateResponseDto>> {
     this.logger.log('POST /commerce-api/le/stock-valuation/runs');
@@ -49,7 +49,7 @@ export class LeStockValuationGatewayController {
 
   // Change how the legal entity values its stock
   @Patch('settings')
-  @RequirePermission(LE_STOCK_VALUATION.edit)
+  @RequirePermission(LE_STOCK_VALUATION.settings.edit)
   @ApiUpdateValuationSettings()
   updateSettings(@Body() dto: UpdateValuationSettingsDto): Promise<SuccessResponseDto> {
     this.logger.log('PATCH /commerce-api/le/stock-valuation/settings');

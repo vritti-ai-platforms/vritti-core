@@ -84,15 +84,28 @@ export function ApiSetStatus() {
     ApiOperation({
       summary: 'Change an inbound delivery status',
       description:
-        'Moves the delivery forward from PLANNED through IN_TRANSIT to ARRIVED, or cancels it while no goods receipt names it; its PO lines keep their own expected dates. PARTIALLY_RECEIVED and RECEIVED are set by posted goods receipts.',
+        'Moves the delivery forward from PLANNED through IN_TRANSIT to ARRIVED; its PO lines keep their own expected dates. PARTIALLY_RECEIVED and RECEIVED are set by posted goods receipts.',
     }),
     ApiParam({ name: 'id', description: 'Inbound delivery ID' }),
     ApiBody({ type: SetInboundDeliveryStatusDto }),
     ApiResponse({ status: 200, description: 'Status changed.', type: SuccessResponseDto }),
     ApiResponse({
       status: 400,
-      description: 'The move is not allowed from the current status, or a goods receipt blocks cancelling.',
+      description: 'The move is not allowed from the current status.',
     }),
+    ApiResponse({ status: 404, description: 'Inbound delivery not found.' }),
+  );
+}
+
+export function ApiCancelInboundDelivery() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Cancel an inbound delivery',
+      description: 'Cancels the delivery while no goods receipt names it; its purchase order lines stay open.',
+    }),
+    ApiParam({ name: 'id', description: 'Inbound delivery ID' }),
+    ApiResponse({ status: 200, description: 'Inbound delivery cancelled.', type: SuccessResponseDto }),
+    ApiResponse({ status: 400, description: 'A goods receipt blocks cancelling.' }),
     ApiResponse({ status: 404, description: 'Inbound delivery not found.' }),
   );
 }

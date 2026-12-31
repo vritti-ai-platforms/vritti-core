@@ -20,7 +20,7 @@ const sizeQuantity = zodNumericField({ positive: true, integer: true, max: MAX_U
 
 const decimalsField = zodNumericField({ integer: true, min: 0, max: MAX_UOM_DECIMALS });
 
-const ownUnitFields = {
+export const ownUnitFields = {
   name: z.string({ error: 'Name is required' }).trim().min(1, 'Name is required').max(50),
   symbol: z.string({ error: 'Symbol is required' }).trim().min(1, 'Symbol is required').max(10),
   unCode: z
@@ -64,17 +64,29 @@ export type UpdateStandardUomFormData = z.infer<typeof updateStandardUomSchema>;
 
 export type CreateUomResponse = CreateResponse<UomData>;
 
-export interface CreateUomData {
-  // The key of its measure; left out for a packing unit
-  measure?: string;
+// What a unit is added as: one of the standard list, or the organization's own in a measure or among the packing units
+export const NewUomKindValues = { STANDARD: 'STANDARD', MEASURE: 'MEASURE', PACKING: 'PACKING' } as const;
+
+export interface CreateOwnUomFields {
   name: string;
   symbol: string;
   unCode?: string;
-  baseUnitId?: string;
-  baseUomQty?: number;
-  uomQty?: number;
   decimals: number;
 }
+
+export type CreateUomData =
+  | { kind: typeof NewUomKindValues.STANDARD; unCode: string }
+  // Without a size, the first unit of an own measure: the one the others are sized in
+  | (CreateOwnUomFields & {
+      kind: typeof NewUomKindValues.MEASURE;
+      measure: string;
+      baseUomQty?: number;
+      uomQty?: number;
+    })
+  | (CreateOwnUomFields & {
+      kind: typeof NewUomKindValues.PACKING;
+      size?: { baseUnitId: string; baseUomQty?: number; uomQty?: number };
+    });
 
 export interface UpdateUomData {
   name?: string;
@@ -109,17 +121,17 @@ export const UomPickerModeValues = {
   QUOTATION: 'quotation',
 } as const;
 
-// The organization's own unit that repeats a standard one it has not turned on
+// The organization's own unit that repeats a standard one it has not added
 export interface OwnUomTwin {
   id: string;
   name: string;
   symbol: string;
-  // Whether turning the standard one on takes it over; it is refused otherwise
+  // Whether adding the standard one takes it over; it is refused otherwise
   sameSize: boolean;
 }
 
 export interface UomData {
-  // Null for a unit of the standard list that is not turned on
+  // Null for a unit of the standard list that is not added
   id: string | null;
   unCode: string | null;
   measureId: string | null;

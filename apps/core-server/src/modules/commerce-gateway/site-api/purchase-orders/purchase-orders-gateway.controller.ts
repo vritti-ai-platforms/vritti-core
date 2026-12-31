@@ -79,7 +79,7 @@ export class PurchaseOrdersGatewayController {
 
   // Marks a purchase order delivery completed — no further receipts expected
   @Patch(':id/complete-delivery')
-  @RequirePermission(SITE_PURCHASE_ORDERS.edit)
+  @RequirePermission(SITE_PURCHASE_ORDERS.complete)
   @ApiCompleteDelivery()
   completeDelivery(@Param('id') id: string): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/purchase-orders/${id}/complete-delivery`);

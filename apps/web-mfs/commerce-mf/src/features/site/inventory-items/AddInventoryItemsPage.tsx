@@ -131,7 +131,7 @@ const AddSelectedItemsButton: React.FC<AddSelectedItemsButtonProps> = ({ selecte
   return (
     <Button
       size="sm"
-      permission={SITE_INVENTORY_ITEMS.setup.add}
+      permission={SITE_INVENTORY_ITEMS.add}
       startAdornment={<ListPlus className="size-4" />}
       disabled={addTip !== ''}
       disabledTip={addTip}
@@ -190,7 +190,7 @@ const AddInventoryItemsContent = () => {
       />
       <DataTable
         table={candidatesTable}
-        permission={SITE_INVENTORY_ITEMS.setup.add}
+        permission={SITE_INVENTORY_ITEMS.add}
         contextBar={
           <>
             <CategoryFilter key="categoryIds" name="categoryIds" placeholder="All" multiple mode="context" />

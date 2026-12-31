@@ -184,7 +184,7 @@ export class OutboundDeliveriesGatewayController {
 
   // Takes a delivery to another of our sites back after it left, while that site has not started receiving it
   @Post(':id/reverse')
-  @RequirePermission(SITE_OUTBOUND_DELIVERIES.edit)
+  @RequirePermission(SITE_OUTBOUND_DELIVERIES.takeBack)
   @HttpCode(HttpStatus.OK)
   reverse(@Param('id') id: string, @Body() dto: ReverseOutboundDeliveryDto): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/outbound-deliveries/${id}/reverse`);
@@ -334,7 +334,7 @@ export class OutboundDeliveriesGatewayController {
 
   // Books the delivery's sealed packages with the courier named in the path, the body checked against that courier's DTO
   @Post(':id/shipments/:provider')
-  @RequirePermission(SITE_OUTBOUND_DELIVERIES.edit)
+  @RequirePermission(SITE_OUTBOUND_DELIVERIES.pickup.book)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateShipment()
   createShipment(
@@ -348,7 +348,7 @@ export class OutboundDeliveriesGatewayController {
 
   // Cancels the delivery's parcel at its courier before pickup
   @Post(':id/shipments/:shipmentId/cancel')
-  @RequirePermission(SITE_OUTBOUND_DELIVERIES.cancelPickup)
+  @RequirePermission(SITE_OUTBOUND_DELIVERIES.pickup.cancel)
   @HttpCode(HttpStatus.OK)
   cancelShipment(
     @Param('id') id: string,

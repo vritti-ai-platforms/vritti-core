@@ -95,7 +95,7 @@ export class PoSuppliersGatewayController {
 
   // Activates or deactivates a supplier in the purchasing organization
   @Patch(':id/active')
-  @RequirePermission(PO_SUPPLIERS.edit)
+  @RequirePermission(PO_SUPPLIERS.toggle)
   @ApiSetPoSupplierActive()
   setActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,

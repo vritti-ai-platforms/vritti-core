@@ -134,7 +134,7 @@ export class PurchasesGatewayController {
 
   // Adds an item the site carries to a purchase it raised
   @Post(':id/items')
-  @RequirePermission(SITE_PURCHASES.add)
+  @RequirePermission(SITE_PURCHASES.edit)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateItem()
   createItem(
@@ -147,7 +147,7 @@ export class PurchasesGatewayController {
 
   // Adds many items to a purchase the site raised at once, each a new line
   @Post(':id/items/bulk')
-  @RequirePermission(SITE_PURCHASES.add)
+  @RequirePermission(SITE_PURCHASES.edit)
   @HttpCode(HttpStatus.CREATED)
   @ApiBulkCreateItems()
   bulkCreateItems(
@@ -245,7 +245,7 @@ export class PurchasesGatewayController {
 
   // Cancels a draft or rejected purchase the site raised, with a reason
   @Post(':id/cancel')
-  @RequirePermission(SITE_PURCHASES.delete)
+  @RequirePermission(SITE_PURCHASES.cancel)
   @HttpCode(HttpStatus.OK)
   @ApiCancel()
   cancel(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
@@ -523,7 +523,7 @@ export class PurchasesGatewayController {
 
   // Removes an item from a purchase the site raised while it is not allocated or released
   @Delete(':id/items/:itemId')
-  @RequirePermission(SITE_PURCHASES.delete)
+  @RequirePermission(SITE_PURCHASES.edit)
   @ApiDeleteItem()
   deleteItem(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -535,7 +535,7 @@ export class PurchasesGatewayController {
 
   // Removes many items from a purchase the site raised at once
   @Post(':id/items/bulk-delete')
-  @RequirePermission(SITE_PURCHASES.delete)
+  @RequirePermission(SITE_PURCHASES.edit)
   @HttpCode(HttpStatus.OK)
   @ApiBulkDeleteItems()
   bulkDeleteItems(

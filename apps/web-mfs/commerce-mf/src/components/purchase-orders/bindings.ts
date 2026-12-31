@@ -8,9 +8,11 @@ import type {
   UseAddPurchaseOrderDeliveryCost,
   UseAddPurchaseOrderItem,
   UseApprovePurchaseOrder,
+  UseCancelPurchaseOrder,
   UseChangePurchaseOrderExchangeRate,
   UseChangePurchaseOrderSupplier,
   UseCompletePurchaseOrderDelivery,
+  UseConfirmPurchaseOrder,
   UseCreatePurchaseOrder,
   UseDeletePurchaseOrder,
   UseDownloadPurchaseOrderPdf,
@@ -39,7 +41,6 @@ import type {
   UseUpdatePurchaseOrderDeliveryCost,
   UseUpdatePurchaseOrderItem,
   UseUpdatePurchaseOrderNotes,
-  UseUpdatePurchaseOrderStatus,
   UseUpdatePurchaseOrderSupplierContact,
   UseUpdatePurchaseOrderTaxDate,
   UseWorkOutDeliveryCostsAgain,
@@ -106,7 +107,8 @@ export interface PurchaseOrdersBinding {
   useChangeSupplier: UseChangePurchaseOrderSupplier;
   useChangeExchangeRate: UseChangePurchaseOrderExchangeRate;
   useSetConversionRate: UseSetPurchaseOrderConversionRate;
-  useUpdateStatus: UseUpdatePurchaseOrderStatus;
+  useConfirm: UseConfirmPurchaseOrder;
+  useCancel: UseCancelPurchaseOrder;
   useSend: UseSendPurchaseOrder;
   useApprove: UseApprovePurchaseOrder;
   useReject: UseRejectPurchaseOrder;

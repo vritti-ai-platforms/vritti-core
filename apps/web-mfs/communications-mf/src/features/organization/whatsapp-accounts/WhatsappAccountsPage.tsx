@@ -151,17 +151,18 @@ export const WhatsappAccountsPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
+        contextBar={
           <SelectFilter
-            key="isActive"
             name="isActive"
             label="Status"
             options={[
               { label: 'Connected', value: 'true' },
               { label: 'Disabled', value: 'false' },
             ]}
-          />,
-        ]}
+            placeholder="All"
+            mode="context"
+          />
+        }
         toolbarActions={{ actions: connectButton('sm') }}
         emptyStateConfig={{
           icon: MessageCircle,

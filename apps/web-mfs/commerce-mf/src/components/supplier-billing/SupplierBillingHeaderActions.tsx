@@ -85,7 +85,7 @@ export const SupplierBillingHeaderActions: React.FC<SupplierBillingHeaderActions
           <Button
             variant="outline"
             size="sm"
-            permission={binding.permissions.edit}
+            permission={binding.permissions.send}
             startAdornment={<Mail className="size-4" />}
             onClick={sendDialog.open}
           >
@@ -99,7 +99,7 @@ export const SupplierBillingHeaderActions: React.FC<SupplierBillingHeaderActions
       {invoice.status === SupplierBillingStatusValues.DRAFT && (
         <Button
           size="sm"
-          permission={binding.permissions.edit}
+          permission={binding.permissions.post}
           startAdornment={<Send className="size-4" />}
           onClick={handlePost}
           isLoading={postMutation.isPending}

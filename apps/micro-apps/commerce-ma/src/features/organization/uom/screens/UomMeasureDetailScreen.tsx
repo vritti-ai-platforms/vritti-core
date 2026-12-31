@@ -18,7 +18,7 @@ import { UomMeasureActionsMenu } from '../components/UomMeasureActionsMenu';
 import { UomUnitCard } from '../components/UomUnitCard';
 import { AddUomSheet } from '../forms/AddUomSheet';
 import { EditUomSheet } from '../forms/EditUomSheet';
-import { UomMeasureFormSheet } from '../forms/UomMeasureFormSheet';
+import { RenameUomMeasureSheet } from '../forms/RenameUomMeasureSheet';
 import type { UomMeasureDetailParams } from '../types';
 
 interface UomMeasureDetailProps {
@@ -64,7 +64,9 @@ function MeasureUnits({ measureKey }: { measureKey: string }) {
   return (
     <>
       <UnitList measure={measure} />
-      {isOwn ? <UomMeasureFormSheet ref={renameSheetRef} editing={measure} /> : null}
+      {isOwn && measure.id !== null ? (
+        <RenameUomMeasureSheet ref={renameSheetRef} measure={{ ...measure, id: measure.id }} />
+      ) : null}
     </>
   );
 }

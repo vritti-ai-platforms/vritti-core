@@ -20,7 +20,7 @@ interface LinesSidePanelProps {
 export const LinesSidePanel = ({ adjustment, isDraft, selectedLineId, onSelect }: LinesSidePanelProps) => {
   const addLineDialog = useDialog();
 
-  const { data: lines = [], isLoading } = useStockAdjustmentLines(adjustment.id);
+  const { data: lines = [], isLoading, isError, refetch } = useStockAdjustmentLines(adjustment.id);
 
   return (
     <>
@@ -45,6 +45,9 @@ export const LinesSidePanel = ({ adjustment, isDraft, selectedLineId, onSelect }
           ) : null
         }
         isLoading={isLoading}
+        isError={isError}
+        errorTitle="Couldn't load lines"
+        onRetry={refetch}
         isEmpty={lines.length === 0}
         emptyState={
           <Empty
@@ -97,6 +100,7 @@ export const LinesSidePanel = ({ adjustment, isDraft, selectedLineId, onSelect }
         tracking="SERIAL"
         adjustmentType={adjustment.type}
         handle={addLineDialog}
+        onAdded={onSelect}
       />
     </>
   );

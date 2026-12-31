@@ -2,7 +2,7 @@
 export interface UomMeasure {
   // The standard code of a listed measure, or the id of the organization's own
   key: string;
-  // Null for a listed measure with no unit turned on
+  // Null for a listed measure with no unit added
   id: string | null;
   standardCode: string | null;
   name: string;

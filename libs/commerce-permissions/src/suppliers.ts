@@ -8,6 +8,7 @@ export const LE_SUPPLIERS = {
   add: 'le.suppliers.add',
   edit: 'le.suppliers.edit',
   delete: 'le.suppliers.delete',
+  toggle: 'le.suppliers.toggle',
   // Holds payments to the supplier
   paymentBlock: 'le.suppliers.payment-block',
   // Stops posting the supplier's invoices and payments in the legal entity
@@ -32,23 +33,27 @@ export const ORG_SUPPLIERS = {
     edit: 'org.suppliers.items.edit',
     delete: 'org.suppliers.items.delete',
   },
-  poEnrollments: {
-    add: 'org.suppliers.po-enrollments.add',
-    edit: 'org.suppliers.po-enrollments.edit',
-    toggle: 'org.suppliers.po-enrollments.toggle',
-    purchasingBlock: 'org.suppliers.po-enrollments.purchasing-block',
+  // The purchasing organizations the supplier is bought from in, with its buying terms
+  purchasingOrgs: {
+    view: 'org.suppliers.purchasing-orgs.view',
+    add: 'org.suppliers.purchasing-orgs.add',
+    edit: 'org.suppliers.purchasing-orgs.edit',
+    toggle: 'org.suppliers.purchasing-orgs.toggle',
+    purchasingBlock: 'org.suppliers.purchasing-orgs.purchasing-block',
   },
   // What the organization lets each purchasing org do with its supplier records
-  settings: {
-    view: 'org.suppliers.settings.view',
-    edit: 'org.suppliers.settings.edit',
+  purchasingOrgRules: {
+    view: 'org.suppliers.purchasing-org-rules.view',
+    edit: 'org.suppliers.purchasing-org-rules.edit',
   },
-  leEnrollments: {
-    add: 'org.suppliers.le-enrollments.add',
-    edit: 'org.suppliers.le-enrollments.edit',
-    toggle: 'org.suppliers.le-enrollments.toggle',
-    postingBlock: 'org.suppliers.le-enrollments.posting-block',
-    paymentBlock: 'org.suppliers.le-enrollments.payment-block',
+  // The legal entities the supplier is invoiced and paid in
+  legalEntities: {
+    view: 'org.suppliers.legal-entities.view',
+    add: 'org.suppliers.legal-entities.add',
+    edit: 'org.suppliers.legal-entities.edit',
+    toggle: 'org.suppliers.legal-entities.toggle',
+    postingBlock: 'org.suppliers.legal-entities.posting-block',
+    paymentBlock: 'org.suppliers.legal-entities.payment-block',
   },
 } as const;
 
@@ -59,6 +64,7 @@ export const PO_SUPPLIERS = {
   add: 'purchasing-org.suppliers.add',
   edit: 'purchasing-org.suppliers.edit',
   delete: 'purchasing-org.suppliers.delete',
+  toggle: 'purchasing-org.suppliers.toggle',
   // Stops buying from the supplier in this purchasing organization
   purchasingBlock: 'purchasing-org.suppliers.purchasing-block',
   // The supplier's items as bought in this purchasing organization: their lead time and minimum order, for every site or

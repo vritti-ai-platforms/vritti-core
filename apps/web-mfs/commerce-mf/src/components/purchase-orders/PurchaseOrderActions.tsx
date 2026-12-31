@@ -22,8 +22,6 @@ import type React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { purchaseLockTip } from '@/components/purchases/purchaseDocuments';
 import {
-  type ManualPurchaseOrderStatus,
-  nextPurchaseOrderStatusAction,
   type PurchaseOrderDetail,
   type PurchaseOrderStatus,
   PurchaseOrderStatusValues,
@@ -88,7 +86,8 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const confirm = useConfirm();
   const leCurrencyCode = useWorkspaceCurrency();
   const rejectDialog = useDialog();
-  const updateStatusMutation = binding.useUpdateStatus();
+  const confirmMutation = binding.useConfirm();
+  const cancelMutation = binding.useCancel();
   const sendMutation = binding.useSend();
   const approveMutation = binding.useApprove();
   const backToDraftMutation = binding.useBackToDraft();
@@ -98,8 +97,6 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   const downloadPdfMutation = binding.useDownloadPdf({ onSuccess: openPdf });
 
   const { status, poNumber } = purchaseOrder;
-  const nextAction = nextPurchaseOrderStatusAction[status];
-  const confirmsOrder = nextAction?.status === PurchaseOrderStatusValues.CONFIRMED;
   const isOpen = OPEN_STATUSES.includes(status);
   const isPricingLocked = purchaseOrder.hasPostedGoodsReceipt;
   const isInApproval = IN_APPROVAL_STATUSES.includes(status);
@@ -108,13 +105,13 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
   // A purchase's order keeps the supplier, currency and rates the purchase gave it
   const purchaseLock = purchaseLockTip(purchaseOrder.purchases);
 
-  // Confirms and applies a manual status step
-  const handleStatusChange = (nextStatus: ManualPurchaseOrderStatus, label: string) => {
+  // Confirms the order once the supplier has accepted it
+  const handleConfirm = () => {
     void confirm({
-      title: `${label}?`,
-      description: `"${poNumber}" will move to "${purchaseOrderStatusConfig[nextStatus].label}".`,
-      confirmLabel: label,
-      onConfirm: () => updateStatusMutation.mutateAsync({ id: purchaseOrder.id, status: nextStatus }),
+      title: 'Confirm Purchase Order?',
+      description: `"${poNumber}" will move to "${purchaseOrderStatusConfig.CONFIRMED.label}".`,
+      confirmLabel: 'Confirm Purchase Order',
+      onConfirm: () => confirmMutation.mutateAsync(purchaseOrder.id),
     });
   };
 
@@ -170,8 +167,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       description: `"${poNumber}" will be marked as cancelled and can no longer be received against. This cannot be undone.`,
       confirmLabel: 'Cancel Order',
       variant: 'destructive',
-      onConfirm: () =>
-        updateStatusMutation.mutateAsync({ id: purchaseOrder.id, status: PurchaseOrderStatusValues.CANCELLED }),
+      onConfirm: () => cancelMutation.mutateAsync(purchaseOrder.id),
     });
   };
 
@@ -320,7 +316,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       id: 'send-email',
       label: 'Send Email',
       icon: Mail,
-      permission: permissions.edit,
+      permission: permissions.send,
       hidden: receiveOnly || status === PurchaseOrderStatusValues.CANCELLED,
       disabled: !hasLines || status === PurchaseOrderStatusValues.PENDING_APPROVAL,
       disabledTip:
@@ -340,7 +336,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       id: 'complete-delivery',
       label: 'Mark Delivery Completed',
       icon: PackageX,
-      permission: permissions.edit,
+      permission: permissions.complete,
       hidden: status !== PurchaseOrderStatusValues.CONFIRMED,
       disabled: completeDeliveryMutation.isPending || purchaseOrder.receiptStatus === 'RECEIVED',
       disabledTip: 'Every line of the order is delivered',
@@ -352,7 +348,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       label: 'Cancel Order',
       icon: Ban,
       variant: 'destructive',
-      permission: permissions.edit,
+      permission: permissions.cancel,
       hidden: receiveOnly || !CANCELLABLE_STATUSES.includes(status),
       disabled: purchaseOrder.receiptStatus !== 'NOT_RECEIVED',
       onClick: handleCancelOrder,
@@ -421,7 +417,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
         <Button
           size="sm"
           variant="outline"
-          permission={permissions.edit}
+          permission={permissions.approve}
           startAdornment={<RotateCcw className="size-4" />}
           onClick={handleBackToDraft}
           isLoading={backToDraftMutation.isPending}
@@ -434,7 +430,7 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
       {!receiveOnly && SENDABLE_STATUSES.includes(status) && (
         <Button
           size="sm"
-          permission={permissions.edit}
+          permission={permissions.send}
           startAdornment={<Send className="size-4" />}
           onClick={handleSend}
           isLoading={sendMutation.isPending}
@@ -450,21 +446,21 @@ export const PurchaseOrderActions: React.FC<PurchaseOrderActionsProps> = ({ bind
           {isInternal ? 'Confirm' : 'Send'}
         </Button>
       )}
-      {nextAction && !receiveOnly && (
+      {!receiveOnly && status === PurchaseOrderStatusValues.SENT && (
         <Button
           size="sm"
-          permission={permissions.edit}
+          permission={permissions.send}
           startAdornment={<CheckCircle2 className="size-4" />}
-          onClick={() => handleStatusChange(nextAction.status, nextAction.label)}
-          isLoading={updateStatusMutation.isPending}
-          disabled={isOtherGroup || (confirmsOrder && hasUnknownCosts)}
+          onClick={handleConfirm}
+          isLoading={confirmMutation.isPending}
+          disabled={isOtherGroup || hasUnknownCosts}
           disabledTip={
             isOtherGroup
               ? OTHER_GROUP_ORDER_TIP
               : "Some delivery costs can't be worked out yet. See the Delivery Costs tab."
           }
         >
-          {nextAction.label}
+          Confirm Purchase Order
         </Button>
       )}
       <Dialog

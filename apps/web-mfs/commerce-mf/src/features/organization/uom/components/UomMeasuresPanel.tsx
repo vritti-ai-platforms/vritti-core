@@ -10,34 +10,32 @@ import { Typography } from '@vritti/quantum-ui/Typography';
 import { Plus, Ruler } from 'lucide-react';
 import type React from 'react';
 import { useState } from 'react';
-import type { UomMeasureData } from '@/schemas/uom-measures';
+import { useUomMeasures } from '@/hooks/organization/uom-measures';
 import { AddUomMeasureDialog } from '../forms/AddUomMeasureDialog';
 
 interface UomMeasuresPanelProps {
-  measures: UomMeasureData[];
-  isLoading: boolean;
   selectedKey: string | null;
   onSelect: (key: string) => void;
 }
 
 // Lists the measures, each with how many of its units are on
-export const UomMeasuresPanel: React.FC<UomMeasuresPanelProps> = ({ measures, isLoading, selectedKey, onSelect }) => {
-  const [search, setSearch] = useState('');
+export const UomMeasuresPanel: React.FC<UomMeasuresPanelProps> = ({ selectedKey, onSelect }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+  const { data: measures = [], isLoading, isError, refetch } = useUomMeasures(searchQuery);
   const addDialog = useDialog();
-  const shown = measures.filter((measure) => measure.name.toLowerCase().includes(search.trim().toLowerCase()));
 
   return (
     <>
       <PageContentPanel
         header={
           <div className="flex items-center gap-2">
-            <SearchBar placeholder="Search measures..." value={search} onChange={setSearch} />
+            <SearchBar placeholder="Search measures..." onDebouncedChange={setSearchQuery} debounceMs={250} />
             <Button
               variant="outline"
               size="icon"
               aria-label="Add Measure"
               onClick={addDialog.open}
-              permission={ORG_UOM.dim.add}
+              permission={ORG_UOM.measures.add}
             >
               <Plus className="size-4" />
             </Button>
@@ -45,11 +43,14 @@ export const UomMeasuresPanel: React.FC<UomMeasuresPanelProps> = ({ measures, is
         }
         headerClassName="shrink-0"
         isLoading={isLoading}
-        isEmpty={shown.length === 0}
+        isError={isError}
+        errorTitle="Couldn't load measures"
+        onRetry={refetch}
+        isEmpty={measures.length === 0}
         emptyState={<Empty icon={<Ruler />} title="No results" description="Try a different search term" />}
       >
         <div className="space-y-1 p-2">
-          {shown.map((measure) => (
+          {measures.map((measure) => (
             <SidePanelListItem
               key={measure.key}
               active={selectedKey === measure.key}
@@ -71,7 +72,15 @@ export const UomMeasuresPanel: React.FC<UomMeasuresPanelProps> = ({ measures, is
         icon={Ruler}
         title="Add Measure"
         description="Something you measure that is not in the list, e.g. hardness."
-        content={(close) => <AddUomMeasureDialog onSuccess={close} onCancel={close} />}
+        content={(close) => (
+          <AddUomMeasureDialog
+            onSuccess={(key) => {
+              onSelect(key);
+              close();
+            }}
+            onCancel={close}
+          />
+        )}
       />
     </>
   );

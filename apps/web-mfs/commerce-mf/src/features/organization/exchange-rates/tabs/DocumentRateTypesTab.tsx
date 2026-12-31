@@ -49,7 +49,7 @@ const DocumentRateTypesForm: React.FC<{ settings: ExchangeRateSettings }> = ({ s
           <ExchangeRateTypeSelector name="salesRateTypeId" label="Sales" clearable={false} />
           <ExchangeRateTypeSelector name="invoiceRateTypeId" label="Invoices" clearable={false} />
           <ExchangeRateTypeSelector name="customsRateTypeId" label="Customs" clearable={false} />
-          <Button type="submit" className="justify-self-start" permission={ORG_EXCHANGE_RATES.settings.edit}>
+          <Button type="submit" className="justify-self-start" permission={ORG_EXCHANGE_RATES.documents.edit}>
             Save
           </Button>
         </Form>

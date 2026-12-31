@@ -233,10 +233,19 @@ export const PropertiesPage = () => {
       <DataTable
         table={propertiesTable}
         permission={ORG_PROPERTIES.view}
-        filters={[
-          <SelectFilter key="type" name="type" label="Type" options={PROPERTY_TYPE_OPTIONS} multiple />,
-          <SelectFilter key="isActive" name="isActive" label="Status" options={STATUS_OPTIONS} />,
-        ]}
+        contextBar={
+          <>
+            <SelectFilter
+              name="type"
+              label="Type"
+              options={PROPERTY_TYPE_OPTIONS}
+              multiple
+              placeholder="All"
+              mode="context"
+            />
+            <SelectFilter name="isActive" label="Status" options={STATUS_OPTIONS} placeholder="All" mode="context" />
+          </>
+        }
         searchConfig={{
           columns: [
             { id: 'name', label: 'Name' },

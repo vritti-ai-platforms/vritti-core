@@ -1,16 +1,17 @@
 export const ORG_UOM = {
   featureCode: 'uom',
   view: 'org.uom.view',
+  // Adds a unit, of the standard list or the organization's own; delete removes either
   add: 'org.uom.add',
   edit: 'org.uom.edit',
   delete: 'org.uom.delete',
-  dim: {
-    view: 'org.uom.dim.view',
-    add: 'org.uom.dim.add',
-    edit: 'org.uom.dim.edit',
-    delete: 'org.uom.dim.delete',
+  measures: {
+    view: 'org.uom.measures.view',
+    add: 'org.uom.measures.add',
+    edit: 'org.uom.measures.edit',
+    delete: 'org.uom.measures.delete',
   },
-  // What was done to the units and dimensions and by whom
+  // What was done to the units and measures and by whom
   activity: {
     view: 'org.uom.activity.view',
   },

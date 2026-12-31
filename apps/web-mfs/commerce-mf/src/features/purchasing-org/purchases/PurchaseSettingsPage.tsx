@@ -10,8 +10,8 @@ export const PurchaseSettingsPage = () => (
     <PageHeader title="Site Rules" description="How each site of the purchasing organization buys and receives" />
     <Tabs
       tabs={[
-        { value: 'sites', label: 'Sites', permission: PO_PURCHASES.settings.view, content: <SiteRulesTab /> },
-        { value: 'items', label: 'Items', permission: PO_PURCHASES.settings.view, content: <ItemRulesTab /> },
+        { value: 'sites', label: 'Sites', permission: PO_PURCHASES.siteRules.view, content: <SiteRulesTab /> },
+        { value: 'items', label: 'Items', permission: PO_PURCHASES.siteRules.view, content: <ItemRulesTab /> },
       ]}
     />
   </div>

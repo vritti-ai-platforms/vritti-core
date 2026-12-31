@@ -19,7 +19,7 @@ export const BreakdownTab: React.FC<BreakdownTabProps> = ({ binding, receipt, is
   const [selection, setSelection] = useState<TreeSelection | null>(null);
 
   return (
-    <PageContent>
+    <PageContent mode="tab">
       <GoodsReceiptTreePanel
         binding={binding}
         receipt={receipt}

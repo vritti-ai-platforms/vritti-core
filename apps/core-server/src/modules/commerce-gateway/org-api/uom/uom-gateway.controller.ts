@@ -2,29 +2,17 @@ import { ActivityCalendarQueryDto } from '@commerce/activities/dto/request/activ
 import { ActivityPageQueryDto } from '@commerce/activities/dto/request/activity-page-query.dto';
 import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
 import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
-import { CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
+import { CREATE_UOM_DTOS, type CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
 import { CreateUomMeasureDto } from '@commerce/uom/dto/request/create-uom-measure.dto';
 import { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
 import { UpdateUomMeasureDto } from '@commerce/uom/dto/request/update-uom-measure.dto';
 import type { UomMeasureResponseDto } from '@commerce/uom/dto/response/uom-measure-response.dto';
 import type { UomResponseDto } from '@commerce/uom/dto/response/uom-response.dto';
 import type { UomTableResponseDto } from '@commerce/uom/dto/response/uom-table-response.dto';
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Logger,
-  Param,
-  Patch,
-  Post,
-  Put,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { DiscriminatedBody } from '@vritti/api-sdk/decorators';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { ORG_UOM } from '@vritti/commerce-permissions/uom';
 import { SessionTypeValues } from '@/db/schema';
@@ -39,9 +27,8 @@ import {
   ApiFindForTablePackingUnits,
   ApiFindUomActivities,
   ApiFindUomActivityCalendar,
+  ApiFindUomMeasureByKey,
   ApiListUomMeasures,
-  ApiTurnOffUom,
-  ApiTurnOnUom,
   ApiUpdateUom,
   ApiUpdateUomMeasure,
 } from './docs/uom-gateway.docs';
@@ -57,20 +44,20 @@ export class UomGatewayController {
 
   constructor(private readonly uomGatewayService: UomGatewayService) {}
 
-  // Creates a unit of the organization's own
+  // Adds a unit: one of the standard list, or the organization's own in a measure or among the packing units
   @Post()
   @HttpCode(HttpStatus.CREATED)
   @RequirePermission(ORG_UOM.add)
   @ApiCreateUom()
-  create(@Body() dto: CreateUomDto): Promise<CreateResponseDto<UomResponseDto>> {
+  create(@DiscriminatedBody('kind', CREATE_UOM_DTOS) dto: CreateUomDto): Promise<CreateResponseDto<UomResponseDto>> {
     this.logger.log('POST /commerce-api/org/uom');
     return this.uomGatewayService.create(dto);
   }
 
-  // Creates a measure of the organization's own
+  // Creates a measure of the organization's own, with its main unit
   @Post('measures')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_UOM.dim.add)
+  @RequirePermission(ORG_UOM.measures.add)
   @ApiCreateUomMeasure()
   createMeasure(@Body() dto: CreateUomMeasureDto): Promise<CreateResponseDto<UomMeasureResponseDto>> {
     this.logger.log('POST /commerce-api/org/uom/measures');
@@ -88,29 +75,20 @@ export class UomGatewayController {
 
   // Renames a measure of the organization's own
   @Patch('measures/:id')
-  @RequirePermission(ORG_UOM.dim.edit)
+  @RequirePermission(ORG_UOM.measures.edit)
   @ApiUpdateUomMeasure()
   updateMeasure(@Param('id') id: string, @Body() dto: UpdateUomMeasureDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/uom/measures/${id}`);
     return this.uomGatewayService.updateMeasure(id, dto);
   }
 
-  // Turns a unit of the standard list on
-  @Put('standard/:unCode')
-  @RequirePermission(ORG_UOM.add)
-  @ApiTurnOnUom()
-  turnOn(@Param('unCode') unCode: string): Promise<SuccessResponseDto> {
-    this.logger.log(`PUT /commerce-api/org/uom/standard/${unCode}`);
-    return this.uomGatewayService.turnOn(unCode);
-  }
-
-  // Turns a unit of the standard list off
-  @Delete('standard/:unCode')
-  @RequirePermission(ORG_UOM.delete)
-  @ApiTurnOffUom()
-  turnOff(@Param('unCode') unCode: string): Promise<SuccessResponseDto> {
-    this.logger.log(`DELETE /commerce-api/org/uom/standard/${unCode}`);
-    return this.uomGatewayService.turnOff(unCode);
+  // Returns a measure by its key
+  @Get('measures/:measure')
+  @RequirePermission(ORG_UOM.measures.view)
+  @ApiFindUomMeasureByKey()
+  findMeasureByKey(@Param('measure') measure: string): Promise<UomMeasureResponseDto> {
+    this.logger.log(`GET /commerce-api/org/uom/measures/${measure}`);
+    return this.uomGatewayService.findMeasureByKey(measure);
   }
 
   // Returns paginated units of a measure, named by its key, for the data table
@@ -131,13 +109,13 @@ export class UomGatewayController {
     return this.uomGatewayService.findPackingUnitsForTable(userId);
   }
 
-  // Returns the standard list's measures and the organization's own
+  // Returns the standard list's measures and the organization's own, narrowed by a search
   @Get('measures')
-  @RequirePermission(ORG_UOM.dim.view)
+  @RequirePermission(ORG_UOM.measures.view)
   @ApiListUomMeasures()
-  listMeasures(): Promise<UomMeasureResponseDto[]> {
+  listMeasures(@Query('search') search?: string): Promise<UomMeasureResponseDto[]> {
     this.logger.log('GET /commerce-api/org/uom/measures');
-    return this.uomGatewayService.listMeasures();
+    return this.uomGatewayService.listMeasures(search);
   }
 
   // Returns the newest activities on the units and measures and who did each, as the user's saved context asks
@@ -165,7 +143,7 @@ export class UomGatewayController {
     return this.uomGatewayService.findActivityCalendar(query, userId);
   }
 
-  // Deletes a unit of the organization's own by ID
+  // Removes a unit by ID, of the standard list or the organization's own
   @Delete(':id')
   @RequirePermission(ORG_UOM.delete)
   @ApiDeleteUom()
@@ -176,7 +154,7 @@ export class UomGatewayController {
 
   // Deletes a measure of the organization's own by ID
   @Delete('measures/:id')
-  @RequirePermission(ORG_UOM.dim.delete)
+  @RequirePermission(ORG_UOM.measures.delete)
   @ApiDeleteUomMeasure()
   deleteMeasure(@Param('id') id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/org/uom/measures/${id}`);

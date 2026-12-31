@@ -24,7 +24,7 @@ import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/resp
 import { LE_CUSTOMER_BILLING } from '@vritti/commerce-permissions/customer-billing';
 import type { FastifyReply } from 'fastify';
 import { SessionTypeValues } from '@/db/schema';
-import { RequireFeature, RequirePermission } from '@/rbac/decorators';
+import { EnabledPermissions, RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { OrgId } from '@/security/decorators';
 import {
   ApiCreateSettlement,
@@ -60,7 +60,7 @@ export class LeCustomerBillingGatewayController {
 
   // Records the tax authority's e-invoice reference on an invoice or credit note
   @Patch(':id/e-invoice')
-  @RequirePermission(LE_CUSTOMER_BILLING.edit)
+  @RequirePermission(LE_CUSTOMER_BILLING.eInvoice.edit)
   @ApiSetEInvoice()
   setEInvoice(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -77,9 +77,10 @@ export class LeCustomerBillingGatewayController {
   findById(
     @Param('id', new ParseUUIDPipe()) id: string,
     @OrgId() orgId: string,
+    @EnabledPermissions() permissions: ReadonlySet<string>,
   ): Promise<LeCustomerBillingDetailResponseDto> {
     this.logger.log(`GET /commerce-api/le/customer-billing/${id}`);
-    return this.service.findById(id, orgId);
+    return this.service.findDetail(id, orgId, permissions.has(LE_CUSTOMER_BILLING.settlements.view));
   }
 
   // Returns the legal entity's invoices, those raised to it, or those waiting for an e-invoice reference

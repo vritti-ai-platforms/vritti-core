@@ -8,7 +8,7 @@ export class UomMeasureResponseDto {
   key: string;
 
   @ApiProperty({
-    description: 'Its id; null for a standard measure none of whose units are turned on',
+    description: 'Its id; null for a standard measure none of whose units are added',
     type: String,
     nullable: true,
   })

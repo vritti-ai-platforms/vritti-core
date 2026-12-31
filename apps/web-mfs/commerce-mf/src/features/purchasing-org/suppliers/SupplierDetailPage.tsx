@@ -53,7 +53,7 @@ export const SupplierDetailPage = () => {
             <StatusSwitch
               size="md"
               checked={terms.isActive}
-              permission={PO_SUPPLIERS.edit}
+              permission={PO_SUPPLIERS.toggle}
               disabled={!terms.isSupplierActive}
               disabledTip="Supplier inactive at organization level"
               isLoading={setActiveMutation.isPending}

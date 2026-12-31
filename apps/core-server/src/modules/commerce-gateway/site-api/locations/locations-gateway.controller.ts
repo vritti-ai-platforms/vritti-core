@@ -99,6 +99,7 @@ export class LocationsGatewayController {
 
   // Returns total storage location count
   @Get('count')
+  @RequirePermission(SITE_LOCATIONS.view)
   count(): Promise<LocationCountResponseDto> {
     this.logger.log('GET /commerce-api/site/locations/count');
     return this.locationsGatewayService.count();

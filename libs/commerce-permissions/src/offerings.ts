@@ -21,6 +21,7 @@ export const ORG_OFFERINGS = {
     generate: 'org.offerings.variants.generate',
     edit: 'org.offerings.variants.edit',
     delete: 'org.offerings.variants.delete',
+    toggle: 'org.offerings.variants.toggle',
     setTaxClass: 'org.offerings.variants.set-tax-class',
     setProperties: 'org.offerings.variants.set-properties',
     export: 'org.offerings.variants.export',

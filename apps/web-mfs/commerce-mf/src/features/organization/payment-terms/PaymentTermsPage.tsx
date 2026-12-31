@@ -84,8 +84,16 @@ export const PaymentTermsPage = () => {
       <DataTable
         table={paymentTermsTable}
         permission={ORG_PAYMENT_TERMS.view}
+        contextBar={
+          <SelectFilter
+            name="isPublished"
+            label="Status"
+            options={PAYMENT_TERM_STATUS_OPTIONS}
+            placeholder="All"
+            mode="context"
+          />
+        }
         filters={[
-          <SelectFilter key="isPublished" name="isPublished" label="Status" options={PAYMENT_TERM_STATUS_OPTIONS} />,
           <SelectFilter key="baseline" name="baseline" label="Baseline" options={PAYMENT_TERM_BASELINE_OPTIONS} />,
         ]}
         searchConfig={{

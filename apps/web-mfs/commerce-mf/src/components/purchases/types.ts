@@ -82,7 +82,7 @@ export interface PurchaseRequestPermissions {
   view: string;
   add: string;
   edit: string;
-  delete: string;
+  cancel: string;
   activity: { view: string };
 }
 
@@ -100,7 +100,10 @@ export interface PurchaseProcessingPermissions {
   receive?: string;
   invoice?: string;
   close: string;
-  quotations: { view: string; add: string };
+  delete: string;
+  allocate: string;
+  release: string;
+  quotations: { view: string; add: string; edit: string };
 }
 
 // What a site needs to receive released items and enter their invoices

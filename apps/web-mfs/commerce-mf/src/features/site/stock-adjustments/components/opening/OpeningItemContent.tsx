@@ -18,7 +18,7 @@ export const OpeningItemContent = ({ adjustment, isDraft }: OpeningItemContentPr
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
 
   return (
-    <PageContent>
+    <PageContent mode="tab">
       <LotsTreePanel
         adjustmentId={adjustment.id}
         inventoryItemId={adjustment.inventoryItemId}

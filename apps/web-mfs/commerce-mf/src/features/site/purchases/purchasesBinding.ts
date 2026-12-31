@@ -43,7 +43,7 @@ import { supplierPath } from '@/utils/featurePaths';
 // each has got but buys none of them
 export const purchasesBinding: PurchasesBinding = {
   permissions: SITE_PURCHASES,
-  itemPermissions: { add: SITE_PURCHASES.add, edit: SITE_PURCHASES.edit, remove: SITE_PURCHASES.delete },
+  itemPermissions: { add: SITE_PURCHASES.edit, edit: SITE_PURCHASES.edit, remove: SITE_PURCHASES.edit },
   spansSites: false,
   SupplierFilter,
   // A site's invoices live under their supplier

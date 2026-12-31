@@ -25,11 +25,7 @@ import { supplierBillingPath } from '@/utils/featurePaths';
 
 // The invoices of every site of the legal entity, which also cancels invoices and deletes drafts
 export const binding: SupplierBillingBinding = {
-  permissions: {
-    view: LE_SUPPLIER_BILLING.view,
-    add: LE_SUPPLIER_BILLING.add,
-    edit: LE_SUPPLIER_BILLING.edit,
-  },
+  permissions: LE_SUPPLIER_BILLING,
   spansSites: true,
   invoicePath: (paths, invoice) => supplierBillingPath(paths, buildSlug(invoice.documentNumber, invoice.id)),
   listPath: '..',
@@ -50,7 +46,7 @@ export const binding: SupplierBillingBinding = {
   useDownloadPdf: useDownloadSupplierBillingPdf,
   useSendEmail: useSendSupplierBillingEmail,
   removal: {
-    permissions: { cancel: LE_SUPPLIER_BILLING.edit, delete: LE_SUPPLIER_BILLING.delete },
+    permissions: LE_SUPPLIER_BILLING,
     useCancelInvoice: useCancelSupplierBilling,
     useDeleteInvoice: useDeleteSupplierBilling,
   },

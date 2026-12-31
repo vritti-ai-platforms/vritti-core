@@ -1,12 +1,15 @@
 ---
 description: Backend repository layer conventions
 paths:
-  - "src/**/*.repository.ts"
+  - "apps/core-server/src/**/*.repository.ts"
+  - "apps/microservices/*/src/**/*.repository.ts"
 ---
 
 # Backend Repository Files
 
-Repositories handle all database access. They extend `PrimaryBaseRepository` from `@vritti/api-sdk`.
+Repositories extend `PrimaryBaseRepository` from `@vritti/api-sdk`. In core-server they handle all database access. In a
+microservice they hold only big or shared queries (tables, pickers, reports); a simple find or write is in the action
+itself — see `backend-api-shape.md`.
 
 ## Pattern
 

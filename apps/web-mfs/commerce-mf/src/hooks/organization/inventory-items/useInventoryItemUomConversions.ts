@@ -31,7 +31,7 @@ export function useInventoryItemUomConversionsTable(
     'queryKey' | 'queryFn' | 'enabled'
   >,
 ) {
-  const { available } = usePermission(ORG_INVENTORY_ITEMS.conversions.view);
+  const { available } = usePermission(ORG_INVENTORY_ITEMS.uomConversions.view);
   return useQuery<InventoryItemUomConversionsTableResponse, AxiosError>({
     queryKey: [...ORG_INVENTORY_ITEM_UOM_CONVERSIONS_KEY(inventoryItemId ?? '')],
     queryFn: () => getOrgInventoryItemUomConversionsTable(inventoryItemId as string),

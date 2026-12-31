@@ -196,8 +196,6 @@ export const SupplierBillingTable: React.FC<SupplierBillingTableProps> = ({
         searchAll: true,
       }}
       filters={[
-        <SelectFilter key="documentType" name="documentType" label="Type" options={DOCUMENT_TYPE_OPTIONS} multiple />,
-        <SelectFilter key="status" name="status" label="Status" options={STATUS_OPTIONS} multiple />,
         <SelectFilter
           key="paymentStatus"
           name="paymentStatus"
@@ -207,7 +205,27 @@ export const SupplierBillingTable: React.FC<SupplierBillingTableProps> = ({
         />,
         <ValueFilter key="openHoldCount" name="openHoldCount" label="Holds" fieldType="number" />,
       ]}
-      contextBar={contextBar}
+      contextBar={
+        <>
+          {contextBar}
+          <SelectFilter
+            name="documentType"
+            label="Type"
+            options={DOCUMENT_TYPE_OPTIONS}
+            multiple
+            placeholder="All"
+            mode="context"
+          />
+          <SelectFilter
+            name="status"
+            label="Status"
+            options={STATUS_OPTIONS}
+            multiple
+            placeholder="All"
+            mode="context"
+          />
+        </>
+      }
       toolbarActions={{ actions: addAction }}
       emptyStateConfig={{ icon: ReceiptText, title: 'No invoices', description: emptyDescription, action: addAction }}
     />

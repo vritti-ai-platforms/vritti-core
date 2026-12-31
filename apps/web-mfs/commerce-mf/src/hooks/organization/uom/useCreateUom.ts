@@ -5,7 +5,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { CreateUomData, CreateUomResponse } from '@/schemas/uom';
 import { createUom } from '@/services/organization/uom.service';
 
-// Creates a unit of the organization's own and refreshes what lists units
+// Adds a unit of the standard list or of the organization's own, and refreshes what lists units
 export function useCreateUom(
   options?: Omit<UseMutationOptions<CreateUomResponse, AxiosError, CreateUomData>, 'mutationFn'>,
 ) {

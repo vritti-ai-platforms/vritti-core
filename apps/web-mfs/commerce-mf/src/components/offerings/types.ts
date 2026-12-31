@@ -48,6 +48,8 @@ export interface OfferingPermissions {
     add: string;
     edit: string;
     delete: string;
+    toggle: string;
+    generate: string;
     setTaxClass: string;
     setProperties: string;
     export: string;

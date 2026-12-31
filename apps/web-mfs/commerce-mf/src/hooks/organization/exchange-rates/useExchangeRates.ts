@@ -67,7 +67,7 @@ export function useExchangeRateTypesTable() {
 
 // Fetches the rate type each kind of document converts at; self-gates on its view permission
 export function useExchangeRateSettings() {
-  const { available } = usePermission(ORG_EXCHANGE_RATES.settings.view);
+  const { available } = usePermission(ORG_EXCHANGE_RATES.documents.view);
   return useQuery<ExchangeRateSettings | null, AxiosError>({
     queryKey: EXCHANGE_RATE_SETTINGS_KEY,
     queryFn: getExchangeRateSettings,

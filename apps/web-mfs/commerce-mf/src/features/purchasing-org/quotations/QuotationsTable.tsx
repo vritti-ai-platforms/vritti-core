@@ -162,12 +162,17 @@ export const QuotationsTable = () => {
             <PurchaseFilter mode="context" placeholder="All purchases" />
             <DateFilter name="validOn" label="Valid on" mode="context" />
             <DateRangeFilter name="quotationDate" label="Quoted" mode="context" />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
           </>
         }
-        filters={[
-          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
-          <SelectFilter key="validity" name="validity" label="Validity" multiple options={VALIDITY_OPTIONS} />,
-        ]}
+        filters={[<SelectFilter key="validity" name="validity" label="Validity" multiple options={VALIDITY_OPTIONS} />]}
         toolbarActions={{ actions: addQuotationAction }}
         emptyStateConfig={{
           icon: FileText,

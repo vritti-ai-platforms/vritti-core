@@ -27629,7 +27629,7 @@
     },
     "/commerce-api/org/uom": {
       "post": {
-        "description": "Adds a unit of the organization's own to a measure or to the packing units. A unit the standard list already has is refused; turn it on instead.",
+        "description": "Adds a unit of the standard list, or one of the organization's own to a measure or to the packing units. The measure's main unit is added too when it isn't there yet. A standard unit takes the place of an own one of the same name or symbol and size, keeping everything that uses it. An own unit the standard list already has is refused.",
         "operationId": "UomGatewayController_create",
         "parameters": [],
         "requestBody": {
@@ -27637,7 +27637,25 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateUomDto"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/CreateStandardUomDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreateMeasureUomDto"
+                  },
+                  {
+                    "$ref": "#/components/schemas/CreatePackingUomDto"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "kind",
+                  "mapping": {
+                    "STANDARD": "#/components/schemas/CreateStandardUomDto",
+                    "MEASURE": "#/components/schemas/CreateMeasureUomDto",
+                    "PACKING": "#/components/schemas/CreatePackingUomDto"
+                  }
+                }
               }
             }
           }
@@ -27653,8 +27671,11 @@
               }
             }
           },
-          "400": {
-            "description": "The unit is in the standard list, or its size or symbol is not valid."
+          "404": {
+            "description": "No such unit in the standard list, or no such measure."
+          },
+          "409": {
+            "description": "The symbol or code is taken, the list has the unit, or an own unit of another size is in the way."
           }
         },
         "security": [
@@ -27670,7 +27691,7 @@
     },
     "/commerce-api/org/uom/measures": {
       "post": {
-        "description": "Adds a measure of the organization's own, such as Hardness, for units the standard list has none for.",
+        "description": "Adds a measure of the organization's own, such as Hardness, together with its main unit: the one every other unit of the measure is sized in. Nothing is added when either is refused.",
         "operationId": "UomGatewayController_createMeasure",
         "parameters": [],
         "requestBody": {
@@ -27695,7 +27716,7 @@
             }
           },
           "409": {
-            "description": "A measure of that name already exists."
+            "description": "A measure of that name already exists, or the main unit's symbol or code is taken."
           }
         },
         "security": [
@@ -27711,7 +27732,17 @@
       "get": {
         "description": "The standard list's measures and the organization's own, each with how many of its units are on.",
         "operationId": "UomGatewayController_listMeasures",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of a measure name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -27926,18 +27957,17 @@
         ]
       }
     },
-    "/commerce-api/org/uom/standard/{unCode}": {
-      "put": {
-        "description": "Gives the organization a unit of the standard list, with its measure and that measure's main unit when it has none yet. An own unit of the same name or symbol and size becomes the standard one and keeps everything that uses it; one of another size is in the way.",
-        "operationId": "UomGatewayController_turnOn",
+    "/commerce-api/org/uom/measures/{measure}": {
+      "get": {
+        "description": "Returns a standard measure, on or off, or one of the organization's own.",
+        "operationId": "UomGatewayController_findMeasureByKey",
         "parameters": [
           {
-            "name": "unCode",
+            "name": "measure",
             "required": true,
             "in": "path",
-            "description": "The standard unit's code",
+            "description": "The measure's key: a standard code, or an own measure's id",
             "schema": {
-              "example": "KGM",
               "type": "string"
             }
           }
@@ -27948,16 +27978,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
+                  "$ref": "#/components/schemas/UomMeasureResponseDto"
                 }
               }
             }
           },
           "404": {
-            "description": "No such unit in the standard list."
-          },
-          "409": {
-            "description": "An own unit of another size has its name or symbol."
+            "description": "Measure not found."
           }
         },
         "security": [
@@ -27965,47 +27992,7 @@
             "bearer": []
           }
         ],
-        "summary": "Turn a standard unit on",
-        "tags": [
-          "Commerce - Units of Measure"
-        ]
-      },
-      "delete": {
-        "description": "Takes the unit away again; its measure goes with its last unit. Refused while anything uses it.",
-        "operationId": "UomGatewayController_turnOff",
-        "parameters": [
-          {
-            "name": "unCode",
-            "required": true,
-            "in": "path",
-            "description": "The standard unit's code",
-            "schema": {
-              "example": "KGM",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The unit is in use, or other units are sized in it."
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Turn a standard unit off",
+        "summary": "Get a measure",
         "tags": [
           "Commerce - Units of Measure"
         ]
@@ -28013,7 +28000,7 @@
     },
     "/commerce-api/org/uom/measures/{measure}/units/table": {
       "get": {
-        "description": "The units of a measure the organization has and those of the standard list it can turn on (id null), in the order of the list with its own units last. Paging, search, sorting and filters come from the saved table state (commerce-org-uom-measure-{measure}-units).",
+        "description": "The units of a measure the organization has and those of the standard list it can add (id null), in the order of the list with its own units last. Paging, search, sorting and filters come from the saved table state (commerce-org-uom-measure-{measure}-units, the measure in lowercase with hyphens).",
         "operationId": "UomGatewayController_getMeasureUnitsTable",
         "parameters": [
           {
@@ -28054,7 +28041,7 @@
     },
     "/commerce-api/org/uom/packing-units/table": {
       "get": {
-        "description": "The packing units the organization has and those of the standard list it can turn on (id null). Paging, search, sorting and filters come from the saved table state (commerce-org-uom-packing-units).",
+        "description": "The packing units the organization has and those of the standard list it can add (id null). Paging, search, sorting and filters come from the saved table state (commerce-org-uom-packing-units).",
         "operationId": "UomGatewayController_getPackingUnitsTable",
         "parameters": [],
         "responses": {
@@ -30328,6 +30315,63 @@
           }
         ],
         "summary": "Update a goods receipt lot",
+        "tags": [
+          "Commerce - Goods Receipts"
+        ]
+      },
+      "get": {
+        "description": "Returns the lot with how much its lines hold.",
+        "operationId": "LeGoodsReceiptsGatewayController_lotById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt lot ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lot retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoodsReceiptLotResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Goods receipt lot not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a goods receipt lot",
         "tags": [
           "Commerce - Goods Receipts"
         ]
@@ -34075,10 +34119,10 @@
         ]
       }
     },
-    "/commerce-api/le/purchase-orders/{id}/status": {
-      "patch": {
-        "description": "Moves the order along its manual workflow: a draft, pending or approved order is cancelled, a sent order confirmed or cancelled, a confirmed order cancelled while nothing is received. Sending goes through send and its approval, delivery completion through complete-delivery.",
-        "operationId": "LePurchaseOrdersGatewayController_updateStatus",
+    "/commerce-api/le/purchase-orders/{id}/confirm": {
+      "post": {
+        "description": "Confirms an order that was sent.",
+        "operationId": "LePurchaseOrdersGatewayController_confirm",
         "parameters": [
           {
             "name": "id",
@@ -34090,19 +34134,9 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePurchaseOrderStatusDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Status updated.",
+            "description": "Purchase order confirmed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -34112,7 +34146,7 @@
             }
           },
           "400": {
-            "description": "The order cannot move to that status, or it cannot be cancelled once anything is received."
+            "description": "The order cannot be confirmed from its current status."
           }
         },
         "security": [
@@ -34120,7 +34154,48 @@
             "bearer": []
           }
         ],
-        "summary": "Update the status of a purchase order",
+        "summary": "Confirm a purchase order",
+        "tags": [
+          "Commerce - Purchase Orders"
+        ]
+      }
+    },
+    "/commerce-api/le/purchase-orders/{id}/cancel": {
+      "post": {
+        "description": "Cancels an order that is not delivery completed, while nothing is received against it.",
+        "operationId": "LePurchaseOrdersGatewayController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase order cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order cannot be cancelled once anything is received."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a purchase order",
         "tags": [
           "Commerce - Purchase Orders"
         ]
@@ -39811,10 +39886,10 @@
         ]
       }
     },
-    "/commerce-api/po/purchase-orders/{id}/status": {
-      "patch": {
-        "description": "Moves the order along its manual workflow: a draft, pending or approved order is cancelled, a sent order confirmed or cancelled, a confirmed order cancelled while nothing is received. Sending goes through send and its approval, delivery completion through complete-delivery.",
-        "operationId": "PoPurchaseOrdersGatewayController_updateStatus",
+    "/commerce-api/po/purchase-orders/{id}/confirm": {
+      "post": {
+        "description": "Confirms an order that was sent.",
+        "operationId": "PoPurchaseOrdersGatewayController_confirm",
         "parameters": [
           {
             "name": "id",
@@ -39826,19 +39901,9 @@
             }
           }
         ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePurchaseOrderStatusDto"
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "Status updated.",
+            "description": "Purchase order confirmed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -39848,7 +39913,7 @@
             }
           },
           "400": {
-            "description": "The order cannot move to that status, or it cannot be cancelled once anything is received."
+            "description": "The order cannot be confirmed from its current status."
           }
         },
         "security": [
@@ -39856,7 +39921,48 @@
             "bearer": []
           }
         ],
-        "summary": "Update the status of a purchase order",
+        "summary": "Confirm a purchase order",
+        "tags": [
+          "Commerce - Purchasing Org Purchase Orders"
+        ]
+      }
+    },
+    "/commerce-api/po/purchase-orders/{id}/cancel": {
+      "post": {
+        "description": "Cancels an order that is not delivery completed, while nothing is received against it.",
+        "operationId": "PoPurchaseOrdersGatewayController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Purchase order ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Purchase order cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The order cannot be cancelled once anything is received."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel a purchase order",
         "tags": [
           "Commerce - Purchasing Org Purchase Orders"
         ]
@@ -46065,6 +46171,63 @@
           "Commerce - Goods Receipts"
         ]
       },
+      "get": {
+        "description": "Returns the lot with how much its lines hold.",
+        "operationId": "GoodsReceiptsGatewayController_lotById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemId",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt item ID",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lotId",
+            "required": true,
+            "in": "path",
+            "description": "Goods receipt lot ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lot retrieved.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoodsReceiptLotResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Goods receipt lot not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a goods receipt lot",
+        "tags": [
+          "Commerce - Goods Receipts"
+        ]
+      },
       "delete": {
         "description": "Removes a lot, with the lines it is distributed to, from a draft receipt.",
         "operationId": "GoodsReceiptsGatewayController_removeLot",
@@ -47271,7 +47434,7 @@
     },
     "/commerce-api/site/inbound-deliveries/{id}/status": {
       "patch": {
-        "description": "Moves the delivery forward from PLANNED through IN_TRANSIT to ARRIVED, or cancels it while no goods receipt names it; its PO lines keep their own expected dates. PARTIALLY_RECEIVED and RECEIVED are set by posted goods receipts.",
+        "description": "Moves the delivery forward from PLANNED through IN_TRANSIT to ARRIVED; its PO lines keep their own expected dates. PARTIALLY_RECEIVED and RECEIVED are set by posted goods receipts.",
         "operationId": "InboundDeliveriesGatewayController_setStatus",
         "parameters": [
           {
@@ -47306,7 +47469,7 @@
             }
           },
           "400": {
-            "description": "The move is not allowed from the current status, or a goods receipt blocks cancelling."
+            "description": "The move is not allowed from the current status."
           },
           "404": {
             "description": "Inbound delivery not found."
@@ -47318,6 +47481,50 @@
           }
         ],
         "summary": "Change an inbound delivery status",
+        "tags": [
+          "Commerce - Inbound Deliveries"
+        ]
+      }
+    },
+    "/commerce-api/site/inbound-deliveries/{id}/cancel": {
+      "post": {
+        "description": "Cancels the delivery while no goods receipt names it; its purchase order lines stay open.",
+        "operationId": "InboundDeliveriesGatewayController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Inbound delivery ID",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Inbound delivery cancelled.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A goods receipt blocks cancelling."
+          },
+          "404": {
+            "description": "Inbound delivery not found."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Cancel an inbound delivery",
         "tags": [
           "Commerce - Inbound Deliveries"
         ]
@@ -84261,56 +84468,148 @@
           "state"
         ]
       },
-      "CreateUomDto": {
+      "CreateStandardUomDto": {
         "type": "object",
         "properties": {
-          "measure": {
+          "kind": {
             "type": "string",
-            "description": "The key of the measure the unit belongs to: a standard measure's code or an own measure's id. Leave it out for a packing unit",
-            "example": "WEIGHT"
+            "description": "A unit of the standard list",
+            "enum": [
+              "STANDARD"
+            ]
           },
+          "unCode": {
+            "type": "string",
+            "description": "The standard unit's code",
+            "example": "KGM"
+          }
+        },
+        "required": [
+          "kind",
+          "unCode"
+        ]
+      },
+      "CreateMeasureUomDto": {
+        "type": "object",
+        "properties": {
           "name": {
             "type": "string",
             "description": "Unit name",
-            "example": "Quintal"
+            "example": "Maund"
           },
           "symbol": {
             "type": "string",
             "description": "Unit symbol",
-            "example": "qtl"
+            "example": "md"
           },
           "unCode": {
             "type": "string",
-            "description": "Code of the unit on electronic documents, when it has one",
-            "example": "DTN"
-          },
-          "baseUnitId": {
-            "type": "string",
-            "description": "The packing unit a packing unit of a fixed size counts in. A measure's units are always sized in its main unit",
-            "format": "uuid"
-          },
-          "baseUomQty": {
-            "type": "number",
-            "description": "uomQty of this unit are worth baseUomQty of the unit it is sized in: 1 quintal = 100 kg is 100",
-            "example": 100
-          },
-          "uomQty": {
-            "type": "number",
-            "description": "The other side of the size: 1 quintal = 100 kg is 1",
-            "example": 1
+            "description": "Code of the unit on electronic documents, when it has one"
           },
           "decimals": {
             "type": "number",
-            "description": "How many decimals a quantity in the unit may have",
-            "minimum": 0,
-            "maximum": 3,
-            "example": 3
+            "description": "How many decimals a quantity in the unit may have, 0 to 3",
+            "example": 2
+          },
+          "kind": {
+            "type": "string",
+            "description": "The organization's own unit of a measure",
+            "enum": [
+              "MEASURE"
+            ]
+          },
+          "measure": {
+            "type": "string",
+            "description": "The key of its measure: a standard measure's code or an own measure's id",
+            "example": "WEIGHT"
+          },
+          "baseUomQty": {
+            "type": "number",
+            "description": "uomQty of this unit are worth baseUomQty of the measure's main unit: 1 maund = 40 kg is 40. Left out for the first unit of an own measure",
+            "example": 40
+          },
+          "uomQty": {
+            "type": "number",
+            "description": "The other side of the size: 1 maund = 40 kg is 1",
+            "example": 1
           }
         },
         "required": [
           "name",
           "symbol",
-          "decimals"
+          "decimals",
+          "kind",
+          "measure"
+        ]
+      },
+      "PackingUomSizeDto": {
+        "type": "object",
+        "properties": {
+          "baseUnitId": {
+            "type": "string",
+            "description": "The packing unit it counts in",
+            "format": "uuid"
+          },
+          "baseUomQty": {
+            "type": "number",
+            "description": "uomQty of this unit are worth baseUomQty of the packing unit it counts in: 1 score = 20 pieces is 20",
+            "example": 20
+          },
+          "uomQty": {
+            "type": "number",
+            "description": "The other side of the size: 1 score = 20 pieces is 1",
+            "example": 1
+          }
+        },
+        "required": [
+          "baseUnitId",
+          "baseUomQty",
+          "uomQty"
+        ]
+      },
+      "CreatePackingUomDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Unit name",
+            "example": "Maund"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Unit symbol",
+            "example": "md"
+          },
+          "unCode": {
+            "type": "string",
+            "description": "Code of the unit on electronic documents, when it has one"
+          },
+          "decimals": {
+            "type": "number",
+            "description": "How many decimals a quantity in the unit may have, 0 to 3",
+            "example": 2
+          },
+          "kind": {
+            "type": "string",
+            "description": "The organization's own packing unit",
+            "enum": [
+              "PACKING"
+            ]
+          },
+          "size": {
+            "description": "Only when it holds the same number of another packing unit for every item",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PackingUomSizeDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "symbol",
+          "decimals",
+          "kind"
         ]
       },
       "OwnTwinResponseDto": {
@@ -84343,7 +84642,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "Its id; null for a unit of the standard list that is not turned on",
+            "description": "Its id; null for a unit of the standard list that is not added",
             "nullable": true
           },
           "unCode": {
@@ -84354,7 +84653,7 @@
           },
           "measureId": {
             "type": "string",
-            "description": "The id of its measure; null for a packing unit, or while it is not turned on",
+            "description": "The id of its measure; null for a packing unit, or while it is not added",
             "nullable": true
           },
           "name": {
@@ -84408,10 +84707,10 @@
           },
           "isUsed": {
             "type": "boolean",
-            "description": "Whether anything uses it, so it can not be turned off or deleted"
+            "description": "Whether anything uses it, so it can not be removed"
           },
           "ownTwin": {
-            "description": "The organization's own unit that repeats this standard one, while it is not turned on",
+            "description": "The organization's own unit that repeats this standard one, while it is not added",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -84440,6 +84739,35 @@
           "ownTwin"
         ]
       },
+      "CreateOwnUomFieldsDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Unit name",
+            "example": "Maund"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "Unit symbol",
+            "example": "md"
+          },
+          "unCode": {
+            "type": "string",
+            "description": "Code of the unit on electronic documents, when it has one"
+          },
+          "decimals": {
+            "type": "number",
+            "description": "How many decimals a quantity in the unit may have, 0 to 3",
+            "example": 2
+          }
+        },
+        "required": [
+          "name",
+          "symbol",
+          "decimals"
+        ]
+      },
       "CreateUomMeasureDto": {
         "type": "object",
         "properties": {
@@ -84447,10 +84775,24 @@
             "type": "string",
             "description": "What the units measure, for a measure the standard list does not have",
             "example": "Hardness"
+          },
+          "mainUnit": {
+            "description": "The unit every other one of the measure is sized in",
+            "example": {
+              "name": "Shore",
+              "symbol": "Sh",
+              "decimals": 0
+            },
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CreateOwnUomFieldsDto"
+              }
+            ]
           }
         },
         "required": [
-          "name"
+          "name",
+          "mainUnit"
         ]
       },
       "UomMeasureResponseDto": {
@@ -84463,7 +84805,7 @@
           },
           "id": {
             "type": "string",
-            "description": "Its id; null for a standard measure none of whose units are turned on",
+            "description": "Its id; null for a standard measure none of whose units are added",
             "nullable": true
           },
           "standardCode": {
@@ -91159,22 +91501,6 @@
         },
         "required": [
           "taxDate"
-        ]
-      },
-      "UpdatePurchaseOrderStatusDto": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "description": "Next status in the manual workflow: DRAFT, PENDING_APPROVAL or APPROVED → CANCELLED, SENT → CONFIRMED or CANCELLED, CONFIRMED → CANCELLED (until anything is received). Sending goes through send and its approval; delivery completion through complete-delivery.",
-            "enum": [
-              "CONFIRMED",
-              "CANCELLED"
-            ]
-          }
-        },
-        "required": [
-          "status"
         ]
       },
       "ChangePurchaseOrderSupplierDto": {
@@ -105916,11 +106242,10 @@
         "properties": {
           "status": {
             "type": "string",
-            "description": "Status the user moves the delivery to: forward from PLANNED through IN_TRANSIT to ARRIVED, or CANCELLED while no goods receipt names it",
+            "description": "Status the user moves the delivery to: forward from PLANNED through IN_TRANSIT to ARRIVED",
             "enum": [
               "IN_TRANSIT",
-              "ARRIVED",
-              "CANCELLED"
+              "ARRIVED"
             ]
           }
         },

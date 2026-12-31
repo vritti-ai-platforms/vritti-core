@@ -29,8 +29,9 @@ export class UomMeasuresDomainRepository extends PrimaryBaseRepository<typeof uo
     return row;
   }
 
-  // Returns every measure the organization has, with its main unit, how many units it holds and whether properties use it
-  findWithUse(): Promise<MeasureUse[]> {
+  // Returns the measures the organization has, or the one of an id, each with its main unit, how many units it holds and
+  // whether properties use it
+  findWithUse(id?: string): Promise<MeasureUse[]> {
     return this.db
       .select({
         id: uomMeasures.id,
@@ -45,6 +46,7 @@ export class UomMeasuresDomainRepository extends PrimaryBaseRepository<typeof uo
         isUsed: sql<boolean>`${rowIsReferenced(uomMeasures, uomMeasures.id, [uom])}`,
       })
       .from(uomMeasures)
+      .where(id === undefined ? undefined : eq(uomMeasures.id, id))
       .orderBy(uomMeasures.name);
   }
 

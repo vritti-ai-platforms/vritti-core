@@ -45,6 +45,7 @@ import {
   ApiLineItemsTable,
   ApiLinesByLotTable,
   ApiLinesTable,
+  ApiLotById,
   ApiLots,
   ApiPost,
   ApiRemoveItem,
@@ -190,6 +191,19 @@ export class GoodsReceiptsGatewayController {
   findById(@Param('id') id: string): Promise<GoodsReceiptResponseDto> {
     this.logger.log(`GET /commerce-api/site/goods-receipts/${id}`);
     return this.service.findById(id);
+  }
+
+  // Returns one lot of a goods receipt item
+  @Get(':id/items/:itemId/lots/:lotId')
+  @RequirePermission(SITE_GOODS_RECEIPTS.view)
+  @ApiLotById()
+  lotById(
+    @Param('id') goodsReceiptId: string,
+    @Param('itemId') itemId: string,
+    @Param('lotId') lotId: string,
+  ): Promise<GoodsReceiptLotResponseDto> {
+    this.logger.log(`GET /commerce-api/site/goods-receipts/${goodsReceiptId}/items/${itemId}/lots/${lotId}`);
+    return this.service.findLotById(goodsReceiptId, itemId, lotId);
   }
 
   // Returns one line of a goods receipt item

@@ -1,7 +1,7 @@
 import type { StandardMeasureEntry, UomMeasure } from '@/db/schema';
 
 // A measure of the standard list, or one of the organization's own. `key` names it to every request: the standard code,
-// or the own measure's id; `id` is null while the organization has turned on none of a standard measure's units
+// or the own measure's id; `id` is null while the organization has added none of a standard measure's units
 export class UomMeasureDto {
   key: string;
   id: string | null;

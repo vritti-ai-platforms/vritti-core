@@ -30,7 +30,6 @@ function processingItems(
   purchase: PurchaseDetail,
   actions: PurchaseActions,
 ): MenuItem[] {
-  const { permissions } = binding;
   const closeBlocker = actions.blockers.close;
   const closedTip = `The purchase is ${purchaseStatusConfig[purchase.status].label.toLowerCase()}.`;
   const can = (action: PurchaseAction) => actions.availableActions.includes(action);
@@ -40,7 +39,7 @@ function processingItems(
       id: 'enable-quotations',
       icon: FileCheck,
       label: 'Enable Quotations',
-      permission: permissions.edit,
+      permission: binding.processing.permissions.quotations.edit,
       hidden: purchase.quotationsRequired,
       disabled: !can(PurchaseActionValues.ENABLE_QUOTATIONS),
       disabledTip: actions.blockers.enableQuotations ?? undefined,
@@ -58,7 +57,7 @@ function processingItems(
       id: 'change-min-quotations',
       icon: ListOrdered,
       label: 'Change Minimum Quotations',
-      permission: permissions.edit,
+      permission: binding.processing.permissions.quotations.edit,
       hidden: !purchase.quotationsRequired,
       disabled: !can(PurchaseActionValues.CHANGE_MIN_QUOTATIONS),
       disabledTip: closedTip,
@@ -75,7 +74,7 @@ function processingItems(
       id: 'disable-quotations',
       icon: FileX,
       label: 'Disable Quotations',
-      permission: permissions.edit,
+      permission: binding.processing.permissions.quotations.edit,
       hidden: !purchase.quotationsRequired,
       disabled: !can(PurchaseActionValues.DISABLE_QUOTATIONS),
       disabledTip: closedTip,

@@ -6,6 +6,7 @@ export {
   INBOUND_DELIVERY_LINES_TABLE_KEY,
 } from './keys';
 export { useAddInboundDeliveryLines } from './useAddInboundDeliveryLines';
+export { useCancelInboundDelivery } from './useCancelInboundDelivery';
 export { useCreateInboundDelivery } from './useCreateInboundDelivery';
 export { useDeleteInboundDelivery } from './useDeleteInboundDelivery';
 export { useInboundDeliveriesTable } from './useInboundDeliveriesTable';

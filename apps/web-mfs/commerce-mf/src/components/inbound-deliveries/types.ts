@@ -18,6 +18,7 @@ import type {
 export interface InboundDeliveryWritePermissions {
   add: string;
   edit: string;
+  cancel: string;
   delete: string;
 }
 
@@ -40,6 +41,7 @@ export type UseInboundDeliveryLinesTable = (id: string) => {
 
 export type UseCreateInboundDelivery = Mutation<CreateResponse<InboundDeliveryData>, CreateInboundDeliveryPayload>;
 export type UseUpdateInboundDelivery = Mutation<SuccessResponse, UpdateInboundDeliveryPayload>;
+export type UseCancelInboundDelivery = Mutation<SuccessResponse, string>;
 export type UseUpdateInboundDeliveryStatus = Mutation<SuccessResponse, UpdateInboundDeliveryStatusPayload>;
 export type UseDeleteInboundDelivery = Mutation<SuccessResponse, string>;
 export type UseAddInboundDeliveryLines = Mutation<SuccessResponse, AddInboundDeliveryLinesPayload>;

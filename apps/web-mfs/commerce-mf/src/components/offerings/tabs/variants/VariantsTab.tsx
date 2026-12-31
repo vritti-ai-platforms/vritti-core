@@ -194,7 +194,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
           <div className="flex justify-center">
             <StatusSwitch
               checked={row.original.isActive}
-              permission={permissions.variants.edit}
+              permission={permissions.variants.toggle}
               disabled={!row.original.isOfferingActive || !row.original.canMarkActive}
               isLoading={setStatusMutation.isPending}
               disabledTip={
@@ -247,7 +247,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
       goToVariant,
       meta,
       permissions.variants.delete,
-      permissions.variants.edit,
+      permissions.variants.toggle,
       setStatusMutation,
       deleteMutation.mutateAsync,
     ],
@@ -283,7 +283,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.variants.edit}
+                permission={permissions.variants.toggle}
                 startAdornment={<CircleCheck className="size-4" />}
                 isLoading={markActiveMutation.isPending}
                 disabled={blocked > 0}
@@ -304,7 +304,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.variants.edit}
+                permission={permissions.variants.toggle}
                 startAdornment={<CircleSlash className="size-4" />}
                 isLoading={markInactiveMutation.isPending}
                 onClick={() =>
@@ -384,6 +384,18 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
           ],
           searchAll: true,
         }}
+        contextBar={
+          <SelectFilter
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+            placeholder="All"
+            mode="context"
+          />
+        }
         filters={[
           ...facetFilters(variantOptions),
           <ValueFilter key="bomLineCount" name="bomLineCount" label="Bill of Materials" fieldType="number" />,
@@ -394,15 +406,6 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
             options={[
               { label: 'Overridden', value: 'true' },
               { label: 'Follows offering', value: 'false' },
-            ]}
-          />,
-          <SelectFilter
-            key="isActive"
-            name="isActive"
-            label="Status"
-            options={[
-              { label: 'Active', value: 'true' },
-              { label: 'Inactive', value: 'false' },
             ]}
           />,
         ]}
@@ -425,7 +428,7 @@ export const VariantsTab: React.FC<VariantsTabProps> = ({
                 size="sm"
                 startAdornment={<Sparkles className="size-4" />}
                 onClick={() => goTo('variants/generate')}
-                permission={permissions.variants.add}
+                permission={permissions.variants.generate}
               >
                 Generate Variants
               </Button>

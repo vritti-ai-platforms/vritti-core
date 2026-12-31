@@ -145,7 +145,7 @@ const AllocationRowActions: React.FC<AllocationRowActionsProps> = ({
           id: 'release',
           icon: Send,
           label: 'Release',
-          permission: binding.permissions.edit,
+          permission: binding.processing.permissions.release,
           disabled: releaseTip !== undefined || allocation.releasedAt !== null,
           disabledTip: releaseTip ?? 'It is released already.',
           dialog: {
@@ -168,7 +168,7 @@ const AllocationRowActions: React.FC<AllocationRowActionsProps> = ({
           id: 'unrelease',
           icon: Undo2,
           label: 'Unrelease',
-          permission: binding.permissions.edit,
+          permission: binding.processing.permissions.release,
           disabled: unreleaseTip !== undefined,
           disabledTip: unreleaseTip,
           confirm: {
@@ -183,7 +183,7 @@ const AllocationRowActions: React.FC<AllocationRowActionsProps> = ({
           id: 'edit',
           icon: Pencil,
           label: 'Edit',
-          permission: binding.permissions.edit,
+          permission: binding.processing.permissions.allocate,
           disabled: !allocation.isEditable,
           disabledTip: lockTip,
           dialog: {
@@ -207,7 +207,7 @@ const AllocationRowActions: React.FC<AllocationRowActionsProps> = ({
           icon: Trash2,
           label: 'Remove',
           variant: 'destructive',
-          permission: binding.permissions.edit,
+          permission: binding.processing.permissions.allocate,
           disabled: !allocation.isEditable,
           disabledTip: lockTip,
           confirm: {
@@ -247,7 +247,7 @@ const AllocationSelectActions: React.FC<AllocationSelectActionsProps> = ({
       <Button
         size="sm"
         variant="outline"
-        permission={binding.permissions.edit}
+        permission={binding.processing.permissions.release}
         startAdornment={<Undo2 className="size-4" />}
         isLoading={unreleaseMutation.isPending}
         disabled={unreleaseTip !== undefined}
@@ -266,7 +266,7 @@ const AllocationSelectActions: React.FC<AllocationSelectActionsProps> = ({
       </Button>
       <Button
         size="sm"
-        permission={binding.permissions.edit}
+        permission={binding.processing.permissions.release}
         startAdornment={<Send className="size-4" />}
         disabled={bulkReleaseTip !== undefined}
         disabledTip={bulkReleaseTip}
@@ -287,7 +287,7 @@ const AllocateAction: React.FC<AllocateActionProps> = ({ binding, purchase, item
       <Button
         shortcut="n"
         size="sm"
-        permission={binding.permissions.edit}
+        permission={binding.processing.permissions.allocate}
         startAdornment={<Plus className="size-4" />}
         onClick={allocateDialog.open}
         disabled={!canAllocate || isFullyAllocated}

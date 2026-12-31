@@ -73,7 +73,7 @@ export const InventoryItemDetailPage = () => {
               inactiveLabel="Purchasing Allowed"
               tone="destructive"
               size="md"
-              permission={SITE_INVENTORY_ITEMS.setup.block}
+              permission={SITE_INVENTORY_ITEMS.purchasingBlock}
               disabled={!siteItem}
               disabledTip="Add the item to this site first."
               isLoading={unblockMutation.isPending}
@@ -197,7 +197,7 @@ export const InventoryItemDetailPage = () => {
           onClick={() => removeFromSite.mutateAsync(id)}
           isLoading={removeFromSite.isPending}
           disabled={removeFromSite.isPending}
-          permission={SITE_INVENTORY_ITEMS.setup.delete}
+          permission={SITE_INVENTORY_ITEMS.delete}
         />
       )}
     </div>

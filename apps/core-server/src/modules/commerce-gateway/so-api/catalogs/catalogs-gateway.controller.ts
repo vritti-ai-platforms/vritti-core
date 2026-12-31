@@ -184,7 +184,7 @@ export class SoCatalogsGatewayController {
 
   // Open or close a listing for selling
   @Patch('listings/:listingId/active')
-  @RequirePermission(SO_CATALOGS.listings.edit)
+  @RequirePermission(SO_CATALOGS.listings.toggle)
   @ApiSetListingActive()
   setListingActive(
     @Param('listingId', new ParseUUIDPipe()) listingId: string,

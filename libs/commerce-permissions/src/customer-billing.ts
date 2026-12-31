@@ -10,7 +10,9 @@ export const LE_CUSTOMER_BILLING = {
   featureCode: CUSTOMER_BILLING_FEATURE,
   view: 'le.customer-billing.view',
   // Enters the tax authority's e-invoice reference on an invoice or credit note
-  edit: 'le.customer-billing.edit',
+  eInvoice: {
+    edit: 'le.customer-billing.e-invoice.edit',
+  },
   // What another of our companies paid against an invoice
   settlements: {
     view: 'le.customer-billing.settlements.view',

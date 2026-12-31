@@ -89,7 +89,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
-            permission={ORG_SUPPLIERS.leEnrollments.toggle}
+            permission={ORG_SUPPLIERS.legalEntities.toggle}
             disabled={!row.original.supplierIsActive}
             disabledTip="Supplier inactive at organization level"
             isLoading={
@@ -116,7 +116,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
                 activeLabel="Blocked"
                 inactiveLabel="Allowed"
                 checked={row.original.postingBlocked}
-                permission={ORG_SUPPLIERS.leEnrollments.postingBlock}
+                permission={ORG_SUPPLIERS.legalEntities.postingBlock}
                 disabled={row.original.supplierPostingBlocked}
                 disabledTip={POSTING_BLOCKED_CENTRALLY}
                 isLoading={
@@ -144,7 +144,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
                 activeLabel="Blocked"
                 inactiveLabel="Allowed"
                 checked={row.original.paymentBlocked}
-                permission={ORG_SUPPLIERS.leEnrollments.paymentBlock}
+                permission={ORG_SUPPLIERS.legalEntities.paymentBlock}
                 disabled={row.original.supplierPostingBlocked}
                 disabledTip={POSTING_BLOCKED_CENTRALLY}
                 isLoading={
@@ -176,7 +176,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_SUPPLIERS.leEnrollments.edit,
+                permission: ORG_SUPPLIERS.legalEntities.edit,
                 dialog: {
                   title: 'Edit Legal Entity Data',
                   description: `Update the payment term and preferred payment the supplier has in ${row.original.legalEntityName}.`,
@@ -208,7 +208,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
     <Button
       shortcut="n"
       size="sm"
-      permission={ORG_SUPPLIERS.leEnrollments.add}
+      permission={ORG_SUPPLIERS.legalEntities.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
     >
@@ -221,7 +221,7 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
       <DataTable
         table={table}
         mode="tab"
-        permission={ORG_SUPPLIERS.view}
+        permission={ORG_SUPPLIERS.legalEntities.view}
         searchConfig={{
           columns: [
             { id: 'defaultPaymentTermName', label: 'Payment term' },
@@ -229,6 +229,18 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
           ],
           searchAll: true,
         }}
+        contextBar={
+          <SelectFilter
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+            placeholder="All"
+            mode="context"
+          />
+        }
         filters={[
           <PaymentTermFilter
             key="defaultPaymentTermId"
@@ -241,15 +253,6 @@ export const LegalEntitiesTab = ({ supplierId, partyId, fromOwnSite }: LegalEnti
             name="preferredPaymentMethod"
             label="Payment Method"
             options={PAYMENT_METHOD_OPTIONS}
-          />,
-          <SelectFilter
-            key="isActive"
-            name="isActive"
-            label="Status"
-            options={[
-              { label: 'Active', value: 'true' },
-              { label: 'Inactive', value: 'false' },
-            ]}
           />,
           <SelectFilter
             key="postingBlocked"

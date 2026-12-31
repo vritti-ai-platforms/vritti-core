@@ -200,7 +200,7 @@ export const CourierCard: React.FC<CourierCardProps> = ({
             <Button
               variant="outline"
               className="text-destructive-ink"
-              permission={SITE_OUTBOUND_DELIVERIES.cancelPickup}
+              permission={SITE_OUTBOUND_DELIVERIES.pickup.cancel}
               disabled={isCollected || isCancelling}
               disabledTip={
                 isCollected
@@ -214,7 +214,7 @@ export const CourierCard: React.FC<CourierCardProps> = ({
             </Button>
           ) : (
             <Button
-              permission={SITE_OUTBOUND_DELIVERIES.edit}
+              permission={SITE_OUTBOUND_DELIVERIES.pickup.book}
               disabled={!!booked || readOnly || !estimate?.bookable}
               disabledTip={
                 isCollected

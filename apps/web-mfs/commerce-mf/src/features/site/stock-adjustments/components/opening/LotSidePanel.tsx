@@ -26,7 +26,7 @@ export const LotSidePanel = ({
   selectedLotId,
   onSelectLot,
 }: LotSidePanelProps) => {
-  const { data: lots = [], isLoading } = useStockAdjustmentLots(adjustmentId);
+  const { data: lots = [], isLoading, isError, refetch } = useStockAdjustmentLots(adjustmentId);
   const addLotDialog = useDialog();
   const fmt = useFormatters();
 
@@ -53,6 +53,9 @@ export const LotSidePanel = ({
           ) : null
         }
         isLoading={isLoading}
+        isError={isError}
+        errorTitle="Couldn't load lots"
+        onRetry={refetch}
         isEmpty={lots.length === 0}
         emptyState={
           <Empty
@@ -85,7 +88,12 @@ export const LotSidePanel = ({
         </div>
       </PageContentPanel>
 
-      <AddLotDialog adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} handle={addLotDialog} />
+      <AddLotDialog
+        adjustmentId={adjustmentId}
+        inventoryItemId={inventoryItemId}
+        handle={addLotDialog}
+        onAdded={onSelectLot}
+      />
     </>
   );
 };

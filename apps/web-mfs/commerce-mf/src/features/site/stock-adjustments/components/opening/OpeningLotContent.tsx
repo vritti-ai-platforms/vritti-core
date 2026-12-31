@@ -13,7 +13,7 @@ export const OpeningLotContent = ({ adjustment, isDraft }: OpeningLotContentProp
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
 
   return (
-    <PageContent>
+    <PageContent mode="tab">
       <LotSidePanel
         adjustmentId={adjustment.id}
         inventoryItemId={adjustment.inventoryItemId}

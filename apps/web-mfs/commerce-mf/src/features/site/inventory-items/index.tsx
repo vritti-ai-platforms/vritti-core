@@ -30,7 +30,7 @@ const routes: RouteObject[] = [
   {
     // Static `add` outranks an item's `:itemSlug`
     path: 'add',
-    element: gated(SITE_INVENTORY_ITEMS.setup.add, <AddInventoryItemsPage />, <AddInventoryItemsSkeleton />),
+    element: gated(SITE_INVENTORY_ITEMS.add, <AddInventoryItemsPage />, <AddInventoryItemsSkeleton />),
   },
   {
     path: ':itemSlug',

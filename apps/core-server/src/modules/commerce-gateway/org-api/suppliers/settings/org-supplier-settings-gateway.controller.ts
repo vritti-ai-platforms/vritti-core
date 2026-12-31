@@ -23,7 +23,7 @@ export class OrgSupplierSettingsGatewayController {
 
   // Sets what the organization lets one of its purchasing orgs do with its supplier records
   @Patch(':purchasingOrganizationId')
-  @RequirePermission(ORG_SUPPLIERS.settings.edit)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgRules.edit)
   @ApiUpdateOrgSupplierSettings()
   update(
     @Param('purchasingOrganizationId', new ParseUUIDPipe()) purchasingOrganizationId: string,
@@ -35,7 +35,7 @@ export class OrgSupplierSettingsGatewayController {
 
   // Returns every purchasing org of the organization with what it may do with the organization's supplier records
   @Get()
-  @RequirePermission(ORG_SUPPLIERS.settings.view)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgRules.view)
   @ApiFindOrgSupplierSettings()
   findAll(@OrgId() orgId: string): Promise<PurchasingOrgSupplierSettingsRowResponseDto[]> {
     this.logger.log('GET /commerce-api/org/suppliers/settings');

@@ -2,9 +2,12 @@
 export const ORG_IMPORT_RULES = {
   featureCode: 'import-rules',
   view: 'org.import-rules.view',
-  add: 'org.import-rules.add',
-  edit: 'org.import-rules.edit',
-  delete: 'org.import-rules.delete',
+  // The duties, import taxes and fees each country charges
+  charges: {
+    add: 'org.import-rules.charges.add',
+    edit: 'org.import-rules.charges.edit',
+    delete: 'org.import-rules.charges.delete',
+  },
   // What each charge comes to for which goods
   tariffs: {
     view: 'org.import-rules.tariffs.view',
@@ -13,11 +16,11 @@ export const ORG_IMPORT_RULES = {
     delete: 'org.import-rules.tariffs.delete',
   },
   // What each country counts in the value it charges on
-  valueRules: {
-    view: 'org.import-rules.value-rules.view',
-    add: 'org.import-rules.value-rules.add',
-    edit: 'org.import-rules.value-rules.edit',
-    delete: 'org.import-rules.value-rules.delete',
+  customsValue: {
+    view: 'org.import-rules.customs-value.view',
+    add: 'org.import-rules.customs-value.add',
+    edit: 'org.import-rules.customs-value.edit',
+    delete: 'org.import-rules.customs-value.delete',
   },
   activity: {
     view: 'org.import-rules.activity.view',

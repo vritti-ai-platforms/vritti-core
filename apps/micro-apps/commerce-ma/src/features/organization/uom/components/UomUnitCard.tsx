@@ -13,7 +13,7 @@ function heldBackReason(unit: Uom): string | null {
     return `Your own unit ${unit.ownTwin.name} (${unit.ownTwin.symbol}) is another size. Rename it to use this one too.`;
   }
   if (!unit.isUsed) return null;
-  return unit.isStandard ? "In use, so it can't be turned off" : "In use, so it can't be deleted";
+  return "In use, so it can't be removed";
 }
 
 interface UomUnitCardProps {
@@ -37,7 +37,7 @@ export function UomUnitCard({ unit, onEdit }: UomUnitCardProps) {
       editAccessibilityLabel="Edit unit"
       onDelete={id === null || unit.isStandard || unit.isUsed ? undefined : () => deleteUom({ variables: { id } })}
       deletePermission={ORG_UOM.delete}
-      deleteAccessibilityLabel="Delete unit"
+      deleteAccessibilityLabel="Remove unit"
       deleteMessage={`${unit.name} (${unit.symbol}) will be removed. This can't be undone.`}
       rightActions={
         unit.isStandard && unit.unCode !== null ? (

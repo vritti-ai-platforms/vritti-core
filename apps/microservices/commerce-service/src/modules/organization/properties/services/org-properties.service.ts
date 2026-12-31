@@ -33,7 +33,7 @@ export class OrgPropertiesService {
   create(dto: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
     const { measure: measureKey, ...fields } = dto;
     return this.database.runInTransaction(async () => {
-      const measure = measureKey === undefined ? null : await this.units.turnOnMeasure(measureKey);
+      const measure = measureKey === undefined ? null : await this.units.addMeasure(measureKey);
       const result = await this.properties.create(fields, measure && { id: measure.id, name: measure.name });
       await this.activitiesService.record(propertyActivitySubject(result.data.id), {
         action: PropertyActivityActionValues.CREATED,

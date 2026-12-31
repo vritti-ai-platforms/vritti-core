@@ -15,6 +15,7 @@ import type {
   UseGoodsReceiptLineItemsTable,
   UseGoodsReceiptLinesByLotTable,
   UseGoodsReceiptLinesTable,
+  UseGoodsReceiptLot,
   UseGoodsReceiptLots,
   UseGoodsReceiptsTable,
   UseGoodsReceiptTree,
@@ -61,6 +62,7 @@ export interface GoodsReceiptsBinding {
   useRemoveItem: UseRemoveGoodsReceiptItem;
 
   useLots: UseGoodsReceiptLots;
+  useLot: UseGoodsReceiptLot;
   useAddLot: UseAddGoodsReceiptLot;
   useUpdateLot: UseUpdateGoodsReceiptLot;
   useRemoveLot: UseRemoveGoodsReceiptLot;

@@ -17,7 +17,6 @@ import { SetPurchaseOrderItemControlsDto } from '@commerce/purchase-orders/dto/r
 import { SetPurchaseOrderSupplierContactDto } from '@commerce/purchase-orders/dto/request/set-purchase-order-supplier-contact.dto';
 import { UpdatePurchaseOrderItemDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-item.dto';
 import { UpdatePurchaseOrderNotesDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-notes.dto';
-import { UpdatePurchaseOrderStatusDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-status.dto';
 import { UpdatePurchaseOrderTaxDateDto } from '@commerce/purchase-orders/dto/request/update-purchase-order-tax-date.dto';
 import { type CreatedPurchaseOrderItemResponseDto } from '@commerce/purchase-orders/dto/response/created-purchase-order-item-response.dto';
 import { type PurchaseOrderCountsResponseDto } from '@commerce/purchase-orders/dto/response/purchase-order-counts-response.dto';
@@ -60,10 +59,12 @@ import {
   ApiAddItem,
   ApiApprove,
   ApiBackToDraft,
+  ApiCancelPurchaseOrder,
   ApiCancelScheduleLine,
   ApiChangeExchangeRate,
   ApiChangeSupplier,
   ApiCompleteDelivery,
+  ApiConfirmPurchaseOrder,
   ApiCreate,
   ApiDelete,
   ApiDownloadPdf,
@@ -94,7 +95,6 @@ import {
   ApiUpdateDeliveryCost,
   ApiUpdateItem,
   ApiUpdateNotes,
-  ApiUpdateStatus,
   ApiUpdateTaxDate,
   ApiWorkOutDeliveryCostsAgain,
 } from './docs/po-purchase-orders-gateway.docs';
@@ -123,7 +123,7 @@ export class PoPurchaseOrdersGatewayController {
 
   // Sends a draft purchase order, for approval first when the supplier's buying terms ask for it, or an approved one
   @Post(':id/send')
-  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @RequirePermission(PO_PURCHASE_ORDERS.send)
   @HttpCode(HttpStatus.OK)
   @ApiSend()
   send(@Param('id', new ParseUUIDPipe()) id: string, @OrgId() orgId: string): Promise<SuccessResponseDto> {
@@ -408,14 +408,24 @@ export class PoPurchaseOrdersGatewayController {
     this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/tax-date`);
     return this.service.updateTaxDate(id, dto);
   }
-  // Confirms or cancels a purchase order
-  @Patch(':id/status')
-  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  // Confirms a purchase order its supplier has accepted
+  @Post(':id/confirm')
+  @RequirePermission(PO_PURCHASE_ORDERS.send)
   @HttpCode(HttpStatus.OK)
-  @ApiUpdateStatus()
-  updateStatus(@Param('id') id: string, @Body() dto: UpdatePurchaseOrderStatusDto): Promise<SuccessResponseDto> {
-    this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/status`);
-    return this.service.updateStatus(id, dto.status);
+  @ApiConfirmPurchaseOrder()
+  confirm(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/confirm`);
+    return this.service.confirm(id);
+  }
+
+  // Cancels a purchase order nothing is received against
+  @Post(':id/cancel')
+  @RequirePermission(PO_PURCHASE_ORDERS.cancel)
+  @HttpCode(HttpStatus.OK)
+  @ApiCancelPurchaseOrder()
+  cancel(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/po/purchase-orders/${id}/cancel`);
+    return this.service.cancel(id);
   }
   // Moves a draft purchase order to another supplier
   @Patch(':id/supplier')
@@ -449,7 +459,7 @@ export class PoPurchaseOrdersGatewayController {
   }
   // Cancels what a schedule line of a purchase order past its draft still has open
   @Post(':id/items/:itemId/schedule-lines/:scheduleLineId/cancel')
-  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @RequirePermission(PO_PURCHASE_ORDERS.cancel)
   @HttpCode(HttpStatus.OK)
   @ApiCancelScheduleLine()
   cancelScheduleLine(
@@ -464,7 +474,7 @@ export class PoPurchaseOrdersGatewayController {
   }
   // Emails the purchase order with its PDF to the supplier
   @Post(':id/send-email')
-  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @RequirePermission(PO_PURCHASE_ORDERS.send)
   @HttpCode(HttpStatus.OK)
   @ApiSendEmail()
   sendEmail(
@@ -531,7 +541,7 @@ export class PoPurchaseOrdersGatewayController {
   }
   // Marks a purchase order delivery completed — no further receipts expected
   @Patch(':id/complete-delivery')
-  @RequirePermission(PO_PURCHASE_ORDERS.edit)
+  @RequirePermission(PO_PURCHASE_ORDERS.complete)
   @ApiCompleteDelivery()
   completeDelivery(@Param('id') id: string): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/po/purchase-orders/${id}/complete-delivery`);

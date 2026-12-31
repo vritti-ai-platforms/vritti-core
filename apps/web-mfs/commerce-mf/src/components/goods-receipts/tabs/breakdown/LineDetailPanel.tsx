@@ -21,13 +21,19 @@ export const LineDetailPanel: React.FC<LineDetailPanelProps> = ({
   selection,
   onSelectionChange,
 }) => {
-  const { data: item, isLoading: isItemLoading } = binding.useItem(goodsReceiptId, selection.itemId);
-  const { data: line, isLoading: isLineLoading } = binding.useLine(goodsReceiptId, selection.itemId, selection.lineId);
+  const itemQuery = binding.useItem(goodsReceiptId, selection.itemId);
+  const lineQuery = binding.useLine(goodsReceiptId, selection.itemId, selection.lineId);
+  const item = itemQuery.data;
+  const line = lineQuery.data;
 
   return (
     <PageContentDetails
-      isLoading={isItemLoading || isLineLoading || !item || !line}
+      isLoading={itemQuery.isLoading || lineQuery.isLoading}
       loadingContent={<BreakdownDetailSkeleton />}
+      isError={itemQuery.isError || lineQuery.isError}
+      errorTitle="Couldn't load this line"
+      onRetry={() => Promise.all([itemQuery.refetch(), lineQuery.refetch()])}
+      isEmpty={!item || !line}
     >
       {item && line && (
         <SerialsTable

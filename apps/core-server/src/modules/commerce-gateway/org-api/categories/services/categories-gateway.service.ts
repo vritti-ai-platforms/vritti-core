@@ -56,7 +56,7 @@ export class CategoriesGatewayService {
   // Returns paginated child categories for a given parent ID
   async findChildrenForTable(userId: string, parentId: string): Promise<CategoryChildrenTableResponseDto> {
     this.logger.log(`categories.childrenTable — parentId: ${parentId}`);
-    const slug = `categories-children-${parentId}`;
+    const slug = `category-${parentId}-children`;
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, slug);
     const { result, count } = await this.nats.send<{ result: CategoryResponseDto[]; count: number }>(
       'commerce',

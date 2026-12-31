@@ -1,8 +1,10 @@
 ---
 description: Frontend hook file conventions
 paths:
-  - "src/hooks/**/*.ts"
-  - "src/features/**/hooks/**/*.ts"
+  - "apps/core-web/src/hooks/**/*.ts"
+  - "apps/core-web/src/features/**/hooks/**/*.ts"
+  - "apps/web-mfs/*/src/hooks/**/*.ts"
+  - "apps/web-mfs/*/src/features/**/hooks/**/*.ts"
 ---
 
 # Frontend Hook Files

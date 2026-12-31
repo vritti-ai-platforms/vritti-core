@@ -21,7 +21,7 @@ const AddLotForm = ({
 }: {
   adjustmentId: string;
   inventoryItemId: string;
-  onSuccess: () => void;
+  onSuccess: (lotId: string) => void;
   onCancel: () => void;
 }) => {
   const batchUnit = useBatchUnit(inventoryItemId);
@@ -36,7 +36,7 @@ const AddLotForm = ({
   const expiryMinDate = manufacturingDate ? new Date(manufacturingDate) : undefined;
   const mfgMaxDate = expiryDate ? new Date(expiryDate) : undefined;
 
-  const mutation = useAddStockAdjustmentLot(adjustmentId, { onSuccess });
+  const mutation = useAddStockAdjustmentLot(adjustmentId, { onSuccess: (lot) => onSuccess(lot.id) });
 
   return (
     <Form
@@ -72,10 +72,12 @@ export const AddLotDialog = ({
   adjustmentId,
   inventoryItemId,
   handle,
+  onAdded,
 }: {
   adjustmentId: string;
   inventoryItemId: string;
   handle: ReturnType<typeof useDialog>;
+  onAdded: (lotId: string) => void;
 }) => (
   <Dialog
     handle={handle}
@@ -83,7 +85,15 @@ export const AddLotDialog = ({
     title="Add Lot"
     description="Add a new lot to this adjustment. Lines under this lot will share its lot number, manufacturing date, and expiry."
     content={(close) => (
-      <AddLotForm adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} onSuccess={close} onCancel={close} />
+      <AddLotForm
+        adjustmentId={adjustmentId}
+        inventoryItemId={inventoryItemId}
+        onSuccess={(lotId) => {
+          onAdded(lotId);
+          close();
+        }}
+        onCancel={close}
+      />
     )}
   />
 );

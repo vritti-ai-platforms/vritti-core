@@ -27,20 +27,3 @@ export function toTreeItems(flat: LocationData[]): TreeDataItem[] {
 
   return build(null);
 }
-
-// Filters tree nodes to those matching the query or having a matching descendant.
-export function filterTree(nodes: TreeDataItem[], q: string): TreeDataItem[] {
-  const lower = q.toLowerCase();
-  return nodes.reduce<TreeDataItem[]>((acc, node) => {
-    const childMatches = node.children ? filterTree(node.children, q) : [];
-    const selfMatches = node.name.toLowerCase().includes(lower);
-
-    if (selfMatches) {
-      acc.push(node);
-    } else if (childMatches.length > 0) {
-      acc.push({ ...node, children: childMatches });
-    }
-
-    return acc;
-  }, []);
-}

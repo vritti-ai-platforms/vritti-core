@@ -22,7 +22,7 @@ export const ImportRulesPage = () => (
         {
           value: 'customs-value',
           label: 'Customs Value',
-          permission: ORG_IMPORT_RULES.valueRules.view,
+          permission: ORG_IMPORT_RULES.customsValue.view,
           content: <ValueRulesTab />,
         },
       ]}

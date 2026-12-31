@@ -76,7 +76,7 @@ export class SuppliersGatewayController {
 
   // Activates or deactivates a supplier in the legal entity
   @Patch(':id/active')
-  @RequirePermission(LE_SUPPLIERS.edit)
+  @RequirePermission(LE_SUPPLIERS.toggle)
   @ApiSetLeSupplierActive()
   setActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,

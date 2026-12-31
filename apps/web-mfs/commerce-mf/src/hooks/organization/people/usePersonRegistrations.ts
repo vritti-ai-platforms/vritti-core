@@ -24,7 +24,7 @@ export function usePersonRegistrationsTable(
   personId: string,
   options?: Omit<UseQueryOptions<PartyRegistrationsTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(ORG_PEOPLE.registrations.view);
+  const { available } = usePermission(ORG_PEOPLE.taxRegistrations.view);
   return useQuery<PartyRegistrationsTableResponse, AxiosError>({
     queryKey: PERSON_REGISTRATIONS_TABLE_KEY(personId),
     queryFn: () => getPersonRegistrations(personId),

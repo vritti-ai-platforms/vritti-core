@@ -53,13 +53,16 @@ interface LotDetailPanelProps {
 }
 
 export const LotDetailPanel = ({ lotId, ...rest }: LotDetailPanelProps) => {
-  const { data: lot, isLoading } = useStockAdjustmentLotDetail(rest.adjustmentId, lotId);
+  const { data: lot, isLoading, isError, refetch } = useStockAdjustmentLotDetail(rest.adjustmentId, lotId);
 
   return (
     <PageContentDetails
-      isLoading={!!lotId && (isLoading || !lot)}
+      isLoading={isLoading}
       loadingContent={<LotDetailPanelSkeleton />}
-      isEmpty={!lotId}
+      isError={isError}
+      errorTitle="Couldn't load this lot"
+      onRetry={refetch}
+      isEmpty={!lot}
       emptyState={<Empty icon={<Boxes />} title="No lot selected" description="Select a lot from the left panel." />}
     >
       {lot ? <LotDetailContent {...rest} lot={lot} /> : null}

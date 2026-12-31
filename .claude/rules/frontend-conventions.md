@@ -1,7 +1,8 @@
 ---
 description: Frontend patterns for Vritti microfrontends
 paths:
-  - "src/**/*.{ts,tsx}"
+  - "apps/core-web/src/**/*.{ts,tsx}"
+  - "apps/web-mfs/*/src/**/*.{ts,tsx}"
 ---
 
 # Frontend Conventions
@@ -493,11 +494,15 @@ const siteId = pricesTable.contextValue('site'); // the picked value, read by fi
   `setTableContext` merges into the saved state server-side (`PATCH /table-states`), keeping the user's filters,
   sort, columns and view.
 - A field lives in the filter panel or the context bar, never both.
+- **Type and Status go in the context bar**, last and in that order, never in the filter panel — whatever the field (`isActive`, `isOn`,
+  `isPublished`, `documentType`, `kind`), going by the label:
+  `<SelectFilter name="status" label="Status" multiple options={…} placeholder="All" mode="context" />`.
 - Pick `mode` by what sits above the table: a page's own table → `page` (the default); a `Tabs` item's content,
   directly or through its components → `mode="tab"`; under a step indicator (a purchase's stage views) →
   `mode="stepper"`, and `mode="stepperTab"` when a tab strip sits between the steps and the table; beside a detail
   panel, under a form in the same tab, or in a dialog → `mode="compact"`. A shared table rendered both ways takes a
   `mode` prop from its caller.
+- A tab or page that holds just a table never wraps it in `PageContent` — see `side-panel-layout.md`.
 
 ## DataTable rows — no `onRowClick`; actions, not instructions
 

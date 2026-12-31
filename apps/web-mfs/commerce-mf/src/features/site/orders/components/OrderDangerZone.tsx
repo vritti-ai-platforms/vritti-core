@@ -68,7 +68,7 @@ export const OrderDangerZone: React.FC<{ order: OrderData }> = ({ order }) => {
         onClick={handleCancel}
         disabled={deliveriesQuery.isLoading || pickListQuery.isLoading}
         isLoading={statusMutation.isPending}
-        permission={SITE_ORDERS.edit}
+        permission={SITE_ORDERS.cancel}
       />
       <Dialog
         handle={cancelDialog}

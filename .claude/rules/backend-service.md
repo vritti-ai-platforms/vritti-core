@@ -1,7 +1,8 @@
 ---
 description: Backend service layer conventions
 paths:
-  - "src/**/*.service.ts"
+  - "apps/core-server/src/**/*.service.ts"
+  - "apps/microservices/*/src/**/*.service.ts"
 ---
 
 # Backend Service Files
@@ -98,8 +99,9 @@ ownership, and the branch belongs in the service where the 403 is thrown.
 ## Validate before opening a transaction
 
 Everything that can reject the request — conflict checks, business-rule checks, the guard read —
-runs first. The transaction then contains only writes, so it is short and cannot roll back on a
-validation throw.
+runs first, reads that don't need each other together in one `Promise.all`. The transaction then contains
+only writes, so it is short and cannot roll back on a validation throw. For microservices see
+`backend-api-shape.md`.
 
 ## Never catch a unique violation to detect a conflict
 

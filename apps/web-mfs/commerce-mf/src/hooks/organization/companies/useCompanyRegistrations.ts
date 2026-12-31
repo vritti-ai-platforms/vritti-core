@@ -24,7 +24,7 @@ export function useCompanyRegistrationsTable(
   companyId: string,
   options?: Omit<UseQueryOptions<CompanyRegistrationsTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(ORG_COMPANIES.registrations.view);
+  const { available } = usePermission(ORG_COMPANIES.taxRegistrations.view);
   return useQuery<CompanyRegistrationsTableResponse, AxiosError>({
     queryKey: COMPANY_REGISTRATIONS_TABLE_KEY(companyId),
     queryFn: () => getCompanyRegistrations(companyId),

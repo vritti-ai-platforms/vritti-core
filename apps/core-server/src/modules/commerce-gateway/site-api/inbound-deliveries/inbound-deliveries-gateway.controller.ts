@@ -29,6 +29,7 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import {
   ApiAddLines,
+  ApiCancelInboundDelivery,
   ApiCreate,
   ApiDelete,
   ApiFindById,
@@ -95,13 +96,23 @@ export class InboundDeliveriesGatewayController {
     return this.service.updateLine(id, lineId, dto);
   }
 
-  // Moves an inbound delivery to in transit, arrived or cancelled
+  // Moves an inbound delivery to in transit or arrived
   @Patch(':id/status')
   @RequirePermission(SITE_INBOUND_DELIVERIES.edit)
   @ApiSetStatus()
   setStatus(@Param('id') id: string, @Body() dto: SetInboundDeliveryStatusDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/inbound-deliveries/${id}/status`);
     return this.service.setStatus(id, dto);
+  }
+
+  // Cancels an inbound delivery no goods receipt names
+  @Post(':id/cancel')
+  @RequirePermission(SITE_INBOUND_DELIVERIES.cancel)
+  @HttpCode(HttpStatus.OK)
+  @ApiCancelInboundDelivery()
+  cancel(@Param('id') id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`POST /commerce-api/site/inbound-deliveries/${id}/cancel`);
+    return this.service.cancel(id);
   }
 
   // Returns one inbound delivery

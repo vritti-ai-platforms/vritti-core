@@ -52,6 +52,12 @@ export class LeCustomerBillingGatewayService {
     return this.nats.send('commerce', 'le.customerBilling.setEInvoice', { id, ...dto });
   }
 
+  // Returns an invoice for its detail page, without its settlements for a user who may not view them
+  async findDetail(id: string, orgId: string, showSettlements: boolean): Promise<LeCustomerBillingDetailResponseDto> {
+    const invoice = await this.findById(id, orgId);
+    return showSettlements ? invoice : { ...invoice, settlements: [] };
+  }
+
   // Returns one customer invoice the legal entity issued or received, with both sites named
   async findById(id: string, orgId: string): Promise<LeCustomerBillingDetailResponseDto> {
     this.logger.log(`le.customerBilling.findById — id: ${id}`);

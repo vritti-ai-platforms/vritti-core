@@ -16,18 +16,9 @@ export const UPDATE_UOM = graphql(`
   }
 `);
 
-export const TURN_ON_UOM = graphql(`
-  mutation TurnOnUom($unCode: String!) {
-    turnOnUom(unCode: $unCode) {
-      success
-      message
-    }
-  }
-`);
-
-export const TURN_OFF_UOM = graphql(`
-  mutation TurnOffUom($unCode: String!) {
-    turnOffUom(unCode: $unCode) {
+export const ADD_STANDARD_UOM = graphql(`
+  mutation AddStandardUom($unCode: String!) {
+    addStandardUom(unCode: $unCode) {
       success
       message
     }

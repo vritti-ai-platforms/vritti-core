@@ -112,7 +112,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
-            permission={ORG_SUPPLIERS.poEnrollments.toggle}
+            permission={ORG_SUPPLIERS.purchasingOrgs.toggle}
             disabled={!row.original.isSupplierActive}
             disabledTip="Supplier inactive at organization level"
             isLoading={
@@ -144,7 +144,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
                 activeLabel="Blocked"
                 inactiveLabel="Allowed"
                 checked={row.original.purchasingBlocked}
-                permission={ORG_SUPPLIERS.poEnrollments.purchasingBlock}
+                permission={ORG_SUPPLIERS.purchasingOrgs.purchasingBlock}
                 disabled={row.original.supplierPurchasingBlocked}
                 disabledTip="Purchasing is blocked in organisation level"
                 isLoading={
@@ -176,7 +176,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_SUPPLIERS.poEnrollments.edit,
+                permission: ORG_SUPPLIERS.purchasingOrgs.edit,
                 dialog: {
                   title: 'Edit Buying Terms',
                   description: `Update the terms the supplier is bought on in ${row.original.purchasingOrganizationName}.`,
@@ -208,7 +208,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
     <Button
       shortcut="n"
       size="sm"
-      permission={ORG_SUPPLIERS.poEnrollments.add}
+      permission={ORG_SUPPLIERS.purchasingOrgs.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
     >
@@ -221,7 +221,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
       <DataTable
         table={table}
         mode="tab"
-        permission={ORG_SUPPLIERS.view}
+        permission={ORG_SUPPLIERS.purchasingOrgs.view}
         searchConfig={{
           columns: [
             { id: 'paymentTermName', label: 'Payment term' },
@@ -229,6 +229,18 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
           ],
           searchAll: true,
         }}
+        contextBar={
+          <SelectFilter
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+            placeholder="All"
+            mode="context"
+          />
+        }
         filters={[
           <PaymentTermFilter key="paymentTermId" name="paymentTermId" label="Payment Term" multiple />,
           <SelectFilter key="ordering" name="ordering" label="Ordering" options={PURCHASE_ORDERING_OPTIONS} />,
@@ -248,15 +260,7 @@ export const PurchasingOrgsTab = ({ supplierId, supplier }: PurchasingOrgsTabPro
               { label: 'No approval', value: 'false' },
             ]}
           />,
-          <SelectFilter
-            key="isActive"
-            name="isActive"
-            label="Status"
-            options={[
-              { label: 'Active', value: 'true' },
-              { label: 'Inactive', value: 'false' },
-            ]}
-          />,
+
           <SelectFilter
             key="purchasingBlocked"
             name="purchasingBlocked"

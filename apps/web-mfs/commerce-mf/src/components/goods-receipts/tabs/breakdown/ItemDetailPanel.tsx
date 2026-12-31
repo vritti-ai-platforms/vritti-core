@@ -25,10 +25,22 @@ interface ItemDetailPanelProps {
 
 // A picked item: its counts against the purchase order line, its flags, and its lots or lines
 export const ItemDetailPanel: React.FC<ItemDetailPanelProps> = (props) => {
-  const { data: item, isLoading } = props.binding.useItem(props.goodsReceiptId, props.selection.itemId);
+  const {
+    data: item,
+    isLoading,
+    isError,
+    refetch,
+  } = props.binding.useItem(props.goodsReceiptId, props.selection.itemId);
 
   return (
-    <PageContentDetails isLoading={isLoading || !item} loadingContent={<BreakdownDetailSkeleton />}>
+    <PageContentDetails
+      isLoading={isLoading}
+      loadingContent={<BreakdownDetailSkeleton />}
+      isError={isError}
+      errorTitle="Couldn't load this item"
+      onRetry={refetch}
+      isEmpty={!item}
+    >
       {item && <ItemDetailContent {...props} item={item} />}
     </PageContentDetails>
   );

@@ -9,7 +9,7 @@ import { PURCHASE_ITEM_SOURCING_TABLE_KEY } from './keys';
 // Fetches one page of the items the purchasing organization's sites carry with how each site sources them; self-gates on
 // the settings permission
 export function useItemSourcingTable() {
-  const { available } = usePermission(PO_PURCHASES.settings.view);
+  const { available } = usePermission(PO_PURCHASES.siteRules.view);
   return useQuery<ItemSiteSourcingTableResponse, AxiosError>({
     queryKey: PURCHASE_ITEM_SOURCING_TABLE_KEY,
     queryFn: getItemSourcingTable,

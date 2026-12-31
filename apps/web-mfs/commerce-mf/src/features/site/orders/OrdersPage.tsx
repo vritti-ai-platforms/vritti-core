@@ -146,11 +146,20 @@ export const OrdersPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
-          <SelectFilter key="type" name="type" label="Type" options={TYPE_OPTIONS} />,
-          <SelectFilter key="channel" name="channel" label="Channel" options={CHANNEL_OPTIONS} />,
-          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
-        ]}
+        contextBar={
+          <>
+            <SelectFilter name="type" label="Type" options={TYPE_OPTIONS} placeholder="All" mode="context" />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
+          </>
+        }
+        filters={[<SelectFilter key="channel" name="channel" label="Channel" options={CHANNEL_OPTIONS} />]}
         importExport={exportConfig}
         toolbarActions={{
           actions: (

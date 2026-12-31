@@ -14,7 +14,7 @@ import {
 } from 'class-validator';
 import { MAX_UOM_DECIMALS, MAX_UOM_QTY } from '../../../domain/uom/dto/request/max-uom-qty';
 
-// Mirrors create-/update-uom.dto.ts so the resolver forwards an input straight to gateway.create/update.
+// An own unit as the mobile form enters it; the resolver reads its kind from what is given
 @InputType()
 export class CreateUomInput {
   @Field(() => String, { nullable: true })

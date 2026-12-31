@@ -36,14 +36,17 @@ interface CategoryDetailPanelProps {
 }
 
 export const CategoryDetailPanel: React.FC<CategoryDetailPanelProps> = ({ categoryId, onSelectCategory }) => {
-  const { data: category, isLoading } = useCategoryById(categoryId);
+  const { data: category, isLoading, isError, refetch } = useCategoryById(categoryId);
 
   return (
     <PageContentDetails
       className="flex flex-col"
-      isLoading={!!categoryId && (isLoading || !category)}
+      isLoading={isLoading}
       loadingContent={<CategoryDetailPanelSkeleton />}
-      isEmpty={!categoryId}
+      isError={isError}
+      errorTitle="Couldn't load this category"
+      onRetry={refetch}
+      isEmpty={!category}
       emptyState={
         <Empty
           icon={<FolderTree />}

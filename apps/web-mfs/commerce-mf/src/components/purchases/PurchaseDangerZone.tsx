@@ -42,7 +42,7 @@ const DeletePurchaseZone: React.FC<DeletePurchaseZoneProps> = ({ binding, purcha
       disabled={deleteBlocker !== null}
       warning={deleteBlocker ?? undefined}
       showWarning={deleteBlocker !== null}
-      permission={binding.permissions.delete}
+      permission={binding.processing.permissions.delete}
     />
   );
 };
@@ -70,7 +70,7 @@ export const PurchaseDangerZone: React.FC<PurchaseDangerZoneProps> = ({ binding,
         disabled={cancelBlocker !== null}
         warning={cancelBlocker ?? undefined}
         showWarning={cancelBlocker !== null}
-        permission={binding.permissions.delete}
+        permission={binding.permissions.cancel}
       />
       {isProcessing(binding) && <DeletePurchaseZone binding={binding} purchase={purchase} />}
       <Dialog

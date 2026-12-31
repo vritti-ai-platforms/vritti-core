@@ -1,4 +1,4 @@
-// The organization's own unit that repeats a standard one it has not turned on
+// The organization's own unit that repeats a standard one it has not added
 export interface OwnUomTwin {
   id: string;
   name: string;
@@ -7,9 +7,9 @@ export interface OwnUomTwin {
   sameSize: boolean;
 }
 
-// A unit of the standard list, turned on or not, or one of the organization's own
+// A unit of the standard list, added or not, or one of the organization's own
 export interface Uom {
-  // Null for a unit of the standard list that is not turned on
+  // Null for a unit of the standard list that is not added
   id: string | null;
   unCode: string | null;
   measureId: string | null;

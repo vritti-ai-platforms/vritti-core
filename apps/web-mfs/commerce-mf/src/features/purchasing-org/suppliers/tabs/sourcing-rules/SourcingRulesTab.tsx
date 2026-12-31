@@ -75,7 +75,7 @@ const SourcingRuleRowActions: React.FC<SourcingRuleRowActionsProps> = ({ row, si
           id: 'sourcing-rules-required',
           icon: ListChecks,
           label: required ? "Follow the Site's Rule" : 'Require Sourcing Rules',
-          permission: PO_PURCHASES.settings.edit,
+          permission: PO_PURCHASES.siteRules.edit,
           disabled: row.siteSourcingRulesRequired || row.sourcingRulesRequired === null,
           disabledTip: row.siteSourcingRulesRequired
             ? 'The site requires sourcing rules for every item.'

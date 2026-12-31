@@ -18,7 +18,7 @@ interface CategoryTreePanelProps {
 
 export const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({ selectedId, onSelect }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const { data: treeData = [], isLoading } = useCategoryTree(searchQuery);
+  const { data: treeData = [], isLoading, isError, refetch } = useCategoryTree(searchQuery);
   const reorderMutation = useReorderCategories();
   const { available: canReorder } = usePermission(ORG_CATEGORIES.edit);
   const dragEnabled = canReorder && searchQuery.trim().length === 0 && !reorderMutation.isPending;
@@ -37,6 +37,9 @@ export const CategoryTreePanel: React.FC<CategoryTreePanelProps> = ({ selectedId
       header={<SearchBar placeholder="Search categories..." onDebouncedChange={setSearchQuery} debounceMs={250} />}
       headerClassName="shrink-0"
       isLoading={isLoading}
+      isError={isError}
+      errorTitle="Couldn't load categories"
+      onRetry={refetch}
       isEmpty={treeData.length === 0}
       emptyState={
         <Empty

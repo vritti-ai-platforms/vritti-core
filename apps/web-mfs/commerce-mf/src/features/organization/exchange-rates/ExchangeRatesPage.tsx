@@ -20,7 +20,7 @@ export const ExchangeRatesPage = () => (
         {
           value: 'documents',
           label: 'Documents',
-          permission: ORG_EXCHANGE_RATES.settings.view,
+          permission: ORG_EXCHANGE_RATES.documents.view,
           content: <DocumentRateTypesTab />,
         },
       ]}

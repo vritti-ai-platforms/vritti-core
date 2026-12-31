@@ -90,7 +90,7 @@ export const SuppliersPage = () => {
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
-            permission={LE_SUPPLIERS.edit}
+            permission={LE_SUPPLIERS.toggle}
             disabled={!row.original.supplierIsActive}
             disabledTip="Supplier inactive at organization level"
             isLoading={
@@ -192,18 +192,21 @@ export const SuppliersPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
-          <ValueFilter key="partyName" name="partyName" label="Supplier" fieldType="string" />,
-          <PurchasingOrganizationFilter key="purchasingOrganizationId" multiple />,
+        contextBar={
           <SelectFilter
-            key="isActive"
             name="isActive"
             label="Status"
             options={[
               { label: 'Active', value: 'true' },
               { label: 'Inactive', value: 'false' },
             ]}
-          />,
+            placeholder="All"
+            mode="context"
+          />
+        }
+        filters={[
+          <ValueFilter key="partyName" name="partyName" label="Supplier" fieldType="string" />,
+          <PurchasingOrganizationFilter key="purchasingOrganizationId" multiple />,
           <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <PaymentTermFilter
             key="defaultPaymentTermId"

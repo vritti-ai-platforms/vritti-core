@@ -167,6 +167,14 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
               <SiteFilter key="sites" name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
             )}
             <PurchasingGroupFilter key="purchasingGroupId" label="Group" placeholder="All" multiple mode="context" />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
           </>
         }
         searchConfig={{
@@ -177,7 +185,6 @@ export const PurchaseOrdersTable: React.FC<PurchaseOrdersTableProps> = ({ bindin
           searchAll: true,
         }}
         filters={[
-          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
           <SelectFilter
             key="receiptStatus"
             name="receiptStatus"

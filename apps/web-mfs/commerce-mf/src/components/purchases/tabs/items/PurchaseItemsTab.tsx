@@ -127,7 +127,7 @@ const ProcessingSelectActions: React.FC<ProcessingSelectActionsProps> = ({
       <Button
         size="sm"
         variant="outline"
-        permission={permissions.edit}
+        permission={binding.processing.permissions.release}
         startAdornment={<Undo2 className="size-4" />}
         isLoading={unreleaseMutation.isPending}
         disabled={unreleaseTip !== undefined}
@@ -158,7 +158,7 @@ const ProcessingSelectActions: React.FC<ProcessingSelectActionsProps> = ({
       <Button
         size="sm"
         variant="outline"
-        permission={permissions.edit}
+        permission={binding.processing.permissions.allocate}
         startAdornment={<Star className="size-4" />}
         isLoading={preferredMutation.isPending}
         disabled={preferredTip !== undefined}
@@ -169,7 +169,7 @@ const ProcessingSelectActions: React.FC<ProcessingSelectActionsProps> = ({
       </Button>
       <Button
         size="sm"
-        permission={permissions.edit}
+        permission={binding.processing.permissions.release}
         startAdornment={<Send className="size-4" />}
         disabled={releaseTip !== undefined}
         disabledTip={releaseTip}
@@ -303,7 +303,7 @@ export const PurchaseItemsTab: React.FC<PurchaseItemsTabProps> = ({ binding, pur
                   id: 'allocate',
                   icon: Plus,
                   label: 'Allocate',
-                  permission: permissions.edit,
+                  permission: processing.processing.permissions.allocate,
                   disabled:
                     isOtherGroup ||
                     !canAllocate ||

@@ -93,7 +93,7 @@ export const CompanyDetailPage = () => {
             label: 'Tax Registrations',
             count: counts?.registrationCount,
             countLoading: countsLoading,
-            permission: ORG_COMPANIES.registrations.view,
+            permission: ORG_COMPANIES.taxRegistrations.view,
             content: <RegistrationsTab partyId={company.id} binding={companyBindings.registrations} />,
           },
           {

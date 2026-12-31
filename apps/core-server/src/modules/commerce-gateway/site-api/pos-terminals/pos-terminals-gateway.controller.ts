@@ -21,7 +21,9 @@ import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SelectOptionsQueryDto, type SelectQueryResult } from '@vritti/api-sdk/select';
+import { SITE_POS_TERMINALS } from '@vritti/commerce-permissions/pos-terminals';
 import { SessionTypeValues } from '@/db/schema';
+import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import {
   ApiCreate,
   ApiDelete,
@@ -35,6 +37,7 @@ import { PosTerminalsGatewayService } from './services/pos-terminals-gateway.ser
 @ApiTags('Commerce - POS Terminals')
 @ApiBearerAuth()
 @Require(AuthType.Session, SessionTypeValues.WEB)
+@RequireFeature(SITE_POS_TERMINALS.featureCode)
 @Controller('site/pos-terminals')
 export class PosTerminalsGatewayController {
   private readonly logger = new Logger(PosTerminalsGatewayController.name);
@@ -43,6 +46,7 @@ export class PosTerminalsGatewayController {
 
   // Creates a new POS terminal
   @Post()
+  @RequirePermission(SITE_POS_TERMINALS.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreate()
   create(@Body() dto: CreatePosTerminalDto): Promise<CreateResponseDto<CreatedPosTerminalResponseDto>> {
@@ -52,6 +56,7 @@ export class PosTerminalsGatewayController {
 
   // Updates an existing POS terminal
   @Patch(':id')
+  @RequirePermission(SITE_POS_TERMINALS.edit)
   @ApiUpdate()
   update(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: UpdatePosTerminalDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/site/pos-terminals/${id}`);
@@ -60,6 +65,7 @@ export class PosTerminalsGatewayController {
 
   // Returns a single POS terminal by ID
   @Get(':id')
+  @RequirePermission(SITE_POS_TERMINALS.view)
   @ApiFindById()
   findById(@Param('id', new ParseUUIDPipe()) id: string): Promise<PosTerminalResponseDto> {
     this.logger.log(`GET /commerce-api/site/pos-terminals/${id}`);
@@ -68,6 +74,7 @@ export class PosTerminalsGatewayController {
 
   // Returns paginated POS terminals for the data table with server-stored state
   @Get('table')
+  @RequirePermission(SITE_POS_TERMINALS.view)
   @ApiTable()
   table(@UserId() userId: string): Promise<PosTerminalTableResponseDto> {
     this.logger.log('GET /commerce-api/site/pos-terminals/table');
@@ -76,8 +83,8 @@ export class PosTerminalsGatewayController {
 
   // Returns POS-role storage location options for select dropdowns
   @Get('locations/select')
+  @RequirePermission(SITE_POS_TERMINALS.view)
   @ApiSelectLocations()
-  @Require(AuthType.Session, SessionTypeValues.WEB, SessionTypeValues.MOBILE)
   selectLocations(@Query() query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     this.logger.log('GET /commerce-api/site/pos-terminals/locations/select');
     return this.posTerminalsGatewayService.selectPosLocations(query);
@@ -85,6 +92,7 @@ export class PosTerminalsGatewayController {
 
   // Deletes a POS terminal
   @Delete(':id')
+  @RequirePermission(SITE_POS_TERMINALS.delete)
   @ApiDelete()
   delete(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/pos-terminals/${id}`);

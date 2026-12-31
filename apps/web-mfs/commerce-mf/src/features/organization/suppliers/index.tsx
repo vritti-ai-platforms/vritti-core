@@ -15,7 +15,7 @@ const routes: RouteObject[] = [
     path: 'settings',
     element: (
       <PermissionGate
-        permission={ORG_SUPPLIERS.settings.view}
+        permission={ORG_SUPPLIERS.purchasingOrgRules.view}
         fallback={({ reason, title, tip }) => (
           <Empty icon={<PermissionLockIcon reason={reason} />} title={title} description={tip} />
         )}

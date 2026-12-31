@@ -4,7 +4,7 @@ import { Button } from '@vritti/quantum-ui/Button';
 import { type ColumnDef, DataTable, RowActions, StringCell, useDataTable } from '@vritti/quantum-ui/DataTable';
 import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { useDialog } from '@vritti/quantum-ui/hooks';
-import { CompactSwitch } from '@vritti/quantum-ui/Switch';
+import { StatusSwitch } from '@vritti/quantum-ui/StatusSwitch';
 import { MapPin, Package, Plus, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { useMemo } from 'react';
@@ -44,18 +44,18 @@ export const LocationsTab: React.FC<LocationsTabProps> = ({ inventoryItemId }) =
       },
       {
         accessorKey: 'isBlocked',
-        header: 'Blocked',
+        header: 'Putaway',
         cell: ({ row }) => (
-          <span className="inline-flex items-center gap-2">
-            <CompactSwitch
-              checked={row.original.isBlocked}
-              permission={SITE_INVENTORY_ITEMS.locations.edit}
-              disabled={updateMutation.isPending && updateMutation.variables?.locationConfigId === row.original.id}
-              onCheckedChange={(isBlocked) => updateMutation.mutate({ locationConfigId: row.original.id, isBlocked })}
-              aria-label={`Block putaway into ${row.original.locationName ?? 'this location'}`}
-            />
-            <span className="text-xs text-muted-foreground">{row.original.isBlocked ? 'No new putaway' : 'Open'}</span>
-          </span>
+          <StatusSwitch
+            tone="destructive"
+            activeLabel="Blocked"
+            inactiveLabel="Open"
+            checked={row.original.isBlocked}
+            permission={SITE_INVENTORY_ITEMS.locations.edit}
+            isLoading={updateMutation.isPending && updateMutation.variables?.locationConfigId === row.original.id}
+            onCheckedChange={(isBlocked) => updateMutation.mutate({ locationConfigId: row.original.id, isBlocked })}
+            ariaLabel={`Block putaway into ${row.original.locationName ?? 'this location'}`}
+          />
         ),
         enableSorting: true,
       },

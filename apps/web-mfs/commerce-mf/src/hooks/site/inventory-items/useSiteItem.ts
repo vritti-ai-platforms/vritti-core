@@ -172,7 +172,7 @@ export function useSiteItem(
   inventoryItemId: string,
   options?: Omit<UseQueryOptions<InventoryItemSiteData | null, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(SITE_INVENTORY_ITEMS.setup.view);
+  const { available } = usePermission(SITE_INVENTORY_ITEMS.view);
   return useQuery<InventoryItemSiteData | null, AxiosError>({
     queryKey: INVENTORY_ITEM_SETUP_KEY(inventoryItemId),
     queryFn: () => getSiteItem(inventoryItemId),

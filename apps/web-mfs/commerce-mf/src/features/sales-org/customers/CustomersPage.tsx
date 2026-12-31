@@ -92,7 +92,7 @@ export const CustomersPage = () => {
                       id: 'unblock',
                       icon: CircleCheck,
                       label: 'Unblock',
-                      permission: SO_CUSTOMERS.edit,
+                      permission: SO_CUSTOMERS.block,
                       confirm: {
                         title: `Sell to ${customer.partyName} again?`,
                         description: `Blocked because: ${customer.blockReason}`,
@@ -105,7 +105,7 @@ export const CustomersPage = () => {
                       icon: Ban,
                       label: 'Block',
                       variant: 'destructive' as const,
-                      permission: SO_CUSTOMERS.edit,
+                      permission: SO_CUSTOMERS.block,
                       dialog: {
                         title: `Block ${customer.partyName}`,
                         description: 'A blocked customer cannot check out or be put on a new order.',

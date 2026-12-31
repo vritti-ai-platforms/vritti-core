@@ -365,7 +365,7 @@ export class OrgOfferingsGatewayController {
 
   // Bulk-activates or deactivates variants of one offering
   @Patch(':id/variants/status')
-  @RequirePermission(ORG_OFFERINGS.variants.edit)
+  @RequirePermission(ORG_OFFERINGS.variants.toggle)
   @ApiBulkSetVariantsStatus()
   bulkSetVariantsStatus(@Param('id') id: string, @Body() dto: BulkSetVariantsStatusDto): Promise<SuccessResponseDto> {
     this.logger.log(`PATCH /commerce-api/org/offerings/${id}/variants/status — ${dto.ids.length} selected`);

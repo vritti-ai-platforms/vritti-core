@@ -11,11 +11,12 @@ export const ORG_COMPANIES = {
     edit: 'org.companies.contacts.edit',
     delete: 'org.companies.contacts.delete',
   },
-  registrations: {
-    view: 'org.companies.registrations.view',
-    add: 'org.companies.registrations.add',
-    edit: 'org.companies.registrations.edit',
-    delete: 'org.companies.registrations.delete',
+  taxRegistrations: {
+    view: 'org.companies.tax-registrations.view',
+    add: 'org.companies.tax-registrations.add',
+    edit: 'org.companies.tax-registrations.edit',
+    toggle: 'org.companies.tax-registrations.toggle',
+    delete: 'org.companies.tax-registrations.delete',
   },
   identifiers: {
     view: 'org.companies.identifiers.view',

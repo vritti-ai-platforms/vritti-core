@@ -160,6 +160,18 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
           ],
           searchAll: true,
         }}
+        contextBar={
+          <SelectFilter
+            name="isActive"
+            label="Status"
+            options={[
+              { label: 'Active', value: 'true' },
+              { label: 'Inactive', value: 'false' },
+            ]}
+            placeholder="All"
+            mode="context"
+          />
+        }
         filters={[
           <ValueFilter key="name" name="name" label="Name" fieldType="string" />,
           <ValueFilter key="code" name="code" label="Code" fieldType="string" />,
@@ -169,15 +181,6 @@ export const Offerings: React.FC<OfferingsProps> = ({ binding }) => {
             label="Fulfilment"
             multiple
             options={Object.entries(FULFILMENT_TYPE_META).map(([value, { label }]) => ({ label, value }))}
-          />,
-          <SelectFilter
-            key="isActive"
-            name="isActive"
-            label="Status"
-            options={[
-              { label: 'Active', value: 'true' },
-              { label: 'Inactive', value: 'false' },
-            ]}
           />,
           <ValueFilter key="variantOptionCount" name="variantOptionCount" label="Variant Options" fieldType="number" />,
           <ValueFilter key="variantCount" name="variantCount" label="Variants" fieldType="number" />,

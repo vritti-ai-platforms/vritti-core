@@ -186,10 +186,16 @@ export class LePurchaseOrdersGatewayService {
     return this.nats.send('commerce', 'le.purchaseOrders.updateTaxDate', { id, ...dto });
   }
 
-  // Updates a purchase order status
-  async updateStatus(id: string, status: string): Promise<SuccessResponseDto> {
-    this.logger.log(`le.purchaseOrders.updateStatus — id: ${id}, status: ${status}`);
-    return this.nats.send('commerce', 'le.purchaseOrders.updateStatus', { id, status });
+  // Confirms a purchase order its supplier has accepted
+  confirm(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchaseOrders.updateStatus — id: ${id}, status: CONFIRMED`);
+    return this.nats.send('commerce', 'le.purchaseOrders.updateStatus', { id, status: 'CONFIRMED' });
+  }
+
+  // Cancels a purchase order nothing is received against
+  cancel(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`le.purchaseOrders.updateStatus — id: ${id}, status: CANCELLED`);
+    return this.nats.send('commerce', 'le.purchaseOrders.updateStatus', { id, status: 'CANCELLED' });
   }
 
   // Moves a draft purchase order to another supplier, resolving a new currency against the legal entity's

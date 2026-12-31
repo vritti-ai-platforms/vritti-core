@@ -7,7 +7,7 @@ import { UOM_ACTIVITY_KEY } from '@/hooks/organization/uom-measures/keys';
 export const UomActivityPage = () => (
   <FeatureActivityPage
     title="Units of Measure Activity"
-    description="Who added, turned on, changed and removed units and measures"
+    description="Who added, changed and removed units and measures"
     feedPath="commerce-api/org/uom/activities"
     slug={featureActivitySlug('org', CommerceActivityFeatureValues.UOM)}
     queryKey={UOM_ACTIVITY_KEY}

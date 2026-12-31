@@ -18,7 +18,7 @@ interface LocationTreePanelProps {
 
 export const LocationTreePanel: React.FC<LocationTreePanelProps> = ({ selectedId, onSelect }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const { data: treeData = [], isLoading } = useLocationTree(searchQuery);
+  const { data: treeData = [], isLoading, isError, refetch } = useLocationTree(searchQuery);
   const reorderMutation = useReorderLocations();
   const { available: canReorder } = usePermission(SITE_LOCATIONS.edit);
   const dragEnabled = canReorder && searchQuery.trim().length === 0 && !reorderMutation.isPending;
@@ -37,6 +37,9 @@ export const LocationTreePanel: React.FC<LocationTreePanelProps> = ({ selectedId
       header={<SearchBar placeholder="Search locations..." onDebouncedChange={setSearchQuery} debounceMs={250} />}
       headerClassName="shrink-0"
       isLoading={isLoading}
+      isError={isError}
+      errorTitle="Couldn't load locations"
+      onRetry={refetch}
       isEmpty={treeData.length === 0}
       emptyState={
         <Empty

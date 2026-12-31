@@ -10,7 +10,7 @@ export class OwnTwinDto {
   sameSize: boolean;
 }
 
-// A unit the organization has, or one of the standard list it has not turned on (`id` null)
+// A unit the organization has, or one of the standard list it has not added (`id` null)
 export class UomDto {
   id: string | null;
   unCode: string | null;

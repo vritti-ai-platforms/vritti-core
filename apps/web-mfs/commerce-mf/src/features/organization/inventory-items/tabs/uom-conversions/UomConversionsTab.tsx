@@ -97,7 +97,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_INVENTORY_ITEMS.conversions.edit,
+                permission: ORG_INVENTORY_ITEMS.uomConversions.edit,
                 dialog: {
                   title: 'Edit UOM Conversion',
                   description: `Update the conversion ratio and pack figures for ${row.original.uomName} (${row.original.uomSymbol}).`,
@@ -118,7 +118,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
                 id: 'delete',
                 icon: Trash2,
                 label: 'Delete',
-                permission: ORG_INVENTORY_ITEMS.conversions.delete,
+                permission: ORG_INVENTORY_ITEMS.uomConversions.delete,
                 variant: 'destructive',
                 disabled: !row.original.canDelete,
                 disabledTip: row.original.isDisplayUnit
@@ -158,7 +158,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
       <DataTable
         table={inventoryItemUomConversionsTable}
         mode="tab"
-        permission={ORG_INVENTORY_ITEMS.conversions.view}
+        permission={ORG_INVENTORY_ITEMS.uomConversions.view}
         toolbarActions={{
           actions: (
             <Button
@@ -166,7 +166,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
               size="sm"
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}
-              permission={ORG_INVENTORY_ITEMS.conversions.add}
+              permission={ORG_INVENTORY_ITEMS.uomConversions.add}
             >
               Add Conversion
             </Button>
@@ -181,7 +181,7 @@ export const UomConversionsTab: React.FC<UomConversionsTabProps> = ({
             <Button
               startAdornment={<Plus className="size-4" />}
               onClick={addDialog.open}
-              permission={ORG_INVENTORY_ITEMS.conversions.add}
+              permission={ORG_INVENTORY_ITEMS.uomConversions.add}
             >
               Add Conversion
             </Button>

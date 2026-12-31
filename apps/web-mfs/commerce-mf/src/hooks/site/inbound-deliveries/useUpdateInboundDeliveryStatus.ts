@@ -5,7 +5,7 @@ import { invalidateWrites, Tables } from '@/hooks/shared/invalidation';
 import type { UpdateInboundDeliveryStatusPayload } from '@/schemas/inbound-deliveries';
 import { updateInboundDeliveryStatus } from '@/services/site/inbound-deliveries.service';
 
-// Moves a delivery along its manual workflow or cancels it
+// Moves a delivery along its manual workflow
 export function useUpdateInboundDeliveryStatus(
   options?: Omit<UseMutationOptions<SuccessResponse, AxiosError, UpdateInboundDeliveryStatusPayload>, 'mutationFn'>,
 ) {

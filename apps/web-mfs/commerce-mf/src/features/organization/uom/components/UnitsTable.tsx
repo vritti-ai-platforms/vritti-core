@@ -3,11 +3,12 @@ import { Badge } from '@vritti/quantum-ui/Badge';
 import {
   type ColumnDef,
   DataTable,
+  type DataTableMode,
   type DataTableQuery,
-  NumberCell,
   StringCell,
   useDataTable,
 } from '@vritti/quantum-ui/DataTable';
+import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SelectFilter } from '@vritti/quantum-ui/Select';
 import { Ruler } from 'lucide-react';
 import type React from 'react';
@@ -28,36 +29,42 @@ const TYPE_OPTIONS = [
 
 const COLUMNS: ColumnDef<UomData>[] = [
   {
+    accessorKey: 'name',
+    header: 'Unit',
+    size: 200,
+    cell: ({ row }) => (
+      <div className="flex flex-col items-center gap-0.5">
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <StringCell value={row.original.name} />
+          {!row.original.isStandard && <Badge variant="outline">Your own</Badge>}
+        </div>
+        <StringCell value={row.original.symbol} mono className="text-xs text-muted-foreground" />
+      </div>
+    ),
+    enableSorting: true,
+  },
+  {
+    id: 'size',
+    header: 'Size',
+    size: 240,
+    cell: ({ row }) => (
+      <div className="flex flex-col items-center gap-0.5">
+        <UomSizeCell unit={row.original} />
+        <span className="text-xs text-muted-foreground">
+          {row.original.decimals === 0 ? 'Whole numbers' : pluralize('decimal', row.original.decimals, true)}
+        </span>
+      </div>
+    ),
+    enableSorting: true,
+  },
+  {
     accessorKey: 'isOn',
-    header: 'On',
+    header: 'Status',
+    size: 130,
     cell: ({ row }) =>
       row.original.isStandard && row.original.unCode !== null ? (
         <UomSwitch unit={row.original} unCode={row.original.unCode} />
       ) : null,
-    enableSorting: true,
-  },
-  { accessorKey: 'name', header: 'Name', enableSorting: true },
-  {
-    accessorKey: 'symbol',
-    header: 'Symbol',
-    cell: ({ row }) => <StringCell value={row.original.symbol} mono />,
-    enableSorting: true,
-  },
-  { id: 'size', header: 'Size', cell: ({ row }) => <UomSizeCell unit={row.original} />, enableSorting: true },
-  {
-    accessorKey: 'decimals',
-    header: 'Decimals',
-    cell: ({ row }) => <NumberCell value={row.original.decimals} />,
-    enableSorting: true,
-  },
-  {
-    accessorKey: 'isStandard',
-    header: 'Type',
-    cell: ({ row }) => (
-      <Badge variant={row.original.isStandard ? 'secondary' : 'outline'}>
-        {row.original.isStandard ? 'Standard' : 'Your own'}
-      </Badge>
-    ),
     enableSorting: true,
   },
   {
@@ -75,6 +82,8 @@ function unitRowId(unit: UomData): string {
 }
 
 interface UnitsTableProps {
+  // fill inside the measure's details panel, tab when the table is the tab's whole content
+  mode: DataTableMode;
   slug: string;
   label: string;
   query: DataTableQuery<UomData>;
@@ -85,6 +94,7 @@ interface UnitsTableProps {
 
 // The table of a measure's units or of the packing units, each standard one with its switch
 export const UnitsTable: React.FC<UnitsTableProps> = ({
+  mode,
   slug,
   label,
   query,
@@ -106,12 +116,14 @@ export const UnitsTable: React.FC<UnitsTableProps> = ({
   return (
     <DataTable
       table={unitsTable}
-      mode="fill"
+      mode={mode}
       permission={ORG_UOM.view}
-      filters={[
-        <SelectFilter key="isOn" name="isOn" label="Status" options={ON_OPTIONS} />,
-        <SelectFilter key="isStandard" name="isStandard" label="Type" options={TYPE_OPTIONS} />,
-      ]}
+      contextBar={
+        <>
+          <SelectFilter name="isStandard" label="Type" options={TYPE_OPTIONS} placeholder="All" mode="context" />
+          <SelectFilter name="isOn" label="Status" options={ON_OPTIONS} placeholder="All" mode="context" />
+        </>
+      }
       searchConfig={{
         columns: [
           { id: 'name', label: 'Name' },

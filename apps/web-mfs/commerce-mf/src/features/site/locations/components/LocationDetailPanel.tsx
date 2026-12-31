@@ -36,14 +36,17 @@ interface LocationDetailPanelProps {
 }
 
 export const LocationDetailPanel: React.FC<LocationDetailPanelProps> = ({ selectedId, onSelectLocation }) => {
-  const { data: location, isLoading } = useLocationById(selectedId);
+  const { data: location, isLoading, isError, refetch } = useLocationById(selectedId);
 
   return (
     <PageContentDetails
       className="flex flex-col"
-      isLoading={!!selectedId && (isLoading || !location)}
+      isLoading={isLoading}
       loadingContent={<LocationDetailPanelSkeleton />}
-      isEmpty={!selectedId}
+      isError={isError}
+      errorTitle="Couldn't load this location"
+      onRetry={refetch}
+      isEmpty={!location}
       emptyState={
         <Empty
           icon={<MapPin />}

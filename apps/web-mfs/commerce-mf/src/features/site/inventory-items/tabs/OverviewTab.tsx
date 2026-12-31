@@ -68,7 +68,7 @@ export const OverviewTab = ({ item }: OverviewTabProps) => {
               <Button
                 size="sm"
                 variant="outline"
-                permission={SITE_INVENTORY_ITEMS.setup.edit}
+                permission={SITE_INVENTORY_ITEMS.valuation.edit}
                 startAdornment={<Pencil className="size-4" />}
                 onClick={valuationDialog.open}
               >

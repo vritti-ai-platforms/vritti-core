@@ -11,7 +11,7 @@ import { ORG_SUPPLIER_SETTINGS_KEY } from './keys';
 // Fetches what the organization lets each of its purchasing orgs do with its supplier records; self-gates on the
 // settings view permission
 export function useSupplierSettings() {
-  const { available } = usePermission(ORG_SUPPLIERS.settings.view);
+  const { available } = usePermission(ORG_SUPPLIERS.purchasingOrgRules.view);
   return useQuery<PurchasingOrgSupplierSettingsRow[], AxiosError>({
     queryKey: ORG_SUPPLIER_SETTINGS_KEY,
     queryFn: getSupplierSettings,

@@ -50,7 +50,7 @@ export class LocationsGatewayService {
   // Returns paginated child locations for a given parent ID
   async findChildrenForTable(userId: string, parentId: string): Promise<LocationChildrenTableResponseDto> {
     this.logger.log(`locations.childrenTable — parentId: ${parentId}`);
-    const slug = `locations-children-${parentId}`;
+    const slug = `location-${parentId}-children`;
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, slug);
     const { result, count } = await this.nats.send<{ result: LocationResponseDto[]; count: number }>(
       'commerce',

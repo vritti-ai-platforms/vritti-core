@@ -67,7 +67,7 @@ export const ListingsTab: React.FC<{ catalog: CatalogData }> = ({ catalog }) => 
           <div className="flex items-center gap-2">
             <StatusSwitch
               checked={row.original.isActive}
-              permission={SO_CATALOGS.listings.edit}
+              permission={SO_CATALOGS.listings.toggle}
               isLoading={setActiveMutation.isPending && setActiveMutation.variables?.id === row.original.id}
               onCheckedChange={(isActive) => setActiveMutation.mutate({ id: row.original.id, isActive })}
               ariaLabel={`Put ${row.original.code} on sale`}

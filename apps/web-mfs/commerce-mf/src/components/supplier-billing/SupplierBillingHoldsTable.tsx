@@ -82,7 +82,7 @@ export const SupplierBillingHoldsTable: React.FC<SupplierBillingHoldsTableProps>
                 id: 'release',
                 icon: Unlock,
                 label: 'Release',
-                permission: binding.permissions.edit,
+                permission: binding.permissions.holds.release,
                 hidden: row.original.status !== 'OPEN',
                 disabled: !invoice.canEdit,
                 disabledTip: editBlockedTip(invoice),

@@ -11,7 +11,7 @@ import { INVENTORY_ITEM_CANDIDATES_TABLE_KEY } from './keys';
 export function useInventoryItemCandidatesTable(
   options?: Omit<UseQueryOptions<SiteItemCandidatesTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(SITE_INVENTORY_ITEMS.setup.add);
+  const { available } = usePermission(SITE_INVENTORY_ITEMS.add);
   return useQuery<SiteItemCandidatesTableResponse, AxiosError>({
     queryKey: INVENTORY_ITEM_CANDIDATES_TABLE_KEY,
     queryFn: getInventoryItemCandidatesTable,

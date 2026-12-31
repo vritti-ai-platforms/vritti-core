@@ -133,6 +133,12 @@ export class LeGoodsReceiptsGatewayService {
     return this.nats.send('commerce', 'le.goodsReceipts.itemById', { goodsReceiptId, itemId });
   }
 
+  // Returns one lot of a goods receipt item
+  findLotById(goodsReceiptId: string, itemId: string, lotId: string): Promise<GoodsReceiptLotResponseDto> {
+    this.logger.log(`le.goodsReceipts.lotById — lotId: ${lotId}`);
+    return this.nats.send('commerce', 'le.goodsReceipts.lotById', { goodsReceiptId, itemId, lotId });
+  }
+
   // Returns one line of a goods receipt item
   findLineById(goodsReceiptId: string, itemId: string, lineId: string): Promise<GoodsReceiptLineResponseDto> {
     this.logger.log(`le.goodsReceipts.lineById — lineId: ${lineId}`);

@@ -12,4 +12,5 @@ export const SITE_INBOUND_DELIVERIES = {
   add: 'site.inbound-deliveries.add',
   edit: 'site.inbound-deliveries.edit',
   delete: 'site.inbound-deliveries.delete',
+  cancel: 'site.inbound-deliveries.cancel',
 } as const;

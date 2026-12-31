@@ -33,14 +33,17 @@ export const JurisdictionDetailPanel: React.FC<JurisdictionDetailPanelProps> = (
   jurisdictionId,
   onSelectJurisdiction,
 }) => {
-  const { data: jurisdiction, isLoading } = useTaxJurisdictionById(jurisdictionId);
+  const { data: jurisdiction, isLoading, isError, refetch } = useTaxJurisdictionById(jurisdictionId);
 
   return (
     <PageContentDetails
       className="flex flex-col"
-      isLoading={!!jurisdictionId && (isLoading || !jurisdiction)}
+      isLoading={isLoading}
       loadingContent={<JurisdictionDetailPanelSkeleton />}
-      isEmpty={!jurisdictionId}
+      isError={isError}
+      errorTitle="Couldn't load this jurisdiction"
+      onRetry={refetch}
+      isEmpty={!jurisdiction}
       emptyState={
         <Empty
           icon={<MapIcon />}

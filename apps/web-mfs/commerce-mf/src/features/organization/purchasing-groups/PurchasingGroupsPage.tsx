@@ -166,12 +166,14 @@ export const PurchasingGroupsPage = () => {
       <DataTable
         table={purchasingGroupsTable}
         permission={ORG_PURCHASING_GROUPS.view}
+        contextBar={
+          <SelectFilter name="isActive" label="Status" options={STATUS_OPTIONS} placeholder="All" mode="context" />
+        }
         filters={[
           <ValueFilter key="code" name="code" label="Code" fieldType="string" />,
           <ValueFilter key="name" name="name" label="Name" fieldType="string" />,
           <ValueFilter key="email" name="email" label="Email" fieldType="string" />,
           <ValueFilter key="phone" name="phone" label="Phone" fieldType="string" />,
-          <SelectFilter key="isActive" name="isActive" label="Status" options={STATUS_OPTIONS} />,
         ]}
         searchConfig={{
           columns: [

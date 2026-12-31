@@ -13,7 +13,7 @@ type SetValuationVariables = { inventoryItemId: string; data: SetItemValuationFo
 // Fetches an item's price control and valuation price at the current site once the site carries it; self-gates on
 // the site setup view
 export function useItemValuation(inventoryItemId: string, carried: boolean) {
-  const { available } = usePermission(SITE_INVENTORY_ITEMS.setup.view);
+  const { available } = usePermission(SITE_INVENTORY_ITEMS.view);
   return useQuery<ItemValuationData, AxiosError>({
     queryKey: INVENTORY_ITEM_VALUATION_KEY(inventoryItemId),
     queryFn: () => getItemValuation(inventoryItemId),
@@ -23,7 +23,7 @@ export function useItemValuation(inventoryItemId: string, carried: boolean) {
 
 // Fetches the price control an item added to the current site starts with; self-gates on the site setup view
 export function useSiteValuationDefault() {
-  const { available } = usePermission(SITE_INVENTORY_ITEMS.setup.view);
+  const { available } = usePermission(SITE_INVENTORY_ITEMS.view);
   return useQuery<SiteValuationDefault, AxiosError>({
     queryKey: SITE_VALUATION_DEFAULT_KEY,
     queryFn: getSiteValuationDefault,

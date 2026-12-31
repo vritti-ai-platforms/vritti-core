@@ -101,7 +101,7 @@ export class PeopleGatewayController {
   // Creates a tax registration for a person
   @Post(':id/registrations')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_PEOPLE.registrations.add)
+  @RequirePermission(ORG_PEOPLE.taxRegistrations.add)
   createRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreatePersonRegistrationDto,
@@ -180,7 +180,7 @@ export class PeopleGatewayController {
 
   // Updates a person tax registration
   @Patch(':id/registrations/:registrationId')
-  @RequirePermission(ORG_PEOPLE.registrations.edit)
+  @RequirePermission(ORG_PEOPLE.taxRegistrations.edit)
   updateRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('registrationId', new ParseUUIDPipe()) registrationId: string,
@@ -252,7 +252,7 @@ export class PeopleGatewayController {
 
   // Activates or retires a person tax registration
   @Patch(':id/registrations/:registrationId/active')
-  @RequirePermission(ORG_PEOPLE.registrations.edit)
+  @RequirePermission(ORG_PEOPLE.taxRegistrations.toggle)
   setRegistrationActive(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('registrationId', new ParseUUIDPipe()) registrationId: string,
@@ -313,7 +313,7 @@ export class PeopleGatewayController {
 
   // Returns the tax registrations of a person for the data table
   @Get(':id/registrations/table')
-  @RequirePermission(ORG_PEOPLE.registrations.view)
+  @RequirePermission(ORG_PEOPLE.taxRegistrations.view)
   listRegistrations(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UserId() userId: string,
@@ -415,7 +415,7 @@ export class PeopleGatewayController {
 
   // Deletes a person tax registration
   @Delete(':id/registrations/:registrationId')
-  @RequirePermission(ORG_PEOPLE.registrations.delete)
+  @RequirePermission(ORG_PEOPLE.taxRegistrations.delete)
   deleteRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('registrationId', new ParseUUIDPipe()) registrationId: string,

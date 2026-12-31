@@ -23,6 +23,8 @@ interface LotsTreePanelProps {
 
 interface LotsTreeNodeData extends TreeDataItem {
   kind: 'lot' | 'line';
+  // The lot itself, or the one a line is in
+  lotId: string;
   isBalanced: boolean;
   display?: StockAdjustmentTreeNode['display'];
   linesCount?: number;
@@ -30,17 +32,18 @@ interface LotsTreeNodeData extends TreeDataItem {
   lineItemsCount?: number;
 }
 
-const toTreeData = (nodes: StockAdjustmentTreeNode[]): LotsTreeNodeData[] =>
+const toTreeData = (nodes: StockAdjustmentTreeNode[], lotId?: string): LotsTreeNodeData[] =>
   nodes.map((n) => ({
     id: n.id,
     name: n.name,
     kind: n.kind,
+    lotId: lotId ?? n.id,
     isBalanced: n.isBalanced,
     display: n.display,
     linesCount: n.linesCount,
     uomQty: n.uomQty,
     lineItemsCount: n.lineItemsCount,
-    children: n.children?.length ? toTreeData(n.children) : undefined,
+    children: n.children?.length ? toTreeData(n.children, lotId ?? n.id) : undefined,
   }));
 
 const TreeRow = (fmt: Formatters) =>
@@ -71,7 +74,7 @@ const TreeRow = (fmt: Formatters) =>
   };
 
 export const LotsTreePanel = ({ adjustmentId, inventoryItemId, isDraft, selectedId, onSelect }: LotsTreePanelProps) => {
-  const { data: tree = [], isLoading } = useStockAdjustmentTree(adjustmentId);
+  const { data: tree = [], isLoading, isError, refetch } = useStockAdjustmentTree(adjustmentId);
   const addLotDialog = useDialog();
 
   const treeData = toTreeData(tree);
@@ -100,7 +103,11 @@ export const LotsTreePanel = ({ adjustmentId, inventoryItemId, isDraft, selected
             </Button>
           ) : null
         }
-        isEmpty={!isLoading && tree.length === 0}
+        isLoading={isLoading}
+        isError={isError}
+        errorTitle="Couldn't load lots"
+        onRetry={refetch}
+        isEmpty={tree.length === 0}
         emptyState={
           <Empty
             icon={<Boxes />}
@@ -111,16 +118,11 @@ export const LotsTreePanel = ({ adjustmentId, inventoryItemId, isDraft, selected
       >
         <TreeView
           data={treeData}
-          isLoading={isLoading}
-          initialSelectedItemId={selectedId ?? undefined}
+          selectedItemId={selectedId}
           onSelectChange={(item) => {
             if (!item) return onSelect(null);
             const node = item as LotsTreeNodeData;
-            if (node.kind === 'lot') return onSelect({ kind: 'lot', lotId: node.id, lineId: null });
-            // line: parent lot lookup via the source tree
-            const parent = tree.find((lot) => lot.children?.some((line) => line.id === node.id));
-            if (!parent) return onSelect(null);
-            onSelect({ kind: 'line', lotId: parent.id, lineId: node.id });
+            onSelect({ kind: node.kind, lotId: node.lotId, lineId: node.kind === 'line' ? node.id : null });
           }}
           renderItem={renderItem}
           defaultNodeIcon={Boxes}
@@ -128,7 +130,12 @@ export const LotsTreePanel = ({ adjustmentId, inventoryItemId, isDraft, selected
         />
       </PageContentPanel>
 
-      <AddLotDialog adjustmentId={adjustmentId} inventoryItemId={inventoryItemId} handle={addLotDialog} />
+      <AddLotDialog
+        adjustmentId={adjustmentId}
+        inventoryItemId={inventoryItemId}
+        handle={addLotDialog}
+        onAdded={(lotId) => onSelect({ kind: 'lot', lotId, lineId: null })}
+      />
     </>
   );
 };

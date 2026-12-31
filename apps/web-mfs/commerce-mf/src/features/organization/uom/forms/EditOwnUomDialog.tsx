@@ -3,10 +3,10 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useUpdateUom } from '@/hooks/organization/uom';
 import { buildUpdateOwnUomSchema, type UomData, type UpdateOwnUomFormData } from '@/schemas/uom';
-import { DECIMALS_FIELD, OWN_UOM_NAME_FIELDS, sizeFields } from './OwnUomFields';
+import { DECIMALS_FIELD, nameFields, sizeFields } from './OwnUomFields';
 
 interface EditOwnUomDialogProps {
   id: string;
@@ -29,6 +29,7 @@ export const EditOwnUomDialog: React.FC<EditOwnUomDialogProps> = ({ id, unit, on
       decimals: unit.decimals,
     },
   });
+  const unitName = useWatch({ control: form.control, name: 'name' });
   const updateMutation = useUpdateUom({ onSuccess });
 
   return (
@@ -45,8 +46,14 @@ export const EditOwnUomDialog: React.FC<EditOwnUomDialogProps> = ({ id, unit, on
         },
       })}
     >
-      {OWN_UOM_NAME_FIELDS}
-      {unit.baseSymbol !== null && sizeFields(unit.baseSymbol, unit.isUsed)}
+      {nameFields({ name: unit.name, symbol: unit.symbol })}
+      {unit.baseSymbol !== null &&
+        sizeFields({
+          unitName,
+          baseSymbol: unit.baseSymbol,
+          description: unit.isUsed ? "It is in use, so its size can't change." : undefined,
+          disabled: unit.isUsed,
+        })}
       {DECIMALS_FIELD}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

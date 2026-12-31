@@ -37,6 +37,16 @@ export class GoodsReceiptsLotsController {
     return this.service.updateLot(dto, leCurrencyCode);
   }
 
+  // Returns one lot of a goods receipt item
+  @MessagePattern({ cmd: 'site.goodsReceipts.lotById' })
+  lotById(
+    @Payload() data: { goodsReceiptId: string; itemId: string; lotId: string },
+    @RpcLeCurrencyCode() leCurrencyCode: string,
+  ): Promise<GoodsReceiptLotDto> {
+    this.logger.log(`site.goodsReceipts.lotById — lot: ${data.lotId}`);
+    return this.lotsService.findById(data.itemId, data.lotId, leCurrencyCode);
+  }
+
   // Returns the lots of a goods receipt item
   @MessagePattern({ cmd: 'site.goodsReceipts.lots' })
   lots(

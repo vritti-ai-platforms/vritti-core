@@ -127,7 +127,7 @@ export const SupplierDetailPage = () => {
             label: 'Purchasing Orgs',
             count: counts?.purchasingOrgCount,
             countLoading: countsLoading,
-            permission: ORG_SUPPLIERS.view,
+            permission: ORG_SUPPLIERS.purchasingOrgs.view,
             content: (
               <PurchasingOrgsTab
                 supplierId={supplier.id}
@@ -144,7 +144,7 @@ export const SupplierDetailPage = () => {
             label: 'Legal Entities',
             count: counts?.legalEntityCount,
             countLoading: countsLoading,
-            permission: ORG_SUPPLIERS.view,
+            permission: ORG_SUPPLIERS.legalEntities.view,
             content: (
               <LegalEntitiesTab
                 supplierId={supplier.id}

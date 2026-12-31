@@ -156,10 +156,19 @@ export const OutboundDeliveriesPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
-          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
-          <SelectFilter key="kind" name="kind" label="Type" multiple options={KIND_OPTIONS} />,
-        ]}
+        contextBar={
+          <>
+            <SelectFilter name="kind" label="Type" multiple options={KIND_OPTIONS} placeholder="All" mode="context" />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
+          </>
+        }
         emptyStateConfig={{
           icon: Truck,
           title: 'No outbound deliveries',

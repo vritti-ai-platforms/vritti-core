@@ -216,7 +216,7 @@ export class PoPurchasesGatewayController {
 
   // Allocates part of an item to a supplier
   @Post(':id/allocations')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.allocate)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateAllocation()
   createAllocation(
@@ -230,7 +230,7 @@ export class PoPurchasesGatewayController {
 
   // Allocates items from posted quotation lines
   @Post(':id/allocations/from-quotation')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.allocate)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateAllocationsFromQuotation()
   createAllocationsFromQuotation(
@@ -243,7 +243,7 @@ export class PoPurchasesGatewayController {
 
   // Allocates items to their sites' preferred suppliers
   @Post(':id/allocations/preferred')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.allocate)
   @HttpCode(HttpStatus.CREATED)
   @ApiCreateAllocationsFromPreferred()
   createAllocationsFromPreferred(
@@ -272,7 +272,7 @@ export class PoPurchasesGatewayController {
 
   // Changes an allocation of a purchase
   @Patch(':id/allocations/:allocationId')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.allocate)
   @ApiUpdateAllocation()
   updateAllocation(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -323,7 +323,7 @@ export class PoPurchasesGatewayController {
 
   // Requires quotations on a purchase none of whose items is released yet
   @Post(':id/quotations/enable')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.quotations.edit)
   @HttpCode(HttpStatus.OK)
   @ApiEnableQuotations()
   enableQuotations(
@@ -336,7 +336,7 @@ export class PoPurchasesGatewayController {
 
   // Stops requiring quotations on an open purchase, with why
   @Post(':id/quotations/disable')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.quotations.edit)
   @HttpCode(HttpStatus.OK)
   @ApiDisableQuotations()
   disableQuotations(
@@ -349,7 +349,7 @@ export class PoPurchasesGatewayController {
 
   // Changes how many posted quotations each item needs before it is released
   @Patch(':id/quotations/minimum')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.quotations.edit)
   @ApiChangeMinQuotations()
   changeMinQuotations(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -361,7 +361,7 @@ export class PoPurchasesGatewayController {
 
   // Cancels a purchase with a reason
   @Post(':id/cancel')
-  @RequirePermission(PO_PURCHASES.delete)
+  @RequirePermission(PO_PURCHASES.cancel)
   @HttpCode(HttpStatus.OK)
   @ApiCancel()
   cancel(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: CancelPurchaseDto): Promise<SuccessResponseDto> {
@@ -421,7 +421,7 @@ export class PoPurchasesGatewayController {
 
   // Releases fully allocated items for ordering, joining their suppliers' open draft POs
   @Post(':id/items/release')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiReleaseItems()
   releaseItems(
@@ -435,7 +435,7 @@ export class PoPurchasesGatewayController {
 
   // Takes released items back to allocating while nothing of them is past a draft PO
   @Post(':id/items/unrelease')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiUnreleaseItems()
   unreleaseItems(
@@ -448,7 +448,7 @@ export class PoPurchasesGatewayController {
 
   // Releases allocations on their own for ordering, each joining its supplier's open draft PO at its item's site
   @Post(':id/allocations/release')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiReleaseAllocations()
   releaseAllocations(
@@ -462,7 +462,7 @@ export class PoPurchasesGatewayController {
 
   // Takes released allocations back to allocating while nothing of them is past a draft PO
   @Post(':id/allocations/unrelease')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiUnreleaseAllocations()
   unreleaseAllocations(
@@ -477,7 +477,7 @@ export class PoPurchasesGatewayController {
 
   // Releases items across the purchasing organization's Open purchases from the item list, each purchase's as one release
   @Post('items/release')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiReleaseListedItems()
   releaseListedItems(@Body() dto: ReleaseListedPurchaseItemsDto, @OrgId() orgId: string): Promise<SuccessResponseDto> {
@@ -487,7 +487,7 @@ export class PoPurchasesGatewayController {
 
   // Puts released allocations picked on the item list onto their suppliers' open draft POs
   @Post('items/order')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiOrderListedItems()
   orderListedItems(@Body() dto: OrderPurchaseAllocationsDto, @OrgId() orgId: string): Promise<SuccessResponseDto> {
@@ -497,7 +497,7 @@ export class PoPurchasesGatewayController {
 
   // Sets the purchasing rules of one of the purchasing organization's sites
   @Patch('settings/:siteId')
-  @RequirePermission(PO_PURCHASES.settings.edit)
+  @RequirePermission(PO_PURCHASES.siteRules.edit)
   @ApiUpdateSettings()
   updateSettings(
     @Param('siteId', new ParseUUIDPipe()) siteId: string,
@@ -509,7 +509,7 @@ export class PoPurchasesGatewayController {
 
   // Ties buying an item at one of the purchasing organization's sites to its sourcing rules there, or frees it
   @Patch('settings/items/:id/sites/:siteId/sourcing-rules-required')
-  @RequirePermission(PO_PURCHASES.settings.edit)
+  @RequirePermission(PO_PURCHASES.siteRules.edit)
   @ApiSetItemSourcingRulesRequired()
   setItemSourcingRulesRequired(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
@@ -521,7 +521,7 @@ export class PoPurchasesGatewayController {
 
   // Sets the purchasing group that buys an item for one of the purchasing organization's sites
   @Patch('settings/items/:id/sites/:siteId/purchasing-group')
-  @RequirePermission(PO_PURCHASES.settings.edit)
+  @RequirePermission(PO_PURCHASES.siteRules.edit)
   @ApiSetItemPurchasingGroup()
   setItemPurchasingGroup(
     @Param() { id, siteId }: InventoryItemSiteParamsDto,
@@ -533,7 +533,7 @@ export class PoPurchasesGatewayController {
 
   // Sets one purchasing group on an item at every site of the purchasing organization that carries it
   @Patch('settings/items/:id/purchasing-group')
-  @RequirePermission(PO_PURCHASES.settings.edit)
+  @RequirePermission(PO_PURCHASES.siteRules.edit)
   @ApiSetItemPurchasingGroupOnAllSites()
   setItemPurchasingGroupOnAllSites(
     @Param('id', new ParseUUIDPipe({ version: '7' })) id: string,
@@ -586,7 +586,7 @@ export class PoPurchasesGatewayController {
 
   // Returns one page of the items the purchasing organization's sites carry, each with how its site sources it
   @Get('settings/items/table')
-  @RequirePermission(PO_PURCHASES.settings.view)
+  @RequirePermission(PO_PURCHASES.siteRules.view)
   @ApiGetItemSourcingTable()
   getItemSourcingTable(@UserId() userId: string, @OrgId() orgId: string): Promise<ItemSiteSourcingTableResponseDto> {
     this.logger.log('GET /commerce-api/po/purchases/settings/items/table');
@@ -798,7 +798,7 @@ export class PoPurchasesGatewayController {
 
   // Previews releasing items: the draft POs it joins or opens, the rates it needs and what keeps each item back
   @Post(':id/items/release-preview')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiFindReleasePreview()
   findReleasePreview(
@@ -812,7 +812,7 @@ export class PoPurchasesGatewayController {
 
   // Previews releasing allocations: the draft POs it joins or opens, the rates it needs and what keeps each allocation back
   @Post(':id/allocations/release-preview')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.release)
   @HttpCode(HttpStatus.OK)
   @ApiFindAllocationReleasePreview()
   findAllocationReleasePreview(
@@ -846,7 +846,7 @@ export class PoPurchasesGatewayController {
 
   // Returns every site of the purchasing organization with its purchasing rules
   @Get('settings')
-  @RequirePermission(PO_PURCHASES.settings.view)
+  @RequirePermission(PO_PURCHASES.siteRules.view)
   @ApiFindSettings()
   findSettings(@OrgId() orgId: string): Promise<PurchaseSettingsRowResponseDto[]> {
     this.logger.log('GET /commerce-api/po/purchases/settings');
@@ -888,7 +888,7 @@ export class PoPurchasesGatewayController {
 
   // Removes an allocation from a purchase
   @Delete(':id/allocations/:allocationId')
-  @RequirePermission(PO_PURCHASES.edit)
+  @RequirePermission(PO_PURCHASES.allocate)
   @ApiDeleteAllocation()
   deleteAllocation(
     @Param('id', new ParseUUIDPipe()) id: string,

@@ -137,7 +137,7 @@ export class SupplierBillingGatewayController {
   // Posts a draft invoice, setting the final cost of the stock it invoices
   @Post(':id/post')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(LE_SUPPLIER_BILLING.edit)
+  @RequirePermission(LE_SUPPLIER_BILLING.post)
   @ApiPostSupplierBilling()
   post(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/le/supplier-billing/${id}/post`);
@@ -147,7 +147,7 @@ export class SupplierBillingGatewayController {
   // Cancels an invoice, reversing its costing and the order's invoiced quantities when it was posted
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(LE_SUPPLIER_BILLING.edit)
+  @RequirePermission(LE_SUPPLIER_BILLING.cancel)
   @ApiCancelSupplierBilling()
   cancel(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/le/supplier-billing/${id}/cancel`);
@@ -157,7 +157,7 @@ export class SupplierBillingGatewayController {
   // Releases an open hold of an invoice with a reason
   @Post(':id/holds/:holdId/release')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(LE_SUPPLIER_BILLING.edit)
+  @RequirePermission(LE_SUPPLIER_BILLING.holds.release)
   @ApiReleaseSupplierBillingHold()
   releaseHold(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -171,7 +171,7 @@ export class SupplierBillingGatewayController {
   // Emails a posted self-invoice with its PDF to the supplier
   @Post(':id/send-email')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission(LE_SUPPLIER_BILLING.edit)
+  @RequirePermission(LE_SUPPLIER_BILLING.send)
   @ApiSendSupplierBillingEmail()
   sendEmail(
     @Param('id', new ParseUUIDPipe()) id: string,

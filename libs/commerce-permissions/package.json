@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./pos-terminals": {
+      "types": "./dist/pos-terminals.d.ts",
+      "default": "./dist/pos-terminals.js"
+    },
     "./uom": {
       "types": "./dist/uom.d.ts",
       "default": "./dist/uom.js"

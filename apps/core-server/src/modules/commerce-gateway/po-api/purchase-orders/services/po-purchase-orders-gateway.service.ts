@@ -337,10 +337,16 @@ export class PoPurchaseOrdersGatewayService {
     this.logger.log(`po.purchaseOrders.updateTaxDate — id: ${id}, date: ${dto.taxDate}`);
     return this.nats.send('commerce', 'po.purchaseOrders.updateTaxDate', { id, ...dto });
   }
-  // Updates a purchase order status
-  async updateStatus(id: string, status: string): Promise<SuccessResponseDto> {
-    this.logger.log(`po.purchaseOrders.updateStatus — id: ${id}, status: ${status}`);
-    return this.nats.send('commerce', 'po.purchaseOrders.updateStatus', { id, status });
+  // Confirms a purchase order its supplier has accepted
+  confirm(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.updateStatus — id: ${id}, status: CONFIRMED`);
+    return this.nats.send('commerce', 'po.purchaseOrders.updateStatus', { id, status: 'CONFIRMED' });
+  }
+
+  // Cancels a purchase order nothing is received against
+  cancel(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`po.purchaseOrders.updateStatus — id: ${id}, status: CANCELLED`);
+    return this.nats.send('commerce', 'po.purchaseOrders.updateStatus', { id, status: 'CANCELLED' });
   }
   // Changes purchase order supplier
   async changeSupplier(id: string, dto: ChangePurchaseOrderSupplierDto): Promise<SuccessResponseDto> {

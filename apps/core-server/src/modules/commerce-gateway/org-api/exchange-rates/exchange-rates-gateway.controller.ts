@@ -100,7 +100,7 @@ export class ExchangeRatesGatewayController {
 
   // Sets the rate type each kind of document converts at
   @Put('settings')
-  @RequirePermission(ORG_EXCHANGE_RATES.settings.edit)
+  @RequirePermission(ORG_EXCHANGE_RATES.documents.edit)
   @ApiUpdateExchangeRateSettings()
   updateSettings(@Body() dto: UpdateExchangeRateSettingsDto): Promise<SuccessResponseDto> {
     this.logger.log('PUT /commerce-api/org/exchange-rates/settings');
@@ -127,7 +127,7 @@ export class ExchangeRatesGatewayController {
 
   // Returns the rate type each kind of document converts at
   @Get('settings')
-  @RequirePermission(ORG_EXCHANGE_RATES.settings.view)
+  @RequirePermission(ORG_EXCHANGE_RATES.documents.view)
   @ApiFindExchangeRateSettings()
   findSettings(): Promise<ExchangeRateSettingsResponseDto | null> {
     this.logger.log('GET /commerce-api/org/exchange-rates/settings');

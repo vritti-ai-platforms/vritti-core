@@ -97,7 +97,7 @@ export const PersonDetailPage = () => {
             label: 'Tax Registrations',
             count: counts?.registrationCount,
             countLoading: countsLoading,
-            permission: ORG_PEOPLE.registrations.view,
+            permission: ORG_PEOPLE.taxRegistrations.view,
             content: <RegistrationsTab partyId={person.id} binding={personBindings.registrations} />,
           },
           {

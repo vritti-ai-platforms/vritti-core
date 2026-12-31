@@ -7,6 +7,7 @@ export {
   GOODS_RECEIPT_LINE_ITEMS_TABLE_KEY,
   GOODS_RECEIPT_LINE_KEY,
   GOODS_RECEIPT_LINES_TABLE_KEY,
+  GOODS_RECEIPT_LOT_KEY,
   GOODS_RECEIPT_LOT_LINES_TABLE_KEY,
   GOODS_RECEIPT_LOTS_KEY,
   GOODS_RECEIPT_TREE_KEY,
@@ -27,6 +28,7 @@ export { useGoodsReceiptLine } from './useGoodsReceiptLine';
 export { useGoodsReceiptLineItemsTable } from './useGoodsReceiptLineItemsTable';
 export { useGoodsReceiptLinesByLotTable } from './useGoodsReceiptLinesByLotTable';
 export { useGoodsReceiptLinesTable } from './useGoodsReceiptLinesTable';
+export { useGoodsReceiptLot } from './useGoodsReceiptLot';
 export { useGoodsReceiptLots } from './useGoodsReceiptLots';
 export { useGoodsReceiptsTable } from './useGoodsReceiptsTable';
 export { useGoodsReceiptTree } from './useGoodsReceiptTree';

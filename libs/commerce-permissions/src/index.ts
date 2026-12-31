@@ -24,6 +24,7 @@ export { ORG_PACKAGING_TYPES } from './packaging-types';
 export { ORG_PAYMENT_TERMS } from './payment-terms';
 export { SITE_PAYMENTS } from './payments';
 export { ORG_PEOPLE } from './people';
+export { SITE_POS_TERMINALS } from './pos-terminals';
 export { ORG_PRICING } from './pricing';
 export { ORG_PROPERTIES } from './properties';
 export {

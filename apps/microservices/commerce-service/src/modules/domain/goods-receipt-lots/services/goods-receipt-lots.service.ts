@@ -117,6 +117,11 @@ export class GoodsReceiptLotsDomainService {
     await this.repository.update(lotId, { resolvedLotId: inventoryLotId });
   }
 
+  // Returns one lot of a receipt item, its MRP in the legal entity's currency
+  async findById(itemId: string, lotId: string, leCurrencyCode: string): Promise<GoodsReceiptLotDto> {
+    return GoodsReceiptLotDto.from(await this.findOnItemOrThrow(itemId, lotId), leCurrencyCode);
+  }
+
   // Returns the lots of a receipt item, their MRP in the legal entity's currency
   async findByItem(itemId: string, leCurrencyCode: string): Promise<GoodsReceiptLotDto[]> {
     const lots = await this.repository.findByItemId(itemId);

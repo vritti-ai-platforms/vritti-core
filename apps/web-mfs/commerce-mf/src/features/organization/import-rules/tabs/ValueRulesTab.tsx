@@ -67,7 +67,7 @@ export const ValueRulesTab: React.FC = () => {
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_IMPORT_RULES.valueRules.edit,
+                permission: ORG_IMPORT_RULES.customsValue.edit,
                 onClick: () => openEdit(row.original),
               },
               {
@@ -75,7 +75,7 @@ export const ValueRulesTab: React.FC = () => {
                 icon: Trash2,
                 label: 'Delete',
                 variant: 'destructive',
-                permission: ORG_IMPORT_RULES.valueRules.delete,
+                permission: ORG_IMPORT_RULES.customsValue.delete,
                 confirm: {
                   title: `Delete the rule of ${row.original.countryCode}?`,
                   description: 'The duty of imports into this country is then not known until it has a rule again.',
@@ -106,7 +106,7 @@ export const ValueRulesTab: React.FC = () => {
     <Button
       shortcut="n"
       size="sm"
-      permission={ORG_IMPORT_RULES.valueRules.add}
+      permission={ORG_IMPORT_RULES.customsValue.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
     >
@@ -119,7 +119,7 @@ export const ValueRulesTab: React.FC = () => {
       <DataTable
         table={valueRulesTable}
         mode="tab"
-        permission={ORG_IMPORT_RULES.valueRules.view}
+        permission={ORG_IMPORT_RULES.customsValue.view}
         toolbarActions={{ actions: addAction }}
         emptyStateConfig={{
           icon: Scale,

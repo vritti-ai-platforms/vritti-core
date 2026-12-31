@@ -63,6 +63,7 @@ export interface AddressesBinding extends BaseBinding {
 }
 
 export interface RegistrationsBinding extends BaseBinding {
+  permissions: BaseBinding['permissions'] & { toggle: string };
   // Whether the party's registrations can require e-invoicing (a company's can, a person's can't)
   eInvoicing: boolean;
   useList: QueryHook<PartyRegistrationsTableResponse>;

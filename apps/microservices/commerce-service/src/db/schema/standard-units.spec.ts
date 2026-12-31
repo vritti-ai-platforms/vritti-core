@@ -18,6 +18,10 @@ const unitOf = (unCode: string): StandardUnit => {
 describe('the standard unit list', () => {
   const units = [...STANDARD_MEASURES.flatMap((measure) => measure.units), ...STANDARD_PACKING_UNITS];
 
+  it('gives every unit a symbol of its own', () => {
+    expect(new Set(units.map((unit) => unit.symbol)).size).toBe(units.length);
+  });
+
   it('gives every unit a code of its own', () => {
     expect(new Set(units.map((unit) => unit.unCode)).size).toBe(units.length);
   });

@@ -1,7 +1,7 @@
 import { graphql } from '../../gql';
 
 export const CREATE_UOM_MEASURE = graphql(`
-  mutation CreateUomMeasure($input: UomMeasureInput!) {
+  mutation CreateUomMeasure($input: CreateUomMeasureInput!) {
     createUomMeasure(input: $input) {
       ...UomMeasureFields
     }

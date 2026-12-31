@@ -12,6 +12,7 @@ export const SO_CATALOGS = {
     view: 'sales-org.catalogs.listings.view',
     add: 'sales-org.catalogs.listings.add',
     edit: 'sales-org.catalogs.listings.edit',
+    toggle: 'sales-org.catalogs.listings.toggle',
     delete: 'sales-org.catalogs.listings.delete',
   },
   priceRecords: {

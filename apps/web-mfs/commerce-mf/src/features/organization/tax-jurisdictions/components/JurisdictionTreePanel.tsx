@@ -23,7 +23,12 @@ export const JurisdictionTreePanel: React.FC<JurisdictionTreePanelProps> = ({
   onSelect,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const { data: treeData = [], isLoading } = useTaxJurisdictionTree({ search: searchQuery || undefined, country });
+  const {
+    data: treeData = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useTaxJurisdictionTree({ search: searchQuery || undefined, country });
 
   return (
     <PageContentPanel
@@ -40,6 +45,9 @@ export const JurisdictionTreePanel: React.FC<JurisdictionTreePanelProps> = ({
       }
       headerClassName="shrink-0"
       isLoading={isLoading}
+      isError={isError}
+      errorTitle="Couldn't load jurisdictions"
+      onRetry={refetch}
       isEmpty={treeData.length === 0}
       emptyState={
         <Empty

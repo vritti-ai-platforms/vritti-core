@@ -13,7 +13,7 @@ export const ChangeItemContent = ({ adjustment, isDraft }: ChangeItemContentProp
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
 
   return (
-    <PageContent>
+    <PageContent mode="tab">
       <LinesSidePanel
         adjustment={adjustment}
         isDraft={isDraft}

@@ -58,6 +58,11 @@ export function updateInboundDeliveryStatus({
   return axios.patch<SuccessResponse>(`commerce-api/site/inbound-deliveries/${id}/status`, data).then((r) => r.data);
 }
 
+// Cancels a delivery no goods receipt names
+export function cancelInboundDelivery(id: string): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/site/inbound-deliveries/${id}/cancel`).then((r) => r.data);
+}
+
 // Deletes a delivery
 export function deleteInboundDelivery(id: string): Promise<SuccessResponse> {
   return axios.delete<SuccessResponse>(`commerce-api/site/inbound-deliveries/${id}`).then((r) => r.data);

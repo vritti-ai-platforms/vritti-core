@@ -8,7 +8,7 @@ import { PURCHASE_SETTINGS_KEY } from './keys';
 
 // Fetches the purchasing rules of each site of the purchasing organization; self-gates on the settings permission
 export function usePurchaseSettings() {
-  const { available } = usePermission(PO_PURCHASES.settings.view);
+  const { available } = usePermission(PO_PURCHASES.siteRules.view);
   return useQuery<PurchaseSettingsRow[], AxiosError>({
     queryKey: PURCHASE_SETTINGS_KEY,
     queryFn: getPurchaseSettings,

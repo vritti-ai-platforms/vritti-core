@@ -239,6 +239,14 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
                 <SiteFilter key="site" name="site" label="Site" mode="context" clearable={false} selectFirst />
               ))}
             <SelectFilter
+              name="type"
+              label="Type"
+              multiple
+              options={inventoryItemTypeOptions}
+              placeholder="All"
+              mode="context"
+            />
+            <SelectFilter
               key="stockStatus"
               name="stockStatus"
               label="Status"
@@ -250,7 +258,6 @@ const AddPurchaseItemsContent: React.FC<AddPurchaseItemsViewProps> = ({ binding 
             <CategoryFilter key="categoryId" placeholder="All" multiple mode="context" />
           </>
         }
-        filters={[<SelectFilter key="type" name="type" label="Type" multiple options={inventoryItemTypeOptions} />]}
         searchConfig={{
           columns: [
             { id: 'name', label: 'Name' },

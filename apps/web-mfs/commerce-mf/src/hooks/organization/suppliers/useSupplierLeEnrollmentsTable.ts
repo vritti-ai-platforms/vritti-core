@@ -12,7 +12,7 @@ export function useSupplierLeEnrollmentsTable(
   supplierId: string,
   options?: Omit<UseQueryOptions<OrgSupplierLeEnrollmentsTableResponse, AxiosError>, 'queryKey' | 'queryFn'>,
 ) {
-  const { available } = usePermission(ORG_SUPPLIERS.view);
+  const { available } = usePermission(ORG_SUPPLIERS.legalEntities.view);
   return useQuery<OrgSupplierLeEnrollmentsTableResponse, AxiosError>({
     queryKey: ORG_SUPPLIER_LE_ENROLLMENTS_TABLE_KEY(supplierId),
     queryFn: () => getSupplierLeEnrollmentsTable(supplierId),

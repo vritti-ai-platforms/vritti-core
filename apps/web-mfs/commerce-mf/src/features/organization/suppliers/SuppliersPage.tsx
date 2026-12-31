@@ -167,7 +167,7 @@ export const SuppliersPage = () => {
           <Button
             size="sm"
             variant="outline"
-            permission={ORG_SUPPLIERS.settings.view}
+            permission={ORG_SUPPLIERS.purchasingOrgRules.view}
             startAdornment={<Settings2 className="size-4" />}
             onClick={() => navigate('settings')}
           >
@@ -216,18 +216,21 @@ export const SuppliersPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
-          <ValueFilter key="code" name="code" label="Code" fieldType="string" />,
-          <ValueFilter key="partyName" name="partyName" label="Supplier" fieldType="string" />,
+        contextBar={
           <SelectFilter
-            key="isActive"
             name="isActive"
             label="Status"
             options={[
               { label: 'Active', value: 'true' },
               { label: 'Inactive', value: 'false' },
             ]}
-          />,
+            placeholder="All"
+            mode="context"
+          />
+        }
+        filters={[
+          <ValueFilter key="code" name="code" label="Code" fieldType="string" />,
+          <ValueFilter key="partyName" name="partyName" label="Supplier" fieldType="string" />,
           <SelectFilter key="kind" name="kind" label="Kind" options={SUPPLIER_KIND_OPTIONS} />,
           <SelectFilter key="isCarrier" name="isCarrier" label="Carrier" options={YES_NO_OPTIONS} />,
           <SelectFilter key="isCustomsAgent" name="isCustomsAgent" label="Customs Agent" options={YES_NO_OPTIONS} />,

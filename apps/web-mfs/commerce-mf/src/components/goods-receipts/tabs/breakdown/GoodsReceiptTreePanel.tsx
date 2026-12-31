@@ -102,7 +102,7 @@ export const GoodsReceiptTreePanel: React.FC<GoodsReceiptTreePanelProps> = ({
   selection,
   onSelect,
 }) => {
-  const { data: tree = [], isLoading } = binding.useTree(receipt.id);
+  const { data: tree = [], isLoading, isError, refetch } = binding.useTree(receipt.id);
 
   const treeData = toTreeData(tree);
   const { itemOfLot, itemAndLotOfLine } = buildParentMap(tree);
@@ -131,6 +131,9 @@ export const GoodsReceiptTreePanel: React.FC<GoodsReceiptTreePanelProps> = ({
         </div>
       }
       isLoading={isLoading}
+      isError={isError}
+      errorTitle="Couldn't load items"
+      onRetry={refetch}
       isEmpty={tree.length === 0}
       emptyState={
         <Empty

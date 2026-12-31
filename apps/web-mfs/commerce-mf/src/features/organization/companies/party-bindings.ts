@@ -86,7 +86,7 @@ export const companyBindings: {
   },
   registrations: {
     eInvoicing: true,
-    permissions: ORG_COMPANIES.registrations,
+    permissions: ORG_COMPANIES.taxRegistrations,
     slug: (id) => `commerce-org-company-${id}-registrations`,
     queryKey: COMPANY_REGISTRATIONS_TABLE_KEY,
     emptyDescription: "Record this company's tax registration numbers per jurisdiction.",

@@ -170,9 +170,19 @@ export const InboundDeliveriesTable: React.FC<InboundDeliveriesTableProps> = ({ 
         table={inboundDeliveriesTable}
         permission={binding.viewPermission}
         contextBar={
-          binding.spansSites && (
-            <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
-          )
+          <>
+            {binding.spansSites && (
+              <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
+            )}
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
+          </>
         }
         searchConfig={{
           columns: [
@@ -184,7 +194,6 @@ export const InboundDeliveriesTable: React.FC<InboundDeliveriesTableProps> = ({ 
           searchAll: true,
         }}
         filters={[
-          <SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />,
           <SelectFilter key="source" name="source" label="Source" multiple options={SOURCE_OPTIONS} />,
           <SupplierFilter key="supplierId" />,
         ]}

@@ -72,7 +72,7 @@ export class SoCustomersGatewayController {
 
   // Stop or resume selling to a customer
   @Patch(':id/blocked')
-  @RequirePermission(SO_CUSTOMERS.edit)
+  @RequirePermission(SO_CUSTOMERS.block)
   @ApiSetCustomerBlocked()
   setBlocked(
     @Param('id', new ParseUUIDPipe()) id: string,

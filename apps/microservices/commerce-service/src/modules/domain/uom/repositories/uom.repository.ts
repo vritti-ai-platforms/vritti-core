@@ -38,7 +38,7 @@ import { type UomKind, UomKindValues } from '../dto/request/uom-select-query.dto
 
 export type UnitWithUse = { unit: Uom; baseSymbol: string | null; isUsed: boolean };
 
-// A unit the organization has, or a listed one it has not turned on (`id` null), as the units tables read it
+// A unit the organization has, or a listed one it has not added (`id` null), as the units tables read it
 export type UnitTableRow = {
   id: string | null;
   unCode: string | null;
@@ -226,7 +226,7 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     return { result, count };
   }
 
-  // Returns the organization's row of a standard unit it has turned on
+  // Returns the organization's row of a standard unit it has added
   findStandard(unCode: string): Promise<Uom | undefined> {
     return this.model.findFirst({ where: { unCode, isStandard: true } });
   }

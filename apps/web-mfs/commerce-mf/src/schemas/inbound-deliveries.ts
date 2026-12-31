@@ -30,7 +30,7 @@ export const inboundDeliverySourceConfig: Record<InboundDeliverySource, { label:
   SHIPPED: { label: 'Shipped by Our Site' },
 };
 
-export type ManualInboundDeliveryStatus = Extract<InboundDeliveryStatus, 'IN_TRANSIT' | 'ARRIVED' | 'CANCELLED'>;
+export type ManualInboundDeliveryStatus = Extract<InboundDeliveryStatus, 'IN_TRANSIT' | 'ARRIVED'>;
 
 export const inboundDeliveryStatusConfig: Record<
   InboundDeliveryStatus,
@@ -45,9 +45,9 @@ export const inboundDeliveryStatusConfig: Record<
 };
 
 export const manualInboundDeliveryStatusTransitions: Record<InboundDeliveryStatus, ManualInboundDeliveryStatus[]> = {
-  PLANNED: ['IN_TRANSIT', 'ARRIVED', 'CANCELLED'],
-  IN_TRANSIT: ['ARRIVED', 'CANCELLED'],
-  ARRIVED: ['CANCELLED'],
+  PLANNED: ['IN_TRANSIT', 'ARRIVED'],
+  IN_TRANSIT: ['ARRIVED'],
+  ARRIVED: [],
   PARTIALLY_RECEIVED: [],
   RECEIVED: [],
   CANCELLED: [],

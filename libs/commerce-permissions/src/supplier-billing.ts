@@ -7,4 +7,14 @@ export const LE_SUPPLIER_BILLING = {
   add: 'le.supplier-billing.add',
   edit: 'le.supplier-billing.edit',
   delete: 'le.supplier-billing.delete',
+  // Posts a draft invoice, which sets the final cost of the stock it bills
+  post: 'le.supplier-billing.post',
+  // Cancels an invoice, reversing what it posted
+  cancel: 'le.supplier-billing.cancel',
+  // Emails a self-invoice to the supplier
+  send: 'le.supplier-billing.send',
+  // What keeps an invoice from being paid: releasing one lets it be paid
+  holds: {
+    release: 'le.supplier-billing.holds.release',
+  },
 } as const;

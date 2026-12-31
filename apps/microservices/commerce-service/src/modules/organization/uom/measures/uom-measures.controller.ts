@@ -12,7 +12,7 @@ export class UomMeasuresController {
 
   constructor(private readonly orgUomMeasuresService: OrgUomMeasuresService) {}
 
-  // Creates a measure of the organization's own
+  // Creates a measure of the organization's own, with its main unit
   @MessagePattern({ cmd: 'org.uom.measures.create' })
   create(@Payload() dto: CreateUomMeasureDto): Promise<CreateResponseDto<UomMeasureDto>> {
     this.logger.log(`org.uom.measures.create — name: ${dto.name}`);
@@ -26,11 +26,18 @@ export class UomMeasuresController {
     return this.orgUomMeasuresService.update(dto);
   }
 
-  // Returns the standard list's measures and the organization's own
+  // Returns a measure by its key
+  @MessagePattern({ cmd: 'org.uom.measures.findByKey' })
+  findByKey(@Payload() data: { key: string }): Promise<UomMeasureDto> {
+    this.logger.log(`org.uom.measures.findByKey — key: ${data.key}`);
+    return this.orgUomMeasuresService.findByKey(data.key);
+  }
+
+  // Returns the standard list's measures and the organization's own, narrowed by a search
   @MessagePattern({ cmd: 'org.uom.measures.list' })
-  list(): Promise<UomMeasureDto[]> {
+  list(@Payload() data: { search?: string }): Promise<UomMeasureDto[]> {
     this.logger.log('org.uom.measures.list');
-    return this.orgUomMeasuresService.list();
+    return this.orgUomMeasuresService.list(data.search);
   }
 
   // Deletes a measure of the organization's own

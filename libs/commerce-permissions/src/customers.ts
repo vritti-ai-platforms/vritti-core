@@ -5,4 +5,6 @@ export const SO_CUSTOMERS = {
   add: 'sales-org.customers.add',
   edit: 'sales-org.customers.edit',
   delete: 'sales-org.customers.delete',
+  // Stops selling to a customer, or sells to it again
+  block: 'sales-org.customers.block',
 } as const;

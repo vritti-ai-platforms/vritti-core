@@ -9,6 +9,7 @@ import { type SelectModeQueryOf, type SelectQueryResult, selectPageOptions } fro
 import {
   findStandardMeasure,
   findStandardUnit,
+  findStandardUnitBySymbol,
   mainStandardUnitOf,
   ownTwinOf,
   type StandardUnit,
@@ -18,7 +19,7 @@ import {
   type UomMeasure,
 } from '@/db/schema';
 import { type OwnTwinDto, UomDto } from '../dto/entity/uom.dto';
-import type { CreateUomDto } from '../dto/request/create-uom.dto';
+import { type CreateOwnUomDto, NewUomKindValues } from '../dto/request/create-uom.dto';
 import { type UOM_SELECT_MODES, UomSelectModeValues } from '../dto/request/uom-select-query.dto';
 import type { UpdateUomDto } from '../dto/request/update-uom.dto';
 import { type UnitTableSource, UomDomainRepository } from '../repositories/uom.repository';
@@ -27,7 +28,7 @@ import { type MeasureRef, UomMeasuresDomainService } from './uom-measures.servic
 type UnitRatio = { baseUomQty: number; uomQty: number };
 
 // A unit the organization got from the standard list: added, or its own unit taken over, with what that was called
-export type TurnedOnUnit = {
+export type AddedUnit = {
   unit: Uom;
   measure: UomMeasure | null;
   baseUnit: Uom | null;
@@ -48,36 +49,30 @@ export class UomDomainService {
   // Creates a unit of the organization's own: in a measure, sized in its main unit — or its main unit when the measure
   // is the organization's own and has none yet — or a packing unit, sized in another one when it holds a fixed number
   async create(
-    data: CreateUomDto,
-  ): Promise<{ created: Uom; measure: UomMeasure | null; baseUnit: Uom | null; turnedOn: TurnedOnUnit[] }> {
-    const ref = data.measure === undefined ? null : await this.measures.requireByKey(data.measure);
-    if (ref === null || ref.standard) {
-      const twin = standardTwinOf(standardUnitsOf(ref ? ref.standard.code : null), data);
-      if (twin) {
-        throw new ConflictException({
-          label: 'Already In The List',
-          detail: `${twin.name} (${twin.symbol}) is already in the list. Turn it on instead.`,
-          errors: [{ field: 'name', message: 'Already in the list' }],
-        });
-      }
-    }
+    data: CreateOwnUomDto,
+  ): Promise<{ created: Uom; measure: UomMeasure | null; baseUnit: Uom | null; added: AddedUnit[] }> {
+    const ref = data.kind === NewUomKindValues.MEASURE ? await this.measures.requireByKey(data.measure) : null;
+    const size = data.kind === NewUomKindValues.MEASURE ? data : data.size;
+    this.assertNotListed(ref, data);
+    this.assertSymbolNotListed(data.symbol);
     await this.assertSymbolFree(data.symbol);
     this.assertUnCodeFree(data.unCode);
 
     let measure: UomMeasure | null = null;
     let baseUnit: Uom | null = null;
-    let turnedOn: TurnedOnUnit[] = [];
+    let added: AddedUnit[] = [];
     if (ref?.standard) {
-      turnedOn = await this.turnOn(ref.standard.units[0].unCode);
-      measure = await this.measures.turnOn(ref.standard);
+      added = await this.addStandard(ref.standard.units[0].unCode);
+      measure = await this.measures.addStandard(ref.standard);
       baseUnit = await this.requireMainUnitOf(measure.id);
     } else if (ref) {
       measure = ref.row;
       const main = await this.repository.findMainUnitOf(measure.id);
       baseUnit = main === undefined ? null : main;
-    } else if (data.baseUnitId !== undefined) {
-      baseUnit = await this.requirePackingBase(data.baseUnitId);
+    } else if (data.kind === NewUomKindValues.PACKING && data.size) {
+      baseUnit = await this.requirePackingBase(data.size.baseUnitId);
     }
+    if (measure && !baseUnit) this.assertNoSize(data.name, measure, size);
 
     const created = await this.repository.create({
       measureId: measure?.id,
@@ -85,11 +80,11 @@ export class UomDomainService {
       symbol: data.symbol,
       unCode: data.unCode,
       baseUnitId: baseUnit?.id,
-      ...(baseUnit ? UomDomainService.requireRatio(data, baseUnit) : SAME_SIZE),
+      ...(baseUnit ? UomDomainService.requireRatio(size, baseUnit) : SAME_SIZE),
       decimals: data.decimals,
     });
-    this.logger.log(`Created unit: ${created.name} (${created.symbol})`);
-    return { created, measure, baseUnit, turnedOn };
+    this.logger.log(`Added unit: ${created.name} (${created.symbol})`);
+    return { created, measure, baseUnit, added };
   }
 
   // Changes a unit's decimals, and an own unit's name, symbol, code and — while nothing uses it — size
@@ -113,12 +108,12 @@ export class UomDomainService {
         errors: [{ field: 'baseUomQty', message: `${existing.symbol} is in use` }],
       });
     }
-    if (data.name !== undefined || data.symbol !== undefined) {
-      await this.assertNotListed(existing, {
-        name: data.name ?? existing.name,
-        symbol: data.symbol ?? existing.symbol,
-      });
+    const renamed = { name: data.name ?? existing.name, symbol: data.symbol ?? existing.symbol };
+    if (renamed.name !== existing.name || renamed.symbol !== existing.symbol) {
+      const ref = existing.measureId === null ? null : await this.measures.requireByKey(existing.measureId);
+      this.assertNotListed(ref, renamed);
     }
+    if (renamed.symbol !== existing.symbol) this.assertSymbolNotListed(renamed.symbol);
     if (data.symbol !== undefined && data.symbol !== existing.symbol) {
       await this.assertSymbolFree(data.symbol, existing.id);
     }
@@ -136,15 +131,15 @@ export class UomDomainService {
     return { success: true, message: `${updated.name} updated.` };
   }
 
-  // Turns a standard unit on with what it is sized in, returning the units that came on: none when it already was
-  async turnOn(unCode: string): Promise<TurnedOnUnit[]> {
+  // Adds a standard unit with what it is sized in, returning the units added: none when it already was
+  async addStandard(unCode: string): Promise<AddedUnit[]> {
     const standard = this.requireStandard(unCode);
     if (await this.repository.findStandard(unCode)) return [];
     const main = mainStandardUnitOf(standard);
-    const before = main ? await this.turnOn(main.unCode) : [];
+    const before = main ? await this.addStandard(main.unCode) : [];
     const entry = standard.measureCode === null ? undefined : findStandardMeasure(standard.measureCode);
-    const measure = entry ? await this.measures.turnOn(entry) : null;
-    const baseUnit = main ? await this.requireTurnedOn(main) : null;
+    const measure = entry ? await this.measures.addStandard(entry) : null;
+    const baseUnit = main ? await this.requireAdded(main) : null;
     const twin = ownTwinOf(await this.repository.findOwnOf(measure ? measure.id : null), standard);
     if (twin && !UomDomainService.isSameUnit(twin, standard, baseUnit)) {
       throw new ConflictException({
@@ -166,7 +161,7 @@ export class UomDomainService {
           baseOffset: standard.baseOffset,
           decimals: standard.decimals,
         });
-    this.logger.log(`Turned on unit: ${unit.name} (${unit.symbol})`);
+    this.logger.log(`Added unit: ${unit.name} (${unit.symbol})`);
     return [...before, { unit, measure, baseUnit, tookOver: twin ? { name: twin.name, symbol: twin.symbol } : null }];
   }
 
@@ -177,18 +172,18 @@ export class UomDomainService {
     return UomDto.fromOwned(row.unit, row.baseSymbol, row.isUsed);
   }
 
-  // Returns a page of a measure's units for the data table: those the organization has and those it can turn on
+  // Returns a page of a measure's units for the data table: those the organization has and those it can add
   async findMeasureUnitsForTable(measureKey: string, state: TableState): Promise<{ result: UomDto[]; count: number }> {
     return this.findUnitsForTable(await this.measures.requireByKey(measureKey), state);
   }
 
-  // Returns a page of the packing units for the data table: those the organization has and those it can turn on
+  // Returns a page of the packing units for the data table: those the organization has and those it can add
   findPackingUnitsForTable(state: TableState): Promise<{ result: UomDto[]; count: number }> {
     return this.findUnitsForTable(null, state);
   }
 
   // Returns a measure's units — or the packing units when no measure is named — those the organization has and those of
-  // the standard list it can turn on
+  // the standard list it can add
   async list(measureKey: string | undefined): Promise<UomDto[]> {
     const ref = measureKey === undefined ? null : await this.measures.requireByKey(measureKey);
     const rows = ref && !ref.row ? [] : await this.repository.findWithUse({ measureId: ref?.row ? ref.row.id : null });
@@ -237,33 +232,32 @@ export class UomDomainService {
     return unit;
   }
 
-  // Returns the organization's row of a standard unit that is on, or throws NotFoundException
-  async requireOnByCode(unCode: string): Promise<Uom> {
+  // Returns the organization's row of a standard unit it has added, or throws NotFoundException
+  async requireStandardByCode(unCode: string): Promise<Uom> {
     const unit = await this.repository.findStandard(unCode);
-    if (!unit) throw new NotFoundException('This unit is not turned on.');
+    if (!unit) throw new NotFoundException('This unit is not in your units.');
     return unit;
   }
 
-  // Deletes a unit nothing uses — a standard one is turned off — and its standard measure with its last unit
+  // Removes a unit nothing uses, and its standard measure with its last unit
   async delete(unit: Uom): Promise<SuccessResponseDto> {
-    const verb = unit.isStandard ? 'turned off' : 'deleted';
     const derived = await this.repository.findDerivedSymbols(unit.id);
     if (derived.length > 0) {
       throw new ConflictException({
         label: 'Other Units Need It',
-        detail: `${UomDomainService.shortList(derived)} are sized in ${unit.symbol}, so it can't be ${verb}.`,
+        detail: `${UomDomainService.shortList(derived)} are sized in ${unit.symbol}, so it can't be removed.`,
       });
     }
     if (await this.repository.isReferenced(unit.id)) {
       throw new ConflictException({
         label: 'Unit In Use',
-        detail: `${unit.name} is already used by items, prices or documents, so it can't be ${verb}.`,
+        detail: `${unit.name} is already used by items, prices or documents, so it can't be removed.`,
       });
     }
     await this.repository.delete(unit.id);
     if (unit.measureId !== null) await this.measures.deleteIfEmpty(unit.measureId);
     this.logger.log(`Removed unit: ${unit.name} (${unit.id})`);
-    return { success: true, message: `${unit.name} ${verb}.` };
+    return { success: true, message: `${unit.name} removed.` };
   }
 
   // Pages through a measure's units, or the packing units, in the list's own order unless sorted, own units last
@@ -318,7 +312,7 @@ export class UomDomainService {
     };
   }
 
-  // Describes the organization's own unit that repeats a standard one it has not turned on
+  // Describes the organization's own unit that repeats a standard one it has not added
   private twinOf(units: Uom[], standard: StandardUnit): OwnTwinDto | null {
     const own = units.filter((unit) => !unit.isStandard);
     const twin = ownTwinOf(own, standard);
@@ -345,8 +339,8 @@ export class UomDomainService {
     return standard;
   }
 
-  private async requireTurnedOn(standard: StandardUnit): Promise<Uom> {
-    return this.requireOnByCode(standard.unCode);
+  private async requireAdded(standard: StandardUnit): Promise<Uom> {
+    return this.requireStandardByCode(standard.unCode);
   }
 
   private async requireMainUnitOf(measureId: string): Promise<Uom> {
@@ -365,17 +359,37 @@ export class UomDomainService {
     });
   }
 
-  // Refuses renaming an own unit into one the standard list has
-  private async assertNotListed(existing: Uom, entered: { name: string; symbol: string }): Promise<void> {
-    if (existing.name === entered.name && existing.symbol === entered.symbol) return;
-    const ref = existing.measureId === null ? null : await this.measures.requireByKey(existing.measureId);
+  // Refuses a size for the first unit of a measure, which becomes the one the others are sized in
+  private assertNoSize(name: string, measure: UomMeasure, size: Partial<UnitRatio> | undefined): void {
+    if (size?.baseUomQty === undefined && size?.uomQty === undefined) return;
+    throw new ValidationException({
+      detail: `${name} is the first unit of ${measure.name}, so the others are sized in it. It takes no size itself.`,
+      errors: [{ field: 'baseUomQty', message: 'The first unit takes no size' }],
+    });
+  }
+
+  // Refuses an own unit the standard list has in the same measure, or among the packing units
+  private assertNotListed(ref: MeasureRef | null, entered: { name: string; symbol: string }): void {
     if (ref && !ref.standard) return;
-    const twin = standardTwinOf(standardUnitsOf(ref ? ref.standard.code : null), entered);
-    if (!twin) return;
+    const listed = standardTwinOf(standardUnitsOf(ref ? ref.standard.code : null), entered);
+    if (!listed) return;
+    const field = listed.symbol === entered.symbol ? 'symbol' : 'name';
     throw new ConflictException({
       label: 'Already In The List',
-      detail: `${twin.name} (${twin.symbol}) is already in the list. Turn it on instead.`,
-      errors: [{ field: 'name', message: 'Already in the list' }],
+      detail: `${listed.name} (${listed.symbol}) is already in the list. Add it from the list instead.`,
+      errors: [{ field, message: 'Already in the list' }],
+    });
+  }
+
+  // Refuses the symbol of a unit listed under any measure, which could not be added beside it
+  private assertSymbolNotListed(symbol: string): void {
+    const listed = findStandardUnitBySymbol(symbol);
+    if (!listed) return;
+    const place = listed.measureCode === null ? 'Packing Units' : findStandardMeasure(listed.measureCode)?.name;
+    throw new ConflictException({
+      label: 'Symbol Taken',
+      detail: `"${listed.symbol}" is the symbol of ${listed.name}, under ${place}. Use another symbol, or add that unit from the list if it is the one you need.`,
+      errors: [{ field: 'symbol', message: `Symbol of ${listed.name}, under ${place}` }],
     });
   }
 
@@ -419,14 +433,14 @@ export class UomDomainService {
   }
 
   // Returns the size entered for a unit in its lowest terms, refusing one that is missing
-  private static requireRatio(data: { baseUomQty?: number; uomQty?: number }, base: Uom): UnitRatio {
-    if (data.baseUomQty === undefined || data.uomQty === undefined) {
+  private static requireRatio(size: Partial<UnitRatio> | undefined, base: Uom): UnitRatio {
+    if (size?.baseUomQty === undefined || size.uomQty === undefined) {
       throw new ValidationException({
         detail: `Say how many ${base.symbol} it comes to.`,
-        errors: [{ field: data.baseUomQty === undefined ? 'baseUomQty' : 'uomQty', message: 'Size is required' }],
+        errors: [{ field: size?.baseUomQty === undefined ? 'baseUomQty' : 'uomQty', message: 'Size is required' }],
       });
     }
-    return UomDomainService.reduced({ baseUomQty: data.baseUomQty, uomQty: data.uomQty });
+    return UomDomainService.reduced({ baseUomQty: size.baseUomQty, uomQty: size.uomQty });
   }
 
   // Whether an own unit is what the standard one is: sized in the same unit, by the same amount

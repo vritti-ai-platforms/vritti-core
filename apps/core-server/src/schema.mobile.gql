@@ -920,11 +920,10 @@ input SelectOptionsInput {
 
 type Mutation {
   createUom(input: CreateUomInput!): Uom!
-  createUomMeasure(input: UomMeasureInput!): UomMeasure!
+  createUomMeasure(input: CreateUomMeasureInput!): UomMeasure!
   updateUom(id: ID!, input: UpdateUomInput!): Uom!
   updateUomMeasure(id: ID!, input: UomMeasureInput!): MutationResult!
-  turnOnUom(unCode: String!): MutationResult!
-  turnOffUom(unCode: String!): MutationResult!
+  addStandardUom(unCode: String!): MutationResult!
   deleteUom(id: ID!): MutationResult!
   deleteUomMeasure(id: ID!): MutationResult!
   createInventoryItemLocation(inventoryItemId: ID!, input: CreateInventoryItemLocationInput!): InventoryItemLocation!
@@ -955,8 +954,16 @@ input CreateUomInput {
   decimals: Int!
 }
 
-input UomMeasureInput {
+input CreateUomMeasureInput {
   name: String!
+  mainUnit: MainUomInput!
+}
+
+input MainUomInput {
+  name: String!
+  symbol: String!
+  unCode: String
+  decimals: Int!
 }
 
 input UpdateUomInput {
@@ -966,6 +973,10 @@ input UpdateUomInput {
   baseUomQty: Int
   uomQty: Int
   decimals: Int
+}
+
+input UomMeasureInput {
+  name: String!
 }
 
 input CreateInventoryItemLocationInput {

@@ -16,7 +16,7 @@ export const PurchasesPage = () => {
         <Button
           size="sm"
           variant="outline"
-          permission={PO_PURCHASES.settings.view}
+          permission={PO_PURCHASES.siteRules.view}
           startAdornment={<Settings2 className="size-4" />}
           onClick={() => navigate('settings')}
         >

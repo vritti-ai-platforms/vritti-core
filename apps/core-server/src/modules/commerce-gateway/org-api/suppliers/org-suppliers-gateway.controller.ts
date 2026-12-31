@@ -118,7 +118,7 @@ export class OrgSuppliersGatewayController {
   // Enrolls a supplier in a purchasing organization of the org with its buying terms there
   @Post(':id/po-enrollments')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_SUPPLIERS.poEnrollments.add)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.add)
   @ApiCreateOrgSupplierPoEnrollment()
   createPurchasingOrg(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -132,7 +132,7 @@ export class OrgSuppliersGatewayController {
   // Enrolls a supplier in a legal entity of the org with its invoice and payment data there
   @Post(':id/le-enrollments')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_SUPPLIERS.leEnrollments.add)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.add)
   @ApiCreateOrgSupplierLeEnrollment()
   createLegalEntity(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -167,7 +167,7 @@ export class OrgSuppliersGatewayController {
 
   // Replaces a supplier's buying terms in a purchasing organization of the org
   @Patch(':id/po-enrollments/:purchasingOrganizationId')
-  @RequirePermission(ORG_SUPPLIERS.poEnrollments.edit)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.edit)
   @ApiUpdateOrgSupplierPoEnrollment()
   updatePurchasingOrg(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -181,7 +181,7 @@ export class OrgSuppliersGatewayController {
 
   // Updates a supplier's default payment term, payment method and pay-to account in a legal entity of the org
   @Patch(':id/le-enrollments/:legalEntityId')
-  @RequirePermission(ORG_SUPPLIERS.leEnrollments.edit)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.edit)
   @ApiUpdateOrgSupplierLeEnrollment()
   updateLegalEntity(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -194,7 +194,7 @@ export class OrgSuppliersGatewayController {
 
   // Activates or deactivates a supplier in a purchasing organization of the org
   @Patch(':id/po-enrollments/:purchasingOrganizationId/active')
-  @RequirePermission(ORG_SUPPLIERS.poEnrollments.toggle)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.toggle)
   @ApiSetOrgSupplierPoEnrollmentActive()
   setPurchasingOrgActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -209,7 +209,7 @@ export class OrgSuppliersGatewayController {
 
   // Blocks or unblocks buying from a supplier in a purchasing organization of the org
   @Patch(':id/po-enrollments/:purchasingOrganizationId/purchasing-block')
-  @RequirePermission(ORG_SUPPLIERS.poEnrollments.purchasingBlock)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.purchasingBlock)
   @ApiSetOrgSupplierPoEnrollmentPurchasingBlocked()
   setPurchasingOrgPurchasingBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -224,7 +224,7 @@ export class OrgSuppliersGatewayController {
 
   // Activates or deactivates a supplier in a legal entity of the org
   @Patch(':id/le-enrollments/:legalEntityId/active')
-  @RequirePermission(ORG_SUPPLIERS.leEnrollments.toggle)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.toggle)
   @ApiSetOrgSupplierLeEnrollmentActive()
   setLegalEntityActive(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -237,7 +237,7 @@ export class OrgSuppliersGatewayController {
 
   // Blocks or unblocks posting a supplier's invoices in a legal entity of the org
   @Patch(':id/le-enrollments/:legalEntityId/posting-block')
-  @RequirePermission(ORG_SUPPLIERS.leEnrollments.postingBlock)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.postingBlock)
   @ApiSetOrgSupplierLeEnrollmentPostingBlocked()
   setLegalEntityPostingBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -250,7 +250,7 @@ export class OrgSuppliersGatewayController {
 
   // Blocks or unblocks payments to a supplier in a legal entity of the org
   @Patch(':id/le-enrollments/:legalEntityId/payment-block')
-  @RequirePermission(ORG_SUPPLIERS.leEnrollments.paymentBlock)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.paymentBlock)
   @ApiSetOrgSupplierLeEnrollmentPaymentBlocked()
   setLegalEntityPaymentBlocked(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -362,7 +362,7 @@ export class OrgSuppliersGatewayController {
 
   // Returns the purchasing orgs a supplier is enrolled in, with its buying terms in each, with server-stored state
   @Get(':id/po-enrollments/table')
-  @RequirePermission(ORG_SUPPLIERS.view)
+  @RequirePermission(ORG_SUPPLIERS.purchasingOrgs.view)
   @ApiFindOrgSupplierPoEnrollmentsTable()
   getPurchasingOrgsTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,
@@ -376,7 +376,7 @@ export class OrgSuppliersGatewayController {
   // Returns the legal entities a supplier is enrolled in, with its invoice and payment data in each, with server-stored
   // state
   @Get(':id/le-enrollments/table')
-  @RequirePermission(ORG_SUPPLIERS.view)
+  @RequirePermission(ORG_SUPPLIERS.legalEntities.view)
   @ApiFindOrgSupplierLeEnrollmentsTable()
   getLegalEntitiesTable(
     @Param('id', new ParseUUIDPipe()) supplierId: string,

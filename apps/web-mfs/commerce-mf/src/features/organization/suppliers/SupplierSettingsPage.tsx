@@ -30,7 +30,7 @@ export const SupplierSettingsPage = () => {
           checked={row.original[rule]}
           activeLabel="Allowed"
           inactiveLabel="Not Allowed"
-          permission={ORG_SUPPLIERS.settings.edit}
+          permission={ORG_SUPPLIERS.purchasingOrgRules.edit}
           isLoading={pending(row.original.purchasingOrganizationId)}
           onCheckedChange={(allowed) =>
             updateMutation.mutate({ purchasingOrganizationId: row.original.purchasingOrganizationId, [rule]: allowed })
@@ -92,7 +92,7 @@ export const SupplierSettingsPage = () => {
       />
       <DataTable
         table={settingsTable}
-        permission={ORG_SUPPLIERS.settings.view}
+        permission={ORG_SUPPLIERS.purchasingOrgRules.view}
         emptyStateConfig={{
           icon: Building2,
           title: 'No purchasing organizations',

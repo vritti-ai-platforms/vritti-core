@@ -23,7 +23,7 @@ import { JurisdictionSelector } from '@/selectors/jurisdiction';
 interface AddJurisdictionDialogProps {
   parent?: TaxJurisdictionData;
   countryCode?: string;
-  onSuccess: () => void;
+  onSuccess: (id: string) => void;
   onCancel: () => void;
 }
 
@@ -48,7 +48,7 @@ export const AddJurisdictionDialog: React.FC<AddJurisdictionDialogProps> = ({
   });
   const [selectedCountry, level] = useWatch({ control: form.control, name: ['countryCode', 'level'] });
 
-  const createMutation = useCreateTaxJurisdiction({ onSuccess });
+  const createMutation = useCreateTaxJurisdiction({ onSuccess: (response) => onSuccess(response.data.id) });
 
   return (
     <Form

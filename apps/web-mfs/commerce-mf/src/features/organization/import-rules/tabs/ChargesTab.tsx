@@ -99,7 +99,7 @@ export const ChargesTab: React.FC = () => {
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit',
-                permission: ORG_IMPORT_RULES.edit,
+                permission: ORG_IMPORT_RULES.charges.edit,
                 onClick: () => openEdit(row.original),
               },
               {
@@ -107,7 +107,7 @@ export const ChargesTab: React.FC = () => {
                 icon: Trash2,
                 label: 'Delete',
                 variant: 'destructive',
-                permission: ORG_IMPORT_RULES.delete,
+                permission: ORG_IMPORT_RULES.charges.delete,
                 confirm: {
                   title: `Delete ${row.original.name}?`,
                   description:
@@ -140,7 +140,7 @@ export const ChargesTab: React.FC = () => {
     <Button
       shortcut="n"
       size="sm"
-      permission={ORG_IMPORT_RULES.add}
+      permission={ORG_IMPORT_RULES.charges.add}
       startAdornment={<Plus className="size-4" />}
       onClick={addDialog.open}
     >

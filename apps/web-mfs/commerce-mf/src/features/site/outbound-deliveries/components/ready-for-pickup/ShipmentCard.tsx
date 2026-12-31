@@ -256,7 +256,7 @@ export const ShipmentCard: React.FC<ShipmentCardProps> = ({ delivery, shipment, 
             variant="outline"
             size="sm"
             className="text-destructive-ink"
-            permission={SITE_OUTBOUND_DELIVERIES.cancelPickup}
+            permission={SITE_OUTBOUND_DELIVERIES.pickup.cancel}
             disabled={readOnly || !isCancellable || cancelMutation.isPending}
             disabledTip={
               !isCancellable

@@ -1,8 +1,8 @@
 ---
 description: Frontend file organization — modular directories, no flat duplicates
 paths:
-  - "src/**/*.ts"
-  - "src/**/*.tsx"
+  - "apps/core-web/src/**/*.{ts,tsx}"
+  - "apps/web-mfs/*/src/**/*.{ts,tsx}"
 ---
 
 # Frontend File Structure

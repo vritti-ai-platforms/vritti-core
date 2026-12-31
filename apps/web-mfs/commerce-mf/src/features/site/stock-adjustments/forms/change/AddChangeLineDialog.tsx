@@ -49,7 +49,7 @@ const AddChangeLineForm = ({
   primaryUomId: string;
   tracking: InventoryTracking;
   adjustmentType: StockAdjustmentType;
-  onSuccess: () => void;
+  onSuccess: (lineId: string) => void;
   onCancel: () => void;
 }) => {
   const isItem = tracking === 'SERIAL' || tracking === 'LOT_SERIAL';
@@ -87,7 +87,7 @@ const AddChangeLineForm = ({
     if (packUomId && !form.getFieldState('uomId').isDirty) form.setValue('uomId', packUomId);
   };
 
-  const mutation = useAddChangeStockAdjustmentLine(adjustmentId, { onSuccess });
+  const mutation = useAddChangeStockAdjustmentLine(adjustmentId, { onSuccess: (line) => onSuccess(line.id) });
 
   return (
     <Form
@@ -129,6 +129,7 @@ export const AddChangeLineDialog = ({
   tracking,
   adjustmentType,
   handle,
+  onAdded,
 }: {
   adjustmentId: string;
   inventoryItemId: string;
@@ -136,6 +137,7 @@ export const AddChangeLineDialog = ({
   tracking: InventoryTracking;
   adjustmentType: StockAdjustmentType;
   handle: ReturnType<typeof useDialog>;
+  onAdded?: (lineId: string) => void;
 }) => (
   <Dialog
     handle={handle}
@@ -149,7 +151,10 @@ export const AddChangeLineDialog = ({
         primaryUomId={primaryUomId}
         tracking={tracking}
         adjustmentType={adjustmentType}
-        onSuccess={close}
+        onSuccess={(lineId) => {
+          onAdded?.(lineId);
+          close();
+        }}
         onCancel={close}
       />
     )}

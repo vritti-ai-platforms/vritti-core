@@ -2,7 +2,7 @@ import type { CommerceActivityOf, UomActivityJoinedUnit } from '@vritti/commerce
 import { ActivityChanges, type ActivityEntryLook, type ActivityFieldFormat } from '@vritti/platform-ui';
 import { useFormatters } from '@vritti/quantum-ui/hooks';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
-import { Atom, Pencil, Power, PowerOff, Ruler, Trash2 } from 'lucide-react';
+import { Atom, Pencil, Ruler, Trash2 } from 'lucide-react';
 import type React from 'react';
 
 const UNIT_FIELDS: Record<string, ActivityFieldFormat> = {
@@ -41,19 +41,6 @@ const UnitSize: React.FC<{ uomQty: number; baseUomQty: number; unit: string; bas
 // Shows a unit activity: its icon and tone, what was done, and the details under it
 export function uomActivityEntry(activity: CommerceActivityOf<'UOM'>): ActivityEntryLook {
   switch (activity.action) {
-    case 'uom.created': {
-      const { dimension, baseUnit, baseUomQty, uomQty } = activity.params;
-      return {
-        icon: <Ruler />,
-        tone: 'primary',
-        message: dimension ? `added the unit to ${dimension.name}` : 'added the packing unit',
-        details: baseUnit ? (
-          <UnitSize uomQty={uomQty} baseUomQty={baseUomQty} unit={activity.subject.name} base={baseUnit.name} />
-        ) : (
-          'A base unit'
-        ),
-      };
-    }
     case 'uom.changed':
       return {
         icon: <Pencil />,
@@ -61,26 +48,26 @@ export function uomActivityEntry(activity: CommerceActivityOf<'UOM'>): ActivityE
         message: 'changed the unit',
         details: <ActivityChanges changes={activity.changes} fields={UNIT_FIELDS} />,
       };
-    case 'uom.turned_on': {
+    case 'uom.added': {
       const { dimension, baseUnit, baseUomQty, uomQty, tookOver } = activity.params;
       return {
-        icon: <Power />,
+        icon: <Ruler />,
         tone: 'primary',
-        message: dimension ? `turned on the unit in ${dimension.name}` : 'turned on the packing unit',
+        message: dimension ? `added the unit to ${dimension.name}` : 'added the packing unit',
         details: (
           <>
             {baseUnit ? (
               <UnitSize uomQty={uomQty} baseUomQty={baseUomQty} unit={activity.subject.name} base={baseUnit.name} />
-            ) : null}
+            ) : (
+              'A main unit'
+            )}
             {tookOver === null ? null : <p>Took over your own unit {tookOver}, with its quantities</p>}
           </>
         ),
       };
     }
-    case 'uom.turned_off':
-      return { icon: <PowerOff />, tone: 'neutral', message: 'turned off the unit' };
-    case 'uom.deleted':
-      return { icon: <Trash2 />, tone: 'destructive', message: 'deleted the unit' };
+    case 'uom.removed':
+      return { icon: <Trash2 />, tone: 'destructive', message: 'removed the unit' };
   }
 }
 
@@ -98,7 +85,7 @@ const JoinedUnits: React.FC<{ units: UomActivityJoinedUnit[]; base: string }> = 
 // Shows a measure's activity: its icon and tone, what was done, and the details under it
 export function uomDimensionActivityEntry(activity: CommerceActivityOf<'UOM_DIMENSION'>): ActivityEntryLook {
   switch (activity.action) {
-    case 'uom_dimension.created':
+    case 'uom_dimension.added':
       return {
         icon: <Atom />,
         tone: 'primary',
@@ -123,7 +110,7 @@ export function uomDimensionActivityEntry(activity: CommerceActivityOf<'UOM_DIME
         details: baseUnit && joinedUnits.length > 0 && <JoinedUnits units={joinedUnits} base={baseUnit.name} />,
       };
     }
-    case 'uom_dimension.deleted':
-      return { icon: <Trash2 />, tone: 'destructive', message: 'deleted the measure' };
+    case 'uom_dimension.removed':
+      return { icon: <Trash2 />, tone: 'destructive', message: 'removed the measure' };
   }
 }

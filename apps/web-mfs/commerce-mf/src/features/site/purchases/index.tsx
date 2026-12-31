@@ -48,7 +48,7 @@ const routes: RouteObject[] = [
   {
     // Static `add` outranks an item's `:itemSlug`
     path: ':purchaseSlug/items/add',
-    element: gated(SITE_PURCHASES.add, <AddPurchaseItemsPage />, <AddPurchaseItemsSkeleton />),
+    element: gated(SITE_PURCHASES.edit, <AddPurchaseItemsPage />, <AddPurchaseItemsSkeleton />),
   },
   {
     // The static `items` segment outranks the purchase's `:tab?`

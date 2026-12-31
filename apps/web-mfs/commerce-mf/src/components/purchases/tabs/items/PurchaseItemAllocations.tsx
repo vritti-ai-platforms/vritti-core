@@ -97,7 +97,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                     id: 'edit',
                     icon: Pencil,
                     label: 'Edit',
-                    permission: binding.permissions.edit,
+                    permission: binding.processing.permissions.allocate,
                     disabled: !allocation.isEditable,
                     disabledTip: lockTip,
                     dialog: {
@@ -121,7 +121,7 @@ export const PurchaseItemAllocations: React.FC<PurchaseItemAllocationsProps> = (
                     icon: Trash2,
                     label: 'Remove',
                     variant: 'destructive',
-                    permission: binding.permissions.edit,
+                    permission: binding.processing.permissions.allocate,
                     disabled: !allocation.isEditable,
                     disabledTip: lockTip,
                     confirm: {

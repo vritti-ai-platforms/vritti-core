@@ -84,7 +84,7 @@ export const ItemRulesTab = () => {
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.sourcingRulesRequired || row.original.siteSourcingRulesRequired}
-            permission={PO_PURCHASES.settings.edit}
+            permission={PO_PURCHASES.siteRules.edit}
             disabled={row.original.siteSourcingRulesRequired}
             disabledTip={`${row.original.siteName} requires sourcing rules for every item.`}
             isLoading={
@@ -132,7 +132,7 @@ export const ItemRulesTab = () => {
                 id: 'purchasing-group',
                 icon: UsersRound,
                 label: 'Change Purchasing Group',
-                permission: PO_PURCHASES.settings.edit,
+                permission: PO_PURCHASES.siteRules.edit,
                 dialog: {
                   title: 'Change Purchasing Group',
                   description: `The buying desk responsible for ${row.original.inventoryItemName} at ${row.original.siteName}.`,
@@ -170,7 +170,7 @@ export const ItemRulesTab = () => {
     <DataTable
       table={sourcingTable}
       mode="tab"
-      permission={PO_PURCHASES.settings.view}
+      permission={PO_PURCHASES.siteRules.view}
       contextBar={<SiteFilter key="siteId" name="siteId" label="Site" placeholder="All sites" mode="context" />}
       filters={[
         <SelectFilter

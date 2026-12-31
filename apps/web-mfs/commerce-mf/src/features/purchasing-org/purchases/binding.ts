@@ -176,7 +176,7 @@ export const binding = {
       useTable: usePurchaseItemListTable,
       useRelease: useReleaseListedPurchaseItems,
       useOrder: useOrderListedPurchaseItems,
-      purchasingGroup: { permission: PO_PURCHASES.settings.edit, useSet: useSetItemSitePurchasingGroup },
+      purchasingGroup: { permission: PO_PURCHASES.siteRules.edit, useSet: useSetItemSitePurchasingGroup },
     },
   },
 } satisfies ProcessingPurchasesBinding;

@@ -26,7 +26,7 @@ export const OpeningLinesSidePanel = ({
 }: OpeningLinesSidePanelProps) => {
   const addLineDialog = useDialog();
 
-  const { data: lines = [], isLoading } = useStockAdjustmentLines(adjustment.id);
+  const { data: lines = [], isLoading, isError, refetch } = useStockAdjustmentLines(adjustment.id);
 
   return (
     <>
@@ -51,6 +51,9 @@ export const OpeningLinesSidePanel = ({
           ) : null
         }
         isLoading={isLoading}
+        isError={isError}
+        errorTitle="Couldn't load lines"
+        onRetry={refetch}
         isEmpty={lines.length === 0}
         emptyState={
           <Empty
@@ -101,7 +104,10 @@ export const OpeningLinesSidePanel = ({
             defaultUomId={adjustment.inventoryItemUomId}
             stockAdjustmentLotId={null}
             tracking="SERIAL"
-            onSuccess={close}
+            onSuccess={(lineId) => {
+              onSelect(lineId);
+              close();
+            }}
             onCancel={close}
           />
         )}

@@ -1,7 +1,8 @@
 ---
 description: RBAC permission gating in the frontend — codes, PermissionGate, permission props, table self-gating
 paths:
-  - "src/**/*.{ts,tsx}"
+  - "apps/core-web/src/**/*.{ts,tsx}"
+  - "apps/web-mfs/*/src/**/*.{ts,tsx}"
 ---
 
 # Permission Gating (Frontend)

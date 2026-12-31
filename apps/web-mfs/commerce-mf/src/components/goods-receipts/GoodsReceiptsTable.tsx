@@ -155,9 +155,19 @@ export const GoodsReceiptsTable: React.FC<GoodsReceiptsTableProps> = ({ binding 
         table={goodsReceiptsTable}
         permission={permissions.view}
         contextBar={
-          binding.spansSites && (
-            <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
-          )
+          <>
+            {binding.spansSites && (
+              <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
+            )}
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
+          </>
         }
         searchConfig={{
           columns: [
@@ -168,7 +178,6 @@ export const GoodsReceiptsTable: React.FC<GoodsReceiptsTableProps> = ({ binding 
           ],
           searchAll: true,
         }}
-        filters={[<SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />]}
         toolbarActions={{ actions: newReceiptAction }}
         emptyStateConfig={{
           icon: PackageCheck,

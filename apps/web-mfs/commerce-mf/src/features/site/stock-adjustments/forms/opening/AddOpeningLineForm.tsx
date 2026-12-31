@@ -24,7 +24,7 @@ interface AddOpeningLineFormProps {
   defaultUomId: string;
   stockAdjustmentLotId: string | null;
   tracking: InventoryTracking;
-  onSuccess: () => void;
+  onSuccess: (lineId: string) => void;
   onCancel: () => void;
 }
 
@@ -56,7 +56,7 @@ export const AddOpeningLineForm = ({
     },
   });
 
-  const mutation = useAddOpeningStockAdjustmentLine(adjustmentId, { onSuccess });
+  const mutation = useAddOpeningStockAdjustmentLine(adjustmentId, { onSuccess: (line) => onSuccess(line.id) });
 
   return (
     <Form

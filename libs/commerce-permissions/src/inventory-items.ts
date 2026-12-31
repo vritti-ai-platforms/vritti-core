@@ -4,11 +4,11 @@ export const ORG_INVENTORY_ITEMS = {
   add: 'org.inventory-items.add',
   edit: 'org.inventory-items.edit',
   delete: 'org.inventory-items.delete',
-  conversions: {
-    view: 'org.inventory-items.conversions.view',
-    add: 'org.inventory-items.conversions.add',
-    edit: 'org.inventory-items.conversions.edit',
-    delete: 'org.inventory-items.conversions.delete',
+  uomConversions: {
+    view: 'org.inventory-items.uom-conversions.view',
+    add: 'org.inventory-items.uom-conversions.add',
+    edit: 'org.inventory-items.uom-conversions.edit',
+    delete: 'org.inventory-items.uom-conversions.delete',
   },
   mrp: {
     view: 'org.inventory-items.mrp.view',
@@ -54,15 +54,17 @@ export const LE_INVENTORY_ITEMS = {
 export const SITE_INVENTORY_ITEMS = {
   featureCode: 'inventory-items',
   view: 'site.inventory-items.view',
-  // How this site carries the item: add it to the site, change its replenishment, block its purchasing, change the
-  // purchasing group that buys it, remove it
-  setup: {
-    view: 'site.inventory-items.setup.view',
-    add: 'site.inventory-items.setup.add',
-    edit: 'site.inventory-items.setup.edit',
-    block: 'site.inventory-items.setup.block',
-    purchasingGroup: 'site.inventory-items.setup.purchasing-group',
-    delete: 'site.inventory-items.setup.delete',
+  // How this site carries the item: add it to the site, change its replenishment, remove it
+  add: 'site.inventory-items.add',
+  edit: 'site.inventory-items.edit',
+  delete: 'site.inventory-items.delete',
+  // Stops this site buying the item, or lets it buy again
+  purchasingBlock: 'site.inventory-items.purchasing-block',
+  // Sets the purchasing group that buys the item
+  purchasingGroup: 'site.inventory-items.purchasing-group',
+  // Changes the price control and price the site's stock of the item is worth
+  valuation: {
+    edit: 'site.inventory-items.valuation.edit',
   },
   prices: {
     view: 'site.inventory-items.prices.view',

@@ -92,7 +92,7 @@ export class CompaniesGatewayController {
   // Creates a tax registration for a company
   @Post(':id/registrations')
   @HttpCode(HttpStatus.CREATED)
-  @RequirePermission(ORG_COMPANIES.registrations.add)
+  @RequirePermission(ORG_COMPANIES.taxRegistrations.add)
   createRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: CreateCompanyRegistrationDto,
@@ -195,7 +195,7 @@ export class CompaniesGatewayController {
 
   // Updates a company tax registration
   @Patch(':id/registrations/:regId')
-  @RequirePermission(ORG_COMPANIES.registrations.edit)
+  @RequirePermission(ORG_COMPANIES.taxRegistrations.edit)
   updateRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('regId', new ParseUUIDPipe()) regId: string,
@@ -279,7 +279,7 @@ export class CompaniesGatewayController {
 
   // Activates or retires a company tax registration
   @Patch(':id/registrations/:regId/active')
-  @RequirePermission(ORG_COMPANIES.registrations.edit)
+  @RequirePermission(ORG_COMPANIES.taxRegistrations.toggle)
   setRegistrationActive(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('regId', new ParseUUIDPipe()) regId: string,
@@ -318,7 +318,7 @@ export class CompaniesGatewayController {
 
   // Returns the tax registrations of a company for the data table
   @Get(':id/registrations/table')
-  @RequirePermission(ORG_COMPANIES.registrations.view)
+  @RequirePermission(ORG_COMPANIES.taxRegistrations.view)
   listRegistrations(
     @Param('id', new ParseUUIDPipe()) id: string,
     @UserId() userId: string,
@@ -423,7 +423,7 @@ export class CompaniesGatewayController {
 
   // Deletes a company tax registration
   @Delete(':id/registrations/:regId')
-  @RequirePermission(ORG_COMPANIES.registrations.delete)
+  @RequirePermission(ORG_COMPANIES.taxRegistrations.delete)
   deleteRegistration(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Param('regId', new ParseUUIDPipe()) regId: string,

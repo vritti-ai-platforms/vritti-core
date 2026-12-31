@@ -9,7 +9,7 @@ import { PageContentPanel, SidePanelListItem } from '@vritti/quantum-ui/PageCont
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { SearchBar } from '@vritti/quantum-ui/SearchBar';
 import { Typography } from '@vritti/quantum-ui/Typography';
-import { ChevronLeft, ChevronRight, Package, Plus, TriangleAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, Plus } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useRef } from 'react';
 import { PACKAGING_TYPES_TABLE_KEY, usePackagingTypesTable } from '@/hooks/organization/packaging-types';
@@ -69,21 +69,12 @@ export const PackagingTypesListPanel: React.FC<PackagingTypesListPanelProps> = (
       }
       headerClassName="shrink-0"
       isLoading={packagingTypesTable.isLoading}
+      isError={packagingTypesTable.isError}
+      errorTitle="Couldn't load packaging types"
+      onRetry={packagingTypesTable.refetch}
       isEmpty={rows.length === 0}
       emptyState={
-        packagingTypesTable.isError ? (
-          <Empty
-            icon={<TriangleAlert />}
-            iconColor="destructive"
-            title="Couldn't load packaging types"
-            description="Check your connection and try again."
-            action={
-              <Button variant="outline" size="sm" onClick={() => packagingTypesTable.refetch?.()}>
-                Retry
-              </Button>
-            }
-          />
-        ) : search ? (
+        search ? (
           <Empty icon={<Package />} title="No results" description="Try a different search term" />
         ) : (
           <Empty

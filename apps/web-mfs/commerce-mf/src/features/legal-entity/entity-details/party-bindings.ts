@@ -102,7 +102,7 @@ export const legalEntityBindings: {
     useRemove: (_partyId, options) => useDeleteLegalEntityLicense(options),
   },
   bankAccounts: {
-    permissions: { ...LE_ENTITY_DETAILS.bankAccounts, toggle: LE_ENTITY_DETAILS.bankAccounts.edit },
+    permissions: LE_ENTITY_DETAILS.bankAccounts,
     slug: () => 'commerce-le-entity-details-bank-accounts',
     queryKey: () => LE_ENTITY_DETAILS_BANK_ACCOUNTS_TABLE_KEY,
     emptyDescription: 'Record the bank accounts your legal entity is paid into and pays from.',

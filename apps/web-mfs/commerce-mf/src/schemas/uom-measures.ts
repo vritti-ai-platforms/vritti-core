@@ -1,4 +1,5 @@
 import { z } from '@vritti/quantum-ui/zod';
+import { type CreateOwnUomFields, ownUnitFields } from './uom';
 
 // The measures of the standard list that pickers narrow units to
 export const StandardMeasureValues = { WEIGHT: 'WEIGHT', VOLUME: 'VOLUME', LENGTH: 'LENGTH' } as const;
@@ -8,7 +9,7 @@ export type StandardMeasure = (typeof StandardMeasureValues)[keyof typeof Standa
 export interface UomMeasureData {
   // What requests name it by: a standard measure's code, or an own measure's id
   key: string;
-  // Null for a standard measure none of whose units are turned on
+  // Null for a standard measure none of whose units are added
   id: string | null;
   standardCode: string | null;
   name: string;
@@ -23,3 +24,19 @@ export const uomMeasureSchema = z.object({
 });
 
 export type UomMeasureFormData = z.infer<typeof uomMeasureSchema>;
+
+// A new measure and its main unit; `name` is the measure's, as in what the server refuses
+export const createUomMeasureSchema = uomMeasureSchema.extend({
+  unitName: ownUnitFields.name,
+  symbol: ownUnitFields.symbol,
+  unCode: ownUnitFields.unCode,
+  decimals: ownUnitFields.decimals,
+});
+
+export type CreateUomMeasureFormData = z.infer<typeof createUomMeasureSchema>;
+
+export interface CreateUomMeasureData {
+  name: string;
+  // The unit every other one of the measure is sized in
+  mainUnit: CreateOwnUomFields;
+}

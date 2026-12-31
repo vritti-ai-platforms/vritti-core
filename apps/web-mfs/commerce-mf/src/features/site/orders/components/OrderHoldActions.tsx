@@ -28,7 +28,7 @@ export const OrderHoldActions: React.FC<{ order: OrderData }> = ({ order }) => {
       <Button
         size="sm"
         variant="outline"
-        permission={SITE_ORDERS.edit}
+        permission={SITE_ORDERS.hold}
         startAdornment={<PlayCircle className="size-4" />}
         disabled={releaseHoldMutation.isPending}
         onClick={handleReleaseHold}
@@ -45,7 +45,7 @@ export const OrderHoldActions: React.FC<{ order: OrderData }> = ({ order }) => {
       <Button
         size="sm"
         variant="outline"
-        permission={SITE_ORDERS.edit}
+        permission={SITE_ORDERS.hold}
         startAdornment={<PauseCircle className="size-4" />}
         onClick={holdDialog.open}
       >

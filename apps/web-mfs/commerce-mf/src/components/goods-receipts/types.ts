@@ -1,4 +1,4 @@
-import type { UseMutationOptions, UseMutationResult } from '@tanstack/react-query';
+import type { UseMutationOptions, UseMutationResult, UseQueryResult } from '@tanstack/react-query';
 import type { CreateResponse, SuccessResponse } from '@vritti/quantum-ui/types/api-response';
 import type { AxiosError } from 'axios';
 import type {
@@ -35,7 +35,7 @@ export interface GoodsReceiptPermissions {
 
 type MutationOptions<TData, TVars> = Omit<UseMutationOptions<TData, AxiosError, TVars>, 'mutationFn'>;
 type MutationResult<TData, TVars> = UseMutationResult<TData, AxiosError, TVars>;
-type Query<TData> = { data: TData | undefined; isLoading: boolean };
+type Query<TData> = Pick<UseQueryResult<TData, AxiosError>, 'data' | 'isLoading' | 'isError' | 'refetch'>;
 
 export type UseGoodsReceiptsTable = () => Query<GoodsReceiptsTableResponse> & { isFetching: boolean };
 export type UseGoodsReceipt = (id: string) => { data: GoodsReceiptData };
@@ -45,6 +45,7 @@ export type UseGoodsReceiptItemsCost = (id: string) => Query<GoodsReceiptItemsCo
 export type UseGoodsReceiptItemQuants = (id: string, itemId: string) => Query<GoodsReceiptItemQuantsData>;
 export type UseGoodsReceiptItem = (id: string, itemId: string) => Query<GoodsReceiptItemData>;
 export type UseGoodsReceiptLots = (id: string, itemId: string) => Query<GoodsReceiptLotData[]>;
+export type UseGoodsReceiptLot = (id: string, itemId: string, lotId: string) => Query<GoodsReceiptLotData>;
 export type UseGoodsReceiptLinesTable = (id: string, itemId: string | null) => Query<GoodsReceiptLinesTableResponse>;
 export type UseGoodsReceiptLinesByLotTable = (
   id: string,

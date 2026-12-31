@@ -26,13 +26,13 @@ export class UomGatewayService {
     private readonly activities: ActivitiesGatewayService,
   ) {}
 
-  // Creates a unit of the organization's own
+  // Adds a unit of the standard list or of the organization's own
   create(dto: CreateUomDto): Promise<CreateResponseDto<UomResponseDto>> {
-    this.logger.log(`uom.create — name: ${dto.name}, symbol: ${dto.symbol}`);
+    this.logger.log(`uom.create — kind: ${dto.kind}`);
     return this.nats.send('commerce', 'org.uom.create', dto);
   }
 
-  // Creates a measure of the organization's own
+  // Creates a measure of the organization's own, with its main unit
   createMeasure(dto: CreateUomMeasureDto): Promise<CreateResponseDto<UomMeasureResponseDto>> {
     this.logger.log(`uom.measures.create — name: ${dto.name}`);
     return this.nats.send('commerce', 'org.uom.measures.create', dto);
@@ -50,28 +50,23 @@ export class UomGatewayService {
     return this.nats.send('commerce', 'org.uom.measures.update', { id, ...dto });
   }
 
-  // Turns a unit of the standard list on
-  turnOn(unCode: string): Promise<SuccessResponseDto> {
-    this.logger.log(`uom.turnOn — unCode: ${unCode}`);
-    return this.nats.send('commerce', 'org.uom.turnOn', { unCode });
-  }
-
-  // Turns a unit of the standard list off
-  turnOff(unCode: string): Promise<SuccessResponseDto> {
-    this.logger.log(`uom.turnOff — unCode: ${unCode}`);
-    return this.nats.send('commerce', 'org.uom.turnOff', { unCode });
-  }
-
   // Returns a unit by ID
   findById(id: string): Promise<UomResponseDto> {
     this.logger.log(`uom.findById — id: ${id}`);
     return this.nats.send('commerce', 'org.uom.findById', { id });
   }
 
+  // Returns a measure by its key: a standard code, or an own measure's id
+  findMeasureByKey(key: string): Promise<UomMeasureResponseDto> {
+    this.logger.log(`uom.measures.findByKey — key: ${key}`);
+    return this.nats.send('commerce', 'org.uom.measures.findByKey', { key });
+  }
+
   // Returns paginated, filtered and sorted units of a measure for the data table
   async findMeasureUnitsForTable(userId: string, measure: string): Promise<UomTableResponseDto> {
     this.logger.log(`uom.measureUnitsTable — measure: ${measure}`);
-    const slug = `commerce-org-uom-measure-${measure}-units`;
+    // Table slugs take lowercase letters, digits and hyphens; a standard measure's key is a code such as WEIGHT_PER_AREA
+    const slug = `commerce-org-uom-measure-${measure.toLowerCase().replaceAll('_', '-')}-units`;
     const { state, activeViewId } = await this.tableStateService.getTableState(userId, slug);
     const { result, count } = await this.nats.send<{ result: UomResponseDto[]; count: number }>(
       'commerce',
@@ -102,10 +97,10 @@ export class UomGatewayService {
     return this.nats.send('commerce', 'org.uom.list', { measure });
   }
 
-  // Returns the standard list's measures and the organization's own
-  listMeasures(): Promise<UomMeasureResponseDto[]> {
+  // Returns the standard list's measures and the organization's own, narrowed by a search
+  listMeasures(search?: string): Promise<UomMeasureResponseDto[]> {
     this.logger.log('uom.measures.list');
-    return this.nats.send('commerce', 'org.uom.measures.list', {});
+    return this.nats.send('commerce', 'org.uom.measures.list', { search });
   }
 
   // Returns the newest activities on the units and measures and who did each, as the user's saved context asks
@@ -118,7 +113,7 @@ export class UomGatewayService {
     return this.activities.findFeatureCalendar('org', userId, CommerceActivityFeatureValues.UOM, query);
   }
 
-  // Deletes a unit of the organization's own by ID
+  // Removes a unit by ID
   delete(id: string): Promise<SuccessResponseDto> {
     this.logger.log(`uom.delete — id: ${id}`);
     return this.nats.send('commerce', 'org.uom.delete', { id });

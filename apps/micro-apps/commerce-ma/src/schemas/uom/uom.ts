@@ -10,21 +10,25 @@ const sizeQuantity = zodNumericField({ positive: true, integer: true, max: MAX_U
 
 const decimalsField = zodNumericField({ integer: true, min: 0, max: MAX_UOM_DECIMALS });
 
+export const ownUnitFields = {
+  name: z.string({ error: 'Name is required' }).trim().min(1, 'Name is required').max(50),
+  symbol: z.string({ error: 'Symbol is required' }).trim().min(1, 'Symbol is required').max(10),
+  unCode: z
+    .string()
+    .trim()
+    .regex(/^([A-Z0-9]{2,3})?$/, 'Two or three capital letters or numbers')
+    .optional(),
+  decimals: decimalsField,
+};
+
 // Builds the form of an own unit: sized always, or for a new packing unit only once it is a number of another one
 export function buildOwnUomSchema({ isSized }: { isSized: boolean }) {
   return z
     .object({
-      name: z.string({ error: 'Name is required' }).trim().min(1, 'Name is required').max(50),
-      symbol: z.string({ error: 'Symbol is required' }).trim().min(1, 'Symbol is required').max(10),
-      unCode: z
-        .string()
-        .trim()
-        .regex(/^([A-Z0-9]{2,3})?$/, 'Two or three capital letters or numbers')
-        .optional(),
+      ...ownUnitFields,
       baseUnitId: z.uuid().optional(),
       uomQty: sizeQuantity.optional(),
       baseUomQty: sizeQuantity.optional(),
-      decimals: decimalsField,
     })
     .superRefine((data, ctx) => {
       if (!isSized && data.baseUnitId === undefined) return;

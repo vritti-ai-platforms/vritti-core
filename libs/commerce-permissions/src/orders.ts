@@ -3,6 +3,9 @@ export const SITE_ORDERS = {
   view: 'site.orders.view',
   add: 'site.orders.add',
   edit: 'site.orders.edit',
+  cancel: 'site.orders.cancel',
+  // Pauses an order that has not been handed over, or lifts the pause
+  hold: 'site.orders.hold',
   payments: {
     view: 'site.orders.payments.view',
     add: 'site.orders.payments.add',

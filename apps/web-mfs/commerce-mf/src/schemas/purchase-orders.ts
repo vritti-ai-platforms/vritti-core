@@ -40,8 +40,6 @@ export type PurchaseOrderReceiptStatus = 'NOT_RECEIVED' | 'PARTIAL' | 'RECEIVED'
 
 export type PurchaseOrderBillingStatus = 'NOTHING_TO_INVOICE' | 'TO_INVOICE' | 'PARTIAL' | 'INVOICED';
 
-export type ManualPurchaseOrderStatus = Extract<PurchaseOrderStatus, 'CONFIRMED' | 'CANCELLED'>;
-
 export const purchaseOrderStatusConfig: Record<
   PurchaseOrderStatus,
   { label: string; variant: 'secondary' | 'outline' | 'destructive' | 'success' | 'warning' }
@@ -73,12 +71,6 @@ export const purchaseOrderBillingStatusConfig: Record<
   TO_INVOICE: { label: 'To Invoice', variant: 'warning' },
   PARTIAL: { label: 'Partially Invoiced', variant: 'warning' },
   INVOICED: { label: 'Invoiced', variant: 'success' },
-};
-
-export const nextPurchaseOrderStatusAction: Partial<
-  Record<PurchaseOrderStatus, { label: string; status: ManualPurchaseOrderStatus }>
-> = {
-  SENT: { label: 'Confirm Purchase Order', status: 'CONFIRMED' },
 };
 
 // How many rows each tab of a purchase order's detail page lists
@@ -468,11 +460,6 @@ export interface SetPurchaseOrderConversionRatePayload {
   id: string;
   currencyCode: CurrencyCode;
   rate: ExchangeRatio;
-}
-
-export interface UpdatePurchaseOrderStatusPayload {
-  id: string;
-  status: ManualPurchaseOrderStatus;
 }
 
 export interface RejectPurchaseOrderPayload {

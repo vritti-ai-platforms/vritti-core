@@ -3,11 +3,11 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useCreateUom } from '@/hooks/organization/uom';
-import { buildCreateUomSchema, type CreateUomFormData } from '@/schemas/uom';
+import { buildCreateUomSchema, type CreateUomFormData, NewUomKindValues } from '@/schemas/uom';
 import type { UomMeasureData } from '@/schemas/uom-measures';
-import { DECIMALS_FIELD, OWN_UOM_NAME_FIELDS, sizeFields } from './OwnUomFields';
+import { DECIMALS_FIELD, nameFields, sizeFields } from './OwnUomFields';
 
 interface AddMeasureUnitDialogProps {
   measure: UomMeasureData;
@@ -22,6 +22,7 @@ export const AddMeasureUnitDialog: React.FC<AddMeasureUnitDialogProps> = ({ meas
     resolver: zodResolver(buildCreateUomSchema({ isSized })),
     defaultValues: { name: '', symbol: '', unCode: '', uomQty: 1, decimals: 0 },
   });
+  const unitName = useWatch({ control: form.control, name: 'name' });
   const createMutation = useCreateUom({ onSuccess });
 
   return (
@@ -32,13 +33,22 @@ export const AddMeasureUnitDialog: React.FC<AddMeasureUnitDialogProps> = ({ meas
       onCancel={onCancel}
       transformSubmit={({ unCode, uomQty, baseUomQty, ...data }) => ({
         ...data,
+        kind: NewUomKindValues.MEASURE,
         measure: measure.key,
         ...(unCode && { unCode }),
         ...(isSized && { uomQty, baseUomQty }),
       })}
     >
-      {OWN_UOM_NAME_FIELDS}
-      {measure.mainUnitSymbol !== null && sizeFields(measure.mainUnitSymbol)}
+      {nameFields({ name: 'Maund', symbol: 'md' })}
+      {measure.mainUnitSymbol !== null &&
+        sizeFields({
+          unitName,
+          baseSymbol: measure.mainUnitSymbol,
+          description:
+            measure.unitsOn === 0
+              ? `${measure.mainUnitSymbol} is not in your units yet. It is added too, as this unit is sized in it.`
+              : undefined,
+        })}
       {DECIMALS_FIELD}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

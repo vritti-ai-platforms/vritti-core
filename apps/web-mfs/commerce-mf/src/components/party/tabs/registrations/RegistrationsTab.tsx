@@ -94,7 +94,7 @@ export const RegistrationsTab: React.FC<RegistrationsTabProps> = ({ partyId, bin
         cell: ({ row }) => (
           <StatusSwitch
             checked={row.original.isActive}
-            permission={binding.permissions.edit}
+            permission={binding.permissions.toggle}
             disabled={row.original.isPrimary && row.original.isActive}
             disabledTip="The primary registration must stay active. Set another registration as primary first."
             isLoading={setActiveMutation.isPending && setActiveMutation.variables?.registrationId === row.original.id}

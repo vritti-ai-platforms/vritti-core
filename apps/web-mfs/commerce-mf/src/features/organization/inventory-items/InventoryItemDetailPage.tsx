@@ -54,7 +54,7 @@ export const InventoryItemDetailPage = () => {
             label: 'UOM Conversions',
             count: counts?.conversionCount,
             countLoading: countsLoading,
-            permission: ORG_INVENTORY_ITEMS.conversions.view,
+            permission: ORG_INVENTORY_ITEMS.uomConversions.view,
             content: (
               <UomConversionsTab
                 inventoryItemId={item.id}
@@ -76,7 +76,7 @@ export const InventoryItemDetailPage = () => {
           {
             value: 'storage',
             label: 'Storage',
-            permission: ORG_INVENTORY_ITEMS.view,
+            permission: ORG_INVENTORY_ITEMS.storageTypes.view,
             content: <StorageTab item={item} />,
           },
           {

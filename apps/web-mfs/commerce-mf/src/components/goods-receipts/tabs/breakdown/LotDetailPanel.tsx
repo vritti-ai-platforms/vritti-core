@@ -25,14 +25,19 @@ interface LotDetailPanelProps {
 // A picked lot of an item: its batch facts and the lines it is put away in
 export const LotDetailPanel: React.FC<LotDetailPanelProps> = (props) => {
   const { binding, goodsReceiptId, selection } = props;
-  const { data: item, isLoading: isItemLoading } = binding.useItem(goodsReceiptId, selection.itemId);
-  const { data: lots = [], isLoading: isLotsLoading } = binding.useLots(goodsReceiptId, selection.itemId);
-  const lot = lots.find((candidate) => candidate.id === selection.lotId);
+  const itemQuery = binding.useItem(goodsReceiptId, selection.itemId);
+  const lotQuery = binding.useLot(goodsReceiptId, selection.itemId, selection.lotId);
+  const item = itemQuery.data;
+  const lot = lotQuery.data;
 
   return (
     <PageContentDetails
-      isLoading={isItemLoading || isLotsLoading || !item || !lot}
+      isLoading={itemQuery.isLoading || lotQuery.isLoading}
       loadingContent={<BreakdownDetailSkeleton />}
+      isError={itemQuery.isError || lotQuery.isError}
+      errorTitle="Couldn't load this lot"
+      onRetry={() => Promise.all([itemQuery.refetch(), lotQuery.refetch()])}
+      isEmpty={!item || !lot}
     >
       {item && lot && <LotDetailContent {...props} item={item} lot={lot} />}
     </PageContentDetails>

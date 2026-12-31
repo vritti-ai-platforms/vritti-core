@@ -38,7 +38,7 @@ export const LeCustomerBillingDetailPage = () => {
                 <Button
                   size="sm"
                   variant="outline"
-                  permission={LE_CUSTOMER_BILLING.edit}
+                  permission={LE_CUSTOMER_BILLING.eInvoice.edit}
                   startAdornment={<ShieldCheck className="size-4" />}
                   onClick={eInvoiceDialog.open}
                 >

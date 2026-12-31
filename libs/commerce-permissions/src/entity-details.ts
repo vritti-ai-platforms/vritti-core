@@ -38,12 +38,14 @@ export const LE_ENTITY_DETAILS = {
     view: 'le.entity-details.tax-registrations.view',
     add: 'le.entity-details.tax-registrations.add',
     edit: 'le.entity-details.tax-registrations.edit',
+    toggle: 'le.entity-details.tax-registrations.toggle',
     delete: 'le.entity-details.tax-registrations.delete',
   },
   bankAccounts: {
     view: 'le.entity-details.bank-accounts.view',
     add: 'le.entity-details.bank-accounts.add',
     edit: 'le.entity-details.bank-accounts.edit',
+    toggle: 'le.entity-details.bank-accounts.toggle',
     delete: 'le.entity-details.bank-accounts.delete',
   },
   socialProfiles: {

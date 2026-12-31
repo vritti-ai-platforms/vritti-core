@@ -7,31 +7,42 @@ import { Dialog } from '@vritti/quantum-ui/Dialog';
 import { Empty } from '@vritti/quantum-ui/Empty';
 import { useConfirm, useDialog } from '@vritti/quantum-ui/hooks';
 import { PageContentDetails } from '@vritti/quantum-ui/PageContent';
+import { slugify } from '@vritti/quantum-ui/slug';
 import { Pencil, Plus, Ruler, Trash2 } from 'lucide-react';
 import type React from 'react';
 import { MEASURE_UNITS_TABLE_KEY, useMeasureUnitsTable } from '@/hooks/organization/uom';
-import { useDeleteUomMeasure } from '@/hooks/organization/uom-measures';
+import { useDeleteUomMeasure, useUomMeasure } from '@/hooks/organization/uom-measures';
 import type { UomMeasureData } from '@/schemas/uom-measures';
 import { AddMeasureUnitDialog } from '../forms/AddMeasureUnitDialog';
 import { EditUomMeasureDialog } from '../forms/EditUomMeasureDialog';
 import { UnitsTable } from './UnitsTable';
+import { UomMeasureDetailPanelSkeleton } from './UomMeasureDetailPanelSkeleton';
 
 interface UomMeasureDetailPanelProps {
-  measure: UomMeasureData | undefined;
+  measureKey: string | null;
   onDeleted: () => void;
 }
 
-export const UomMeasureDetailPanel: React.FC<UomMeasureDetailPanelProps> = ({ measure, onDeleted }) => (
-  <PageContentDetails
-    className="flex flex-col"
-    isEmpty={!measure}
-    emptyState={
-      <Empty icon={<Ruler />} title="Pick a measure" description="Select a measure to turn its units on or off." />
-    }
-  >
-    {measure ? <UomMeasureDetailContent key={measure.key} measure={measure} onDeleted={onDeleted} /> : null}
-  </PageContentDetails>
-);
+export const UomMeasureDetailPanel: React.FC<UomMeasureDetailPanelProps> = ({ measureKey, onDeleted }) => {
+  const { data: measure, isLoading, isError, refetch } = useUomMeasure(measureKey);
+
+  return (
+    <PageContentDetails
+      className="flex flex-col"
+      isLoading={isLoading}
+      loadingContent={<UomMeasureDetailPanelSkeleton />}
+      isError={isError}
+      errorTitle="Couldn't load this measure"
+      onRetry={refetch}
+      isEmpty={!measure}
+      emptyState={
+        <Empty icon={<Ruler />} title="Pick a measure" description="Select a measure to add or remove its units." />
+      }
+    >
+      {measure ? <UomMeasureDetailContent key={measure.key} measure={measure} onDeleted={onDeleted} /> : null}
+    </PageContentDetails>
+  );
+};
 
 interface UomMeasureDetailContentProps {
   measure: UomMeasureData;
@@ -62,7 +73,8 @@ const UomMeasureDetailContent: React.FC<UomMeasureDetailContentProps> = ({ measu
       />
       <div className="min-h-0 flex-1">
         <UnitsTable
-          slug={`commerce-org-uom-measure-${measure.key}-units`}
+          mode="fill"
+          slug={`commerce-org-uom-measure-${slugify(measure.key)}-units`}
           label="unit"
           query={unitsTableQuery}
           onStatePush={() => queryClient.invalidateQueries({ queryKey: MEASURE_UNITS_TABLE_KEY(measure.key) })}
@@ -102,9 +114,9 @@ const OwnMeasureActions: React.FC<{ id: string; measure: UomMeasureData; onDelet
 
   const handleDelete = () => {
     void confirm({
-      title: `Delete "${measure.name}"?`,
+      title: `Remove "${measure.name}"?`,
       description: 'This measure will be permanently removed.',
-      confirmLabel: 'Delete',
+      confirmLabel: 'Remove',
       variant: 'destructive',
       onConfirm: () => deleteMutation.mutateAsync(id, { onSuccess: onDeleted }),
     });
@@ -117,7 +129,7 @@ const OwnMeasureActions: React.FC<{ id: string; measure: UomMeasureData; onDelet
         size="sm"
         onClick={editDialog.open}
         startAdornment={<Pencil className="size-3.5" />}
-        permission={ORG_UOM.dim.edit}
+        permission={ORG_UOM.measures.edit}
       >
         Rename
       </Button>
@@ -126,11 +138,11 @@ const OwnMeasureActions: React.FC<{ id: string; measure: UomMeasureData; onDelet
         size="sm"
         onClick={handleDelete}
         disabled={!measure.canDelete}
-        disabledTip="Delete its units first. It must not be used by a property either."
+        disabledTip="Remove its units first. It must not be used by a property either."
         startAdornment={<Trash2 className="size-3.5" />}
-        permission={ORG_UOM.dim.delete}
+        permission={ORG_UOM.measures.delete}
       >
-        Delete
+        Remove
       </Button>
       <Dialog
         handle={editDialog}

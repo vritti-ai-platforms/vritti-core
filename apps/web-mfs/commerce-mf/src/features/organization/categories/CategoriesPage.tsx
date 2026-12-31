@@ -48,7 +48,8 @@ export const CategoriesPage = () => {
         description="Enter the details for the new category."
         content={(close) => (
           <AddCategoryDialog
-            onSuccess={() => {
+            onSuccess={(id) => {
+              setSelectedId(id);
               queryClient.invalidateQueries({ queryKey: CATEGORIES_KEY });
               close();
             }}

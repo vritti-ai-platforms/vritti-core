@@ -196,6 +196,9 @@ export const StorageTypesPage = () => {
       <DataTable
         table={storageTypesTable}
         permission={ORG_STORAGE_TYPES.view}
+        contextBar={
+          <SelectFilter name="isActive" label="Status" options={STATUS_OPTIONS} placeholder="All" mode="context" />
+        }
         filters={[
           <SelectFilter
             key="capacityCheck"
@@ -204,7 +207,6 @@ export const StorageTypesPage = () => {
             options={STORAGE_CAPACITY_CHECK_OPTIONS}
             multiple
           />,
-          <SelectFilter key="isActive" name="isActive" label="Status" options={STATUS_OPTIONS} />,
         ]}
         searchConfig={{
           columns: [

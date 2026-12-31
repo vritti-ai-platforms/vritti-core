@@ -19,7 +19,7 @@ export class OwnTwinResponseDto {
 
 export class UomResponseDto {
   @ApiProperty({
-    description: 'Its id; null for a unit of the standard list that is not turned on',
+    description: 'Its id; null for a unit of the standard list that is not added',
     type: String,
     nullable: true,
   })
@@ -29,7 +29,7 @@ export class UomResponseDto {
   unCode: string | null;
 
   @ApiProperty({
-    description: 'The id of its measure; null for a packing unit, or while it is not turned on',
+    description: 'The id of its measure; null for a packing unit, or while it is not added',
     type: String,
     nullable: true,
   })
@@ -72,11 +72,11 @@ export class UomResponseDto {
   @ApiProperty({ description: 'How many decimals a quantity in it may have', minimum: 0, maximum: 3 })
   decimals: number;
 
-  @ApiProperty({ description: 'Whether anything uses it, so it can not be turned off or deleted' })
+  @ApiProperty({ description: 'Whether anything uses it, so it can not be removed' })
   isUsed: boolean;
 
   @ApiProperty({
-    description: "The organization's own unit that repeats this standard one, while it is not turned on",
+    description: "The organization's own unit that repeats this standard one, while it is not added",
     type: OwnTwinResponseDto,
     nullable: true,
   })

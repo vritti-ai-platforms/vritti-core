@@ -10,7 +10,6 @@ import {
   type UomMeasure,
 } from '@/db/schema';
 import { UomMeasureDto } from '../dto/entity/uom-measure.dto';
-import type { CreateUomMeasureDto } from '../dto/request/create-uom-measure.dto';
 import { UomDomainRepository } from '../repositories/uom.repository';
 import { UomMeasuresDomainRepository } from '../repositories/uom-measures.repository';
 
@@ -31,19 +30,19 @@ export class UomMeasuresDomainService {
   ) {}
 
   // Creates a measure of the organization's own; its first unit becomes its main unit
-  async create(data: CreateUomMeasureDto): Promise<CreateResponseDto<UomMeasureDto>> {
+  async create(data: { name: string }): Promise<CreateResponseDto<UomMeasureDto>> {
     await this.assertNameFree(data.name);
     const row = await this.repository.create({ name: data.name });
     this.logger.log(`Created measure: ${row.name}`);
     return {
       success: true,
-      message: `Measure "${row.name}" created. Add its main unit next.`,
+      message: `Measure "${row.name}" added.`,
       data: UomMeasureDto.fromOwn(row, { mainUnitSymbol: null, unitsOn: 0, isUsed: false }),
     };
   }
 
   // Renames a measure of the organization's own
-  async update(id: string, data: CreateUomMeasureDto): Promise<SuccessResponseDto> {
+  async update(id: string, data: { name: string }): Promise<SuccessResponseDto> {
     const row = await this.requireOwn(id);
     await this.assertNameFree(data.name, row.id);
     await this.repository.update(id, { name: data.name });
@@ -53,7 +52,7 @@ export class UomMeasuresDomainService {
 
   // Returns the organization's row of a standard measure, adding it — or taking over its own measure of that name when
   // the two count in the same main unit — the first time it is needed
-  async turnOn(standard: StandardMeasureEntry): Promise<UomMeasure> {
+  async addStandard(standard: StandardMeasureEntry): Promise<UomMeasure> {
     const on = await this.repository.findByStandardCode(standard.code);
     if (on) return on;
     const own = await this.repository.findByName(standard.name);
@@ -70,25 +69,29 @@ export class UomMeasuresDomainService {
     return this.repository.update(own.id, { standardCode: standard.code, name: standard.name });
   }
 
-  // Returns the standard list's measures and the organization's own, own ones last
-  async list(): Promise<UomMeasureDto[]> {
+  // Returns a measure by its key — a standard code, whether or not any of its units are on, or an own measure's id
+  async findByKey(key: string): Promise<UomMeasureDto> {
+    const { standard, row } = await this.requireByKey(key);
+    const [use] = row ? await this.repository.findWithUse(row.id) : [];
+    return standard ? UomMeasureDto.fromStandard(standard, use) : UomMeasureDto.fromOwn(row, use);
+  }
+
+  // Returns the standard list's measures and the organization's own, own ones last, narrowed to names holding the search
+  async list(search = ''): Promise<UomMeasureDto[]> {
     const rows = await this.repository.findWithUse();
     const onByCode = new Map(rows.map((row) => [row.standardCode, row]));
+    const wanted = search.trim().toLowerCase();
     return [
       ...STANDARD_MEASURES.map((entry) => UomMeasureDto.fromStandard(entry, onByCode.get(entry.code))),
       ...rows.filter((row) => row.standardCode === null).map((row) => UomMeasureDto.fromOwn(row, row)),
-    ];
+    ].filter((measure) => measure.name.toLowerCase().includes(wanted));
   }
 
   // Returns the measures as options, each under its key and described by its main unit
   async findForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     const { search, limit, offset, values, excludeIds } = selectPageOptions(query);
-    const wanted = search ? search.toLowerCase() : '';
-    const matching = (await this.list()).filter(
-      (measure) =>
-        measure.name.toLowerCase().includes(wanted) &&
-        (!values || values.includes(measure.key)) &&
-        !excludeIds?.includes(measure.key),
+    const matching = (await this.list(search)).filter(
+      (measure) => (!values || values.includes(measure.key)) && !excludeIds?.includes(measure.key),
     );
     const start = offset === undefined ? 0 : offset;
     const end = limit === undefined ? matching.length : start + limit;
@@ -119,7 +122,7 @@ export class UomMeasuresDomainService {
     if (row.standardCode !== null) {
       throw new ConflictException({
         label: 'Standard Measure',
-        detail: `${row.name} comes from the standard list, so its name can't change and it can't be deleted.`,
+        detail: `${row.name} comes from the standard list, so its name can't change and it can't be removed.`,
       });
     }
     return row;
@@ -131,12 +134,12 @@ export class UomMeasuresDomainService {
     if (await this.repository.isReferenced(id)) {
       throw new ConflictException({
         label: 'Measure In Use',
-        detail: `${row.name} still has units, or a property measures in it. Delete those first.`,
+        detail: `${row.name} still has units, or a property measures in it. Remove those first.`,
       });
     }
     await this.repository.delete(id);
     this.logger.log(`Deleted measure: ${row.name} (${id})`);
-    return { success: true, message: `Measure "${row.name}" deleted.` };
+    return { success: true, message: `Measure "${row.name}" removed.` };
   }
 
   // Removes the organization's row of a standard measure once its last unit is off
@@ -152,7 +155,7 @@ export class UomMeasuresDomainService {
     if (standard) {
       throw new ConflictException({
         label: 'Already In The List',
-        detail: `${standard.name} is already in the list. Turn on the units you need there.`,
+        detail: `${standard.name} is already in the list. Add the units you need there.`,
         errors: [{ field: 'name', message: 'Already in the list' }],
       });
     }

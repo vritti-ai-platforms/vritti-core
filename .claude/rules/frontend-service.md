@@ -1,7 +1,8 @@
 ---
 description: Frontend service file conventions
 paths:
-  - "src/services/**/*.ts"
+  - "apps/core-web/src/services/**/*.ts"
+  - "apps/web-mfs/*/src/services/**/*.ts"
 ---
 
 # Frontend Service Files

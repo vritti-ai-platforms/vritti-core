@@ -41,7 +41,7 @@ const routes: RouteObject[] = [
     path: 'settings',
     element: (
       <PermissionGate
-        permission={PO_PURCHASES.settings.view}
+        permission={PO_PURCHASES.siteRules.view}
         fallback={({ reason, title, tip }) => (
           <Empty icon={<PermissionLockIcon reason={reason} />} title={title} description={tip} />
         )}

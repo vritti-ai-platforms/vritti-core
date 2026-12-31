@@ -266,6 +266,20 @@ export function ApiLots() {
   );
 }
 
+export function ApiLotById() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get a goods receipt lot',
+      description: 'Returns the lot with how much its lines hold.',
+    }),
+    ApiParam({ name: 'id', description: 'Goods receipt ID' }),
+    ApiParam({ name: 'itemId', description: 'Goods receipt item ID' }),
+    ApiParam({ name: 'lotId', description: 'Goods receipt lot ID' }),
+    ApiResponse({ status: 200, description: 'Lot retrieved.', type: GoodsReceiptLotResponseDto }),
+    ApiResponse({ status: 404, description: 'Goods receipt lot not found.' }),
+  );
+}
+
 export function ApiAddLot() {
   return applyDecorators(
     ApiOperation({

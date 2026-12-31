@@ -10,7 +10,7 @@ import { RefreshControl, View } from 'react-native';
 import { useUomMeasures } from '../../../../hooks/organization/uom-measures';
 import type { UomMeasure } from '../../../../types/uom-measures';
 import { UomMeasureCard } from '../components/UomMeasureCard';
-import { UomMeasureFormSheet } from '../forms/UomMeasureFormSheet';
+import { AddUomMeasureSheet } from '../forms/AddUomMeasureSheet';
 import type { UomNavigation } from '../types';
 
 // The packing units and every measure; tapping one opens its units
@@ -23,14 +23,14 @@ export function UomMeasuresList() {
 
   const { sheetRef } = useCreateEditSheet<UomMeasure>({
     registerCreateAction: true,
-    createPermission: ORG_UOM.dim.add,
+    createPermission: ORG_UOM.measures.add,
   });
 
   return (
     <View className="flex-1">
       <FlashList
         screenScroll
-        permission={ORG_UOM.dim.view}
+        permission={ORG_UOM.measures.view}
         data={shown}
         isLoading={loading && measures.length === 0}
         skeletonVariant="card"
@@ -56,7 +56,7 @@ export function UomMeasuresList() {
           />
         )}
       />
-      <UomMeasureFormSheet ref={sheetRef} editing={null} />
+      <AddUomMeasureSheet ref={sheetRef} />
     </View>
   );
 }

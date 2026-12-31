@@ -27,6 +27,9 @@ export interface SupplierBillingPermissions {
   view: string;
   add: string;
   edit: string;
+  post: string;
+  send: string;
+  holds: { release: string };
 }
 
 export interface SupplierBillingRemovalPermissions {

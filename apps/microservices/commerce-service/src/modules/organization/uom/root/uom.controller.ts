@@ -1,11 +1,11 @@
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
-import { CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
-import { StandardUnitDto } from '@domain/uom/dto/request/standard-unit.dto';
+import { CREATE_UOM_DTOS, type CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
 import { UomListQueryDto } from '@domain/uom/dto/request/uom-list-query.dto';
 import { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
+import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OrgUomService } from './services/org-uom.service';
 
@@ -15,10 +15,10 @@ export class UomController {
 
   constructor(private readonly orgUomService: OrgUomService) {}
 
-  // Creates a unit of the organization's own
+  // Adds a unit: one of the standard list, or the organization's own in a measure or among the packing units
   @MessagePattern({ cmd: 'org.uom.create' })
-  create(@Payload() dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
-    this.logger.log(`org.uom.create — name: ${dto.name}, symbol: ${dto.symbol}`);
+  create(@DiscriminatedPayload('kind', CREATE_UOM_DTOS) dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
+    this.logger.log(`org.uom.create — kind: ${dto.kind}`);
     return this.orgUomService.create(dto);
   }
 
@@ -27,20 +27,6 @@ export class UomController {
   update(@Payload() dto: UpdateUomDto): Promise<SuccessResponseDto> {
     this.logger.log(`org.uom.update — id: ${dto.id}`);
     return this.orgUomService.update(dto);
-  }
-
-  // Turns a unit of the standard list on
-  @MessagePattern({ cmd: 'org.uom.turnOn' })
-  turnOn(@Payload() dto: StandardUnitDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.uom.turnOn — unCode: ${dto.unCode}`);
-    return this.orgUomService.turnOn(dto.unCode);
-  }
-
-  // Turns a unit of the standard list off
-  @MessagePattern({ cmd: 'org.uom.turnOff' })
-  turnOff(@Payload() dto: StandardUnitDto): Promise<SuccessResponseDto> {
-    this.logger.log(`org.uom.turnOff — unCode: ${dto.unCode}`);
-    return this.orgUomService.turnOff(dto.unCode);
   }
 
   // Finds a unit by ID
@@ -65,14 +51,14 @@ export class UomController {
     return this.orgUomService.findPackingUnitsForTable(state);
   }
 
-  // Returns a measure's units, or the packing units: those the organization has and those it can turn on
+  // Returns a measure's units, or the packing units: those the organization has and those it can add
   @MessagePattern({ cmd: 'org.uom.list' })
   list(@Payload() query: UomListQueryDto): Promise<UomDto[]> {
     this.logger.log(`org.uom.list — measure: ${query.measure}`);
     return this.orgUomService.list(query.measure);
   }
 
-  // Deletes a unit of the organization's own by ID
+  // Removes a unit by ID
   @MessagePattern({ cmd: 'org.uom.delete' })
   delete(@Payload() data: { id: string }): Promise<SuccessResponseDto> {
     this.logger.log(`org.uom.delete — id: ${data.id}`);

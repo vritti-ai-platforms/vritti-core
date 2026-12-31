@@ -135,7 +135,7 @@ export const InventoryItemsPage = () => {
                 id: 'add',
                 icon: PackagePlus,
                 label: 'Add to Site',
-                permission: SITE_INVENTORY_ITEMS.setup.add,
+                permission: SITE_INVENTORY_ITEMS.add,
                 hidden: row.original.atSite,
                 dialog: {
                   title: 'Add to Site',
@@ -148,7 +148,7 @@ export const InventoryItemsPage = () => {
                 id: 'edit',
                 icon: Pencil,
                 label: 'Edit Replenishment',
-                permission: SITE_INVENTORY_ITEMS.setup.edit,
+                permission: SITE_INVENTORY_ITEMS.edit,
                 hidden: !row.original.atSite,
                 dialog: {
                   title: 'Edit Replenishment',
@@ -162,7 +162,7 @@ export const InventoryItemsPage = () => {
                 icon: Trash2,
                 label: 'Remove from Site',
                 variant: 'destructive',
-                permission: SITE_INVENTORY_ITEMS.setup.delete,
+                permission: SITE_INVENTORY_ITEMS.delete,
                 hidden: !row.original.atSite,
                 disabled: !row.original.canDelete,
                 disabledTip: IN_USE_TIP,
@@ -219,7 +219,7 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="outline"
-                permission={SITE_INVENTORY_ITEMS.setup.add}
+                permission={SITE_INVENTORY_ITEMS.add}
                 startAdornment={<PackagePlus className="size-4" />}
                 disabled={carried}
                 disabledTip="Some selected items are already at this site; select only items it does not carry."
@@ -235,7 +235,7 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="outline"
-                permission={SITE_INVENTORY_ITEMS.setup.purchasingGroup}
+                permission={SITE_INVENTORY_ITEMS.purchasingGroup}
                 startAdornment={<UsersRound className="size-4" />}
                 disabled={!allCarried}
                 disabledTip="Some selected items are not at this site; select only items it carries."
@@ -252,7 +252,7 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="outline"
-                permission={SITE_INVENTORY_ITEMS.setup.block}
+                permission={SITE_INVENTORY_ITEMS.purchasingBlock}
                 startAdornment={<Ban className="size-4" />}
                 disabled={!allBuyable}
                 disabledTip="Some selected items are not at this site or already blocked; select only items it can buy."
@@ -263,7 +263,7 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="outline"
-                permission={SITE_INVENTORY_ITEMS.setup.block}
+                permission={SITE_INVENTORY_ITEMS.purchasingBlock}
                 startAdornment={<CircleCheck className="size-4" />}
                 isLoading={bulkUnblockMutation.isPending}
                 disabled={!allBlocked}
@@ -275,7 +275,7 @@ export const InventoryItemsPage = () => {
               <Button
                 size="sm"
                 variant="destructive"
-                permission={SITE_INVENTORY_ITEMS.setup.delete}
+                permission={SITE_INVENTORY_ITEMS.delete}
                 startAdornment={<Trash2 className="size-4" />}
                 isLoading={bulkRemoveMutation.isPending}
                 disabled={!allRemovable}
@@ -348,7 +348,7 @@ export const InventoryItemsPage = () => {
                   variant="outline"
                   startAdornment={<ListPlus className="size-4" />}
                   onClick={() => navigate(addItemsPath)}
-                  permission={SITE_INVENTORY_ITEMS.setup.add}
+                  permission={SITE_INVENTORY_ITEMS.add}
                 >
                   Add Items
                 </Button>
@@ -358,7 +358,7 @@ export const InventoryItemsPage = () => {
                 size="sm"
                 startAdornment={<PackagePlus className="size-4" />}
                 onClick={addDialog.open}
-                permission={SITE_INVENTORY_ITEMS.setup.add}
+                permission={SITE_INVENTORY_ITEMS.add}
               >
                 Add to Site
               </Button>

@@ -105,7 +105,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Adds an inventory item to the current site with how it is replenished here
   @Post(':id/setup')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.add)
+  @RequirePermission(SITE_INVENTORY_ITEMS.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiAddToSite()
   addToSite(
@@ -119,7 +119,7 @@ export class SiteInventoryItemsGatewayController {
   // Adds the picked inventory items to the current site, each with how it is restocked here, bought by the chosen
   // purchasing group, else the organization's default; refused whole, naming each item that cannot be added
   @Post('setup/bulk')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.add)
+  @RequirePermission(SITE_INVENTORY_ITEMS.add)
   @HttpCode(HttpStatus.CREATED)
   @ApiBulkAddToSite()
   bulkAddToSite(@Body() dto: BulkCreateSiteItemsDto): Promise<SuccessResponseDto> {
@@ -152,7 +152,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Sets an inventory item's price control and valuation price at the current site
   @Patch(':id/setup/valuation')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.edit)
+  @RequirePermission(SITE_INVENTORY_ITEMS.valuation.edit)
   @ApiSetValuation()
   setValuation(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -164,7 +164,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Changes how the current site replenishes an inventory item
   @Patch(':id/setup')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.edit)
+  @RequirePermission(SITE_INVENTORY_ITEMS.edit)
   @ApiUpdateReplenishment()
   updateReplenishment(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -213,7 +213,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Stops the current site buying an inventory item, with why
   @Post(':id/setup/block')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingBlock)
   @HttpCode(HttpStatus.OK)
   block(@Param('id', new ParseUUIDPipe()) id: string, @Body() dto: BlockSiteItemDto): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/setup/block`);
@@ -222,7 +222,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Stops the current site buying the ticked inventory items, with one reason for all
   @Post('setup/bulk/block')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingBlock)
   @HttpCode(HttpStatus.OK)
   @ApiBulkBlock()
   bulkBlock(@Body() dto: BulkBlockSiteItemsDto): Promise<SuccessResponseDto> {
@@ -234,7 +234,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Lets the current site buy an inventory item again
   @Post(':id/setup/unblock')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingBlock)
   @HttpCode(HttpStatus.OK)
   unblock(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`POST /commerce-api/site/inventory-items/${id}/setup/unblock`);
@@ -243,7 +243,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Lets the current site buy the ticked inventory items again where it has blocked them
   @Post('setup/bulk/unblock')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.block)
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingBlock)
   @HttpCode(HttpStatus.OK)
   @ApiBulkUnblock()
   bulkUnblock(@Body() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
@@ -255,7 +255,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Sets one purchasing group on the ticked inventory items the current site carries
   @Put('setup/bulk/purchasing-group')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.purchasingGroup)
+  @RequirePermission(SITE_INVENTORY_ITEMS.purchasingGroup)
   @ApiBulkSetPurchasingGroup()
   bulkSetPurchasingGroup(@Body() dto: BulkSetSiteItemsPurchasingGroupDto): Promise<SuccessResponseDto> {
     this.logger.log(
@@ -373,7 +373,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Returns how the current site carries an inventory item, or null while it does not
   @Get(':id/setup')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.view)
+  @RequirePermission(SITE_INVENTORY_ITEMS.view)
   findSiteItem(@Param('id', new ParseUUIDPipe()) id: string): Promise<InventoryItemSiteResponseDto | null> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.findSiteItem(id);
@@ -381,7 +381,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Returns an inventory item's price control and valuation price at the current site
   @Get(':id/setup/valuation')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.view)
+  @RequirePermission(SITE_INVENTORY_ITEMS.view)
   @ApiFindValuation()
   findValuation(@Param('id', new ParseUUIDPipe()) id: string): Promise<ItemValuationResponseDto> {
     this.logger.log(`GET /commerce-api/site/inventory-items/${id}/setup/valuation`);
@@ -390,7 +390,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Returns the price control an inventory item added to the current site starts with
   @Get('setup/valuation-default')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.view)
+  @RequirePermission(SITE_INVENTORY_ITEMS.view)
   @ApiFindValuationDefault()
   findValuationDefault(): Promise<ValuationDefaultResponseDto> {
     this.logger.log('GET /commerce-api/site/inventory-items/setup/valuation-default');
@@ -459,7 +459,7 @@ export class SiteInventoryItemsGatewayController {
   // Removes an inventory item from the current site; refused while the site holds it or has it on an open purchase or
   // purchase order
   @Delete(':id/setup')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.delete)
+  @RequirePermission(SITE_INVENTORY_ITEMS.delete)
   removeFromSite(@Param('id', new ParseUUIDPipe()) id: string): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/inventory-items/${id}/setup`);
     return this.service.removeFromSite(id);
@@ -467,7 +467,7 @@ export class SiteInventoryItemsGatewayController {
 
   // Removes the selected inventory items from the current site — one call, so a refusal leaves every item in place
   @Delete('setup/bulk')
-  @RequirePermission(SITE_INVENTORY_ITEMS.setup.delete)
+  @RequirePermission(SITE_INVENTORY_ITEMS.delete)
   @ApiBulkRemoveFromSite()
   bulkRemoveFromSite(@Body() dto: BulkSiteItemsDto): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /commerce-api/site/inventory-items/setup/bulk — ${dto.inventoryItemIds.length} selected`);

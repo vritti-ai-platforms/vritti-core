@@ -13,8 +13,8 @@ export const ORG_EXCHANGE_RATES = {
     delete: 'org.exchange-rates.types.delete',
   },
   // Which rate type purchasing, sales and invoices convert at
-  settings: {
-    view: 'org.exchange-rates.settings.view',
-    edit: 'org.exchange-rates.settings.edit',
+  documents: {
+    view: 'org.exchange-rates.documents.view',
+    edit: 'org.exchange-rates.documents.edit',
   },
 } as const;

@@ -4,11 +4,11 @@ import { DialogActions } from '@vritti/quantum-ui/Dialog';
 import { Form } from '@vritti/quantum-ui/Form';
 import { zodResolver } from '@vritti/quantum-ui/zod';
 import type React from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useCreateUom } from '@/hooks/organization/uom';
-import { buildCreateUomSchema, type CreateUomFormData, UomKindValues } from '@/schemas/uom';
+import { buildCreateUomSchema, type CreateUomFormData, NewUomKindValues, UomKindValues } from '@/schemas/uom';
 import { type UomOption, UomSelector } from '@/selectors/uom';
-import { DECIMALS_FIELD, OWN_UOM_NAME_FIELDS, sizeFields } from './OwnUomFields';
+import { DECIMALS_FIELD, nameFields, sizeFields } from './OwnUomFields';
 
 interface AddPackingUnitDialogProps {
   onSuccess: () => void;
@@ -21,6 +21,7 @@ export const AddPackingUnitDialog: React.FC<AddPackingUnitDialogProps> = ({ onSu
     resolver: zodResolver(buildCreateUomSchema({ isSized: false })),
     defaultValues: { name: '', symbol: '', unCode: '', uomQty: 1, decimals: 0 },
   });
+  const unitName = useWatch({ control: form.control, name: 'name' });
   const createMutation = useCreateUom({ onSuccess });
   const basePicker = useContextState<UomOption>({});
   const baseUnit = basePicker.selectedOption;
@@ -33,11 +34,12 @@ export const AddPackingUnitDialog: React.FC<AddPackingUnitDialogProps> = ({ onSu
       onCancel={onCancel}
       transformSubmit={({ unCode, baseUnitId, uomQty, baseUomQty, ...data }) => ({
         ...data,
+        kind: NewUomKindValues.PACKING,
         ...(unCode && { unCode }),
-        ...(baseUnitId && { baseUnitId, uomQty, baseUomQty }),
+        ...(baseUnitId && { size: { baseUnitId, uomQty, baseUomQty } }),
       })}
     >
-      {OWN_UOM_NAME_FIELDS}
+      {nameFields({ name: 'Respule', symbol: 'resp' })}
       <UomSelector
         name="baseUnitId"
         label="Always a Number Of"
@@ -47,7 +49,7 @@ export const AddPackingUnitDialog: React.FC<AddPackingUnitDialogProps> = ({ onSu
         context={basePicker}
         description="Only when it is the same for every item, like a dozen pieces. Leave empty for a box or a strip."
       />
-      {baseUnit && sizeFields(baseUnit.additionals.symbol)}
+      {baseUnit && sizeFields({ unitName, baseSymbol: baseUnit.additionals.symbol })}
       {DECIMALS_FIELD}
       <DialogActions>
         <Button type="button" variant="outline" data-cancel>

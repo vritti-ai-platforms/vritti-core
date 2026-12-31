@@ -64,7 +64,8 @@ export const TaxJurisdictionsPage = () => {
         content={(close) => (
           <AddJurisdictionDialog
             countryCode={country ?? orgCountryCode}
-            onSuccess={() => {
+            onSuccess={(id) => {
+              setSelectedId(id);
               queryClient.invalidateQueries({ queryKey: TAX_JURISDICTIONS_KEY });
               close();
             }}

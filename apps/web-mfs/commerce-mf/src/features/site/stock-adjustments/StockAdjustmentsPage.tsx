@@ -119,22 +119,26 @@ export const StockAdjustmentsPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[
-          <SelectFilter
-            key="type"
-            name="type"
-            label="Type"
-            multiple
-            options={Object.entries(stockAdjustmentTypeConfig).map(([value, { label }]) => ({ label, value }))}
-          />,
-          <SelectFilter
-            key="status"
-            name="status"
-            label="Status"
-            multiple
-            options={Object.entries(stockAdjustmentStatusConfig).map(([value, { label }]) => ({ label, value }))}
-          />,
-        ]}
+        contextBar={
+          <>
+            <SelectFilter
+              name="type"
+              label="Type"
+              multiple
+              options={Object.entries(stockAdjustmentTypeConfig).map(([value, { label }]) => ({ label, value }))}
+              placeholder="All"
+              mode="context"
+            />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={Object.entries(stockAdjustmentStatusConfig).map(([value, { label }]) => ({ label, value }))}
+              placeholder="All"
+              mode="context"
+            />
+          </>
+        }
         toolbarActions={{
           actions: (
             <Button shortcut="n" size="sm" permission={SITE_STOCK_ADJUSTMENTS.add} onClick={addDialog.open}>

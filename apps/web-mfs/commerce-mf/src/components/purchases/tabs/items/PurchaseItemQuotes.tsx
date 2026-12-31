@@ -72,7 +72,7 @@ export const PurchaseItemQuotes: React.FC<PurchaseItemQuotesProps> = ({
             <Button
               size="sm"
               variant="ghost"
-              permission={binding.permissions.edit}
+              permission={binding.processing.permissions.allocate}
               disabled={!canAllocate || !quote.isAllowed}
               disabledTip={
                 canAllocate ? 'The site’s sourcing rules don’t allow this supplier for the item.' : allocateTip

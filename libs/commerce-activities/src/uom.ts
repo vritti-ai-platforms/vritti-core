@@ -1,34 +1,26 @@
 import type { ActivityEntry, ActivityRef } from '@vritti/platform/activity';
 import { type CommerceActivitySubject, CommerceActivitySubjectTypeValues } from './subjects';
 
-export const UOM_ACTIVITY_ACTIONS = [
-  'uom.created',
-  'uom.changed',
-  'uom.deleted',
-  'uom.turned_on',
-  'uom.turned_off',
-] as const;
+export const UOM_ACTIVITY_ACTIONS = ['uom.added', 'uom.changed', 'uom.removed'] as const;
 export type UomActivityAction = (typeof UOM_ACTIVITY_ACTIONS)[number];
 export const UomActivityActionValues = {
-  CREATED: 'uom.created',
+  ADDED: 'uom.added',
   CHANGED: 'uom.changed',
-  DELETED: 'uom.deleted',
-  TURNED_ON: 'uom.turned_on',
-  TURNED_OFF: 'uom.turned_off',
+  REMOVED: 'uom.removed',
 } as const satisfies Record<string, UomActivityAction>;
 
 export const UOM_DIMENSION_ACTIVITY_ACTIONS = [
-  'uom_dimension.created',
+  'uom_dimension.added',
   'uom_dimension.changed',
   'uom_dimension.made_physical',
-  'uom_dimension.deleted',
+  'uom_dimension.removed',
 ] as const;
 export type UomDimensionActivityAction = (typeof UOM_DIMENSION_ACTIVITY_ACTIONS)[number];
 export const UomDimensionActivityActionValues = {
-  CREATED: 'uom_dimension.created',
+  ADDED: 'uom_dimension.added',
   CHANGED: 'uom_dimension.changed',
   MADE_PHYSICAL: 'uom_dimension.made_physical',
-  DELETED: 'uom_dimension.deleted',
+  REMOVED: 'uom_dimension.removed',
 } as const satisfies Record<string, UomDimensionActivityAction>;
 
 type NoParams = Record<string, never>;
@@ -36,27 +28,25 @@ type NoParams = Record<string, never>;
 export type UomActivityJoinedUnit = ActivityRef & { baseUomQty: number; uomQty: number };
 
 export interface UomActivityParamsByAction {
-  // `dimension` is the unit's measure, none for a packing unit
-  'uom.created': { dimension: ActivityRef | null; baseUnit: ActivityRef | null; baseUomQty: number; uomQty: number };
-  'uom.changed': NoParams;
-  'uom.deleted': NoParams;
-  // `tookOver` names the organization's own unit the standard one replaced, keeping its quantities
-  'uom.turned_on': {
+  // `dimension` is the unit's measure, none for a packing unit. `tookOver` names the organization's own unit a standard
+  // one replaced, keeping its quantities
+  'uom.added': {
     dimension: ActivityRef | null;
     baseUnit: ActivityRef | null;
     baseUomQty: number;
     uomQty: number;
     tookOver: string | null;
   };
-  'uom.turned_off': NoParams;
+  'uom.changed': NoParams;
+  'uom.removed': NoParams;
 }
 
 export interface UomDimensionActivityParamsByAction {
   // `code` and `isPhysical` are only on measures created before the standard list
-  'uom_dimension.created': { code?: string; isPhysical?: boolean };
+  'uom_dimension.added': { code?: string; isPhysical?: boolean };
   'uom_dimension.changed': NoParams;
   'uom_dimension.made_physical': { baseUnit: ActivityRef | null; joinedUnits: UomActivityJoinedUnit[] };
-  'uom_dimension.deleted': NoParams;
+  'uom_dimension.removed': NoParams;
 }
 
 export type UomActivityEntry = ActivityEntry<UomActivityParamsByAction>;

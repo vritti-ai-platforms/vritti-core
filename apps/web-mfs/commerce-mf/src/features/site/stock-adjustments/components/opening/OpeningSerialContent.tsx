@@ -13,7 +13,7 @@ export const OpeningSerialContent = ({ adjustment, isDraft }: OpeningSerialConte
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
 
   return (
-    <PageContent>
+    <PageContent mode="tab">
       <OpeningLinesSidePanel
         adjustment={adjustment}
         isDraft={isDraft}

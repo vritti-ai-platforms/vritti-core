@@ -21,6 +21,7 @@ import {
   useGoodsReceiptLineItemsTable,
   useGoodsReceiptLinesByLotTable,
   useGoodsReceiptLinesTable,
+  useGoodsReceiptLot,
   useGoodsReceiptLots,
   useGoodsReceiptsTable,
   useGoodsReceiptTree,
@@ -68,6 +69,7 @@ export const binding: GoodsReceiptsBinding = {
   useRemoveItem: useRemoveGoodsReceiptItem,
 
   useLots: useGoodsReceiptLots,
+  useLot: useGoodsReceiptLot,
   useAddLot: useAddGoodsReceiptLot,
   useUpdateLot: useUpdateGoodsReceiptLot,
   useRemoveLot: useRemoveGoodsReceiptLot,

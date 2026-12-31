@@ -49,13 +49,16 @@ interface LineSerialsPanelProps {
 }
 
 export const LineSerialsPanel = ({ adjustment, lineId, isDraft, onLineRemoved }: LineSerialsPanelProps) => {
-  const { data: line, isLoading } = useStockAdjustmentLine(adjustment.id, lineId);
+  const { data: line, isLoading, isError, refetch } = useStockAdjustmentLine(adjustment.id, lineId);
 
   return (
     <PageContentDetails
-      isLoading={!!lineId && (isLoading || !line)}
+      isLoading={isLoading}
       loadingContent={<LineSerialsPanelSkeleton />}
-      isEmpty={!lineId}
+      isError={isError}
+      errorTitle="Couldn't load this line"
+      onRetry={refetch}
+      isEmpty={!line}
       emptyState={<Empty icon={<Tags />} title="No line selected" description="Select a line from the left panel." />}
     >
       {line && lineId ? (

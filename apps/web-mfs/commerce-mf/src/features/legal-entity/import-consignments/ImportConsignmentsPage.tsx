@@ -136,7 +136,19 @@ export const ImportConsignmentsPage = () => {
       <DataTable
         table={consignmentsTable}
         permission={LE_IMPORT_CONSIGNMENTS.view}
-        contextBar={<SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />}
+        contextBar={
+          <>
+            <SiteFilter name="sites" label="Sites" placeholder="All sites" mode="context" multiple />
+            <SelectFilter
+              name="status"
+              label="Status"
+              multiple
+              options={STATUS_OPTIONS}
+              placeholder="All"
+              mode="context"
+            />
+          </>
+        }
         searchConfig={{
           columns: [
             { id: 'consignmentNumber', label: 'Consignment' },
@@ -144,7 +156,6 @@ export const ImportConsignmentsPage = () => {
           ],
           searchAll: true,
         }}
-        filters={[<SelectFilter key="status" name="status" label="Status" multiple options={STATUS_OPTIONS} />]}
         toolbarActions={{ actions: createAction }}
         emptyStateConfig={{
           icon: Ship,

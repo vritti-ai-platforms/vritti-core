@@ -70,10 +70,16 @@ const UNITS_BY_CODE = new Map(
     unit,
   ]),
 );
+const UNITS_BY_SYMBOL = new Map([...UNITS_BY_CODE.values()].map((unit) => [unit.symbol, unit]));
 const MEASURES_BY_CODE = new Map(STANDARD_MEASURES.map((measure) => [measure.code, measure]));
 
 export function findStandardUnit(unCode: string): StandardUnit | undefined {
   return UNITS_BY_CODE.get(unCode);
+}
+
+// The listed unit of a symbol in any measure, capitals told apart, as t and T are units of different measures
+export function findStandardUnitBySymbol(symbol: string): StandardUnit | undefined {
+  return UNITS_BY_SYMBOL.get(symbol);
 }
 
 export function findStandardMeasure(code: string): StandardMeasureEntry | undefined {

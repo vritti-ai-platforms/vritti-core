@@ -53,10 +53,16 @@ export class InboundDeliveriesGatewayService {
     return this.nats.send('commerce', 'site.inboundDeliveries.lines.update', { inboundDeliveryId, lineId, ...dto });
   }
 
-  // Moves an inbound delivery to in transit, arrived or cancelled
+  // Moves an inbound delivery to in transit or arrived
   setStatus(id: string, dto: SetInboundDeliveryStatusDto): Promise<SuccessResponseDto> {
     this.logger.log(`site.inboundDeliveries.setStatus — id: ${id}, status: ${dto.status}`);
     return this.nats.send('commerce', 'site.inboundDeliveries.setStatus', { id, ...dto });
+  }
+
+  // Cancels an inbound delivery no goods receipt names
+  cancel(id: string): Promise<SuccessResponseDto> {
+    this.logger.log(`site.inboundDeliveries.setStatus — id: ${id}, status: CANCELLED`);
+    return this.nats.send('commerce', 'site.inboundDeliveries.setStatus', { id, status: 'CANCELLED' });
   }
 
   // Returns one inbound delivery

@@ -1,10 +1,9 @@
 import { TextField } from '@vritti/quantum-ui-native/TextField';
 import { MAX_UOM_DECIMALS } from '../../../../schemas/uom/uom';
 
-// The name, symbol and document code of a unit of the organization's own
-export const OWN_UOM_NAME_FIELDS = (
+// The symbol and document code of a unit of the organization's own
+export const SYMBOL_FIELDS = (
   <>
-    <TextField name="name" label="Name" placeholder="e.g. Quintal" autoCapitalize="words" />
     <TextField name="symbol" label="Symbol" placeholder="e.g. qtl" autoCapitalize="none" autoCorrect={false} />
     <TextField
       name="unCode"
@@ -13,6 +12,14 @@ export const OWN_UOM_NAME_FIELDS = (
       autoCapitalize="characters"
       autoCorrect={false}
     />
+  </>
+);
+
+// The name, symbol and document code of a unit of the organization's own
+export const OWN_UOM_NAME_FIELDS = (
+  <>
+    <TextField name="name" label="Name" placeholder="e.g. Quintal" autoCapitalize="words" />
+    {SYMBOL_FIELDS}
   </>
 );
 

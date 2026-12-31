@@ -351,7 +351,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
               <Button
                 size="sm"
                 variant="outline"
-                permission={permissions.edit}
+                permission={binding.processing.permissions.release}
                 startAdornment={<FilePlus2 className="size-4" />}
                 disabled={orderTip !== undefined}
                 disabledTip={orderTip}
@@ -361,7 +361,7 @@ export const PurchaseItemListView: React.FC<PurchaseItemListViewProps> = ({ bind
               </Button>
               <Button
                 size="sm"
-                permission={permissions.edit}
+                permission={binding.processing.permissions.release}
                 startAdornment={<Send className="size-4" />}
                 disabled={releaseTip !== undefined}
                 disabledTip={releaseTip}

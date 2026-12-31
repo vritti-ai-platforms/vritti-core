@@ -32,7 +32,6 @@ import type {
   SetPurchaseOrderItemControlsPayload,
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
-  UpdatePurchaseOrderStatusPayload,
   UpdatePurchaseOrderSupplierContactPayload,
   UpdatePurchaseOrderTaxDatePayload,
 } from '@/schemas/purchase-orders';
@@ -244,9 +243,14 @@ export function completePurchaseOrderDelivery(id: string): Promise<SuccessRespon
   return axios.patch<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/complete-delivery`).then((r) => r.data);
 }
 
-// Confirms or cancels a purchase order
-export function updatePurchaseOrderStatus({ id, status }: UpdatePurchaseOrderStatusPayload): Promise<SuccessResponse> {
-  return axios.patch<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/status`, { status }).then((r) => r.data);
+// Confirms a purchase order its supplier has accepted
+export function confirmPurchaseOrder(id: string): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/confirm`).then((r) => r.data);
+}
+
+// Cancels a purchase order nothing is received against
+export function cancelPurchaseOrder(id: string): Promise<SuccessResponse> {
+  return axios.post<SuccessResponse>(`commerce-api/po/purchase-orders/${id}/cancel`).then((r) => r.data);
 }
 
 // Sends a draft purchase order, for approval first when its supplier's enrollment asks for it, or an approved one

@@ -24,7 +24,6 @@ interface PurchaseQuotationsTabProps {
 // supplier's Quotations, and a posted one allocating what is still unallocated of the items it prices; a purchase that
 // requires quotations requests them here
 export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ binding, purchase }) => {
-  const { permissions } = binding;
   const { quotations } = binding.processing;
   const fmt = useFormatters();
   const navigate = useNavigate();
@@ -93,7 +92,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
                   id: 'use',
                   icon: CheckCheck,
                   label: 'Use Quotation',
-                  permission: permissions.edit,
+                  permission: binding.processing.permissions.allocate,
                   disabled: !canAllocate || !quotation.isPosted,
                   disabledTip: canAllocate ? 'Waiting for the quotation to be priced and posted.' : closedTip,
                   confirm: {
@@ -128,7 +127,7 @@ export const PurchaseQuotationsTab: React.FC<PurchaseQuotationsTabProps> = ({ bi
     [
       fmt,
       quotations,
-      permissions.edit,
+      binding.processing.permissions.allocate,
       canAllocate,
       closedTip,
       navigate,

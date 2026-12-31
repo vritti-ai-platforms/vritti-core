@@ -103,6 +103,13 @@ export function removeGoodsReceiptItem(id: string, itemId: string): Promise<Succ
   return axios.delete<SuccessResponse>(`commerce-api/site/goods-receipts/${id}/items/${itemId}`).then((r) => r.data);
 }
 
+// Fetches one lot of a goods receipt item
+export function getGoodsReceiptLot(id: string, itemId: string, lotId: string): Promise<GoodsReceiptLotData> {
+  return axios
+    .get<GoodsReceiptLotData>(`commerce-api/site/goods-receipts/${id}/items/${itemId}/lots/${lotId}`)
+    .then((r) => r.data);
+}
+
 // Fetches the lots of a goods receipt item
 export function getGoodsReceiptLots(id: string, itemId: string): Promise<GoodsReceiptLotData[]> {
   return axios

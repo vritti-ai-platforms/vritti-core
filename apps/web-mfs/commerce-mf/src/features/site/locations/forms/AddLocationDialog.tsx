@@ -20,7 +20,7 @@ import { UserSelector } from '@/selectors/user';
 
 interface AddLocationDialogProps {
   defaultParentId?: string | null;
-  onSuccess: () => void;
+  onSuccess: (id: string) => void;
   onCancel: () => void;
 }
 
@@ -48,7 +48,7 @@ export const AddLocationDialog: React.FC<AddLocationDialogProps> = ({
 
   const locationRole = useWatch({ control: form.control, name: 'locationRole' });
 
-  const createMutation = useCreateLocation({ onSuccess });
+  const createMutation = useCreateLocation({ onSuccess: (response) => onSuccess(response.data.id) });
 
   return (
     <Form

@@ -73,6 +73,10 @@ vritti-core/
 Commerce permission codes live in **3 layers that MUST stay identical** (a mismatch fails closed):
 
 1. **Lib** `libs/commerce-permissions/src/<feature>.ts` — `export const ORG_X = { featureCode, view, add, edit, delete, <sub>: { view, add, edit, delete } } as const`. Full dotted codes `org.<feature>.<action>`; sub-resources are **nested groups** (e.g. `ORG_PEOPLE.addresses.view`, `ORG_INVENTORY_ITEMS.mrp.edit`). Rebuild the lib after edits (`pnpm --filter @vritti/commerce-permissions build`); consumers import the built `dist/`.
+   **Codes follow the screen**: the word on the tab or button (`measures`, never a table's old name), and an action with
+   its own button and consequence has its own code (`toggle`, `post`, `cancel`, `send`, `release`) — `add`, `edit` and
+   `delete` only create, change and delete. The button and the endpoint check the same code. Renaming one: add the new
+   code beside the old with the same grants, deploy, then remove the old.
 2. **Cloud catalog** — authored through the **Vritti Admin MCP server** (the `scripts/catalog/*.mjs` scripts are gone).
    One call does the whole chain: `author_permissions` with `feature: { code, scopes: [ORG, LE, SITE] }`, the permission
    rows (`platforms: ['WEB']`, `dependsOn` per the graph below), `unlockInPlans`, `grantToRoleTemplates` and
@@ -118,15 +122,15 @@ Two layers (commerce-service):
 
 - **The standard list** — `db/schema/standard-unit-list.json` (read through `standard-units.ts`): every measure (Weight,
   Volume, Length, …) with its main unit first, and the packing units (Box, Strip, Dozen). It is shown to every
-  organization switched off, and nothing is seeded: turning a unit on (`UomDomainService.turnOn`) adds the
-  organization's rows for its measure, its main unit and itself. Turning it off deletes the row, refused while anything
+  organization switched off, and nothing is seeded: adding a unit (`UomDomainService.addStandard`) adds the
+  organization's rows for its measure, its main unit and itself. Removing it deletes the row, refused while anything
   uses it. A listed unit's size never changes once published, as organizations hold a copy.
 - **Organization units** — `uom` (`is_standard`, `un_code`) in `uom_measures` (`standard_code`, null for the
-  organization's own). A measure has exactly one **main unit** and every other unit of it is sized in that one:
+  organization's own, which is added together with its main unit). A measure has exactly one **main unit** and every other unit of it is sized in that one:
   `uom_qty` of it = `base_uom_qty` of its base, one level deep, so a unit's group is `coalesce(base_unit_id, id)`. A
   **packing unit** has no measure and stands alone, or is a fixed number of another one (dozen = 12 pieces).
   `base_offset` (°F, K) is for properties only; such a unit never counts stock. Sizes are whole numbers (`bigint`).
-- **An organization's own unit**: adding one the list has is refused ("Turn it on instead"). Turning on a standard unit
+- **An organization's own unit**: adding one the list has is refused ("Add it from the list instead"). Adding a standard unit
   that repeats an own one takes its row over when the size is the same, and is refused when it differs.
 - **Decimals** — `uom.decimals` (0 to 3) is how many a quantity in the unit takes; there is no Allow Decimal. Checks and
   messages are in `db/schema/quantity-decimals.ts`; entered quantities go through `assertQuantitiesFit` /
@@ -403,7 +407,7 @@ Value list. There are no per-offering dimensions or attributes and no templates.
   `refreshFacetsUnderCategory` / `refreshFacetsUsingUnit` after a unit is renamed) — the API-layer services do,
   since domain modules never call each other.
 - Pickers: `PropertySelector`, `PropertyValueSelector` and `PropertyAllowedNumberSelector` (`propertyId`),
-  `UomMeasureSelector` (picking a standard measure turns on its main unit).
+  `UomMeasureSelector` (picking a standard measure adds its main unit).
 
 ## Conventions
 
@@ -412,6 +416,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `error-handling.md` — RFC 9457 exception patterns
 - `auth-architecture.md` — Auth system facts, session types, `@RequireSession`
 - `backend-controller.md` — Controller thin layer rules
+- `backend-api-shape.md` — microservice APIs: read together, check with plain functions, short transaction for the writes, nothing read back; `actions/` and `rules/` folders
 - `backend-service.md` — Service business logic rules
 - `method-order.md` — Controller/service method order: create → update → update-related → findById → table → other finds → delete
 - `backend-repository.md` — Repository data access rules
@@ -421,6 +426,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `backend-module-structure.md` — module folder split + dependency direction (domain owns its boundary DTOs; API layer imports them downward; domain NEVER imports up from an API layer)
 - `gateway-conventions.md` — core-server commerce gateway: flat feature folders, NO per-feature modules (every controller in `CommerceGatewayModule`, every service in `CommerceGatewayServicesModule`), lists grouped by workspace scope (org → le → so → po → site → select → domain)
 - `frontend-conventions.md` — Frontend patterns and component usage
+- `side-panel-layout.md` — when to use `PageContent` (only a list beside its details; a lone table never), its modes, who loads what, search on the server, error and empty states
 - `frontend-hook.md` — TanStack Query hook conventions
 - `frontend-service.md` — Axios service conventions
 - `value-formatting.md` — DetailField / DataTable cells / useFormatters for dates, currency, numbers, addresses

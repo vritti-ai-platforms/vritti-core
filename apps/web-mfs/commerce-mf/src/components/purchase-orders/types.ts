@@ -33,7 +33,6 @@ import type {
   SetPurchaseOrderItemControlsPayload,
   UpdatePurchaseOrderItemPayload,
   UpdatePurchaseOrderNotesPayload,
-  UpdatePurchaseOrderStatusPayload,
   UpdatePurchaseOrderSupplierContactPayload,
   UpdatePurchaseOrderTaxDatePayload,
 } from '@/schemas/purchase-orders';
@@ -41,9 +40,13 @@ import type {
 export interface PurchaseOrderPermissions {
   view: string;
   add?: string;
-  edit: string;
+  edit?: string;
   delete?: string;
   approve?: string;
+  send?: string;
+  cancel?: string;
+  // Marking an order delivery completed, the one thing the receiving site changes on it
+  complete: string;
 }
 
 export type Mutation<TData, TVars> = (
@@ -109,7 +112,8 @@ export type UseUpdatePurchaseOrderSupplierContact = Mutation<
 export type UseChangePurchaseOrderSupplier = Mutation<SuccessResponse, ChangePurchaseOrderSupplierPayload>;
 export type UseChangePurchaseOrderExchangeRate = Mutation<SuccessResponse, ChangePurchaseOrderExchangeRatePayload>;
 export type UseSetPurchaseOrderConversionRate = Mutation<SuccessResponse, SetPurchaseOrderConversionRatePayload>;
-export type UseUpdatePurchaseOrderStatus = Mutation<SuccessResponse, UpdatePurchaseOrderStatusPayload>;
+export type UseConfirmPurchaseOrder = Mutation<SuccessResponse, string>;
+export type UseCancelPurchaseOrder = Mutation<SuccessResponse, string>;
 export type UseSendPurchaseOrder = Mutation<SuccessResponse, string>;
 export type UseApprovePurchaseOrder = Mutation<SuccessResponse, string>;
 export type UseRejectPurchaseOrder = Mutation<SuccessResponse, RejectPurchaseOrderPayload>;

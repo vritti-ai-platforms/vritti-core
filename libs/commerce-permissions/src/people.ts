@@ -19,11 +19,12 @@ export const ORG_PEOPLE = {
     edit: 'org.people.addresses.edit',
     delete: 'org.people.addresses.delete',
   },
-  registrations: {
-    view: 'org.people.registrations.view',
-    add: 'org.people.registrations.add',
-    edit: 'org.people.registrations.edit',
-    delete: 'org.people.registrations.delete',
+  taxRegistrations: {
+    view: 'org.people.tax-registrations.view',
+    add: 'org.people.tax-registrations.add',
+    edit: 'org.people.tax-registrations.edit',
+    toggle: 'org.people.tax-registrations.toggle',
+    delete: 'org.people.tax-registrations.delete',
   },
   licenses: {
     view: 'org.people.licenses.view',
@@ -52,7 +53,5 @@ export const ORG_PEOPLE = {
   },
   wishlist: {
     view: 'org.people.wishlist.view',
-    add: 'org.people.wishlist.add',
-    delete: 'org.people.wishlist.delete',
   },
 } as const;

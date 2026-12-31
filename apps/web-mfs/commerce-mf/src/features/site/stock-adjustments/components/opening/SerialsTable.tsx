@@ -52,7 +52,7 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
   const addSerialDialog = useDialog();
   const editLineDialog = useDialog();
 
-  const { data: line, isLoading: lineLoading } = useStockAdjustmentLine(adjustmentId, lineId);
+  const { data: line, isLoading, isError, refetch } = useStockAdjustmentLine(adjustmentId, lineId);
   const stockAdjustmentLineItemsTableQuery = useStockAdjustmentLineItemsTable(adjustmentId, lineId);
   const removeSerialMutation = useRemoveStockAdjustmentLineItem(adjustmentId, lineId ?? '');
   const removeLineMutation = useRemoveStockAdjustmentLine(adjustmentId);
@@ -162,14 +162,6 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
     [confirm, removeSerialMutation, table],
   );
 
-  if (!lineId) {
-    return (
-      <PageContentDetails className="flex items-center justify-center">
-        <Empty icon={<Tags />} title="No line selected" description="Pick a line to add serials." />
-      </PageContentDetails>
-    );
-  }
-
   const lastSerial =
     stockAdjustmentLineItemsTableQuery.data?.result?.[stockAdjustmentLineItemsTableQuery.data.result.length - 1]
       ?.serialNumber;
@@ -199,7 +191,16 @@ export const SerialsTable = ({ adjustmentId, inventoryItemId, lineId, isDraft, o
   );
 
   return (
-    <PageContentDetails isLoading={lineLoading} loadingContent={skeleton} className="space-y-6">
+    <PageContentDetails
+      className="space-y-6"
+      isLoading={isLoading}
+      loadingContent={skeleton}
+      isError={isError}
+      errorTitle="Couldn't load this line"
+      onRetry={refetch}
+      isEmpty={!line}
+      emptyState={<Empty icon={<Tags />} title="No line selected" description="Pick a line to add serials." />}
+    >
       <div className="space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>

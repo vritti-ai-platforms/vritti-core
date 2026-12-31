@@ -15,7 +15,7 @@ export class UomOwnTwin {
   sameSize: boolean;
 }
 
-// Mirrors UomResponseDto — a unit the organization has, or one of the standard list it can turn on. Its sizes go past
+// Mirrors UomResponseDto — a unit the organization has, or one of the standard list it can add. Its sizes go past
 // what a GraphQL Int holds.
 @ObjectType()
 export class Uom {
