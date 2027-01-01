@@ -19,9 +19,7 @@ ENV npm_config_build_from_source=true npm_config_nodedir=/usr/local
 # Dependency layer keyed ONLY on the lockfile: `pnpm fetch` populates the store
 # straight from pnpm-lock.yaml (no source needed), so this heavy download is a
 # cache hit on every source-only change and only re-runs when the lockfile moves.
-# patches/ is needed because pnpm-workspace.yaml pins patchedDependencies.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 RUN pnpm fetch
 
 # Now the source. `--offline` links from the already-fetched store (no network), and
@@ -38,9 +36,7 @@ RUN pnpm exec nx build vritti-core-server
 # Self-contained prod deployment: prod-only, flat node_modules — with the compiled
 # argon2 from the store and the @vritti/commerce-permissions workspace lib (pnpm
 # resolves `workspace:*`, so no hand-copy is needed) — in /prod.
-# allowUnusedPatches: the workspace patches RN packages (bottom-sheet/zeego/…) that a
-# core-server-only deploy doesn't include, which is otherwise a hard error.
-RUN pnpm --filter vritti-core-server deploy --prod --legacy --config.allowUnusedPatches=true /prod
+RUN pnpm --filter vritti-core-server deploy --prod --legacy /prod
 
 # ============================================================================
 # Production — prod bundle + compiled output, non-root. No install, no compiler.

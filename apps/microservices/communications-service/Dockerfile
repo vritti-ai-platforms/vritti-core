@@ -12,9 +12,7 @@ RUN npm install -g pnpm@12.29.0
 # Dependency layer keyed ONLY on the lockfile: `pnpm fetch` populates the store
 # straight from pnpm-lock.yaml (no source needed), so this heavy download is a
 # cache hit on every source-only change and only re-runs when the lockfile moves.
-# patches/ is needed because pnpm-workspace.yaml pins patchedDependencies.
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 RUN pnpm fetch
 
 # Now the source. `--offline` links from the already-fetched store (no network).
@@ -23,9 +21,8 @@ RUN pnpm install --frozen-lockfile --offline
 RUN pnpm exec nx build communications-service
 
 # Self-contained prod deployment: prod-only, flat node_modules in /prod — no
-# install runs downstream. allowUnusedPatches: the workspace patches RN packages
-# a communications-service-only deploy doesn't include (otherwise a hard error).
-RUN pnpm --filter communications-service deploy --prod --legacy --config.allowUnusedPatches=true /prod
+# install runs downstream.
+RUN pnpm --filter communications-service deploy --prod --legacy /prod
 
 # ============================================================================
 # Production — prod bundle + compiled output, non-root. No install, no compiler.
