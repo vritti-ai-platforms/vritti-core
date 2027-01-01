@@ -19,13 +19,22 @@ const boxConversion = {
   tolerancePercent: null,
 };
 
+// The row as an update leaves it
+const savedOver = (existing: object) => async (id: string, changes: object) => ({
+  ...{ weight: null, volume: null, length: null, width: null, height: null, createdAt: new Date() },
+  ...existing,
+  ...changes,
+  id,
+});
+
 function setup(groupInUse: boolean) {
-  const update = jest.fn();
+  const update = jest.fn(savedOver(boxConversion));
   const repository = {
     findFigureUnits: jest.fn().mockResolvedValue(new Map()),
     findByIdWithUom: jest.fn().mockResolvedValue(boxConversion),
     findInventoryItemPrimaryUom: jest.fn().mockResolvedValue({ id: 'tab', symbol: 'tab', decimals: 0 }),
     isGroupInUse: jest.fn().mockResolvedValue(groupInUse),
+    findInventoryItemDisplayUnitGroup: jest.fn().mockResolvedValue(null),
     update,
   } as unknown as InventoryItemUomConversionsDomainRepository;
   return { service: new InventoryItemUomConversionsDomainService(repository), update };
@@ -42,14 +51,16 @@ describe('InventoryItemUomConversionsDomainService.update', () => {
 
   it('changes pack measures of a conversion in use when its size stays', async () => {
     const { service, update } = setup(true);
-    await service.update('conv-1', { primaryUomQty: 10, uomQty: 1, weight: 0.2 });
+    const { data } = await service.update('conv-1', { primaryUomQty: 10, uomQty: 1, weight: 0.2 });
     expect(update).toHaveBeenCalledWith('conv-1', expect.objectContaining({ primaryUomQty: 10, weight: 0.2 }));
+    expect(data).toMatchObject({ uomSymbol: 'box', canDelete: false });
   });
 
   it('changes the size while nothing uses the unit', async () => {
     const { service, update } = setup(false);
-    await service.update('conv-1', { primaryUomQty: 12, uomQty: 1 });
+    const { data } = await service.update('conv-1', { primaryUomQty: 12, uomQty: 1 });
     expect(update).toHaveBeenCalledWith('conv-1', expect.objectContaining({ primaryUomQty: 12 }));
+    expect(data).toMatchObject({ toPrimaryConversionFactor: 12, canDelete: true });
   });
 });
 
@@ -72,8 +83,9 @@ describe('a size that varies by batch', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     }));
-    const update = jest.fn();
+    const update = jest.fn(savedOver({ ...boxConversion, ...usualWheel }));
     const repository = {
+      findInventoryItemDisplayUnitGroup: jest.fn().mockResolvedValue(null),
       findFigureUnits: jest.fn().mockResolvedValue(new Map()),
       findInventoryItemPrimaryUom: jest
         .fn()

@@ -111,7 +111,10 @@ export class InventoryItemUomConversionsDomainService {
   }
 
   // Updates an existing UOM conversion's ratio and its per-pack weight, volume and dimensions
-  async update(id: string, dto: ConversionPair & BatchSizing & PackFigures): Promise<SuccessResponseDto> {
+  async update(
+    id: string,
+    dto: ConversionPair & BatchSizing & PackFigures,
+  ): Promise<SuccessResponseDto & { data: InventoryItemUomConversionDto }> {
     const existing = await this.repository.findByIdWithUom(id);
     if (!existing) throw new NotFoundException('UOM conversion not found.');
 
@@ -149,7 +152,7 @@ export class InventoryItemUomConversionsDomainService {
     }
 
     const figures = await this.storedFigures(dto);
-    await this.repository.update(id, {
+    const saved = await this.repository.update(id, {
       primaryUomQty: dto.primaryUomQty,
       uomQty: dto.uomQty,
       ...sizing,
@@ -157,7 +160,21 @@ export class InventoryItemUomConversionsDomainService {
       updatedAt: new Date(),
     });
     this.logger.log(`Updated UOM conversion ${id}: primaryUomQty=${dto.primaryUomQty}, uomQty=${dto.uomQty}`);
-    return { success: true, message: 'UOM conversion updated successfully.' };
+    const [isUsed, displayGroup, [figureEntries]] = await Promise.all([
+      this.repository.isGroupInUse(existing.inventoryItemId, existing.uomGroupId),
+      this.repository.findInventoryItemDisplayUnitGroup(existing.inventoryItemId),
+      this.figureEntriesOf([saved]),
+    ]);
+    return {
+      success: true,
+      message: 'UOM conversion updated successfully.',
+      data: InventoryItemUomConversionDto.from(
+        { ...saved, uomName: existing.uomName, uomSymbol: existing.uomSymbol },
+        figureEntries,
+        isUsed,
+        displayGroup === existing.uomGroupId,
+      ),
+    };
   }
 
   // Returns paginated, filtered, sorted UOM conversions for an inventory item

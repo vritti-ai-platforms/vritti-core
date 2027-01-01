@@ -30,7 +30,7 @@ export class SessionDomainService {
     const sessionId = randomUUID();
     const sessionInfo = { userId, sessionId, sessionType, ...metadata };
     const refreshToken = this.tokenService.generateRefreshToken(sessionInfo);
-    const accessToken = this.tokenService.generateAccessToken(sessionInfo, refreshToken);
+    const accessToken = this.tokenService.generateAccessToken(sessionInfo);
     const expiresAt = this.tokenService.getExpiryTime(TokenType.REFRESH);
 
     const session = await this.sessionRepository.create({
@@ -66,7 +66,7 @@ export class SessionDomainService {
       ...(session.metadata as { organizationId: string; subdomain: string } & Record<string, unknown>),
     };
     const newRefreshToken = this.tokenService.generateRefreshToken(sessionInfo);
-    const newAccessToken = this.tokenService.generateAccessToken(sessionInfo, newRefreshToken);
+    const newAccessToken = this.tokenService.generateAccessToken(sessionInfo);
     const expiresAt = this.tokenService.getExpiryTime(TokenType.REFRESH);
 
     await this.sessionRepository.rotateTokens(
@@ -98,7 +98,7 @@ export class SessionDomainService {
       sessionType: session.type,
       ...(session.metadata as { organizationId: string; subdomain: string } & Record<string, unknown>),
     };
-    const newAccessToken = this.tokenService.generateAccessToken(sessionInfo, refreshToken as string);
+    const newAccessToken = this.tokenService.generateAccessToken(sessionInfo);
 
     await this.sessionRepository.updateAccessTokenHash(session.id, hashToken(newAccessToken));
 
@@ -127,15 +127,6 @@ export class SessionDomainService {
     return this.ensureSessionValid(session);
   }
 
-  // Invalidates the session matching the given access token
-  async invalidateByAccessToken(accessToken: string): Promise<void> {
-    const session = await this.sessionRepository.findByAccessTokenHash(hashToken(accessToken));
-    if (session) {
-      await this.sessionRepository.delete(session.id);
-      this.logger.log(`Invalidated session: ${session.id}`);
-    }
-  }
-
   // Deletes all sessions for a user across all devices, returning count deleted
   async deleteAllUserSessions(userId: string): Promise<number> {
     const count = await this.sessionRepository.deleteAllByUserId(userId);
@@ -161,9 +152,10 @@ export class SessionDomainService {
     return count;
   }
 
-  // Validates a session by access token hash and ensures it is not expired
+  // Returns the session an access token is of, whether or not a newer token was issued for it since
   async validateAccessTokenSession(accessToken: string): Promise<Session> {
-    const session = await this.sessionRepository.findByAccessTokenHash(hashToken(accessToken));
+    const { sessionId } = this.tokenService.validateAccessToken(accessToken);
+    const session = await this.sessionRepository.findById(sessionId);
     return this.ensureSessionValid(session);
   }
 

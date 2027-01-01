@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client';
 import { Select, type SelectProps } from '@vritti/quantum-ui-native/Select';
 import { forwardRef } from 'react';
-import type { View } from 'react-native';
+import type { ViewInstance } from 'react-native';
 
 export type LocationSelectorProps = Omit<SelectProps, 'optionsQuery' | 'optionsDataKey' | 'optionsEndpoint'>;
 
@@ -57,7 +57,7 @@ export const formatLocationPath = (path: string): string =>
     .join(' › ');
 
 // Pre-configured Select for location selection — server returns full ltree path as description.
-export const LocationSelector = forwardRef<View, LocationSelectorProps>(({ fieldKeys, ...props }, ref) => (
+export const LocationSelector = forwardRef<ViewInstance, LocationSelectorProps>(({ fieldKeys, ...props }, ref) => (
   <Select
     ref={ref}
     label="Location"

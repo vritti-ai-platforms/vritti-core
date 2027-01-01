@@ -1,11 +1,15 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Client } from 'pg';
 import {
+  categories,
   inventoryItems,
   inventoryItemUomConversions,
   type NewUom,
   type NewUomMeasure,
+  offerings,
+  offeringVariants,
   properties,
+  taxClasses,
   uom,
   uomMeasures,
 } from '@/db/schema';
@@ -81,6 +85,51 @@ export class Factories {
         measureId,
       }),
     );
+  }
+
+  // A category at the top of the tree
+  category({ name }: { name: string }) {
+    const pathLabel = codeOf(name).replaceAll('-', '_');
+    return this.store(async (db) => {
+      const [row] = await db
+        .insert(categories)
+        .values({ organizationId: this.organizationId, name, pathLabel, path: pathLabel })
+        .returning();
+      return row;
+    });
+  }
+
+  // An offering sold in pieces, with one variant that shows no property yet
+  offering({ name, categoryId }: { name: string; categoryId?: string }) {
+    const code = codeOf(name);
+    const row = { organizationId: this.organizationId, code, name, fulfilmentType: 'SERVICE' as const };
+    return this.store(async (db) => {
+      const [taxClass] = await db
+        .insert(taxClasses)
+        .values({ organizationId: this.organizationId, code, name })
+        .returning();
+      const [unit] = await db
+        .insert(uom)
+        .values({ organizationId: this.organizationId, name: `${name} unit`, symbol: code })
+        .returning();
+      const [offering] = await db
+        .insert(offerings)
+        .values({ ...row, categoryId, taxClassId: taxClass.id })
+        .returning();
+      const [variant] = await db
+        .insert(offeringVariants)
+        .values({
+          organizationId: this.organizationId,
+          offeringId: offering.id,
+          code,
+          salesUomId: unit.id,
+          taxClassId: taxClass.id,
+          fulfilmentType: 'SERVICE',
+          combinationKey: '',
+        })
+        .returning();
+      return { ...offering, variantId: variant.id };
+    });
   }
 
   private async store<T>(work: (db: NodePgDatabase) => Promise<T>): Promise<T> {

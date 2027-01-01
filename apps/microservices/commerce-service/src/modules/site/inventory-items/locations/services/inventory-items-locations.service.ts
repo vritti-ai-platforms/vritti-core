@@ -24,7 +24,10 @@ export class InventoryItemsLocationsService {
     return this.itemLocationsService.create(inventoryItemId, data);
   }
 
-  async update(id: string, data: { isBlocked: boolean }): Promise<SuccessResponseDto> {
+  async update(
+    id: string,
+    data: { isBlocked: boolean },
+  ): Promise<SuccessResponseDto & { data: InventoryItemLocationDto }> {
     this.logger.log(`update — id=${id}`);
     return this.itemLocationsService.update(id, data);
   }

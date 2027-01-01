@@ -1,0 +1,57 @@
+{
+  "fill": "automatic",
+  "groups": [
+    {
+      "layers": [
+        {
+          "blend-mode": "normal",
+          "fill": "automatic",
+          "glass-specializations": [
+            {
+              "value": true
+            },
+            {
+              "appearance": "light",
+              "value": false
+            }
+          ],
+          "image-name-specializations": [
+            {
+              "value": "vap_dark.svg"
+            },
+            {
+              "appearance": "light",
+              "value": "vap_light.svg"
+            },
+            {
+              "appearance": "dark",
+              "value": "vap_dark.svg"
+            }
+          ],
+          "name": "vap",
+          "position": {
+            "scale": 7.0,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}

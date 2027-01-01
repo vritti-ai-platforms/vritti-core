@@ -7,16 +7,24 @@ import type { SetPropertyAllowedNumbersDto } from '@domain/properties/dto/reques
 import type { UpdatePropertyDto } from '@domain/properties/dto/request/update-property.dto';
 import type { UpsertPropertyValuesDto } from '@domain/properties/dto/request/upsert-property-values.dto';
 import { PropertiesDomainService } from '@domain/properties/services/properties.service';
+import { UomDomainRepository } from '@domain/uom/repositories/uom.repository';
+import { UomMeasuresDomainRepository } from '@domain/uom/repositories/uom-measures.repository';
+import { ownMeasureCountsDifferentlyException, symbolInUseException } from '@domain/uom/uom.errors';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
-import { BadRequestException } from '@vritti/api-sdk/exceptions';
+import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { PropertyActivityActionValues, propertyActivitySubject } from '@vritti/commerce-activities';
+import {
+  PropertyActivityActionValues,
+  propertyActivitySubject,
+  UomActivityActionValues,
+  uomActivitySubject,
+} from '@vritti/commerce-activities';
 import { changesBetween } from '@vritti/platform/activity';
-import { OrgUomService } from '../../uom/root/services/org-uom.service';
+import { findStandardMeasure, standardTwinOf } from '@/db/schema';
 
 @Injectable()
 export class OrgPropertiesService {
@@ -25,16 +33,86 @@ export class OrgPropertiesService {
     private readonly properties: PropertiesDomainService,
     private readonly variants: OfferingVariantsDomainService,
     private readonly conversions: UomConversionsDomainService,
-    private readonly units: OrgUomService,
+    private readonly unitsRepository: UomDomainRepository,
+    private readonly measuresRepository: UomMeasuresDomainRepository,
     private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
-  // Creates a property, turning its measure on with its main unit when it was not yet, as the user
-  create(dto: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
+  // Creates a property; a standard measure the organization does not have yet is added with its main unit, as the user
+  async create(dto: CreatePropertyDto): Promise<CreateResponseDto<CreatedPropertyDto>> {
     const { measure: measureKey, ...fields } = dto;
+
+    // Read the measure
+    const listedMain = measureKey !== undefined ? findStandardMeasure(measureKey)?.units[0] : undefined;
+    const [{ measure, mainUnit }, sameMainSymbol] = await Promise.all([
+      measureKey !== undefined
+        ? this.measuresRepository.findWithMainUnit(measureKey)
+        : { measure: undefined, mainUnit: undefined },
+      listedMain ? this.unitsRepository.query.findFirst({ where: { symbol: listedMain.symbol } }) : undefined,
+    ]);
+    const listedMeasure =
+      measureKey !== undefined ? findStandardMeasure(measure?.standardCode ?? measureKey) : undefined;
+    if (measureKey !== undefined && !measure && !listedMeasure) throw new NotFoundException('Measure not found.');
+
+    // Check the standard main unit, when it has to be added
+    if (listedMeasure && listedMain && !mainUnit?.isStandard) {
+      if (measure && mainUnit && standardTwinOf(listedMeasure.units, mainUnit)?.unCode !== listedMain.unCode) {
+        throw ownMeasureCountsDifferentlyException(measure, mainUnit, listedMain);
+      }
+      if (sameMainSymbol && sameMainSymbol.id !== mainUnit?.id) {
+        throw symbolInUseException(listedMain.symbol, sameMainSymbol.name);
+      }
+    }
+
     return this.database.runInTransaction(async () => {
-      const measure = measureKey === undefined ? null : await this.units.addMeasure(measureKey);
-      const result = await this.properties.create(fields, measure && { id: measure.id, name: measure.name });
+      // Save the measure: the organization's own of that name becomes the standard one, and one not there yet is added
+      const keptMeasure =
+        listedMeasure && measure?.standardCode === null
+          ? await this.measuresRepository.update(measure.id, {
+              standardCode: listedMeasure.code,
+              name: listedMeasure.name,
+            })
+          : measure;
+      const savedMeasure =
+        keptMeasure ??
+        (listedMeasure &&
+          (await this.measuresRepository.create({ standardCode: listedMeasure.code, name: listedMeasure.name })));
+
+      // Save its main unit, the same way
+      const keptMain =
+        listedMain && mainUnit && !mainUnit.isStandard
+          ? await this.unitsRepository.update(mainUnit.id, {
+              name: listedMain.name,
+              symbol: listedMain.symbol,
+              unCode: listedMain.unCode,
+              isStandard: true,
+            })
+          : mainUnit;
+      const main =
+        keptMain ??
+        (listedMain &&
+          (await this.unitsRepository.create({ ...listedMain, isStandard: true, measureId: savedMeasure?.id })));
+      if (main && mainUnit && (main.name !== mainUnit.name || main.symbol !== mainUnit.symbol)) {
+        await this.variants.refreshFacetsUsingUnit(main.id);
+      }
+      if (main && savedMeasure && main !== mainUnit) {
+        await this.activitiesService.record(uomActivitySubject(main.id), {
+          action: UomActivityActionValues.ADDED,
+          params: {
+            measure: { id: savedMeasure.id, name: savedMeasure.name },
+            baseUnit: null,
+            baseUomQty: main.baseUomQty,
+            uomQty: main.uomQty,
+            tookOver: mainUnit ? `${mainUnit.name} (${mainUnit.symbol})` : null,
+          },
+        });
+      }
+
+      // Save the property
+      const result = await this.properties.create(
+        fields,
+        savedMeasure ? { id: savedMeasure.id, name: savedMeasure.name } : null,
+      );
       await this.activitiesService.record(propertyActivitySubject(result.data.id), {
         action: PropertyActivityActionValues.CREATED,
         params: { code: result.data.code, type: result.data.type, unitGroup: result.data.unitGroup },

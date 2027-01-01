@@ -41,15 +41,16 @@ export class InventoryItemLocationsResolver {
     return result.data;
   }
 
-  // Update changes only isBlocked; returns success — the client patches the cached entity by id.
+  // Blocks or unblocks the item at a location
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Mutation(() => MutationResult, { name: 'updateInventoryItemLocation' })
+  @Mutation(() => InventoryItemLocation, { name: 'updateInventoryItemLocation' })
   async updateInventoryItemLocation(
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateInventoryItemLocationInput,
-  ): Promise<MutationResult> {
+  ): Promise<InventoryItemLocation> {
     this.logger.log('MUTATION updateInventoryItemLocation');
-    return this.inventoryItemsGatewayService.updateItemLocation(id, input);
+    const { data } = await this.inventoryItemsGatewayService.updateItemLocation(id, input);
+    return data;
   }
 
   // Deletes a config; the client evicts it from the cache by the id it already holds.

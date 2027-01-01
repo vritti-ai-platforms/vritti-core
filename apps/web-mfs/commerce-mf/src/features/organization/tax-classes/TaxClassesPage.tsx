@@ -19,6 +19,7 @@ import { TAX_CLASSES_TABLE_KEY, useSetTaxClassActive, useTaxClassesTable } from 
 import type { TaxClassRowData } from '@/schemas/tax-classes';
 import { TaxGroupsInForceCell } from './components/TaxGroupsInForceCell';
 import { AddTaxClassDialog } from './forms/AddTaxClassDialog';
+import { TaxClassesActivity } from './TaxClassesActivity';
 
 // Every tax class with the tax groups it is taxed by on a day (today by default) in the chosen country
 export const TaxClassesPage = () => {
@@ -111,8 +112,12 @@ export const TaxClassesPage = () => {
       <PageHeader
         title="Tax Classes"
         description="What a product is for tax, and the tax group each class is taxed by in a country on a day."
-        activityTo="activity"
-        activityPermission={ORG_TAX_CLASSES.activity.view}
+        activity={{
+          title: 'Tax Classes Activity',
+          description: 'Who added, changed, mapped and deleted tax classes',
+          permission: ORG_TAX_CLASSES.activity.view,
+          content: <TaxClassesActivity />,
+        }}
       />
 
       <DataTable

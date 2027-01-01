@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,36 @@ function detectLanHost() {
 
 const devHost = env.DEV_HOST ?? detectLanHost();
 
+// Passes /core-api/<organization>/… on to core-server at the organization's own address, as the web's dev server does for
+// /api. A device can't look up the local address or trust its certificate, but it always reaches this server
+function coreServerProxy(coreServerUrl) {
+  const { host } = new URL(coreServerUrl);
+  const organizationPath = /^\/core-api\/([a-z0-9-]+)(?=\/)/;
+
+  return {
+    pathFilter: (pathname) => organizationPath.test(pathname),
+    target: coreServerUrl,
+    secure: false, // The local certificate is self-signed
+    pathRewrite: (requestPath) => requestPath.replace(organizationPath, ''),
+    on: {
+      proxyReq: (proxyReq, req) => {
+        const [, organization] = organizationPath.exec(req.originalUrl ?? req.url);
+        proxyReq.setHeader('host', `${organization}.${host}`);
+        proxyReq.setHeader('x-forwarded-host', `${organization}.${host}`);
+      },
+    },
+  };
+}
+
+// The version of an installed package, for the packages Module Federation can't read one from. Read from its own file, as
+// some packages don't export package.json
+function installedVersion(name) {
+  const folders = [__dirname, workspaceRoot, quantumUiNative].map((root) => path.join(root, 'node_modules', name));
+  const folder = folders.find((candidate) => fs.existsSync(path.join(candidate, 'package.json')));
+  if (!folder) throw new Error(`${name} is not installed`);
+  return JSON.parse(fs.readFileSync(path.join(folder, 'package.json'), 'utf8')).version;
+}
+
 // ---------------------------------------------------------------------------
 // react-native-css subpath aliases (hoisted monorepo packages)
 // ---------------------------------------------------------------------------
@@ -60,69 +91,10 @@ const rnCssComponentsPath = path.join(rnCssRoot, 'dist/commonjs/components/index
 // @vritti/quantum-ui-native subpath aliases → source files
 // ---------------------------------------------------------------------------
 
-const componentDirs = [
-  'ActionCard',
-  'Avatar',
-  'Badge',
-  'BottomSheet',
-  'BottomNavigation',
-  'Button',
-  'Card',
-  'CardPressable',
-  'Checkbox',
-  'DatePicker',
-  'DateRangePicker',
-  'DateTimePicker',
-  'DateTimeRangePicker',
-  'DynamicIcon',
-  'Fab',
-  'FlashList',
-  'Form',
-  'FormattedDate',
-  'Label',
-  'ListItem',
-  'MenuButton',
-  'NativeStack',
-  'PasswordField',
-  'Progress',
-  'PushNavigator',
-  'RadioGroup',
-  'ScreenContainer',
-  'ScreenHeader',
-  'Select',
-  'Separator',
-  'Skeleton',
-  'Spinner',
-  'SplashScreen',
-  'StaticAlert',
-  'Switch',
-  'TextField',
-  'Text',
-  'TreeView',
-  'Upsell',
-];
-
-// @vritti/quantum-ui-native/selects/<entity> subpaths (mirrors quantum-ui/lib/selects)
-const selectDirs = [
-  'category',
-  'cost-category',
-  'currency',
-  'customer',
-  'inventory-item',
-  'locale',
-  'location',
-  'lot',
-  'purchase-order',
-  'purchase-order-item',
-  'quant',
-  'serial',
-  'supplier',
-  'supplier-item',
-  'tax-group',
-  'timezone',
-  'uom',
-  'user',
-];
+const componentDirs = fs
+  .readdirSync(path.join(quantumUiNative, 'lib/components'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 
 const quantumAliases = {
   // Non-component subpaths
@@ -138,17 +110,9 @@ const quantumAliases = {
   ...Object.fromEntries(
     componentDirs.map((dir) => [
       `@vritti/quantum-ui-native/${dir}`,
-      path.join(quantumUiNative, `lib/components/${dir}/index.ts`),
+      path.join(quantumUiNative, `lib/components/${dir}`),
     ]),
   ),
-  // Per-entity select subpaths (must precede the aggregate + main entry — first matching alias wins)
-  ...Object.fromEntries(
-    selectDirs.map((dir) => [
-      `@vritti/quantum-ui-native/selects/${dir}`,
-      path.join(quantumUiNative, `lib/selects/${dir}/index.ts`),
-    ]),
-  ),
-  '@vritti/quantum-ui-native/selects': path.join(quantumUiNative, 'lib/selects/index.ts'),
   // Main entry (must come AFTER subpath aliases)
   '@vritti/quantum-ui-native': path.join(quantumUiNative, 'lib/index.tsx'),
 };
@@ -169,6 +133,7 @@ export default (rspackEnv) => {
     context: __dirname,
     entry: './src/host/index.tsx',
     devtool: mode === 'development' ? 'source-map' : false,
+    ...(isDev ? { devServer: { proxy: [coreServerProxy(env.API_BASE_URL)] } } : {}),
 
     // Silence benign third-party warnings: react-native-worklets' bundleMode overrides use dynamic
     // require() the bundler can't statically analyze (works fine at runtime). Mirrors core-web's config.
@@ -178,7 +143,8 @@ export default (rspackEnv) => {
     ],
 
     resolve: {
-      ...Repack.getResolveOptions(platform),
+      // React Native and Module Federation name their inner files in `exports`
+      ...Repack.getResolveOptions(platform, { enablePackageExports: true }),
       conditionNames: ['react-native', 'require', 'import', 'node', 'default'],
       modules: [
         path.resolve(__dirname, 'node_modules'),
@@ -189,9 +155,6 @@ export default (rspackEnv) => {
       alias: {
         ...quantumAliases,
         ...rnCssAliases,
-        '@module-federation/enhanced/runtime': require.resolve('@module-federation/enhanced/runtime'),
-        '@module-federation/runtime-tools/runtime': require.resolve('@module-federation/runtime-tools/runtime'),
-        '@module-federation/runtime': require.resolve('@module-federation/runtime'),
         'react-native-css/components': path.join(rnCssRoot, 'dist/commonjs/components'),
         'colorjs.io/fn': require.resolve('colorjs.io/fn'),
         '@react-navigation/elements/internal': path.join(
@@ -280,40 +243,45 @@ export default (rspackEnv) => {
         filename: 'vritti_core_app.container.js.bundle',
         dts: false,
         shared: {
-          react: { singleton: true, eager: true, requiredVersion: '19.2.3' },
-          'react-native': { singleton: true, eager: true, requiredVersion: '0.83.2' },
+          react: { singleton: true, eager: true, requiredVersion: installedVersion('react') },
+          'react-native': { singleton: true, eager: true, requiredVersion: installedVersion('react-native') },
           // version pinned — MF can't auto-detect it from these packages' subpath package.json; >=0.0.0-0 matches prereleases
           '@react-navigation/native': {
             singleton: true,
             eager: true,
-            version: '8.0.0-alpha.17',
+            version: installedVersion('@react-navigation/native'),
             requiredVersion: '>=0.0.0-0',
           },
           '@react-navigation/native-stack': {
             singleton: true,
             eager: true,
-            version: '8.0.0-alpha.25',
+            version: installedVersion('@react-navigation/native-stack'),
             requiredVersion: '>=0.0.0-0',
           },
           '@react-navigation/elements': {
             singleton: true,
             eager: true,
-            version: '3.0.0-alpha.20',
+            version: installedVersion('@react-navigation/elements'),
             requiredVersion: '>=0.0.0-0',
           },
           // iOS native tab bar (SwiftUI) that quantum's BottomNavigation.ios uses for the iOS 26 detached
           // search-role capsule. react-native-bottom-tabs is a NATIVE module, so it MUST be one shared
           // singleton — the import now lives in quantum source (bundled via alias), and an unshared copy
           // would duplicate the native-view wrapper. Host imports it via BottomNavigation, so eager is safe.
-          'react-native-bottom-tabs': { singleton: true, eager: true, version: '1.4.0', requiredVersion: '>=0.0.0-0' },
+          'react-native-bottom-tabs': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-bottom-tabs'),
+            requiredVersion: '>=0.0.0-0',
+          },
           '@bottom-tabs/react-navigation': {
             singleton: true,
             eager: true,
-            version: '1.4.0',
+            version: installedVersion('@bottom-tabs/react-navigation'),
             requiredVersion: '>=0.0.0-0',
           },
-          'react-native-safe-area-context': { singleton: true, eager: true, requiredVersion: '^5.7.0' },
-          'react-native-screens': { singleton: true, eager: true, requiredVersion: '^4.24.0' },
+          'react-native-safe-area-context': { singleton: true, eager: true, requiredVersion: '>=5.11.0' },
+          'react-native-screens': { singleton: true, eager: true, requiredVersion: '>=4.31.0' },
           axios: { singleton: true, eager: true },
           // Apollo is the host's data layer. Shared as eager singletons so every micro-app shares
           // ONE Apollo cache and one client instance from the host. The subpaths Apollo v4 splits
@@ -375,39 +343,67 @@ export default (rspackEnv) => {
           },
           // Single portal store app-wide so the host <PortalHost> renders popovers from any container.
           // version pinned — MF can't auto-detect it (installed under quantum-ui-native/node_modules).
-          '@rn-primitives/portal': { singleton: true, eager: true, version: '1.4.0', requiredVersion: '>=0.0.0-0' },
-          'react-native-reanimated': { singleton: true, eager: true, version: '4.3.0', requiredVersion: '>=0.0.0-0' },
-          'react-native-worklets': { singleton: true, eager: true, version: '0.8.1', requiredVersion: '>=0.0.0-0' },
+          '@rn-primitives/portal': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('@rn-primitives/portal'),
+            requiredVersion: '>=0.0.0-0',
+          },
+          'react-native-reanimated': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-reanimated'),
+            requiredVersion: '>=0.0.0-0',
+          },
+          'react-native-worklets': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-worklets'),
+            requiredVersion: '>=0.0.0-0',
+          },
           nativewind: { singleton: true, eager: true, version: '5.0.0-preview.3', requiredVersion: '>=0.0.0-0' },
           // native modules — must be singletons so each registers its native views exactly once
           // (@react-native-community/datetimepicker is intentionally NOT shared — the host doesn't render
           // date pickers, so it can't provide it; the commerce-ma remote bundles its own copy.)
-          'react-native-svg': { singleton: true, eager: true, version: '15.15.4', requiredVersion: '>=0.0.0-0' },
-          'react-native-sfsymbols': { singleton: true, eager: true, version: '1.2.2', requiredVersion: '>=0.0.0-0' },
+          'react-native-svg': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-svg'),
+            requiredVersion: '>=0.0.0-0',
+          },
+          'react-native-sfsymbols': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-sfsymbols'),
+            requiredVersion: '>=0.0.0-0',
+          },
           // ScreenHeader tabs render tab content through a native pager (UIPageViewController / ViewPager2).
-          'react-native-pager-view': { singleton: true, eager: true, version: '8.0.2', requiredVersion: '>=0.0.0-0' },
-          // NOTE: MenuButton's native menu modules (react-native-ios-context-menu / -ios-utilities /
-          // @react-native-menu/menu) are intentionally NOT shared here — the host renders no menu, so it
+          'react-native-pager-view': {
+            singleton: true,
+            eager: true,
+            version: installedVersion('react-native-pager-view'),
+            requiredVersion: '>=0.0.0-0',
+          },
+          // NOTE: MenuButton's native menu module (@react-native-menu/menu) is intentionally NOT shared here — the host renders no menu, so it
           // can't provide them (a host-provided share the host doesn't import throws "getter is not a
           // function" in the remote). commerce-ma bundles its own JS copy; the native views still register
           // once in the host binary (via the pods). Share them only if the host itself starts rendering a menu.
-          '@react-native-vector-icons/material-icons': {
+          '@callstack/liquid-glass': {
             singleton: true,
             eager: true,
-            version: '12.5.0',
+            version: installedVersion('@callstack/liquid-glass'),
             requiredVersion: '>=0.0.0-0',
           },
-          '@callstack/liquid-glass': { singleton: true, eager: true, version: '0.7.1', requiredVersion: '>=0.0.0-0' },
           'react-native-gesture-handler': {
             singleton: true,
             eager: true,
-            version: '2.31.2',
+            version: installedVersion('react-native-gesture-handler'),
             requiredVersion: '>=0.0.0-0',
           },
           'react-native-nitro-modules': {
             singleton: true,
             eager: true,
-            version: '0.35.4',
+            version: installedVersion('react-native-nitro-modules'),
             requiredVersion: '>=0.0.0-0',
           },
         },

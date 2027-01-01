@@ -1,0 +1,23 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+  android:width="168dp" android:height="80.47dp" android:viewportWidth="119" android:viewportHeight="57">
+  <group android:translateX="2.86" android:translateY="4.5">
+    <path android:pathData="@string/vap_logo_letters">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="78" android:startY="0" android:endX="78" android:endY="57"
+          android:startColor="@color/splash_logo_grey_top" android:endColor="@color/splash_logo_grey_bottom"/>
+      </aapt:attr>
+    </path>
+    <path android:pathData="@string/vap_logo_v_left">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="19.5" android:startY="43" android:endX="1" android:endY="7"
+          android:startColor="#0959B9" android:endColor="#1B74D1"/>
+      </aapt:attr>
+    </path>
+    <path android:pathData="@string/vap_logo_v_right" android:fillType="evenOdd">
+      <aapt:attr name="android:fillColor">
+        <gradient android:type="linear" android:startX="30.5" android:startY="5" android:endX="30.5" android:endY="42.7"
+          android:startColor="@color/splash_logo_grey_top" android:endColor="@color/splash_logo_grey_bottom"/>
+      </aapt:attr>
+    </path>
+  </group>
+</vector>

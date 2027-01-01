@@ -71,7 +71,7 @@ export function ItemLocationCard({ location, onEdit, onDelete }: ItemLocationCar
               accessibilityLabel="Delete location"
               hitSlop={8}
             >
-              <DynamicIcon icon={TRASH_ICON} size={14} className="text-destructive" />
+              <DynamicIcon icon={TRASH_ICON} size={14} className="text-destructive-ink" />
             </Button>
           ) : null}
         </View>

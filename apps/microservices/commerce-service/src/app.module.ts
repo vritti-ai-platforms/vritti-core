@@ -130,7 +130,7 @@ import { UserActivitiesModule } from './modules/user/activities/activities.modul
     OrgSuppliersModule,
     OrgPropertiesModule,
     OrgStorageTypesModule,
-    ActivityModule.forRoot({ table: activities, subjects: activitySubjects }),
+    ActivityModule.forRoot({ table: activities, subjects: activitySubjects, service: 'commerce' }),
     OrgActivitiesModule,
     UserActivitiesModule,
     OrgExchangeRatesModule,

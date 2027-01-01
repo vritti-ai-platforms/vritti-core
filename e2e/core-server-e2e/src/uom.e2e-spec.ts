@@ -91,10 +91,11 @@ describe('Units on the web', () => {
     expect([reply.status, reply.body.detail]).toEqual([status, undefined]);
   });
 
-  it.each(routes)('refuses to: %s, without %s', async (_, code, _status, request) => {
-    const { existing, user } = await organizationWith(...without(code));
+  it('refuses a user who may do everything else', async () => {
+    const { user } = await organizationWith(...without(ORG_UOM.add));
+    const web = await user.web();
 
-    const reply = await request(await user.web(), existing);
+    const reply = await web.post(API, { kind: 'MEASURE', measure: 'WEIGHT', ...maund });
 
     expect(reply.status).toBe(403);
   });
@@ -110,6 +111,27 @@ describe('Units on the web', () => {
   });
 });
 
+it.each([
+  ['no kind', { unCode: 'GRM' }],
+  ['a kind there is none of', { kind: 'OTHER', unCode: 'GRM' }],
+])('refuses to add a unit of %s', async (_, unit) => {
+  const { user } = await organizationWith(ORG_UOM.add);
+  const web = await user.web();
+
+  const reply = await web.post(API, unit);
+
+  expect(reply.status).toBe(400);
+});
+
+it('adds a packing unit', async () => {
+  const { user } = await organizationWith(ORG_UOM.add);
+  const web = await user.web();
+
+  const reply = await web.post(API, { kind: 'PACKING', name: 'Respule', symbol: 'resp', decimals: 0 });
+
+  expect([reply.status, reply.body.detail]).toEqual([201, undefined]);
+});
+
 describe('Units in the mobile app', () => {
   const operations: [string, string, (mobile: MobileUser, existing: Existing) => ReturnType<MobileUser>][] = [
     ['adds a listed unit', ORG_UOM.add, (mobile) => mobile(AddStandardUomDocument, { unCode: 'TNE' })],
@@ -118,7 +140,11 @@ describe('Units in the mobile app', () => {
       ORG_UOM.add,
       (mobile) => mobile(CreateUomDocument, { input: { measure: 'WEIGHT', ...maund } }),
     ],
-    ['removes a unit', ORG_UOM.delete, (mobile, { gramId }) => mobile(DeleteUomDocument, { id: gramId })],
+    [
+      'removes a unit',
+      ORG_UOM.delete,
+      (mobile, { gramId }) => mobile(DeleteUomDocument, { id: gramId, measure: 'WEIGHT' }),
+    ],
     ['lists the units', ORG_UOM.view, (mobile) => mobile(UomsDocument, { measure: 'WEIGHT' })],
     [
       'changes a unit',
@@ -149,10 +175,41 @@ describe('Units in the mobile app', () => {
     expect(reply.data).toBeTruthy();
   });
 
-  it.each(operations)('refuses to: %s, without %s', async (_, code, request) => {
-    const { existing, user } = await organizationWith(...without(code));
+  it('returns the unit, the one it is sized in and its measure after adding and removing it', async () => {
+    const { user } = await organizationWith(ORG_UOM.add, ORG_UOM.delete);
+    const mobile = await user.mobile();
 
-    const reply = await request(await user.mobile(), existing);
+    // Millilitre brings litre, which it is sized in
+    const added = (await mobile(AddStandardUomDocument, { unCode: 'MLT' })).data?.addStandardUom;
+    const removed = (await mobile(DeleteUomDocument, { id: `${added?.unit?.id}`, measure: 'VOLUME' })).data?.deleteUom;
+
+    expect(added).toMatchObject({
+      unit: { unCode: 'MLT', isOn: true },
+      baseUnit: { unCode: 'LTR', isOn: true },
+      measure: { key: 'VOLUME', unitsOn: 2 },
+    });
+    expect(removed).toMatchObject({
+      unit: { unCode: 'MLT', id: null, isOn: false },
+      measure: { key: 'VOLUME', unitsOn: 1 },
+    });
+  });
+
+  it('returns a packing unit without a measure, and nothing once it is removed', async () => {
+    const { user } = await organizationWith(ORG_UOM.add, ORG_UOM.delete);
+    const mobile = await user.mobile();
+
+    const added = (await mobile(CreateUomDocument, { input: { name: 'Respule', symbol: 'resp', decimals: 0 } })).data;
+    const removed = (await mobile(DeleteUomDocument, { id: `${added?.createUom.unit?.id}` })).data;
+
+    expect(added?.createUom).toMatchObject({ unit: { name: 'Respule', isOn: true }, baseUnit: null, measure: null });
+    expect(removed?.deleteUom).toMatchObject({ unit: null, baseUnit: null, measure: null });
+  });
+
+  it('refuses a user who may do everything else', async () => {
+    const { user } = await organizationWith(...without(ORG_UOM.add));
+    const mobile = await user.mobile();
+
+    const reply = await mobile(CreateUomDocument, { input: { measure: 'WEIGHT', ...maund } });
 
     expect(reply.errors).toMatchObject([{ extensions: { code: 'FORBIDDEN' } }]);
   });

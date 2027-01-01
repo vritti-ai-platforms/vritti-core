@@ -3,7 +3,7 @@ import type { ActivityPageQueryDto } from '@commerce/activities/dto/request/acti
 import type { ActivityCalendarResponseDto } from '@commerce/activities/dto/response/activity-calendar-response.dto';
 import type { ActivityPageResponseDto } from '@commerce/activities/dto/response/activity-response.dto';
 import { ActivitiesGatewayService } from '@commerce/activities/services/activities-gateway.service';
-import type { CreateUomDto } from '@commerce/uom/dto/request/create-uom.dto';
+import { type CreateUomDto, NewUomKindValues } from '@commerce/uom/dto/request/create-uom.dto';
 import type { CreateUomMeasureDto } from '@commerce/uom/dto/request/create-uom-measure.dto';
 import type { UpdateUomDto } from '@commerce/uom/dto/request/update-uom.dto';
 import type { UpdateUomMeasureDto } from '@commerce/uom/dto/request/update-uom-measure.dto';
@@ -29,7 +29,15 @@ export class UomGatewayService {
   // Adds a unit of the standard list or of the organization's own
   create(dto: CreateUomDto): Promise<CreateResponseDto<UomResponseDto>> {
     this.logger.log(`uom.create — kind: ${dto.kind}`);
-    return this.nats.send('commerce', 'org.uom.create', dto);
+    const { kind, ...unit } = dto;
+    switch (kind) {
+      case NewUomKindValues.STANDARD:
+        return this.nats.send('commerce', 'org.uom.createFromList', unit);
+      case NewUomKindValues.MEASURE:
+        return this.nats.send('commerce', 'org.uom.createInMeasure', unit);
+      case NewUomKindValues.PACKING:
+        return this.nats.send('commerce', 'org.uom.createPackingUnit', unit);
+    }
   }
 
   // Creates a measure of the organization's own, with its main unit
@@ -94,7 +102,20 @@ export class UomGatewayService {
   // Returns a measure's units, or the packing units
   list(measure?: string): Promise<UomResponseDto[]> {
     this.logger.log(`uom.list — measure: ${measure}`);
-    return this.nats.send('commerce', 'org.uom.list', { measure });
+    return measure
+      ? this.nats.send('commerce', 'org.uom.listMeasureUnits', { measure })
+      : this.nats.send('commerce', 'org.uom.listPackingUnits', {});
+  }
+
+  // Returns what saving a unit reached: the unit, the one it is sized in and its measure
+  async findChange(
+    unit: UomResponseDto,
+  ): Promise<{ unit: UomResponseDto; baseUnit: UomResponseDto | null; measure: UomMeasureResponseDto | null }> {
+    const [baseUnit, measure] = await Promise.all([
+      unit.baseUnitId !== null ? this.findById(unit.baseUnitId) : null,
+      unit.measureId !== null ? this.findMeasureByKey(unit.measureId) : null,
+    ]);
+    return { unit, baseUnit, measure };
   }
 
   // Returns the standard list's measures and the organization's own, narrowed by a search
@@ -113,8 +134,8 @@ export class UomGatewayService {
     return this.activities.findFeatureCalendar('org', userId, CommerceActivityFeatureValues.UOM, query);
   }
 
-  // Removes a unit by ID
-  delete(id: string): Promise<SuccessResponseDto> {
+  // Removes a unit by ID; `data` is a listed unit as it can be added again, or null for an own one
+  delete(id: string): Promise<SuccessResponseDto & { data: UomResponseDto | null }> {
     this.logger.log(`uom.delete — id: ${id}`);
     return this.nats.send('commerce', 'org.uom.delete', { id });
   }

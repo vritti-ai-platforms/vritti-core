@@ -10,7 +10,7 @@ platform :ios, min_ios_version_supported
 
 prepare_react_native_project!
 
-target 'coreapp' do
+target 'vapconnect' do
   config = use_native_modules!
 
   use_react_native!(
@@ -26,7 +26,7 @@ target 'coreapp' do
     )
 
     installer.pods_project.targets.each do |target|
-      next unless ['QuantumUI', 'Pods-coreapp'].include?(target.name)
+      next unless ['QuantumUI', 'Pods-vapconnect'].include?(target.name)
 
       target.build_configurations.each do |build_config|
         build_config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'

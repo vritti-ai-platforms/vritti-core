@@ -1,5 +1,6 @@
 export const AUTH_STATUS_EVENTS = {
   SESSION_REVOKED: 'auth-status.session-revoked',
+  OTHER_SESSIONS_REVOKED: 'auth-status.other-sessions-revoked',
   USER_UPDATED: 'auth-status.user-updated',
   SITE_UPDATED: 'auth-status.site-updated',
   LEGAL_ENTITY_UPDATED: 'auth-status.legal-entity-updated',
@@ -12,6 +13,13 @@ export class SessionRevokedEvent {
   constructor(
     public readonly userId: string,
     public readonly sessionId?: string, // undefined = all sessions for this user
+  ) {}
+}
+
+export class OtherSessionsRevokedEvent {
+  constructor(
+    public readonly userId: string,
+    public readonly keptSessionId: string,
   ) {}
 }
 

@@ -35,6 +35,7 @@ import { AddPropertyDialog } from './forms/AddPropertyDialog';
 import { EditPropertyDialog } from './forms/EditPropertyDialog';
 import { PropertyAllowedNumbersDialog } from './forms/PropertyAllowedNumbersDialog';
 import { PropertyListValuesDialog } from './forms/PropertyListValuesDialog';
+import { PropertiesActivity } from './PropertiesActivity';
 
 const STATUS_OPTIONS = [
   { value: 'true', label: 'Active' },
@@ -226,8 +227,12 @@ export const PropertiesPage = () => {
       <PageHeader
         title="Properties"
         description="What describes your products, defined once: sizes, brands, weights and more. Categories and offerings pick from here."
-        activityTo="activity"
-        activityPermission={ORG_PROPERTIES.activity.view}
+        activity={{
+          title: 'Properties Activity',
+          description: 'Who added, changed and deleted properties and their values',
+          permission: ORG_PROPERTIES.activity.view,
+          content: <PropertiesActivity />,
+        }}
       />
 
       <DataTable

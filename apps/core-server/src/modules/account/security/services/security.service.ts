@@ -3,12 +3,11 @@ import { UserDomainRepository } from '@domain/user/repositories/user.repository'
 import { UserDomainService } from '@domain/user/services/user.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { hashToken } from '@vritti/api-sdk/auth';
 import { hashPassword, verifyPassword } from '@vritti/api-sdk/crypto/password';
 import { BadRequestException, NotFoundException } from '@vritti/api-sdk/exceptions';
 import { pluralize } from '@vritti/api-sdk/pluralize';
 import { SuccessResponseDto } from '@vritti/api-sdk/responses';
-import { AUTH_STATUS_EVENTS, SessionRevokedEvent } from '@/common/events/auth-status.events';
+import { AUTH_STATUS_EVENTS, OtherSessionsRevokedEvent, SessionRevokedEvent } from '@/common/events/auth-status.events';
 import { SessionResponseDto } from '../dto/response/session-response.dto';
 
 @Injectable()
@@ -60,37 +59,26 @@ export class SecurityService {
     return { success: true, message: 'Password changed successfully.' };
   }
 
-  // Returns all active sessions for the user, marking the current one by access token hash
-  async getSessions(userId: string, authorizationHeader: string | undefined): Promise<SessionResponseDto[]> {
-    const rawToken = this.extractBearerToken(authorizationHeader);
-    const currentAccessTokenHash = hashToken(rawToken);
+  // Returns all active sessions for the user, marking the current one
+  async getSessions(userId: string, currentSessionId: string): Promise<SessionResponseDto[]> {
     const sessions = await this.sessionService.getUserSessions(userId);
 
-    const dtos = sessions.map((session) => SessionResponseDto.from(session, currentAccessTokenHash));
+    const dtos = sessions.map((session) => SessionResponseDto.from(session, currentSessionId));
 
     // Current session first
     return dtos.sort((a, b) => (a.isCurrent ? -1 : b.isCurrent ? 1 : 0));
   }
 
   // Revokes a specific session, preventing revocation of the current one
-  async revokeSession(
-    userId: string,
-    sessionId: string,
-    authorizationHeader: string | undefined,
-  ): Promise<SuccessResponseDto> {
-    const rawToken = this.extractBearerToken(authorizationHeader);
-    const currentAccessTokenHash = hashToken(rawToken);
-
-    const sessions = await this.sessionService.getUserSessions(userId);
-    const currentSession = sessions.find((s) => s.accessTokenHash === currentAccessTokenHash);
-
-    if (currentSession?.id === sessionId) {
+  async revokeSession(userId: string, sessionId: string, currentSessionId: string): Promise<SuccessResponseDto> {
+    if (sessionId === currentSessionId) {
       throw new BadRequestException({
         label: 'Cannot Revoke',
         detail: 'You cannot revoke your current session. Use logout instead.',
       });
     }
 
+    const sessions = await this.sessionService.getUserSessions(userId);
     const targetSession = sessions.find((s) => s.id === sessionId);
     if (!targetSession) {
       throw new NotFoundException('The session you are trying to revoke does not exist or has already been revoked.');
@@ -105,33 +93,17 @@ export class SecurityService {
     return { success: true, message: 'Session revoked successfully.' };
   }
 
-  // Revokes all sessions except the current one, emitting a broadcast logout event
-  async revokeAllSessions(userId: string, authorizationHeader: string | undefined): Promise<SuccessResponseDto> {
-    const rawToken = this.extractBearerToken(authorizationHeader);
-    const currentAccessTokenHash = hashToken(rawToken);
+  // Revokes all sessions except the current one, and tells them they are signed out
+  async revokeAllSessions(userId: string, currentSessionId: string): Promise<SuccessResponseDto> {
+    const count = await this.sessionService.deleteAllSessionsExcept(userId, currentSessionId);
 
-    const sessions = await this.sessionService.getUserSessions(userId);
-    const currentSession = sessions.find((s) => s.accessTokenHash === currentAccessTokenHash);
-
-    if (!currentSession) {
-      throw new BadRequestException('Could not identify the current session. Please log in again.');
-    }
-
-    const count = await this.sessionService.deleteAllSessionsExcept(userId, currentSession.id);
-
-    // Emit with no sessionId so SSE pushes logout to all other connections for this user
-    this.eventEmitter.emit(AUTH_STATUS_EVENTS.SESSION_REVOKED, new SessionRevokedEvent(userId));
+    this.eventEmitter.emit(
+      AUTH_STATUS_EVENTS.OTHER_SESSIONS_REVOKED,
+      new OtherSessionsRevokedEvent(userId, currentSessionId),
+    );
 
     this.logger.log(`Revoked ${count} other ${pluralize('session', count)} for user: ${userId}`);
 
     return { success: true, message: `Successfully signed out ${count} other ${pluralize('device', count)}.` };
-  }
-
-  // Extracts the raw token from the Authorization: Bearer header
-  private extractBearerToken(authorizationHeader: string | undefined): string {
-    if (!authorizationHeader?.startsWith('Bearer ')) {
-      throw new BadRequestException('Authorization header is missing or malformed.');
-    }
-    return authorizationHeader.slice(7);
   }
 }

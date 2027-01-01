@@ -4,9 +4,8 @@ import { CardPressable } from '@vritti/quantum-ui-native/CardPressable';
 import { DynamicIcon } from '@vritti/quantum-ui-native/DynamicIcon';
 import { usePushNavigator, useTheme } from '@vritti/quantum-ui-native/hooks';
 import { SectionHeader } from '@vritti/quantum-ui-native/Label';
-import { ListItem } from '@vritti/quantum-ui-native/ListItem';
+import { ListGroup, ListItem } from '@vritti/quantum-ui-native/ListItem';
 import { ScreenContainer } from '@vritti/quantum-ui-native/ScreenContainer';
-import { StaticAlert } from '@vritti/quantum-ui-native/StaticAlert';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { useRef } from 'react';
 import { Alert as NativeAlert, View } from 'react-native';
@@ -16,6 +15,8 @@ import { SiteSwitcher } from './components/SiteSwitcher';
 import { getInitials } from './utils';
 
 type ThemePreferenceValue = 'system' | 'light' | 'dark';
+
+const THEME_LABEL: Record<ThemePreferenceValue, string> = { system: 'System', light: 'Light', dark: 'Dark' };
 
 export const AccountScreen = () => {
   const { user, org, logout } = useAuth();
@@ -52,79 +53,68 @@ export const AccountScreen = () => {
 
   return (
     <ScreenContainer scrollable contentContainerClassName="gap-6 p-4 pb-28">
-      <Card className="items-center gap-4 p-6">
-        <View className="h-14 w-14 items-center justify-center rounded-full bg-primary">
-          <Text className="text-lg font-bold text-primary-foreground">{getInitials(user?.fullName)}</Text>
+      <Card variant="brand" className="flex-row items-center gap-4 p-5">
+        <View className="size-14 items-center justify-center rounded-full border border-primary-foreground/25 bg-primary-foreground/15">
+          <Text className="text-lg font-bold">{getInitials(user?.fullName)}</Text>
         </View>
-        <View className="w-full items-center gap-1">
-          <Text className="text-center text-[17px] font-semibold text-foreground">{user?.fullName ?? 'Account'}</Text>
-          {(org?.name ?? user?.email) ? (
-            <Text className="text-center text-[13px] text-muted-foreground">{org?.name ?? user?.email}</Text>
-          ) : null}
+        <View className="flex-1 gap-0.5">
+          <Text className="text-lg font-semibold" numberOfLines={1}>
+            {user?.fullName}
+          </Text>
+          <Text className="text-sm opacity-80" numberOfLines={1}>
+            {user?.email}
+          </Text>
+          <Text className="text-sm opacity-80" numberOfLines={1}>
+            {org?.name}
+          </Text>
         </View>
       </Card>
 
-      <StaticAlert
-        variant="info"
-        title="Account"
-        description="Manage your profile, security settings, theme preference, and session access from one place."
-      />
-
       <SiteSwitcher />
 
-      <View className="gap-3">
-        <SectionHeader title="Account" />
-        <View className="rounded-xl bg-card">
+      <View className="gap-2">
+        <SectionHeader title="Account" className="px-4" />
+        <ListGroup>
           <ListItem
+            icon={{ sfSymbol: 'person', materialSymbol: 'person' }}
             title="Profile"
-            index={0}
-            total={3}
-            description="View your personal and organization details"
             onPress={() => push('AccountProfile')}
           />
           <ListItem
+            icon={{ sfSymbol: 'lock', materialSymbol: 'lock' }}
             title="Password"
-            index={1}
-            total={3}
-            description="Review password management options"
             onPress={() => push('AccountPassword')}
           />
           <ListItem
+            icon={{ sfSymbol: 'iphone', materialSymbol: 'devices' }}
             title="Sessions"
-            index={2}
-            total={3}
-            description="See active sessions and sign-in activity"
+            description="Where you are signed in"
             onPress={() => push('AccountSessions')}
           />
-        </View>
+        </ListGroup>
       </View>
 
-      <View className="gap-3">
-        <SectionHeader title="Preferences" />
-        <View className="rounded-xl bg-card">
+      <View className="gap-2">
+        <SectionHeader title="Preferences" className="px-4" />
+        <ListGroup>
           <ListItem
-            title="Theme"
-            index={0}
-            total={1}
-            description="Choose system, light, or dark appearance"
+            icon={{ sfSymbol: 'circle.lefthalf.filled', materialSymbol: 'contrast' }}
+            title="Appearance"
+            meta={THEME_LABEL[themePreference]}
             onPress={() => void themeSheetRef.current?.present()}
           />
-        </View>
+        </ListGroup>
       </View>
 
-      <View className="gap-3">
-        <SectionHeader title="Session" />
-        <View className="rounded-xl bg-card">
-          <ListItem
-            title="Logout"
-            description="Sign out of this device and return to the login flow"
-            onPress={handleLogout}
-          />
-        </View>
-        <Text className="text-xs text-muted-foreground">
-          You can always sign back in with your organization and existing credentials.
-        </Text>
-      </View>
+      <ListGroup>
+        <ListItem
+          icon={{ sfSymbol: 'rectangle.portrait.and.arrow.right', materialSymbol: 'logout' }}
+          tone="destructive"
+          title="Sign out"
+          trailing={null}
+          onPress={handleLogout}
+        />
+      </ListGroup>
 
       <BottomSheet ref={themeSheetRef} detents={['auto']} onDismiss={handleThemeSheetDismiss}>
         <View className="gap-5 px-4 pb-8 pt-2">

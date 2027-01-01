@@ -1,118 +1,480 @@
 import { ActivitiesDomainService } from '@domain/activities/services/activities.service';
 import { OfferingVariantsDomainService } from '@domain/offering-variants/services/offering-variants.service';
-import { UomDto } from '@domain/uom/dto/entity/uom.dto';
-import { type CreateOwnUomDto, type CreateUomDto, NewUomKindValues } from '@domain/uom/dto/request/create-uom.dto';
+import { OwnTwinDto, UomDto } from '@domain/uom/dto/entity/uom.dto';
+import type {
+  CreatePackingUomDto,
+  CreateUomFromListDto,
+  CreateUomInMeasureDto,
+} from '@domain/uom/dto/request/create-uom.dto';
 import type { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
-import { type UnitTableSource, UomDomainRepository } from '@domain/uom/repositories/uom.repository';
+import { UomDomainRepository, unitTableColumns } from '@domain/uom/repositories/uom.repository';
 import { UomMeasuresDomainRepository } from '@domain/uom/repositories/uom-measures.repository';
-import { type MeasureRef, measureKeyColumns, measureRefOf } from '@domain/uom/rules/measure-rules';
-import { type OrganizationUnits, planStandardUnit, type StandardUnitPlan } from '@domain/uom/rules/standard-unit-plan';
+import { inLowestTerms, isSameSize } from '@domain/uom/rules/unit-sizes';
 import {
-  assertDecimalsFit,
-  assertNotListed,
-  assertOnlyDecimalsChange,
-  assertSizeCanChange,
-  assertSymbolFree,
-  assertSymbolNotListed,
-  assertUnCodeFree,
-  assertUnitUnused,
-  listUnits,
-  ownTwinIn,
-  requirePackingBase,
-} from '@domain/uom/rules/unit-rules';
-import { assertNoSize, inLowestTerms, isSameSize, requireSize, type UnitSize } from '@domain/uom/rules/unit-sizes';
+  codeOfListedUnitException,
+  decimalsInUseException,
+  otherUnitsNeedItException,
+  ownMeasureCountsDifferentlyException,
+  ownUnitHasAnotherSizeException,
+  symbolInUseException,
+  symbolOfListedUnitException,
+  unitInListException,
+} from '@domain/uom/uom.errors';
 import { Injectable } from '@nestjs/common';
 import { type FieldMap, FilterProcessor } from '@vritti/api-sdk/conditions';
 import type { TableState } from '@vritti/api-sdk/data-table';
 import { PrimaryDatabaseService } from '@vritti/api-sdk/database';
 import { and, asc, desc, sql } from '@vritti/api-sdk/drizzle-orm';
-import { NotFoundException } from '@vritti/api-sdk/exceptions';
+import { ConflictException, NotFoundException, ValidationException } from '@vritti/api-sdk/exceptions';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { UomActivityActionValues, uomActivitySubject } from '@vritti/commerce-activities';
-import { type ActivityRef, changesBetween } from '@vritti/platform/activity';
-import { findStandardUnit, standardUnitsOf, type Uom, type UomMeasure } from '@/db/schema';
-
-// A unit just added, as the activity log tells it
-interface AddedUnit {
-  unit: Uom;
-  measure: UomMeasure | null;
-  baseUnit: Uom | null;
-  // The organization's own unit it was until now
-  tookOver: Uom | undefined;
-}
-
-// Where a new unit of the organization's own goes
-interface UnitPlace {
-  // What is added from the standard list first
-  plan: StandardUnitPlan | null;
-  measure: UomMeasure | null;
-  baseUnit: Uom | null;
-  size: UnitSize;
-}
-
-const SAME_SIZE: UnitSize = { baseUomQty: 1, uomQty: 1 };
+import { changesBetween } from '@vritti/platform/activity';
+import {
+  findStandardMeasure,
+  findStandardUnit,
+  findStandardUnitBySymbol,
+  mainStandardUnitOf,
+  ownTwinOf,
+  standardTwinOf,
+  standardUnitsOf,
+} from '@/db/schema';
 
 @Injectable()
 export class OrgUomService {
+  private static readonly FIELD_MAP: FieldMap = {
+    name: { column: unitTableColumns.name, type: 'string' },
+    symbol: { column: unitTableColumns.symbol, type: 'string' },
+    unCode: { column: unitTableColumns.unCode, type: 'string' },
+    isOn: { column: unitTableColumns.isOn, type: 'boolean' },
+    isStandard: { column: unitTableColumns.isStandard, type: 'boolean' },
+    size: { column: unitTableColumns.size, type: 'number' },
+    decimals: { column: unitTableColumns.decimals, type: 'number' },
+  };
+
+  private static readonly SEARCH_FIELD_MAP: FieldMap = {
+    name: OrgUomService.FIELD_MAP.name,
+    symbol: OrgUomService.FIELD_MAP.symbol,
+    unCode: OrgUomService.FIELD_MAP.unCode,
+  };
+
+  // The list's own order, own units last
+  private static readonly DEFAULT_ORDER = [
+    sql`${unitTableColumns.position} asc nulls last`,
+    desc(unitTableColumns.isMain),
+    asc(unitTableColumns.name),
+  ];
+
   constructor(
     private readonly database: PrimaryDatabaseService,
     private readonly unitsRepository: UomDomainRepository,
     private readonly measuresRepository: UomMeasuresDomainRepository,
-    private readonly variants: OfferingVariantsDomainService,
+    private readonly variantsService: OfferingVariantsDomainService,
     private readonly activitiesService: ActivitiesDomainService,
   ) {}
 
-  // Adds a unit of the standard list or of the organization's own, as the user
-  create(dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
-    return dto.kind === NewUomKindValues.STANDARD ? this.addStandard(dto.unCode) : this.addOwn(dto);
+  // Adds a unit of the standard list, such as gram, with its measure (Weight) and the unit it is sized in (kilogram) when
+  // they are not there yet. What the organization made itself under the same name becomes the standard one
+  async createFromList({ unCode }: CreateUomFromListDto): Promise<CreateResponseDto<UomDto>> {
+    const listed = findStandardUnit(unCode);
+    if (!listed) throw new NotFoundException('This unit is not in the standard list.');
+    const listedMain = mainStandardUnitOf(listed);
+    const listedMeasure = listed.measureCode !== null ? findStandardMeasure(listed.measureCode) : undefined;
+
+    // Read
+    const [{ measure, mainUnit: measureMain }, found] = await Promise.all([
+      listedMeasure
+        ? this.measuresRepository.findWithMainUnit(listedMeasure.code)
+        : { measure: undefined, mainUnit: undefined },
+      this.unitsRepository.findLike(listedMain ? [listedMain, listed] : [listed]),
+    ]);
+
+    // Already there: return it as it is
+    const existing = found.find((unit) => unit.isStandard && unit.unCode === listed.unCode);
+    if (existing) return { success: true, message: `${listed.name} added.`, data: await this.findById(existing.id) };
+
+    // The organization's own unit that is the same one, and the unit both are sized in
+    const ownUnits = found.filter(
+      (unit) => !unit.isStandard && unit.measureId === (listedMeasure ? measure?.id : null),
+    );
+    const ownUnit = ownTwinOf(ownUnits, listed);
+    const mainUnit =
+      listedMain &&
+      (found.find((unit) => unit.isStandard && unit.unCode === listedMain.unCode) ?? ownTwinOf(ownUnits, listedMain));
+
+    // Check the measure
+    if (listedMeasure && measure && measureMain && !measureMain.isStandard) {
+      const [listedFirst] = listedMeasure.units;
+      if (standardTwinOf(listedMeasure.units, measureMain)?.unCode !== listedFirst.unCode) {
+        throw ownMeasureCountsDifferentlyException(measure, measureMain, listedFirst);
+      }
+    }
+
+    // Check the main unit, when it has to be added too
+    if (listedMain && !mainUnit?.isStandard) {
+      if (mainUnit && (mainUnit.baseUnitId !== null || !isSameSize(mainUnit, listedMain))) {
+        throw ownUnitHasAnotherSizeException(mainUnit);
+      }
+      const sameSymbol = found.find((unit) => unit.symbol === listedMain.symbol && unit.id !== mainUnit?.id);
+      if (sameSymbol) throw symbolInUseException(listedMain.symbol, sameSymbol.name);
+    }
+
+    // Check the unit itself
+    if (ownUnit) {
+      const isSizedInMain = ownUnit.baseUnitId === (listedMain ? mainUnit?.id : null);
+      if (!isSizedInMain || ownUnit.baseOffset !== listed.baseOffset || !isSameSize(ownUnit, listed)) {
+        throw ownUnitHasAnotherSizeException(ownUnit);
+      }
+    }
+    const sameSymbol = found.find((unit) => unit.symbol === listed.symbol && unit.id !== ownUnit?.id);
+    if (sameSymbol) throw symbolInUseException(listed.symbol, sameSymbol.name);
+
+    const { unit, main } = await this.database.runInTransaction(async () => {
+      // Save the measure: the organization's own of that name becomes the standard one, and one not there yet is added
+      const keptMeasure =
+        listedMeasure && measure?.standardCode === null
+          ? await this.measuresRepository.update(measure.id, {
+              standardCode: listedMeasure.code,
+              name: listedMeasure.name,
+            })
+          : measure;
+      const savedMeasure =
+        keptMeasure ??
+        (listedMeasure &&
+          (await this.measuresRepository.create({ standardCode: listedMeasure.code, name: listedMeasure.name })));
+
+      // Save its main unit, the same way
+      const keptMain =
+        listedMain && mainUnit && !mainUnit.isStandard
+          ? await this.unitsRepository.update(mainUnit.id, {
+              name: listedMain.name,
+              symbol: listedMain.symbol,
+              unCode: listedMain.unCode,
+              isStandard: true,
+            })
+          : mainUnit;
+      const main =
+        keptMain ??
+        (listedMain &&
+          (await this.unitsRepository.create({ ...listedMain, isStandard: true, measureId: savedMeasure?.id })));
+      if (main && mainUnit && (main.name !== mainUnit.name || main.symbol !== mainUnit.symbol)) {
+        await this.variantsService.refreshFacetsUsingUnit(main.id);
+      }
+      const isMainAdded = main !== mainUnit;
+
+      // Save the unit
+      const { name, symbol } = listed;
+      const unit = ownUnit
+        ? await this.unitsRepository.update(ownUnit.id, { name, symbol, unCode, isStandard: true })
+        : await this.unitsRepository.create({
+            ...listed,
+            isStandard: true,
+            measureId: savedMeasure?.id,
+            baseUnitId: main?.id,
+          });
+      if (ownUnit && (ownUnit.name !== name || ownUnit.symbol !== symbol)) {
+        await this.variantsService.refreshFacetsUsingUnit(unit.id);
+      }
+
+      // Record what was added
+      const measureRef = savedMeasure ? { id: savedMeasure.id, name: savedMeasure.name } : null;
+      await this.activitiesService.recordMany([
+        ...(main && isMainAdded
+          ? [
+              {
+                subject: uomActivitySubject(main.id),
+                entry: {
+                  action: UomActivityActionValues.ADDED,
+                  params: {
+                    measure: measureRef,
+                    baseUnit: null,
+                    baseUomQty: main.baseUomQty,
+                    uomQty: main.uomQty,
+                    tookOver: mainUnit ? `${mainUnit.name} (${mainUnit.symbol})` : null,
+                  },
+                },
+              },
+            ]
+          : []),
+        {
+          subject: uomActivitySubject(unit.id),
+          entry: {
+            action: UomActivityActionValues.ADDED,
+            params: {
+              measure: measureRef,
+              baseUnit: main ? { id: main.id, name: `${main.name} (${main.symbol})` } : null,
+              baseUomQty: unit.baseUomQty,
+              uomQty: unit.uomQty,
+              tookOver: ownUnit ? `${ownUnit.name} (${ownUnit.symbol})` : null,
+            },
+          },
+        },
+      ]);
+      return { unit, main };
+    });
+
+    return {
+      success: true,
+      message: `${unit.name} added.`,
+      data: ownUnit ? await this.findById(unit.id) : UomDto.fromOwned(unit, main ? main.symbol : null, false),
+    };
   }
 
-  // Updates a unit, as the user; a new name or symbol reaches the variants showing a number in the unit
+  // Adds a unit of the organization's own to a measure, such as a maund of 40 kg. A standard measure is added first, with
+  // its main unit, when it is not there yet; the first unit of an own measure becomes its main unit
+  async createInMeasure(dto: CreateUomInMeasureDto): Promise<CreateResponseDto<UomDto>> {
+    const { measure: key, name, symbol, unCode, decimals, baseUomQty, uomQty } = dto;
+
+    // Read
+    const symbols = [symbol, ...(findStandardMeasure(key)?.units.slice(0, 1) ?? []).map((unit) => unit.symbol)];
+    const [{ measure, mainUnit }, sameSymbols] = await Promise.all([
+      this.measuresRepository.findWithMainUnit(key),
+      this.unitsRepository.query.findMany({ where: { symbol: { in: symbols } } }),
+    ]);
+    const listedMeasure = findStandardMeasure(measure?.standardCode ?? key);
+    const listedMain = listedMeasure?.units[0];
+    if (!measure && !listedMeasure) throw new NotFoundException('Measure not found.');
+
+    // Check the name, symbol and code
+    const sameListed = listedMeasure && standardTwinOf(listedMeasure.units, { name, symbol });
+    if (sameListed) throw unitInListException(sameListed, sameListed.symbol === symbol ? 'symbol' : 'name');
+    const listedSymbol = findStandardUnitBySymbol(symbol);
+    if (listedSymbol) throw symbolOfListedUnitException(listedSymbol);
+    const sameSymbol = sameSymbols.find((unit) => unit.symbol === symbol);
+    if (sameSymbol) throw symbolInUseException(symbol, sameSymbol.name);
+    const listedCode = unCode ? findStandardUnit(unCode) : undefined;
+    if (listedCode) throw codeOfListedUnitException(listedCode);
+
+    // Check the standard main unit, when it has to be added too
+    if (listedMeasure && listedMain && !mainUnit?.isStandard) {
+      if (measure && mainUnit && standardTwinOf(listedMeasure.units, mainUnit)?.unCode !== listedMain.unCode) {
+        throw ownMeasureCountsDifferentlyException(measure, mainUnit, listedMain);
+      }
+      const sameMainSymbol = sameSymbols.find((unit) => unit.symbol === listedMain.symbol && unit.id !== mainUnit?.id);
+      if (sameMainSymbol) throw symbolInUseException(listedMain.symbol, sameMainSymbol.name);
+    }
+
+    // Check the size: every unit but the first one of a measure needs it
+    const sizedIn = listedMain ?? mainUnit;
+    if (sizedIn && (baseUomQty === undefined || uomQty === undefined)) {
+      throw new ValidationException({
+        detail: `Say how many ${sizedIn.symbol} it comes to.`,
+        errors: [{ field: baseUomQty === undefined ? 'baseUomQty' : 'uomQty', message: 'Size is required' }],
+      });
+    }
+    if (!sizedIn && (baseUomQty !== undefined || uomQty !== undefined)) {
+      throw new ValidationException({
+        detail: `${name} is the first unit of ${measure?.name}, so the others are sized in it. It takes no size itself.`,
+        errors: [{ field: 'baseUomQty', message: 'The first unit takes no size' }],
+      });
+    }
+    const size = baseUomQty !== undefined && uomQty !== undefined ? inLowestTerms({ baseUomQty, uomQty }) : undefined;
+
+    return this.database.runInTransaction(async () => {
+      // Save the measure: the organization's own of that name becomes the standard one, and one not there yet is added
+      const keptMeasure =
+        listedMeasure && measure?.standardCode === null
+          ? await this.measuresRepository.update(measure.id, {
+              standardCode: listedMeasure.code,
+              name: listedMeasure.name,
+            })
+          : measure;
+      const savedMeasure =
+        keptMeasure ??
+        (listedMeasure &&
+          (await this.measuresRepository.create({ standardCode: listedMeasure.code, name: listedMeasure.name })));
+
+      // Save its main unit, the same way
+      const keptMain =
+        listedMain && mainUnit && !mainUnit.isStandard
+          ? await this.unitsRepository.update(mainUnit.id, {
+              name: listedMain.name,
+              symbol: listedMain.symbol,
+              unCode: listedMain.unCode,
+              isStandard: true,
+            })
+          : mainUnit;
+      const main =
+        keptMain ??
+        (listedMain &&
+          (await this.unitsRepository.create({ ...listedMain, isStandard: true, measureId: savedMeasure?.id })));
+      if (main && mainUnit && (main.name !== mainUnit.name || main.symbol !== mainUnit.symbol)) {
+        await this.variantsService.refreshFacetsUsingUnit(main.id);
+      }
+      const isMainAdded = main !== mainUnit;
+
+      // Save the unit
+      const unit = await this.unitsRepository.create({
+        name,
+        symbol,
+        unCode,
+        decimals,
+        ...size,
+        measureId: savedMeasure?.id,
+        baseUnitId: main?.id,
+      });
+
+      // Record what was added
+      const measureRef = savedMeasure ? { id: savedMeasure.id, name: savedMeasure.name } : null;
+      await this.activitiesService.recordMany([
+        ...(main && isMainAdded
+          ? [
+              {
+                subject: uomActivitySubject(main.id),
+                entry: {
+                  action: UomActivityActionValues.ADDED,
+                  params: {
+                    measure: measureRef,
+                    baseUnit: null,
+                    baseUomQty: main.baseUomQty,
+                    uomQty: main.uomQty,
+                    tookOver: mainUnit ? `${mainUnit.name} (${mainUnit.symbol})` : null,
+                  },
+                },
+              },
+            ]
+          : []),
+        {
+          subject: uomActivitySubject(unit.id),
+          entry: {
+            action: UomActivityActionValues.ADDED,
+            params: {
+              measure: measureRef,
+              baseUnit: main ? { id: main.id, name: `${main.name} (${main.symbol})` } : null,
+              baseUomQty: unit.baseUomQty,
+              uomQty: unit.uomQty,
+              tookOver: null,
+            },
+          },
+        },
+      ]);
+      return {
+        success: true,
+        message: `${unit.name} (${unit.symbol}) added.`,
+        data: UomDto.fromOwned(unit, main ? main.symbol : null, false),
+      };
+    });
+  }
+
+  // Adds a packing unit of the organization's own, such as a crate, or a fixed number of another one, such as a score of
+  // 20 pieces
+  async createPackingUnit(dto: CreatePackingUomDto): Promise<CreateResponseDto<UomDto>> {
+    const { name, symbol, unCode, decimals, size } = dto;
+
+    // Read
+    const [sameSymbol, baseUnit] = await Promise.all([
+      this.unitsRepository.query.findFirst({ columns: { name: true }, where: { symbol } }),
+      size ? this.unitsRepository.query.findFirst({ where: { id: size.baseUnitId } }) : undefined,
+    ]);
+
+    // Check the name, symbol and code
+    const sameListed = standardTwinOf(standardUnitsOf(null), { name, symbol });
+    if (sameListed) throw unitInListException(sameListed, sameListed.symbol === symbol ? 'symbol' : 'name');
+    const listedSymbol = findStandardUnitBySymbol(symbol);
+    if (listedSymbol) throw symbolOfListedUnitException(listedSymbol);
+    if (sameSymbol) throw symbolInUseException(symbol, sameSymbol.name);
+    const listedCode = unCode ? findStandardUnit(unCode) : undefined;
+    if (listedCode) throw codeOfListedUnitException(listedCode);
+
+    // Check the unit it counts in: a score can count in pieces, and nothing can count in scores
+    if (size && (!baseUnit || baseUnit.measureId !== null || baseUnit.baseUnitId !== null)) {
+      throw new ValidationException({
+        detail: 'Pick a packing unit that is not itself a number of another one.',
+        errors: [{ field: 'baseUnitId', message: 'Pick a packing unit of no fixed size' }],
+      });
+    }
+
+    return this.database.runInTransaction(async () => {
+      const unit = await this.unitsRepository.create({
+        name,
+        symbol,
+        unCode,
+        decimals,
+        baseUnitId: baseUnit?.id,
+        ...(size && inLowestTerms(size)),
+      });
+      await this.activitiesService.record(uomActivitySubject(unit.id), {
+        action: UomActivityActionValues.ADDED,
+        params: {
+          measure: null,
+          baseUnit: baseUnit ? { id: baseUnit.id, name: `${baseUnit.name} (${baseUnit.symbol})` } : null,
+          baseUomQty: unit.baseUomQty,
+          uomQty: unit.uomQty,
+          tookOver: null,
+        },
+      });
+      return {
+        success: true,
+        message: `${unit.name} (${unit.symbol}) added.`,
+        data: UomDto.fromOwned(unit, baseUnit ? baseUnit.symbol : null, false),
+      };
+    });
+  }
+
+  // Updates a unit; a new name or symbol reaches the variants showing a number in the unit
   async update({ id, ...data }: UpdateUomDto): Promise<SuccessResponseDto> {
+    // Read
     const [unit, sameSymbol] = await Promise.all([
       this.unitsRepository.query.findFirst({ where: { id }, with: { measure: true } }),
-      data.symbol === undefined
-        ? undefined
-        : this.unitsRepository.query.findFirst({ columns: { id: true, name: true }, where: { symbol: data.symbol } }),
+      data.symbol !== undefined
+        ? this.unitsRepository.query.findFirst({ columns: { name: true }, where: { symbol: data.symbol } })
+        : undefined,
     ]);
     if (!unit) throw new NotFoundException('Unit of measure not found.');
-    const { decimals, ...more } = data;
-    assertOnlyDecimalsChange(
-      unit,
-      Object.values(more).some((value) => value !== undefined),
-    );
+    const { name = unit.name, symbol = unit.symbol, unCode, decimals = unit.decimals } = data;
+    const isRenamed = name !== unit.name || symbol !== unit.symbol;
 
-    const size: UnitSize =
-      unit.baseUnitId === null
-        ? unit
-        : { baseUomQty: data.baseUomQty ?? unit.baseUomQty, uomQty: data.uomQty ?? unit.uomQty };
-    const sizeChanges = !isSameSize(size, unit);
-    if (sizeChanges) assertSizeCanChange(unit, await this.unitsRepository.isReferenced(id));
+    // Check: a unit of the standard list changes nothing but its decimals
+    const { decimals: _decimals, ...otherFields } = data;
+    if (unit.isStandard && Object.values(otherFields).some((value) => value !== undefined)) {
+      throw new ConflictException({
+        label: 'Standard Unit',
+        detail: `${unit.name} comes from the standard list; only its decimals can change.`,
+      });
+    }
 
-    const { name = unit.name, symbol = unit.symbol } = data;
-    if (name !== unit.name || symbol !== unit.symbol) {
-      const ref = unit.measure && measureRefOf(unit.measure.id, unit.measure);
-      assertNotListed(ref === null ? null : (ref.standard ?? undefined), { name, symbol });
+    // Check the size: a main unit has none to change, and a unit in use keeps its size
+    const { baseUomQty = unit.baseUomQty, uomQty = unit.uomQty } = unit.baseUnitId !== null ? data : {};
+    const isResized = !isSameSize({ baseUomQty, uomQty }, unit);
+    if (isResized && (await this.unitsRepository.isReferenced(id))) {
+      throw new ConflictException({
+        label: 'Unit In Use',
+        detail: `${unit.symbol} is already used, so its size can't change: that would change what the recorded quantities mean. Add a new unit instead.`,
+        errors: [{ field: 'baseUomQty', message: `${unit.symbol} is in use` }],
+      });
+    }
+
+    // Check the name, symbol and code. A measure of the organization's own has no list to repeat
+    if (isRenamed && (!unit.measure || unit.measure.standardCode !== null)) {
+      const sameListed = standardTwinOf(standardUnitsOf(unit.measure ? unit.measure.standardCode : null), {
+        name,
+        symbol,
+      });
+      if (sameListed) throw unitInListException(sameListed, sameListed.symbol === symbol ? 'symbol' : 'name');
     }
     if (symbol !== unit.symbol) {
-      assertSymbolNotListed(symbol);
-      assertSymbolFree(symbol, sameSymbol);
+      const listedSymbol = findStandardUnitBySymbol(symbol);
+      if (listedSymbol) throw symbolOfListedUnitException(listedSymbol);
+      if (sameSymbol) throw symbolInUseException(symbol, sameSymbol.name);
     }
-    if (data.unCode) assertUnCodeFree(data.unCode);
-    if (decimals !== undefined && decimals < unit.decimals) {
+    const listedCode = unCode ? findStandardUnit(unCode) : undefined;
+    if (listedCode) throw codeOfListedUnitException(listedCode);
+
+    // Check fewer decimals: every recorded quantity still has to fit
+    if (decimals < unit.decimals) {
       const [places, itemNames] = await Promise.all([
         this.unitsRepository.findPlacesOverDecimals(id, decimals),
         this.unitsRepository.findItemsNeedingDecimals(id, decimals),
       ]);
-      assertDecimalsFit(unit, places, itemNames);
+      if (places.length > 0 || itemNames.length > 0) throw decimalsInUseException(unit, places, itemNames);
     }
 
-    const next = { name, symbol, unCode: data.unCode, decimals, ...(sizeChanges && inLowestTerms(size)) };
-    const changes = changesBetween(OrgUomService.fields(unit), next);
+    // Save, unless nothing changes
+    const next = { name, symbol, unCode, decimals, ...(isResized && inLowestTerms({ baseUomQty, uomQty })) };
+    const changes = changesBetween<keyof typeof next>(unit, next);
     if (changes.length > 0) {
       await this.database.runInTransaction(async () => {
         await this.unitsRepository.update(id, next);
-        if (name !== unit.name || symbol !== unit.symbol) await this.variants.refreshFacetsUsingUnit(id);
+        if (isRenamed) await this.variantsService.refreshFacetsUsingUnit(id);
         await this.activitiesService.record(uomActivitySubject(id), {
           action: UomActivityActionValues.CHANGED,
           params: {},
@@ -121,20 +483,6 @@ export class OrgUomService {
       });
     }
     return { success: true, message: `${name} updated.` };
-  }
-
-  // Returns the organization's row of a measure named by its key, adding a standard one with its main unit first
-  async addMeasure(key: string): Promise<UomMeasure> {
-    const organization = await this.readOrganization();
-    const ref = OrgUomService.measureIn(organization, key);
-    if (ref.standard === null) return ref.row;
-    const plan = planStandardUnit(ref.standard.units[0], organization);
-    if (ref.row && plan.units.length === 0) return ref.row;
-    return this.database.runInTransaction(async () => {
-      const { measure, added } = await this.savePlan(plan);
-      await this.recordAdded(added);
-      return measure as UomMeasure;
-    });
   }
 
   // Finds a unit by ID
@@ -146,28 +494,93 @@ export class OrgUomService {
 
   // Returns a page of a measure's units for the data table: those the organization has and those it can add
   async findMeasureUnitsForTable(key: string, state: TableState): Promise<{ result: UomDto[]; count: number }> {
-    return this.findUnitsForTable(await this.findMeasure(key), state);
+    const measure = await this.measuresRepository.findByKey(key);
+    const listedMeasure = findStandardMeasure(measure?.standardCode ?? key);
+    if (!measure && !listedMeasure) throw new NotFoundException('Measure not found.');
+
+    const listed = listedMeasure ? listedMeasure.units : [];
+    const { limit = 20, offset = 0 } = state.pagination;
+    const [{ result, count }, units] = await Promise.all([
+      this.unitsRepository.findForTable(
+        { listed, measureId: measure?.id },
+        {
+          where: and(
+            FilterProcessor.buildWhere(state.filters, OrgUomService.FIELD_MAP),
+            FilterProcessor.buildSearch(state.search, OrgUomService.SEARCH_FIELD_MAP),
+          ),
+          orderBy: [
+            ...FilterProcessor.buildOrderBy(state.sort, OrgUomService.FIELD_MAP),
+            ...OrgUomService.DEFAULT_ORDER,
+          ],
+          limit,
+          offset,
+        },
+      ),
+      measure ? this.unitsRepository.query.findMany({ where: { measureId: measure.id } }) : [],
+    ]);
+    return {
+      // A listed unit not added yet shows the organization's own unit that repeats it
+      result: result.map((row) => {
+        const notAdded = row.isOn ? undefined : listed.find((unit) => unit.unCode === row.unCode);
+        return UomDto.fromTableRow(row, notAdded ? OwnTwinDto.from(notAdded, units) : null);
+      }),
+      count,
+    };
   }
 
   // Returns a page of the packing units for the data table: those the organization has and those it can add
-  findPackingUnitsForTable(state: TableState): Promise<{ result: UomDto[]; count: number }> {
-    return this.findUnitsForTable(null, state);
+  async findPackingUnitsForTable(state: TableState): Promise<{ result: UomDto[]; count: number }> {
+    const listed = standardUnitsOf(null);
+    const { limit = 20, offset = 0 } = state.pagination;
+    const [{ result, count }, units] = await Promise.all([
+      this.unitsRepository.findForTable(
+        { listed, measureId: null },
+        {
+          where: and(
+            FilterProcessor.buildWhere(state.filters, OrgUomService.FIELD_MAP),
+            FilterProcessor.buildSearch(state.search, OrgUomService.SEARCH_FIELD_MAP),
+          ),
+          orderBy: [
+            ...FilterProcessor.buildOrderBy(state.sort, OrgUomService.FIELD_MAP),
+            ...OrgUomService.DEFAULT_ORDER,
+          ],
+          limit,
+          offset,
+        },
+      ),
+      this.unitsRepository.query.findMany({ where: { measureId: { isNull: true } } }),
+    ]);
+    return {
+      // A listed unit not added yet shows the organization's own unit that repeats it
+      result: result.map((row) => {
+        const notAdded = row.isOn ? undefined : listed.find((unit) => unit.unCode === row.unCode);
+        return UomDto.fromTableRow(row, notAdded ? OwnTwinDto.from(notAdded, units) : null);
+      }),
+      count,
+    };
   }
 
-  // Returns a measure's units, or the packing units when no measure is named: those the organization has and those of the
-  // standard list it can add
-  async list(key: string | undefined): Promise<UomDto[]> {
-    if (key === undefined) {
-      return listUnits(standardUnitsOf(null), await this.unitsRepository.findWithUse({ measureId: null }));
-    }
-    const { standard, row } = await this.findMeasure(key);
-    const rows = row ? await this.unitsRepository.findWithUse({ measureId: row.id }) : [];
-    return listUnits(standard ? standard.units : [], rows);
+  // Returns a measure's units: those of the standard list, added or not, then the organization's own
+  async listMeasureUnits(key: string): Promise<UomDto[]> {
+    const measure = await this.measuresRepository.findByKey(key);
+    const listedMeasure = findStandardMeasure(measure?.standardCode ?? key);
+    if (!measure && !listedMeasure) throw new NotFoundException('Measure not found.');
+
+    const added = measure ? await this.unitsRepository.findWithUse({ measureId: measure.id }) : [];
+    return UomDto.listFrom(listedMeasure ? listedMeasure.units : [], added);
   }
 
-  // Removes a unit nothing uses, and its standard measure with its last unit, as the user
-  async delete(id: string): Promise<SuccessResponseDto> {
-    const [[found], derived] = await Promise.all([
+  // Returns the packing units: those of the standard list, added or not, then the organization's own
+  async listPackingUnits(): Promise<UomDto[]> {
+    const added = await this.unitsRepository.findWithUse({ measureId: null });
+    return UomDto.listFrom(standardUnitsOf(null), added);
+  }
+
+  // Removes a unit nothing uses, and its standard measure with its last unit. Returns a unit of the standard list as it can
+  // be added again, and null for the organization's own, which is gone
+  async delete(id: string): Promise<SuccessResponseDto & { data: UomDto | null }> {
+    // Read
+    const [[found], sizedInIt] = await Promise.all([
       this.unitsRepository.findWithUse({ id }),
       this.unitsRepository.query.findMany({
         columns: { symbol: true },
@@ -177,11 +590,22 @@ export class OrgUomService {
     ]);
     if (!found) throw new NotFoundException('Unit of measure not found.');
     const { unit, isUsed } = found;
-    assertUnitUnused(
-      unit,
-      isUsed,
-      derived.map(({ symbol }) => symbol),
-    );
+
+    // Check
+    if (sizedInIt.length > 0) {
+      throw otherUnitsNeedItException(
+        unit,
+        sizedInIt.map(({ symbol }) => symbol),
+      );
+    }
+    if (isUsed) {
+      throw new ConflictException({
+        label: 'Unit In Use',
+        detail: `${unit.name} is already used by items, prices or documents, so it can't be removed.`,
+      });
+    }
+
+    // Save
     await this.database.runInTransaction(async () => {
       await this.activitiesService.record(uomActivitySubject(id), {
         action: UomActivityActionValues.REMOVED,
@@ -193,219 +617,11 @@ export class OrgUomService {
         await this.measuresRepository.deleteStandardIfEmpty(unit.measureId);
       }
     });
-    return { success: true, message: `${unit.name} removed.` };
-  }
-
-  // Adds a unit of the standard list, with the unit it is sized in; one already there is returned as it is
-  private async addStandard(unCode: string): Promise<CreateResponseDto<UomDto>> {
-    const standard = findStandardUnit(unCode);
-    if (!standard) throw new NotFoundException('This unit is not in the standard list.');
-    const organization = await this.readOrganization();
-    const plan = planStandardUnit(standard, organization);
-    const response = { success: true, message: `${standard.name} added.` };
-    const existing = organization.units.find((unit) => unit.isStandard && unit.unCode === unCode);
-    if (existing) return { ...response, data: await this.findById(existing.id) };
-
-    const added = await this.database.runInTransaction(async () => {
-      const saved = await this.savePlan(plan);
-      await this.recordAdded(saved.added);
-      return saved.added;
-    });
-    const { unit, baseUnit, tookOver } = added[added.length - 1];
-    // Only a unit that was the organization's own can be used already
-    if (tookOver) return { ...response, data: await this.findById(unit.id) };
-    return { ...response, data: UomDto.fromOwned(unit, baseUnit?.symbol ?? null, false) };
-  }
-
-  // Adds a unit of the organization's own, with the standard unit it is sized in when that is not there yet
-  private async addOwn(dto: CreateOwnUomDto): Promise<CreateResponseDto<UomDto>> {
-    const { name, symbol, unCode, decimals } = dto;
-    const organization = await this.readOrganization();
-    const ref = dto.kind === NewUomKindValues.MEASURE ? OrgUomService.measureIn(organization, dto.measure) : null;
-    assertNotListed(ref === null ? null : (ref.standard ?? undefined), dto);
-    assertSymbolNotListed(symbol);
-    assertSymbolFree(
-      symbol,
-      organization.units.find((unit) => unit.symbol === symbol),
-    );
-    assertUnCodeFree(unCode);
-    const place = OrgUomService.placeOf(dto, ref, organization);
-
-    return this.database.runInTransaction(async () => {
-      const saved = place.plan ? await this.savePlan(place.plan) : { ...place, main: place.baseUnit, added: [] };
-      const { measure, main: baseUnit, added } = saved;
-      const unit = await this.unitsRepository.create({
-        name,
-        symbol,
-        unCode,
-        decimals,
-        measureId: measure?.id,
-        baseUnitId: baseUnit?.id,
-        ...place.size,
-      });
-      await this.recordAdded([...added, { unit, measure, baseUnit, tookOver: undefined }]);
-      return {
-        success: true,
-        message: `${unit.name} (${unit.symbol}) added.`,
-        data: UomDto.fromOwned(unit, baseUnit?.symbol ?? null, false),
-      };
-    });
-  }
-
-  // Writes what a plan adds: the measure, then its main unit, then the unit asked for
-  private async savePlan(
-    plan: StandardUnitPlan,
-  ): Promise<{ measure: UomMeasure | null; main: Uom | null; added: AddedUnit[] }> {
-    const measure = plan.measure && (await this.saveStandardMeasure(plan.measure));
-    let main = plan.main ?? null;
-    const added: AddedUnit[] = [];
-    for (const { standard, twin } of plan.units) {
-      const { unCode, name, symbol, baseUomQty, uomQty, baseOffset, decimals } = standard;
-      const baseUnit = standard.isMain ? null : main;
-      const unit = twin
-        ? await this.unitsRepository.update(twin.id, { name, symbol, unCode, isStandard: true })
-        : await this.unitsRepository.create({
-            ...{ name, symbol, unCode, isStandard: true, baseUomQty, uomQty, baseOffset, decimals },
-            measureId: measure?.id,
-            baseUnitId: baseUnit?.id,
-          });
-      if (twin && (twin.name !== name || twin.symbol !== symbol)) await this.variants.refreshFacetsUsingUnit(unit.id);
-      if (standard.isMain) main = unit;
-      added.push({ unit, measure, baseUnit, tookOver: twin });
-    }
-    return { measure, main, added };
-  }
-
-  // Adds a standard measure's row, or makes the organization's own measure of that name the standard one
-  private async saveStandardMeasure({ entry, row }: NonNullable<StandardUnitPlan['measure']>): Promise<UomMeasure> {
-    const fields = { standardCode: entry.code, name: entry.name };
-    if (!row) return this.measuresRepository.create(fields);
-    return row.standardCode === entry.code ? row : this.measuresRepository.update(row.id, fields);
-  }
-
-  private recordAdded(added: AddedUnit[]): Promise<void> {
-    return this.activitiesService.recordMany(
-      added.map(({ unit, measure, baseUnit, tookOver }) => ({
-        subject: uomActivitySubject(unit.id),
-        entry: {
-          action: UomActivityActionValues.ADDED,
-          params: {
-            dimension: measure && { id: measure.id, name: measure.name },
-            baseUnit: baseUnit && OrgUomService.unitRef(baseUnit),
-            baseUomQty: unit.baseUomQty,
-            uomQty: unit.uomQty,
-            tookOver: tookOver ? OrgUomService.unitRef(tookOver).name : null,
-          },
-        },
-      })),
-    );
-  }
-
-  // Reads every unit and measure of the organization, a few dozen rows, for the rules to look through
-  private async readOrganization(): Promise<OrganizationUnits> {
-    const [units, measures] = await Promise.all([
-      this.unitsRepository.query.findMany(),
-      this.measuresRepository.query.findMany(),
-    ]);
-    return { units, measures };
-  }
-
-  private async findMeasure(key: string): Promise<MeasureRef<UomMeasure>> {
-    return measureRefOf(key, await this.measuresRepository.query.findFirst({ where: measureKeyColumns(key) }));
-  }
-
-  // Pages through a measure's units, or the packing units, in the list's own order unless sorted, own units last
-  private async findUnitsForTable(
-    ref: MeasureRef<UomMeasure> | null,
-    state: TableState,
-  ): Promise<{ result: UomDto[]; count: number }> {
-    const listed = ref ? (ref.standard ? ref.standard.units : []) : standardUnitsOf(null);
-    const measureId = ref ? ref.row?.id : null;
-    const source = this.unitsRepository.unitTableSource(listed, measureId);
-    const fieldMap = OrgUomService.tableFields(source);
-    const { limit = 20, offset = 0 } = state.pagination;
-    const sorted = FilterProcessor.buildOrderBy(state.sort, fieldMap);
-    const [{ result, count }, units] = await Promise.all([
-      this.unitsRepository.findForTable(source, {
-        where: and(
-          FilterProcessor.buildWhere(state.filters, fieldMap),
-          FilterProcessor.buildSearch(state.search, OrgUomService.searchFields(source)),
-        ),
-        orderBy: [...sorted, sql`${source.position} asc nulls last`, desc(source.isMain), asc(source.name)],
-        limit,
-        offset,
-      }),
-      measureId === undefined
-        ? []
-        : this.unitsRepository.query.findMany({ where: { measureId: measureId ?? { isNull: true } } }),
-    ]);
+    const listed = unit.isStandard && unit.unCode !== null ? findStandardUnit(unit.unCode) : undefined;
     return {
-      result: result.map((row) => {
-        const standard = row.isOn ? undefined : listed.find((unit) => unit.unCode === row.unCode);
-        return UomDto.fromTableRow(row, standard ? ownTwinIn(units, standard) : null);
-      }),
-      count,
-    };
-  }
-
-  // Works out what a new own unit is sized in: its measure's main unit, or for a packing unit the one it names
-  private static placeOf(
-    dto: CreateOwnUomDto,
-    ref: MeasureRef<UomMeasure> | null,
-    organization: OrganizationUnits,
-  ): UnitPlace {
-    if (ref === null || dto.kind === NewUomKindValues.PACKING) {
-      const size = dto.kind === NewUomKindValues.PACKING ? dto.size : undefined;
-      if (!size) return { plan: null, measure: null, baseUnit: null, size: SAME_SIZE };
-      const baseUnit = requirePackingBase(organization.units.find((unit) => unit.id === size.baseUnitId));
-      return { plan: null, measure: null, baseUnit, size: requireSize(size, baseUnit) };
-    }
-    if (ref.standard) {
-      const [main] = ref.standard.units;
-      const plan = planStandardUnit(main, organization);
-      return { plan, measure: null, baseUnit: null, size: requireSize(dto, main) };
-    }
-    const measure = ref.row;
-    const main = organization.units.find((unit) => unit.measureId === measure.id && unit.baseUnitId === null);
-    if (main) return { plan: null, measure, baseUnit: main, size: requireSize(dto, main) };
-    assertNoSize(dto.name, measure.name, dto);
-    return { plan: null, measure, baseUnit: null, size: SAME_SIZE };
-  }
-
-  private static measureIn({ measures }: OrganizationUnits, key: string): MeasureRef<UomMeasure> {
-    return measureRefOf(
-      key,
-      measures.find((measure) => measure.id === key || measure.standardCode === key),
-    );
-  }
-
-  // Names a unit for an activity as the activity log names it: its name and symbol
-  private static unitRef(unit: Uom): ActivityRef {
-    return { id: unit.id, name: `${unit.name} (${unit.symbol})` };
-  }
-
-  // The fields of a unit an edit can change, as an activity compares them
-  private static fields({ name, symbol, unCode, decimals, baseUomQty, uomQty }: Uom) {
-    return { name, symbol, unCode, decimals, baseUomQty, uomQty };
-  }
-
-  // The fields a units table filters and sorts by
-  private static tableFields(source: UnitTableSource): FieldMap {
-    return {
-      ...OrgUomService.searchFields(source),
-      isOn: { column: source.isOn, type: 'boolean' },
-      isStandard: { column: source.isStandard, type: 'boolean' },
-      size: { column: source.size, type: 'number' },
-      decimals: { column: source.decimals, type: 'number' },
-    };
-  }
-
-  // The fields a units table searches
-  private static searchFields(source: UnitTableSource): FieldMap {
-    return {
-      name: { column: source.name, type: 'string' },
-      symbol: { column: source.symbol, type: 'string' },
-      unCode: { column: source.unCode, type: 'string' },
+      success: true,
+      message: `${unit.name} removed.`,
+      data: listed ? UomDto.fromStandard(listed, null) : null,
     };
   }
 }

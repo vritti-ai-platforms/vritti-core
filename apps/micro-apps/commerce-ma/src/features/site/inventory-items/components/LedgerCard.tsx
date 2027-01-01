@@ -50,7 +50,7 @@ export function LedgerCard({ entry, uomSymbol }: LedgerCardProps) {
   const fmt = useFormatters();
   const uom = uomSymbol ?? '';
   const qty = entry.quantity;
-  const qtyColor = qty > 0 ? 'text-success' : qty < 0 ? 'text-destructive' : 'text-foreground';
+  const qtyColor = qty > 0 ? 'text-success-ink' : qty < 0 ? 'text-destructive-ink' : 'text-foreground';
   const qtyStr = `${qty > 0 ? '+' : ''}${fmt.number(qty).primary}`;
   const balanceStr = entry.balanceAfter != null ? fmt.number(entry.balanceAfter).primary : '—';
 

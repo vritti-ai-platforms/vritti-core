@@ -361,6 +361,7 @@ const graphqlBaseOptions = {
               siteTimezone: '',
               leCurrencyCode: '',
               platform: '',
+              sessionId: '',
             };
           }
           // For every other caller an organization is mandatory — without one the receiving service would run with
@@ -369,7 +370,7 @@ const graphqlBaseOptions = {
 
           const orgId = auth.organizationId;
 
-          const { userId, appId, platform } = requestCaller(auth);
+          const { userId, appId, platform, sessionId } = requestCaller(auth);
 
           // A site workspace carries the full site context, derives its legal entity and names the purchasing orgs it
           // belongs to
@@ -401,6 +402,7 @@ const graphqlBaseOptions = {
               siteTimezone: siteContext.siteTimezone,
               leCurrencyCode: siteContext.leCurrencyCode,
               platform,
+              sessionId,
             };
           }
 
@@ -424,6 +426,7 @@ const graphqlBaseOptions = {
               siteTimezone: '',
               leCurrencyCode: salesOrgContext.leCurrencyCode,
               platform,
+              sessionId,
             };
           }
 
@@ -452,6 +455,7 @@ const graphqlBaseOptions = {
               siteTimezone: '',
               leCurrencyCode: '',
               platform,
+              sessionId,
             };
           }
 
@@ -480,6 +484,7 @@ const graphqlBaseOptions = {
             siteTimezone: '',
             leCurrencyCode: legalEntityContext?.leCurrencyCode ?? '',
             platform,
+            sessionId,
           };
         },
       }),

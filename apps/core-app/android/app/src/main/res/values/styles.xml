@@ -15,6 +15,6 @@
     <item name="android:windowMinWidthMajor">60%</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="AppTheme">
-    <item name="android:windowBackground">@drawable/ic_launcher_background</item>
+    <item name="android:windowBackground">@drawable/splash_screen</item>
   </style>
 </resources>

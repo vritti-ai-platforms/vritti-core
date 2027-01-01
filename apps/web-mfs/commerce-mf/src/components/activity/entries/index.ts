@@ -6,7 +6,7 @@ import { propertyActivityEntry } from './properties';
 import { purchaseActivityEntry } from './purchase';
 import { taxClassActivityEntry } from './tax-classes';
 import { taxGroupActivityEntry } from './tax-groups';
-import { uomActivityEntry, uomDimensionActivityEntry } from './uom';
+import { uomActivityEntry, uomMeasureActivityEntry } from './uom';
 
 type ActivityEntryMappers = {
   [TType in CommerceActivitySubjectType]: (activity: CommerceActivityOf<TType>) => ActivityEntryLook;
@@ -15,7 +15,7 @@ type ActivityEntryMappers = {
 export const ACTIVITY_ENTRIES: ActivityEntryMappers = {
   PURCHASE: purchaseActivityEntry,
   UOM: uomActivityEntry,
-  UOM_DIMENSION: uomDimensionActivityEntry,
+  UOM_MEASURE: uomMeasureActivityEntry,
   PROPERTY: propertyActivityEntry,
   IMPORT_CHARGE: importChargeActivityEntry,
   IMPORT_TARIFF: importTariffActivityEntry,
@@ -41,5 +41,5 @@ export {
   taxClassActivityEntry,
   taxGroupActivityEntry,
   uomActivityEntry,
-  uomDimensionActivityEntry,
+  uomMeasureActivityEntry,
 };

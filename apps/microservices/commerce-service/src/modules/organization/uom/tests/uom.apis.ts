@@ -1,8 +1,11 @@
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
 import type { UomMeasureDto } from '@domain/uom/dto/entity/uom-measure.dto';
-import type { CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
+import type {
+  CreatePackingUomDto,
+  CreateUomFromListDto,
+  CreateUomInMeasureDto,
+} from '@domain/uom/dto/request/create-uom.dto';
 import type { CreateUomMeasureDto } from '@domain/uom/dto/request/create-uom-measure.dto';
-import type { UomListQueryDto } from '@domain/uom/dto/request/uom-list-query.dto';
 import type { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
 import type { UpdateUomMeasureDto } from '@domain/uom/dto/request/update-uom-measure.dto';
 import type { TestOrganization } from '@test/organization';
@@ -14,13 +17,16 @@ type TableQuery = Partial<TableState>;
 
 declare global {
   interface CommerceApis {
-    'org.uom.create': { takes: CreateUomDto; answers: CreateResponseDto<UomDto> };
+    'org.uom.createFromList': { takes: CreateUomFromListDto; answers: CreateResponseDto<UomDto> };
+    'org.uom.createInMeasure': { takes: CreateUomInMeasureDto; answers: CreateResponseDto<UomDto> };
+    'org.uom.createPackingUnit': { takes: CreatePackingUomDto; answers: CreateResponseDto<UomDto> };
     'org.uom.update': { takes: UpdateUomDto; answers: SuccessResponseDto };
     'org.uom.findById': { takes: { id: string }; answers: UomDto };
     'org.uom.measureUnitsTable': { takes: { measure: string } & TableQuery; answers: Page<UomDto> };
     'org.uom.packingUnitsTable': { takes: TableQuery; answers: Page<UomDto> };
-    'org.uom.list': { takes: UomListQueryDto; answers: UomDto[] };
-    'org.uom.delete': { takes: { id: string }; answers: SuccessResponseDto };
+    'org.uom.listMeasureUnits': { takes: { measure: string }; answers: UomDto[] };
+    'org.uom.listPackingUnits': { takes: object; answers: UomDto[] };
+    'org.uom.delete': { takes: { id: string }; answers: SuccessResponseDto & { data: UomDto | null } };
     'org.uom.measures.create': { takes: CreateUomMeasureDto; answers: CreateResponseDto<UomMeasureDto> };
     'org.uom.measures.update': { takes: UpdateUomMeasureDto; answers: SuccessResponseDto };
     'org.uom.measures.findByKey': { takes: { key: string }; answers: UomMeasureDto };
@@ -42,7 +48,6 @@ export const FIRST_PAGE = {
 
 // A unit of weight the standard list does not have: 1 maund is 40 kg
 export const maund = {
-  kind: 'MEASURE',
   measure: WEIGHT,
   name: 'Maund',
   symbol: 'md',
@@ -52,22 +57,30 @@ export const maund = {
 } as const;
 
 // A packing unit the standard list does not have
-export const respule = { kind: 'PACKING', name: 'Respule', symbol: 'resp', decimals: 0 } as const;
+export const respule = { name: 'Respule', symbol: 'resp', decimals: 0 } as const;
 
 // The units an organization has of a measure, or its packing units, in the list's own order
 export async function unitsOf(org: TestOrganization, measure?: string): Promise<UomDto[]> {
-  return (await org.call('org.uom.list', { measure })).filter((unit) => unit.isOn);
+  const units = measure
+    ? await org.call('org.uom.listMeasureUnits', { measure })
+    : await org.call('org.uom.listPackingUnits', {});
+  return units.filter((unit) => unit.isOn);
 }
 
 // Adds a unit of the standard list and returns its id
 export async function addStandard(org: TestOrganization, unCode: string): Promise<string> {
-  const { data } = await org.call('org.uom.create', { kind: 'STANDARD', unCode });
+  const { data } = await org.call('org.uom.createFromList', { unCode });
   return data.id as string;
 }
 
-// Adds a unit of the organization's own and returns its id
-export async function addOwn(org: TestOrganization, unit: CreateUomDto): Promise<string> {
-  const { data } = await org.call('org.uom.create', unit);
+// Adds a unit of the organization's own to a measure, or a packing unit, and returns its id
+export async function addOwn(
+  org: TestOrganization,
+  unit: CreateUomInMeasureDto | CreatePackingUomDto,
+): Promise<string> {
+  const { data } = await ('measure' in unit
+    ? org.call('org.uom.createInMeasure', unit)
+    : org.call('org.uom.createPackingUnit', unit));
   return data.id as string;
 }
 

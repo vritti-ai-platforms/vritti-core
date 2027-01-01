@@ -16,7 +16,7 @@
         "../../../../quantum-ui-native/dist/typescript/lib/*",
         "../../../../quantum-ui-native/dist/typescript/lib/components/*/index.d.ts"
       ],
-      "react-native": ["../../../node_modules/react-native"],
+      "react-native": ["../../../node_modules/react-native/types_generated/index.d.ts"],
       "axios": ["../../../node_modules/axios"],
       "react-hook-form": ["../../../node_modules/react-hook-form"],
       "@react-navigation/native": ["../../../node_modules/@react-navigation/native"],

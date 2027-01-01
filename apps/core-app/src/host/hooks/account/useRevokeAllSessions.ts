@@ -1,6 +1,6 @@
 import type { OperationVariables } from '@apollo/client';
 import { REVOKE_ALL_SESSIONS_MUTATION, SESSIONS_QUERY } from '../../graphql/account';
-import type { MessageResponse } from '../../types/account';
+import type { MessageResponse, SessionData } from '../../types/account';
 import { type UseGqlMutationOptions, useGqlMutation } from '../useGqlMutation';
 
 interface RevokeAllSessionsResult {
@@ -15,8 +15,12 @@ export function useRevokeAllSessions(options?: UseRevokeAllSessionsOptions) {
       loadingMessage: 'Signing out all devices...',
       successMessage: 'Signed out from all other devices',
     },
-    // Refetch `sessions` so the cached list reflects the single surviving session.
-    refetchQueries: [{ query: SESSIONS_QUERY }],
+    // Only this session is left
+    update: (cache) => {
+      cache.updateQuery<{ sessions: SessionData[] }>({ query: SESSIONS_QUERY }, (saved) =>
+        saved ? { sessions: saved.sessions.filter((session) => session.isCurrent) } : undefined,
+      );
+    },
     ...options,
   });
 }

@@ -376,7 +376,7 @@ app-clean scope="":
     fi
     if [ "$s" = ios ] || [ "$s" = all ]; then
       echo "── xcode ──"
-      rm -rf {{app}}/ios/build ~/Library/Developer/Xcode/DerivedData/coreapp-* 2>/dev/null || true
+      rm -rf {{app}}/ios/build ~/Library/Developer/Xcode/DerivedData/vapconnect-* 2>/dev/null || true
     fi
     if [ "$s" = pods ] || [ "$s" = all ]; then
       echo "── pods (reinstalling) ──"

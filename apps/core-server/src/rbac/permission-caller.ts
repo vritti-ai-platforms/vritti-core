@@ -53,11 +53,20 @@ export function requestPlatform(auth: FastifyRequest['auth']): PlatformBucket | 
   return null;
 }
 
-// Who a request's NATS headers name and through which platform: a session's user on the web or the mobile app, an AI
-// client's user (an OAuth token acting for them) on ai, an app on its own API (graphql, http); empty for anything else
-export function requestCaller(auth: FastifyRequest['auth']): { userId: string; appId: string; platform: string } {
-  if (auth?.kind === 'session') return { userId: auth.userId, appId: '', platform: requestPlatform(auth) ?? '' };
-  if (auth?.kind === 'app') return { userId: '', appId: auth.appId, platform: requestPlatform(auth) ?? '' };
-  if (auth?.kind === 'oauth' && auth.userId) return { userId: auth.userId, appId: '', platform: 'ai' };
-  return { userId: '', appId: '', platform: '' };
+// Who a request's NATS headers name and through which platform: a session's user on the web or the mobile app, with the
+// session, an AI client's user (an OAuth token acting for them) on ai, an app on its own API (graphql, http); empty for
+// anything else
+export function requestCaller(auth: FastifyRequest['auth']): {
+  userId: string;
+  appId: string;
+  platform: string;
+  sessionId: string;
+} {
+  const nobody = { userId: '', appId: '', platform: '', sessionId: '' };
+  if (auth?.kind === 'session') {
+    return { ...nobody, userId: auth.userId, platform: requestPlatform(auth) ?? '', sessionId: auth.sessionId };
+  }
+  if (auth?.kind === 'app') return { ...nobody, appId: auth.appId, platform: requestPlatform(auth) ?? '' };
+  if (auth?.kind === 'oauth' && auth.userId) return { ...nobody, userId: auth.userId, platform: 'ai' };
+  return nobody;
 }

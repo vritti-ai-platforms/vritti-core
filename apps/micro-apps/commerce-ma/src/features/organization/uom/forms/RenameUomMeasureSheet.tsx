@@ -44,7 +44,7 @@ export const RenameUomMeasureSheet = forwardRef<BottomSheetRef, RenameUomMeasure
             <StaticAlert variant="destructive" title="Couldn't rename measure" description={error.message} />
           ) : null}
           <TextField name="name" label="Name" placeholder="e.g. Hardness" autoCapitalize="words" />
-          <Button isLoading={loading} onPress={form.handleSubmit(handleSubmit)}>
+          <Button isLoading={loading} onPress={() => form.handleSubmit(handleSubmit)()}>
             <Text>Save changes</Text>
           </Button>
         </View>

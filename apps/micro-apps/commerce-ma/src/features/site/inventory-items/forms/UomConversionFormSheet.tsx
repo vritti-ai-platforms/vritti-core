@@ -36,8 +36,7 @@ const EMPTY: CreateUomConversionFormValues = {
 export const UomConversionFormSheet = forwardRef<BottomSheetRef, UomConversionFormSheetProps>(
   ({ inventoryItemId, primaryUomSymbol, editing }, ref) => {
     const isEdit = editing != null;
-    const [createConversion, { loading: creating, error: createError, reset: resetCreate }] =
-      useCreateUomConversion(inventoryItemId);
+    const [createConversion, { loading: creating, error: createError, reset: resetCreate }] = useCreateUomConversion();
     const [updateConversion, { loading: updating, error: updateError, reset: resetUpdate }] = useUpdateUomConversion();
     const submitError = isEdit ? updateError : createError;
 
@@ -113,7 +112,7 @@ export const UomConversionFormSheet = forwardRef<BottomSheetRef, UomConversionFo
         ref={ref}
         variant="inline"
         title={isEdit ? 'Edit conversion' : 'Add conversion'}
-        detents={['70%']}
+        detents={['auto']}
         onPresent={seedForm}
       >
         <Form form={form}>
@@ -143,7 +142,7 @@ export const UomConversionFormSheet = forwardRef<BottomSheetRef, UomConversionFo
             )}
             <TextField name="uomQty" label={`Count of ${altSymbol ?? 'alt UOM'}`} integer positive />
             <TextField name="primaryUomQty" label={`Count of ${primaryUomSymbol ?? 'primary'}`} integer positive />
-            <Button isLoading={creating || updating} onPress={form.handleSubmit(handleSubmit)}>
+            <Button isLoading={creating || updating} onPress={() => form.handleSubmit(handleSubmit)()}>
               <Text>{isEdit ? 'Save changes' : 'Add conversion'}</Text>
             </Button>
           </View>

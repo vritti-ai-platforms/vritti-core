@@ -94,6 +94,9 @@ export function useAddToSite(options?: …) {
   on-screen queries refetch.
 - Keep beside it only what the registry can't express: `setQueryData` with the response, `removeQueries`, optimistic
   updates. No `queryClient.invalidateQueries` for commerce keys in a mutation.
+- The same list decides what is read again when **someone else** changes a record (`hooks/shared/record-changes.ts`), so a
+  new query missing from it stays stale for everyone. List the narrowest key that shows the table. See "Live updates" in
+  `activity-log.md`; `apps/core-server/src/live-updates.spec.ts` fails on a key left out.
 
 ## Options type pattern
 

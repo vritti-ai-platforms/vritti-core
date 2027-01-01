@@ -1,125 +1,103 @@
 import { Injectable, Logger, type MessageEvent, OnModuleDestroy } from '@nestjs/common';
 import { pluralize } from '@vritti/api-sdk/pluralize';
-import { Subject } from 'rxjs';
+import { defer, finalize, interval, map, merge, type Observable, Subject, takeUntil } from 'rxjs';
+import type { RecordAccess } from './record-access';
+
+// How often a quiet connection says it is alive: proxies keep it open, and a phone notices when it has died
+const HEARTBEAT_MS = 30_000;
 
 interface UserConnection {
   subject: Subject<MessageEvent>;
   sessionId: string;
   platform: 'web' | 'ios' | 'android';
   orgId: string;
-  createdAt: Date;
+  // What the user may view, which decides which changed records they are told of
+  access: RecordAccess;
 }
 
 @Injectable()
 export class AuthStatusSseService implements OnModuleDestroy {
   private readonly logger = new Logger(AuthStatusSseService.name);
   private readonly connections = new Map<string, UserConnection[]>();
-  private cleanupInterval: NodeJS.Timeout;
+  private readonly stopped = new Subject<void>();
 
-  constructor() {
-    this.cleanupInterval = setInterval(() => this.cleanupClosedConnections(), 60000);
-  }
-
-  // Completes all active SSE subjects and clears the connection map on shutdown
+  // Completes all active SSE connections on shutdown
   onModuleDestroy() {
-    clearInterval(this.cleanupInterval);
-    for (const [, conns] of this.connections) {
-      for (const conn of conns) {
-        conn.subject.complete();
-      }
-    }
+    this.stopped.next();
     this.connections.clear();
   }
 
-  // Adds a new SSE connection for the user, tagged with sessionId, platform, and orgId
+  // Adds a new SSE connection for the user, tagged with sessionId, platform, orgId and what they may view. It counts from
+  // when the client listens until it is gone, so one that left while connecting is never kept
   addConnection(
     userId: string,
     sessionId: string,
     platform: 'web' | 'ios' | 'android',
     orgId: string,
-  ): Subject<MessageEvent> {
-    const subject = new Subject<MessageEvent>();
-    const existing = this.connections.get(userId) || [];
-    existing.push({ subject, sessionId, platform, orgId, createdAt: new Date() });
-    this.connections.set(userId, existing);
+    access: RecordAccess,
+  ): Observable<MessageEvent> {
+    return defer(() => {
+      const connection: UserConnection = { subject: new Subject(), sessionId, platform, orgId, access };
+      const existing = [...(this.connections.get(userId) ?? []), connection];
+      this.connections.set(userId, existing);
+      this.logger.log(`Added SSE connection for user ${userId}, session ${sessionId} (total: ${existing.length})`);
 
-    this.logger.log(`Added SSE connection for user ${userId}, session ${sessionId} (total: ${existing.length})`);
-    return subject;
+      const heartbeat = interval(HEARTBEAT_MS).pipe(map((): MessageEvent => ({ type: 'heartbeat', data: '{}' })));
+      return merge(connection.subject, heartbeat).pipe(
+        takeUntil(this.stopped),
+        finalize(() => this.removeConnection(userId, connection)),
+      );
+    });
   }
 
   // Returns a snapshot of the user's open connections for rebuilding and re-pushing auth-state
   getConnections(userId: string): { sessionId: string; platform: 'web' | 'ios' | 'android'; orgId: string }[] {
-    const conns = this.connections.get(userId);
+    return (this.connections.get(userId) ?? []).map(({ sessionId, platform, orgId }) => ({
+      sessionId,
+      platform,
+      orgId,
+    }));
+  }
 
-    if (!conns || conns.length === 0) return [];
+  // Returns the open connections of an organization's users
+  connectionsOf(orgId: string): UserConnection[] {
+    return [...this.connections.values()].flat().filter((conn) => conn.orgId === orgId);
+  }
 
-    return conns
-      .filter((c) => !c.subject.closed)
-      .map((c) => ({ sessionId: c.sessionId, platform: c.platform, orgId: c.orgId }));
+  // Keeps what a session's user may view in step with the auth-state just rebuilt for it
+  setAccess(userId: string, sessionId: string, access: RecordAccess): void {
+    for (const conn of this.connections.get(userId) ?? []) {
+      if (conn.sessionId === sessionId) conn.access = access;
+    }
   }
 
   // Sends an event to all active connections for the given user
   sendToUser(userId: string, event: MessageEvent): boolean {
-    const conns = this.connections.get(userId);
-
-    if (!conns || conns.length === 0) {
-      this.logger.debug(`No active SSE connections for user ${userId}`);
-      return false;
-    }
-
-    let sentCount = 0;
-    for (const conn of conns) {
-      if (!conn.subject.closed) {
-        conn.subject.next(event);
-        sentCount++;
-      }
-    }
-
-    this.logger.log(`Sent auth-status event to ${pluralize('connection', sentCount, true)} for user ${userId}`);
-    return sentCount > 0;
+    return this.send(this.connections.get(userId) ?? [], event, `user ${userId}`);
   }
 
   // Sends an event only to connections matching a specific sessionId
   sendToSession(userId: string, sessionId: string, event: MessageEvent): boolean {
-    const conns = this.connections.get(userId);
-
-    if (!conns || conns.length === 0) {
-      this.logger.debug(`No active SSE connections for user ${userId}`);
-      return false;
-    }
-
-    let sentCount = 0;
-    for (const conn of conns) {
-      if (conn.sessionId === sessionId && !conn.subject.closed) {
-        conn.subject.next(event);
-        sentCount++;
-      }
-    }
-
-    this.logger.log(
-      `Sent auth-status event to ${pluralize('session connection', sentCount, true)} for user ${userId}, session ${sessionId}`,
-    );
-    return sentCount > 0;
+    const conns = (this.connections.get(userId) ?? []).filter((conn) => conn.sessionId === sessionId);
+    return this.send(conns, event, `user ${userId}, session ${sessionId}`);
   }
 
-  // Removes closed subjects from the connection map
-  private cleanupClosedConnections(): void {
-    let cleanedCount = 0;
+  // Sends an event to the user's connections of every session but one
+  sendToOtherSessions(userId: string, keptSessionId: string, event: MessageEvent): boolean {
+    const conns = (this.connections.get(userId) ?? []).filter((conn) => conn.sessionId !== keptSessionId);
+    return this.send(conns, event, `user ${userId}, all but session ${keptSessionId}`);
+  }
 
-    for (const [userId, conns] of this.connections) {
-      const active = conns.filter((c) => !c.subject.closed);
+  private send(conns: UserConnection[], event: MessageEvent, to: string): boolean {
+    for (const conn of conns) conn.subject.next(event);
+    this.logger.log(`Sent auth-status event to ${pluralize('connection', conns.length, true)} for ${to}`);
+    return conns.length > 0;
+  }
 
-      if (active.length === 0) {
-        this.connections.delete(userId);
-        cleanedCount += conns.length;
-      } else if (active.length < conns.length) {
-        cleanedCount += conns.length - active.length;
-        this.connections.set(userId, active);
-      }
-    }
-
-    if (cleanedCount > 0) {
-      this.logger.log(`Cleaned up ${cleanedCount} closed SSE connections`);
-    }
+  private removeConnection(userId: string, connection: UserConnection): void {
+    const left = (this.connections.get(userId) ?? []).filter((conn) => conn !== connection);
+    if (left.length > 0) this.connections.set(userId, left);
+    else this.connections.delete(userId);
+    this.logger.log(`Removed SSE connection for user ${userId}, session ${connection.sessionId}`);
   }
 }

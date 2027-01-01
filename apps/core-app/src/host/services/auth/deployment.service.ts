@@ -27,12 +27,11 @@ export function getDeployments(): Promise<Deployment[]> {
 }
 
 export function buildOrganizationApiBaseURL(deploymentBaseURL: string, subdomain: string): string {
-  const rawDevBaseURL = getRawDevCoreBaseURL();
-  if (rawDevBaseURL) {
-    return rawDevBaseURL;
+  const normalizedSubdomain = subdomain.trim().toLowerCase();
+  if (config.api.devBaseUrl) {
+    return `${config.api.devBaseUrl}/${normalizedSubdomain}`;
   }
 
-  const normalizedSubdomain = subdomain.trim().toLowerCase();
   const parsed = tryParseApiBaseURL(deploymentBaseURL);
 
   if (!normalizedSubdomain || !parsed) {
@@ -44,13 +43,13 @@ export function buildOrganizationApiBaseURL(deploymentBaseURL: string, subdomain
     ? baseHostname
     : `${normalizedSubdomain}.${baseHostname}`;
 
-  return formatOrigin(parsed.protocol, tenantHostname, parsed.port);
+  // An organization's own address serves the website; the server is under /api there
+  return `${formatOrigin(parsed.protocol, tenantHostname, parsed.port)}/api`;
 }
 
 export function buildPublicApiBaseURL(deploymentBaseURL: string): string {
-  const rawDevBaseURL = getRawDevCoreBaseURL();
-  if (rawDevBaseURL) {
-    return rawDevBaseURL;
+  if (config.api.devBaseUrl) {
+    return `${config.api.devBaseUrl}/api`;
   }
 
   const parsed = tryParseApiBaseURL(deploymentBaseURL);
@@ -63,11 +62,19 @@ export function buildPublicApiBaseURL(deploymentBaseURL: string): string {
   return formatOrigin(parsed.protocol, hostname, parsed.port);
 }
 
+// The address a stored session goes on with. In development it follows this computer when its IP changes, and is null for
+// one that was not stored through the dev server
+export function resolveStoredApiBaseURL(storedBaseURL: string): string | null {
+  if (!config.api.devBaseUrl) return storedBaseURL;
+
+  const organization = /\/core-api\/([^/]+)$/.exec(storedBaseURL)?.[1];
+  return organization ? `${config.api.devBaseUrl}/${organization}` : null;
+}
+
 function mapDeployment(deployment: CloudDeploymentDto): Deployment {
   return {
     ...deployment,
     url: ensureOrigin(deployment.url),
-    status: deployment.status === 'Provisioning' ? 'provisioning' : deployment.status,
   };
 }
 
@@ -95,14 +102,4 @@ function tryParseApiBaseURL(url: string): ParsedApiBaseURL | null {
   } catch {
     return null;
   }
-}
-
-function getRawDevCoreBaseURL(): string | null {
-  if (!config.isDev || !config.api.devRawCoreBaseUrl) {
-    return null;
-  }
-  if (__DEV__) {
-    console.log('[dev] using raw core base URL:', config.api.devRawCoreBaseUrl);
-  }
-  return config.api.devRawCoreBaseUrl;
 }

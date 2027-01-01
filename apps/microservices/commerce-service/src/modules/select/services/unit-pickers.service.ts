@@ -1,7 +1,7 @@
+import { UomMeasureDto } from '@domain/uom/dto/entity/uom-measure.dto';
 import { type UOM_SELECT_MODES, UomSelectModeValues } from '@domain/uom/dto/request/uom-select-query.dto';
 import { UomDomainRepository } from '@domain/uom/repositories/uom.repository';
 import { UomMeasuresDomainRepository } from '@domain/uom/repositories/uom-measures.repository';
-import { listMeasures } from '@domain/uom/rules/measure-rules';
 import { UomConversionsDomainService } from '@domain/uom-conversions/services/uom-conversions.service';
 import { Injectable } from '@nestjs/common';
 import {
@@ -46,7 +46,7 @@ export class UnitPickersService {
   // Returns the measures as options, each under its key and described by its main unit
   async findMeasuresForSelect(query: SelectOptionsQueryDto): Promise<SelectQueryResult> {
     const { search, limit, offset = 0, values, excludeIds } = selectPageOptions(query);
-    const matching = listMeasures(await this.measuresRepository.findWithUse(), search).filter(
+    const matching = UomMeasureDto.listFrom(await this.measuresRepository.findWithUse(), search).filter(
       (measure) => (!values || values.includes(measure.key)) && !excludeIds?.includes(measure.key),
     );
     const end = limit === undefined ? matching.length : offset + limit;

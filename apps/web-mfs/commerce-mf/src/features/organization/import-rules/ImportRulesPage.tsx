@@ -1,6 +1,7 @@
 import { ORG_IMPORT_RULES } from '@vritti/commerce-permissions/import-rules';
 import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
+import { ImportRulesActivity } from './ImportRulesActivity';
 import { ChargesTab } from './tabs/ChargesTab';
 import { TariffsTab } from './tabs/TariffsTab';
 import { ValueRulesTab } from './tabs/ValueRulesTab';
@@ -12,8 +13,12 @@ export const ImportRulesPage = () => (
     <PageHeader
       title="Import Rules"
       description="The duties and taxes each country charges on goods from abroad. Imports are worked out from them until customs assesses them."
-      activityTo="activity"
-      activityPermission={ORG_IMPORT_RULES.activity.view}
+      activity={{
+        title: 'Import Rules Activity',
+        description: 'Who added, changed and deleted charges, tariffs and customs value rules',
+        permission: ORG_IMPORT_RULES.activity.view,
+        content: <ImportRulesActivity />,
+      }}
     />
     <Tabs
       tabs={[

@@ -18,5 +18,6 @@ export function workspaceOf(orgId: string, site?: { siteId: string; legalEntityI
     siteTimezone: '',
     leCurrencyCode: '',
     platform: '',
+    sessionId: '',
   };
 }

@@ -10,15 +10,7 @@ import { workspacePath } from '@utils/workspace';
 import { cn } from '@vritti/quantum-ui/cn';
 import { pluralize } from '@vritti/quantum-ui/pluralize';
 import { Spinner } from '@vritti/quantum-ui/Spinner';
-import {
-  Building2,
-  ChevronRight,
-  Landmark,
-  type LucideIcon,
-  ShoppingBag,
-  ShoppingCart,
-  Store,
-} from 'lucide-react';
+import { Building2, ChevronRight, Landmark, type LucideIcon, ShoppingBag, ShoppingCart, Store } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../providers/AuthProvider';

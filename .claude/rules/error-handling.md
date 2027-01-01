@@ -34,6 +34,12 @@ throw new BadRequestException({
 });
 ```
 
+**Shared error** — one several methods throw is built by a function named `…Exception`, in
+`domain/<name>/<name>.errors.ts`. The `if` and the `throw` stay in the method; only the wording is shared:
+```typescript
+if (sameSymbol) throw symbolInUseException(symbol, sameSymbol.name);
+```
+
 ## Quality Rules
 
 1. **label and detail must NOT repeat each other** — detail adds actionable info beyond the label

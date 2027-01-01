@@ -11,8 +11,7 @@ export const CREATE_UOM_MEASURE = graphql(`
 export const UPDATE_UOM_MEASURE = graphql(`
   mutation UpdateUomMeasure($id: ID!, $input: UomMeasureInput!) {
     updateUomMeasure(id: $id, input: $input) {
-      success
-      message
+      ...UomMeasureFields
     }
   }
 `);

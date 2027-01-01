@@ -53,7 +53,7 @@ export const AddUomMeasureSheet = forwardRef<BottomSheetRef>((_props, ref) => {
           />
           {SYMBOL_FIELDS}
           {DECIMALS_FIELD}
-          <Button isLoading={loading} onPress={form.handleSubmit(handleSubmit)}>
+          <Button isLoading={loading} onPress={() => form.handleSubmit(handleSubmit)()}>
             <Text>Add measure</Text>
           </Button>
         </View>

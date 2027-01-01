@@ -170,6 +170,8 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
   const [featuresByLeId, setFeaturesByLeId] = useState<Record<string, PermissionFeature[]>>({});
   const [orgFeatures, setOrgFeatures] = useState<PermissionFeature[]>([]);
   const [workspace, setWorkspace] = useState<ActiveWorkspace | null>(null);
+  // The assignments below are the signed-in user's, and not still empty
+  const [hasAssignments, setHasAssignments] = useState(false);
 
   useEffect(() => {
     if (phase !== 'authenticated' || !authState?.isAuthenticated) {
@@ -183,6 +185,7 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
       setFeaturesByLeId({});
       setOrgFeatures([]);
       setWorkspace(null);
+      setHasAssignments(false);
       return;
     }
 
@@ -195,6 +198,7 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
     setFeaturesByPurchasingOrgId(authState.featuresByPurchasingOrgId ?? {});
     setFeaturesByLeId(authState.featuresByLeId ?? {});
     setOrgFeatures(authState.orgFeatures ?? []);
+    setHasAssignments(true);
   }, [authState, phase]);
 
   const orgId = org?.id ?? null;
@@ -243,7 +247,7 @@ export const PermissionProvider = ({ children }: PermissionProviderProps) => {
     return featuresByLeId[workspace.id] ?? [];
   }, [workspace, featuresBySiteId, featuresByPurchasingOrgId, featuresByLeId, orgFeatures]);
 
-  const isLoadingSites = phase === 'bootstrapping' || phase === 'awaitingStatus';
+  const isLoadingSites = !hasAssignments;
   const isLoadingPermissions = isLoadingSites;
 
   // Persist on explicit selection so the choice survives relaunch and the context header stays in sync.

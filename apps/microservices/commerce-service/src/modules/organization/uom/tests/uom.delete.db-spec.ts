@@ -17,9 +17,15 @@ describe('org.uom.delete', () => {
 
     const reply = await org.call('org.uom.delete', { id });
 
-    expect(reply).toEqual({ success: true, message: 'Gram removed.' });
+    expect(reply).toMatchObject({ message: 'Gram removed.', data: { unCode: 'GRM', id: null, isOn: false } });
     expect(await unitsOf(org, WEIGHT)).toMatchObject([{ symbol: 'kg' }]);
     expect((await org.activity('uom')).at(-1)).toMatchObject({ action: 'uom.removed', subject: { name: 'Gram (g)' } });
+  });
+
+  it('returns nothing of an own unit, as it is gone', async () => {
+    const id = await addOwn(org, maund);
+
+    expect(await org.call('org.uom.delete', { id })).toEqual({ success: true, message: 'Maund removed.', data: null });
   });
 
   it('removes a standard measure with its last unit', async () => {

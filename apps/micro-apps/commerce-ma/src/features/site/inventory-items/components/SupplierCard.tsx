@@ -57,8 +57,8 @@ export function SupplierCard({ supplier }: { supplier: Supplier }) {
         <View className="flex-row items-center gap-2">
           {supplier.isPreferred ? (
             <Badge variant="secondary" style={preferredBg ? { backgroundColor: preferredBg } : undefined}>
-              <DynamicIcon icon={STAR_ICON} size={11} className="text-success" style={{ width: 11, height: 11 }} />
-              <Text className="text-xs font-semibold text-success">Preferred</Text>
+              <DynamicIcon icon={STAR_ICON} size={11} className="text-success-ink" style={{ width: 11, height: 11 }} />
+              <Text className="text-xs font-semibold text-success-ink">Preferred</Text>
             </Badge>
           ) : null}
         </View>

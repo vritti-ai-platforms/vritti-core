@@ -1,6 +1,6 @@
 import { BottomSheet, type BottomSheetRef } from '@vritti/quantum-ui-native/BottomSheet';
 import { SectionHeader } from '@vritti/quantum-ui-native/Label';
-import { ListItem } from '@vritti/quantum-ui-native/ListItem';
+import { ListGroup, ListItem } from '@vritti/quantum-ui-native/ListItem';
 import { RadioGroup, type RadioOption } from '@vritti/quantum-ui-native/RadioGroup';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { useMemo, useRef } from 'react';
@@ -33,18 +33,17 @@ export const SiteSwitcher = () => {
   };
 
   return (
-    <View className="gap-3">
-      <SectionHeader title="Workspace" />
-      <View className="rounded-xl bg-card">
+    <View className="gap-2">
+      <SectionHeader title="Workspace" className="px-4" />
+      <ListGroup>
         <ListItem
-          title="Site"
-          description={selected?.name ?? 'Select a site'}
-          trailing={
-            selected ? <Text className="text-sm text-muted-foreground">{selected.currencyCode}</Text> : undefined
-          }
+          icon={{ sfSymbol: 'building.2', materialSymbol: 'apartment' }}
+          title={selected?.name ?? 'Select a site'}
+          description={selected ? 'Site' : undefined}
+          meta={selected?.currencyCode}
           onPress={canSwitch ? () => sheetRef.current?.present() : undefined}
         />
-      </View>
+      </ListGroup>
 
       {canSwitch ? (
         <BottomSheet ref={sheetRef} detents={['auto']}>

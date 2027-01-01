@@ -78,7 +78,7 @@ export const AddUomSheet = forwardRef<BottomSheetRef, AddUomSheetProps>(({ measu
           ) : null}
           {baseSymbol !== null ? sizeFields(baseSymbol) : null}
           {DECIMALS_FIELD}
-          <Button isLoading={loading} onPress={form.handleSubmit(handleSubmit)}>
+          <Button isLoading={loading} onPress={() => form.handleSubmit(handleSubmit)()}>
             <Text>{measure === null ? 'Add packing unit' : 'Add unit'}</Text>
           </Button>
         </View>

@@ -21,7 +21,6 @@ export interface UomConversion {
   tolerancePercent: number | null;
   toPrimaryConversionFactor: number;
   toUomConversionFactor: number;
-  canEdit: boolean;
   canDelete: boolean;
   createdAt: string;
   updatedAt: string;

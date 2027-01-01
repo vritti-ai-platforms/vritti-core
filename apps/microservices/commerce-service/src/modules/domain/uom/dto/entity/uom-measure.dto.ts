@@ -1,4 +1,5 @@
-import type { StandardMeasureEntry, UomMeasure } from '@/db/schema';
+import { STANDARD_MEASURES, type StandardMeasureEntry, type UomMeasure } from '@/db/schema';
+import type { MeasureUse } from '../../repositories/uom-measures.repository';
 
 // A measure of the standard list, or one of the organization's own. `key` names it to every request: the standard code,
 // or the own measure's id; `id` is null while the organization has added none of a standard measure's units
@@ -10,6 +11,20 @@ export class UomMeasureDto {
   mainUnitSymbol: string | null;
   unitsOn: number;
   canDelete: boolean;
+
+  // The standard list's measures and the organization's own, own ones last, narrowed to names holding the search
+  static listFrom(rows: MeasureUse[], search = ''): UomMeasureDto[] {
+    const wanted = search.trim().toLowerCase();
+    return [
+      ...STANDARD_MEASURES.map((entry) =>
+        UomMeasureDto.fromStandard(
+          entry,
+          rows.find((row) => row.standardCode === entry.code),
+        ),
+      ),
+      ...rows.filter((row) => row.standardCode === null).map((row) => UomMeasureDto.fromOwn(row, row)),
+    ].filter((measure) => measure.name.toLowerCase().includes(wanted));
+  }
 
   static fromStandard(
     entry: StandardMeasureEntry,

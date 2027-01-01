@@ -4,7 +4,6 @@ import { useConfirm } from '@vritti/quantum-ui-native/hooks';
 import { ScreenContainer } from '@vritti/quantum-ui-native/ScreenContainer';
 import { Skeleton } from '@vritti/quantum-ui-native/Skeleton';
 import { Text } from '@vritti/quantum-ui-native/Text';
-import { cn } from '@vritti/quantum-ui-native/utils';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { useRevokeAllSessions, useRevokeSession, useSessions } from '../../hooks/account';
@@ -28,14 +27,14 @@ interface SessionCardProps {
 }
 
 const SessionCard = ({ session, onRevoke, isRevoking }: SessionCardProps) => (
-  <Card className={cn('gap-2 p-4', session.isCurrent && 'border-primary bg-primary/10')}>
+  <Card selected={session.isCurrent} className="gap-2 p-4">
     <View className="flex-row items-start justify-between gap-3">
       <View className="flex-1 gap-1">
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="text-sm font-medium text-foreground">{session.device}</Text>
           {session.isCurrent && (
             <View className="rounded-full bg-primary/20 px-2 py-0.5">
-              <Text className="text-xs font-medium text-primary">Current</Text>
+              <Text className="text-xs font-medium text-primary-ink">Current</Text>
             </View>
           )}
         </View>
@@ -44,7 +43,7 @@ const SessionCard = ({ session, onRevoke, isRevoking }: SessionCardProps) => (
       </View>
       {!session.isCurrent && onRevoke ? (
         <Button variant="ghost" onPress={onRevoke} disabled={isRevoking}>
-          <Text className={`text-sm ${isRevoking ? 'text-muted-foreground' : 'text-destructive'}`}>
+          <Text className={`text-sm ${isRevoking ? 'text-muted-foreground' : 'text-destructive-ink'}`}>
             {isRevoking ? '...' : 'Revoke'}
           </Text>
         </Button>

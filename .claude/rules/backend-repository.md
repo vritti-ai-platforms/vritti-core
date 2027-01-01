@@ -111,31 +111,27 @@ and wins: the purchase candidates (stock-status filter, sorted by name) measured
 ~175 ms window. The window mode counts on its own only for a page past the end. Measure with
 `EXPLAIN ANALYZE` before and after switching a table.
 
-## Report conflicts in one query — never catch 23505
+## Look for a conflict before writing — never catch 23505
 
 ```typescript
 // WRONG — insert, catch the unique violation, guess which key it was
 try { return await this.create(data); }
 catch (e) { if (e.code === '23505') throw new ConflictException(...); throw e; }
 
-// CORRECT — one pass that reports every key independently
-async findConflicts(name: string, code: string): Promise<{ nameTaken: boolean; codeTaken: boolean }> {
-  const nameMatch = sql`lower(${offerings.name}) = lower(${name}) and ${ownedByWorkspaceExpression()}`;
-  const codeMatch = sql`${offerings.code} = ${code}`;
-  const [row] = await this.db
-    .select({
-      nameTaken: sql<boolean>`coalesce(bool_or(${nameMatch}), false)`,
-      codeTaken: sql<boolean>`coalesce(bool_or(${codeMatch}), false)`,
-    })
-    .from(offerings)
-    .where(or(nameMatch, codeMatch));
-  return row ?? { nameTaken: false, codeTaken: false };
-}
+// CORRECT — in the service, read with the action's other reads, one check per key
+const [sameName, sameCode] = await Promise.all([
+  this.offeringsRepository.query.findFirst({
+    columns: { name: true },
+    where: { RAW: (offering) => sql`lower(${offering.name}) = lower(${name})` },
+  }),
+  this.offeringsRepository.query.findFirst({ columns: { name: true }, where: { code } }),
+]);
+if (sameName) throw nameInUseException(sameName.name);
+if (sameCode) throw codeInUseException(code, sameCode.name);
 ```
 
-`bool_or` rather than a row lookup, because one row can collide on both keys. Note the two keys have
-different scopes — name is unique per OWNER, code per ORGANIZATION — so they cannot share a
-predicate. The database still has the final say on any key whose conflicting row is out of reach.
+Name and code may be unique in different scopes (a name per owner, a code per organization), so each has its own read.
+The database still has the final say on a key whose row is out of reach.
 
 ## Naming
 

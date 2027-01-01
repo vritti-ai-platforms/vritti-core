@@ -126,7 +126,10 @@ export class SiteInventoryItemsGatewayService {
   }
 
   // Updates an item-location config
-  async updateItemLocation(id: string, dto: UpdateInventoryItemLocationDto): Promise<SuccessResponseDto> {
+  async updateItemLocation(
+    id: string,
+    dto: UpdateInventoryItemLocationDto,
+  ): Promise<SuccessResponseDto & { data: InventoryItemLocationResponseDto }> {
     this.logger.log(`inventoryItems.updateLocation — id: ${id}`);
     return this.nats.send('commerce', 'site.inventoryItems.updateLocation', { id, ...dto });
   }
@@ -146,7 +149,7 @@ export class SiteInventoryItemsGatewayService {
   async updateUomConversion(
     conversionId: string,
     dto: UpdateInventoryItemUomConversionDto,
-  ): Promise<SuccessResponseDto> {
+  ): Promise<SuccessResponseDto & { data: SiteInventoryItemUomConversionResponseDto }> {
     this.logger.log(`org.inventoryItems.uom.update — id: ${conversionId}`);
     return this.nats.send('commerce', 'org.inventoryItems.uom.update', { id: conversionId, ...dto });
   }

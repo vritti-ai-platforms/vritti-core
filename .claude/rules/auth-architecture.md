@@ -22,7 +22,10 @@ These are established facts. Do NOT change these patterns without explicit appro
 - core-server defaults to `['NEXUS']`
 - ONBOARDING session: 24h expiry (NOT 10 min)
 - Refresh token: httpOnly cookie only (NOT in response body)
-- JWT payload: `{ userId, type, refreshTokenHash }` (NOT sub/email/sessionType)
+- JWT payload: `{ userId, sessionId, sessionType, tokenType }` plus the session's metadata (NOT sub/email)
+- An access token works beside any refresh cookie of the same `sessionId`, not only the one it was issued with: a refresh in
+  one tab replaces the cookie of every tab. Find the current session by `sessionId` (`@SessionData()`), never by the
+  hash of the access token
 - sameSite cookie: `strict` (NOT lax)
 
 ## OAuth

@@ -20,6 +20,7 @@ import { MessageResponseDto } from '../dto/response/message-response.dto';
 import { MobileLookupResponseDto } from '../dto/response/mobile-lookup-response.dto';
 import { TokenResponseDto } from '../dto/response/token-response.dto';
 import { AuthStatusSseService } from './auth-status-sse.service';
+import { recordAccessOf } from './record-access';
 
 @Injectable()
 export class AuthService {
@@ -195,7 +196,7 @@ export class AuthService {
   // Invalidates the session associated with the given access token
   async logout(accessToken: string): Promise<MessageResponseDto> {
     const session = await this.sessionService.validateAccessTokenSession(accessToken);
-    await this.sessionService.invalidateByAccessToken(accessToken);
+    await this.sessionService.deleteSessionById(session.id);
     this.eventEmitter.emit(AUTH_STATUS_EVENTS.SESSION_REVOKED, new SessionRevokedEvent(session.userId, session.id));
     this.logger.log('User logged out');
     return { message: 'Successfully logged out' };
@@ -498,8 +499,9 @@ export class AuthService {
       authResponse.sessionId,
       platform,
       authResponse.org.id,
+      recordAccessOf(authResponse),
     );
-    return merge(initial$, connection$.asObservable());
+    return merge(initial$, connection$);
   }
 
   // Builds a state-only auth payload for an SSE re-push — no accessToken, never rotates tokens

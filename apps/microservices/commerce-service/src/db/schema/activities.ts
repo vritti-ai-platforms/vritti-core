@@ -32,7 +32,7 @@ export const activitySubjects = {
     feature: CommerceActivityFeatureValues.UOM,
     ownerIs: 'organization',
   },
-  [CommerceActivitySubjectTypeValues.UOM_DIMENSION]: {
+  [CommerceActivitySubjectTypeValues.UOM_MEASURE]: {
     table: uomMeasures,
     id: uomMeasures.id,
     name: uomMeasures.name,

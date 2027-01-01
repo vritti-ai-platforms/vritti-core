@@ -44,9 +44,6 @@ export class InventoryItemUomConversion {
   toUomConversionFactor: number;
 
   @Field(() => Boolean)
-  canEdit: boolean;
-
-  @Field(() => Boolean)
   canDelete: boolean;
 
   @Field(() => String)

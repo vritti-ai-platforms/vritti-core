@@ -43,7 +43,10 @@ export class InventoryItemLocationsDomainService {
   }
 
   // Blocks or unblocks new putaway of the item into this fixed location
-  async update(id: string, data: { isBlocked: boolean }): Promise<SuccessResponseDto> {
+  async update(
+    id: string,
+    data: { isBlocked: boolean },
+  ): Promise<SuccessResponseDto & { data: InventoryItemLocationDto }> {
     const existing = await this.repository.findByIdWithLocation(id);
     if (!existing) throw new NotFoundException('Item location configuration not found.');
 
@@ -56,6 +59,7 @@ export class InventoryItemLocationsDomainService {
       message: data.isBlocked
         ? `"${locationLabel}" is now blocked for this item.`
         : `"${locationLabel}" is now unblocked for this item.`,
+      data: InventoryItemLocationDto.from({ ...existing, isBlocked: data.isBlocked }),
     };
   }
 

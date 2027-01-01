@@ -200,6 +200,15 @@ const form = useForm<MyValues>({ resolver: zodResolver(mySchema) });
 </Form>
 ```
 
+## Forms in a sheet — `variant="inline"` with `detents={['auto']}`
+
+Such a sheet keeps its header, scrolls its body, rises above the keyboard, shows the field being typed in and closes the
+keyboard on a tap beside a field. A fixed detent (`'70%'`) does none of this unless the sheet is also `scrollable`; keep
+fixed ones for lists.
+
+A `<Form>` in a sheet sets `autoFocus` on its first field when that is one to type in, so never set it by hand. Never wait
+for the sheet to open before focusing either: the field and the sheet are meant to rise together.
+
 ## Create/edit sheets — `useCreateEditSheet` + `ScreenHeader createLabel`
 
 > WHY: A list/detail screen with a create/edit BottomSheet used to hand-roll `useRef<BottomSheetRef>` + an

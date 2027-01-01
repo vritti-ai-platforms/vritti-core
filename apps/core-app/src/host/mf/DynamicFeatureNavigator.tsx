@@ -1,7 +1,11 @@
 import { BottomNavigation, type RouteConfig, type TabIcon } from '@vritti/quantum-ui-native/BottomNavigation';
+import { HeaderStartActionProvider } from '@vritti/quantum-ui-native/context';
 import { usePushNavigator } from '@vritti/quantum-ui-native/hooks';
+import { PushNavigator, type PushScreenConfig } from '@vritti/quantum-ui-native/PushNavigator';
+import { ScreenContainer } from '@vritti/quantum-ui-native/ScreenContainer';
 import { ScreenHeader } from '@vritti/quantum-ui-native/ScreenHeader';
 import { Spinner } from '@vritti/quantum-ui-native/Spinner';
+import { Text } from '@vritti/quantum-ui-native/Text';
 import { lockVariant, Upsell } from '@vritti/quantum-ui-native/Upsell';
 import { useMemo } from 'react';
 import { View } from 'react-native';
@@ -11,13 +15,31 @@ import type { HostAppRoute } from '../routes';
 import { RemoteHeader } from './RemoteHeader';
 import { RemoteScreen } from './RemoteScreen';
 
+const HOME_ICON = { sfSymbol: 'house', materialSymbol: 'home' } as const;
+
+const NO_FEATURES: ReadonlyArray<PushScreenConfig> = [
+  {
+    name: 'NoFeatures',
+    component: () => (
+      <ScreenContainer scrollable contentContainerClassName="p-4">
+        <Text className="text-muted-foreground">
+          Nothing in this workspace is open to you on mobile. Ask your administrator for access.
+        </Text>
+      </ScreenContainer>
+    ),
+    header: () => <ScreenHeader title="No features" />,
+  },
+];
+
+// The workspace's features as tabs, with the way home at the start of each one's first screen
 export const DynamicFeatureNavigator = () => {
-  const { features, assignments, isLoadingSites, isLoadingPermissions } = usePermissionContext();
-  const { push } = usePushNavigator<HostAppRoute>();
+  const { features, isLoadingSites, isLoadingPermissions } = usePermissionContext();
+  const { popToRoot } = usePushNavigator<HostAppRoute>();
+  const home = useMemo(() => ({ icon: HOME_ICON, label: 'Home', onPress: popToRoot }), [popToRoot]);
 
   const routes = useMemo<RouteConfig[]>(
-    () => [
-      ...features.map((feature) => {
+    () =>
+      features.map((feature) => {
         // Server sends the mobile microfrontend's code via SSE (X-Platform header drives the pick)
         const remoteName = remoteNameForCode(feature.route.microfrontendCode);
         const moduleName = feature.route.exposedModule;
@@ -46,39 +68,7 @@ export const DynamicFeatureNavigator = () => {
             ),
         };
       }),
-      // {
-      //   name: 'Account',
-      //   component: AccountScreen,
-      //   icon: {
-      //     sfSymbol: 'person.crop.circle',
-      //     materialSymbol: 'account_circle',
-      //   },
-      //   label: 'Account',
-      // },
-      // Detached iOS 26 "home" capsule → clears the workspace so WorkspaceSelectionScreen reappears.
-      // Only meaningful when there's more than one workspace to switch between. On Android / iOS < 26 it
-      // renders as a normal inline tab.
-
-      {
-        name: assignments.length > 1 ? 'Workspace' : 'Account',
-        onPress: () => {
-          if (assignments.length > 1) push('SelectWorkspace');
-          else push('Account');
-        },
-        icon:
-          assignments.length > 1
-            ? {
-                sfSymbol: 'arrow.up.arrow.down',
-                materialSymbol: 'swap_vert',
-              }
-            : {
-                sfSymbol: 'person.crop.circle',
-                materialSymbol: 'account_circle',
-              },
-        detached: true,
-      },
-    ],
-    [features, assignments, push],
+    [features],
   );
 
   if (isLoadingSites || isLoadingPermissions) {
@@ -90,5 +80,13 @@ export const DynamicFeatureNavigator = () => {
   }
 
   // No BU key here — BottomNavigation rebuilds its own Tab.Navigator on route-set change; a redundant outer remount churned react-native-screens and blanked tabs.
-  return <BottomNavigation routes={routes} />;
+  return (
+    <HeaderStartActionProvider value={home}>
+      {routes.length > 0 ? (
+        <BottomNavigation routes={routes} />
+      ) : (
+        <PushNavigator initialRoute="NoFeatures" screens={NO_FEATURES} />
+      )}
+    </HeaderStartActionProvider>
+  );
 };

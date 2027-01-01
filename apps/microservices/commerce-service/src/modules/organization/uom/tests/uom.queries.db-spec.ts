@@ -12,7 +12,7 @@ beforeEach(() => {
 // What each API asks of the database. Raise a number only when the query is needed
 describe('Units and measures, in database queries', () => {
   it('adds a standard unit with its main unit', async () => {
-    const cost = await org.costOf('org.uom.create', { kind: 'STANDARD', unCode: 'GRM' });
+    const cost = await org.costOf('org.uom.createFromList', { unCode: 'GRM' });
 
     expect(cost).toEqual({ statements: 7, trips: 10 });
   });
@@ -20,7 +20,7 @@ describe('Units and measures, in database queries', () => {
   it('adds a standard unit whose main unit is there', async () => {
     await addStandard(org, 'KGM');
 
-    const cost = await org.costOf('org.uom.create', { kind: 'STANDARD', unCode: 'GRM' });
+    const cost = await org.costOf('org.uom.createFromList', { unCode: 'GRM' });
 
     expect(cost).toEqual({ statements: 5, trips: 8 });
   });
@@ -28,7 +28,7 @@ describe('Units and measures, in database queries', () => {
   it('adds an own unit', async () => {
     await addStandard(org, 'KGM');
 
-    expect(await org.costOf('org.uom.create', maund)).toEqual({ statements: 5, trips: 8 });
+    expect(await org.costOf('org.uom.createInMeasure', maund)).toEqual({ statements: 5, trips: 8 });
   });
 
   it('renames a unit, and saves one unchanged', async () => {
@@ -51,7 +51,7 @@ describe('Units and measures, in database queries', () => {
     const id = await addOwn(org, maund);
 
     expect(await org.costOf('org.uom.findById', { id })).toEqual({ statements: 1, trips: 1 });
-    expect(await org.costOf('org.uom.list', { measure: WEIGHT })).toEqual({ statements: 2, trips: 2 });
+    expect(await org.costOf('org.uom.listMeasureUnits', { measure: WEIGHT })).toEqual({ statements: 2, trips: 2 });
     expect(await org.costOf('org.uom.measureUnitsTable', { measure: WEIGHT, ...FIRST_PAGE })).toEqual({
       statements: 4,
       trips: 4,

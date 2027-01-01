@@ -326,6 +326,12 @@ type UomMeasure {
   canDelete: Boolean!
 }
 
+type UomChange {
+  unit: Uom
+  baseUnit: Uom
+  measure: UomMeasure
+}
+
 type SelectOption {
   value: String!
   label: String!
@@ -545,7 +551,6 @@ type InventoryItemUomConversion {
   tolerancePercent: Float
   toPrimaryConversionFactor: Float!
   toUomConversionFactor: Float!
-  canEdit: Boolean!
   canDelete: Boolean!
   createdAt: String!
   updatedAt: String!
@@ -919,18 +924,18 @@ input SelectOptionsInput {
 }
 
 type Mutation {
-  createUom(input: CreateUomInput!): Uom!
+  createUom(input: CreateUomInput!): UomChange!
   createUomMeasure(input: CreateUomMeasureInput!): UomMeasure!
-  updateUom(id: ID!, input: UpdateUomInput!): Uom!
-  updateUomMeasure(id: ID!, input: UomMeasureInput!): MutationResult!
-  addStandardUom(unCode: String!): MutationResult!
-  deleteUom(id: ID!): MutationResult!
+  updateUom(id: ID!, input: UpdateUomInput!): UomChange!
+  updateUomMeasure(id: ID!, input: UomMeasureInput!): UomMeasure!
+  addStandardUom(unCode: String!): UomChange!
+  deleteUom(id: ID!, measure: String): UomChange!
   deleteUomMeasure(id: ID!): MutationResult!
   createInventoryItemLocation(inventoryItemId: ID!, input: CreateInventoryItemLocationInput!): InventoryItemLocation!
-  updateInventoryItemLocation(id: ID!, input: UpdateInventoryItemLocationInput!): MutationResult!
+  updateInventoryItemLocation(id: ID!, input: UpdateInventoryItemLocationInput!): InventoryItemLocation!
   deleteInventoryItemLocation(id: ID!): MutationResult!
   createInventoryItemUomConversion(inventoryItemId: ID!, input: CreateInventoryItemUomConversionInput!): InventoryItemUomConversion!
-  updateInventoryItemUomConversion(id: ID!, input: UpdateInventoryItemUomConversionInput!): MutationResult!
+  updateInventoryItemUomConversion(id: ID!, input: UpdateInventoryItemUomConversionInput!): InventoryItemUomConversion!
   deleteInventoryItemUomConversion(id: ID!): MutationResult!
   createInventoryItem(input: CreateInventoryItemInput!): InventoryItem!
   updateInventoryItem(id: ID!, input: UpdateInventoryItemInput!): InventoryItem!

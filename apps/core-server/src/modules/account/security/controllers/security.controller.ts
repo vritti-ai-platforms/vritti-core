@@ -1,6 +1,6 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, HttpStatus, Logger, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Logger, Param, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { AuthType, Require, SessionData, type SessionInfo, UserId } from '@vritti/api-sdk/auth';
 import type { SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { SessionTypeValues } from '@/db/schema';
 import { ApiChangePassword, ApiGetSessions, ApiRevokeAllSessions, ApiRevokeSession } from '../docs/security.docs';
@@ -29,12 +29,9 @@ export class SecurityController {
   // Returns all active sessions for the authenticated user
   @Get('sessions')
   @ApiGetSessions()
-  async getSessions(
-    @UserId() userId: string,
-    @Headers('authorization') authorization: string | undefined,
-  ): Promise<SessionResponseDto[]> {
+  async getSessions(@UserId() userId: string, @SessionData() session: SessionInfo): Promise<SessionResponseDto[]> {
     this.logger.log(`GET /account/security/sessions - userId: ${userId}`);
-    return this.securityService.getSessions(userId, authorization);
+    return this.securityService.getSessions(userId, session.sessionId);
   }
 
   // Revokes a specific session by ID — cannot revoke the current session
@@ -44,21 +41,18 @@ export class SecurityController {
   async revokeSession(
     @UserId() userId: string,
     @Param('id') sessionId: string,
-    @Headers('authorization') authorization: string | undefined,
+    @SessionData() session: SessionInfo,
   ): Promise<SuccessResponseDto> {
     this.logger.log(`DELETE /account/security/sessions/${sessionId} - userId: ${userId}`);
-    return this.securityService.revokeSession(userId, sessionId, authorization);
+    return this.securityService.revokeSession(userId, sessionId, session.sessionId);
   }
 
   // Revokes all sessions except the current one and broadcasts logout via SSE
   @Post('sessions/revoke-all')
   @HttpCode(HttpStatus.OK)
   @ApiRevokeAllSessions()
-  async revokeAllSessions(
-    @UserId() userId: string,
-    @Headers('authorization') authorization: string | undefined,
-  ): Promise<SuccessResponseDto> {
+  async revokeAllSessions(@UserId() userId: string, @SessionData() session: SessionInfo): Promise<SuccessResponseDto> {
     this.logger.log(`POST /account/security/sessions/revoke-all - userId: ${userId}`);
-    return this.securityService.revokeAllSessions(userId, authorization);
+    return this.securityService.revokeAllSessions(userId, session.sessionId);
   }
 }

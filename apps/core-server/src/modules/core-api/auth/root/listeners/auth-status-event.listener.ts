@@ -5,6 +5,7 @@ import {
   AUTH_STATUS_EVENTS,
   type LegalEntityUpdatedEvent,
   type OrgUpdatedEvent,
+  type OtherSessionsRevokedEvent,
   type PurchasingOrgUpdatedEvent,
   type SalesOrgUpdatedEvent,
   type SessionRevokedEvent,
@@ -13,6 +14,9 @@ import {
 } from '@/common/events/auth-status.events';
 import { AuthService } from '../services/auth.service';
 import { AuthStatusSseService } from '../services/auth-status-sse.service';
+import { recordAccessOf } from '../services/record-access';
+
+const SIGNED_OUT: MessageEvent = { type: 'auth-state', data: JSON.stringify({ isAuthenticated: false }) };
 
 @Injectable()
 export class AuthStatusEventListener {
@@ -31,16 +35,18 @@ export class AuthStatusEventListener {
       `Handling SESSION_REVOKED for user ${event.userId}${event.sessionId ? `, session ${event.sessionId}` : ' (all sessions)'}`,
     );
 
-    const message: MessageEvent = {
-      type: 'auth-state',
-      data: JSON.stringify({ isAuthenticated: false }),
-    };
-
     if (event.sessionId) {
-      this.sseService.sendToSession(event.userId, event.sessionId, message);
+      this.sseService.sendToSession(event.userId, event.sessionId, SIGNED_OUT);
     } else {
-      this.sseService.sendToUser(event.userId, message);
+      this.sseService.sendToUser(event.userId, SIGNED_OUT);
     }
+  }
+
+  // Pushes auth-state { isAuthenticated: false } to every session of the user but the one that signed them out
+  @OnEvent(AUTH_STATUS_EVENTS.OTHER_SESSIONS_REVOKED)
+  handleOtherSessionsRevoked(event: OtherSessionsRevokedEvent) {
+    this.logger.log(`Handling OTHER_SESSIONS_REVOKED for user ${event.userId}, kept session ${event.keptSessionId}`);
+    this.sseService.sendToOtherSessions(event.userId, event.keptSessionId, SIGNED_OUT);
   }
 
   // Rebuilds and re-pushes fresh auth-state to all live connections of the updated user
@@ -105,6 +111,7 @@ export class AuthStatusEventListener {
       try {
         const state = await this.authService.buildAuthStateForUser(userId, conn.orgId, conn.platform);
         state.sessionId = conn.sessionId;
+        this.sseService.setAccess(userId, conn.sessionId, recordAccessOf(state));
         this.sseService.sendToSession(userId, conn.sessionId, {
           type: 'auth-state',
           data: JSON.stringify(state),

@@ -23,6 +23,7 @@ import { TAX_GROUPS_TABLE_KEY, useSetTaxGroupActive, useTaxGroupsTable } from '@
 import type { TaxGroupData } from '@/schemas/tax-groups';
 import { TaxTreatmentBadge } from './components/TaxTreatmentBadge';
 import { AddTaxGroupDialog } from './forms/AddTaxGroupDialog';
+import { TaxGroupsActivity } from './TaxGroupsActivity';
 
 export const TaxGroupsPage = () => {
   const orgCountryCode = useOrgCountryCode();
@@ -116,8 +117,12 @@ export const TaxGroupsPage = () => {
       <PageHeader
         title="Tax Groups"
         description="The rates each country charges, with their dated rates per state, and the tax classes each group taxes."
-        activityTo="activity"
-        activityPermission={ORG_TAX_GROUPS.activity.view}
+        activity={{
+          title: 'Tax Groups Activity',
+          description: 'Who added, changed and deleted tax groups and their rates',
+          permission: ORG_TAX_GROUPS.activity.view,
+          content: <TaxGroupsActivity />,
+        }}
       />
 
       <DataTable

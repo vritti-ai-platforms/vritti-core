@@ -59,7 +59,7 @@ jobs:
           fi
           echo "projects=$PROJECTS" >> "$GITHUB_OUTPUT"
 
-  # Every build waits for the three test jobs, so nothing is deployed while a test fails. They start with `affected` and
+  # Every build waits for the four test jobs, so nothing is deployed while a test fails. They start with `affected` and
   # run beside it
   test:
     name: Lint and unit tests
@@ -103,8 +103,30 @@ jobs:
       # core-server and commerce with their own Postgres, NATS and Redis in Docker
       - run: pnpm test:api
 
+  test-web:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter core-web-e2e exec playwright install --with-deps --only-shell chromium
+      # The web app and commerce's screens as a release builds them, on the servers the API tests start
+      - run: pnpm test:web
+      # What the browser showed at each step of a test that failed
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-tests
+          path: e2e/core-web-e2e/node_modules/.e2e/report
+          retention-days: 7
+
   core-server:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'vritti-core-server')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
@@ -116,7 +138,7 @@ jobs:
     secrets: inherit
 
   commerce-service:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'commerce-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
@@ -128,7 +150,7 @@ jobs:
     secrets: inherit
 
   communications-service:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'communications-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
@@ -140,7 +162,7 @@ jobs:
     secrets: inherit
 
   payments-service:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'payments-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
@@ -152,7 +174,7 @@ jobs:
     secrets: inherit
 
   logistics-service:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'logistics-service')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-backend-image.yml@main
     with:
@@ -164,7 +186,7 @@ jobs:
     secrets: inherit
 
   core-web:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'vritti-core-web')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -179,7 +201,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   commerce-mf:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'commerce-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -193,7 +215,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   communications-mf:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'communications-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:
@@ -209,7 +231,7 @@ jobs:
 
   # Module-federation remote — core-web loads it at runtime via the feature catalog
   gitea-mf:
-    needs: [affected, test, test-db, test-api]
+    needs: [affected, test, test-db, test-api, test-web]
     if: contains(fromJSON(needs.affected.outputs.projects), 'gitea-mf')
     uses: vritti-ai-platforms/infrastructure/.github/workflows/reusable-build-web.yml@main
     with:

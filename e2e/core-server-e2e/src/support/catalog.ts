@@ -48,12 +48,18 @@ export function unlocks(codes: string[]): FeatureUnlocks {
   return granted;
 }
 
+// The commerce screens the browser tests open, as the live catalog links them
+const SCREENS: Record<string, string> = { 'org.uom': './Org/UOM' };
+
 // A catalog holding every permission commerce's code names, in one plan: what a user may do is then only their role
 export function testCatalog(): { snapshot: VersionSnapshot; hash: string } {
   const codes = [...new Set(codesIn(permissions))];
   const features: Record<string, SnapshotFeature> = {};
-  for (const { scope, feature, action } of codes.map(readCode)) {
-    const microfrontend = { code: 'commerce', name: 'Commerce', exposedModule: './App', routePrefix: feature };
+  for (const code of codes) {
+    const { scope, feature, action } = readCode(code);
+    const [workspace] = code.split('.');
+    const exposedModule = SCREENS[`${workspace}.${feature}`] ?? './App';
+    const microfrontend = { code: 'commerce-mf', name: 'Commerce', exposedModule, routePrefix: feature };
     const key = snapshotFeatureKey(feature, scope);
     features[key] ??= {
       code: feature,

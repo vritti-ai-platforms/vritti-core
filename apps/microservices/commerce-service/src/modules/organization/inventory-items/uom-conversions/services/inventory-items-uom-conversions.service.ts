@@ -29,7 +29,9 @@ export class InventoryItemsUomConversionsService {
   }
 
   // Updates the conversion factor of an existing UOM override
-  update(data: UpdateInventoryItemUomConversionDto): Promise<SuccessResponseDto> {
+  update(
+    data: UpdateInventoryItemUomConversionDto,
+  ): Promise<SuccessResponseDto & { data: InventoryItemUomConversionDto }> {
     const { id, ...dto } = data;
     return this.conversionsService.update(id, dto);
   }

@@ -3,7 +3,6 @@ import { Form } from '@vritti/quantum-ui-native/Form';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { TextField } from '@vritti/quantum-ui-native/TextField';
 import type { UseFormReturn } from 'react-hook-form';
-import { View } from 'react-native';
 import type { EmailLookupFormValues } from '../../../schemas/auth/emailLookup';
 
 interface EmailLookupFormProps {
@@ -13,29 +12,24 @@ interface EmailLookupFormProps {
 }
 
 export const EmailLookupForm = ({ form, isSubmitting, onSubmit }: EmailLookupFormProps) => {
+  const submit = () => form.handleSubmit(onSubmit)();
+
   return (
-    <Form form={form} rootErrorPosition="top">
+    <Form form={form} rootErrorPosition="top" className="gap-6">
       <TextField
         name="email"
         label="Email"
         placeholder="you@company.com"
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
         autoComplete="email"
+        returnKeyType="next"
+        onSubmitEditing={submit}
       />
-
-      <View className="flex-1" />
-
-      <View className="pb-8 pt-4">
-        <Button
-          isLoading={isSubmitting}
-          onPress={form.handleSubmit(onSubmit)}
-          className="h-[52px] rounded-xl"
-          loadingText="Looking up..."
-        >
-          <Text className="text-[15px] font-medium text-primary-foreground">Continue</Text>
-        </Button>
-      </View>
+      <Button isLoading={isSubmitting} loadingText="Looking up..." onPress={submit}>
+        <Text>Continue</Text>
+      </Button>
     </Form>
   );
 };

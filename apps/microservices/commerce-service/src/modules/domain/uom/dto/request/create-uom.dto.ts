@@ -1,7 +1,6 @@
 import { Trim } from '@vritti/api-sdk/decorators';
 import { Type } from 'class-transformer';
 import {
-  Equals,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -16,20 +15,15 @@ import {
 } from 'class-validator';
 import { MAX_UOM_DECIMALS, MAX_UOM_QTY } from '@/db/schema';
 
-// What a unit is added as: one of the standard list, or the organization's own in a measure or among the packing units
-export const NewUomKindValues = { STANDARD: 'STANDARD', MEASURE: 'MEASURE', PACKING: 'PACKING' } as const;
-export type NewUomKind = (typeof NewUomKindValues)[keyof typeof NewUomKindValues];
-
-export class CreateStandardUomDto {
-  @Equals(NewUomKindValues.STANDARD)
-  kind: typeof NewUomKindValues.STANDARD;
-
+// A unit of the standard list
+export class CreateUomFromListDto {
   @IsString()
   @MaxLength(3)
   unCode: string;
 }
 
-export class CreateOwnUomFieldsDto {
+// What every unit of the organization's own is named and counted by
+export class OwnUomDto {
   @Trim({ nullify: false })
   @IsString()
   @IsNotEmpty()
@@ -52,10 +46,7 @@ export class CreateOwnUomFieldsDto {
   decimals: number;
 }
 
-export class CreateMeasureUomDto extends CreateOwnUomFieldsDto {
-  @Equals(NewUomKindValues.MEASURE)
-  kind: typeof NewUomKindValues.MEASURE;
-
+export class CreateUomInMeasureDto extends OwnUomDto {
   // The measure's key: a standard code, or an own measure's id
   @IsString()
   @MaxLength(40)
@@ -91,22 +82,10 @@ export class PackingUomSizeDto {
   uomQty: number;
 }
 
-export class CreatePackingUomDto extends CreateOwnUomFieldsDto {
-  @Equals(NewUomKindValues.PACKING)
-  kind: typeof NewUomKindValues.PACKING;
-
+export class CreatePackingUomDto extends OwnUomDto {
   // Only when it holds the same number of another packing unit for every item
   @IsOptional()
   @ValidateNested()
   @Type(() => PackingUomSizeDto)
   size?: PackingUomSizeDto;
 }
-
-export type CreateOwnUomDto = CreateMeasureUomDto | CreatePackingUomDto;
-export type CreateUomDto = CreateStandardUomDto | CreateOwnUomDto;
-
-export const CREATE_UOM_DTOS = {
-  [NewUomKindValues.STANDARD]: CreateStandardUomDto,
-  [NewUomKindValues.MEASURE]: CreateMeasureUomDto,
-  [NewUomKindValues.PACKING]: CreatePackingUomDto,
-} as const;

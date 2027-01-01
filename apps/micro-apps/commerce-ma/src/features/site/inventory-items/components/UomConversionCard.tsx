@@ -29,7 +29,7 @@ export function UomConversionCard({ conversion, primaryUomSymbol, onEdit, onDele
           </Text>
         </View>
         <View className="flex-row items-center gap-2">
-          {onEdit && conversion.canEdit ? (
+          {onEdit ? (
             <Button
               variant="ghost"
               size="icon"
@@ -50,7 +50,7 @@ export function UomConversionCard({ conversion, primaryUomSymbol, onEdit, onDele
               accessibilityLabel="Delete conversion"
               hitSlop={8}
             >
-              <DynamicIcon icon={TRASH_ICON} size={14} className="text-destructive" />
+              <DynamicIcon icon={TRASH_ICON} size={14} className="text-destructive-ink" />
             </Button>
           ) : null}
         </View>

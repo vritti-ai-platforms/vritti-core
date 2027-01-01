@@ -9,13 +9,6 @@ export class SessionDomainRepository extends PrimaryBaseRepository<typeof sessio
     super(database, sessions);
   }
 
-  // Finds a session by the hashed access token
-  async findByAccessTokenHash(accessTokenHash: string): Promise<Session | undefined> {
-    return this.query.findFirst({
-      where: { accessTokenHash },
-    });
-  }
-
   // Finds a session by the hashed refresh token
   async findByRefreshTokenHash(refreshTokenHash: string): Promise<Session | undefined> {
     return this.query.findFirst({

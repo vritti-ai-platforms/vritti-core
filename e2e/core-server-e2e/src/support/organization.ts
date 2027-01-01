@@ -61,7 +61,7 @@ export async function newOrganization() {
       });
       await insert('user_role_assignments', { user_id: userId, role_id: roleId });
       const credentials = { email, password: PASSWORD, organizationId, subdomain };
-      return { web: () => signInOnWeb(credentials), mobile: () => signInOnMobile(credentials) };
+      return { credentials, web: () => signInOnWeb(credentials), mobile: () => signInOnMobile(credentials) };
     },
   };
 }

@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client';
 import { Select, type SelectProps } from '@vritti/quantum-ui-native/Select';
 import { forwardRef } from 'react';
-import type { View } from 'react-native';
+import type { ViewInstance } from 'react-native';
 
 export type CategorySelectorProps = Omit<SelectProps, 'optionsQuery' | 'optionsDataKey' | 'optionsEndpoint'>;
 
@@ -36,7 +36,7 @@ export const formatCategoryPath = (path: string): string =>
     .join(' › ');
 
 // Pre-configured Select for category selection — server returns leaves only with full ltree path as description.
-export const CategorySelector = forwardRef<View, CategorySelectorProps>((props, ref) => (
+export const CategorySelector = forwardRef<ViewInstance, CategorySelectorProps>((props, ref) => (
   <Select
     ref={ref}
     label="Category"

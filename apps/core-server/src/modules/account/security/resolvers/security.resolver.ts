@@ -1,9 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { Args, ID, Mutation, Query, Resolver } from '@nestjs/graphql';
-import { AuthType, Require, UserId } from '@vritti/api-sdk/auth';
+import { AuthType, Require, SessionData, type SessionInfo, UserId } from '@vritti/api-sdk/auth';
 import { SessionTypeValues } from '@/db/schema';
 import { MessageResponse } from '../../../core-api/auth/root/graphql/message-response.type';
-import { AuthHeader } from '../graphql/auth-header.decorator';
 import { ChangePasswordInput } from '../graphql/change-password.input';
 import { UserSession } from '../graphql/user-session.type';
 import { SecurityService } from '../services/security.service';
@@ -25,9 +24,9 @@ export class SecurityResolver {
   // Lists all active sessions for the user, marking the current one
   @Require(AuthType.Session, SessionTypeValues.WEB, SessionTypeValues.MOBILE)
   @Query(() => [UserSession], { name: 'sessions' })
-  async sessions(@UserId() userId: string, @AuthHeader() authHeader: string | undefined): Promise<UserSession[]> {
+  async sessions(@UserId() userId: string, @SessionData() session: SessionInfo): Promise<UserSession[]> {
     this.logger.log('QUERY sessions');
-    return this.securityService.getSessions(userId, authHeader);
+    return this.securityService.getSessions(userId, session.sessionId);
   }
 
   // Revokes a specific session
@@ -36,20 +35,17 @@ export class SecurityResolver {
   async revokeSession(
     @UserId() userId: string,
     @Args('sessionId', { type: () => ID }) sessionId: string,
-    @AuthHeader() authHeader: string | undefined,
+    @SessionData() session: SessionInfo,
   ): Promise<MessageResponse> {
     this.logger.log('MUTATION revokeSession');
-    return this.securityService.revokeSession(userId, sessionId, authHeader);
+    return this.securityService.revokeSession(userId, sessionId, session.sessionId);
   }
 
   // Revokes all sessions except the current one
   @Require(AuthType.Session, SessionTypeValues.WEB, SessionTypeValues.MOBILE)
   @Mutation(() => MessageResponse, { name: 'revokeAllSessions' })
-  async revokeAllSessions(
-    @UserId() userId: string,
-    @AuthHeader() authHeader: string | undefined,
-  ): Promise<MessageResponse> {
+  async revokeAllSessions(@UserId() userId: string, @SessionData() session: SessionInfo): Promise<MessageResponse> {
     this.logger.log('MUTATION revokeAllSessions');
-    return this.securityService.revokeAllSessions(userId, authHeader);
+    return this.securityService.revokeAllSessions(userId, session.sessionId);
   }
 }

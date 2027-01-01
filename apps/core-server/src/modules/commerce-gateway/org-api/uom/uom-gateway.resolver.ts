@@ -7,6 +7,7 @@ import { SessionTypeValues } from '@/db/schema';
 import { RequireFeature, RequirePermission } from '@/rbac/decorators';
 import { MutationResult } from '../../site-api/inventory-items/graphql/mutation-result.type';
 import { Uom } from './graphql/uom.type';
+import { UomChange } from './graphql/uom-change.type';
 import { UomMeasure } from './graphql/uom-measure.type';
 import { CreateUomMeasureInput, UomMeasureInput } from './graphql/uom-measure-mutation.input';
 import { CreateUomInput, UpdateUomInput } from './graphql/uom-mutation.input';
@@ -29,12 +30,12 @@ export class UomResolver {
   constructor(private readonly uomGatewayService: UomGatewayService) {}
 
   // Creates a unit of the organization's own
-  @Mutation(() => Uom, { name: 'createUom' })
+  @Mutation(() => UomChange, { name: 'createUom' })
   @RequirePermission(ORG_UOM.add)
-  async createUom(@Args('input') input: CreateUomInput): Promise<Uom> {
+  async createUom(@Args('input') input: CreateUomInput): Promise<UomChange> {
     this.logger.log('MUTATION createUom');
-    const result = await this.uomGatewayService.create(newOwnUom(input));
-    return result.data;
+    const { data } = await this.uomGatewayService.create(newOwnUom(input));
+    return this.uomGatewayService.findChange(data);
   }
 
   // Creates a measure of the organization's own, with its main unit
@@ -46,32 +47,37 @@ export class UomResolver {
     return result.data;
   }
 
-  // Updates a unit and returns it so the client merges it by id
-  @Mutation(() => Uom, { name: 'updateUom' })
+  // Updates a unit
+  @Mutation(() => UomChange, { name: 'updateUom' })
   @RequirePermission(ORG_UOM.edit)
-  async updateUom(@Args('id', { type: () => ID }) id: string, @Args('input') input: UpdateUomInput): Promise<Uom> {
+  async updateUom(
+    @Args('id', { type: () => ID }) id: string,
+    @Args('input') input: UpdateUomInput,
+  ): Promise<UomChange> {
     this.logger.log('MUTATION updateUom');
     await this.uomGatewayService.update(id, input);
-    return this.uomGatewayService.findById(id);
+    return this.uomGatewayService.findChange(await this.uomGatewayService.findById(id));
   }
 
   // Renames a measure of the organization's own
-  @Mutation(() => MutationResult, { name: 'updateUomMeasure' })
+  @Mutation(() => UomMeasure, { name: 'updateUomMeasure' })
   @RequirePermission(ORG_UOM.measures.edit)
-  updateUomMeasure(
+  async updateUomMeasure(
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UomMeasureInput,
-  ): Promise<MutationResult> {
+  ): Promise<UomMeasure> {
     this.logger.log('MUTATION updateUomMeasure');
-    return this.uomGatewayService.updateMeasure(id, input);
+    await this.uomGatewayService.updateMeasure(id, input);
+    return this.uomGatewayService.findMeasureByKey(id);
   }
 
   // Adds a unit of the standard list
-  @Mutation(() => MutationResult, { name: 'addStandardUom' })
+  @Mutation(() => UomChange, { name: 'addStandardUom' })
   @RequirePermission(ORG_UOM.add)
-  addStandardUom(@Args('unCode', { type: () => String }) unCode: string): Promise<MutationResult> {
+  async addStandardUom(@Args('unCode', { type: () => String }) unCode: string): Promise<UomChange> {
     this.logger.log('MUTATION addStandardUom');
-    return this.uomGatewayService.create({ kind: NewUomKindValues.STANDARD, unCode });
+    const { data } = await this.uomGatewayService.create({ kind: NewUomKindValues.STANDARD, unCode });
+    return this.uomGatewayService.findChange(data);
   }
 
   // Returns a unit by id
@@ -98,12 +104,20 @@ export class UomResolver {
     return this.uomGatewayService.listMeasures();
   }
 
-  // Deletes a unit of the organization's own
-  @Mutation(() => MutationResult, { name: 'deleteUom' })
+  // Removes a unit. Its measure is named by the app, as removing the last unit of a listed one removes it too
+  @Mutation(() => UomChange, { name: 'deleteUom' })
   @RequirePermission(ORG_UOM.delete)
-  deleteUom(@Args('id', { type: () => ID }) id: string): Promise<MutationResult> {
+  async deleteUom(
+    @Args('id', { type: () => ID }) id: string,
+    @Args('measure', { type: () => String, nullable: true }) measure?: string,
+  ): Promise<UomChange> {
     this.logger.log('MUTATION deleteUom');
-    return this.uomGatewayService.delete(id);
+    const { data } = await this.uomGatewayService.delete(id);
+    return {
+      unit: data,
+      baseUnit: null,
+      measure: measure ? await this.uomGatewayService.findMeasureByKey(measure) : null,
+    };
   }
 
   // Deletes a measure of the organization's own

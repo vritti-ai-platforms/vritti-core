@@ -265,6 +265,35 @@ type UomOwnTwin {
   sameSize: Boolean!
 }
 
+type Uom {
+  id: ID
+  unCode: String
+  measureId: ID
+  name: String!
+  symbol: String!
+  isStandard: Boolean!
+  isOn: Boolean!
+  isMain: Boolean!
+  baseUnitId: ID
+  baseSymbol: String
+  baseUomQty: Float!
+  uomQty: Float!
+  baseOffset: Float
+  decimals: Int!
+  isUsed: Boolean!
+  ownTwin: UomOwnTwin
+}
+
+type UomMeasure {
+  key: ID!
+  id: ID
+  standardCode: String
+  name: String!
+  mainUnitSymbol: String
+  unitsOn: Int!
+  canDelete: Boolean!
+}
+
 type SelectOption {
   value: String!
   label: String!

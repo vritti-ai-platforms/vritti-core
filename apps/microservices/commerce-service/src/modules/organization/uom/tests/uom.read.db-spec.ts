@@ -26,9 +26,9 @@ describe('org.uom.findById', () => {
   });
 });
 
-describe('org.uom.list', () => {
+describe('org.uom.listMeasureUnits and listPackingUnits', () => {
   it('offers the listed units of a measure nobody added units of', async () => {
-    const units = await org.call('org.uom.list', { measure: WEIGHT });
+    const units = await org.call('org.uom.listMeasureUnits', { measure: WEIGHT });
 
     expect(units.length).toBeGreaterThan(5);
     expect(units.every((unit) => !unit.isOn && unit.id === null)).toBe(true);
@@ -37,7 +37,7 @@ describe('org.uom.list', () => {
   it('shows what is added in its place, and own units last', async () => {
     await addOwn(org, maund);
 
-    const units = await org.call('org.uom.list', { measure: WEIGHT });
+    const units = await org.call('org.uom.listMeasureUnits', { measure: WEIGHT });
 
     expect(units[0]).toMatchObject({ symbol: 'kg', isOn: true });
     expect(units.at(-1)).toMatchObject({ symbol: 'md', isOn: true });
@@ -46,13 +46,13 @@ describe('org.uom.list', () => {
   it('names the own unit a listed one repeats', async () => {
     await org.has.unit({ name: 'Box', symbol: 'bxs' });
 
-    const units = await org.call('org.uom.list', {});
+    const units = await org.call('org.uom.listPackingUnits', {});
 
     expect(units.find((unit) => unit.unCode === 'XBX')).toMatchObject({ isOn: false, ownTwin: boxTwin });
   });
 
   it('refuses a measure that is not there', async () => {
-    await expect(org.call('org.uom.list', { measure: 'NOPE' })).toBeRefused({ status: 404 });
+    await expect(org.call('org.uom.listMeasureUnits', { measure: 'NOPE' })).toBeRefused({ status: 404 });
   });
 });
 
@@ -83,6 +83,33 @@ describe('org.uom.measureUnitsTable', () => {
 
     expect(found.result.map((unit) => unit.symbol)).toEqual(['md']);
     expect(added.result.map((unit) => unit.symbol)).toEqual(['kg', 'md']);
+  });
+
+  it.each([
+    ['name', 'Maund'],
+    ['symbol', 'md'],
+    ['unCode', 'ZZ9'],
+    ['isOn', 'true'],
+    ['isStandard', 'false'],
+    ['size', '40'],
+    ['decimals', '1'],
+  ])('filters and sorts the units by %s', async (field, value) => {
+    await org.call('org.uom.createInMeasure', { ...maund, unCode: 'ZZ9', decimals: 1 });
+    const query = { measure: WEIGHT, ...FIRST_PAGE };
+
+    const filtered = await org.call('org.uom.measureUnitsTable', {
+      ...query,
+      filters: { panel: [{ field, operator: 'equals', value }], context: [] },
+    });
+    const [up, down] = await Promise.all(
+      (['asc', 'desc'] as const).map((direction) =>
+        org.call('org.uom.measureUnitsTable', { ...query, sort: [{ field, direction }] }),
+      ),
+    );
+
+    expect(filtered.result.map((unit) => unit.symbol)).toContain('md');
+    expect(filtered.count).toBe(filtered.result.length);
+    expect(up.result.map((unit) => unit.symbol)).not.toEqual(down.result.map((unit) => unit.symbol));
   });
 
   it('shows only its own units for a measure of the organization', async () => {

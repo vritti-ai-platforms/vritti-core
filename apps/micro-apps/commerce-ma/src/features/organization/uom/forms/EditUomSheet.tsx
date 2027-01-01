@@ -66,7 +66,7 @@ function StandardUomForm({ id, unit, onSaved }: EditUomFormProps) {
       <View className="gap-4 px-4 pb-4">
         {error ? <StaticAlert variant="destructive" title="Couldn't update unit" description={error.message} /> : null}
         {DECIMALS_FIELD}
-        <Button isLoading={loading} onPress={form.handleSubmit(handleSubmit)}>
+        <Button isLoading={loading} onPress={() => form.handleSubmit(handleSubmit)()}>
           <Text>Save changes</Text>
         </Button>
       </View>
@@ -111,7 +111,7 @@ function OwnUomForm({ id, unit, onSaved }: EditUomFormProps) {
           <Text className="text-xs text-muted-foreground">It is in use, so its size can't change</Text>
         ) : null}
         {DECIMALS_FIELD}
-        <Button isLoading={loading} onPress={form.handleSubmit(handleSubmit)}>
+        <Button isLoading={loading} onPress={() => form.handleSubmit(handleSubmit)()}>
           <Text>Save changes</Text>
         </Button>
       </View>

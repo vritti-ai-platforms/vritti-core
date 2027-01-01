@@ -18,11 +18,13 @@ function heldBackReason(unit: Uom): string | null {
 
 interface UomUnitCardProps {
   unit: Uom;
+  // The key of the unit's measure; undefined for a packing unit
+  measureKey: string | undefined;
   onEdit: (unit: Uom) => void;
 }
 
 // One unit: its size, its decimals once it is on, and its switch or, for an own one, its delete
-export function UomUnitCard({ unit, onEdit }: UomUnitCardProps) {
+export function UomUnitCard({ unit, measureKey, onEdit }: UomUnitCardProps) {
   const fmt = useFormatters();
   const [deleteUom] = useDeleteUom();
   const { id } = unit;
@@ -35,13 +37,17 @@ export function UomUnitCard({ unit, onEdit }: UomUnitCardProps) {
       onEdit={id === null ? undefined : () => onEdit(unit)}
       editPermission={ORG_UOM.edit}
       editAccessibilityLabel="Edit unit"
-      onDelete={id === null || unit.isStandard || unit.isUsed ? undefined : () => deleteUom({ variables: { id } })}
+      onDelete={
+        id === null || unit.isStandard || unit.isUsed
+          ? undefined
+          : () => deleteUom({ variables: { id, measure: measureKey } })
+      }
       deletePermission={ORG_UOM.delete}
       deleteAccessibilityLabel="Remove unit"
       deleteMessage={`${unit.name} (${unit.symbol}) will be removed. This can't be undone.`}
       rightActions={
         unit.isStandard && unit.unCode !== null ? (
-          <UomSwitch unit={unit} unCode={unit.unCode} disabled={heldBack !== null} />
+          <UomSwitch unit={unit} unCode={unit.unCode} measureKey={measureKey} disabled={heldBack !== null} />
         ) : undefined
       }
     >

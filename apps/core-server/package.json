@@ -57,12 +57,12 @@
     "@nestjs/passport": "^12.0.1",
     "@nestjs/platform-fastify": "^12.4.0",
     "@nestjs/swagger": "^12.1.1",
-    "@vritti/api-sdk": "0.8.0",
+    "@vritti/api-sdk": "0.8.1",
     "@vritti/commerce-activities": "workspace:*",
     "@vritti/commerce-permissions": "workspace:*",
     "@vritti/communications-permissions": "workspace:*",
     "@vritti/gitea-permissions": "workspace:*",
-    "@vritti/platform": "0.1.6",
+    "@vritti/platform": "0.1.7",
     "argon2": "^0.41.1",
     "axios": "^1.21.0",
     "class-transformer": "^0.5.1",
@@ -121,9 +121,12 @@
     "coverageDirectory": "../coverage",
     "testEnvironment": "node",
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/$1",
       "^@domain/(.*)$": "<rootDir>/modules/domain/$1",
-      "^@commerce/(.*)$": "<rootDir>/modules/commerce-gateway/domain/$1"
+      "^@commerce/(.*)$": "<rootDir>/modules/commerce-gateway/domain/$1",
+      "^@communications/(.*)$": "<rootDir>/modules/communications-gateway/domain/$1",
+      "^@/generated/(.*)$": "<rootDir>/generated/$1",
+      "^@/db/(.*)$": "<rootDir>/db/$1",
+      "^@/(.*)$": "<rootDir>/$1"
     },
     "transformIgnorePatterns": [
       "/node_modules/(?!\\.pnpm)(?!@nestjs)(?!@nats-io)(?!dinero\\.js)(?!drizzle-orm)"

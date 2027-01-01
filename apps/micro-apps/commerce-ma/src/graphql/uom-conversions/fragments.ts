@@ -14,7 +14,6 @@ export const UomConversionFieldsFragment = graphql(`
     tolerancePercent
     toPrimaryConversionFactor
     toUomConversionFactor
-    canEdit
     canDelete
     createdAt
     updatedAt

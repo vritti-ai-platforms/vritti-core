@@ -38,16 +38,16 @@ export class InventoryItemUomConversionsResolver {
     return result.data;
   }
 
-  // Update changes only the ratio (primaryUomQty/uomQty); returns success — the client patches the cached entity (qty +
-  // derived factors are computable client-side), no refetch.
+  // Changes the size of a unit on the item
   @Require(AuthType.Session, SessionTypeValues.MOBILE)
-  @Mutation(() => MutationResult, { name: 'updateInventoryItemUomConversion' })
+  @Mutation(() => InventoryItemUomConversion, { name: 'updateInventoryItemUomConversion' })
   async updateInventoryItemUomConversion(
     @Args('id', { type: () => ID }) id: string,
     @Args('input') input: UpdateInventoryItemUomConversionInput,
-  ): Promise<MutationResult> {
+  ): Promise<InventoryItemUomConversion> {
     this.logger.log('MUTATION updateInventoryItemUomConversion');
-    return this.inventoryItemsGatewayService.updateUomConversion(id, input);
+    const { data } = await this.inventoryItemsGatewayService.updateUomConversion(id, input);
+    return data;
   }
 
   // Deletes a conversion; the client evicts it from the cache by the id it already holds.

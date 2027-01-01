@@ -44,4 +44,4 @@ function Root() {
   );
 }
 
-AppRegistry.registerComponent('coreapp', () => Root);
+AppRegistry.registerComponent('vapconnect', () => Root);

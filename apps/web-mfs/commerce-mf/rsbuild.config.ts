@@ -68,6 +68,7 @@ export default defineConfig({
       name: 'commerce',
       filename: 'remoteEntry.[contenthash:8].js',
       exposes: {
+        './RecordChanges': './src/hooks/shared/record-changes.ts',
         './Org/Categories': './src/features/organization/categories/index.tsx',
         './Org/Companies': './src/features/organization/companies/index.tsx',
         './Org/Offerings': './src/features/organization/offerings/index.tsx',

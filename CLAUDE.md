@@ -31,6 +31,7 @@ pnpm lint             # Lint all projects (Biome)
 pnpm test             # Run unit tests
 pnpm test:db          # Run the microservice API tests on a real Postgres (needs Docker)
 pnpm test:api         # Run core-server's REST and GraphQL tests with commerce behind it (needs Docker)
+pnpm test:web         # Run the browser tests on the built web app (needs Docker)
 pnpm test:e2e         # Run e2e tests
 pnpm check            # Biome check --write across all
 nx graph              # Show project dependency graph
@@ -44,7 +45,7 @@ npx nx release        # Version bump + changelog (conventional commits)
 | Microservice APIs, on a real Postgres | Jest + Testcontainers | `<feature>/tests/*.db-spec.ts` in `apps/microservices/commerce-service/` |
 | core-server's REST and GraphQL, with commerce behind it | Jest + Supertest + Testcontainers | `e2e/core-server-e2e/` |
 | Rules and calculations | Jest + SWC | `*.spec.ts` in `apps/core-server/`, `apps/microservices/*/` |
-| Web e2e | Playwright | `e2e/core-web-e2e/` |
+| Screens in a browser, on the same servers | Playwright | `e2e/core-web-e2e/` |
 
 ## Structure
 
@@ -101,6 +102,10 @@ The web maps each record type in `commerce-mf/src/components/activity/entries/` 
 state is context state; density is a browser preference. Full rules and the add-a-feature checklist:
 `.claude/rules/activity-log.md`.
 
+**Live updates**: recording an activity also tells everyone else's screens to read the record again. Every new record
+type, web query and mobile query has to be wired for it: `TABLES_OF` and `READERS` in `commerce-mf/src/hooks/shared/`,
+`registerRecordQueries` in commerce-ma. What to add for what: "Live updates" in `.claude/rules/activity-log.md`.
+
 ## Form Default Values (react-hook-form)
 
 Set `defaultValues` by **what the control is**, never by habit. quantum-ui's `<Form>` wraps every field in a `Controller` and calls `reset()` on `resetOnSuccess` and on Cancel, so the default is what the field returns to.
@@ -124,7 +129,7 @@ Two layers (commerce-service):
 
 - **The standard list** — `db/schema/standard-unit-list.json` (read through `standard-units.ts`): every measure (Weight,
   Volume, Length, …) with its main unit first, and the packing units (Box, Strip, Dozen). It is shown to every
-  organization switched off, and nothing is seeded: adding a unit (`OrgUomService.create`, worked out by `planStandardUnit`) adds the
+  organization switched off, and nothing is seeded: adding a unit (`OrgUomService.createFromList`) adds the
   organization's rows for its measure, its main unit and itself. Removing it deletes the row, refused while anything
   uses it. A listed unit's size never changes once published, as organizations hold a copy.
 - **Organization units** — `uom` (`is_standard`, `un_code`) in `uom_measures` (`standard_code`, null for the
@@ -418,7 +423,7 @@ See `.claude/rules/` for detailed pattern documentation:
 - `error-handling.md` — RFC 9457 exception patterns
 - `auth-architecture.md` — Auth system facts, session types, `@RequireSession`
 - `backend-controller.md` — Controller thin layer rules
-- `backend-api-shape.md` — microservice APIs: read together, check with plain functions, short transaction for the writes, nothing read back; `actions/` and `rules/` folders
+- `backend-api-shape.md` — microservice APIs: one service method per controller method, read together, every check an `if` and `throw` in the method, short transaction for the writes, nothing read back; only errors are shared functions
 - `testing.md` — which test to write, where and how; call APIs by name on real databases; a failing test stops the deploy
 - `backend-service.md` — Service business logic rules
 - `method-order.md` — Controller/service method order: create → update → update-related → findById → table → other finds → delete
@@ -463,6 +468,10 @@ pnpm dev:app:ios                                   # run iOS
 pnpm dev:app:android                               # run Android
 npx tsc --noEmit -p apps/core-app/tsconfig.json    # typecheck core-app only
 ```
+
+In development the app reaches the local core-server through Metro: it calls `http://<this computer>:8081/core-api/<organization>/…`
+and the proxy in `rspack.host.config.mjs` passes that on to `API_BASE_URL` at the organization's own address. Phone,
+simulator and emulator need nothing else, for any organization; a phone has to be on the same Wi-Fi.
 
 > Note: the root `pnpm typecheck` runs every project (`nx run-many --all`). core-app has
 > no nx `typecheck` target, so scope to the tsconfig above. PostToolUse hooks run this

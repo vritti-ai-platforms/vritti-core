@@ -29,10 +29,11 @@ filter, and the `@vritti/api-sdk` param decorators all work under GraphQL via
 Register the resolver (and any local param decorator providers are not needed) in the
 EXISTING module's `providers` array. Do not create a new `*.module.ts` for GraphQL.
 
-## The 7 rules
+## The 8 rules
 
 1. **No business logic in resolvers.** Log `QUERY <name>` / `MUTATION <name>`, read
    session/request via decorators, make ONE service call, return. Same thinness as controllers.
+   A mutation makes a second one when the first does not return what changed.
 2. **Reuse the existing service method — never duplicate.** The resolver calls the very same
    method the controller calls. If a method doesn't exist, it belongs in the service, not the resolver.
 3. **GraphQL types are SEPARATE classes from the REST DTOs.** Never add `@Field` to a request/
@@ -43,7 +44,11 @@ EXISTING module's `providers` array. Do not create a new `*.module.ts` for Graph
 5. **Reads = `@Query`, changes = `@Mutation`.** Always pass an explicit `{ name: '...' }`.
 6. **Throw the same SDK exceptions** — they propagate natively because the SDK's
    `TransportAwareExceptionFilter` re-throws for the GraphQL transport.
-7. **Register the resolver in the existing module's `providers`.** No `forwardRef`, no duplicate
+7. **A mutation returns what it changed**, in full, so the app's cache updates from that one answer: never only
+   `success` and `message`, except for a delete whose row simply goes. When a change reaches other
+   records, return those too and nothing else, as the units mutations return the unit, the one it is sized in and its
+   measure (`UomChange`).
+8. **Register the resolver in the existing module's `providers`.** No `forwardRef`, no duplicate
    providers.
 
 ## Param decorators (work across HTTP + GraphQL)

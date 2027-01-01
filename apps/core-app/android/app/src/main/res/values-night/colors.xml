@@ -1,1 +1,5 @@
-<resources/>
+<resources>
+  <color name="splashscreen_background">#080A0E</color>
+  <color name="splash_logo_grey_top">#D9D9D9</color>
+  <color name="splash_logo_grey_bottom">#737373</color>
+</resources>

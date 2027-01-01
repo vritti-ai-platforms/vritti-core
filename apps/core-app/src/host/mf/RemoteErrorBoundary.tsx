@@ -1,3 +1,4 @@
+import { ScreenHeader } from '@vritti/quantum-ui-native/ScreenHeader';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import React from 'react';
 import { View } from 'react-native';
@@ -32,11 +33,14 @@ export class RemoteErrorBoundary extends React.Component<Props, State> {
   render(): React.ReactNode {
     if (this.state.error) {
       return (
-        <View style={{ padding: 16, gap: 8 }}>
-          <Text className="font-semibold text-destructive">
-            {this.props.remoteName}/{this.props.moduleName} failed
-          </Text>
-          <Text style={{ fontFamily: 'Menlo', fontSize: 12 }}>{this.state.error.message}</Text>
+        <View style={{ flex: 1 }}>
+          <ScreenHeader title="Could not open" />
+          <View style={{ padding: 16, gap: 8 }}>
+            <Text className="font-semibold text-destructive-ink">
+              {this.props.remoteName}/{this.props.moduleName} failed
+            </Text>
+            <Text style={{ fontFamily: 'Menlo', fontSize: 12 }}>{this.state.error.message}</Text>
+          </View>
         </View>
       );
     }

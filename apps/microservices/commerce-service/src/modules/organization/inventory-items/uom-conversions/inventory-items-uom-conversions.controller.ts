@@ -24,7 +24,9 @@ export class InventoryItemsUomConversionsController {
 
   // Updates the conversion factor of an existing UOM override
   @MessagePattern({ cmd: 'org.inventoryItems.uom.update' })
-  async update(@Payload() data: UpdateInventoryItemUomConversionDto): Promise<SuccessResponseDto> {
+  async update(
+    @Payload() data: UpdateInventoryItemUomConversionDto,
+  ): Promise<SuccessResponseDto & { data: InventoryItemUomConversionDto }> {
     this.logger.log(`inventoryItems.uom.update — id: ${data.id}`);
     return this.service.update(data);
   }

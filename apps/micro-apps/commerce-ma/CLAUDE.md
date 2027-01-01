@@ -64,8 +64,8 @@ src/
 2. **GraphQL operations** use `graphql()` from `src/gql` (never `gql` from `@apollo/client`); a shared
    per-entity fragment is reused across feed/single/create/update so cached records identity-merge by `id`.
 3. **CRUD without refetch** (the GitHub/Shopify method) via the generic helpers from
-   `@vritti/quantum-ui-native/apollo`: create → `prependEdgeToConnection`; update → the mutation returns
-   the entity → Apollo auto-merges by id (no surgery); delete → `removeEdgeFromConnection` + `evictEntity`.
+   `@vritti/quantum-ui-native/apollo`: update → nothing, as the save
+   returns what it changed; create → `addToFeed` or `addToList`; delete → `removeRecord`.
    Never blanket-refetch the list. Detail/edit read `inventoryItem(id)` with `fetchPolicy: 'cache-only'`
    (the `Query.inventoryItem` `read` redirect is registered by this app — see #4).
 4. **Cache field policies** are registered by THIS app at runtime, not hardcoded in the host. The feature

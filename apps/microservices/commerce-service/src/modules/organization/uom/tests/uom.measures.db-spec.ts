@@ -43,7 +43,7 @@ describe('org.uom.measures.create', () => {
     expect(activity).toHaveLength(2);
     expect(activity).toContainEqual(
       expect.objectContaining({
-        action: 'uom_dimension.added',
+        action: 'uom_measure.added',
         subject: expect.objectContaining({ name: 'Hardness' }),
       }),
     );
@@ -51,7 +51,7 @@ describe('org.uom.measures.create', () => {
       expect.objectContaining({
         action: 'uom.added',
         subject: expect.objectContaining({ name: 'Shore (Sh)' }),
-        params: { dimension: { id: key, name: 'Hardness' }, baseUnit: null, baseUomQty: 1, uomQty: 1, tookOver: null },
+        params: { measure: { id: key, name: 'Hardness' }, baseUnit: null, baseUomQty: 1, uomQty: 1, tookOver: null },
       }),
     );
   });
@@ -99,7 +99,7 @@ describe('org.uom.measures.update', () => {
 
     expect(reply).toEqual({ success: true, message: 'Measure "Toughness" updated.' });
     expect(await ownMeasures()).toMatchObject([{ name: 'Toughness' }]);
-    const changed = (await org.activity('uom')).filter(({ action }) => action === 'uom_dimension.changed');
+    const changed = (await org.activity('uom')).filter(({ action }) => action === 'uom_measure.changed');
     expect(changed).toMatchObject([{ changes: [{ field: 'name', from: 'Hardness', to: 'Toughness' }] }]);
   });
 
@@ -131,9 +131,7 @@ describe('org.uom.measures.delete', () => {
 
     expect(reply).toEqual({ success: true, message: 'Measure "Hardness" removed.' });
     expect(await ownMeasures()).toEqual([]);
-    expect(await org.activity('uom')).toMatchObject([
-      { action: 'uom_dimension.removed', subject: { name: 'Hardness' } },
-    ]);
+    expect(await org.activity('uom')).toMatchObject([{ action: 'uom_measure.removed', subject: { name: 'Hardness' } }]);
   });
 
   it('refuses one that holds units, or that a property measures in', async () => {

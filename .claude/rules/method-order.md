@@ -19,14 +19,15 @@ the same kind of method is always in the same place:
 | 3 | **Update-related** | state changes and field actions: `submit…`, `cancel…`, `approve…`, `reject…`, `confirm…`, `post…`, `close…`, `complete…`, `publish…`, `activate…`, `set…`, `bulkSet…`, `change…`, `clear…`, `sync…`, `reorder…`, `release…`, `link…` |
 | 4 | **findById** | `findById` first, then the other `find…ById` lookups |
 | 5 | **Table** | `findForTable` / `getTable` first, then the other `…Table` / `…ForTable` reads |
-| 6 | **Other finds** | everything else that reads: `find…`, `get…`, `list…`, `select…`, feeds, exports, previews, read-only domain helpers (`assert…`, `require…`, `summarize…`) |
+| 6 | **Other finds** | everything else that reads: `find…`, `get…`, `list…`, `select…`, feeds, exports, previews, read-only summaries (`summarize…`) |
 | 7 | **Delete** | `delete…`, `remove…`, `discard…`, `unlink…`, `bulkDelete…`, `bulkRemove…` — always last |
 
 ## Rules
 
 - **The root method leads its group** — `create`, `update`, `findById`, `findForTable`, `delete` come before their
   sub-resource siblings (`createItem`, `updateItem`, `deleteItem`). Within a group, keep sub-resources in a stable order.
-- **Fields and the constructor stay on top**; **private / protected / static helpers stay at the bottom**, after `delete`.
+- **Fields and the constructor stay on top**; a service written or rewritten now has no private or
+  static methods (`backend-api-shape.md`); in an older one they stay at the bottom, after `delete`.
 - **`clear…` is not a delete.** An endpoint that unsets a value (`clearListingPrice`, even on HTTP `DELETE`) is
   update-related; Delete is for removing a record.
 - **Controller and service mirror each other** — a gateway service lists its methods in the same order as its

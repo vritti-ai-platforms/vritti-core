@@ -11,7 +11,7 @@ paths:
 
 # Entity `code` Conventions
 
-Every entity identifier `code` (app, feature, role, uom-dimension, item SKU, site, cost-category, plan,
+Every entity identifier `code` (app, feature, role, uom-measure, item SKU, site, cost-category, plan,
 business, region, …) uses ONE canonical format — **lowercase-kebab**:
 
 ```

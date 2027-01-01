@@ -74062,7 +74062,7 @@
             "enum": [
               "PURCHASE",
               "UOM",
-              "UOM_DIMENSION",
+              "UOM_MEASURE",
               "PROPERTY",
               "IMPORT_CHARGE",
               "IMPORT_TARIFF",

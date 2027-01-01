@@ -7,18 +7,12 @@ import {
 } from '@vritti/quantum-ui-native/utils';
 import { useCallback, useEffect, useState } from 'react';
 import { purgeApolloCache } from '../../config/apollo';
-import { config } from '../../config/env';
+import { resolveStoredApiBaseURL } from '../../services/auth';
 import type { AuthStatusResponse } from '../../types/auth-status';
 import { useAuthStatusStream } from './useAuthStatusStream';
 
 export type AuthSessionPhase = 'bootstrapping' | 'signedOut' | 'awaitingStatus' | 'authenticated';
 export type AuthSessionOrigin = 'login' | 'restore' | null;
-
-function isAuthenticatedResponse(
-  response: AuthStatusResponse | null,
-): response is AuthStatusResponse & { isAuthenticated: true } {
-  return response?.isAuthenticated === true;
-}
 
 export function useAuthSessionController() {
   const [phase, setPhase] = useState<AuthSessionPhase>('bootstrapping');
@@ -41,15 +35,10 @@ export function useAuthSessionController() {
   useEffect(() => {
     if (!streamAuthState) return;
 
-    if (isAuthenticatedResponse(streamAuthState)) {
-      setAuthState(streamAuthState);
-      setHasTenantBaseURL(true);
-      setPhase('authenticated');
-      return;
-    }
-
-    void clearTokens().finally(resetSignedOutState);
-  }, [resetSignedOutState, streamAuthState]);
+    setAuthState(streamAuthState);
+    setHasTenantBaseURL(true);
+    setPhase('authenticated');
+  }, [streamAuthState]);
 
   useEffect(() => {
     let active = true;
@@ -60,12 +49,11 @@ export function useAuthSessionController() {
       try {
         // Swap the handler rather than reconfiguring — reconfiguring replaces every section
         setOnSessionExpired(resetSignedOutState);
+        const previousBaseURL = await getStoredMobileBaseURL();
+        const storedBaseURL = previousBaseURL && resolveStoredApiBaseURL(previousBaseURL);
+        if (storedBaseURL) await setMobileBaseURL(storedBaseURL);
+        else await clearTokens();
         const restored = await initializeMobileSession();
-        // Dev: pin API_BASE_URL over any stored deployment/tenant URL so all traffic targets it (no-op in prod).
-        if (config.api.devRawCoreBaseUrl) {
-          await setMobileBaseURL(config.api.devRawCoreBaseUrl);
-        }
-        const storedBaseURL = await getStoredMobileBaseURL();
 
         if (!active) return;
 

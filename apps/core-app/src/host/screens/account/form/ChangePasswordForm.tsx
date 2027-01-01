@@ -48,7 +48,7 @@ export const ChangePasswordForm = ({ form, isSubmitting, onSubmit }: ChangePassw
         description="At least 8 characters with uppercase, lowercase, a number, and a special character."
       />
 
-      <Button isLoading={isSubmitting} onPress={form.handleSubmit(onSubmit)} loadingText="Updating...">
+      <Button isLoading={isSubmitting} onPress={() => form.handleSubmit(onSubmit)()} loadingText="Updating...">
         <Text>Update password</Text>
       </Button>
     </Form>

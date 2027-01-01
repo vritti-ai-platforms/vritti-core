@@ -1,7 +1,7 @@
 import { gql } from '@apollo/client';
 import { Select, type SelectProps } from '@vritti/quantum-ui-native/Select';
 import { forwardRef } from 'react';
-import type { View } from 'react-native';
+import type { ViewInstance } from 'react-native';
 
 export type TaxClassSelectorProps = Omit<SelectProps, 'optionsQuery' | 'optionsDataKey' | 'optionsEndpoint'>;
 
@@ -27,7 +27,7 @@ const TAX_CLASSES_OPTIONS = gql`
 `;
 
 // Pre-configured Select for tax-class selection with async search.
-export const TaxClassSelector = forwardRef<View, TaxClassSelectorProps>((props, ref) => (
+export const TaxClassSelector = forwardRef<ViewInstance, TaxClassSelectorProps>((props, ref) => (
   <Select
     ref={ref}
     label="Tax class"

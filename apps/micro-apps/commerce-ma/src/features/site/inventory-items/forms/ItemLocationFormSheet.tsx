@@ -75,7 +75,7 @@ export const ItemLocationFormSheet = forwardRef<BottomSheetRef, ItemLocationForm
         ref={ref}
         variant="inline"
         title={isEdit ? 'Edit location' : 'Add location'}
-        detents={['70%']}
+        detents={['auto']}
         onPresent={seedForm}
       >
         <Form form={form}>
@@ -108,7 +108,7 @@ export const ItemLocationFormSheet = forwardRef<BottomSheetRef, ItemLocationForm
               label="Blocked"
               description="No new putaway of this item into this location"
             />
-            <Button isLoading={creating || updating} onPress={form.handleSubmit(handleSubmit)}>
+            <Button isLoading={creating || updating} onPress={() => form.handleSubmit(handleSubmit)()}>
               <Text>{isEdit ? 'Save changes' : 'Add location'}</Text>
             </Button>
           </View>

@@ -1,8 +1,12 @@
 import { useMutation } from '@apollo/client/react';
+import { removeRecord } from '@vritti/quantum-ui-native/apollo';
 import { DELETE_UOM } from '../../../graphql/uom';
-import { UOM_REFETCH_QUERIES } from './refetchQueries';
 
-// Removes a unit
+// Removes a unit: one of the standard list stays, switched off, and an own one leaves its list
 export function useDeleteUom() {
-  return useMutation(DELETE_UOM, { refetchQueries: UOM_REFETCH_QUERIES, awaitRefetchQueries: true });
+  return useMutation(DELETE_UOM, {
+    update: removeRecord(({ id }, { deleteUom }) =>
+      deleteUom.unit === null ? { __typename: 'Uom', id, isStandard: false } : null,
+    ),
+  });
 }

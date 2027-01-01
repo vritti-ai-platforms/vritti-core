@@ -1,13 +1,13 @@
 import { usePushNavigator } from '@vritti/quantum-ui-native/hooks';
-import { ScreenContainer } from '@vritti/quantum-ui-native/ScreenContainer';
-import { Text } from '@vritti/quantum-ui-native/Text';
 import { mapApiErrorsToForm } from '@vritti/quantum-ui-native/utils';
 import { zodResolver } from '@vritti/quantum-ui-native/zod';
 import { useForm } from 'react-hook-form';
+import { VapLogo } from '../../components/VapLogo';
 import { useLookupOrganizations } from '../../hooks/auth';
 import { useAuthFlow } from '../../providers/AuthFlowProvider';
 import type { AuthRoute } from '../../routes/auth/authRoutes';
 import { type EmailLookupFormValues, emailLookupSchema } from '../../schemas/auth/emailLookup';
+import { AuthLayout } from './components/AuthLayout';
 import { EmailLookupForm } from './form/EmailLookupForm';
 
 export const EmailLookupScreen = () => {
@@ -42,9 +42,13 @@ export const EmailLookupScreen = () => {
   };
 
   return (
-    <ScreenContainer className="px-5">
-      <Text className="text-xl text-center font-bold">Enter your email</Text>
+    <AuthLayout
+      brand={<VapLogo height={64} />}
+      title="Enter your email"
+      hasFields
+      description="We'll find the organizations you can sign in to"
+    >
       <EmailLookupForm form={form} isSubmitting={lookupResult.loading} onSubmit={handleSubmit} />
-    </ScreenContainer>
+    </AuthLayout>
   );
 };

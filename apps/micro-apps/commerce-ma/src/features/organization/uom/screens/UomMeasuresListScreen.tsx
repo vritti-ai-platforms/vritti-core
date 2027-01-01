@@ -1,9 +1,8 @@
-import { NetworkStatus } from '@apollo/client';
 import { useNavigation } from '@react-navigation/native';
 import { ORG_UOM } from '@vritti/commerce-permissions/uom';
 import { CardPressable } from '@vritti/quantum-ui-native/CardPressable';
 import { FlashList } from '@vritti/quantum-ui-native/FlashList';
-import { useCreateEditSheet } from '@vritti/quantum-ui-native/hooks';
+import { useCreateEditSheet, usePullToRefresh } from '@vritti/quantum-ui-native/hooks';
 import { useDebouncedScreenSearch } from '@vritti/quantum-ui-native/ScreenContainer';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { RefreshControl, View } from 'react-native';
@@ -17,7 +16,8 @@ import type { UomNavigation } from '../types';
 export function UomMeasuresList() {
   const navigation = useNavigation() as unknown as UomNavigation;
   const search = useDebouncedScreenSearch().trim().toLowerCase();
-  const { data, previousData, loading, refetch, networkStatus } = useUomMeasures();
+  const { data, previousData, loading, refetch } = useUomMeasures();
+  const pull = usePullToRefresh(refetch);
   const measures: UomMeasure[] = (data ?? previousData)?.uomMeasures ?? [];
   const shown = measures.filter((measure) => measure.name.toLowerCase().includes(search));
 
@@ -45,9 +45,7 @@ export function UomMeasuresList() {
             </CardPressable>
           )
         }
-        refreshControl={
-          <RefreshControl refreshing={networkStatus === NetworkStatus.refetch} onRefresh={() => refetch()} />
-        }
+        refreshControl={<RefreshControl {...pull} />}
         emptyText={search ? 'No measures match your search.' : 'No measures yet.'}
         renderItem={({ item: measure }) => (
           <UomMeasureCard

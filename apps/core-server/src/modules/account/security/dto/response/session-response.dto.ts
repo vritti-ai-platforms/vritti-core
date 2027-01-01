@@ -45,13 +45,13 @@ export class SessionResponseDto {
   @ApiProperty({ description: 'Whether this is the current active session', example: false })
   isCurrent: boolean;
 
-  // Creates a SessionResponseDto from a Session entity, marking it as current if the token hash matches
-  static from(session: Session, currentAccessTokenHash: string): SessionResponseDto {
+  // Creates a SessionResponseDto from a Session entity, marking the one the request came from
+  static from(session: Session, currentSessionId: string): SessionResponseDto {
     const dto = new SessionResponseDto();
     dto.sessionId = session.id;
     dto.ipAddress = session.ipAddress ?? null;
     dto.lastActive = session.createdAt.toISOString();
-    dto.isCurrent = session.accessTokenHash === currentAccessTokenHash;
+    dto.isCurrent = session.id === currentSessionId;
 
     const ua = session.userAgent ?? '';
     if (ua) {

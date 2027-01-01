@@ -19,7 +19,7 @@
         "../../../quantum-ui-native/lib/*",
         "../../../quantum-ui-native/lib/components/*/index.ts"
       ],
-      "react-native": ["../../node_modules/react-native"],
+      "react-native": ["../../node_modules/react-native/types_generated/index.d.ts"],
       "axios": ["../../node_modules/axios"],
       "react-hook-form": ["../../node_modules/react-hook-form"],
       "@tanstack/react-query": ["../../node_modules/@tanstack/react-query"],

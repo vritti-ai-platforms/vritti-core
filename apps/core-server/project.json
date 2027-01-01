@@ -26,7 +26,14 @@
         "command": "pnpm run test",
         "cwd": "{projectRoot}"
       },
-      "cache": true
+      "cache": true,
+      "inputs": [
+        "default",
+        "^default",
+        "{workspaceRoot}/apps/core-app/src/**/*",
+        "{workspaceRoot}/apps/micro-apps/commerce-ma/src/**/*",
+        "{workspaceRoot}/apps/web-mfs/commerce-mf/src/hooks/**/*"
+      ]
     },
     "db:generate": {
       "executor": "nx:run-commands",

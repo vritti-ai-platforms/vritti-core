@@ -9,7 +9,7 @@ import { PURCHASE_ORDERS_KEY as LE_PURCHASE_ORDERS_KEY } from '@/hooks/legal-ent
 import { LE_VALUATION_RUNS_KEY, LE_VALUATION_SETTINGS_KEY } from '@/hooks/legal-entity/stock-valuation/keys';
 import { LE_SUPPLIER_BILLING_KEY } from '@/hooks/legal-entity/supplier-billing/keys';
 import { SUPPLIERS_KEY as LE_SUPPLIERS_KEY } from '@/hooks/legal-entity/suppliers/keys';
-import { CATEGORIES_KEY } from '@/hooks/organization/categories/keys';
+import { CATEGORIES_KEY, CATEGORY_ITEMS_KEY } from '@/hooks/organization/categories/keys';
 import { COMPANIES_KEY } from '@/hooks/organization/companies/keys';
 import { ORG_CUSTOMER_BILLING_KEY } from '@/hooks/organization/customer-billing/keys';
 import { EXCHANGE_RATES_KEY } from '@/hooks/organization/exchange-rates/keys';
@@ -909,7 +909,7 @@ const READERS: Record<Table, readonly QueryKey[]> = {
     STOCK_ADJUSTMENTS_KEY,
     LOCATIONS_KEY,
     ORG_OFFERINGS_KEY,
-    CATEGORIES_KEY,
+    CATEGORY_ITEMS_KEY,
     PACKAGING_TYPES_KEY,
     UOM_KEY,
     UOM_MEASURES_KEY,

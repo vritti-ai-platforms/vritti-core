@@ -178,6 +178,12 @@ configureQuantumUI(quantumUIConfig);
 ```
 Without this, quantum-ui falls back to defaults (wrong endpoints, wrong baseURL).
 
+## Drawer — a panel over the whole page
+
+`Drawer` from `@vritti/quantum-ui/Drawer` slides in from any `side` (right unless said otherwise) at any `size` (px or a CSS
+length), end to end and above the top bar. It is opened with a `useDialog()` handle and mounts its content only while open.
+Use it for something to look at beside the work, such as a page's activity; a form stays in a `Dialog`.
+
 ## Dialog State — use `useDialog`, never bare `useState(false)`
 - ALWAYS use `useDialog()` from `@vritti/quantum-ui/hooks` to control dialog open/close state
 - Never write `const [open, setOpen] = useState(false)` for a dialog

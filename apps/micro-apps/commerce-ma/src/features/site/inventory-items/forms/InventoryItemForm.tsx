@@ -78,7 +78,7 @@ export const InventoryItemForm = ({ form, isSubmitting, onSubmit, mode }: Invent
       <TextField name="commodityCode" label="Commodity code" placeholder="Optional" autoCapitalize="characters" />
       <TextField name="description" label="Description" placeholder="Optional" multiline numberOfLines={3} />
 
-      <Button isLoading={isSubmitting} onPress={submit}>
+      <Button isLoading={isSubmitting} onPress={() => submit()}>
         <Text>{mode === 'create' ? 'Create item' : 'Save changes'}</Text>
       </Button>
     </Form>

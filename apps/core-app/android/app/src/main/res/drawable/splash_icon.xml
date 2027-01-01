@@ -1,0 +1,7 @@
+<!-- Android 12 and later draw the launch icon over a 288dp square, so the logo is inset to keep its own size, 168dp wide -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+  android:drawable="@drawable/splash_logo"
+  android:insetLeft="20.833%"
+  android:insetRight="20.833%"
+  android:insetTop="36.03%"
+  android:insetBottom="36.03%"/>

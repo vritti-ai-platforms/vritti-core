@@ -1,23 +1,29 @@
-import { ScreenContainer } from '@vritti/quantum-ui-native/ScreenContainer';
+import { StackActions, useNavigation } from '@react-navigation/native';
+import { Button } from '@vritti/quantum-ui-native/Button';
 import { Text } from '@vritti/quantum-ui-native/Text';
 import { mapApiErrorsToForm, setMobileBaseURL } from '@vritti/quantum-ui-native/utils';
 import { zodResolver } from '@vritti/quantum-ui-native/zod';
 import * as React from 'react';
 import { useForm } from 'react-hook-form';
-import { resolveApiBaseUrl } from '../../config/env';
+import { View } from 'react-native';
 import { useLogin } from '../../hooks/auth';
 import { useAuthFlow } from '../../providers/AuthFlowProvider';
 import { useAuth } from '../../providers/AuthProvider';
+import type { AuthRoute } from '../../routes/auth/authRoutes';
 import { type LoginFormValues, loginSchema } from '../../schemas/auth/login';
 import { buildOrganizationApiBaseURL } from '../../services/auth';
+import { AuthLayout } from './components/AuthLayout';
+import { OrganizationBrand } from './components/OrganizationBrand';
 import { LoginForm } from './form/LoginForm';
 
 export const LoginScreen = () => {
   const { beginStatusConfirmation } = useAuth();
-  const { deploymentBaseURL, email, organizationId, organizationSubdomain } = useAuthFlow();
+  const { deploymentBaseURL, email, organizations, organizationId } = useAuthFlow();
+  const navigation = useNavigation();
+  const organization = organizations.find((item) => item.id === organizationId);
   const [isPreparingTenantURL, setIsPreparingTenantURL] = React.useState(true);
 
-  if (!deploymentBaseURL || !email || !organizationId || !organizationSubdomain) {
+  if (!deploymentBaseURL || !email || !organization) {
     throw new Error('LoginScreen requires an organization to be selected first');
   }
 
@@ -40,8 +46,8 @@ export const LoginScreen = () => {
       form.clearErrors('root');
 
       try {
-        const tenantBaseURL = buildOrganizationApiBaseURL(deploymentBaseURL, organizationSubdomain);
-        await setMobileBaseURL(resolveApiBaseUrl(tenantBaseURL));
+        const tenantBaseURL = buildOrganizationApiBaseURL(deploymentBaseURL, organization.subdomain);
+        await setMobileBaseURL(tenantBaseURL);
       } catch {
         if (active) {
           form.setError('root', {
@@ -61,7 +67,7 @@ export const LoginScreen = () => {
     return () => {
       active = false;
     };
-  }, [deploymentBaseURL, organizationSubdomain, form]);
+  }, [deploymentBaseURL, organization.subdomain, form]);
 
   const handleSubmit = async (values: LoginFormValues) => {
     if (isPreparingTenantURL) return;
@@ -71,24 +77,41 @@ export const LoginScreen = () => {
           input: {
             email: values.email,
             password: values.password,
-            organizationId,
+            organizationId: organization.id,
           },
         },
       });
     } catch (error) {
-      mapApiErrorsToForm(error, form);
+      // The email has no field on this screen, so what is wrong with it shows under the password
+      mapApiErrorsToForm(error, form, { fieldMapping: { email: 'password' } });
     }
   };
 
   return (
-    <ScreenContainer className="px-5">
-      <Text className="text-xl text-center font-bold">Welcome back</Text>
+    <AuthLayout
+      brand={<OrganizationBrand organization={organization} />}
+      title="Sign in"
+      hasFields
+      description={
+        <View className="flex-row flex-wrap items-center justify-center">
+          <Text className="text-base text-muted-foreground">{email}</Text>
+          <Button
+            variant="link"
+            size="sm"
+            className="px-2"
+            onPress={() => navigation.dispatch(StackActions.popTo('EmailLookup' satisfies AuthRoute))}
+          >
+            <Text>Change</Text>
+          </Button>
+        </View>
+      }
+    >
       <LoginForm
         form={form}
         isSubmitting={loginResult.loading}
         isPreparingTenantURL={isPreparingTenantURL}
         onSubmit={handleSubmit}
       />
-    </ScreenContainer>
+    </AuthLayout>
   );
 };

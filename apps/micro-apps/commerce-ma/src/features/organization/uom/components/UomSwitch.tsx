@@ -9,11 +9,13 @@ import type { Uom } from '../../../../types/uom';
 interface UomSwitchProps {
   unit: Uom;
   unCode: string;
+  // The key of the unit's measure; undefined for a packing unit
+  measureKey: string | undefined;
   disabled: boolean;
 }
 
 // Adds a unit of the standard list, or removes it; one that repeats an own unit takes it over once agreed
-export function UomSwitch({ unit, unCode, disabled }: UomSwitchProps) {
+export function UomSwitch({ unit, unCode, measureKey, disabled }: UomSwitchProps) {
   const gate = usePermission(unit.isOn ? ORG_UOM.delete : ORG_UOM.add);
   const confirm = useConfirm();
   const [addUnit, { loading: adding }] = useAddStandardUom();
@@ -26,7 +28,7 @@ export function UomSwitch({ unit, unCode, disabled }: UomSwitchProps) {
       return;
     }
     if (!isOn) {
-      if (unit.id !== null) await removeUnit({ variables: { id: unit.id } });
+      if (unit.id !== null) await removeUnit({ variables: { id: unit.id, measure: measureKey } });
       return;
     }
     const agreed =
@@ -39,7 +41,8 @@ export function UomSwitch({ unit, unCode, disabled }: UomSwitchProps) {
     if (agreed) await addUnit({ variables: { unCode } });
   };
 
-  return (
-    <Switch checked={unit.isOn} disabled={disabled || !gate.granted || adding || removing} onCheckedChange={toggle} />
-  );
+  // Shows what was chosen while it is saved
+  const isOn = adding || (unit.isOn && !removing);
+
+  return <Switch checked={isOn} disabled={disabled || !gate.granted || adding || removing} onCheckedChange={toggle} />;
 }

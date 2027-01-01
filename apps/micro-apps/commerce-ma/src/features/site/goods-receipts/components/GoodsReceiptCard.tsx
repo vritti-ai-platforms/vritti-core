@@ -52,7 +52,7 @@ export function GoodsReceiptCard({ gr, onPress }: GoodsReceiptCardProps) {
     <CardPressable className="gap-0 overflow-hidden p-0" onPress={() => onPress?.(gr)}>
       <View className="flex-row items-center gap-3 px-4 pb-3 pt-4">
         <View className="h-14 w-14 items-center justify-center rounded-xl bg-secondary">
-          <DynamicIcon icon={PACKAGE_ICON} size={22} className="text-primary" />
+          <DynamicIcon icon={PACKAGE_ICON} size={22} className="text-primary-ink" />
         </View>
         <View className="min-w-0 flex-1 gap-1.5">
           <Text className="font-mono text-base font-bold text-foreground" numberOfLines={1}>

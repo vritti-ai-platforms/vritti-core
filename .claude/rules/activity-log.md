@@ -3,6 +3,9 @@ description: Activity log — recording what was done to a record and by whom, a
 paths:
   - "src/**/*.{ts,tsx}"
   - "libs/commerce-activities/**/*.ts"
+  - "apps/microservices/commerce-service/src/**/*.ts"
+  - "apps/web-mfs/commerce-mf/src/**/*.{ts,tsx}"
+  - "apps/micro-apps/commerce-ma/src/**/*.{ts,tsx}"
 ---
 
 # Activity Log
@@ -63,10 +66,36 @@ core-server and commerce-service, and nx `^build` for commerce-mf).
 | 4 | permission | `<feature>.activity.view` in `libs/commerce-permissions` (`activity: { view }`) + catalog via the admin MCP (`dependsOn: [view]`, unlocked, granted, snapshot). |
 | 5 | gateway | **Per-feature routes** on the feature's own controller, gated by its own code — record tab `GET :id/activities` + `GET :id/activities/calendar`; feature page `GET activities` + `GET activities/calendar` — each delegating to `ActivitiesGatewayService` (`findPage` / `findCalendar` with `<type>ActivitySubject(id)`, or `findFeaturePage` / `findFeatureCalendar` with `CommerceActivityFeatureValues.X`). Docs in the feature's `docs/` file. |
 | 6 | web entry | `commerce-mf/src/components/activity/entries/<feature>.tsx`: `<type>ActivityEntry(activity: CommerceActivityOf<'TYPE'>)` returning `{ icon, tone, message, details }`; register it in `entries/index.ts` `ACTIVITY_ENTRIES` (the map is typed over every record type — a missing mapper doesn't compile). |
-| 7 | web surfaces | Record tab: `<ActivityTab feedPath={`${path}/activities`} slug={activitySlug(…)} entryOf={<type>ActivityEntry} …/>` gated by the permission. Feature page: a route rendering `FeatureActivityPage` (`feedPath`, `featureActivitySlug(scope, feature)`, `commerceActivityEntry`) and `PageHeader activityTo="activity" activityPermission={…}`. |
+| 7 | live updates | The permission that shows the record in `COMMERCE_ACTIVITY_VIEW_OF_SUBJECT` (lib); the tables it can write in `TABLES_OF` (`commerce-mf/src/hooks/shared/record-changes.ts`); on mobile, the queries that show it in `registerRecordQueries` in the feature's `cache.ts`. See **Live updates**. |
+| 8 | web surfaces | Record tab: `<ActivityTab feedPath={`${path}/activities`} slug={activitySlug(…)} entryOf={<type>ActivityEntry} …/>` gated by the permission. Feature activity: `<FeatureActivity feedPath slug={featureActivitySlug(scope, feature)} …/>` given to the page's `PageHeader activity={{ title, description, permission, content }}`, which opens it in a drawer — never a route of its own. |
 
 My Activity (`GET /account/activities/commerce`) and its feature filter pick the new feature up from the lib — nothing to
 add there.
+
+## Live updates
+
+Recording an activity is also what tells other people's screens. `ActivityLogService.recordMany` broadcasts
+`records-changed` once the transaction commits (never on a rollback), and core-server passes it on over `/auth/status`.
+So a write that records no activity updates nobody else's screen.
+
+- **Who is told**: every open session of the organization whose user may view that type of record in a workspace the
+  record belongs to (`record-access.ts`), except the session that made the change.
+- **What is sent**: each record's type and id, never its data. The app reads again through the API, which checks access.
+- **Web**: `invalidateWrites` of the type's tables. **Mobile**: the registered queries that are on screen; a screen
+  opened later reads for itself.
+- **After a dropped connection** both apps read what is on screen once, as what happened meanwhile was not heard.
+- **Wire it when you add or change any of these** (`apps/core-server/src/live-updates.spec.ts` fails on a query left out;
+  it can't tell whether the right record types name it, so check that yourself):
+
+  | You add | Do |
+  |---|---|
+  | A record type | The checklist above, row 7. `COMMERCE_ACTIVITY_VIEW_OF_SUBJECT` and `TABLES_OF` don't compile without it |
+  | A write to a record with an activity log | Record the activity in its transaction, or nobody else is told |
+  | A web query | Its key under every table it shows, in `READERS` of `commerce-mf/src/hooks/shared/invalidation.ts` |
+  | A column showing another record (a unit, a tax class) | The query's key under that record's table too, by the narrowest key that holds it (`CATEGORY_ITEMS_KEY`, not `CATEGORIES_KEY`) |
+  | A mobile query | `registerRecordQueries` in the feature's `cache.ts`, under every record type it shows |
+
+- A save in the app itself doesn't wait for this: web saves invalidate, mobile saves return what they changed.
 
 ## Never
 

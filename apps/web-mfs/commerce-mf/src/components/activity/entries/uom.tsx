@@ -49,11 +49,11 @@ export function uomActivityEntry(activity: CommerceActivityOf<'UOM'>): ActivityE
         details: <ActivityChanges changes={activity.changes} fields={UNIT_FIELDS} />,
       };
     case 'uom.added': {
-      const { dimension, baseUnit, baseUomQty, uomQty, tookOver } = activity.params;
+      const { measure, baseUnit, baseUomQty, uomQty, tookOver } = activity.params;
       return {
         icon: <Ruler />,
         tone: 'primary',
-        message: dimension ? `added the unit to ${dimension.name}` : 'added the packing unit',
+        message: measure ? `added the unit to ${measure.name}` : 'added the packing unit',
         details: (
           <>
             {baseUnit ? (
@@ -83,22 +83,22 @@ const JoinedUnits: React.FC<{ units: UomActivityJoinedUnit[]; base: string }> = 
 );
 
 // Shows a measure's activity: its icon and tone, what was done, and the details under it
-export function uomDimensionActivityEntry(activity: CommerceActivityOf<'UOM_DIMENSION'>): ActivityEntryLook {
+export function uomMeasureActivityEntry(activity: CommerceActivityOf<'UOM_MEASURE'>): ActivityEntryLook {
   switch (activity.action) {
-    case 'uom_dimension.added':
+    case 'uom_measure.added':
       return {
         icon: <Atom />,
         tone: 'primary',
         message: activity.params.isPhysical ? 'added the physical measure' : 'added the measure',
       };
-    case 'uom_dimension.changed':
+    case 'uom_measure.changed':
       return {
         icon: <Pencil />,
         tone: 'neutral',
         message: 'changed the measure',
         details: <ActivityChanges changes={activity.changes} fields={MEASURE_FIELDS} />,
       };
-    case 'uom_dimension.made_physical': {
+    case 'uom_measure.made_physical': {
       const { baseUnit, joinedUnits } = activity.params;
       return {
         icon: <Atom />,
@@ -110,7 +110,7 @@ export function uomDimensionActivityEntry(activity: CommerceActivityOf<'UOM_DIME
         details: baseUnit && joinedUnits.length > 0 && <JoinedUnits units={joinedUnits} base={baseUnit.name} />,
       };
     }
-    case 'uom_dimension.removed':
+    case 'uom_measure.removed':
       return { icon: <Trash2 />, tone: 'destructive', message: 'removed the measure' };
   }
 }

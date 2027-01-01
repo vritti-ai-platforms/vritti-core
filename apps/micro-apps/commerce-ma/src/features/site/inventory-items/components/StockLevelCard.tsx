@@ -16,8 +16,8 @@ const PIN_ICON = {
 // than a `bg-X/15` class — NativeWind's opacity modifier doesn't composite these `hsl(var(--X))` tokens
 // reliably here (renders ~black), and reading the var also respects the app theme, not the system appearance.
 const STATUS_META = {
-  [StockStatusValues.OUT]: { label: 'No Stock', cssVar: '--destructive', textClass: 'text-destructive' },
-  [StockStatusValues.IN]: { label: 'In Stock', cssVar: '--success', textClass: 'text-success' },
+  [StockStatusValues.OUT]: { label: 'No Stock', cssVar: '--destructive', textClass: 'text-destructive-ink' },
+  [StockStatusValues.IN]: { label: 'In Stock', cssVar: '--success', textClass: 'text-success-ink' },
 } as const;
 
 // One label + value cell of the footer grid. Value is monospace; the UOM symbol (when present) is muted.

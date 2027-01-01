@@ -1,7 +1,7 @@
 export const COMMERCE_ACTIVITY_SUBJECT_TYPES = [
   'PURCHASE',
   'UOM',
-  'UOM_DIMENSION',
+  'UOM_MEASURE',
   'PROPERTY',
   'IMPORT_CHARGE',
   'IMPORT_TARIFF',
@@ -14,7 +14,7 @@ export type CommerceActivitySubjectType = (typeof COMMERCE_ACTIVITY_SUBJECT_TYPE
 export const CommerceActivitySubjectTypeValues = {
   PURCHASE: 'PURCHASE',
   UOM: 'UOM',
-  UOM_DIMENSION: 'UOM_DIMENSION',
+  UOM_MEASURE: 'UOM_MEASURE',
   PROPERTY: 'PROPERTY',
   IMPORT_CHARGE: 'IMPORT_CHARGE',
   IMPORT_TARIFF: 'IMPORT_TARIFF',
@@ -47,7 +47,7 @@ export const CommerceActivityFeatureValues = {
 export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   PURCHASE: CommerceActivityFeatureValues.PURCHASES,
   UOM: CommerceActivityFeatureValues.UOM,
-  UOM_DIMENSION: CommerceActivityFeatureValues.UOM,
+  UOM_MEASURE: CommerceActivityFeatureValues.UOM,
   PROPERTY: CommerceActivityFeatureValues.PROPERTIES,
   IMPORT_CHARGE: CommerceActivityFeatureValues.IMPORT_RULES,
   IMPORT_TARIFF: CommerceActivityFeatureValues.IMPORT_RULES,
@@ -56,6 +56,20 @@ export const COMMERCE_ACTIVITY_FEATURE_OF_SUBJECT = {
   TAX_CLASS: CommerceActivityFeatureValues.TAX_CLASSES,
   TAX_GROUP: CommerceActivityFeatureValues.TAX_GROUPS,
 } as const satisfies Record<CommerceActivitySubjectType, CommerceActivityFeature>;
+
+// The permission of its feature that shows a record of each type, which decides who is told when one changes
+export const COMMERCE_ACTIVITY_VIEW_OF_SUBJECT = {
+  PURCHASE: 'view',
+  UOM: 'view',
+  UOM_MEASURE: 'measures.view',
+  PROPERTY: 'view',
+  IMPORT_CHARGE: 'view',
+  IMPORT_TARIFF: 'tariffs.view',
+  IMPORT_VALUE_RULE: 'customs-value.view',
+  IMPORT_CONSIGNMENT: 'view',
+  TAX_CLASS: 'view',
+  TAX_GROUP: 'view',
+} as const satisfies Record<CommerceActivitySubjectType, string>;
 
 export const COMMERCE_ACTIVITY_FEATURE_LABELS: Record<CommerceActivityFeature, string> = {
   purchases: 'Purchases',

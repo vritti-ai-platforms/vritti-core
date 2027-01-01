@@ -1,3 +1,4 @@
+import { removeRecord } from '@vritti/quantum-ui-native/apollo';
 import { REVOKE_SESSION_MUTATION } from '../../graphql/account';
 import type { MessageResponse } from '../../types/account';
 import { type UseGqlMutationOptions, useGqlMutation } from '../useGqlMutation';
@@ -18,14 +19,7 @@ export function useRevokeSession(options?: UseRevokeSessionOptions) {
       loadingMessage: 'Revoking session...',
       successMessage: 'Session revoked successfully',
     },
-    // Evict the revoked session from the cached `sessions` list so the screen updates without a refetch.
-    update: (cache, _result, { variables }) => {
-      const sessionId = variables?.sessionId;
-      if (!sessionId) return;
-      const id = cache.identify({ __typename: 'UserSession', sessionId });
-      if (id) cache.evict({ id });
-      cache.gc();
-    },
+    update: removeRecord(({ sessionId }) => ({ __typename: 'UserSession', sessionId })),
     ...options,
   });
 }

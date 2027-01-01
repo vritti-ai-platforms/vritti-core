@@ -47,8 +47,8 @@ export class StockAdjustmentLinesDomainModule {}
 
 ### Pattern for cross-domain coordination
 
-In a microservice, an action several workspaces share goes to `modules/actions/`, and checks go to the domain's
-`rules/` — see `backend-api-shape.md`.
+In a microservice, an action several workspaces share goes to `modules/actions/`, and every check
+stays in the action itself — see `backend-api-shape.md`.
 
 - **Domain service write methods** accept a pre-fetched context object (e.g., `adjustment: AdjustmentContext`) passed in from the app-layer — they never fetch cross-domain entities internally.
 - **Domain service read methods** do NOT perform existence checks on parent entities — that is the app-layer's responsibility.

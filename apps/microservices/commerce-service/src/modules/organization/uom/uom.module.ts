@@ -11,6 +11,5 @@ import { UomController } from './root/uom.controller';
   imports: [UomDomainModule, OfferingVariantsDomainModule, ActivitiesDomainModule],
   controllers: [UomController, UomMeasuresController],
   providers: [OrgUomService, OrgUomMeasuresService],
-  exports: [OrgUomService],
 })
 export class OrgUomModule {}

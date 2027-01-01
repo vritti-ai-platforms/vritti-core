@@ -9,22 +9,17 @@ import { PermissionProvider, usePermissionContext } from '../providers/Permissio
 import { authenticatedRoutes, authRoutes } from '../routes';
 import { StartupSplashScreen } from './StartupSplashScreen';
 
-// Gate between auth and feature nav: waits for assignments, then renders ONE native-stack with HomeTabs +
-// SelectWorkspace as siblings. The detached tab-bar button pushes SelectWorkspace (native slide-in); picking
-// a workspace pops back to HomeTabs. A fresh login with a real choice starts on SelectWorkspace.
+// Waits for the assignments, then opens Home; picking a workspace there opens its features on top
 const AuthenticatedGate = ({ navTheme }: { navTheme: Theme }) => {
-  const { workspace, isLoadingSites } = usePermissionContext();
-  const { sessionOrigin } = useAuthSessionSnapshot();
+  const { isLoadingSites } = usePermissionContext();
 
-  // Splash while assignments resolve, and during the restore gap before the last-used workspace is
-  // auto-selected (so the picker isn't flashed). On a fresh login the workspace stays null → start on the picker.
-  if (isLoadingSites || (!workspace && sessionOrigin !== 'login')) {
+  if (isLoadingSites) {
     return <StartupSplashScreen statusText="Loading your workspace" />;
   }
 
   return (
     <NavigationContainer theme={navTheme}>
-      <PushNavigator initialRoute={workspace ? 'HomeTabs' : 'SelectWorkspace'} screens={authenticatedRoutes} />
+      <PushNavigator initialRoute="Home" screens={authenticatedRoutes} />
     </NavigationContainer>
   );
 };
@@ -48,7 +43,7 @@ export const AppRender = () => {
   const splashStatusText = useMemo(() => {
     if (phase === 'bootstrapping') return 'Checking your session';
     if (phase === 'awaitingStatus') return 'Loading your workspace';
-    return 'Starting Vritti';
+    return 'Starting VAP Connect';
   }, [phase]);
 
   if (isLoading) {

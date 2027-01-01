@@ -1,11 +1,13 @@
 import type { UomDto } from '@domain/uom/dto/entity/uom.dto';
-import { CREATE_UOM_DTOS, type CreateUomDto } from '@domain/uom/dto/request/create-uom.dto';
-import { UomListQueryDto } from '@domain/uom/dto/request/uom-list-query.dto';
+import {
+  CreatePackingUomDto,
+  CreateUomFromListDto,
+  CreateUomInMeasureDto,
+} from '@domain/uom/dto/request/create-uom.dto';
 import { UpdateUomDto } from '@domain/uom/dto/request/update-uom.dto';
 import { Controller, Logger } from '@nestjs/common';
 import { MessagePattern, Payload } from '@nestjs/microservices';
 import type { TableState } from '@vritti/api-sdk/data-table';
-import { DiscriminatedPayload } from '@vritti/api-sdk/nats';
 import type { CreateResponseDto, SuccessResponseDto } from '@vritti/api-sdk/responses';
 import { OrgUomService } from './services/org-uom.service';
 
@@ -15,11 +17,25 @@ export class UomController {
 
   constructor(private readonly orgUomService: OrgUomService) {}
 
-  // Adds a unit: one of the standard list, or the organization's own in a measure or among the packing units
-  @MessagePattern({ cmd: 'org.uom.create' })
-  create(@DiscriminatedPayload('kind', CREATE_UOM_DTOS) dto: CreateUomDto): Promise<CreateResponseDto<UomDto>> {
-    this.logger.log(`org.uom.create — kind: ${dto.kind}`);
-    return this.orgUomService.create(dto);
+  // Adds a unit of the standard list
+  @MessagePattern({ cmd: 'org.uom.createFromList' })
+  createFromList(@Payload() dto: CreateUomFromListDto): Promise<CreateResponseDto<UomDto>> {
+    this.logger.log(`org.uom.createFromList — unCode: ${dto.unCode}`);
+    return this.orgUomService.createFromList(dto);
+  }
+
+  // Adds a unit of the organization's own to a measure
+  @MessagePattern({ cmd: 'org.uom.createInMeasure' })
+  createInMeasure(@Payload() dto: CreateUomInMeasureDto): Promise<CreateResponseDto<UomDto>> {
+    this.logger.log(`org.uom.createInMeasure — measure: ${dto.measure}, name: ${dto.name}`);
+    return this.orgUomService.createInMeasure(dto);
+  }
+
+  // Adds a packing unit of the organization's own
+  @MessagePattern({ cmd: 'org.uom.createPackingUnit' })
+  createPackingUnit(@Payload() dto: CreatePackingUomDto): Promise<CreateResponseDto<UomDto>> {
+    this.logger.log(`org.uom.createPackingUnit — name: ${dto.name}`);
+    return this.orgUomService.createPackingUnit(dto);
   }
 
   // Updates a unit by ID
@@ -51,11 +67,18 @@ export class UomController {
     return this.orgUomService.findPackingUnitsForTable(state);
   }
 
-  // Returns a measure's units, or the packing units: those the organization has and those it can add
-  @MessagePattern({ cmd: 'org.uom.list' })
-  list(@Payload() query: UomListQueryDto): Promise<UomDto[]> {
-    this.logger.log(`org.uom.list — measure: ${query.measure}`);
-    return this.orgUomService.list(query.measure);
+  // Returns a measure's units: those the organization has and those it can add
+  @MessagePattern({ cmd: 'org.uom.listMeasureUnits' })
+  listMeasureUnits(@Payload() data: { measure: string }): Promise<UomDto[]> {
+    this.logger.log(`org.uom.listMeasureUnits — measure: ${data.measure}`);
+    return this.orgUomService.listMeasureUnits(data.measure);
+  }
+
+  // Returns the packing units: those the organization has and those it can add
+  @MessagePattern({ cmd: 'org.uom.listPackingUnits' })
+  listPackingUnits(): Promise<UomDto[]> {
+    this.logger.log('org.uom.listPackingUnits');
+    return this.orgUomService.listPackingUnits();
   }
 
   // Removes a unit by ID

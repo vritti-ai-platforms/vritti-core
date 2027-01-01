@@ -10,12 +10,12 @@ import type { PurchaseActivityParamsByAction } from './purchase';
 import type { CommerceActivitySubjectType } from './subjects';
 import type { TaxClassActivityParamsByAction } from './tax-classes';
 import type { TaxGroupActivityParamsByAction } from './tax-groups';
-import type { UomActivityParamsByAction, UomDimensionActivityParamsByAction } from './uom';
+import type { UomActivityParamsByAction, UomMeasureActivityParamsByAction } from './uom';
 
 export interface CommerceActivityParamsBySubject {
   PURCHASE: PurchaseActivityParamsByAction;
   UOM: UomActivityParamsByAction;
-  UOM_DIMENSION: UomDimensionActivityParamsByAction;
+  UOM_MEASURE: UomMeasureActivityParamsByAction;
   PROPERTY: PropertyActivityParamsByAction;
   IMPORT_CHARGE: ImportChargeActivityParamsByAction;
   IMPORT_TARIFF: ImportTariffActivityParamsByAction;
@@ -35,7 +35,7 @@ export type CommerceActivityOf<TType extends CommerceActivitySubjectType> = Acti
 
 export type CommerceActivityParamsByAction = PurchaseActivityParamsByAction &
   UomActivityParamsByAction &
-  UomDimensionActivityParamsByAction &
+  UomMeasureActivityParamsByAction &
   PropertyActivityParamsByAction &
   ImportChargeActivityParamsByAction &
   ImportTariffActivityParamsByAction &

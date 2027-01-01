@@ -1,0 +1,77 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d340094a-340d-472f-a52e-1c9db3017e4f",
+  "prevIds": [
+    "7e52a747-7225-41d1-955c-6d5250ae3ba6"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "commerce",
+        "activity_subject_type"
+      ],
+      "writes": [
+        "s|enum|commerce.activity_subject_type",
+        "n|enum|commerce.activity_subject_type",
+        "e|enum|commerce.activity_subject_type",
+        "n|type|commerce.activity_subject_type",
+        "s|colprop|commerce.activities.subject_type.type",
+        "s|colprop|commerce.activities.subject_type.default"
+      ],
+      "reads": [
+        "n|sch|commerce",
+        "n|tbl|commerce.activities",
+        "n|sch|commerce",
+        "n|col|commerce.activities.subject_type"
+      ],
+      "sqlHash": "350ab3f375ac0f99"
+    },
+    {
+      "statementType": "alter_policy",
+      "statementTarget": [
+        "table",
+        "commerce",
+        "activities"
+      ],
+      "writes": [
+        "s|pol|commerce.activities.owner_insert"
+      ],
+      "reads": [
+        "n|tbl|commerce.activities",
+        "n|sch|commerce"
+      ],
+      "sqlHash": "3c6fc218d3c4a94f"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"commerce\",\"activity_subject_type\"]",
+      "set": {
+        "values": [
+          "PURCHASE",
+          "UOM",
+          "UOM_MEASURE",
+          "PROPERTY",
+          "IMPORT_CHARGE",
+          "IMPORT_TARIFF",
+          "IMPORT_VALUE_RULE",
+          "IMPORT_CONSIGNMENT",
+          "TAX_CLASS",
+          "TAX_GROUP"
+        ]
+      }
+    },
+    {
+      "op": "alter",
+      "key": "policies\u0000[\"commerce\",\"activities\",\"owner_insert\"]",
+      "set": {
+        "withCheck": "case activities.subject_type::text when 'PURCHASE' then exists (select 1 from commerce.purchases o where o.id = activities.subject_id and coalesce(((cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null and o.purchasing_organization_id = cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid)) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null and o.site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid)\n      and o.purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[]))) or (cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is null and o.purchasing_organization_id = any(string_to_array(nullif(current_setting('app.purchasing_org_ids', true), ''), ',')::uuid[])), false) and activities.legal_entity_id is null and activities.site_id is not distinct from o.site_id and activities.purchasing_organization_id is not distinct from o.purchasing_organization_id) when 'UOM' then exists (select 1 from commerce.uom o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'UOM_MEASURE' then exists (select 1 from commerce.uom_measures o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'PROPERTY' then exists (select 1 from commerce.properties o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'IMPORT_CHARGE' then exists (select 1 from commerce.import_charges o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'IMPORT_TARIFF' then exists (select 1 from commerce.import_tariffs o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'IMPORT_VALUE_RULE' then exists (select 1 from commerce.import_value_rules o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'IMPORT_CONSIGNMENT' then exists (select 1 from commerce.import_consignments o where o.id = activities.subject_id and coalesce(\n  case\n    when cast(nullif(current_setting('app.sales_org_id', true), '') as uuid) is not null then false\n    when cast(nullif(current_setting('app.site_id', true), '') as uuid) is not null then o.site_id = cast(nullif(current_setting('app.site_id', true), '') as uuid) and o.legal_entity_id = cast(nullif(current_setting('app.le_id', true), '') as uuid)\n    when cast(nullif(current_setting('app.purchasing_org_id', true), '') as uuid) is not null then false\n    when cast(nullif(current_setting('app.le_id', true), '') as uuid) is not null then o.legal_entity_id = cast(nullif(current_setting('app.le_id', true), '') as uuid) and o.site_id is not null\n      and (string_to_array(nullif(current_setting('app.le_site_ids', true), ''), ',')::uuid[] is null or o.site_id = any(string_to_array(nullif(current_setting('app.le_site_ids', true), ''), ',')::uuid[]))\n    else false\n  end, false) and activities.legal_entity_id is not distinct from o.legal_entity_id and activities.site_id is not distinct from o.site_id and activities.purchasing_organization_id is null) when 'TAX_CLASS' then exists (select 1 from commerce.tax_classes o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) when 'TAX_GROUP' then exists (select 1 from commerce.tax_groups o where o.id = activities.subject_id and true and activities.legal_entity_id is null and activities.site_id is null and activities.purchasing_organization_id is null) else false end"
+      }
+    }
+  ]
+}

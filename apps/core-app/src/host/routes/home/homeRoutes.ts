@@ -1,12 +1,9 @@
 import type { PushScreenConfig } from '@vritti/quantum-ui-native/PushNavigator';
-import { HomeTabsScreen } from '../../screens/home/HomeTabsScreen';
+import { HomeScreen } from '../../screens/home/HomeScreen';
 
-export type HomeRoute = 'HomeTabs';
+export type HomeRoute = 'Home';
 
+// The first screen after signing in, and the root of the authenticated stack: picking a workspace opens it on top
 export const homeRoutes: ReadonlyArray<PushScreenConfig<HomeRoute>> = [
-  {
-    name: 'HomeTabs',
-    headerShown: false,
-    component: HomeTabsScreen,
-  },
+  { name: 'Home', component: HomeScreen, title: 'Home' },
 ];

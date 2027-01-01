@@ -31,7 +31,7 @@ export function UomMeasureActionsMenu({ id, measure, onEdit }: UomMeasureActions
     },
     {
       key: 'delete',
-      title: measure.canDelete ? 'Remove measure' : 'Remove measure (remete its units first)',
+      title: measure.canDelete ? 'Remove measure' : 'Remove measure (remove its units first)',
       sfSymbol: 'trash',
       androidIconName: 'ic_menu_delete',
       destructive: true,

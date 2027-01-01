@@ -57,7 +57,18 @@ export type UnitTableRow = {
   isUsed: boolean;
 };
 
-export type UnitTableSource = ReturnType<UomDomainRepository['unitTableSource']>;
+// The columns a units table filters, searches and sorts by, as its joined rows name them
+export const unitTableColumns = {
+  position: sql<number | null>`units.position`.as('position'),
+  name: sql<string>`units.name`.as('name'),
+  symbol: sql<string>`units.symbol`.as('symbol'),
+  unCode: sql<string | null>`units.un_code`.as('un_code'),
+  isOn: sql<boolean>`units.is_on`.as('is_on'),
+  isStandard: sql<boolean>`units.is_standard`.as('is_standard'),
+  isMain: sql<boolean>`units.is_main`.as('is_main'),
+  size: sql<string>`units.size`.as('size'),
+  decimals: sql<number>`units.decimals`.as('decimals'),
+};
 
 export type UnitSelectFilters = { measureId?: string; kind?: UomKind; measure?: StandardMeasure };
 
@@ -125,6 +136,21 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
     ]);
   }
 
+  // Returns the organization's units that are one of the listed ones, or have the name or symbol of one
+  findLike(listed: StandardUnit[]): Promise<Uom[]> {
+    const names = listed.map((unit) => unit.name.toLowerCase());
+    const symbols = listed.map((unit) => unit.symbol.toLowerCase());
+    return this.query.findMany({
+      where: {
+        OR: [
+          { isStandard: true, unCode: { in: listed.map((unit) => unit.unCode) } },
+          { RAW: (unit) => inArray(sql`lower(${unit.name})`, names) },
+          { RAW: (unit) => inArray(sql`lower(${unit.symbol})`, symbols) },
+        ],
+      },
+    });
+  }
+
   // Returns units with the symbol of the unit each is sized in and whether anything uses them: one, a measure's or the
   // packing units
   findWithUse(which: { id: string } | { measureId: string | null }): Promise<UnitWithUse[]> {
@@ -147,68 +173,18 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
       .orderBy(uom.name);
   }
 
-  // Joins the listed units with the organization's units of the same measure, or its packing units, into the rows a units
-  // table searches, filters and sorts
-  unitTableSource(listed: StandardUnit[], measureId: string | null | undefined) {
-    const base = aliasedTable(uom, 'base_uom');
-    const standard = standardUnitRows(listed);
-    const owned = this.db
-      .select({
-        ...getColumns(uom),
-        standardCode: sql<string | null>`case when ${uom.isStandard} then ${uom.unCode} end`.as('standard_code'),
-        baseSymbol: sql<string | null>`${base.symbol}`.as('base_symbol'),
-      })
-      .from(uom)
-      .leftJoin(base, eq(base.id, uom.baseUnitId))
-      .where(
-        measureId === undefined
-          ? sql`false`
-          : measureId === null
-            ? isNull(uom.measureId)
-            : eq(uom.measureId, measureId),
-      )
-      .as('owned_units');
-    const isOn = sql<boolean>`${owned.id} is not null`;
-    // A unit the organization has reads from its own row, any other from the list
-    const pick = <T>(own: SQLWrapper, fromList: SQLWrapper) =>
-      sql<T>`case when ${isOn} then ${own} else ${fromList} end`;
-    return this.db
-      .select({
-        id: sql<string | null>`${owned.id}`.as('unit_id'),
-        position: sql<number | null>`${standard.position}`.as('position'),
-        unCode: pick<string | null>(owned.unCode, standard.unCode).as('un_code'),
-        measureId: sql<string | null>`${owned.measureId}`.as('measure_id'),
-        name: pick<string>(owned.name, standard.name).as('name'),
-        symbol: pick<string>(owned.symbol, standard.symbol).as('symbol'),
-        isStandard: pick<boolean>(owned.isStandard, sql`true`).as('is_standard'),
-        isOn: isOn.as('is_on'),
-        isMain: pick<boolean>(sql`${owned.baseUnitId} is null`, standard.isMain).as('is_main'),
-        baseUnitId: sql<string | null>`${owned.baseUnitId}`.as('base_unit_id'),
-        baseSymbol: pick<string | null>(owned.baseSymbol, standard.baseSymbol).as('base_symbol'),
-        baseUomQty: pick<number>(owned.baseUomQty, standard.baseUomQty).mapWith(Number).as('base_uom_qty'),
-        uomQty: pick<number>(owned.uomQty, standard.uomQty).mapWith(Number).as('uom_qty'),
-        baseOffset: pick<number | null>(owned.baseOffset, standard.baseOffset).mapWith(Number).as('base_offset'),
-        decimals: pick<number>(owned.decimals, standard.decimals).as('decimals'),
-        size: pick<string>(
-          sql`${owned.baseUomQty}::numeric / ${owned.uomQty}`,
-          sql`${standard.baseUomQty}::numeric / ${standard.uomQty}`,
-        ).as('size'),
-      })
-      .from(standard)
-      .fullJoin(owned, eq(owned.standardCode, standard.unCode))
-      .as('units');
-  }
-
-  // Returns a page of a units table and how many units match in all
+  // Returns a page of a units table and how many units match in all: the listed units joined with the organization's own of
+  // the same measure, or the packing units (`measureId` null), as the screen also offers what is not added yet
   async findForTable(
-    units: UnitTableSource,
+    source: { listed: StandardUnit[]; measureId: string | null | undefined },
     page: { where?: SQL; orderBy: SQL[]; limit: number; offset: number },
   ): Promise<{ result: UnitTableRow[]; count: number }> {
-    const { position: _position, size: _size, ...fields } = units._.selectedFields;
+    const units = this.unitTableSource(source.listed, source.measureId);
+    const { position: _position, size: _size, ...columns } = units._.selectedFields;
     const [result, count] = await Promise.all([
       this.db
         .select({
-          ...fields,
+          ...columns,
           isUsed: sql<boolean>`case when ${units.id} is null then false else ${rowIsReferenced(uom, units.id)} end`,
         })
         .from(units)
@@ -262,6 +238,58 @@ export class UomDomainRepository extends PrimaryBaseRepository<typeof uom> {
         .where(and(eq(inventoryItems.uomId, id), ne(records.uomId, id), sql`scale(trim_scale(${size})) > ${decimals}`)),
     ]);
     return [...new Set([...converting, ...recorded].map((row) => row.name))].sort();
+  }
+
+  // Joins the listed units with the organization's units of the same measure, or its packing units, into the rows a units
+  // table searches, filters and sorts
+  private unitTableSource(listed: StandardUnit[], measureId: string | null | undefined) {
+    const base = aliasedTable(uom, 'base_uom');
+    const standard = standardUnitRows(listed);
+    const owned = this.db
+      .select({
+        ...getColumns(uom),
+        standardCode: sql<string | null>`case when ${uom.isStandard} then ${uom.unCode} end`.as('standard_code'),
+        baseSymbol: sql<string | null>`${base.symbol}`.as('base_symbol'),
+      })
+      .from(uom)
+      .leftJoin(base, eq(base.id, uom.baseUnitId))
+      .where(
+        measureId === undefined
+          ? sql`false`
+          : measureId === null
+            ? isNull(uom.measureId)
+            : eq(uom.measureId, measureId),
+      )
+      .as('owned_units');
+    const isOn = sql<boolean>`${owned.id} is not null`;
+    // A unit the organization has reads from its own row, any other from the list
+    const pick = <T>(own: SQLWrapper, fromList: SQLWrapper) =>
+      sql<T>`case when ${isOn} then ${own} else ${fromList} end`;
+    return this.db
+      .select({
+        id: sql<string | null>`${owned.id}`.as('unit_id'),
+        position: sql<number | null>`${standard.position}`.as('position'),
+        unCode: pick<string | null>(owned.unCode, standard.unCode).as('un_code'),
+        measureId: sql<string | null>`${owned.measureId}`.as('measure_id'),
+        name: pick<string>(owned.name, standard.name).as('name'),
+        symbol: pick<string>(owned.symbol, standard.symbol).as('symbol'),
+        isStandard: pick<boolean>(owned.isStandard, sql`true`).as('is_standard'),
+        isOn: isOn.as('is_on'),
+        isMain: pick<boolean>(sql`${owned.baseUnitId} is null`, standard.isMain).as('is_main'),
+        baseUnitId: sql<string | null>`${owned.baseUnitId}`.as('base_unit_id'),
+        baseSymbol: pick<string | null>(owned.baseSymbol, standard.baseSymbol).as('base_symbol'),
+        baseUomQty: pick<number>(owned.baseUomQty, standard.baseUomQty).mapWith(Number).as('base_uom_qty'),
+        uomQty: pick<number>(owned.uomQty, standard.uomQty).mapWith(Number).as('uom_qty'),
+        baseOffset: pick<number | null>(owned.baseOffset, standard.baseOffset).mapWith(Number).as('base_offset'),
+        decimals: pick<number>(owned.decimals, standard.decimals).as('decimals'),
+        size: pick<string>(
+          sql`${owned.baseUomQty}::numeric / ${owned.uomQty}`,
+          sql`${standard.baseUomQty}::numeric / ${standard.uomQty}`,
+        ).as('size'),
+      })
+      .from(standard)
+      .fullJoin(owned, eq(owned.standardCode, standard.unCode))
+      .as('units');
   }
 
   // What every unit picker lists by: the unit's id and its name or symbol, described by its name when asked, grouped by

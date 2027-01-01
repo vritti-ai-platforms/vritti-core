@@ -35,8 +35,8 @@ export const config = {
     fallbackBaseUrl: raw.apiBaseUrl,
     // core-server serves two GraphQL surfaces on different paths — this app talks to the internal one
     graphqlPath: GRAPHQL_PATH,
-    // Undefined → real org subdomain is applied; set a value only to force a single raw core host in dev.
-    devRawCoreBaseUrl: undefined,
+    // In development the bundler passes requests on to the local core-server (rspack.host.config.mjs)
+    devBaseUrl: isDev ? `http://${devHost}:${DEV_PORTS.mf}/core-api` : undefined,
   },
 
   mf: {
@@ -45,13 +45,8 @@ export const config = {
   },
 
   security: {
-    keychainServicePrefix: 'com.vrittiai.coreapp.secure',
+    keychainServicePrefix: 'com.vrittiai.vapconnect.secure',
   },
 } as const;
 
 export type AppConfig = typeof config;
-
-// Dev-only API host override: devRawCoreBaseUrl wins in dev; in prod it's undefined so the real URL passes through.
-export function resolveApiBaseUrl(productionUrl: string): string {
-  return config.api.devRawCoreBaseUrl ?? productionUrl;
-}

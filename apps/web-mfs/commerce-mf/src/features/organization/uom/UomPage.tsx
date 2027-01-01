@@ -3,6 +3,7 @@ import { PageHeader } from '@vritti/quantum-ui/PageHeader';
 import { Tabs } from '@vritti/quantum-ui/Tabs';
 import { MeasuresTab } from './tabs/MeasuresTab';
 import { PackingUnitsTab } from './tabs/PackingUnitsTab';
+import { UomActivity } from './UomActivity';
 
 // The units the organization counts and measures in: those of the standard list it added, and its own
 export const UomPage = () => (
@@ -10,8 +11,12 @@ export const UomPage = () => (
     <PageHeader
       title="Units of Measure"
       description="Add the units you use. Only those can be picked on items and documents."
-      activityTo="activity"
-      activityPermission={ORG_UOM.activity.view}
+      activity={{
+        title: 'Units of Measure Activity',
+        description: 'Who added, changed and removed units and measures',
+        permission: ORG_UOM.activity.view,
+        content: <UomActivity />,
+      }}
     />
     <Tabs
       tabs={[
